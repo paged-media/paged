@@ -695,6 +695,41 @@ describe("dataset preview — rows and an honest batch [data.plugin.bundle]", as
     ]);
   });
 
+  it("Publish lists the output's fields to group by, with no rows previewed first [data.plugin.bundle]", async () => {
+    const asked: string[] = [];
+    const modes: unknown[] = [];
+    const session = stubSession(
+      {
+        describeSource: async (name) => {
+          asked.push(name);
+          return [
+            { name: "sku", type: "VARCHAR" },
+            { name: "region", type: "VARCHAR" },
+          ];
+        },
+        queryKey: () => [],
+        planBatch: async (_q, mode) => {
+          modes.push(mode);
+          return { mode: mode.mode, units: [], totalRecords: 0 } as never;
+        },
+        listBindings: () => [],
+      },
+      { queries: ["q_all"] },
+    );
+    const Dataset = makeDatasetPanel(host, session);
+    const p = await mount(() => <Dataset step="publish" />);
+    const select = p.need("data-data-batch-group") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual([
+      "",
+      "sku",
+      "region",
+    ]);
+    expect(asked).toEqual(["q_all"]);
+    change(select, "region");
+    await click(p.need("data-data-batch-per-group"));
+    expect(modes).toEqual([{ mode: "perGroup", by: ["region"] }]);
+  });
+
   it("with no source the empty state links to Data sources [data.plugin.bundle]", async () => {
     const p = await mount(
       makeDatasetPanel(host, stubSession({}, { sources: [] })),

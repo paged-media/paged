@@ -348,14 +348,15 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     }
 
     await openDataStep(page, "publish");
+    // One output per region: a group is a field someone chose.
+    await page.locator("[data-data-batch-group]").selectOption("region");
     await page.getByRole("button", { name: /^per group$/i }).click();
     const perGroup = await firstLine(/^\d+ outputs? from \d+ records?/);
     if (perGroup) {
       ledger.push(`§10 ${perGroup}`);
       ledger.push(
-        "    (the panel pins the group key to the catalog's first column — " +
-          "id — so per-group means per-record here; grouping by region is " +
-          "the engine lane the margin records)",
+        "    (grouped by region, the field chosen in the panel: one output " +
+          "for each of the order book's regions)",
       );
     }
     await page.getByRole("button", { name: /^one catalog$/i }).click();

@@ -138,12 +138,31 @@ export function makeDatasetPanel(
         ? snapshot.output
         : null;
     const selected = output ?? (query || queries[0] || "");
-    // The fields a batch can group by: the catalog's, else the preview's.
+    // The fields a batch can group by: the output's columns, read when
+    // Publish is shown, else the catalog's or the preview's.
+    const [described, setDescribed] = useState<{
+      query: string;
+      names: string[];
+    } | null>(null);
+    useEffect(() => {
+      if (step !== "publish" || selected === "") return;
+      let live = true;
+      void session.describeSource(selected).then((columns) => {
+        if (live && columns.length > 0)
+          setDescribed({ query: selected, names: columns.map((c) => c.name) });
+      });
+      return () => {
+        live = false;
+      };
+    }, [session, step, selected]);
     const groupFields = (
+      (described?.query === selected ? described.names : null) ??
       catalog?.columns.map((c) => c.name) ??
       rows?.columns.map((c) => c.name) ??
       []
     ).filter((f) => f !== "");
+    // A field the output does not have is no choice.
+    const group = groupFields.includes(groupBy) ? groupBy : "";
 
     async function showCatalog(): Promise<void> {
       setError("");
@@ -178,7 +197,7 @@ export function makeDatasetPanel(
         const key = session.queryKey(selected);
         const mode: BatchMode =
           kind === "perGroup"
-            ? { mode: "perGroup", by: [groupBy] }
+            ? { mode: "perGroup", by: [group] }
             : kind === "perRecord"
               ? {
                   mode: "perRecord",
@@ -507,8 +526,8 @@ export function makeDatasetPanel(
                   <button
                     type="button"
                     data-data-batch-per-group=""
-                    disabled={groupBy === ""}
-                    title={groupBy === "" ? t(M.chooseGroup) : undefined}
+                    disabled={group === ""}
+                    title={group === "" ? t(M.chooseGroup) : undefined}
                     onClick={() => void showPlan("perGroup")}
                   >
                     {t(M.perGroup)}
@@ -516,7 +535,7 @@ export function makeDatasetPanel(
                   <select
                     aria-label={t(M.groupBy)}
                     data-data-batch-group=""
-                    value={groupBy}
+                    value={group}
                     onChange={(e) => setGroupBy(e.target.value)}
                   >
                     <option value="">{t(M.groupBy)}</option>
