@@ -155,6 +155,15 @@ describe("the label rides the document write [data.plugin.persistence]", () => {
     answer = {};
     await doc.dataApply({ lowered: { kind: "table", binding: "t" } } as never);
     expect(pending).toBe(hash);
+    // A preview writes a copy: the label waits for a write of the document.
+    const tried = {
+      lowered: { kind: "table", binding: "t" },
+      preview: {},
+    } as never;
+    answer = { label: "written" };
+    await doc.dataApply(tried);
+    expect(handed.at(-1)).toEqual({ kind: "table", binding: "t" });
+    expect(pending).toBe(hash);
     // The document's own writes are left as they were.
     expect(rec.sent).toEqual([]);
   });

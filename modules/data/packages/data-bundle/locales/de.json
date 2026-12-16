@@ -680,5 +680,21 @@
   "data.repeat.compareTitle": "Das Layout mit einer bis vier Kopien je Zeile in der Vorschau setzen und die Seiten jedes Layouts auflisten; nichts wird geschrieben",
   "data.repeat.layoutPages": "{columns} je Zeile: {pages} Seite(n)",
   "data.repeat.layoutRefused": "{columns} je Zeile: passt nicht",
-  "data.repeat.chooseLayout": "So viele Kopien je Zeile verwenden"
+  "data.repeat.chooseLayout": "So viele Kopien je Zeile verwenden",
+  "data.kept.section": "Text für einen Datensatz",
+  "data.kept.hint": "Wählen Sie eine wiederholte Kopie, eine Katalogseite, eine Tabelle oder einen Datensatzfluss, um den Text eines Datensatzes zu ändern und zu behalten.",
+  "data.kept.recordNumber": "Datensatz",
+  "data.kept.noKey": "Die Abfrage {query} nennt kein Schlüsselfeld, daher kann kein Text bei seinem Datensatz bleiben: Wählen Sie eines unter „Datensätze wählen“.",
+  "data.kept.textOf": "Text von {field}",
+  "data.kept.keep": "Behalten",
+  "data.kept.keepTitle": "Diesen Text ab jetzt für diesen Datensatz verwenden, hier und in jedem Lauf, und die Ausgabe neu erstellen",
+  "data.kept.drop": "Text der Daten verwenden",
+  "data.kept.dropTitle": "Diesen Text nicht mehr behalten und die Ausgabe neu erstellen",
+  "data.kept.data": "Die Daten sagen: {text}",
+  "data.kept.changedNow": "Die Daten haben sich seither geändert: Es war „{was}“, jetzt „{now}“",
+  "data.kept.kept": "Für diesen Datensatz behalten.",
+  "data.kept.dropped": "Wieder der Text der Daten.",
+  "data.kept.failed": "Nicht behalten: {reason}",
+  "data.kept.notMade": "die Ausgabe konnte nicht neu erstellt werden: {reason}",
+  "data.kept.changed": "Die Daten haben sich geändert, seit der Text von {field} für {record} behalten wurde („{text}“): Es war „{was}“, jetzt „{now}“. Behalten Sie ihn erneut oder verwenden Sie den Text der Daten."
 }

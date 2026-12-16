@@ -1,6 +1,7 @@
 # ADR 1382 — A candidate is a data apply on a copy of the document
 
-- **Status:** Accepted 2026-12-13. Amended 2026-12-13: the dry run answers what it would leave overset. Amended 2026-12-13: a dry run draws a page of its copy.
+- **Status:** Accepted 2026-12-13. Amended 2026-12-13: the dry run answers what it would leave overset. Amended 2026-12-13: a dry run draws a page of its copy. Amended 2026-12-16:
+  a write of lowered content is tried on a copy.
 - **Scope:** `paged-host` (`DocSession::sandbox`; `data::candidate`, `data/candidate.rs`),
   `paged-host-api` (`DocumentHost::data_candidate`, unsupported by default), `paged-script`
   (`paged.dataCandidate`, `doc.dataCandidate`), `paged-cli` (`paged data candidate`), the parity
@@ -50,3 +51,23 @@ check is its first user (data ADR 566, amendment).
 page of its copy as the document's snapshots are drawn (no editor markers); `PreviewReport.snapshot`
 answers the PNG. Additive fields (no protocol bump), on the CPU rasterizer. Data ADR 569's record
 preview is its first user.
+
+## Amendment (2026-12-16): a write of lowered content is tried on a copy
+
+The dry run tries a mutation, so the data module still shaped the writes it tried, beside the
+engine's writers (PM-0023 D9). Now the engine's write takes the question:
+
+1. `dataApply({ lowered, preview: { page, widthPx } })` runs the writer of `lowered`'s kind on the
+   sandbox and answers `{ preview: true, report, overset, oversetBefore, pages, snapshot }`:
+   the writer's own report, what the dry run answers, and the page named by `page` drawn as a
+   base64 PNG, `widthPx` wide. Without `page` nothing is drawn. `CanvasModel::preview_write` is the
+   one body under this and the dry run.
+2. The kind `several` takes `parts`, any of the other kinds: one undo step, and a refused part
+   refuses them all. A record puts text, properties and barcodes in a document; they are tried,
+   or written, as one.
+3. `preview` without `lowered` is refused: the document's own recipe is what `dataCandidate`
+   answers. The options refuse a field they do not know, so an engine that predates `preview`
+   refuses the call and writes nothing.
+
+A picture needs its bytes before it is placed, so a data engine resolves it first; the data
+module's preview leaves pictures out (data ADR 569, amendment).

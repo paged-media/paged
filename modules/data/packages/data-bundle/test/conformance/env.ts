@@ -206,9 +206,8 @@ function recorded(
   });
   // paged's object model: a document's `dataMerge`, `dataCompose` and
   // `dataApply` are writes (the engine's merge, composition and writers,
-  // PM-0023 D9, one undo step each; a composition's preview writes nothing,
-  // an apply that wrote nothing says `applied: 0`), recorded as the model
-  // door's.
+  // PM-0023 D9, one undo step each; a preview writes nothing, an apply that
+  // wrote nothing says `applied: 0`), recorded as the model door's.
   const recordMerges = (doc: object | null) =>
     doc &&
     new Proxy(doc, {
@@ -242,7 +241,7 @@ function recorded(
               q === "dataMerge"
                 ? !!out?.ok
                 : q === "dataApply"
-                  ? out?.applied !== 0
+                  ? out?.applied !== 0 && !out?.preview
                   : out?.copies !== undefined && !out.preview,
           });
           return out;
