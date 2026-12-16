@@ -106,7 +106,8 @@ Query), place (drag a field header onto a frame, or right-click any property).
     click selects it), else the item: every `<<field>>` written in its text frames, as Data
     Merge reads them, is replaced by a variable showing that record's field, in one undo step,
     and a rectangle, oval or polygon named `<<@field>>` (or `<<field>>`) gets that record's
-    picture. The engine finds the placeholders (data-js `placeholder_spans`, data-lower's
+    picture (since 2026-12-16 a `<<@field>>` in the text does too, standing in the text as high as
+    its type; engine ADR 1385). The engine finds the placeholders (data-js `placeholder_spans`, data-lower's
     merge reader) and resolves each binding at that record (`resolve_lowered_at`); the record
     is saved with the session (`targets.record`), so a refresh keeps the design at it. A
     design without a `<<field>>` is refused with the reason, and nothing is defined.

@@ -235,6 +235,7 @@ fn variable_spans(model: &mut CanvasModel, lowered: &Value) -> Result<Value, Str
             story,
             start,
             end,
+            picture: w["picture"].as_bool().unwrap_or(false),
         });
     }
     crate::variable::replace_spans(model, &spans)

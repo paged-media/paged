@@ -139,6 +139,21 @@ pub struct MergedFrame {
     /// The image reference (image frames whose field is not empty).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// The pictures standing in [`MergedFrame::text`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<MergedPicture>,
+}
+
+/// A picture standing in a merged text: a `<<@field>>` of the template.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergedPicture {
+    /// Its place in the merged text, bytes: the picture is no text itself.
+    pub at: usize,
+    /// Which picture placeholder of the template text it fills, in order.
+    pub placeholder: usize,
+    /// The image reference.
+    pub image: String,
 }
 
 /// One merged record.
@@ -237,6 +252,21 @@ fn placeholders(text: &str) -> Vec<(usize, &str, usize)> {
     out
 }
 
+/// Where each picture placeholder `<<@name>>` of `text` starts, in order,
+/// whatever its name: a column's may hold a space.
+pub fn image_marks(text: &str) -> Vec<usize> {
+    placeholders(text)
+        .into_iter()
+        .filter(|(_, name, _)| is_image_mark(name))
+        .map(|(start, _, _)| start)
+        .collect()
+}
+
+/// Whether a placeholder's name reads a picture: `@` and a field.
+fn is_image_mark(name: &str) -> bool {
+    name.strip_prefix('@').is_some_and(|f| !f.trim().is_empty())
+}
+
 /// One line of a record template read off a frame's text (a record flow's
 /// "catalog cell"): the static `label` printed before the value, and the
 /// binding-language `expr` evaluated per record.
@@ -329,16 +359,27 @@ fn string_literal(text: &str) -> String {
     format!("\"{}\"", text.replace('"', "\"\""))
 }
 
+/// A template text merged with a record.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MergedText {
+    pub text: String,
+    pub pictures: Vec<MergedPicture>,
+}
+
 /// Merge one template text: every `<<field>>` becomes `value(field)`
-/// verbatim (`None` merges as empty). With `remove_blank_lines`, a line whose
+/// verbatim (`None` merges as empty), and every `<<@field>>` a picture
+/// standing where it was (none when the field is empty). With `remove_blank_lines`, a line whose
 /// only content is fields that are all empty disappears (Data Merge's Remove
 /// Blank Lines for Empty Fields: a label beside an empty field keeps its line).
 pub fn merge_text(
     template: &str,
     value: &dyn Fn(&str) -> Option<String>,
     remove_blank_lines: bool,
-) -> String {
-    let mut lines = Vec::new();
+) -> MergedText {
+    let mut lines: Vec<String> = Vec::new();
+    let mut pictures = Vec::new();
+    // Where the next kept line starts, and the next picture placeholder.
+    let (mut from, mut mark) = (0, 0);
     for line in template.split('\n') {
         let spans = placeholders(line);
         let mut out = String::with_capacity(line.len());
@@ -351,10 +392,21 @@ pub fn merge_text(
             }
             out.push_str(&line[at..*start]);
             let v = value(name).unwrap_or_default();
-            if !v.is_empty() {
+            if !v.trim().is_empty() || (!v.is_empty() && !is_image_mark(name)) {
                 all_empty = false;
             }
-            out.push_str(&v);
+            if !is_image_mark(name) {
+                out.push_str(&v);
+            } else {
+                if !v.trim().is_empty() {
+                    pictures.push(MergedPicture {
+                        at: from + out.len(),
+                        placeholder: mark,
+                        image: v.trim().to_string(),
+                    });
+                }
+                mark += 1;
+            }
             at = *end;
         }
         if !line[at..].trim().is_empty() {
@@ -364,9 +416,13 @@ pub fn merge_text(
         if remove_blank_lines && only_fields && all_empty {
             continue;
         }
+        from += out.len() + 1;
         lines.push(out);
     }
-    lines.join("\n")
+    MergedText {
+        text: lines.join("\n"),
+        pictures,
+    }
 }
 
 /// The text field `field` of record `row` merges as (Data Merge's reading:
@@ -525,17 +581,22 @@ pub fn plan_merge(spec: &MergeSpec, records: &RecordSet) -> MergePlan {
                 let b = f.bounds;
                 let bounds = [b[0] + dy, b[1] + dx, b[2] + dy, b[3] + dx];
                 match &f.content {
-                    MergeFrameContent::Text { text } => MergedFrame {
-                        template: i,
-                        bounds,
-                        text: Some(merge_text(text, &value, spec.remove_blank_lines)),
-                        image: None,
-                    },
+                    MergeFrameContent::Text { text } => {
+                        let merged = merge_text(text, &value, spec.remove_blank_lines);
+                        MergedFrame {
+                            template: i,
+                            bounds,
+                            text: Some(merged.text),
+                            image: None,
+                            pictures: merged.pictures,
+                        }
+                    }
                     MergeFrameContent::Image { field } => MergedFrame {
                         template: i,
                         bounds,
                         text: None,
                         image: value(field).filter(|v| !v.is_empty()),
+                        pictures: Vec::new(),
                     },
                 }
             })
@@ -1233,13 +1294,33 @@ mod tests {
             _ => Some(String::new()),
         };
         let t = "<<name>>\n<<subtitle>>\nPrice: <<price>>\nNote: <<subtitle>>";
-        assert_eq!(merge_text(t, &v, false), "Beta\n\nPrice: 1.00\nNote: ");
-        assert_eq!(merge_text(t, &v, true), "Beta\nPrice: 1.00\nNote: ");
+        assert_eq!(merge_text(t, &v, false).text, "Beta\n\nPrice: 1.00\nNote: ");
+        assert_eq!(merge_text(t, &v, true).text, "Beta\nPrice: 1.00\nNote: ");
         // Two fields on one line: dropped only when BOTH are empty.
-        assert_eq!(merge_text("<<a>> <<name>>", &v, true), " Beta");
-        assert_eq!(merge_text("<<a>> <<b>>", &v, true), "");
+        assert_eq!(merge_text("<<a>> <<name>>", &v, true).text, " Beta");
+        assert_eq!(merge_text("<<a>> <<b>>", &v, true).text, "");
         // A literal `<<` that never closes stays as text.
-        assert_eq!(merge_text("a << b <<name>>", &v, false), "a << b Beta");
+        assert_eq!(merge_text("a << b <<name>>", &v, false).text, "a << b Beta");
+    }
+
+    #[test]
+    fn data_lower_a_picture_placeholder_is_a_picture_in_the_text_not_its_file_name__feat__data_lower_merge_writer(
+    ) {
+        let v = |n: &str| match n {
+            "name" => Some("Größe".to_string()),
+            "@photo" | "@Data Sheet" => Some("red.png".to_string()),
+            _ => None,
+        };
+        let m = merge_text("<<@none>>\n<<name>> <<@photo>>!\n<<@Data Sheet>>", &v, true);
+        // The empty picture's line goes, the others keep their number.
+        assert_eq!(m.text, "Größe !\n");
+        let got: Vec<_> = m
+            .pictures
+            .iter()
+            .map(|p| (p.at, p.placeholder, p.image.as_str()))
+            .collect();
+        assert_eq!(got, [(8, 1, "red.png"), (10, 2, "red.png")]);
+        assert_eq!(image_marks("<<a>> <<@b c>> <<@>>"), [6]);
     }
 
     #[test]

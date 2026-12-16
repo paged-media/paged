@@ -27,12 +27,14 @@
 
 use std::collections::BTreeMap;
 
-use data_lower::merge::{Bounds, MergeFrameContent, MergeTemplateFrame};
+use data_lower::merge::{image_marks, Bounds, MergeFrameContent, MergeTemplateFrame};
 use paged_canvas::element_selection::ElementId;
 use paged_canvas::CanvasModel;
 use paged_mutate::{PropertyPath, Value};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
+
+use crate::inline_picture;
 
 /// One property a merged copy takes over from its template frame.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,6 +79,11 @@ pub struct TemplateFrame {
     #[serde(default)]
     pub frame: Vec<CopiedProperty>,
     pub font: FrameFont,
+    /// The size (width, height) of each picture placeholder in the text, in
+    /// order: an inline frame's own, none for a `<<@field>>` written in the
+    /// text (a square of the type's size).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<Option<[f64; 2]>>,
 }
 
 /// What the planner reads of a template: its margin box and its frames.
@@ -98,7 +105,7 @@ pub struct MergeTemplate {
 }
 
 /// InDesign's size when a story says nothing, and its auto leading.
-const DEFAULT_SIZE_PT: f64 = 12.0;
+pub(crate) const DEFAULT_SIZE_PT: f64 = 12.0;
 const AUTO_LEADING: f64 = 1.2;
 
 /// The story properties a merged copy takes over. Styles come first so the
@@ -301,6 +308,65 @@ pub fn story_text(model: &CanvasModel, story_id: &str) -> String {
         .unwrap_or_default()
 }
 
+/// A template story's text with each inline picture placeholder of the
+/// document (a graphic frame standing in the text) written where it stands
+/// as `<<@field>>`, and the size of every `<<@field>>` of it, in order.
+fn template_text(
+    model: &CanvasModel,
+    story_id: &str,
+    image_fields: &BTreeMap<String, String>,
+) -> (String, Vec<Option<[f64; 2]>>) {
+    let text = story_text(model, story_id);
+    let marked: Vec<_> = inline_picture::frames(model, story_id)
+        .into_iter()
+        .filter_map(|f| Some((image_fields.get(&f.id)?.clone(), f)))
+        .collect();
+    let mut lines: Vec<String> = match model.story_content(story_id) {
+        Some(c) => c
+            .paragraphs
+            .iter()
+            .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect())
+            .collect(),
+        None => return (text, Vec::new()),
+    };
+    // Back to front, so that a mark moves none still to be written.
+    let mut drawn: Vec<(usize, usize, [f64; 2])> = Vec::new();
+    for (field, f) in marked.iter().rev() {
+        let Some(line) = lines.get_mut(f.paragraph) else {
+            continue;
+        };
+        let at = line
+            .char_indices()
+            .nth(f.offset)
+            .map_or(line.len(), |(i, _)| i);
+        let mark = format!("<<@{}>>", field.trim_start_matches('@'));
+        line.insert_str(at, &mark);
+        for d in drawn.iter_mut().filter(|d| d.0 == f.paragraph) {
+            d.1 += mark.len();
+        }
+        drawn.push((f.paragraph, at, f.size));
+    }
+    let starts: Vec<usize> = lines
+        .iter()
+        .scan(0, |from, l| {
+            let start = *from;
+            *from += l.len() + 1;
+            Some(start)
+        })
+        .collect();
+    let text = lines.join("\n");
+    let sizes = image_marks(&text)
+        .into_iter()
+        .map(|at| {
+            drawn
+                .iter()
+                .find(|(p, local, _)| starts[*p] + local == at)
+                .map(|(_, _, size)| *size)
+        })
+        .collect();
+    (text, sizes)
+}
+
 /// Apply an item transform `[a b c d e f]` to bounds (their box).
 pub fn transform_bounds(b: [f32; 4], t: Option<[f32; 6]>) -> Bounds {
     let b = b.map(f64::from);
@@ -450,16 +516,16 @@ pub fn read_template(
         match &g.id {
             ElementId::TextFrame(id) => {
                 let story_id = g.story_id.clone();
-                let text = story_id
+                let (text, pictures) = story_id
                     .as_deref()
-                    .map(|s| story_text(model, s))
+                    .map(|s| template_text(model, s, &image_fields))
                     .unwrap_or_default();
                 if read.frames.is_none() && !has_placeholder(&text) {
                     continue;
                 }
                 let format = story_id
                     .as_deref()
-                    .map(|s| copied_text_properties(model, s, &text))
+                    .map(|s| copied_text_properties(model, s, &story_text(model, s)))
                     .unwrap_or_default();
                 frames.push(MergeTemplateFrame {
                     id: id.clone(),
@@ -472,6 +538,7 @@ pub fn read_template(
                     font: font_of(&format),
                     format,
                     frame,
+                    pictures,
                 });
             }
             ElementId::Rectangle(id) => {
@@ -487,6 +554,7 @@ pub fn read_template(
                     format: Vec::new(),
                     frame,
                     font: FrameFont::default(),
+                    pictures: Vec::new(),
                 });
             }
             _ => {}

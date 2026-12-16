@@ -21,6 +21,27 @@
 use super::*;
 
 impl CanvasModel {
+    /// The frame a picture is placed in. A picture anchored in the text
+    /// (ADR 208) is a Rectangle the page-item lookup does not reach, named
+    /// by its bare id or its `kind:id` address as every frame argument is.
+    fn picture_frame(&self, element_id: &str) -> Option<paged_mutate::NodeId> {
+        self.resolve_frame_node_id(element_id).or_else(|| {
+            let address = element_id
+                .contains(':')
+                .then(|| paged_wire::Address::parse(element_id).ok())
+                .flatten();
+            let bare = address
+                .as_ref()
+                .and_then(|a| a.page_item_id())
+                .unwrap_or(element_id);
+            self.scene
+                .stories
+                .iter()
+                .any(|s| paged_model::anchored_frame_in(&s.story.paragraphs, bare).is_some())
+                .then(|| paged_mutate::NodeId::Rectangle(bare.to_string()))
+        })
+    }
+
     pub(super) fn translate_images(&self, mutation: &Mutation) -> Option<paged_mutate::Operation> {
         use paged_mutate::Operation;
         match mutation {
@@ -32,7 +53,7 @@ impl CanvasModel {
                 uri,
                 fit,
             } => {
-                let node = self.resolve_frame_node_id(element_id)?;
+                let node = self.picture_frame(element_id)?;
                 Some(Operation::PlaceImage {
                     frame: node,
                     image_uri: Some(uri.clone()),
@@ -43,7 +64,7 @@ impl CanvasModel {
             // to its frame kind; the apply layer rejects non-graphic frames
             // and captures the prior bytes/flag for the inverse.
             Mutation::ReplaceImageBytes { element_id, bytes } => {
-                let node = self.resolve_frame_node_id(element_id)?;
+                let node = self.picture_frame(element_id)?;
                 Some(Operation::ReplaceImageBytes {
                     frame: node,
                     bytes: bytes.as_ref().map(|b| b.0.clone()),
@@ -59,27 +80,7 @@ impl CanvasModel {
                 uri,
                 bytes,
             } => {
-                // A picture anchored in the text (ADR 208) is a Rectangle the
-                // page-item lookup does not reach, named by its bare id or
-                // its `kind:id` address as every frame argument is.
-                let address = element_id
-                    .contains(':')
-                    .then(|| paged_wire::Address::parse(element_id).ok())
-                    .flatten();
-                let bare = address
-                    .as_ref()
-                    .and_then(|a| a.page_item_id())
-                    .map_or_else(|| element_id.clone(), str::to_string);
-                let anchored = || {
-                    self.scene
-                        .stories
-                        .iter()
-                        .any(|s| {
-                            paged_model::anchored_frame_in(&s.story.paragraphs, &bare).is_some()
-                        })
-                        .then(|| paged_mutate::NodeId::Rectangle(bare.clone()))
-                };
-                let node = self.resolve_frame_node_id(element_id).or_else(anchored)?;
+                let node = self.picture_frame(element_id)?;
                 let id = match &node {
                     paged_mutate::NodeId::Rectangle(id)
                     | paged_mutate::NodeId::Oval(id)

@@ -259,6 +259,46 @@ fn an_anchored_picture_shows_the_middle_half_for_a_25_percent_crop_each_side() {
     );
 }
 
+/// A fit reaches a picture standing in text (engine ADR 1385, amendment of
+/// 2026-12-16): the 100 × 40 picture fills a square frame by its height,
+/// and an undo takes the picture and the fit back.
+#[test]
+fn a_fitted_anchored_picture_keeps_its_proportions() {
+    let mut m = load();
+    let frame = m
+        .apply_mutation(&Mutation::InsertAnchoredFrame {
+            paragraph: None,
+            story_id: "st1".into(),
+            offset: 0,
+            width: H,
+            height: H,
+            image_uri: None,
+            kind: None,
+            layout: None,
+            cell: None,
+        })
+        .expect("insert")
+        .created_id
+        .expect("created");
+    for (fit, want) in [
+        ("FillProportionally", (0.3, 0.0, 0.7, 1.0)),
+        ("Proportionally", (0.0, -0.75, 1.0, 1.75)),
+    ] {
+        m.apply_mutation(&Mutation::PlaceImage {
+            element_id: frame.raw_id().into(),
+            uri: data_uri(),
+            fit: Some(fit.into()),
+        })
+        .expect("place");
+        close(visible(&m), want);
+    }
+    m.undo();
+    close(visible(&m), (0.3, 0.0, 0.7, 1.0));
+    m.undo();
+    let f = &m.scene().stories[0].story.paragraphs[0].anchored_frames[0];
+    assert!(f.image_link.is_none() && f.frame_fitting.is_none());
+}
+
 #[test]
 fn an_anchored_crop_places_as_a_free_frames_does() {
     for (l, t, r, b, want) in [

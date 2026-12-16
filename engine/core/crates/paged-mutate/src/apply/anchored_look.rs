@@ -71,6 +71,15 @@ pub(super) fn find_anchored_frame_mut<'a>(
         .find_map(|s| paged_model::anchored_frame_in_mut(&mut s.story.paragraphs, self_id))
 }
 
+/// The anchored frame `self_id` when it can hold a picture: a rectangle.
+pub(super) fn anchored_picture_mut<'a>(
+    doc: &'a mut Document,
+    self_id: &str,
+) -> Option<&'a mut paged_model::AnchoredFrame> {
+    find_anchored_frame_mut(doc, self_id)
+        .filter(|f| matches!(f.frame_kind, paged_model::AnchoredFrameKind::Rectangle))
+}
+
 /// The anchored frame `node` names (see [`names_anchored`]); the caller
 /// has checked that it names one.
 pub(super) fn frame_mut<'a>(
@@ -122,7 +131,7 @@ fn image_placement(
     let path = PropertyPath::ImageContentTransform;
     let next = expect_transform(path, value)?;
     let f = frame_mut(doc, node).ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
-    if f.image_link.is_none() {
+    if f.image_link.is_none() && f.image_bytes.is_none() {
         return Err(OperationError::UnsupportedProperty {
             node: node.clone(),
             path,

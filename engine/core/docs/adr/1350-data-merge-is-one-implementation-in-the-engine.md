@@ -172,3 +172,10 @@ What a data run reports gains a `disposition` ([ADR 1383](1383-a-data-run-is-rel
 `paged data apply --strict` withholds its output for anything `paged_host::data::problems` lists,
 and the outputs of `paged data apply` and `paged data merge` are written whole (a temporary file
 renamed over the destination).
+
+## Amendment (2026-12-16): pictures in a merged text
+
+A `<<@field>>` inside a template's text, and InDesign's own placeholder frame standing in it, merge
+as the record's picture in the text instead of its file name: see
+[ADR 1385](1385-repeat-with-data-is-a-measured-host-operation.md)'s amendment of the same date. The
+report lists them per frame (`pictures`).

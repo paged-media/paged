@@ -30,7 +30,8 @@ use paged_canvas::element_selection::ElementId;
 use paged_wire::PageId;
 use serde::{Deserialize, Serialize};
 
-use crate::template::MergeTemplate;
+use crate::inline_picture;
+use crate::template::{MergeTemplate, DEFAULT_SIZE_PT};
 
 /// The plugin-metadata key a merged frame's label is written under: paged.data's.
 pub const LABEL_KEY: &str = "x-paged:media.paged.data";
@@ -292,6 +293,20 @@ fn content(
                         });
                     }
                 }
+                // The pictures standing in the text, last first.
+                for (k, p) in f.pictures.iter().enumerate().rev() {
+                    let side = info.map_or(DEFAULT_SIZE_PT, |i| i.font.size_pt);
+                    let size = info
+                        .and_then(|i| i.pictures.get(p.placeholder).copied().flatten())
+                        .unwrap_or([side, side]);
+                    ops.extend(inline_picture::insert(
+                        &handle,
+                        inline_picture::stand_in(text, p.at),
+                        size.map(|v| v as f32),
+                        &format!("{h}p{k}"),
+                        Some((&image_uri(&p.image, o.image_base), fit)),
+                    ));
+                }
             } else {
                 ops.push(Mutation::InsertFrame {
                     page_id: page_id.clone(),
@@ -336,6 +351,7 @@ mod tests {
                     format: Vec::new(),
                     frame: Vec::new(),
                     font: FrameFont::default(),
+                    pictures: Vec::new(),
                 },
                 TemplateFrame {
                     element: ElementId::Rectangle("r1".into()),
@@ -343,6 +359,7 @@ mod tests {
                     format: Vec::new(),
                     frame: Vec::new(),
                     font: FrameFont::default(),
+                    pictures: Vec::new(),
                 },
             ],
             spec: TemplateSpec {
@@ -385,12 +402,14 @@ mod tests {
                             bounds: [36.0, 36.0, 60.0, 236.0],
                             text: Some(format!("R{k}")),
                             image: None,
+                            pictures: Vec::new(),
                         },
                         MergedFrame {
                             template: 1,
                             bounds: [72.0, 36.0, 172.0, 186.0],
                             text: None,
                             image: Some("red.png".into()),
+                            pictures: Vec::new(),
                         },
                     ],
                 })

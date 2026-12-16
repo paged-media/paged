@@ -337,12 +337,22 @@ export async function commitLoweredVariable(
   return { storyId: placed.story, offset: placed.offset };
 }
 
+/** What the engine made of one span: where it stands and, for a picture,
+ *  the inline frame (its raw id) the picture goes in. */
+export interface PlacedSpan {
+  key: string;
+  story: string;
+  offset: number;
+  frame?: string;
+}
+
 /** Editor ADR 291, a record dropped on a design: each `<<field>>` span of
- *  the stories becomes a variable carrying its value, written by the
+ *  the stories becomes a variable carrying its value, and each `<<@field>>`
+ *  an empty inline frame for its picture, written by the
  *  engine's variable writer (PM-0023 D9; `doc.dataApply` with kind
  *  `variableSpans`, `paged_merge::variable::replace_spans`) as ONE batch (one
  *  undo step), the spans back to front per story so that a replacement moves
- *  no offset a later one uses. False when the engine refused it. */
+ *  no offset a later one uses. Null when the engine refused it. */
 export async function commitSpanVariables(
   host: BundleHost,
   spans: readonly {
@@ -351,17 +361,18 @@ export async function commitSpanVariables(
     end: number;
     key: string;
     value: string | null;
+    picture?: boolean;
   }[],
-): Promise<boolean> {
-  if (spans.length === 0) return false;
+): Promise<PlacedSpan[] | null> {
+  if (spans.length === 0) return null;
   const model = (host as { model?: BundleHost["model"] }).model;
   try {
     const doc = await model?.activeDocument();
     if (!doc) {
       host.log.warn("record: the engine cannot place the fields here");
-      return false;
+      return null;
     }
-    await doc.dataApply({
+    const report = (await doc.dataApply({
       lowered: {
         kind: "variableSpans",
         spans: spans.map((s) => ({
@@ -371,15 +382,16 @@ export async function commitSpanVariables(
           story: s.storyId,
           start: s.start,
           end: s.end,
+          ...(s.picture ? { picture: true } : {}),
         })),
       },
-    });
-    return true;
+    })) as { placed?: PlacedSpan[] } | null;
+    return report?.placed ?? [];
   } catch (err) {
     host.log.warn(
       `record: the fields were not placed (${err instanceof Error ? err.message : String(err)})`,
     );
-    return false;
+    return null;
   }
 }
 

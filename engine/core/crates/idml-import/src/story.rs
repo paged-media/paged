@@ -644,6 +644,8 @@ pub fn parse_story_with_provenance(xml: &[u8]) -> Result<(Story, StoryProvenance
                         }
                     } else if name == b"Image" || name == b"Link" {
                         anchored_capture_image_attrs(&e, &mut anchored_stack);
+                    } else if name == b"FrameFittingOption" {
+                        anchored_frame_fitting(&e, &mut anchored_stack);
                     } else if name == b"PathPointType" {
                         anchored_extend_path_bounds(&e, &mut anchored_stack, &mut bounds_from_path);
                     } else if name == b"Contents" {
@@ -1856,6 +1858,8 @@ pub fn parse_story_with_provenance(xml: &[u8]) -> Result<(Story, StoryProvenance
                         }
                     } else if name == b"Image" || name == b"Link" {
                         anchored_capture_image_attrs(&e, &mut anchored_stack);
+                    } else if name == b"FrameFittingOption" {
+                        anchored_frame_fitting(&e, &mut anchored_stack);
                     } else if name == b"PathPointType" {
                         anchored_extend_path_bounds(&e, &mut anchored_stack, &mut bounds_from_path);
                     }
@@ -2413,6 +2417,24 @@ fn anchored_rectangle_attrs(e: &quick_xml::events::BytesStart, f: &mut AnchoredF
     f.end_cap = attr(e, b"EndCap");
     f.end_join = attr(e, b"EndJoin");
     f.miter_limit = attr(e, b"MiterLimit").and_then(|s| s.parse().ok());
+}
+
+/// An anchored rectangle's `<FrameFittingOption>`: its fit and reference
+/// point. Its crops restate the picture's `ItemTransform`, which is read.
+fn anchored_frame_fitting(e: &quick_xml::events::BytesStart, anchored_stack: &mut [AnchoredFrame]) {
+    let Some(top) = anchored_stack
+        .last_mut()
+        .filter(|f| matches!(f.frame_kind, AnchoredFrameKind::Rectangle))
+    else {
+        return;
+    };
+    let fitting = paged_model::FrameFittingOption {
+        fitting_on_empty_frame: attr(e, b"FittingOnEmptyFrame"),
+        reference_point: attr(e, b"FittingAlignment"),
+        auto_fit: attr(e, b"AutoFit").and_then(|s| s.parse::<bool>().ok()),
+        ..Default::default()
+    };
+    top.frame_fitting = (!fitting.is_empty()).then_some(fitting);
 }
 
 fn anchored_capture_image_attrs(

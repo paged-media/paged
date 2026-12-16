@@ -59,6 +59,8 @@ struct Frame {
     /// The fitting's reference point (only a Rectangle carries a fitting).
     reference: Option<String>,
     rectangle: bool,
+    /// Whether it stands in text (an inline frame of a story).
+    in_text: bool,
     /// Whether it carries picture bytes of its own.
     inline: bool,
     /// Whether its picture has a transform of its own.
@@ -67,6 +69,9 @@ struct Frame {
 
 /// The graphic frame `frame` names (its `Self`, or its address).
 fn frame_of(model: &CanvasModel, frame: &str) -> Option<Frame> {
+    if let Some(f) = inline_frame(model, frame) {
+        return Some(f);
+    }
     let address = if frame.contains(':') {
         frame.to_string()
     } else {
@@ -111,12 +116,37 @@ fn frame_of(model: &CanvasModel, frame: &str) -> Option<Frame> {
         Some(Frame {
             address: address.clone(),
             rectangle: matches!(id, ElementId::Rectangle(_)),
+            in_text: false,
             id: id.clone(),
             bounds,
             reference,
             inline,
             transformed,
         })
+    })
+}
+
+/// The graphic frame standing in a story's text that `frame` names.
+fn inline_frame(model: &CanvasModel, frame: &str) -> Option<Frame> {
+    let raw = frame.strip_prefix("rectangle:").unwrap_or(frame);
+    let f = model
+        .scene()
+        .stories
+        .iter()
+        .find_map(|s| paged_model::anchored_frame_in(&s.story.paragraphs, raw))
+        .filter(|f| matches!(f.frame_kind, paged_model::AnchoredFrameKind::Rectangle))?;
+    Some(Frame {
+        address: format!("rectangle:{raw}"),
+        id: ElementId::Rectangle(raw.to_string()),
+        bounds: f.bounds?,
+        reference: f
+            .frame_fitting
+            .as_ref()
+            .and_then(|ff| ff.reference_point.clone()),
+        rectangle: true,
+        in_text: true,
+        inline: f.image_bytes.is_some(),
+        transformed: f.image_item_transform.is_some(),
     })
 }
 
@@ -222,7 +252,8 @@ pub fn plan(
             });
             // Only a Rectangle carries a fitting (IDML `<FrameFittingOption>`).
             let fitting = fit.filter(|_| f.rectangle);
-            if let Some(fit) = fitting {
+            // An inline frame's fit is the transform it resolves to below.
+            if let Some(fit) = fitting.filter(|_| !f.in_text) {
                 ops.push(Mutation::SetElementProperty {
                     element_id: f.id.clone(),
                     path: PropertyPath::FrameFittingType,

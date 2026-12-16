@@ -153,6 +153,7 @@ fn looks(frames: &[AnchoredFrame]) -> Vec<String> {
                     f.image_link,
                     f.image_item_transform,
                     f.image_bytes.as_deref().map(fingerprint),
+                    f.frame_fitting,
                 ])
                 .to_string(),
             );
@@ -497,6 +498,17 @@ pub(crate) fn write_anchored_frame(
     write_look(writer, f)?;
     if let Some(s) = &f.setting {
         write_anchored_object_setting(writer, s)?;
+    }
+    if let Some(ff) = &f.frame_fitting {
+        let fitting: Vec<(&str, String)> = [
+            ("AutoFit", ff.auto_fit.map(|b| b.to_string())),
+            ("FittingOnEmptyFrame", ff.fitting_on_empty_frame.clone()),
+            ("FittingAlignment", ff.reference_point.clone()),
+        ]
+        .into_iter()
+        .filter_map(|(k, v)| Some((k, v?)))
+        .collect();
+        emit_empty_with_attrs(writer, "FrameFittingOption", &fitting)?;
     }
     // A picture: a link, its embedded bytes (engine ADR 1313), or both.
     // Bytes without a link are named from the frame's id, as the free

@@ -29,6 +29,7 @@
 
 use paged_scene::Document;
 
+use super::anchored_look::anchored_picture_mut;
 use super::helpers::{find_oval_mut, find_polygon_mut, find_rectangle_mut};
 use crate::error::OperationError;
 use crate::operation::{AppliedOperation, InvalidationHint, NodeId, Operation, PropertyPath};
@@ -53,13 +54,17 @@ pub(super) fn apply_place_image(
     let mut prior_fit: Option<String> = None;
     match frame {
         NodeId::Rectangle(id) => {
-            let rect = find_rectangle_mut(doc, id)
-                .ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;
-            prior_link = rect.image_link.clone();
-            rect.image_link = image_uri.map(|u| u.to_string());
+            // A picture frame standing in text is a Rectangle of its story.
+            let slots = if super::anchored_look::names_anchored(doc, frame) {
+                anchored_picture_mut(doc, id).map(|f| (&mut f.image_link, &mut f.frame_fitting))
+            } else {
+                find_rectangle_mut(doc, id).map(|r| (&mut r.image_link, &mut r.frame_fitting))
+            };
+            let (link, fitting) =
+                slots.ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;
+            prior_link = std::mem::replace(link, image_uri.map(|u| u.to_string()));
             if let Some(fit) = fit {
-                let prev_type = rect
-                    .frame_fitting
+                let prev_type = fitting
                     .as_ref()
                     .and_then(|f| f.fitting_on_empty_frame.clone());
                 // Inverse vocabulary: `Some("")` = "fit was unset"
@@ -67,19 +72,19 @@ pub(super) fn apply_place_image(
                 // empty-string-clears convention).
                 prior_fit = Some(prev_type.unwrap_or_default());
                 let new_type = (!fit.is_empty()).then(|| fit.to_string());
-                match rect.frame_fitting.as_mut() {
+                match fitting.as_mut() {
                     Some(f) => {
                         f.fitting_on_empty_frame = new_type;
                         // Clearing the last knob leaves no fitting option,
                         // so undoing a fit on a frame that had none
                         // restores none (finding SCR-5).
                         if f.is_empty() {
-                            rect.frame_fitting = None;
+                            *fitting = None;
                         }
                     }
                     None => {
                         if new_type.is_some() {
-                            rect.frame_fitting = Some(paged_model::FrameFittingOption {
+                            *fitting = Some(paged_model::FrameFittingOption {
                                 fitting_on_empty_frame: new_type,
                                 ..Default::default()
                             });

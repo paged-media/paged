@@ -8485,6 +8485,12 @@ pub struct AnchoredFrame {
     /// with the bytes of a picked file lands here (engine ADR 1313).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_bytes: Option<Vec<u8>>,
+    /// How the frame fits the picture placed in it, as
+    /// [`Rectangle::frame_fitting`]: a picture with neither crops nor a
+    /// placement of its own is placed by it. Read from an IDML frame
+    /// without its crops, which its picture's `ItemTransform` already says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_fitting: Option<FrameFittingOption>,
     /// Children of an anchored Group, in z-order. Empty for non-Group
     /// anchored frames.
     pub children: Vec<AnchoredFrame>,

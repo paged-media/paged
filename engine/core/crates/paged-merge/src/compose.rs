@@ -54,6 +54,7 @@ use paged_mutate::{PropertyPath, Value as MutateValue};
 use paged_wire::ElementId;
 use serde_json::{json, Map, Value};
 
+use crate::inline_picture;
 use crate::template::{image_placeholders, page_items, story_text, transform_bounds};
 use crate::write::{image_uri, LABEL_KEY};
 
@@ -275,23 +276,49 @@ fn value_of(records: &RecordSet, row: usize, field: &str) -> String {
 }
 
 /// Fill one copy: every text placeholder of its stories replaced in place,
-/// last first so the earlier offsets hold. An image placeholder inside text
-/// is left; picture frames are filled by the caller.
+/// last first so the earlier offsets hold, a `<<@field>>` by an inline
+/// frame with the record's picture (none for an empty reference). The ops,
+/// and the pictures they link. Graphic frames are filled by the caller.
 fn fill_ops(
     model: &CanvasModel,
     leaves: &[Leaf],
     records: &RecordSet,
     row: usize,
-) -> Vec<Mutation> {
-    let mut ops = Vec::new();
+    spec: &ComposeSpec,
+) -> (Vec<Mutation>, Vec<String>) {
+    let (mut ops, mut images) = (Vec::new(), Vec::new());
     for leaf in leaves {
         let Some(story) = &leaf.story else { continue };
         let text = story_text(model, story);
         for span in placeholder_spans(&text).into_iter().rev() {
+            let value = value_of(records, row, &span.field);
             if span.image {
+                let (start, end) = (span.start as u32, span.end as u32);
+                let at = inline_picture::stand(model, story, span.start);
+                ops.push(Mutation::DeleteRange {
+                    story_id: story.clone(),
+                    start,
+                    end,
+                    cell: None,
+                });
+                let (reference, Some(at)) = (value.trim(), at) else {
+                    continue;
+                };
+                if reference.is_empty() {
+                    continue;
+                }
+                let side = inline_picture::type_size(model, story, start, end);
+                let uri = image_uri(reference, spec.image_base.as_deref());
+                ops.extend(inline_picture::insert(
+                    story,
+                    at,
+                    [side, side],
+                    &format!("r{row}p{}", images.len()),
+                    Some((&uri, spec.fit.as_deref().unwrap_or(DEFAULT_FIT))),
+                ));
+                images.push(uri);
                 continue;
             }
-            let value = value_of(records, row, &span.field);
             let (start, end, len) = (span.start as u32, span.end as u32, value.len() as u32);
             // Insert first, then delete the placeholder after it: the value
             // takes the placeholder's style.
@@ -311,7 +338,27 @@ fn fill_ops(
             });
         }
     }
-    ops
+    (ops, images)
+}
+
+/// How a picture sits in its frame when the layout names no fit.
+const DEFAULT_FIT: &str = "Proportionally";
+
+/// Every frame of a copy a picture may go in, the same ones in the same
+/// order for the template and its copies: its members, each followed by the
+/// graphic frames standing in its text (InDesign's inline placeholders).
+fn graphics(model: &CanvasModel, leaves: &[Leaf]) -> Vec<String> {
+    leaves
+        .iter()
+        .flat_map(|l| {
+            let inline = l
+                .story
+                .iter()
+                .flat_map(|s| inline_picture::frames(model, s))
+                .map(|f| f.id);
+            std::iter::once(l.id.raw_id().to_string()).chain(inline)
+        })
+        .collect()
 }
 
 /// The stamps of the copies a previous run made of `layout`: each stamped
@@ -445,6 +492,7 @@ fn measure(
     snippet: &str,
     page: &PageId,
     records: &RecordSet,
+    spec: &ComposeSpec,
     top: f64,
 ) -> Result<Vec<SettledCopy>, String> {
     let mut sandbox = model
@@ -457,7 +505,7 @@ fn measure(
     for (row, copy) in copies.iter().enumerate() {
         let leaves = group_leaves(&sandbox, copy)
             .ok_or_else(|| format!("copy {} has no members", row + 1))?;
-        ops.extend(fill_ops(&sandbox, &leaves, records, row));
+        ops.extend(fill_ops(&sandbox, &leaves, records, row, spec).0);
         leaves_of.push(leaves);
     }
     if !ops.is_empty() {
@@ -496,17 +544,16 @@ fn write(
     let at = placed(model, &template)?;
     // Each template member's picture field, if it is a picture placeholder.
     let marked = image_placeholders(model);
-    let pictures: Vec<Option<String>> = template
+    let pictures: Vec<Option<String>> = graphics(model, &template)
         .iter()
-        .map(|l| {
-            let raw = l.id.raw_id();
+        .map(|raw| {
             spec.image_fields
                 .get(raw)
                 .or_else(|| marked.get(raw))
                 .cloned()
         })
         .collect();
-    let fit = spec.fit.as_deref().unwrap_or("Proportionally");
+    let fit = spec.fit.as_deref().unwrap_or(DEFAULT_FIT);
     let page = at[0].page.clone();
     let pages = model.pages();
     let index = pages
@@ -544,7 +591,7 @@ fn write(
         .export_elements(&[ElementId::Group(spec.group.clone())])
         .map_err(|e| format!("copy the group: {e}"))?;
 
-    let settled = measure(model, &snippet, &page, records, top)?;
+    let settled = measure(model, &snippet, &page, records, spec, top)?;
     let heights: Vec<f64> = settled.iter().map(|s| s.height).collect();
     let plan = plan_repeat(&heights, &area).map_err(|e| e.to_string())?;
 
@@ -629,12 +676,12 @@ fn write(
                 caller: None,
             });
         }
-        ops.extend(fill_ops(model, &leaves, records, row));
+        let (fill, mut images) = fill_ops(model, &leaves, records, row, spec);
+        ops.extend(fill);
         // A copy's members are the template's, in its order: each picture
         // placeholder takes its record's reference, linked as Data Merge
         // links it. An empty reference leaves the frame as designed.
-        let mut images = Vec::new();
-        for (leaf, field) in leaves.iter().zip(&pictures) {
+        for (frame, field) in graphics(model, &leaves).into_iter().zip(&pictures) {
             let Some(field) = field else { continue };
             let reference = value_of(records, row, field);
             let reference = reference.trim();
@@ -643,7 +690,7 @@ fn write(
             }
             let uri = image_uri(reference, spec.image_base.as_deref());
             ops.push(Mutation::PlaceImage {
-                element_id: leaf.id.raw_id().to_string(),
+                element_id: frame,
                 uri: uri.clone(),
                 fit: Some(fit.to_string()),
             });

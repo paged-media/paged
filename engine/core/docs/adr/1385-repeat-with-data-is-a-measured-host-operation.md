@@ -1,6 +1,6 @@
 # ADR 1385 — Repeat with data is a host operation: copies filled, measured by the composer, set in columns and rows
 
-- **Status:** Accepted 2026-12-13.
+- **Status:** Accepted 2026-12-13. Amended 2026-12-16: a picture may stand in text.
 - **Scope:** `paged-renderer` (`BuiltDocument::fitted_bounds`), `paged-canvas`
   (`CanvasModel::laid_out_bounds`), `paged-data-lower` (`repeat`: `plan_repeat`, `settle_copy`;
   `merge::field_text`), `paged-merge` (`compose`, `ComposeSpec`: the one composition),
@@ -158,3 +158,35 @@ allows writing no page), `paged-cli` `catalogue.rs` (eight copies from the light
 products, the kept catalogue made again by an apply of the next data with nine, and previewed by
 a compose with no page), `core::layouts::tests` (the catalogue read in the shape the editor's
 session part saved it and written back) and `paged-preflight`'s data rules.
+
+## Amendment (2026-12-16): a picture may stand in text
+
+A `<<@field>>` written in a text was left as it was by a repeated group and by a design a record
+is dropped on, and printed as the picture's file name by a merge. It is now the record's picture,
+an inline graphic frame standing where the placeholder stood (`paged_merge::inline_picture`, the
+one rule of the three):
+
+- **The type says the size.** The frame is a square as high as the placeholder's type, the picture
+  fitted in it (`fit`, default `Proportionally`): a designer sizes the picture by sizing
+  `<<@field>>`. No option is needed.
+- **A frame standing in the text is a placeholder too**, when InDesign's `IMG_<field>` hyperlink
+  starts from it or the caller names it (`imageFields`): it keeps the size and the place it was
+  drawn at.
+- **An empty reference** puts no picture in the text; a frame the designer drew stays as drawn in
+  a repeated group. Remove Blank Lines counts an empty picture as an empty field.
+- The measure pass fills the pictures too, so a copy's height includes them.
+
+A picture in text can be placed by name like one on the page: `PlaceImage` and
+`ReplaceImageBytes` reach a frame standing in a story, as `RelinkImage` did
+([ADR 1313](1313-an-anchored-picture-has-an-embedded-lane.md)), and such a frame has a fitting
+(`AnchoredFrame::frame_fitting`, IDML's `<FrameFittingOption>`, read, drawn and written; without
+one, the picture fills its box as before). A dropped design's report names the frame it made for
+each picture (`dataApply` with `variableSpans`, a span's `picture`), and the binding's picture is
+placed in it by the image writer.
+
+A merge's own estimate of an overset text does not count the pictures; the layout's answer, which
+the report also uses, does.
+
+Tests: `paged-merge` `inline_pictures.rs`, `data-lower`'s merge tests, `paged-canvas`
+`anchored_picture_crop.rs` (`a_fitted_anchored_picture_keeps_its_proportions`), `idml-export`
+`minted_inline_objects.rs` (`an_inline_pictures_fit_comes_back`).

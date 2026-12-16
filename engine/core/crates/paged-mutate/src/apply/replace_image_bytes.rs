@@ -56,6 +56,13 @@ pub(super) fn apply_replace_image_bytes(
     // inverse force the captured prior value back.
     let new_bytes = bytes.map(<[u8]>::to_vec);
     match frame {
+        // A picture frame standing in text: its bytes say it holds a picture.
+        NodeId::Rectangle(id) if super::anchored_look::names_anchored(doc, frame) => {
+            let f = super::anchored_look::anchored_picture_mut(doc, id)
+                .ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;
+            prior_bytes = std::mem::replace(&mut f.image_bytes, new_bytes);
+            prior_has_image_element = prior_bytes.is_some() || f.image_link.is_some();
+        }
         NodeId::Rectangle(id) => {
             let rect = find_rectangle_mut(doc, id)
                 .ok_or_else(|| OperationError::NodeNotFound(frame.clone()))?;

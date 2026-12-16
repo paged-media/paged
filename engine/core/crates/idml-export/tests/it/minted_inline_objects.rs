@@ -102,6 +102,30 @@ fn text(p: &Paragraph) -> String {
     p.runs.iter().map(|r| r.text.as_str()).collect()
 }
 
+/// The fit of a picture standing in text comes back with it.
+#[test]
+fn an_inline_pictures_fit_comes_back() {
+    let mut p = para(&["A lamp"]);
+    let mut f = rectangle("ra", 12.0, 12.0);
+    f.image_link = Some("file:///lamp.png".into());
+    f.frame_fitting = Some(paged_model::FrameFittingOption {
+        fitting_on_empty_frame: Some("Proportionally".into()),
+        reference_point: Some("TopLeftPoint".into()),
+        ..Default::default()
+    });
+    p.anchored_frames = vec![f];
+    p.anchored_frame_offsets = vec![2];
+    let (back, xml) = round_trip(Story {
+        paragraphs: vec![p],
+        ..Default::default()
+    });
+    let f = &back.paragraphs[0].anchored_frames[0];
+    let ff = f.frame_fitting.as_ref().expect(&xml);
+    assert_eq!(ff.fitting_on_empty_frame.as_deref(), Some("Proportionally"));
+    assert_eq!(ff.reference_point.as_deref(), Some("TopLeftPoint"));
+    assert_eq!(f.image_link.as_deref(), Some("file:///lamp.png"));
+}
+
 /// Two objects at one character of a run: an anchored custom-positioned
 /// frame and an inline one. Both come back at that character, in order,
 /// with their boxes and settings.

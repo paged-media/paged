@@ -264,14 +264,18 @@ pub struct Span<'a> {
     pub story: &'a str,
     pub start: u32,
     pub end: u32,
+    /// A `<<@field>>`: an empty inline frame takes its place, for the
+    /// binding's picture to be placed in.
+    pub picture: bool,
 }
 
-/// Replace every span with its variable, as one undo step: each variable
+/// Replace every span with its variable (a picture's with an inline frame
+/// as high as its type), as one undo step: each variable
 /// defined once (or its contents set when the document defines it), the
 /// spans written back to front per story so that no replacement moves an
 /// offset a later one uses. The report (`placed`: each binding's story,
-/// offset, variable and whether it was created), or an error and nothing
-/// written.
+/// offset, variable and whether it was created, or the `frame` made for its
+/// picture), or an error and nothing written.
 pub fn replace_spans(model: &mut CanvasModel, spans: &[Span<'_>]) -> Result<Value, String> {
     if spans.is_empty() {
         return Err("no span to replace".into());
@@ -288,6 +292,32 @@ pub fn replace_spans(model: &mut CanvasModel, spans: &[Span<'_>]) -> Result<Valu
     let mut ids: Vec<(&str, String)> = Vec::new();
     let mut rows = Vec::with_capacity(ordered.len());
     for s in ordered {
+        if s.picture {
+            let at = crate::inline_picture::stand(model, s.story, s.start as usize)
+                .ok_or_else(|| format!("{} has no place in {}", s.key, s.story))?;
+            let side = crate::inline_picture::type_size(model, s.story, s.start, s.end);
+            ops.push(Mutation::DeleteRange {
+                story_id: s.story.to_string(),
+                start: s.start,
+                end: s.end,
+                cell: None,
+            });
+            ops.extend(crate::inline_picture::insert(
+                s.story,
+                at,
+                [side, side],
+                &format!("pic{}", rows.len()),
+                None,
+            ));
+            rows.push(json!({
+                "binding": s.binding,
+                "key": s.key,
+                "story": s.story,
+                "offset": s.start,
+                "frame": format!("pic{}", rows.len()),
+            }));
+            continue;
+        }
         let mut created = false;
         let id = match ids.iter().find(|(k, _)| *k == s.key) {
             Some((_, id)) => id.clone(),
@@ -337,9 +367,21 @@ pub fn replace_spans(model: &mut CanvasModel, spans: &[Span<'_>]) -> Result<Valu
             "created": created,
         }));
     }
-    model
+    let made = model
         .apply_mutation(&Mutation::Batch { ops })
-        .map_err(|e| format!("the fields were not placed: {e}"))?;
+        .map_err(|e| format!("the fields were not placed: {e}"))?
+        .minted;
+    for row in &mut rows {
+        let Some(handle) = row["frame"].as_str() else {
+            continue;
+        };
+        let id = made
+            .iter()
+            .find(|m| m.handle.as_deref() == Some(handle))
+            .map(|m| m.element.raw_id().to_string())
+            .ok_or("the picture's frame was not made")?;
+        row["frame"] = json!(id);
+    }
     Ok(json!({ "placed": rows }))
 }
 

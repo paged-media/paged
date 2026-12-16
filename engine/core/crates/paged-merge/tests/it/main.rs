@@ -16,4 +16,5 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+mod inline_pictures;
 mod recordings;

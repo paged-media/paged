@@ -145,7 +145,10 @@ export async function placeRecordOn(
     end: number;
     key: string;
     value: string | null;
+    picture?: boolean;
   }[] = [];
+  // Pictures standing in the text: their binding waits for its frame.
+  const inText = new Map<string, string>();
   try {
     for (const g of geoms) {
       const storyId = (g as { storyId?: string | null }).storyId;
@@ -154,8 +157,20 @@ export async function placeRecordOn(
       const content = await d.host.document.storyContent(storyId);
       if (!content) continue;
       for (const s of spansOf(storyText(content))) {
-        if (s.image) continue;
         const id = key(s.field);
+        if (s.image) {
+          inText.set(id, s.field);
+          made.push({ binding: id, kind: "image" });
+          writes.push({
+            storyId,
+            start: s.start,
+            end: s.end,
+            key: id,
+            value: null,
+            picture: true,
+          });
+          continue;
+        }
         d.addVariableBinding(id, id, query, s.field);
         d.fixRecord(id, record);
         made.push({ binding: id, kind: "variable" });
@@ -193,12 +208,24 @@ export async function placeRecordOn(
     }
     if (made.length === 0)
       throw new Error(
-        "the design holds no <<field>> to fill: write one in a text frame (Price: <<price>>), or name a graphic frame <<@field>>",
+        "the design holds no <<field>> to fill: write one in a text frame (Price: <<price>>, or <<@photo>> for a picture), or name a graphic frame <<@field>>",
       );
     if (writes.length > 0) {
-      if (!(await commitSpanVariables(d.host, writes)))
-        throw new Error("the fields could not be placed");
-      for (const w of writes) d.placed(w.key, w.storyId);
+      const placed = await commitSpanVariables(d.host, writes);
+      if (!placed) throw new Error("the fields could not be placed");
+      for (const w of writes) {
+        const field = inText.get(w.key);
+        if (field === undefined) {
+          d.placed(w.key, w.storyId);
+          continue;
+        }
+        const frame = placed.find((p) => p.key === w.key)?.frame;
+        if (!frame)
+          throw new Error(`the picture ${field} got no frame in the text`);
+        d.addImageBinding(w.key, frame, query, field);
+        d.fixRecord(w.key, record);
+        pictures.push(w.key);
+      }
     }
     for (const id of pictures) await d.lowerBinding(id);
   } catch (err) {

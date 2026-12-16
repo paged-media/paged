@@ -52,7 +52,8 @@ transforms and asset actions run in the engine's script interpreter. On `main`:
   keeps the frame), a record onto a group or a frame (`placeRecord`: each `<<field>>` of its
   text frames becomes a variable at that record, found by the engine's `placeholder_spans`
   and written by its variable writer in one batch and one undo step (`paged_merge::variable`,
-  PM-0023 D9), and a graphic frame named `<<@field>>` that record's picture; the record is saved, so a
+  PM-0023 D9), a `<<@field>>` in the text an inline frame with that record's picture, as high as its
+  type (engine ADR 1385), and a graphic frame named `<<@field>>` that record's picture; the record is saved, so a
   refresh keeps it; over a query with a key it is placed by its key and follows it, data ADR
   568, extensions ADR 1113), a view saved from the grid's filter and sort (`saveView`: a query
   the engine compiles and compiles again when its base changes, `src/query-defs.ts`, data ADR
@@ -478,7 +479,8 @@ query, expr }` (an expression property binding, which `apply` writes with the se
 - **Data Merge** (the engine's `paged-merge`, engine ADR 1350; `src/merge.ts` hands it the
   records and the session's choices, [ADR 567](adr/567-the-merge-is-the-engines.md);
   `docs/design/oracles.md` §2). The merge reads the `<<field>>` text frames (and the chosen
-  image rectangles, and InDesign's own image placeholders) of a page and merges every record,
+  image rectangles, InDesign's own image placeholders, and pictures standing in the text) of a
+  page and merges every record,
   Single or Multiple Records, matching InDesign on all 8 recorded fixtures — the same merge
   `paged data merge`, scripts and the servers run. The limits:
   - It merges into the current document, keeping the template page or consuming it.

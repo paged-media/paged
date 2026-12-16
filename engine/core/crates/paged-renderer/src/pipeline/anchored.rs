@@ -1661,7 +1661,7 @@ fn synthetic_rectangle(
         image_clip: None,
         applied_object_style: af.applied_object_style.clone(),
         text_wrap: None,
-        frame_fitting: None,
+        frame_fitting: af.frame_fitting.clone().filter(|_| with_image),
         stroke_type: af.stroke_type.clone(),
         stroke_gap_color: None,
         stroke_gap_tint: None,

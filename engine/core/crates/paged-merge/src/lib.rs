@@ -46,6 +46,7 @@ pub mod compose;
 pub mod data_set;
 pub mod flow;
 pub mod image;
+mod inline_picture;
 pub mod lowered;
 pub mod property;
 pub mod rule;
@@ -151,6 +152,9 @@ pub struct MergedFrameReport {
     /// The image reference it was given, resolved against the base.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
+    /// The references of the pictures standing in its text, resolved so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pictures: Vec<String>,
 }
 
 /// One merged record.
@@ -483,6 +487,11 @@ pub fn merge(
                     .image
                     .as_deref()
                     .map(|i| write::image_uri(i, options.image_base.as_deref())),
+                pictures: f
+                    .pictures
+                    .iter()
+                    .map(|p| write::image_uri(&p.image, options.image_base.as_deref()))
+                    .collect(),
             });
         }
         if frames.iter().any(|f| f.overset) {
