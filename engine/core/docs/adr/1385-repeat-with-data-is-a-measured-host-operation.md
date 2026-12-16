@@ -184,9 +184,14 @@ one, the picture fills its box as before). A dropped design's report names the f
 each picture (`dataApply` with `variableSpans`, a span's `picture`), and the binding's picture is
 placed in it by the image writer.
 
+A copy of a text takes the graphic frames standing in it along, each under an id of its own
+(`<story>_an<k>`): a repeated group, a merged page, a duplicated or pasted item. A text that holds
+a text frame, a table or a footnote is still refused by name, as those carry stories of their own.
+
 A merge's own estimate of an overset text does not count the pictures; the layout's answer, which
 the report also uses, does.
 
-Tests: `paged-merge` `inline_pictures.rs`, `data-lower`'s merge tests, `paged-canvas`
+Tests: `paged-merge` `inline_pictures.rs`, `paged-mutate` `duplicate_nodes.rs`
+(`a_picture_in_the_text_is_copied_with_it`), `data-lower`'s merge tests, `paged-canvas`
 `anchored_picture_crop.rs` (`a_fitted_anchored_picture_keeps_its_proportions`), `idml-export`
 `minted_inline_objects.rs` (`an_inline_pictures_fit_comes_back`).

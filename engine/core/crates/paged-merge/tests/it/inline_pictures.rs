@@ -282,6 +282,39 @@ fn an_inline_frame_is_filled_at_its_own_size__feat__data_compose_repeat_group() 
     }
 }
 
+/// A page with a picture in its text is copied, the picture under an id of
+/// its own.
+#[test]
+fn a_page_is_copied_with_the_pictures_in_its_text__feat__data_compose_repeat_group() {
+    let mut m = blank();
+    let (_, story) = text_frame(&mut m, "See here");
+    m.apply_mutation(&Mutation::InsertAnchoredFrame {
+        story_id: story,
+        offset: 4,
+        width: 30.0,
+        height: 12.0,
+        image_uri: None,
+        paragraph: None,
+        kind: None,
+        layout: None,
+        cell: None,
+    })
+    .unwrap();
+    let page_id = PageId(m.pages()[0].self_id.clone());
+    m.apply_mutation(&Mutation::DuplicatePage { page: page_id })
+        .unwrap();
+    assert_eq!(shown(&m), ["See [30×12 - -]here", "See [30×12 - -]here"]);
+    let ids: Vec<_> = m
+        .scene()
+        .stories
+        .iter()
+        .flat_map(|s| &s.story.paragraphs)
+        .flat_map(|p| &p.anchored_frames)
+        .map(|a| a.self_id.clone().unwrap())
+        .collect();
+    assert_ne!(ids[0], ids[1]);
+}
+
 /// A record dropped on a design: the span becomes a frame the report names,
 /// and the image writer places the binding's picture in it, as a link and
 /// as bytes.

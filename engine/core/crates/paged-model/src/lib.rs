@@ -31,6 +31,7 @@
 //! compile unchanged.
 
 pub mod affine;
+mod anchored;
 pub mod appearance;
 pub mod comments;
 pub mod content_control;
@@ -8810,26 +8811,6 @@ impl AnchoredLayout {
     /// The wrap this object makes, when it makes one.
     pub fn active_wrap(&self) -> Option<TextWrap> {
         self.text_wrap.filter(|w| w.mode.is_active())
-    }
-}
-
-impl AnchoredFrame {
-    /// Whether the frame carries anything of a look beyond its fill and
-    /// stroke colours: an opacity, a blend mode, an effect in any slot or
-    /// stack, a target setting. Such a frame's picture is painted inside
-    /// its effect run (see the renderer's anchored pass).
-    pub fn has_transparency(&self) -> bool {
-        self.opacity.is_some()
-            || self.blend_mode.is_some()
-            || self.drop_shadow.is_some()
-            || self.effects.is_some()
-            || !self.effect_stack.is_empty()
-            || self.fill_transparency.is_some()
-            || self.stroke_transparency.is_some()
-            || self.content_transparency.is_some()
-            || self.fill_drop_shadow.is_some()
-            || self.stroke_drop_shadow.is_some()
-            || self.content_drop_shadow.is_some()
     }
 }
 

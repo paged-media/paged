@@ -61,9 +61,13 @@
 //!   relation is keyed by id and has no clone semantics yet;
 //! * a THREADED text frame (it shares its story with other frames, and
 //!   a copy of "this frame's part of the story" is not defined);
-//! * a text frame whose story holds something with an id of its own — a
-//!   table, an anchored object, a footnote. A plain copy would put the
-//!   same id in the document twice.
+//! * a text frame whose story holds something with an id of its own that
+//!   this op does not renew — a table, an anchored text frame (it has a
+//!   story of its own), a footnote. A plain copy would put the same id in
+//!   the document twice.
+//!
+//! A graphic frame standing in the text is copied with it under a fresh id
+//! (engine ADR 1385, amendment 2026-12-16).
 //!
 //! A hyperlink SOURCE is not refused (paged.data D-24 — every Data Merge
 //! placeholder is one): the copy's sources are re-minted and every
@@ -180,6 +184,12 @@ fn is_anchored_in_a_story(doc: &Document, id: &str) -> bool {
     })
 }
 
+/// Whether an object standing in a text is, or holds, a text frame: a copy
+/// of it would need a copy of that frame's story too.
+fn has_a_story(a: &paged_model::AnchoredFrame) -> bool {
+    a.parent_story.is_some() || a.children.iter().any(has_a_story)
+}
+
 /// Why `story` cannot be copied as it stands, if it cannot: the first
 /// thing in it that carries an id of its own.
 pub(super) fn story_blocker(story: &paged_model::Story) -> Option<&'static str> {
@@ -188,8 +198,8 @@ pub(super) fn story_blocker(story: &paged_model::Story) -> Option<&'static str> 
             if p.table.is_some() {
                 return Some("a table");
             }
-            if !p.anchored_frames.is_empty() {
-                return Some("an anchored object");
+            if p.anchored_frames.iter().any(has_a_story) {
+                return Some("an anchored text frame");
             }
             if !p.footnotes.is_empty() {
                 return Some("a footnote");
@@ -207,7 +217,30 @@ pub(super) fn names_source(link_source: &str, id: &str) -> bool {
     link_source == id || tail(link_source) == tail(id)
 }
 
-/// D-24 — make the copied `story` (now named `story_id`) own its
+/// Give every object standing in the copied `story` an id of its own,
+/// derived from the story's (`<story>_an<k>`, as [`relink_copied_story`]'s).
+fn renew_anchored(story: &mut paged_model::Story, bare: &str) {
+    fn renew(a: &mut paged_model::AnchoredFrame, bare: &str, n: &mut usize) {
+        if a.self_id.is_some() {
+            a.self_id = Some(format!("{bare}_an{n}"));
+            *n += 1;
+        }
+        for c in &mut a.children {
+            renew(c, bare, n);
+        }
+    }
+    let mut n = 0;
+    for a in story
+        .paragraphs
+        .iter_mut()
+        .flat_map(|p| &mut p.anchored_frames)
+    {
+        renew(a, bare, &mut n);
+    }
+}
+
+/// D-24 — make the copied `story` (now named `story_id`) own what stands
+/// in it: the graphic frames in its text ([`renew_anchored`]) and its
 /// hyperlink sources. Every distinct run-level source gets a fresh id,
 /// and every designmap `<Hyperlink>` that owned the original source is
 /// copied onto the new one (same destination, fresh `Self`). Returns the
@@ -224,6 +257,7 @@ pub(super) fn relink_copied_story(
     story_id: &str,
 ) -> Vec<String> {
     let bare = story_id.rsplit('/').next().unwrap_or(story_id).to_string();
+    renew_anchored(story, &bare);
     let mut remap: Vec<(String, String)> = Vec::new();
     for p in &mut story.paragraphs {
         for r in &mut p.runs {

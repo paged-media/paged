@@ -734,33 +734,103 @@ fn a_threaded_text_frame_is_refused_by_name() {
 }
 
 #[test]
-fn a_story_with_ids_of_its_own_is_refused_by_name() {
-    for (sample, what) in [("tables", "a table"), ("anchored", "an anchored object")] {
-        let mut doc = fixture(sample);
-        let frame = doc
-            .spreads
-            .iter()
-            .flat_map(|p| p.spread.text_frames.iter())
-            .find_map(|f| {
-                let story = doc
-                    .stories
-                    .iter()
-                    .find(|s| Some(&s.self_id) == f.parent_story.as_ref())?;
-                let hit = story.story.paragraphs.iter().any(|p| match sample {
-                    "tables" => p.table.is_some(),
-                    _ => !p.anchored_frames.is_empty(),
-                });
-                (hit && f.next_text_frame.as_deref().is_none_or(|n| n == "n"))
-                    .then(|| f.self_id.clone())
-                    .flatten()
-            })
-            .unwrap_or_else(|| panic!("{sample} carries a frame whose story holds {what}"));
-        let why = refusal(&mut doc, &[NodeId::TextFrame(frame)]);
-        assert!(
-            why.contains(what) || why.contains("threaded"),
-            "{sample}: {why}"
-        );
+fn a_story_with_a_table_is_refused_by_name() {
+    let mut doc = fixture("tables");
+    let frame = doc
+        .spreads
+        .iter()
+        .flat_map(|p| p.spread.text_frames.iter())
+        .find_map(|f| {
+            let story = doc
+                .stories
+                .iter()
+                .find(|s| Some(&s.self_id) == f.parent_story.as_ref())?;
+            let hit = story.story.paragraphs.iter().any(|p| p.table.is_some());
+            (hit && f.next_text_frame.as_deref().is_none_or(|n| n == "n"))
+                .then(|| f.self_id.clone())
+                .flatten()
+        })
+        .expect("a frame whose story holds a table");
+    let why = refusal(&mut doc, &[NodeId::TextFrame(frame)]);
+    assert!(why.contains("a table") || why.contains("threaded"), "{why}");
+}
+
+/// Put `object` at the start of the first paragraph of `story`.
+fn stand_in(doc: &mut Document, story: &str, object: paged_model::AnchoredFrame) {
+    let story = doc.stories.iter_mut().find(|s| s.self_id == story);
+    let paragraph = &mut story.expect("the story").story.paragraphs[0];
+    paragraph.anchored_frames.push(object);
+    paragraph.anchored_frame_offsets.push(0);
+}
+
+/// The ids of what stands in `story`, groups' children after their group.
+fn standing(doc: &Document, story: &str) -> Vec<String> {
+    fn ids(a: &paged_model::AnchoredFrame, out: &mut Vec<String>) {
+        out.extend(a.self_id.clone());
+        a.children.iter().for_each(|c| ids(c, out));
     }
+    let mut out = Vec::new();
+    doc.stories
+        .iter()
+        .filter(|s| s.self_id == story)
+        .flat_map(|s| &s.story.paragraphs)
+        .flat_map(|p| &p.anchored_frames)
+        .for_each(|a| ids(a, &mut out));
+    out
+}
+
+/// Engine ADR 1385, amendment 2026-12-16: a graphic frame standing in a
+/// text is copied with it under an id of its own; a text frame there has a
+/// story of its own and is refused.
+#[test]
+fn a_picture_in_the_text_is_copied_with_it() {
+    let graphic = |id: &str| paged_model::AnchoredFrame {
+        self_id: Some(id.to_string()),
+        ..Default::default()
+    };
+    let mut doc = fixture("text");
+    let (frame, story) = plain_text_frame(&doc);
+    let node = NodeId::TextFrame(frame);
+    stand_in(&mut doc, &story, graphic("pic"));
+    stand_in(
+        &mut doc,
+        &story,
+        paged_model::AnchoredFrame {
+            frame_kind: paged_model::AnchoredFrameKind::Group,
+            children: vec![graphic("in-group")],
+            ..graphic("group")
+        },
+    );
+    let before = snapshot(&doc);
+    let applied = apply(
+        &mut doc,
+        &duplicate(std::slice::from_ref(&node), 12.0, 12.0),
+    )
+    .expect("a text with pictures duplicates");
+    let copy = minted(&applied).1[0].clone();
+    assert_eq!(standing(&doc, &story), ["pic", "group", "in-group"]);
+    let copied = standing(&doc, &copy);
+    assert_eq!(copied.len(), 3);
+    for (i, id) in copied.iter().enumerate() {
+        assert!(!["pic", "group", "in-group"].contains(&id.as_str()), "{id}");
+        assert!(!copied[..i].contains(id), "{copied:?}");
+    }
+
+    let after = snapshot(&doc);
+    let undone = apply(&mut doc, &applied.inverse).expect("undo");
+    assert_eq!(snapshot(&doc), before);
+    apply(&mut doc, &undone.inverse).expect("redo");
+    assert_eq!(snapshot(&doc), after, "redo brings the same ids back");
+    apply(&mut doc, &applied.inverse).expect("undo again");
+
+    let text = paged_model::AnchoredFrame {
+        frame_kind: paged_model::AnchoredFrameKind::TextFrame,
+        parent_story: Some(story.clone()),
+        ..graphic("text-in-text")
+    };
+    stand_in(&mut doc, &story, text);
+    let why = refusal(&mut doc, &[node]);
+    assert!(why.contains("an anchored text frame"), "{why}");
 }
 
 // ── refusals ────────────────────────────────────────────────────────

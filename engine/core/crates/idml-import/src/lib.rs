@@ -34,6 +34,7 @@ use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 
 mod anchored_fx;
+mod anchored_item;
 pub mod designmap;
 mod effect_xml;
 pub mod graphic;
