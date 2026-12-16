@@ -190,7 +190,9 @@ describe.skipIf(!ready && !required)(
       const mod = await loadBundleModule();
       const h = await open();
       h.loadBundle(mod.dataBundle);
-      const s = mod.sessionFor(h.host)!;
+      // `h.host` is the last bundle's: the data module's is kept.
+      const dataHost = h.host;
+      const s = mod.sessionFor(dataHost)!;
       let consumer!: BundleHost;
       h.loadBundle({
         manifest: CONSUMER,
@@ -210,7 +212,7 @@ describe.skipIf(!ready && !required)(
       await s.lowerAll();
       await s.captureDataSet("Third", 2);
       expect((await s.applyDataSet("Third")).applied).toBe(1);
-      expect(await fieldValue(h.host, "v_price")).toBe("29.99");
+      expect(await fieldValue(dataHost, "v_price")).toBe("29.99");
 
       // What the workspace does while the user looks around.
       expect(await s.newlyOversetAt(1)).toEqual([]);
@@ -229,7 +231,7 @@ describe.skipIf(!ready && !required)(
       });
       expect(defaultDecision(row!)).toBe("keep");
       expect(await s.refreshFields()).toBe(0);
-      expect(await fieldValue(h.host, "v_price")).toBe("29.99");
+      expect(await fieldValue(dataHost, "v_price")).toBe("29.99");
     });
 
     it("a per-record paragraph rule styles the paragraphs of the records that fire [data.rule.authoring]", async () => {
