@@ -62,12 +62,11 @@ const QUERY: DataTableInfo = {
   writable: false,
 };
 
-/** Runs the SQL the grid writes for a query (`gridSql` with its records
- *  numbered), wrapped in a count or a LIMIT/OFFSET window. */
+/** Runs the SQL the grid writes for a query: its count (`countSql`), or
+ *  its records numbered (`gridSql`) in a LIMIT/OFFSET window. */
 function run(sql: string): Row[] {
-  let m = /^SELECT count\(\*\) AS n FROM \((.*)\)$/s.exec(sql);
-  if (m) return [{ n: run(m[1]!).length }];
-  m = /^(.*) LIMIT (\d+) OFFSET (\d+)$/s.exec(sql);
+  if (sql === 'SELECT count(*) AS n FROM "q"') return [{ n: ROWS.length }];
+  let m = /^(.*) LIMIT (\d+) OFFSET (\d+)$/s.exec(sql);
   if (m) return run(m[1]!).slice(Number(m[3]), Number(m[3]) + Number(m[2]));
   m =
     /^SELECT \* FROM \(SELECT row_number\(\) OVER \(\) - 1 AS "__record", \* FROM "q"\)(?: ORDER BY "(\w+)"( DESC)?)?$/s.exec(
