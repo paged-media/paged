@@ -324,6 +324,7 @@ pub const MAX_JSON_DEPTH: usize = 256;
 /// gigabytes, an object tree that shares its children doubles per level,
 /// and a deep or cyclic one runs the native stack out. This walks the same
 /// data properties first and counts them.
+/// A whole number crosses as an integer.
 pub fn value_to_json(value: &JsValue, ctx: &mut Context) -> JsResult<Option<Value>> {
     let too_large = || {
         JsNativeError::range()
@@ -384,7 +385,30 @@ pub fn value_to_json(value: &JsValue, ctx: &mut Context) -> JsResult<Option<Valu
         }
         stack.extend(children.into_iter().map(|v| (v, depth + 1)));
     }
-    value.to_json(ctx)
+    let mut json = value.to_json(ctx)?;
+    if let Some(json) = &mut json {
+        whole_numbers(json);
+    }
+    Ok(json)
+}
+
+/// A whole number stays whole: JavaScript has one number type, and Boa
+/// answers what does not fit an `i32` as a float, so a timestamp would reach
+/// an integer option, or a record's integer key, as `1797410714241.0`.
+fn whole_numbers(value: &mut Value) {
+    /// The integers a JavaScript number holds exactly.
+    const EXACT: f64 = 9_007_199_254_740_991.0;
+    match value {
+        Value::Number(n) if n.is_f64() => {
+            let f = n.as_f64().unwrap_or_default();
+            if f.fract() == 0.0 && f != 0.0 && f.abs() <= EXACT {
+                *n = (f as i64).into();
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(whole_numbers),
+        Value::Object(map) => map.values_mut().for_each(whole_numbers),
+        _ => {}
+    }
 }
 
 fn context(budget: JsBudget) -> Result<Context, String> {

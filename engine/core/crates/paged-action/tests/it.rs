@@ -330,6 +330,26 @@ fn a_value_too_large_for_json_is_refused_not_allocated() {
     );
 }
 
+/// A timestamp or a long key is an integer on this side too; what JavaScript
+/// does not hold exactly, and a fraction, stay floats.
+#[test]
+fn a_whole_number_crosses_as_an_integer() {
+    use paged_action::js::eval;
+    let budget = JsBudget::default();
+    let out = eval(
+        "({ at: 1797410714241, list: [-5000000000, 0.5], big: 2 ** 60, half: 10 / 4 })",
+        budget,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        out,
+        json!({ "at": 1_797_410_714_241_i64, "list": [-5_000_000_000_i64, 0.5],
+                "big": (1_u64 << 60) as f64, "half": 2.5 })
+    );
+    assert!(out["at"].is_i64() && out["list"][0].is_i64() && out["big"].is_f64());
+}
+
 /// Engine ADR 001 (amendment of 2026-12-06): the sandbox speaks Annex B, the
 /// web-legacy syntax and built-ins ExtendScript relies on, in every context
 /// (an action, a build script, the editor's scripts).
