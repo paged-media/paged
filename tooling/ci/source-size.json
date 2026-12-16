@@ -3,7 +3,7 @@
   "limit": 2000,
   "files": {
     "engine/core/crates/paged-model/src/lib.rs": 11248,
-    "engine/core/crates/idml-export/src/rewrite.rs": 10405,
+    "engine/core/crates/idml-export/src/rewrite.rs": 10367,
     "engine/core/crates/paged-renderer/src/pipeline/build_engine.rs": 10263,
     "modules/image/image-js/src/lib.rs": 8794,
     "modules/image/glue/src/session.ts": 8747,
@@ -15,7 +15,7 @@
     "engine/core/crates/paged-script/src/lib.rs": 6129,
     "engine/core/crates/idml-import/src/spread.rs": 5868,
     "engine/core/crates/paged-canvas/src/channel.rs": 5666,
-    "modules/data/packages/data-bundle/src/session.ts": 5392,
+    "modules/data/packages/data-bundle/src/session.ts": 5377,
     "engine/core/crates/idml-import/src/story.rs": 4699,
     "modules/image/glue/src/engine.ts": 4630,
     "modules/doc/docx-lower/src/lib.rs": 4424,

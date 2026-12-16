@@ -156,6 +156,8 @@ export interface ReviewContext {
   /** Re-resolve and write one variable binding's placed field(s); the number
    *  written, or null when the fields could not be read. */
   writeVariable(id: string): Promise<number | null>;
+  /** Drop the text kept for the record a binding shows (Keep mine). */
+  dropKept(e: DataEngineLike, id: string): void;
   markDirty(): void;
   report(d: SessionDiagnostic): void;
   emit(): void;
@@ -179,6 +181,13 @@ export function syncStatus(e: DataEngineLike, id: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** Whether a binding's content is the user's: pinned, or replaced by hand or
+ *  by a data set. No pass over the document writes it (ADR 553). */
+export function isHeld(e: DataEngineLike | null, id: string): boolean {
+  const status = e && syncStatus(e, id);
+  return status === "pinned" || status === "overridden";
 }
 
 const errText = (err: unknown) =>
@@ -321,6 +330,7 @@ export function reviewMethods(ctx: ReviewContext): ReviewSession {
       if (!e) return false;
       const kind = ctx.listBindings().find((b) => b.id === id)?.kind;
       if (!kind) return false;
+      ctx.dropKept(e, id); // or the resolve writes the kept text again
       e.relink(id);
       ctx.markDirty();
       const ok = await writeNow(id, kind);

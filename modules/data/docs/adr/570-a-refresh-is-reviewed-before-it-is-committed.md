@@ -38,3 +38,11 @@ taken or refused whole, and a refusal was forgotten when the document was reopen
   `data.override.conflict` (engine ADR 1387) until someone decides.
 - Kept text per record for a binding that shows many records (a flow, a table): since 2026-12-16,
   see [data ADR 571](571-repeat-with-data.md)'s amendment of that date and engine ADR 1387's.
+
+## Amendment (2026-12-17): a kept text ends when the user replaces it
+
+A text kept by Keep mine was saved until a review accepted the source. Applying a data set
+([ADR 557](557-variables-and-data-sets.md)) replaced the text in the document and left the saved one,
+so the next pass that resolved the field wrote the earlier text over the data set's. Now applying a
+data set drops the text kept for the record each written field shows, and so does Accept source. The
+next review asks about the new text.

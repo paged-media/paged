@@ -135,3 +135,16 @@ key, template slot and binding; the applied baseline moves only after the write 
 mine is saved with the document against the incoming value it was made for, and asked again when
 the source changes; Later leaves a change for the next review. The sync states themselves stay
 the engine's and are not saved.
+
+## Amendment (2026-12-17): the document update leaves the user's content
+
+The protection now covers the whole-document pass. `lowerAll` (Place on page) resolved every
+binding without reading its status, so it put a pinned or overridden one back on live data and the
+field loop after it wrote over the user's text; the Consequences above record that gap. A pass
+leaves a binding whose status is `Pinned` or `Overridden`, and the status line says how many fields
+it left. A variable that stands nowhere in the document yet is still placed.
+
+Resolving one binding stays the user's action that re-links: Accept source, and Place this record
+([ADR 569](569-preview-is-a-read.md)). What such an action writes is the record the field shows:
+Accept source, a changed locale and a changed display pattern used to write the first record's
+value into a field placed at another one.

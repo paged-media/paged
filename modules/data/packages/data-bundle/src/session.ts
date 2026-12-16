@@ -78,7 +78,12 @@ import { hasDocumentsDoors } from "./merge-command";
 import { hostWasm } from "./bin-url";
 import { t as tr } from "@paged-media/strings";
 import { BINDINGS, ISSUES, SOURCES, STATUS } from "./messages";
-import { reviewMethods, syncStatus, type ReviewSession } from "./review";
+import {
+  isHeld,
+  reviewMethods,
+  syncStatus,
+  type ReviewSession,
+} from "./review";
 import {
   recordTemplateMethods,
   type RecordTemplateMethods,
@@ -128,7 +133,12 @@ import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
 import { boundFieldReads, type BoundFieldMethods } from "./bound-fields";
 import { candidates, type CandidateMethods } from "./candidates";
 import { recordContents } from "./record-contents";
-import { refreshReview, type RefreshReviewMethods } from "./refresh-review";
+import {
+  dropReplacedKept,
+  refreshReview,
+  variableWriter,
+  type RefreshReviewMethods,
+} from "./refresh-review";
 import { keptTextIssues, keptTexts, type KeptTextMethods } from "./kept-texts";
 import { repeat, type RepeatMethods } from "./repeat";
 import { outputChoice, type OutputMethods, type OutputState } from "./output";
@@ -734,7 +744,7 @@ export interface DataSourceSession
 
   /** Resolve a binding and commit its lowered content to the document. */
   lowerBinding(id: string): Promise<void>;
-  /** Refresh, then resolve + commit every binding. */
+  /** Refresh, then resolve + commit every binding the user did not pin or edit. */
   lowerAll(): Promise<void>;
   /** §9 record-preview stepper: the count of records ingested for a query — the
    *  stepper's "of N" upper bound. Requires the query's result to be ingested
@@ -1874,10 +1884,7 @@ export function createSession(
           (await host.document.placeholders()) as PlaceholderField[];
         for (const p of placed) {
           if (p.plugin !== FIELD_PLUGIN) continue;
-          // First occurrence wins: a variable placed twice in a document is a
-          // real authoring case, and the refresh loop (refreshFields) updates
-          // EVERY copy — this apply path drives the first, then refreshFields
-          // brings the rest in line on the next resolve.
+          // First occurrence wins: the set writes one copy of an old field.
           if (!(p.key in fields))
             fields[p.key] = { storyId: p.storyId, offset: p.offset };
         }
@@ -2568,43 +2575,13 @@ export function createSession(
     }),
   ];
 
-  /** Re-resolve one variable binding and write its placed field(s) — the
-   *  single-binding half of `refreshFields`, for accept-source, a changed
-   *  locale and a changed display pattern. The caller decided the write is
-   *  wanted (it does not read the sync state). */
-  async function writeVariable(id: string): Promise<number | null> {
-    const e = await ensureEngine();
-    const fields = await readOwnFields("refresh", id);
-    if (fields === null) return null;
-    let value: string | null;
-    try {
-      const lowered = e.resolve_lowered(id) as {
-        kind?: string;
-        text?: string;
-        hidden?: boolean;
-      } | null;
-      if (lowered?.kind !== "variable") return 0;
-      value = lowered.hidden ? null : (lowered.text ?? null);
-    } catch (err) {
-      report({
-        level: "warn",
-        source: "refresh",
-        binding: id,
-        message: `did not resolve: ${errText(err)}`,
-      });
-      return null;
-    }
-    const writes = fields
-      .filter((f) => f.value !== value)
-      .map((f) => ({
-        storyId: f.storyId,
-        offset: f.offset,
-        key: id,
-        value,
-        ...(f.variable ? { variable: f.variable } : {}),
-      }));
-    return writeFields("refresh", writes);
-  }
+  const writeVariable = variableWriter({
+    engine: () => ensureEngine(),
+    fields: (id) => readOwnFields("refresh", id),
+    resolveFor: (e, id) => resolveFor(e, id),
+    writeFields: (writes) => writeFields("refresh", writes),
+    report: (d) => report(d),
+  });
 
   // ADR 558/559 — property bindings, element labels, restore from labels.
   const props = propertyMethods({
@@ -3492,6 +3469,7 @@ export function createSession(
       setPinned: (id, pinned) => self.setPinned(id, pinned),
       lowerBinding: (id) => self.lowerBinding(id),
       writeVariable,
+      dropKept: (e, id) => dropReplacedKept(e, [id], shownRecord),
       markDirty,
       report,
       emit,
@@ -4066,6 +4044,9 @@ export function createSession(
         state.status = "ready";
         if (result.applied > 0) {
           appliedSet = name;
+          const set = applies.map((a) => a.variable);
+          const written = set.filter((id) => !(id in result.skipped));
+          dropReplacedKept(e, written, shownRecord);
           markDirty();
         }
         const skippedCount = Object.keys(result.skipped).length;
@@ -4439,7 +4420,11 @@ export function createSession(
       lowerCtx = ctx;
       try {
         for (const id of [...bindingIds]) {
-          await this.lowerBinding(id);
+          const field = bindingKinds.get(id) === "variable";
+          // The user's pinned or edited content stays (ADR 553).
+          if (!isHeld(engine, id) || (field && !placedVariables.has(id)))
+            await this.lowerBinding(id);
+          else if (field) ctx.refreshFields = true; // counts it as left
         }
         if (ctx.variables!.length > 0) await settleLabel();
         const placed = await commitLoweredVariables(host, ctx.variables!, ctx);

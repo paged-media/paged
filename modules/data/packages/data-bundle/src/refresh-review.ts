@@ -107,6 +107,79 @@ export interface RefreshContext {
 const errText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
+/** The record a field shows: where the key its binding keeps is now, else the
+ *  one it is placed at. `null`: its key is gone or held twice. */
+function recordShown(
+  e: DataEngineLike,
+  id: string,
+  shownRecord: (id: string) => number | undefined,
+): number | undefined | null {
+  const placed = e.kept_placement?.(id) ?? null;
+  if (placed?.kind === "unresolved") return null;
+  return placed?.kind === "at" ? placed.record : shownRecord(id);
+}
+
+/** A data set gave these bindings another text: the text kept for the record
+ *  each one shows (Keep mine) was replaced by the user and goes, or a later
+ *  pass would write it over the set's. */
+export function dropReplacedKept(
+  e: DataEngineLike,
+  ids: readonly string[],
+  shownRecord: (id: string) => number | undefined,
+): void {
+  for (const id of ids) {
+    const record = recordShown(e, id, shownRecord);
+    if (record !== null) e.clear_override_at?.(id, record ?? 0);
+  }
+}
+
+/** Re-resolve one variable binding at the record it shows and write its
+ *  placed field(s): the single-binding half of `refreshFields`, for accept
+ *  source, a changed locale and a changed display pattern. The caller decided
+ *  the write is wanted (it does not read the sync state). Null when the
+ *  fields could not be read. */
+export function variableWriter(ctx: {
+  engine(): Promise<DataEngineLike>;
+  fields(binding: string): Promise<PlaceholderField[] | null>;
+  resolveFor(e: DataEngineLike, binding: string): unknown;
+  writeFields(writes: readonly FieldWrite[]): Promise<number>;
+  report(d: SessionDiagnostic): void;
+}): (id: string) => Promise<number | null> {
+  return async (id) => {
+    const e = await ctx.engine();
+    const fields = await ctx.fields(id);
+    if (fields === null) return null;
+    let value: string | null;
+    try {
+      const lowered = ctx.resolveFor(e, id) as {
+        kind?: string;
+        text?: string;
+        hidden?: boolean;
+      } | null;
+      if (lowered?.kind !== "variable") return 0;
+      value = lowered.hidden ? null : (lowered.text ?? null);
+    } catch (err) {
+      ctx.report({
+        level: "warn",
+        source: "refresh",
+        binding: id,
+        message: `did not resolve: ${errText(err)}`,
+      });
+      return null;
+    }
+    const writes = fields
+      .filter((f) => f.value !== value)
+      .map((f) => ({
+        storyId: f.storyId,
+        offset: f.offset,
+        key: id,
+        value,
+        ...(f.variable ? { variable: f.variable } : {}),
+      }));
+    return ctx.writeFields(writes);
+  };
+}
+
 export function refreshReview(ctx: RefreshContext) {
   /** Each of our variable fields and its binding's value now, read only. */
   async function proposals(): Promise<{
@@ -122,10 +195,8 @@ export function refreshReview(ctx: RefreshContext) {
     for (const f of ours) {
       if (seen.has(f.key)) continue;
       seen.add(f.key);
-      const placed = e.kept_placement?.(f.key) ?? null;
-      if (placed?.kind === "unresolved") continue; // the issues say why
-      const record =
-        placed?.kind === "at" ? placed.record : ctx.shownRecord(f.key);
+      const record = recordShown(e, f.key, ctx.shownRecord);
+      if (record === null) continue; // the issues say why
       let incoming: string | null;
       try {
         if (typeof e.preview_display !== "function") return null;

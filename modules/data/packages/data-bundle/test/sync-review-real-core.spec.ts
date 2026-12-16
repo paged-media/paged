@@ -234,6 +234,85 @@ describe.skipIf(!ready && !required)(
       expect(await fieldValue(dataHost, "v_price")).toBe("29.99");
     });
 
+    it("the document update leaves the user's fields; a data set replaces a kept text [data.bind.sync-review]", async () => {
+      expect(ready).toBe(true);
+      const mod = await loadBundleModule();
+      const h1 = await open();
+      h1.loadBundle(mod.dataBundle);
+      const s = mod.sessionFor(h1.host)!;
+      await s.whenRestored();
+      await s.registerCsvSource("products", CSV);
+      s.addQuery(
+        "q",
+        "SELECT sku, price FROM products ORDER BY sku",
+        "recordStream",
+      );
+      s.addVariableBinding("v_price", "anchor", "q", "price");
+      s.addVariableBinding("v_sku", "anchor", "q", "sku");
+      await s.lowerAll();
+      await s.captureDataSet("Second", 1);
+      await s.captureDataSet("Third", 2);
+
+      // The third record's values, kept in a refresh review.
+      await s.applyDataSet("Third");
+      await s.refreshData();
+      await s.commitRefresh({ v_price: "keep", v_sku: "keep" });
+      expect(await fieldValue(h1.host, "v_price")).toBe("29.99");
+
+      // Another set replaces them: what was kept before goes with it, and
+      // an update of the whole document writes neither it nor the source.
+      expect((await s.applyDataSet("Second")).applied).toBe(2);
+      expect(await fieldValue(h1.host, "v_price")).toBe("19.99");
+      await s.lowerAll();
+      expect(await fieldValue(h1.host, "v_price")).toBe("19.99");
+      expect(await fieldValue(h1.host, "v_sku")).toBe("B-2");
+      expect(
+        (await s.bindingSync()).find((b) => b.id === "v_price")?.status,
+      ).toBe("overridden");
+
+      // The same in the document reopened.
+      await h1.willSave.fire();
+      const h2 = await open(await exportPaged(h1.host));
+      h2.loadBundle(mod.dataBundle);
+      const s2 = mod.sessionFor(h2.host)!;
+      await s2.whenRestored();
+      await s2.lowerAll();
+      expect(await fieldValue(h2.host, "v_price")).toBe("19.99");
+
+      // The source is written when the user asks for it, the kept text of a
+      // field they accept it for included.
+      await s2.commitRefresh({ v_price: "keep" });
+      expect(await s2.acceptSource("v_price")).toBe(true);
+      expect(await fieldValue(h2.host, "v_price")).toBe("9.99");
+    });
+
+    it("a field at another record keeps that record when its format or locale changes [data.bind.sync-review]", async () => {
+      expect(ready).toBe(true);
+      const mod = await loadBundleModule();
+      const h = await open();
+      h.loadBundle(mod.dataBundle);
+      const s = mod.sessionFor(h.host)!;
+      await s.whenRestored();
+      await s.registerCsvSource("products", CSV);
+      s.addQuery(
+        "q",
+        "SELECT sku, price FROM products ORDER BY sku",
+        "recordStream",
+      );
+      s.addVariableBinding("v_price", "anchor", "q", "price");
+      await s.lowerAll();
+      // Place this record: the second.
+      await s.previewRecord("v_price", 1);
+      expect(await fieldValue(h.host, "v_price")).toBe("19.99");
+      await s.setBindingFormat("v_price", { kind: "currency", decimals: 2 });
+      expect(await fieldValue(h.host, "v_price")).toBe("$19.99");
+      await s.setBindingLocale("v_price", "fr");
+      expect(await fieldValue(h.host, "v_price")).toBe("19,99\u00a0€");
+      await s.pin("v_price");
+      expect(await s.acceptSource("v_price")).toBe(true);
+      expect(await fieldValue(h.host, "v_price")).toBe("19,99\u00a0€");
+    });
+
     it("a per-record paragraph rule styles the paragraphs of the records that fire [data.rule.authoring]", async () => {
       expect(ready).toBe(true);
       const mod = await loadBundleModule();
