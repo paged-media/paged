@@ -19,6 +19,7 @@ mod data_catalogue;
 mod data_compose;
 mod data_flow;
 mod data_image;
+mod data_preview;
 mod data_property;
 mod data_rule;
 mod data_set;

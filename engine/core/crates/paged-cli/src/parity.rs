@@ -788,6 +788,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "the command line lowers the recipe's bindings; a plug-in hands the content its \
                  data engine lowered to a script's dataApply",
             ),
+            (
+                "preview",
+                "a preview of lowered content; the command line previews the recipe's own with \
+                 paged data candidate",
+            ),
         ],
         not_options: &[
             ("doc", "the document: paged.open's path"),
@@ -827,6 +832,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "lowered",
                 "the command line lowers the recipe's bindings; a plug-in hands the content its \
                  data engine lowered to a script's dataApply",
+            ),
+            (
+                "preview",
+                "a preview of lowered content; the command line previews the recipe's own with \
+                 paged data candidate",
             ),
         ],
         not_options: &[
@@ -970,6 +980,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "lowered",
                 "the command line lowers the recipe's bindings; a plug-in hands the content its \
                  data engine lowered to a script's dataApply",
+            ),
+            (
+                "preview",
+                "a preview of lowered content; the command line previews the recipe's own with \
+                 paged data candidate",
             ),
         ],
         not_options: &[

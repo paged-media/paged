@@ -128,6 +128,26 @@ fn page_items(doc: &paged_scene::Document) -> Vec<ElementId> {
 impl CanvasModel {
     /// The dry run of `query.mutation` (engine ADR 1310). A read.
     pub fn preview(&self, query: &PreviewQuery) -> PreviewReport {
+        self.preview_write(
+            &query.items,
+            query.story.as_deref(),
+            query.snapshot.as_ref(),
+            |copy| match copy.apply_mutation(&query.mutation) {
+                Ok(_) => Ok(()),
+                Err(e) => Err(refusal_text(&e)),
+            },
+        )
+    }
+
+    /// The dry run of any write: `write` runs on a copy of the document and
+    /// the report says what it would leave (engine ADR 1382). A read.
+    pub fn preview_write(
+        &self,
+        items: &[ElementId],
+        story: Option<&str>,
+        snapshot: Option<&PreviewSnapshot>,
+        write: impl FnOnce(&mut CanvasModel) -> Result<(), String>,
+    ) -> PreviewReport {
         let revision = self.document_revision();
         let overset_before: Vec<String> = self
             .built
@@ -153,8 +173,8 @@ impl CanvasModel {
             Ok(copy) => copy,
             Err(e) => return refused(format!("{e:?}")),
         };
-        if let Err(e) = copy.apply_mutation(&query.mutation) {
-            return refused(refusal_text(&e));
+        if let Err(why) = write(&mut copy) {
+            return refused(why);
         }
         // Items are matched by their `Self` id: a write may change an
         // item's kind and keep it (a rectangle a Boolean leaves as a path).
@@ -172,7 +192,7 @@ impl CanvasModel {
             .collect();
         let mut kept = Vec::new();
         let mut removed = Vec::new();
-        for id in &query.items {
+        for id in items {
             match after.get(id.raw_id()) {
                 Some(now) => kept.push(now.clone()),
                 None => removed.push(id.clone()),
@@ -185,9 +205,9 @@ impl CanvasModel {
             .iter()
             .filter_map(|id| copy.path_anchors(id))
             .collect();
-        let lines = query.story.as_ref().map(|story| {
+        let lines = story.map(|story| {
             copy.line_evidence(&LineEvidenceQuery {
-                story: story.clone(),
+                story: story.to_string(),
                 frame: None,
                 range: None,
                 preview: None,
@@ -214,7 +234,7 @@ impl CanvasModel {
                 .collect(),
             overset_before,
             pages: copy.page_count(),
-            snapshot: query.snapshot.as_ref().and_then(|s| draw(&copy, s)),
+            snapshot: snapshot.and_then(|s| draw(&copy, s)),
         }
     }
 }

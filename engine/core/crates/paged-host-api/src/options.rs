@@ -584,6 +584,21 @@ pub struct DataApplyOptions {
     /// engine resolved (PM-0023 D9; `paged_merge::write_lowered`). Only a
     /// script's `dataApply` reads it.
     pub lowered: Option<serde_json::Value>,
+    /// With `lowered`: write it on a copy of the document and answer what it
+    /// would leave (engine ADR 1382), the document untouched. What an apply
+    /// of the document's own recipe would leave is a candidate's answer.
+    pub preview: Option<DataPreviewOptions>,
+}
+
+/// What a preview of lowered content draws, besides naming the stories it
+/// would leave overset.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataPreviewOptions {
+    /// The page of the copy to draw (its id); absent, none is drawn.
+    pub page: Option<String>,
+    /// How wide, in pixels. Absent: 480.
+    pub width_px: Option<u32>,
 }
 
 /// What keeping a binding's text instead of the data's takes (engine ADR
@@ -637,6 +652,7 @@ impl DataOverrideOptions {
             proof: None,
             approved: false,
             lowered: None,
+            preview: None,
         }
     }
 }

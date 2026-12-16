@@ -24,8 +24,9 @@
 //! here is refused by name.
 
 use data_lower::{LoweredBarcode, LoweredTable};
-use paged_canvas::CanvasModel;
-use serde_json::{Map, Value};
+use paged_canvas::preview::PreviewSnapshot;
+use paged_canvas::{CanvasModel, PageId};
+use serde_json::{json, Map, Value};
 
 /// Write `lowered` (`{ kind, binding, … }`): the writer's report, or an error
 /// and nothing written.
@@ -76,6 +77,11 @@ use serde_json::{Map, Value};
 ///   [`crate::data_set::write`] writes in one batch, as the `properties`
 ///   kind reports.
 ///
+/// - `several`: `{ parts: [lowered, …] }`, the contents of several bindings,
+///   each written by its kind's writer in the order given, as one undo
+///   step: `{ parts: [report, …] }`. A part that is refused refuses them
+///   all and leaves the document as it was.
+///
 /// With `docLabel: { key, value }` the document label the caller's session
 /// names (the editor's `x-paged:<plugin>` label, editor ADR 291) is set after
 /// the write, in the same undo step, so that an undo takes both back; a
@@ -83,6 +89,47 @@ use serde_json::{Map, Value};
 /// `written` or `refused` (the write stays).
 pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
     with_doc_label(model, lowered.get("docLabel"), |m| write_kind(m, lowered))
+}
+
+/// What [`write_lowered`] would leave, read off a copy of the document it
+/// writes instead (engine ADR 1382): `{ preview: true, report, overset,
+/// oversetBefore, pages, snapshot? }`, `report` the writer's own and
+/// `snapshot` (`{ pageId, widthPx, heightPx, png }`, the PNG in base64) the
+/// page `page` drawn `width_px` wide, when one is asked for and is there.
+/// The document is untouched; a refused write is an error.
+pub fn preview_lowered(
+    model: &CanvasModel,
+    lowered: &Value,
+    page: Option<(&str, u32)>,
+) -> Result<Value, String> {
+    let snapshot = page.map(|(id, width_px)| PreviewSnapshot {
+        page_id: PageId(id.to_string()),
+        target_width_px: width_px.max(1),
+    });
+    let mut report = Value::Null;
+    let seen = model.preview_write(&[], None, snapshot.as_ref(), |copy| {
+        report = write_kind(copy, lowered)?;
+        Ok(())
+    });
+    if let Some(why) = seen.refused {
+        return Err(why);
+    }
+    let mut out = json!({
+        "preview": true,
+        "report": report,
+        "overset": seen.overset,
+        "oversetBefore": seen.overset_before,
+        "pages": seen.pages,
+    });
+    if let Some(drawn) = seen.snapshot {
+        out["snapshot"] = json!({
+            "pageId": drawn.page_id,
+            "widthPx": drawn.width_px,
+            "heightPx": drawn.height_px,
+            "png": drawn.png_base64(),
+        });
+    }
+    Ok(out)
 }
 
 /// Run `write` on `model`, then set the document label `label` (`{ key,
@@ -138,6 +185,7 @@ fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
         Some("properties") => return properties(model, lowered),
         Some("rule") => return rule(model, lowered),
         Some("dataSet") => return data_set(model, lowered),
+        Some("several") => return several(model, lowered),
         _ => {}
     }
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
@@ -188,6 +236,23 @@ fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
         )),
         None => Err("name the lowered content's kind".into()),
     }
+}
+
+/// The `several` kind: each part by its kind's writer, one undo step.
+fn several(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let parts = lowered["parts"]
+        .as_array()
+        .filter(|p| !p.is_empty())
+        .ok_or("name the contents to write (parts)")?;
+    let mark = model.last_applied_seq();
+    let written: Result<Vec<Value>, String> = parts.iter().map(|p| write_kind(model, p)).collect();
+    if model.last_applied_seq() != mark {
+        model.group_undo_runs_since(mark, |_| true);
+        if written.is_err() {
+            model.undo();
+        }
+    }
+    Ok(json!({ "parts": written? }))
 }
 
 /// The `fieldValues` kind: a refresh's value writes, in one batch.

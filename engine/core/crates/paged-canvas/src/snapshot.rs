@@ -113,6 +113,14 @@ pub struct SnapshotPng {
     pub story: bool,
 }
 
+impl SnapshotPng {
+    /// The PNG in base64, for an answer that travels as JSON.
+    pub fn png_base64(&self) -> String {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(&self.png_bytes)
+    }
+}
+
 /// Extensions ADR 338 — the encoding of a snapshot's pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
