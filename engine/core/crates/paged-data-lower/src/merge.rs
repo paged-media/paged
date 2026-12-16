@@ -1311,6 +1311,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(non_snake_case)] // the `__feat__<id>` suffix links the test to its cockpit feature
     fn data_lower_a_picture_placeholder_is_a_picture_in_the_text_not_its_file_name__feat__data_lower_merge_writer(
     ) {
         let v = |n: &str| match n {
