@@ -78,3 +78,19 @@ offered back as Restore, Compare or Discard, never written over the source silen
   checkpoint precedes the question), and `apps/canvas/tests/e2e/uxi-documents.spec.ts` (a reload
   with a dirty journal offers it; Restore opens the recovered model as a new document with
   nothing to undo; Discard and a save leave nothing to offer).
+
+## Amendment (2026-12-17): the prompt counts the changes; Discard takes two steps
+
+Amended 2026-12-17 by Direct Layout track DG (13.03), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- The prompt says how many unsaved changes the last session ended with and the name the restored
+  document opens under ("Restore as a new document · Name: Issue 04 (recovered)"). Not now reads
+  "Later"; it keeps the copy for the next start as before.
+- **Discard takes two explicit steps.** "Discard recovered copy… · N changes" asks first (the
+  panel kit's stable confirm, Cancel focused), naming the changes it loses; only "Discard N
+  changes" discards.
+
+Tests: `packages/shell/test/chrome/recovery-prompt.dom.test.tsx` (the two steps) and
+`apps/canvas/test/shell/recovery-restore.dom.test.tsx` (DL-13.03: Later, a reopened editor
+restores the draft as a new document, the saved version stays in the library).

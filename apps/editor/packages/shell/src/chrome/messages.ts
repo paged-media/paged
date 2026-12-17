@@ -231,7 +231,7 @@ export const RECOVERY_PROMPT = defineMessages("shell.recoveryPrompt", {
   compare: "Compare with saved",
   hideCompare: "Hide comparison",
   discard: "Discard recovered copy",
-  later: "Not now",
+  later: "Later",
   recoveredCopy: "Recovered copy",
   recoveredFacts: "Kept at {time}; {edits} unsaved changes; {pages} pages",
   savedVersion: "Saved version",
@@ -242,6 +242,19 @@ export const RECOVERY_PROMPT = defineMessages("shell.recoveryPrompt", {
   restoreNote:
     "Restoring opens the copy as a new document, {name}. The saved version is not changed.",
   unknownPages: "?",
+  ended:
+    "{count, plural, one {The last session ended with one unsaved change.} other {The last session ended with # unsaved changes.}}",
+  restoreAs: "Restore as a new document",
+  restoreName: "Name",
+  keeps:
+    "The saved version stays where it is. Later keeps this draft available.",
+  discardCount:
+    "{count, plural, one {Discard recovered copy… · # change} other {Discard recovered copy… · # changes}}",
+  discardQuestion: "Discard the recovered copy of {name}?",
+  discardDetails:
+    "{count, plural, one {Its unsaved change is lost for good. The saved version is not changed.} other {Its # unsaved changes are lost for good. The saved version is not changed.}}",
+  discardAction:
+    "{count, plural, one {Discard # change} other {Discard # changes}}",
 });
 
 export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
