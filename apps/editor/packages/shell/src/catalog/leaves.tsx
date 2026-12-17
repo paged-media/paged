@@ -43,8 +43,11 @@ import { useId, useState } from "react";
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
 import {
+  CollectionFilter,
+  groupPathOfSelf,
   LabelledBy,
   Segment,
+  useCollectionWords,
   useDisclosure,
   useFieldName,
   useRowLabelId,
@@ -663,13 +666,21 @@ function unwrapIdValue(v: Value | null): {
   return { resolved: false, id: "", source: "text" };
 }
 
+/** A long collection gets a filter above its select. */
+const COLLECTION_FILTER_MIN = 9;
+
 /**
  * SDK Phase 5 (D7) — apply-an-entity selector over a named document
  * collection (kit Select chrome). On change →
  * `onCommit({ type: <valueType>, value: selfId })`; `valueType`
  * defaults to `"text"` (applied styles); Swatches/Gradients pass
- * `"colorRef"`. Mixed / no-selection keeps the select rendered with
- * the em-dash sentinel selected.
+ * `"colorRef"`. A mixed selection reads "Mixed".
+ *
+ * A linked collection (Direct Layout 11.06): the value is the entry's id,
+ * so a renamed entry stays chosen and its label follows; entries that
+ * share a name read with their group path; a long collection gets a
+ * filter, and the current entry stays pinned first while the filter
+ * hides it (the panel kit's `collectionChoices`).
  */
 export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
   const strings = useStrings();
@@ -684,6 +695,9 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
   const items = useCollection<CollectionRow>(
     (collectionName ?? "swatches") as CollectionName,
   );
+  const words = useCollectionWords();
+  const [query, setQuery] = useState("");
+  const selectId = useId();
   if (collectionName === null) {
     return (
       <LeafRow {...rowProps(props)}>
@@ -704,9 +718,29 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
     );
   }
   const showMixed = !resolved && value === null;
+  const entries = items.map((row) => ({
+    id: row.selfId,
+    name: displayName(row.name ?? row.label ?? row.selfId),
+    group: groupPathOfSelf(row.selfId),
+  }));
+  const { pinned, choices } = words.choices(
+    entries,
+    resolved ? id : null,
+    query,
+  );
+  const filterable = entries.length >= COLLECTION_FILTER_MIN;
   return (
     <LeafRow {...rowProps(props)}>
+      {filterable && (
+        <CollectionFilter
+          value={query}
+          onChange={setQuery}
+          controls={selectId}
+          disabled={onCommit == null}
+        />
+      )}
       <KitSelect
+        id={selectId}
         value={resolved ? id : "__mixed__"}
         soft={showMixed}
         disabled={onCommit == null}
@@ -729,13 +763,20 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
       >
         {showMixed && (
           <option value="__mixed__" disabled>
-            —
+            {words.mixed}
           </option>
         )}
         <option value="">{strings.t(LIST.none)}</option>
-        {items.map((row) => (
-          <option key={row.selfId} value={row.selfId}>
-            {displayName(row.name ?? row.label ?? row.selfId)}
+        {pinned && (
+          <optgroup label={words.current} data-collection-pinned="">
+            <option value={pinned.id} title={pinned.title}>
+              {pinned.label}
+            </option>
+          </optgroup>
+        )}
+        {choices.map((choice) => (
+          <option key={choice.id} value={choice.id} title={choice.title}>
+            {choice.label}
           </option>
         ))}
       </KitSelect>
