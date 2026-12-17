@@ -173,6 +173,30 @@ describe("Find & Replace dialog", () => {
     expect(await storyText(h)).toBe("Hello world\nSecond paragraph");
   });
 
+  test("DL-13.07 — the caret moved off match two: the first Replace finds without writing, the second changes only the newly selected match", async () => {
+    const h = await mountPanel(Dialogs, { scene: textScene });
+    await h.act(() => patchFind(findStoreOf(h.scope), { dialog: true }));
+    await type(h, q(h, '[data-find-input="find"]'), "o");
+    await type(h, q(h, '[data-find-input="replace"]'), "0");
+    const sel = () => h.paged.contentSelection.contentSelectionRef.current;
+    await h.click(q(h, '[data-find-action="next"]'));
+    await h.click(q(h, '[data-find-action="next"]'));
+    expect(sel()).toMatchObject({ start: 7, end: 8 });
+    // The caret moves off match two ("w|orld" → "wor|ld").
+    await h.caret(h.scene.storyId, 9);
+    const from = h.mark();
+    await h.click(q(h, '[data-find-action="replace"]'));
+    expect(h.mutations(from)).toEqual([]);
+    expect(await storyText(h)).toBe("Hello world\nSecond paragraph");
+    expect(sel()).toMatchObject({ start: 15, end: 16 });
+    // The second press changes that match, and only it, then advances.
+    await h.click(q(h, '[data-find-action="replace"]'));
+    expect(await storyText(h)).toBe("Hello world\nSec0nd paragraph");
+    expect(h.mutations(from)).toHaveLength(1);
+    expect(sel()).toMatchObject({ storyId: h.scene.storyId });
+    expect(sel()?.start).not.toBe(15);
+  });
+
   test("replace all is one undo step, with ^p in the pattern", async () => {
     const h = await mountPanel(Dialogs, { scene: textScene });
     await h.act(() => patchFind(findStoreOf(h.scope), { dialog: true }));
