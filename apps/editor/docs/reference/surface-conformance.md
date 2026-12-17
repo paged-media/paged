@@ -101,7 +101,7 @@ The gate enforces these rules:
 | `script`               | `script:paged.pages`, `script:editor.select`, `script:demo.step`                                                               | `engine/core/crates/paged-introspect/catalog.json` `hostFunctions`; the Boa bootstrap (`paged.frame`); the automation layer's `DemoGlobals` (`paged.run`, `editor.*`, `demo.*`)             |
 | `importer`, `exporter` | `importer:media.paged.slide.importer.pptx`                                                                                     | manifest `importers` / `exporters`                                                                                                                                                          |
 
-The bundles are the nine in `apps/editor/apps/canvas/src/plugin-bundle-table.ts`, slide
+The bundles are the nine in `apps/editor/apps/canvas/src/plugins/plugin-bundle-table.ts`, slide
 included. The gate pins that count, so a bundle cannot drop out of the measurement unnoticed.
 
 **Families.** Some ids are derived from each registered item: a show and a hide command per

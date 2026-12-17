@@ -73,7 +73,7 @@ others differ as follows; the step text below is unchanged._
    `packages/client/src/protocol.ts PROTOCOL_VERSION`, regenerated `pnpm-lock.yaml`.
    CI `protocol-version.yml` runs `check-protocol-version.sh` (installed canvas-wasm
    MINOR must equal `protocol.ts`); the worker handshake catches runtime drift
-   (`protocolMismatch`). The **plugin-api-compat alarm** (`editor: apps/canvas/src/plugin-api-compat.ts`)
+   (`protocolMismatch`). The **plugin-api-compat alarm** (`editor: apps/canvas/src/plugins/plugin-api-compat.ts`)
    is a typecheck-only assertion that the editor's real shapes still satisfy the published
    `@paged-media/plugin-api` contract — it trips the EDITOR's build, never a plugin author's.
 

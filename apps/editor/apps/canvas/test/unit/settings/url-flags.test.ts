@@ -37,7 +37,7 @@ import { profileFromSearch } from "../../../src/profiles/from-url";
 import { PRESETS } from "../../../src/profiles/presets";
 import { SOLO_PROFILES } from "../../../src/solo/profiles";
 
-type DebugFlags = typeof import("../../../src/debug-flags");
+type DebugFlags = typeof import("../../../src/app/debug-flags");
 
 let loads = 0;
 /** Evaluate debug-flags.ts afresh at `search`: what a page load does. */
@@ -45,7 +45,7 @@ async function loadAt(search: string | undefined): Promise<DebugFlags> {
   if (search === undefined) stubGlobal("location", undefined);
   else stubGlobal("location", { search });
   loads++;
-  return import(`../../../src/debug-flags.ts?load=${loads}`);
+  return import(`../../../src/app/debug-flags.ts?load=${loads}`);
 }
 
 afterEach(() => unstubAllGlobals());

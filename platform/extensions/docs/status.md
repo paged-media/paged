@@ -272,7 +272,7 @@ vendored from `@paged-media/canvas-wasm` and `@paged-media/introspect-wasm` 0.73
   - `DESIGN.md` §4.3a and §4.3c describe a wire stamped 0.51; it is 0.71.13 and has every
     operation listed there.
   - `DESIGN.md` §13.4 says the editor serves no font bytes; it answers from the engine
-    (`editor: apps/canvas/src/plugin-asset-source.ts`).
+    (`editor: apps/canvas/src/plugins/plugin-asset-source.ts`).
   - `docs/reference/wasm-packaging.md` gives `engine` modules a 64 MiB ceiling in §1 and
     calls the loader `host.loadBundleWasm`.
 

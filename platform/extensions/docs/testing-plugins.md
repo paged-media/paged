@@ -136,7 +136,7 @@ and it must fail for that reason.
 
 - `editor`: the headless editor (the shell's PagedEditor and registries over a real
   CanvasClient) loading a probe bundle through the SDK's `loadBundle` with the options the
-  editor passes every bundle, `createEditorHostOptions` (`apps/canvas/src/plugin-host-options.ts`,
+  editor passes every bundle, `createEditorHostOptions` (`apps/canvas/src/plugins/plugin-host-options.ts`,
   the same factory `main.tsx` calls). The browser objects the editor's backends talk to (OPFS,
   the system clipboard, `localStorage`) are faked below the backend, so the backend's own code
   runs.

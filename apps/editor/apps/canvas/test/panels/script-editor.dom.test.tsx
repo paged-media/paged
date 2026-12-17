@@ -26,7 +26,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { resetAiAvailability, setAiAvailability } from "@paged-media/shell";
 
-import { ScriptEditorPanel } from "../../src/panels/script-editor";
+import { ScriptEditorPanel } from "../../src/panels/automation/script-editor";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

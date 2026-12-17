@@ -33,8 +33,8 @@ import {
   plainTextOf,
   resolvePaste,
   svgDocumentOf,
-} from "../../../src/clipboard-commands";
-import { createEditorClipboardBackend } from "../../../src/plugin-clipboard";
+} from "../../../src/commands/clipboard-commands";
+import { createEditorClipboardBackend } from "../../../src/plugins/plugin-clipboard";
 
 // Illustrator 30.1's Edit ▸ Copy, as recorded by
 // modules/draw/tooling/oracle/illustrator/run-clipboard-probe.sh.

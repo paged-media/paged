@@ -21,7 +21,7 @@
 // through the REAL editor (the consumer-proof spec for the schema
 // v1.1 collection tier).
 //
-// The demo panel (src/panels/schema-list-demo-panel.tsx) registers a
+// The demo panel (src/panels/dev/schema-list-demo-panel.tsx) registers a
 // SCHEMA — pure data — whose `paged.list` row binds
 // `documentCollection:swatches`. This spec drives it end-to-end:
 //

@@ -28,8 +28,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { cockpitActionsOf, PAINT_TARGET } from "@paged-media/shell";
 
-import { ColorPanel, mixerToPaint } from "../../src/panels/color-panel";
-import { ColorWheelPanel } from "../../src/panels/color-wheel-panel";
+import { ColorPanel, mixerToPaint } from "../../src/panels/color/color-panel";
+import { ColorWheelPanel } from "../../src/panels/color/color-wheel-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { settleTimers } from "./support/styles";

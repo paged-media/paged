@@ -145,7 +145,7 @@ The engine's `paged-script` crate registers a global `paged.*`
 worker's embedded **Boa** engine. Every script write lands as a
 `Mutation` on the same Operation channel as gestures and panels, so
 edits are undoable. The script-editor panel
-(`apps/canvas/src/panels/script-editor.tsx`) and
+(`apps/canvas/src/panels/automation/script-editor.tsx`) and
 `tests/script-editor.spec.ts` drive it end-to-end.
 
 ## Tests

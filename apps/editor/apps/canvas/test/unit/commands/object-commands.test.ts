@@ -57,7 +57,7 @@ import {
   OBJECT_KEYBINDINGS,
   OBJECT_MENU_ITEMS,
   type ObjectCommandDeps,
-} from "../../../src/object-commands";
+} from "../../../src/commands/object";
 import {
   appliedWith,
   group,

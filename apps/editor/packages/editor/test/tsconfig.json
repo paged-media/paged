@@ -10,6 +10,6 @@
   "include": [
     "conformance.ts",
     "../src/virtual.d.ts",
-    "../../../apps/canvas/src/virtual-paged-modules.d.ts"
+    "../../../apps/canvas/src/plugins/virtual-paged-modules.d.ts"
   ]
 }

@@ -26,7 +26,7 @@
 //
 // The object model's SDK still vendors an older catalog (no `style:cell`
 // row, and the cell row marked "not stored"); the editor's seam carries
-// the pinned engine's rows until it re-syncs (apps/canvas/src/object-model.ts).
+// the pinned engine's rows until it re-syncs (apps/canvas/src/document/object-model.ts).
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 

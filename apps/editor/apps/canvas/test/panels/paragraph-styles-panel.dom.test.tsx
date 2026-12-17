@@ -24,7 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ParagraphStylesPanel } from "../../src/panels/paragraph-styles-panel";
+import { ParagraphStylesPanel } from "../../src/panels/styles/paragraph-styles-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import { styleApplySuite } from "./support/style-apply-suite";

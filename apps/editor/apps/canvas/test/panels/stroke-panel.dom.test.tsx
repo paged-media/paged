@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { StrokePanel } from "../../src/panels/stroke-panel";
+import { StrokePanel } from "../../src/panels/appearance/stroke-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

@@ -23,7 +23,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ArticlesPanel } from "../../src/panels/articles-panel";
+import { ArticlesPanel } from "../../src/panels/structure/articles-panel";
 import { mountPanel, unmountAll } from "./harness";
 import { rows, structureIdml, STRUCTURE } from "./support/structure";
 

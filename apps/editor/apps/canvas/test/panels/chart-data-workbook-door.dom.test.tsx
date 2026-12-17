@@ -47,7 +47,7 @@ import {
   createEditorHostOptions,
   hostOptionsForPlugin,
   type EditorHostOptionDeps,
-} from "../../src/plugin-host-options";
+} from "../../src/plugins/plugin-host-options";
 
 const ROOT = new URL("../../../../../../", import.meta.url);
 const SHEET_WASM = fileURLToPath(

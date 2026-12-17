@@ -36,7 +36,7 @@ import {
   svgDocumentApplies,
   svgSelectionApplies,
   type SvgProblem,
-} from "../../../src/svg-commands";
+} from "../../../src/commands/svg-commands";
 
 const GROUP = { kind: "group", id: "u9" };
 

@@ -49,7 +49,7 @@ import {
   REFUSED,
   type InsertOutcome,
   type InsertReport,
-} from "../insert-commands";
+} from "../commands/insert";
 import type { GeneratedImage } from "./service";
 
 const M = defineMessages("app.generateImage", {

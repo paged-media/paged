@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Unit test for the module door's editor half (ADR 223):
-// apps/canvas/src/plugin-modules.ts — what the editor answers a bundle that
+// apps/canvas/src/plugins/plugin-modules.ts — what the editor answers a bundle that
 // asks `host.modules` for one of its declared wasm artifacts — and
 // apps/canvas/scripts/module-index.mjs — the module manifest the build
 // generates from the installed @paged-media packages (the same index
@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const canvas = resolve(here, "..", "apps", "canvas");
 const { createEditorModulesBackend } = await import(
-  resolve(canvas, "src", "plugin-modules.ts")
+  resolve(canvas, "src", "plugins", "plugin-modules.ts")
 );
 const { buildModuleManifest } = await import(
   resolve(canvas, "scripts", "module-index.mjs")

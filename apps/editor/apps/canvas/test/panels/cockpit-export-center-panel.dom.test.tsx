@@ -32,9 +32,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { PanelProps } from "@paged-media/shell";
 
-import { ExportCenterPanel } from "../../src/panels/cockpit/export-center-panel";
-import { ExportInspectorPanel } from "../../src/panels/cockpit/export-views";
-import {} from "../../src/panels/cockpit/export-targets";
+import { ExportCenterPanel } from "../../src/panels/output/export-center-panel";
+import { ExportInspectorPanel } from "../../src/panels/output/export-views";
+import {} from "../../src/panels/output/export-targets";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {
   action,

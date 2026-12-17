@@ -25,7 +25,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { settledViewportSize } from "../../../src/plugin-pages";
+import { settledViewportSize } from "../../../src/plugins/plugin-pages";
 
 /** A size that answers `sizes` in turn, one per read, then the last. */
 function reads(...sizes: [number, number][]) {

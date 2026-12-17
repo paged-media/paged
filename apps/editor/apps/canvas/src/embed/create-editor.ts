@@ -471,7 +471,7 @@ export async function findSample(
   return found;
 }
 
-/** View ▸ Fit selection in window (app-commands.ts,
+/** View ▸ Fit selection in window (commands/app/ids.ts,
  *  `PAGED_VIEW_FIT_SELECTION`; named here so the embedding entry does not
  *  load the app's command module). */
 export const FIT_SELECTION = "paged.view.fitSelection";

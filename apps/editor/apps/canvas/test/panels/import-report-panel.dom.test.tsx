@@ -24,10 +24,10 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { operationOfKey } from "../../src/panels/compatibility-report";
+import { operationOfKey } from "../../src/panels/review/compatibility-report";
 
-import { ImportReportPanel } from "../../src/panels/import-report-panel";
-import { recordCompatReport } from "../../src/panels/compatibility-report-store";
+import { ImportReportPanel } from "../../src/panels/review/import-report-panel";
+import { recordCompatReport } from "../../src/panels/review/compatibility-report-store";
 import { operationFeedbackOf } from "@paged-media/shell";
 import { mountPanel, unmountAll } from "./harness";
 

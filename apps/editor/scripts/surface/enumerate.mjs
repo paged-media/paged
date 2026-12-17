@@ -474,7 +474,8 @@ function constValue(ev, root, file, name) {
 
 // ── plugins (the bundles the editor loads) ───────────────────────────
 
-const BUNDLE_TABLE = "apps/editor/apps/canvas/src/plugin-bundle-table.ts";
+const BUNDLE_TABLE =
+  "apps/editor/apps/canvas/src/plugins/plugin-bundle-table.ts";
 
 function loadedBundles(root, packages) {
   const src = readFileSync(join(root, BUNDLE_TABLE), "utf8");

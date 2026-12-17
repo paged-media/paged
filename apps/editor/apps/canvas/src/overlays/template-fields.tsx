@@ -46,7 +46,7 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { PREFLIGHT, findingText } from "../panels/template/messages";
+import { PREFLIGHT, findingText } from "../panels/data/template/messages";
 
 const M = defineMessages("app.overlaysTemplateFields", {
   replaceLabel: "Replace {label}",

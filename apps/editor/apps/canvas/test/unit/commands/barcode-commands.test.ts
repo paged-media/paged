@@ -25,7 +25,7 @@ import {
   barcodeBatch,
   hasBarcodeParams,
   mergeRuns,
-} from "../../../src/barcode-commands";
+} from "../../../src/commands/barcode-commands";
 
 describe("paged.insert.barcode helpers", () => {
   test("a payload is an insert; none (or unrelated keys) opens the dialog", () => {

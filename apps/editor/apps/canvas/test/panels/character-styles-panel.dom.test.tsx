@@ -26,7 +26,7 @@ import { covers } from "@paged-media/test-kit";
 
 import type { CanvasClient } from "@paged-media/client";
 
-import { CharacterStylesPanel } from "../../src/panels/character-styles-panel";
+import { CharacterStylesPanel } from "../../src/panels/styles/character-styles-panel";
 import { insertAt } from "../../src/ui/useTextEditing";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";

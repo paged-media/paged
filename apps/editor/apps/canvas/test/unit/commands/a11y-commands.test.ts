@@ -32,12 +32,12 @@ import {
   A11Y_MENU_ITEMS,
   A11Y_TREE_COMMAND,
   buildA11yCommands,
-} from "../../../src/a11y-commands";
+} from "../../../src/commands/a11y-commands";
 import {
   PAGED_EDIT_SELECT_ABOVE,
   PAGED_EDIT_SELECT_BELOW,
   unionBox,
-} from "../../../src/canvas-context-menu";
+} from "../../../src/commands/canvas-context-menu";
 
 describe("the selection cycle", () => {
   test("steps down and up the stack and wraps; with nothing selected below starts on top, above at the bottom", () => {

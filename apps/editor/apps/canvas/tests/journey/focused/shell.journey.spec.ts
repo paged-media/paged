@@ -29,7 +29,7 @@ import { expect, test } from "@playwright/test";
 
 import { Designer } from "../driver/designer";
 
-// The six cockpit workflow modes (apps/canvas/src/cockpit-modes.ts).
+// The six cockpit workflow modes (apps/canvas/src/app/cockpit-modes.ts).
 const MODES = ["design", "content", "prepress", "data", "review", "export"];
 
 interface ShellCanvas {

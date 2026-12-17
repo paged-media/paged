@@ -711,7 +711,7 @@ const FS_ALLOW = [
 /** The build the Playwright suite runs against in CI: `vite build --mode
  *  e2e`, served by `vite preview --mode e2e` (playwright.config.ts,
  *  PAGED_E2E_SERVER=preview). A production build with the page's test
- *  handles left in (src/build-flags.ts). */
+ *  handles left in (src/app/build-flags.ts). */
 const E2E_MODE = "e2e";
 
 const FS_MIME: Record<string, string> = {
@@ -829,7 +829,7 @@ function dataBundleBin(): import("vite").Plugin {
 
 /**
  * ADR 223 — the module manifest behind the editor's module door
- * (src/plugin-modules.ts): every installed plugin package's declared wasm,
+ * (src/plugins/plugin-modules.ts): every installed plugin package's declared wasm,
  * with sha384 and host version, as `virtual:paged-modules`. A build with
  * PAGED_MODULES_HOSTED=1 (the playground deploy, whose modules-sync hosts
  * every listed module) answers the module host; the dev server answers the

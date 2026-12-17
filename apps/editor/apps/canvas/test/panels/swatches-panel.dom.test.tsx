@@ -27,7 +27,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
 
-import { SwatchesPanel } from "../../src/panels/swatches-panel";
+import { SwatchesPanel } from "../../src/panels/color/swatches-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { rowsByName, settleTimers } from "./support/styles";

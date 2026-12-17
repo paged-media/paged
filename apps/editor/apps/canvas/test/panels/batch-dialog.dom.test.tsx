@@ -24,12 +24,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ActionsPanel } from "../../src/panels/actions-panel";
+import { ActionsPanel } from "../../src/panels/automation/actions-panel";
 import {
   BATCH_COMMAND,
   BatchDialog,
   buildBatchCommands,
-} from "../../src/panels/batch-dialog";
+} from "../../src/panels/automation/batch-dialog";
 import { mountPanel, unmountAll } from "./harness";
 
 beforeEach(() => localStorage.clear());

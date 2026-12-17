@@ -28,7 +28,7 @@ import {
   OPEN_IN_IMAGE_EDITOR_COMMAND_ID,
   PictureAdjustmentsPanel,
   parsePoints,
-} from "../../src/panels/picture-adjustments-panel";
+} from "../../src/panels/appearance/picture-adjustments-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr, batch, set } from "./support/frames";

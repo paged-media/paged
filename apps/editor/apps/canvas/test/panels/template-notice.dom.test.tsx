@@ -24,7 +24,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { TemplateNotice } from "../../src/panels/template/template-notice";
+import { TemplateNotice } from "../../src/panels/data/template/template-notice";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

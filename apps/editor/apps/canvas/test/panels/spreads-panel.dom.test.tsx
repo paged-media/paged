@@ -24,7 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { SpreadsPanel } from "../../src/panels/spreads-panel";
+import { SpreadsPanel } from "../../src/panels/pages/spreads-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import { rows } from "./support/structure";

@@ -28,12 +28,12 @@ import {
   createDocumentIdentity,
   memoryHandleStore,
   type HandleStore,
-} from "../../src/document-identity";
+} from "../../src/document/document-identity";
 import {
   createEditorConsentBackend,
   REMEMBERED_GRANTS_KEY,
   type GrantStorage,
-} from "../../src/plugin-consent";
+} from "../../src/plugins/plugin-consent";
 
 const ORIGIN = "https://data.example.org";
 const PLUGIN = "media.paged.data";

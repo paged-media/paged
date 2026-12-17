@@ -79,8 +79,8 @@ import {
 import { pointerModifiersOf } from "./pointer-modifiers";
 import { routePress } from "./press-route";
 import { sceneItemKeys } from "./gesture-intent";
-import { TEST_AFFORDANCES } from "../build-flags";
-import { debugFlag } from "../debug-flags";
+import { TEST_AFFORDANCES } from "../app/build-flags";
+import { debugFlag } from "../app/debug-flags";
 import { FrameSurfaceHost } from "./FrameSurfaceHost";
 import { TextInputSurface } from "./TextInputSurface";
 import {

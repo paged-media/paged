@@ -26,12 +26,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { setCockpitPageNavigator } from "@paged-media/shell";
 
-import { PreflightPanel } from "../../src/panels/cockpit/preflight-panel";
+import { PreflightPanel } from "../../src/panels/output/preflight-panel";
 import {
   beginCheck,
   recordCheck,
   recordExportResult,
-} from "../../src/panels/cockpit/preflight-findings";
+} from "../../src/panels/output/preflight-findings";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { action, linksDocument, pill } from "./support/cockpit";
 

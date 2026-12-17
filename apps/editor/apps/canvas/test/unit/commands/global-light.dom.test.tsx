@@ -37,7 +37,7 @@ mock.module("@paged-media/shell", () => ({
 }));
 const { createCommandRegistry } = shell;
 const { GLOBAL_LIGHT_COMMANDS, GLOBAL_LIGHT_MENU_ITEMS, GlobalLightDialog } =
-  await import("../../../src/panels/global-light-dialog");
+  await import("../../../src/panels/appearance/global-light-dialog");
 
 afterEach(cleanup);
 

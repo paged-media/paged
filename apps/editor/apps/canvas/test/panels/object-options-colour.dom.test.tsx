@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The colour-resource options panels of src/panels/object-options-panels
+// The colour-resource options panels of src/panels/options/object-options-panels
 // .tsx, schema-driven forms over each object's address (ADR 323):
 //
 //   Swatch Options          swatch:<id>        name, type, tint, alpha,
@@ -33,13 +33,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ComponentType } from "react";
 
-import { CoreCommandDialog } from "../../src/core-command-dialog";
+import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import {
   ColorGroupOptionsPanel,
   GradientOptionsPanel,
   NumberingListOptionsPanel,
   SwatchOptionsPanel,
-} from "../../src/panels/object-options-panels";
+} from "../../src/panels/options/object-options-panels";
 import { apply, richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { optionLabels, rowsByName, runCoreCommand } from "./support/styles";

@@ -34,7 +34,7 @@ import {
   runShapeMode,
   topToBottom,
   type PathfinderDeps,
-} from "../../../src/pathfinder-commands";
+} from "../../../src/commands/pathfinder-commands";
 
 const A = { kind: "rectangle", id: "a" } as unknown as ElementId;
 const B = { kind: "rectangle", id: "b" } as unknown as ElementId;

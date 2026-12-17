@@ -26,7 +26,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { NavigatorPanel } from "../../src/panels/navigator-panel";
+import { NavigatorPanel } from "../../src/panels/pages/navigator-panel";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll } from "./harness";
 import {

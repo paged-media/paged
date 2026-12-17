@@ -35,13 +35,13 @@ import {
   planAlign,
   type AlignArgs,
   type AlignPage,
-} from "../../../src/align-plan";
+} from "../../../src/commands/align-plan";
 import {
   readAlignPages,
   readSpreadTargets,
   type SpreadReadClient,
-} from "../../../src/spread-targets";
-import { buildTransformCommands } from "../../../src/transform-commands";
+} from "../../../src/commands/spread-targets";
+import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import {
   compose,
   invert,
@@ -50,7 +50,7 @@ import {
   type Affine,
   type Bounds,
   type SpreadTarget,
-} from "../../../src/transform-targets";
+} from "../../../src/commands/transform-targets";
 
 /** A page item at spread box `box` (identity transform unless given). */
 const item = (

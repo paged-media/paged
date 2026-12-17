@@ -2463,7 +2463,7 @@ test.describe("E2E engine anchors — what paged.object.* works around", () => {
       await c.commitGesture(handle);
     }, line);
     // On 0.64: 0 — the committed drag painted the line where it started.
-    // Nudge still writes the transform (fact 7 in object-commands.ts):
+    // Nudge still writes the transform (fact 7 in commands/object/index.ts):
     // that write is rigid for a rotated item too.
     expect(
       diffPngPixels(base, await pagePng(page, pageId, widthPt, widthPt))

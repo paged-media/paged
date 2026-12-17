@@ -39,7 +39,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 // `vite preview`. The suite loads the page once per test, and the dev server
 // answers each load with a few thousand unbundled modules; the build answers
 // it with a handful of chunks. The e2e build keeps the page's test handles
-// (src/build-flags.ts) and the preview server answers the fixture routes the
+// (src/app/build-flags.ts) and the preview server answers the fixture routes the
 // dev server does (vite.config.ts: /fonts, /corpus/idml, /@fs bytes).
 const E2E_SERVER =
   process.env.PAGED_E2E_SERVER === "preview" ? "preview" : "dev";

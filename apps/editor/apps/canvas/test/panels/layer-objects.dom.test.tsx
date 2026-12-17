@@ -41,8 +41,8 @@ import {
   widen,
   readItem,
   type ObjectNode,
-} from "../../src/panels/layer-objects";
-import { LayersPanel } from "../../src/panels/layers-panel";
+} from "../../src/panels/structure/layer-objects";
+import { LayersPanel } from "../../src/panels/structure/layers-panel";
 import { apply, shapesScene, type ShapesScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

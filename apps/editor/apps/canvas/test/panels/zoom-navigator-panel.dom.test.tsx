@@ -33,7 +33,7 @@ import {
   pageInView,
   viewRectOnPage,
   ZoomNavigatorPanel,
-} from "../../src/panels/zoom-navigator-panel";
+} from "../../src/panels/view/zoom-navigator-panel";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {

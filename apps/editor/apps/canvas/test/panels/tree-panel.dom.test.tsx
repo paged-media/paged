@@ -30,7 +30,7 @@ import { fireEvent } from "@testing-library/react";
 import { computeAccessibleName } from "dom-accessibility-api";
 import type { ElementId, Mutation } from "@paged-media/client";
 
-import { TreePanel } from "../../src/panels/tree-panel";
+import { TreePanel } from "../../src/panels/structure/tree-panel";
 import {
   OBJECT_TREE_ROW_PX,
   buildObjectTree,
