@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Slide ADRs 713 and 719 — Design ▸ Themes and the deck's document styles,
+// Slide ADRs 713 and 719 — Presentations ▸ Themes and the deck's document styles,
 // host side. The importer made the theme document resources: a "Theme"
 // swatch group whose swatches are theme colours by key (`Color/accent1`,
 // `Color/accent1 lumMod60000 lumOff40000`), the root paragraph styles

@@ -21,7 +21,7 @@
 // that draws a single-screen show, a presenter console or an audience
 // window by the role the host gives it; the palette commands with their
 // typed twins (ADR 323); F5, Shift+F5 and Alt+F5; the Slide Show menu and
-// View ▸ Slide Sorter (a module view in place of the canvas).
+// Presentations ▸ Slide sorter (a module view in place of the canvas).
 
 import type {
   BundleHost,

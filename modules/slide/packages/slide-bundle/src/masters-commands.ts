@@ -17,7 +17,7 @@
  */
 
 // The verbs of slide masters and layouts (slide ADR 712) as commands: the
-// Slide Master view (View ▸ Slide Master) and Reset Slide as palette
+// Slide Master view (Presentations ▸ Slide master) and Reset Slide as palette
 // commands with typed twins of the same id; listing, renaming, preserving
 // and deleting layouts, inserting placeholders, a placeholder's text style
 // and Change Layout as typed commands for scripts and the CLI (the view and

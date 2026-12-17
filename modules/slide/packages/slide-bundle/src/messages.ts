@@ -458,7 +458,7 @@ export const SMARTART = defineMessages("slide.smartart", {
   hint: "Enter writes the text; Shift+Enter starts a new paragraph. Points are edited, not added: the diagram keeps its layout.",
 });
 
-/** Design ▸ Themes and the deck's document styles (slide ADRs 713, 719;
+/** Presentations ▸ Themes and the deck's document styles (slide ADRs 713, 719;
  *  panels/design-panel.tsx). */
 export const DESIGN = defineMessages("slide.design", {
   title: "Design",
