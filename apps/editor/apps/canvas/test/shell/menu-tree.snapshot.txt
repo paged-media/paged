@@ -507,7 +507,7 @@
   Gehe zu Seite…  {paged.edit.goTo, order 24, group find}
   ---
   > Einstellungen  {order 76, group settings}
-    > Erscheinungsbild  {order 76, group settings}
+    > Aussehen  {order 76, group settings}
       Wie das System  [x]  {paged.view.theme.system, order 76, group settings}
       Hell  [ ]  {paged.view.theme.light, order 77, group settings}
       Dunkel  [ ]  {paged.view.theme.dark, order 78, group settings}
@@ -674,7 +674,7 @@
     Phantasie  (when)  {paged.corners.fancy, order 69.04, group corners}
     Ohne  (when)  {paged.corners.none, order 69.05, group corners}
   ---
-  > Erscheinungsbild  {order 71.5, group appearance}
+  > Aussehen  {order 71.5, group appearance}
     Fläche hinzufügen  (when)  {paged.appearance.addFill, order 71.5, group appearance}
     Kontur hinzufügen  (when)  {paged.appearance.addStroke, order 71.51, group appearance}
     Zurücksetzen  (when)  {paged.appearance.clear, order 71.52, group appearance}
@@ -846,7 +846,7 @@
   > Objekt und Layout  {order 40, group Panels}
     Align  (when)  {paged.panel.show.paged.align, order 40, group Panels}
     Anchored object  (when)  {paged.panel.show.paged.anchored, order 40, group Panels}
-    Erscheinungsbild  (when)  {paged.panel.show.paged.appearance, order 40, group Panels}
+    Aussehen  (when)  {paged.panel.show.paged.appearance, order 40, group Panels}
     Artboards  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
     Document setup  (when)  {paged.panel.show.paged.document-setup, order 40, group Panels}
     Effekte  (when)  {paged.panel.show.paged.effects, order 40, group Panels}
