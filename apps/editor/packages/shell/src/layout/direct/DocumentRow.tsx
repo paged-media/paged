@@ -47,6 +47,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
+import type { RouteChecked } from "../../registries/menu";
 import { entryApplies } from "../../registries/types";
 import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
@@ -202,7 +203,7 @@ function ProofItems({
   items: readonly {
     path: string;
     command?: string;
-    checked?: (state: unknown) => boolean;
+    checked?: RouteChecked | ((state: unknown) => RouteChecked);
   }[];
 }) {
   const strings = useStrings();
@@ -224,11 +225,21 @@ function ProofItems({
   );
 }
 
+/** A route's tick for the checkbox row: "mixed" shows as indeterminate,
+ *  and a predicate that throws shows unchecked (as the menu bar does). */
 function isChecked(
-  checked: ((state: unknown) => boolean) | undefined,
+  checked: RouteChecked | ((state: unknown) => RouteChecked) | undefined,
   paged: unknown,
-): boolean {
-  if (!checked) return false;
+): boolean | "indeterminate" {
+  const value =
+    typeof checked === "function" ? readChecked(checked, paged) : checked;
+  return value === "mixed" ? "indeterminate" : value === true;
+}
+
+function readChecked(
+  checked: (state: unknown) => RouteChecked,
+  paged: unknown,
+): RouteChecked {
   try {
     return checked(paged);
   } catch {
