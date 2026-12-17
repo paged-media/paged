@@ -23,7 +23,6 @@
 // facts (support/feature-title.ts): "Feature title" at 112 pt leading, 12
 // uses on 8 pages, and a thread from page 8 onto page 9.
 
-import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { SharedStylePreview } from "@paged-media/shell";
@@ -108,10 +107,10 @@ const field = (h: H, path: string) =>
     `[data-style-review-field="${path}"]`,
   )!;
 
+/** Types `value` into the review's field for `path` and commits it. */
 async function draft(h: H, path: string, value: number): Promise<void> {
-  await h.act(() => {
-    fireEvent.change(field(h, path), { target: { value: String(value) } });
-  });
+  await h.user.click(field(h, path));
+  await h.user.keyboard(`${value}{Enter}`);
   await h.settle();
 }
 

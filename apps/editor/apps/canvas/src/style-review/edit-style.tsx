@@ -125,7 +125,6 @@ export function EditStyleSection({ style }: { style: string | null }) {
       path: f.path,
       label: strings.t(f.word),
       value: values[f.path] ?? null,
-      unit: "pt",
     }));
     return <StyleReviewPanel fields={fields} />;
   }

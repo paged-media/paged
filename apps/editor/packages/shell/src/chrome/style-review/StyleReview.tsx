@@ -30,6 +30,7 @@
 //     selected words. The bar slot that holds it is the bar's to place.
 
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { NumericField } from "@paged-media/ui";
 
 import { Btn, StatusPill } from "../../components/cockpit/kit";
 import { Icon } from "../../icons";
@@ -75,9 +76,9 @@ export const STYLE_REVIEW = defineMessages("shell.styleReview", {
 export interface StyleReviewField {
   readonly path: string;
   readonly label: string;
-  /** The style's value now (the draft starts from it). */
+  /** The style's value now (the draft starts from it), in points: a
+   *  type size or a leading. */
   readonly value: number | null;
-  readonly unit?: string;
 }
 
 type OpenState = Extract<StyleEditReviewState, { status: "open" }>;
@@ -136,21 +137,22 @@ export function StyleReviewPanel({
             style={{ display: "flex", alignItems: "center", gap: 8 }}
           >
             <span style={{ flex: 1 }}>{f.label}</span>
-            <input
-              type="number"
-              className="pg-value"
-              data-style-review-field={f.path}
-              data-drafted={drafted(f.path) !== undefined ? "" : undefined}
-              value={typeof value === "number" ? value : ""}
-              onChange={(e) => {
-                const raw = e.currentTarget.value;
-                const n = Number(raw);
-                if (raw !== "" && Number.isFinite(n))
-                  void review.change(f.path, n);
+            {/* Type is measured in points whatever the document unit; a
+                committed value (Enter, blur, a scrub's release) is the
+                draft the dry run answers for. */}
+            <NumericField
+              value={typeof value === "number" ? value : null}
+              length
+              unit="pt"
+              min={0}
+              aria-label={f.label}
+              className="w-[88px]"
+              inputAttributes={{
+                "data-style-review-field": f.path,
+                "data-drafted": drafted(f.path) !== undefined ? "" : undefined,
               }}
-              style={{ width: 72 }}
+              onCommit={(n) => void review.change(f.path, n)}
             />
-            {f.unit ? <span>{f.unit}</span> : null}
           </label>
         );
       })}
