@@ -913,5 +913,8 @@
   "shell.provenance.lockedItem": "Dieses Objekt",
   "shell.provenance.lockedGroup": "Seine Gruppe",
   "shell.provenance.lockedLayer": "Ebene {name}",
-  "shell.provenance.lockedRole": "Ihre Rolle, {role}"
+  "shell.provenance.lockedRole": "Ihre Rolle, {role}",
+  "shell.section.on": "Ein",
+  "shell.section.off": "Aus",
+  "shell.section.mixed": "Gemischt"
 }

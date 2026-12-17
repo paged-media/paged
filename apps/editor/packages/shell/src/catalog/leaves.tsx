@@ -45,14 +45,19 @@ import type { CollectionName, Value } from "@paged-media/client";
 import {
   Checkbox,
   CollectionFilter,
+  FieldGrid,
+  FieldLabel,
   groupPathOfSelf,
   LabelledBy,
+  SectionValuesScope,
   type CheckboxDifference,
   Segment,
   useCollectionWords,
   useDisclosure,
   useFieldName,
   useRowLabelId,
+  useSectionSummary,
+  useSectionValues,
 } from "@paged-media/panel-kit";
 import {
   applyRelative,
@@ -173,30 +178,35 @@ function LeafRow({
   if (stack) {
     return (
       <div className="mb-px">
-        <div
+        <FieldLabel
+          as="div"
           id={labelId}
           className="text-[11.5px] mb-[5px]"
           style={{ color: "var(--pg-muted-fg)" }}
         >
           {label}
           {adornment}
-        </div>
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        </FieldLabel>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     );
   }
   return (
     <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span
+      <FieldLabel
         id={labelId}
         className="text-xs"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {label}
         {adornment}
-      </span>
+      </FieldLabel>
       <div className="min-w-0">
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     </div>
   );
@@ -471,6 +481,15 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
     matchesQuery(query, [title ?? "", ...childNodeTerms(props.childNodes)]);
   const open = disclosure.open || searchHit;
   const { toggle, region } = disclosure;
+  // DL-11.02: a closed section lists the values its fields report
+  // ("Space before 0 pt · Space after 12 pt") as its heading's
+  // description. Its fields stay mounted while closed, so the list is
+  // current, and reopening finds every value (and a draft) as it was.
+  const values = useSectionValues();
+  const summary = useSectionSummary(values);
+  const titleId = useId();
+  const summaryId = useId();
+  const told = !open && summary !== "";
   if (!heading) {
     return (
       <div className="flex flex-col gap-[9px]" data-section={title}>
@@ -487,29 +506,49 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
       >
         <button
           type="button"
-          className="flex w-full cursor-pointer items-center justify-between border-0 bg-transparent py-[9px] text-left"
+          className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent py-[9px] text-left"
           data-section-toggle
           {...toggle}
           aria-expanded={open}
-          aria-controls={open ? region.id : undefined}
+          aria-controls={region.id}
+          aria-labelledby={titleId}
+          aria-describedby={told ? summaryId : undefined}
         >
           <span
+            id={titleId}
             className="whitespace-nowrap text-[12.5px] font-semibold"
             style={{ color: "var(--pg-fg)", fontFamily: "var(--font-sans)" }}
           >
             {title}
           </span>
+          <span
+            id={summaryId}
+            hidden={!told}
+            data-section-summary=""
+            className="min-w-0 flex-1 truncate text-right text-[11px]"
+            style={{
+              color: "var(--pg-muted-fg)",
+              fontFamily: "var(--font-sans)",
+            }}
+          >
+            {told ? summary : null}
+          </span>
           <Icon
             name={open ? "ui-chevron-down" : "ui-chevron-right"}
             size={14}
+            className="ml-auto shrink-0"
             style={{ color: "var(--pg-muted-fg)" }}
           />
         </button>
-        {open && (
-          <div {...region} className="flex flex-col gap-[9px] pb-3">
+        <div
+          {...region}
+          hidden={!open}
+          className={open ? "flex flex-col gap-[9px] pb-3" : undefined}
+        >
+          <SectionValuesScope values={values}>
             {(props.children as React.ReactNode) ?? null}
-          </div>
-        )}
+          </SectionValuesScope>
+        </div>
       </div>
     );
   }
@@ -537,16 +576,19 @@ function ClusterCell(props: {
   const row = useRowLabelId();
   return (
     <div className="flex min-w-0 flex-col gap-[3px]">
-      <LabelledBy id={row ? `${row} ${props.id}` : props.id}>
+      <LabelledBy
+        id={row ? `${row} ${props.id}` : props.id}
+        text={props.sublabel}
+      >
         {props.children}
       </LabelledBy>
-      <span
+      <FieldLabel
         id={props.id}
         className="select-none text-center text-[8.5px]"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {props.sublabel}
-      </span>
+      </FieldLabel>
     </div>
   );
 }
@@ -568,25 +610,38 @@ export function LayoutClusterLeaf({ props }: LeafProps) {
     : [(props.children as React.ReactNode) ?? null];
 
   const cellId = useId();
-  const grid = (
-    <div
-      className="grid min-w-0 flex-1 gap-2"
-      style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
-      data-cluster={labelFromProps(props)}
-    >
-      {sublabels
-        ? cells.map((cell, i) => (
-            <ClusterCell
-              key={i}
-              id={`${cellId}-${i}`}
-              sublabel={sublabels[i] ?? ""}
-            >
-              {cell}
-            </ClusterCell>
-          ))
-        : cells}
-    </div>
-  );
+  const items = sublabels
+    ? cells.map((cell, i) => (
+        <ClusterCell
+          key={i}
+          id={`${cellId}-${i}`}
+          sublabel={sublabels[i] ?? ""}
+        >
+          {cell}
+        </ClusterCell>
+      ))
+    : cells;
+  // DL-11.01: a pair stacks when either value would clip in a narrow
+  // dock (the panel kit's FieldGrid, sized by the values its fields
+  // report); the cells keep their order, in the DOM and for Tab.
+  const grid =
+    count === 2 ? (
+      <FieldGrid
+        columns={2}
+        className="min-w-0 flex-1"
+        data-cluster={labelFromProps(props)}
+      >
+        {items}
+      </FieldGrid>
+    ) : (
+      <div
+        className="grid min-w-0 flex-1 gap-2"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+        data-cluster={labelFromProps(props)}
+      >
+        {items}
+      </div>
+    );
 
   const content = caption ? (
     <div className="flex items-center gap-2">

@@ -106,5 +106,7 @@
   "panelCheckbox.showDifferences": "Unterschiede zeigen",
   "panelCheckbox.hideDifferences": "Unterschiede ausblenden",
   "panelCheckbox.on": "Ein",
-  "panelCheckbox.off": "Aus"
+  "panelCheckbox.off": "Aus",
+  "panelDraft.notSaved": "Nicht gespeichert. Ihr Text bleibt erhalten: Versuchen Sie es erneut, oder drücken Sie Escape.",
+  "panelDraft.retry": "Erneut versuchen"
 }

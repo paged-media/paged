@@ -78,6 +78,13 @@ export const BIND = defineMessages("shell.bind", {
   opBlank: "is empty",
 });
 
+// A field's value in a closed section's summary (DL-11.02).
+export const SECTION = defineMessages("shell.section", {
+  on: "On",
+  off: "Off",
+  mixed: "Mixed",
+});
+
 // `showMore` closes its bracket apart: the strings guard reads a "})"
 // inside a message as the end of the call.
 export const LIST = defineMessages("shell.list", {

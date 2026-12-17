@@ -32,8 +32,9 @@
 
 import { useState } from "react";
 import type { CatalogEntry, LeafProps } from "@paged-media/catalog";
+import { FieldGrid } from "@paged-media/panel-kit";
 import { ReferencePointGrid } from "@paged-media/shell";
-import { LengthInput } from "@paged-media/ui";
+import { formatLength, LengthInput, useDocumentUnit } from "@paged-media/ui";
 
 import { usePagePosition } from "./page-position";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -60,6 +61,7 @@ function PageBoundsLeaf({ props }: LeafProps) {
   const strings = useStrings();
   const { box, edgeLeaf, moveBy, setEdges } = usePagePosition();
   const [anchor, setAnchor] = useState(0);
+  const unit = useDocumentUnit();
   const label = typeof props?.label === "string" ? props.label : null;
   const x = box ? box.left : null;
   const y = box ? box.top : null;
@@ -89,7 +91,22 @@ function PageBoundsLeaf({ props }: LeafProps) {
           disabled={!edgeLeaf}
           onChange={(i) => setAnchor(i)}
         />
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+        {/* DL-11.01: X / Y and W / H stack when a value would clip in a
+            narrow dock; Tab still goes X, Y, W, H. */}
+        <FieldGrid
+          columns={2}
+          className="min-w-0 flex-1"
+          // A prefix, no scrub handle: the border and the paddings.
+          chrome={24}
+          texts={[
+            [strings.t(M.x), x],
+            [strings.t(M.y), y],
+            [strings.t(M.w), w],
+            [strings.t(M.h), h],
+          ].map(([p, v]) =>
+            typeof v === "number" ? `${p} ${formatLength(v, unit)}` : "",
+          )}
+        >
           <LengthInput
             prefix={strings.t(M.x)}
             valuePt={x}
@@ -132,7 +149,7 @@ function PageBoundsLeaf({ props }: LeafProps) {
             }}
             aria-label={strings.t(M.heightLabel)}
           />
-        </div>
+        </FieldGrid>
       </div>
     </div>
   );

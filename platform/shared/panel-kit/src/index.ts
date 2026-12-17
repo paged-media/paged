@@ -49,7 +49,12 @@ export {
 export {
   About,
   Disclosure,
+  SectionValue,
+  SectionValues,
+  SectionValuesScope,
   useDisclosure,
+  useSectionSummary,
+  useSectionValues,
   type DisclosureProps,
   type DisclosureState,
 } from "./disclosure";
@@ -91,6 +96,18 @@ export {
   type VirtualTreeProps,
 } from "./tree";
 export {
+  cellWidthFor,
+  FieldGrid,
+  fieldColumns,
+  useContainerWidth,
+  type FieldGridProps,
+} from "./field-grid";
+export {
+  DraftTextarea,
+  type DraftCommitResult,
+  type DraftTextareaProps,
+} from "./draft-textarea";
+export {
   ChoiceGroup,
   ChoiceRow,
   IconButton,
@@ -103,12 +120,22 @@ export {
   type TabProps,
 } from "./controls";
 export {
+  TabList,
+  TabPanel,
+  type TabListProps,
+  type TabPanelProps,
+} from "./tabs";
+export {
   FieldInput,
+  FieldLabel,
+  FieldScope,
   FieldSelect,
   FieldTextarea,
+  focusLabelled,
   LabelledBy,
   NamedAs,
   useFieldName,
+  useFieldWords,
   useRowLabelId,
   type FieldName,
 } from "./labels";
