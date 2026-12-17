@@ -32,7 +32,7 @@ import {
   buildAppearanceCommands,
   editAppearance,
   type AppearanceDeps,
-} from "../../../src/appearance-commands";
+} from "../../../src/commands/appearance-commands";
 import {
   addFill,
   clear,

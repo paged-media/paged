@@ -60,8 +60,8 @@ import {
   connect as connectLive,
   disconnect as disconnectLive,
   live,
-} from "../live-bridge";
-import { downloadBytes } from "../shell-file-saver";
+} from "../document/live-bridge";
+import { downloadBytes } from "../document/shell-file-saver";
 import { keepBefore } from "../checkpoints/checkpoints";
 import { CheckpointTimeline } from "../checkpoints/timeline";
 import { color, font, radius, status } from "@paged-media/panel-kit";

@@ -69,7 +69,7 @@ import {
 } from "@paged-media/shell";
 import type { Value } from "@paged-media/client";
 
-import { useAddressOfElement } from "../object-model";
+import { useAddressOfElement } from "../document/object-model";
 import { Segment, refusalText, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 

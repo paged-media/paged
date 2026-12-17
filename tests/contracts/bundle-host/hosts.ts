@@ -57,15 +57,15 @@ import {
   silentConsole as silent,
 } from "@paged-media/plugin-sdk";
 
-import type { EditorHostOptions } from "../../../apps/editor/apps/canvas/src/plugin-host-options";
-import type { EditorConsent } from "../../../apps/editor/apps/canvas/src/plugin-consent";
-import type { DocumentIdentity } from "../../../apps/editor/apps/canvas/src/document-identity";
-import type { EditorSecretStore } from "../../../apps/editor/apps/canvas/src/plugin-secret-store";
-import type { createEditorDocuments } from "../../../apps/editor/apps/canvas/src/plugin-documents";
-import type { WillSaveRegistry } from "../../../apps/editor/apps/canvas/src/plugin-will-save";
+import type { EditorHostOptions } from "../../../apps/editor/apps/canvas/src/plugins/plugin-host-options";
+import type { EditorConsent } from "../../../apps/editor/apps/canvas/src/plugins/plugin-consent";
+import type { DocumentIdentity } from "../../../apps/editor/apps/canvas/src/document/document-identity";
+import type { EditorSecretStore } from "../../../apps/editor/apps/canvas/src/plugins/plugin-secret-store";
+import type { createEditorDocuments } from "../../../apps/editor/apps/canvas/src/plugins/plugin-documents";
+import type { WillSaveRegistry } from "../../../apps/editor/apps/canvas/src/plugins/plugin-will-save";
 import type { ProblemEntry } from "../../../apps/editor/apps/canvas/src/panels/problems-store";
-import type { ModuleManifest } from "../../../apps/editor/apps/canvas/src/plugin-modules";
-import type { BundleWorkerModuleResolver } from "../../../apps/editor/apps/canvas/src/plugin-worker";
+import type { ModuleManifest } from "../../../apps/editor/apps/canvas/src/plugins/plugin-modules";
+import type { BundleWorkerModuleResolver } from "../../../apps/editor/apps/canvas/src/plugins/plugin-worker";
 
 import {
   createHeadlessEditor,

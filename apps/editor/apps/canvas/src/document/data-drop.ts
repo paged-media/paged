@@ -38,7 +38,7 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { layoutPages } from "./ui/layout";
+import { layoutPages } from "../ui/layout";
 
 export const DATA_DROP_MESSAGES = defineMessages("app.dataDrop", {
   noItem: "drop it on a text or graphic frame",

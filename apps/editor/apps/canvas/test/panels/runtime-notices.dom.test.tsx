@@ -40,7 +40,7 @@ import {
   type ResolvedRegion,
 } from "@paged-media/shell";
 
-import "../../src/strings";
+import "../../src/app/strings";
 import {
   EditorInstanceProvider,
   type EditorInstance,

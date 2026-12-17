@@ -66,7 +66,10 @@ import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { SchemaSections, type SectionSpec } from "./schema-sections";
 import { sectionsIn } from "./section-strings";
-import { CoreCommandButton, newMasterPrefill } from "../core-command-dialog";
+import {
+  CoreCommandButton,
+  newMasterPrefill,
+} from "../commands/core-command-dialog";
 
 const M = defineMessages("app.objectOptionsPanels", {
   swatch: "Swatch",

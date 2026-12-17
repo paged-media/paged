@@ -30,7 +30,7 @@ import {
   buildEffectMenuCommands,
   buildEffectMenuItems,
   planAddEffect,
-} from "../../src/effect-menu";
+} from "../../src/commands/effect-menu";
 import { offered } from "../../src/panels/effect-stack";
 import { withFutureKind } from "./support/future-effect-kind";
 

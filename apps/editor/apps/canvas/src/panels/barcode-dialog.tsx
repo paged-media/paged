@@ -40,7 +40,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import {
   BARCODE_SYMBOLOGIES,
   type BarcodeSymbology,
-} from "../barcode-commands";
+} from "../commands/barcode-commands";
 
 const M = defineMessages("app.barcodeDialog", {
   title: "Barcode",

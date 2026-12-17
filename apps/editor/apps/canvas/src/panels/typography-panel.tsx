@@ -50,7 +50,7 @@ import {
   useTypographyTarget,
   whyThisBreak,
   type PreviewChange,
-} from "../typography-evidence";
+} from "../issues/typography-evidence";
 
 const M = defineMessages("app.typographyPanel", {
   title: "Typography debugger",

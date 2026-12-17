@@ -41,7 +41,7 @@ import {
 import { constraintTitle, resultText } from "../constraints/describe";
 import { constraintIssueId } from "../constraints/source";
 import { useConstraintState } from "../constraints/store";
-import { revealItems } from "../reveal-targets";
+import { revealItems } from "../issues/reveal-targets";
 
 const M = defineMessages("app.constraintsPanel", {
   empty:

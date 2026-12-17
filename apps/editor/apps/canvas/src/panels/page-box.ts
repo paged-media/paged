@@ -22,7 +22,7 @@
 // Kept apart from the hook so it runs in Node (the hook needs the shell).
 // See `page-position.ts` for the why.
 
-import type { PageItemId } from "../object-commands";
+import type { PageItemId } from "../commands/object-commands";
 
 /** An axis-aligned box, `top < bottom`, `left < right`, in points. */
 export interface PageBox {

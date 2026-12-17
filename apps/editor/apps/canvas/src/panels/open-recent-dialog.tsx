@@ -46,7 +46,7 @@ import {
   openRecent,
   recentDocuments,
   type RecentDocument,
-} from "../session-continuity";
+} from "../document/session-continuity";
 
 const M = defineMessages("app.openRecentDialog", {
   title: "Open recent",

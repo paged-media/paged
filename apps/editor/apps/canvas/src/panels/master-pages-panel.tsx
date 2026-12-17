@@ -35,7 +35,10 @@ import {
 import type { MasterPageSummary } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { CoreCommandButton, newMasterPrefill } from "../core-command-dialog";
+import {
+  CoreCommandButton,
+  newMasterPrefill,
+} from "../commands/core-command-dialog";
 
 const M = defineMessages("app.masterPagesPanel", {
   loading: "Loading master pages…",

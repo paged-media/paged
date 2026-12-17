@@ -27,7 +27,7 @@
 import type { Camera } from "@paged-media/client";
 import { clampScale, scoped, type EditorScope } from "@paged-media/shell";
 
-import { fitCamera, layoutPages } from "./ui/layout";
+import { fitCamera, layoutPages } from "../ui/layout";
 
 type Listener = (pageId: string | null) => void;
 type GoTo = (

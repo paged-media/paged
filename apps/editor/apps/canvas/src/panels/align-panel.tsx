@@ -56,7 +56,11 @@ import {
 import { KitSelect, LengthInput } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { ALIGN_COMMAND, type AlignArgs, type AlignKind } from "../align-plan";
+import {
+  ALIGN_COMMAND,
+  type AlignArgs,
+  type AlignKind,
+} from "../commands/align-plan";
 
 const M = defineMessages("app.alignPanel", {
   alignLeft: "Align left",

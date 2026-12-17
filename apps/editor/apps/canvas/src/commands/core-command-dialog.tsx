@@ -36,7 +36,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 
-import { useEditorObjects, type EditorObjects } from "./object-model";
+import { useEditorObjects, type EditorObjects } from "../document/object-model";
 import {
   chrome,
   color,

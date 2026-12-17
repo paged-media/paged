@@ -29,7 +29,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Role, SessionPolicy } from "@paged-media/client";
 import { resolveProfile } from "@paged-media/shell";
 
-import { PAGED_VIEW_FIT_SELECTION } from "../../src/app-commands";
+import { PAGED_VIEW_FIT_SELECTION } from "../../src/commands/app-commands";
 import {
   createEditor,
   FIT_SELECTION,

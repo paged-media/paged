@@ -42,7 +42,7 @@ import {
   useEscapeHandler,
 } from "@paged-media/shell";
 
-import { reachableOrigin } from "../plugin-consent";
+import { reachableOrigin } from "../plugins/plugin-consent";
 import { useMlService, useMlSnapshot } from "../ml/scope";
 import type { ModelState, MlService } from "../ml/service";
 import { variantBytes } from "../ml/registry";

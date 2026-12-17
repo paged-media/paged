@@ -77,7 +77,7 @@ import {
   zSlots,
   type ArrangeTarget,
   type ObjectCommandDeps,
-} from "../../../src/object-commands";
+} from "../../../src/commands/object-commands";
 import { targetOwnsKey } from "../../../../../packages/shell/src/registries/keybinding";
 
 const rect = (id: string): ElementId => ({ kind: "rectangle", id });

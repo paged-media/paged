@@ -61,7 +61,7 @@ import {
   remove,
   type FrameSeed,
   type PaintLayer,
-} from "./panels/appearance-layers";
+} from "../panels/appearance-layers";
 
 const M = defineMessages("app.appearanceCommands", {
   addFill: "Appearance: Add fill",

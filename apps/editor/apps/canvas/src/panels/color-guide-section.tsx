@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Color Wheel panel's Color Guide section (see `../color-guide.ts`): the
+// The Color Wheel panel's Color Guide section (see `./color/color-guide.ts`): the
 // harmony of the selection's fill under a rule, and a row of variations of
 // each harmony colour. Click a chip to paint the selection's fill with it,
 // Alt-click for its stroke.
@@ -38,7 +38,7 @@ import {
 } from "@paged-media/vector-geometry";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { applyGuideColor, readGuideBase } from "../color-guide";
+import { applyGuideColor, readGuideBase } from "./color/color-guide";
 
 const M = defineMessages("app.colorGuide", {
   title: "Color guide",

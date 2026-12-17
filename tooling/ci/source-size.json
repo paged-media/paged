@@ -39,7 +39,7 @@
     "engine/core/crates/paged-canvas-wasm/src/dispatch.rs": 2815,
     "modules/sheet/sheet-js/src/core.rs": 2738,
     "modules/image/image-js/src/stroke.rs": 2701,
-    "apps/editor/apps/canvas/src/object-commands.ts": 2685,
+    "apps/editor/apps/canvas/src/commands/object-commands.ts": 2685,
     "modules/web/packages/web-render/src/capture.rs": 2660,
     "engine/core/crates/paged-gen/src/samples/annual_base.rs": 2616,
     "modules/publish/crates/pdf-import/src/reconstruct/text.rs": 2566,

@@ -81,7 +81,7 @@ import type { Value } from "@paged-media/client";
 
 import { ObjectShapeSection } from "./object-shape-section";
 import { usePagePosition } from "./page-position";
-import { useAddressOfElement } from "../object-model";
+import { useAddressOfElement } from "../document/object-model";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.objectTransformPanel", {

@@ -33,16 +33,16 @@ import {
 import { formatLength } from "@paged-media/ui";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { relinkFromPicker } from "./relink";
-import { moveFixWords, CONSTRAINT_WORDS } from "./constraints/describe";
-import type { Box } from "./constraints/evaluate";
-import { applyMoveFix } from "./constraints/fixes";
-import { constraintStateOf } from "./constraints/store";
+import { relinkFromPicker } from "../document/relink";
+import { moveFixWords, CONSTRAINT_WORDS } from "../constraints/describe";
+import type { Box } from "../constraints/evaluate";
+import { applyMoveFix } from "../constraints/fixes";
+import { constraintStateOf } from "../constraints/store";
 import {
   CONTRACT_PANEL,
   contractCheckId,
   contractStateOf,
-} from "./contract/source";
+} from "../contract/source";
 
 const M = defineMessages("app.issueFixes", {
   expandFrame: "Expand frame",

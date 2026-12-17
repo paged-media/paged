@@ -60,14 +60,14 @@ import { LengthInput, NumberInput } from "@paged-media/ui";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
-import { objectVerbApplies } from "../object-commands";
+import { objectVerbApplies } from "../commands/object-commands";
 import {
   REFERENCE_POINTS,
   TRANSFORM_EACH_COMMAND,
   TRANSFORM_EACH_DEFAULTS,
   type TransformEachArgs,
   type TransformEachParams,
-} from "../transform-each-plan";
+} from "../commands/transform-each-plan";
 
 const M = defineMessages("app.transformEachDialog", {
   command: "Transform each…",

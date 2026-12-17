@@ -53,7 +53,7 @@ import {
   getDocumentShape,
   previewBundle,
   pullWorkerJournal,
-} from "../journal-sink";
+} from "../document/journal-sink";
 import { color, Disclosure, font, radius, space } from "@paged-media/panel-kit";
 import {
   debugHandlesOf,

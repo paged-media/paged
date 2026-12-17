@@ -64,7 +64,7 @@ import {
 } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { downloadBytes } from "../shell-file-saver";
+import { downloadBytes } from "../document/shell-file-saver";
 import { fitCamera, layoutPages } from "../ui/layout";
 import { useAnimatedCamera } from "../ui/useAnimatedCamera";
 import { runImageExport } from "./cockpit/export-targets";

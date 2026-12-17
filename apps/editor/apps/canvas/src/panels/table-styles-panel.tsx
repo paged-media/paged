@@ -28,7 +28,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import type { TableStyleSummary } from "@paged-media/client";
 
 import { StyleOptionsButton } from "./style-options-panel";
-import { CoreCommandButton } from "../core-command-dialog";
+import { CoreCommandButton } from "../commands/core-command-dialog";
 
 const M = defineMessages("app.tableStylesPanel", {
   loading: "Loading table styles…",

@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { CoreCommandDialog } from "../../src/core-command-dialog";
+import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import { MasterPagesPanel } from "../../src/panels/master-pages-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { rows } from "./support/structure";

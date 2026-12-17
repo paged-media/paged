@@ -99,8 +99,8 @@ import {
   type MutateReply,
 } from "@paged-media/tools";
 
-import { layoutPages, type PageRect } from "./ui/layout";
-import { pickFiles } from "./shell-file-picker";
+import { layoutPages, type PageRect } from "../ui/layout";
+import { pickFiles } from "../document/shell-file-picker";
 import type { PlaceDropPayload } from "@paged-media/shell";
 import { refusalOf } from "./object-commands";
 import { defineMessages, t } from "@paged-media/strings";

@@ -60,7 +60,7 @@ import {
   OBJECT_DIAGNOSTIC_SOURCE,
   refusalOf,
   translationPlan,
-} from "../object-commands";
+} from "../commands/object-commands";
 import {
   composedBox,
   edgesWritable,

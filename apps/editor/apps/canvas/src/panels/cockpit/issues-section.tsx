@@ -45,8 +45,8 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { fixPreviewOf, setFixPreview } from "../../constraints/store";
-import { fixesOf, type IssueFix } from "../../issue-fixes";
-import { goToIssue } from "../../publication-issues";
+import { fixesOf, type IssueFix } from "../../issues/issue-fixes";
+import { goToIssue } from "../../issues/publication-issues";
 
 const M = defineMessages("app.issuesSection", {
   title: "Issues",

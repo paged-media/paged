@@ -38,7 +38,7 @@ import {
 import {
   translationPlan,
   type TranslationClient,
-} from "../../../src/object-commands";
+} from "../../../src/commands/object-commands";
 
 const C30 = Math.cos(Math.PI / 6);
 const S30 = Math.sin(Math.PI / 6);

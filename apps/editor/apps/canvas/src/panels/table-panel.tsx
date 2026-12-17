@@ -103,8 +103,8 @@ import type {
   Value,
 } from "@paged-media/client";
 
-import { useAddressOfElement } from "../object-model";
-import { CoreCommandButton } from "../core-command-dialog";
+import { useAddressOfElement } from "../document/object-model";
+import { CoreCommandButton } from "../commands/core-command-dialog";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { mutateReported } from "@paged-media/shell";
 

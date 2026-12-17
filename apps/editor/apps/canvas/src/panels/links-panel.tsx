@@ -52,7 +52,7 @@ import type { LinkSummary } from "@paged-media/client";
 import type { ProvidedLinkRow } from "@paged-media/plugin-api";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { relinkFromPicker } from "../relink";
+import { relinkFromPicker } from "../document/relink";
 
 const M = defineMessages("app.linksPanel", {
   loading: "Loading links…",

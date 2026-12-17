@@ -35,7 +35,7 @@ import type {
   PreviewReport,
 } from "@paged-media/client";
 
-import type { PathfinderRegionVerb } from "../pathfinder-commands";
+import type { PathfinderRegionVerb } from "../commands/pathfinder-commands";
 
 /** One operand's outline: its page and page-local bounds. */
 export interface OperandBox {

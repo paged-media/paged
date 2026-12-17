@@ -113,7 +113,10 @@ import {
 } from "@paged-media/shell";
 import { createBindingProviderRegistry } from "@paged-media/plugin-sdk";
 
-import { editorObjectsOf, type EditorObjects } from "../../src/object-model";
+import {
+  editorObjectsOf,
+  type EditorObjects,
+} from "../../src/document/object-model";
 import {
   EngineWorker,
   headlessEngine,

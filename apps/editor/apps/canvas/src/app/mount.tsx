@@ -20,7 +20,7 @@
 // First: the Trusted Types default policy, before anything starts a worker.
 import "../boot/install-trusted-types";
 // The app's translations, registered before anything shows a word.
-import "../strings";
+import "./strings";
 
 import {
   StrictMode,
@@ -134,14 +134,14 @@ import {
 // prod dist shipped a raw un-transpiled `worker.ts` and no wasm (audit D6/E8).
 // See CanvasClientOptions for the full rationale.
 import CanvasRenderWorker from "../worker/worker.ts?worker";
-import LibraryWorker from "../library-worker.ts?worker";
+import LibraryWorker from "../document/library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
 import { chooseSaveDestination, savePagedFile } from "./save-paged";
 import { startRecovery } from "./recovery-start";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { loadBundle, mlObjectModel } from "@paged-media/plugin-sdk";
 
-import { DEV_TOOLS } from "../build-flags";
+import { DEV_TOOLS } from "./build-flags";
 import { createEditorMlService } from "../ml/create-editor-ml";
 import { generateImageHandler } from "../ml/generate-image";
 import { browserPngCodec } from "../ml/png-codec";
@@ -153,15 +153,15 @@ import {
   setJournalDrainer,
   setDocumentShapeProvider,
   notePluginLoaded,
-} from "../journal-sink";
-import { createGuardedLoader } from "../plugin-load-guard";
-import { answerScriptData } from "../script-data";
-import { buildTransformCommands } from "../transform-commands";
+} from "../document/journal-sink";
+import { createGuardedLoader } from "../plugins/plugin-load-guard";
+import { answerScriptData } from "../document/script-data";
+import { buildTransformCommands } from "../commands/transform-commands";
 import {
   cameraCentredOn,
   cameraForPage,
   settledViewportSize,
-} from "../plugin-pages";
+} from "../plugins/plugin-pages";
 import { applyProfile } from "../profiles/apply";
 import { profileFromSearch } from "../profiles/from-url";
 import { refuseUnresolved } from "../profiles/refuse";
@@ -171,12 +171,15 @@ import {
 } from "../panels/development-panels";
 // ADR 222 — the bundles are NOT imported here: each is a dynamic import()
 // in the table, so each is its own chunk and none sits in the entry.
-import { PLUGIN_BUNDLES } from "../plugin-bundle-table";
-import { createBundleActivator, type BootGate } from "../plugin-bundle-loader";
+import { PLUGIN_BUNDLES } from "../plugins/plugin-bundle-table";
+import {
+  createBundleActivator,
+  type BootGate,
+} from "../plugins/plugin-bundle-loader";
 import {
   createEditorHostOptions,
   hostOptionsForPlugin,
-} from "../plugin-host-options";
+} from "../plugins/plugin-host-options";
 import moduleManifest from "virtual:paged-modules";
 // K-3 — the paged.image decode worker module, resolved as a served URL
 // through Vite's `?worker&url` (a bundled, COOP/COEP-served chunk). The
@@ -191,8 +194,8 @@ import imageDecodeWorkerUrl from "@paged-media/image/decode-worker?worker&url";
 // from a third of a second to most of a minute on a noisy photograph.
 // @ts-ignore — `?worker&url` is a Vite affordance (string URL).
 import drawTraceWorkerUrl from "@paged-media/draw/trace-worker?worker&url";
-import { HostPrompts } from "../host-prompts";
-import { CoreCommandDialog } from "../core-command-dialog";
+import { HostPrompts } from "../plugins/host-prompts";
+import { CoreCommandDialog } from "../commands/core-command-dialog";
 import {
   FIND_COMMANDS,
   FIND_KEYBINDINGS,
@@ -212,7 +215,7 @@ import {
   buildViewCommands,
   VIEW_KEYBINDINGS,
   VIEW_MENU_ITEMS,
-} from "../view-commands";
+} from "../commands/view-commands";
 import {
   openViewPreferences,
   ViewPreferencesDialog,
@@ -241,9 +244,9 @@ import {
 import {
   buildCoreCommandEntries,
   CORE_COMMAND_MENU_ITEMS,
-} from "../core-command-entries";
-import { createEditorNativeDocumentBackend } from "../plugin-native-document";
-import { pickFiles } from "../shell-file-picker";
+} from "../commands/core-command-entries";
+import { createEditorNativeDocumentBackend } from "../plugins/plugin-native-document";
+import { pickFiles } from "../document/shell-file-picker";
 
 // W3.1 — the schema-panel renderer the host injects. The shell renderer
 // walks a `PanelSchema` through the catalog's `CompositionRenderer`,
@@ -267,8 +270,8 @@ type _AssertSchemaRenderer =
 const _schemaRendererCompat: _AssertSchemaRenderer = true;
 void _schemaRendererCompat;
 import { CodeEditor } from "@paged-media/ui";
-import { HostColorPicker } from "../plugin-color-picker";
-import { HostNumericField } from "../plugin-numeric-field";
+import { HostColorPicker } from "../plugins/plugin-color-picker";
+import { HostNumericField } from "../plugins/plugin-numeric-field";
 import { setHostColorPicker } from "@paged-media/panel-kit";
 import {
   ObjectPropertyField,
@@ -277,7 +280,7 @@ import {
   setDataDoorSource,
   setDataDropHandler,
 } from "@paged-media/shell";
-import { placeDropped } from "../data-drop";
+import { placeDropped } from "../document/data-drop";
 import { editorIdAliases } from "./id-deprecations";
 import {
   cockpitActionsOf,
@@ -295,7 +298,7 @@ import {
   APP_MENU_ITEMS,
   buildAppCommands,
   PAGED_FILE_SAVE_PAGED,
-} from "../app-commands";
+} from "../commands/app-commands";
 import {
   arrangeSelection,
   buildObjectCommands,
@@ -315,71 +318,77 @@ import {
   ungroupSelection,
   unlockAllOnSpread,
   type ObjectCommandDeps,
-} from "../object-commands";
+} from "../commands/object-commands";
 import {
   CANVAS_CONTEXT_MENU_COMMAND,
   CANVAS_CONTEXT_MENU_KEYBINDINGS,
   SELECT_ABOVE_COMMAND,
   SELECT_BELOW_COMMAND,
   CanvasContextMenuHost,
-} from "../canvas-context-menu";
+} from "../commands/canvas-context-menu";
 import {
   browserClipboard,
   buildClipboardCommands,
   CLIPBOARD_DIAGNOSTIC_SOURCE,
   CLIPBOARD_KEYBINDINGS,
   CLIPBOARD_MENU_ITEMS,
-} from "../clipboard-commands";
+} from "../commands/clipboard-commands";
 import {
   buildStrokeDashCommands,
   STROKE_DASH_DIAGNOSTIC_SOURCE,
   STROKE_DASH_MENU_ITEMS,
-} from "../stroke-dash-commands";
+} from "../commands/stroke-dash-commands";
 import {
   APPEARANCE_DIAGNOSTIC_SOURCE,
   APPEARANCE_MENU_ITEMS,
   buildAppearanceCommands,
-} from "../appearance-commands";
-import { buildReflectCommands, REFLECT_MENU_ITEMS } from "../reflect-commands";
+} from "../commands/appearance-commands";
+import {
+  buildReflectCommands,
+  REFLECT_MENU_ITEMS,
+} from "../commands/reflect-commands";
 import {
   A11Y_KEYBINDINGS,
   A11Y_MENU_ITEMS,
   buildA11yCommands,
-} from "../a11y-commands";
-import { buildStarCommands, STAR_MENU_ITEMS } from "../star-commands";
+} from "../commands/a11y-commands";
+import { buildStarCommands, STAR_MENU_ITEMS } from "../commands/star-commands";
 import { StarDialog } from "../panels/star-dialog";
-import { buildBarcodeCommands, BARCODE_MENU_ITEMS } from "../barcode-commands";
+import {
+  buildBarcodeCommands,
+  BARCODE_MENU_ITEMS,
+} from "../commands/barcode-commands";
 import { referenceTypedCommands } from "@paged-media/helpers";
 import {
   buildReferenceCommands,
   referenceDoorOf,
   REFERENCE_DIAGNOSTIC_SOURCE,
   REFERENCE_MENU_ITEMS,
-} from "../reference-commands";
+} from "../commands/reference-commands";
 import { BarcodeDialog } from "../panels/barcode-dialog";
 import { openReflectOptions, ReflectDialog } from "../panels/reflect-dialog";
 import {
   buildCornerCommands,
   CORNER_DIAGNOSTIC_SOURCE,
   CORNER_MENU_ITEMS,
-} from "../corner-commands";
+} from "../commands/corner-commands";
 import {
   TEXT_FORMAT_DIAGNOSTIC_SOURCE,
   TEXT_FORMAT_MENU_ITEMS,
   TEXT_FORMAT_KEYBINDINGS,
   buildTextFormatCommands,
-} from "../text-format-commands";
+} from "../commands/text-format-commands";
 import {
   buildPathfinderCommands,
   PATHFINDER_DIAGNOSTIC_SOURCE,
   PATHFINDER_MENU_ITEMS,
-} from "../pathfinder-commands";
-import { buildSvgCommands, SVG_MENU_ITEMS } from "../svg-commands";
+} from "../commands/pathfinder-commands";
+import { buildSvgCommands, SVG_MENU_ITEMS } from "../commands/svg-commands";
 import {
   ASSET_EXPORT_MENU_ITEMS,
   buildAssetExportCommands,
 } from "../asset-export/commands";
-import { buildVerbCommands } from "../verb-commands";
+import { buildVerbCommands } from "../commands/verb-commands";
 import {
   addPage,
   buildInsertCommands,
@@ -396,10 +405,13 @@ import {
   setFacingPages,
   type InsertReport,
   deleteCurrentPage,
-} from "../insert-commands";
-import { COCKPIT_MODES, PANEL_RAIL } from "../cockpit-modes";
-import { COCKPIT_MENU_SEAMS } from "../cockpit-menus";
-import { buildEffectMenuCommands, buildEffectMenuItems } from "../effect-menu";
+} from "../commands/insert-commands";
+import { COCKPIT_MODES, PANEL_RAIL } from "./cockpit-modes";
+import { COCKPIT_MENU_SEAMS } from "../commands/cockpit-menus";
+import {
+  buildEffectMenuCommands,
+  buildEffectMenuItems,
+} from "../commands/effect-menu";
 import { appCatalogRegistry } from "../panels/catalog-registry";
 import { CanvasPanel } from "../panels/canvas-panel";
 import { problemsOf, type ProblemsStore } from "../panels/problems-store";
@@ -408,7 +420,7 @@ import {
   recordDocumentImport,
   watchCompatibility,
 } from "../panels/compatibility-report-store";
-import { usePublicationIssuesSource } from "../publication-issues";
+import { usePublicationIssuesSource } from "../issues/publication-issues";
 import {
   ADD_CONSTRAINT_COMMAND,
   AddConstraintDialog,
@@ -427,14 +439,14 @@ import {
   markStartDecided,
   useRememberLastDocument,
   useReopenLastDocument,
-} from "../session-continuity";
+} from "../document/session-continuity";
 import { OpenRecentDialog } from "../panels/open-recent-dialog";
 import { BUILT_IN_PANELS } from "../panels/built-in-panels";
 import { withWindowCategories } from "../panels/window-categories";
 import { applyHistoryDepthPreference } from "../panels/history-panel";
 import { PlaygroundController } from "../playground/PlaygroundController";
 import { SampleLink } from "../samples/SampleLink";
-import { debugFlag } from "../debug-flags";
+import { debugFlag } from "./debug-flags";
 import { IframeScriptBridge } from "../playground/IframeScriptBridge";
 import { useCameraTween } from "../ui/useAnimatedCamera";
 import { pageStep, selectionRect, spreadRect } from "../ui/fit-views";
@@ -449,7 +461,7 @@ import {
   SELECT_ALL_COMMAND,
   SELECT_ALL_KEYBINDINGS,
   SELECT_ALL_MENU_ITEM,
-} from "../select-all";
+} from "../commands/select-all";
 import { CorpusPicker } from "../ui/CorpusPicker";
 import { templateFieldsContribution } from "../overlays/template-fields";
 import { xrayOverlayContribution } from "../overlays/xray-overlay";

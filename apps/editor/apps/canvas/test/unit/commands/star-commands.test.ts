@@ -29,7 +29,7 @@ import {
   hasStarParams,
   PAGED_INSERT_STAR,
   STAR_MENU_ITEMS,
-} from "../../../src/star-commands";
+} from "../../../src/commands/star-commands";
 
 describe("paged.insert.star [editor-shell.insert-star]", () => {
   test("a payload is an insert; none (or unrelated keys) opens the dialog", () => {

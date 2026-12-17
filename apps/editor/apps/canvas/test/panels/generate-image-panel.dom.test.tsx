@@ -36,7 +36,7 @@ import {
 import type { MlImage } from "@paged-media/plugin-api";
 import { createEditorScope } from "@paged-media/shell";
 
-import { buildInsertCommands } from "../../src/insert-commands";
+import { buildInsertCommands } from "../../src/commands/insert-commands";
 import {
   generateImageHandler,
   generationSize,

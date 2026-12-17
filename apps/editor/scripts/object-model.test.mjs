@@ -813,13 +813,21 @@ test("asPropertyFields rewrites selection-bound leaves into schema-driven fields
 // ───────────────────────────────────────────── the shared registry
 
 // The app keeps ONE object registry per editor, in the editor's scope
-// (`apps/canvas/src/object-model.ts`, `EDITOR_OBJECTS`); it is what the
+// (`apps/canvas/src/document/object-model.ts`, `EDITOR_OBJECTS`); it is what the
 // app injects into every bundle host. Prove it routes: a bundle host built
 // with it reports `objects.shared@1`, a kind the bundle contributes is
 // visible through the APP's registry (and so to every panel field), and
 // its command is invokable from there.
 const APP = pathToFileURL(
-  resolvePath(here, "..", "apps", "canvas", "src", "object-model.ts"),
+  resolvePath(
+    here,
+    "..",
+    "apps",
+    "canvas",
+    "src",
+    "document",
+    "object-model.ts",
+  ),
 ).href;
 const { editorObjectsOf } = await import(APP);
 const { createEditorScope } = await import(shell("state/editor-scope.tsx"));
@@ -1040,7 +1048,15 @@ test("layer addresses are core's grammar: the self id runs to the end, unescaped
 
 const ALIGN = await import(
   pathToFileURL(
-    resolvePath(here, "..", "apps", "canvas", "src", "align-plan.ts"),
+    resolvePath(
+      here,
+      "..",
+      "apps",
+      "canvas",
+      "src",
+      "commands",
+      "align-plan.ts",
+    ),
   ).href
 );
 

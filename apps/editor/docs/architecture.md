@@ -131,7 +131,7 @@ edit contexts, object types, importers, exporters. Plugin bundles register into 
   actions recorder and the journal ([ADR 209](adr/209-command-is-the-action-primitive.md)).
 - **Layout.** A fixed three-column cockpit (`packages/shell/src/cockpit/CockpitLayout.tsx`):
   one left panel, the canvas column, a right dock of tabs. A workflow mode is a view over
-  registered panels; `apps/canvas/src/cockpit-modes.ts` declares six. No docking library
+  registered panels; `apps/canvas/src/app/cockpit-modes.ts` declares six. No docking library
   is a dependency ([ADR 002](adr/002-cockpit-over-dockview.md)).
 - **Edit contexts.** A double-click on a matching element enters a scoped editing mode that
   restricts the tool set, emphasises a set of panels, shows a breadcrumb and pops on Escape
@@ -167,7 +167,7 @@ when it declines ([ADR 023](adr/023-shared-panels-binding-providers.md)).
 The editor ships eight bundles (`draw`, `web`, `data`, `sheet`, `image`, `publish`, `pdf`,
 `doc`), each a `workspace:*` dependency in `apps/canvas/package.json` (the built-in modules
 are not published to npm). Each is a dynamic
-`import()` in `apps/canvas/src/plugin-bundle-table.ts`, so each is its own chunk of the build
+`import()` in `apps/canvas/src/plugins/plugin-bundle-table.ts`, so each is its own chunk of the build
 and none is in the entry chunk ([ADR 222](adr/222-code-split-plugin-bundles.md)). After the
 shell mounts, `PluginBundles` fetches the seven boot bundles in parallel and activates them,
 in table order, through plugin-sdk's `loadBundle`; document loads wait until they have.
@@ -176,7 +176,7 @@ application on the main thread; no bundle is discovered or loaded from a URL at 
 ([ADR 201](adr/201-plugins-as-pinned-packages.md)).
 
 - The host adapter is plugin-sdk's. The application supplies an editor handle and the
-  backends only it can provide (`createEditorHostOptions`, `apps/canvas/src/plugin-host-options.ts`,
+  backends only it can provide (`createEditorHostOptions`, `apps/canvas/src/plugins/plugin-host-options.ts`,
   called from `main.tsx`): file picker and saver, blob store, clipboard, text-caret reader,
   worker backend, consent and secret stores with their dialogs, the native-document door, a
   font asset source, a diagnostics sink, the schema-panel renderer, and the data-provider and
@@ -185,9 +185,9 @@ application on the main thread; no bundle is discovered or loaded from a URL at 
   wires and what they prove cannot drift apart.
   The shell's registry types are the contract's contribution types, used as is or extended
   with editor-only optional fields ([ADR 226](adr/226-contribution-types-have-one-definition.md));
-  `apps/canvas/src/plugin-api-compat.ts` asserts at type level that the editor's handles
+  `apps/canvas/src/plugins/plugin-api-compat.ts` asserts at type level that the editor's handles
   still fit the published contract.
-- Each load is wrapped by `apps/canvas/src/plugin-load-guard.ts`: a bundle that throws
+- Each load is wrapped by `apps/canvas/src/plugins/plugin-load-guard.ts`: a bundle that throws
   during activation is reported to the journal and the Problems panel, and the rest load.
 - The worker backend resolves a bundle's declared module path only from a table the editor
   ships; the table has one entry, the image plugin's decode worker.
@@ -236,9 +236,9 @@ There is no server component in this repository; documents are local files
 Where things are stored: the document is in the engine, in the worker's memory, until it is
 saved. Chrome state (theme, workflow mode, right-dock tabs, palette recents, recorded
 actions, PDF export options) is in `localStorage`. Plugin binary state is in OPFS, one
-directory per plugin (`apps/canvas/src/plugin-blob-store.ts`). Credentials a plugin asks
+directory per plugin (`apps/canvas/src/plugins/plugin-blob-store.ts`). Credentials a plugin asks
 the host to hold are in IndexedDB, wrapped with a key derived from a user passphrase, or in
-memory when none is set (`apps/canvas/src/plugin-secret-store.ts`); plugins get no read
+memory when none is set (`apps/canvas/src/plugins/plugin-secret-store.ts`); plugins get no read
 method. The journal is two in-memory ring buffers, one per thread, exported on request.
 
 ## Hosting and automation

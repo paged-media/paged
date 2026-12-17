@@ -30,8 +30,8 @@ import {
   buildVerbCommands,
   resolveVerb,
   verbApplies,
-} from "../../src/verb-commands";
-import { CANVAS_CONTEXT_MENU } from "../../src/canvas-context-menu";
+} from "../../src/commands/verb-commands";
+import { CANVAS_CONTEXT_MENU } from "../../src/commands/canvas-context-menu";
 
 type Paged = Parameters<typeof resolveVerb>[0];
 

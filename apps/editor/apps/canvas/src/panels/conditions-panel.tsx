@@ -41,8 +41,8 @@ import {
 import type { ConditionSummary } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { invokeCoreCommand } from "../core-command-dialog";
-import { useEditorObjects, type EditorObjects } from "../object-model";
+import { invokeCoreCommand } from "../commands/core-command-dialog";
+import { useEditorObjects, type EditorObjects } from "../document/object-model";
 
 const M = defineMessages("app.conditionsPanel", {
   loading: "Loading conditions…",

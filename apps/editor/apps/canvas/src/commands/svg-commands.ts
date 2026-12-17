@@ -47,7 +47,7 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import { objectVerbApplies } from "./object-commands";
 import { currentPageTarget } from "./insert-commands";
-import { downloadBytes } from "./shell-file-saver";
+import { downloadBytes } from "../document/shell-file-saver";
 
 const M = defineMessages("app.svgCommands", {
   importSvg: "Import SVG…",

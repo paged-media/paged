@@ -52,11 +52,11 @@ import type { ElementId } from "@paged-media/client";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { PAGED_EDIT_COPY } from "./clipboard-commands";
-import { keepCheckpointReported } from "./checkpoints/checkpoints";
+import { keepCheckpointReported } from "../checkpoints/checkpoints";
 import {
   ASSET_EXPORT_PANEL,
   PAGED_ASSET_EXPORT_COLLECT_SINGLE,
-} from "./asset-export/commands";
+} from "../asset-export/commands";
 
 const M = defineMessages("app.verbs", {
   inspect: "Inspect",

@@ -7,7 +7,7 @@
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/core-command-dialog.tsx": {
+  "apps/editor/apps/canvas/src/commands/core-command-dialog.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

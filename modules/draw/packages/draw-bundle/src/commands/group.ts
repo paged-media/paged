@@ -24,7 +24,7 @@
 // user without the vector plugin loaded could not group — although both
 // ops have been on the wire the whole time. They are now HOST commands
 // in the editor (`paged.object.group` / `paged.object.ungroup` /
-// `paged.object.selectParentGroup`, `apps/canvas/src/object-commands.ts`,
+// `paged.object.selectParentGroup`, `apps/canvas/src/commands/object-commands.ts`,
 // which also brings the four Arrange verbs the editor never had). Basic
 // object operations are what plugins BUILD ON, so exactly one
 // implementation ships, and it is the host's.

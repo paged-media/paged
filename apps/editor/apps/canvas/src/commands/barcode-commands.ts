@@ -61,8 +61,8 @@ import {
   type InsertOutcome,
   type InsertReport,
 } from "./insert-commands";
-import { layoutPages } from "./ui/layout";
-import { openBarcodeDialog } from "./panels/barcode-dialog";
+import { layoutPages } from "../ui/layout";
+import { openBarcodeDialog } from "../panels/barcode-dialog";
 
 const M = defineMessages("app.barcodeCommands", {
   title: "Insert: Barcode…",

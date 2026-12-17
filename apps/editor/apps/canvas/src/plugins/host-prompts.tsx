@@ -24,7 +24,7 @@
 import type { ComponentProps } from "react";
 
 import { ConsentDialog } from "./ConsentDialog";
-import { SignOffDialog } from "./contract/sign-off-dialog";
+import { SignOffDialog } from "../contract/sign-off-dialog";
 import { SecretPromptDialog } from "./SecretPromptDialog";
 
 export function HostPrompts({

@@ -10,7 +10,7 @@
     "apps/canvas/src/panels/catalog-registry.ts": {
       "singleton": "The catalog of leaf renderers the schema panels compose from: filled once with the same built-in entries and never changed after, so every editor on the page reads the same immutable table."
     },
-    "apps/canvas/src/live-bridge.ts": {
+    "apps/canvas/src/document/live-bridge.ts": {
       "connection": "The live relay (ADR 225) connects a TAB to paged.server, not an editor in it: one relay per page. It acts on the editor that connected it (`editor`).",
       "state": "The page's live relay state (see `connection`).",
       "reason": "The page's live relay state (see `connection`).",
@@ -21,16 +21,16 @@
       "editor": "The scope of the editor that connected the page's relay (see `connection`); set by `connect`.",
       "listeners": "Subscribers to the page's live relay (see `connection`)."
     },
-    "apps/canvas/src/journal-sink.ts": {
+    "apps/canvas/src/document/journal-sink.ts": {
       "workerEpochMs": "The journal (ADR 025) is the page's: one bug report for the page, capturing everything that happened in it, whichever editor it happened in.",
       "drainer": "The page's journal drains the worker of the editor that registered last; an editor's unregister clears only its own (setJournalDrainer).",
       "documentShapeProvider": "The page's journal reports the shape of the document of the editor that registered last; an editor's unregister clears only its own.",
       "loadedPlugins": "The page's journal roster of the bundles loaded on the page (the same bundles in every editor of a build)."
     },
-    "apps/canvas/src/object-commands.ts": {
+    "apps/canvas/src/commands/object-commands.ts": {
       "NUDGE_QUEUES": "A WeakMap keyed by the editor's engine client: one queue per engine, so per editor by construction, and dropped with the client."
     },
-    "apps/canvas/src/clipboard-commands.ts": {
+    "apps/canvas/src/commands/clipboard-commands.ts": {
       "seq": "The page-item clipboard is the page's, like the system clipboard it mirrors: copy in one editor, paste in another.",
       "clip": "The page-item clipboard's content (see `seq`).",
       "listeners": "Subscribers to the page-item clipboard (see `seq`).",

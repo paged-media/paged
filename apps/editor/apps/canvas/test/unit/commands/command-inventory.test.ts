@@ -43,38 +43,38 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, expect, test } from "bun:test";
 
-import { buildAppCommands } from "../../../src/app-commands";
-import { buildTransformCommands } from "../../../src/transform-commands";
+import { buildAppCommands } from "../../../src/commands/app-commands";
+import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import { buildTransformEachDialogCommands } from "../../../src/panels/transform-each-dialog";
-import { buildCoreCommandEntries } from "../../../src/core-command-entries";
-import { buildInsertCommands } from "../../../src/insert-commands";
-import { buildObjectCommands } from "../../../src/object-commands";
-import { buildStrokeDashCommands } from "../../../src/stroke-dash-commands";
-import { buildAppearanceCommands } from "../../../src/appearance-commands";
-import { buildStarCommands } from "../../../src/star-commands";
-import { buildBarcodeCommands } from "../../../src/barcode-commands";
-import { buildReflectCommands } from "../../../src/reflect-commands";
-import { buildA11yCommands } from "../../../src/a11y-commands";
-import { buildCornerCommands } from "../../../src/corner-commands";
-import { buildTextFormatCommands } from "../../../src/text-format-commands";
-import { buildReferenceCommands } from "../../../src/reference-commands";
-import { buildPathfinderCommands } from "../../../src/pathfinder-commands";
-import { buildClipboardCommands } from "../../../src/clipboard-commands";
-import { buildSvgCommands } from "../../../src/svg-commands";
+import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
+import { buildInsertCommands } from "../../../src/commands/insert-commands";
+import { buildObjectCommands } from "../../../src/commands/object-commands";
+import { buildStrokeDashCommands } from "../../../src/commands/stroke-dash-commands";
+import { buildAppearanceCommands } from "../../../src/commands/appearance-commands";
+import { buildStarCommands } from "../../../src/commands/star-commands";
+import { buildBarcodeCommands } from "../../../src/commands/barcode-commands";
+import { buildReflectCommands } from "../../../src/commands/reflect-commands";
+import { buildA11yCommands } from "../../../src/commands/a11y-commands";
+import { buildCornerCommands } from "../../../src/commands/corner-commands";
+import { buildTextFormatCommands } from "../../../src/commands/text-format-commands";
+import { buildReferenceCommands } from "../../../src/commands/reference-commands";
+import { buildPathfinderCommands } from "../../../src/commands/pathfinder-commands";
+import { buildClipboardCommands } from "../../../src/commands/clipboard-commands";
+import { buildSvgCommands } from "../../../src/commands/svg-commands";
 import { buildAssetExportCommands } from "../../../src/asset-export/commands";
-import { buildVerbCommands } from "../../../src/verb-commands";
+import { buildVerbCommands } from "../../../src/commands/verb-commands";
 import {
   CANVAS_CONTEXT_MENU_COMMAND,
   SELECT_ABOVE_COMMAND,
   SELECT_BELOW_COMMAND,
-} from "../../../src/canvas-context-menu";
+} from "../../../src/commands/canvas-context-menu";
 import { ADD_CONSTRAINT_COMMAND } from "../../../src/constraints/add-constraint";
 import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/global-light-dialog";
-import { buildEffectMenuCommands } from "../../../src/effect-menu";
-import { buildViewCommands } from "../../../src/view-commands";
+import { buildEffectMenuCommands } from "../../../src/commands/effect-menu";
+import { buildViewCommands } from "../../../src/commands/view-commands";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../../../src/panels/template/open-as-template-dialog";
 import { buildBatchCommands } from "../../../src/panels/batch-dialog";
-import { SELECT_ALL_COMMAND } from "../../../src/select-all";
+import { SELECT_ALL_COMMAND } from "../../../src/commands/select-all";
 import { FIND_COMMANDS } from "../../../src/find/find-commands";
 import { hostCommands } from "../../../src/app/instance";
 import { AI_ASK_COMMAND } from "@paged-media/shell";

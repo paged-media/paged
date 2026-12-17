@@ -49,7 +49,7 @@ import {
   clearCompatReport,
   useCompatReports,
 } from "./compatibility-report-store";
-import { revealItems, revealPage } from "../reveal-targets";
+import { revealItems, revealPage } from "../issues/reveal-targets";
 
 const M = defineMessages("app.importReportPanel", {
   title: "Compatibility report",

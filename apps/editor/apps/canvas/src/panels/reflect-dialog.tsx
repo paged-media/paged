@@ -44,7 +44,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import {
   PAGED_TRANSFORM_REFLECT_HORIZONTAL,
   REFLECT_HORIZONTAL_DEG,
-} from "../reflect-commands";
+} from "../commands/reflect-commands";
 
 const M = defineMessages("app.reflectDialog", {
   title: "Reflect",

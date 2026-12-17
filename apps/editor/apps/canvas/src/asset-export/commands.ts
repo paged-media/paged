@@ -32,9 +32,9 @@ import {
 import type { ElementId } from "@paged-media/client";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { objectVerbApplies } from "../object-commands";
+import { objectVerbApplies } from "../commands/object-commands";
 import { problemsOf } from "../panels/problems-store";
-import { downloadBytes } from "../shell-file-saver";
+import { downloadBytes } from "../document/shell-file-saver";
 import {
   addAssets,
   assetExportStoreOf,

@@ -33,7 +33,7 @@ import {
 import {
   buildAppCommands,
   type AppCommandHandlers,
-} from "../../src/app-commands";
+} from "../../src/commands/app-commands";
 import { isOpenRecentDialogOpen } from "../../src/panels/open-recent-dialog";
 
 type HandlerName = keyof AppCommandHandlers;

@@ -18,7 +18,7 @@ What the editor ships, what is under way and what it does not do. How the parts 
   document; Save as `.paged` and Save As IDML; exports through the export dialog and every
   module's exporter. The save status, the recovery journal, drop intent and the compatibility
   report follow the interaction contract (ADRs 1203–1205, 1222).
-- **Built-in modules.** Nine bundles (`apps/canvas/src/plugin-bundle-table.ts`): draw, web,
+- **Built-in modules.** Nine bundles (`apps/canvas/src/plugins/plugin-bundle-table.ts`): draw, web,
   data, sheet, image, publish, pdf, doc and slide, consumed from the workspace. Their panels,
   tools, commands, importers, exporters and edit contexts appear in the same chrome.
 - **The interaction contract.** Adopted in [ADR 1200](adr/1200-the-interaction-contract-is-adopted.md)

@@ -92,7 +92,7 @@ import type {
 } from "@paged-media/client";
 
 import { layoutPages, fitCamera } from "../../ui/layout";
-import { placedLinksValue } from "../../publication-issues";
+import { placedLinksValue } from "../../issues/publication-issues";
 import { exportReadiness, exportTargetById } from "./export-targets";
 import { useAnimatedCamera } from "../../ui/useAnimatedCamera";
 import {

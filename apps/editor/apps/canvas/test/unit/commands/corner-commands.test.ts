@@ -32,7 +32,7 @@ import {
   buildCornerCommands,
   CORNER_MENU_ITEMS,
   type CornerDeps,
-} from "../../../src/corner-commands";
+} from "../../../src/commands/corner-commands";
 
 const RECT = { kind: "rectangle", id: "r" } as unknown as ElementId;
 const POLY = { kind: "polygon", id: "p" } as unknown as ElementId;

@@ -28,7 +28,7 @@
 import type { ElementId, SceneTreeNode } from "@paged-media/client";
 import { scopeOf, type PagedEditor } from "@paged-media/shell";
 
-import { pageDoorsOf } from "./plugin-pages";
+import { pageDoorsOf } from "../plugins/plugin-pages";
 
 /** What a reveal needs beyond the editor: the command door (Fit
  *  selection), and the history door when the editor keeps one. */

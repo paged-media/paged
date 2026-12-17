@@ -63,7 +63,11 @@ import type {
   TabularClipboard,
 } from "@paged-media/plugin-api";
 
-import { clipboardTakes, svgDocumentOf, SVG_MIME } from "./clipboard-commands";
+import {
+  clipboardTakes,
+  svgDocumentOf,
+  SVG_MIME,
+} from "../commands/clipboard-commands";
 
 /** Does the realm expose a system clipboard at all? (Insecure contexts /
  *  older engines have no `navigator.clipboard`.) */

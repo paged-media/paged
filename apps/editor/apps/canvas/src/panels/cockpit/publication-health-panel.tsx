@@ -51,7 +51,7 @@ import { severityCounts, usePreflightFindings } from "./preflight-findings";
 import { IssuesSection } from "./issues-section";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { placedLinksValue } from "../../publication-issues";
+import { placedLinksValue } from "../../issues/publication-issues";
 
 const M = defineMessages("app.cockpitPublicationHealthPanel", {
   oversetStories: "Overset stories",

@@ -54,8 +54,8 @@ import type { PageSummary } from "@paged-media/client";
 import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { invokeCoreCommand } from "../core-command-dialog";
-import { useEditorObjects } from "../object-model";
+import { invokeCoreCommand } from "../commands/core-command-dialog";
+import { useEditorObjects } from "../document/object-model";
 import { fitCamera, layoutPages } from "../ui/layout";
 import { useAnimatedCamera } from "../ui/useAnimatedCamera";
 

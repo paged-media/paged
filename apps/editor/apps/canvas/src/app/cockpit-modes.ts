@@ -32,7 +32,7 @@ import {
   ExportToolbar,
   PrepressToolbar,
   ReviewToolbar,
-} from "./cockpit/toolbars";
+} from "../cockpit/toolbars";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.cockpitModes", {

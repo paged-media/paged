@@ -32,7 +32,7 @@ import {
 import { appCatalogRegistry } from "./catalog-registry";
 import { gradientsComposition } from "./gradients.composition";
 import { GradientEditor } from "./gradient-editor";
-import { CoreCommandButton } from "../core-command-dialog";
+import { CoreCommandButton } from "../commands/core-command-dialog";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.gradientsPanel", {

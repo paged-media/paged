@@ -129,7 +129,7 @@ import {
 
 import { appCatalogRegistry } from "./catalog-registry";
 import { LayerObjects } from "./layer-objects";
-import { layerAddress } from "../object-model";
+import { layerAddress } from "../document/object-model";
 
 export const LAYERS_PANEL_ID = "paged.layers";
 

@@ -31,9 +31,9 @@ import {
   setActiveStrings,
 } from "@paged-media/strings";
 
-import "../../src/strings";
-import { buildObjectCommands } from "../../src/object-commands";
-import { SELECT_ALL_COMMAND } from "../../src/select-all";
+import "../../src/app/strings";
+import { buildObjectCommands } from "../../src/commands/object-commands";
+import { SELECT_ALL_COMMAND } from "../../src/commands/select-all";
 import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
 import { LinksPanel } from "../../src/panels/links-panel";
 import { StrokePanel } from "../../src/panels/stroke-panel";

@@ -47,8 +47,11 @@
 import type { ConsentBackend } from "@paged-media/plugin-sdk";
 import type { ConsentResult } from "@paged-media/plugin-api";
 
-import { wallAdmits } from "./boot/network-policy";
-import type { DocumentIdentity, DocumentKey } from "./document-identity";
+import { wallAdmits } from "../boot/network-policy";
+import type {
+  DocumentIdentity,
+  DocumentKey,
+} from "../document/document-identity";
 
 /** Replaced at build time by vite (`define`, ADR 218): the data origins this
  *  build's CSP admits beyond the same-origin floor. */

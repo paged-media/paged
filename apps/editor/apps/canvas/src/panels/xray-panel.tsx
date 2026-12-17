@@ -55,7 +55,7 @@ import {
 import { font, radius, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { revealItems } from "../reveal-targets";
+import { revealItems } from "../issues/reveal-targets";
 
 const M = defineMessages("app.xrayPanel", {
   title: "Why?",

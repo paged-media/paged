@@ -56,7 +56,7 @@ contract-guard` workflow). Check origin/main right before bumping and take
   `// Synced from @paged-media/canvas-wasm@<version>` stamp; `--check`
   (a hard gate in CI: `extensions-vitest.yml` and `release.yml`) fails on content drift OR a
   stale stamp. The EDITOR asserts compat through its dev link
-  (`apps/canvas/src/plugin-api-compat.ts`) — widen a handle type only
+  (`apps/canvas/src/plugins/plugin-api-compat.ts`) — widen a handle type only
   with API review. Its shell extends the contribution types instead of
   copying them (editor ADR 226), so an editor-only field never needs to
   enter this package.

@@ -26,8 +26,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { DEVELOPMENT_PANELS } from "../../../src/build-flags";
-import { COCKPIT_MODES, PANEL_RAIL } from "../../../src/cockpit-modes";
+import { DEVELOPMENT_PANELS } from "../../../src/app/build-flags";
+import { COCKPIT_MODES, PANEL_RAIL } from "../../../src/app/cockpit-modes";
 import { BUILT_IN_PANELS } from "../../../src/panels/built-in-panels";
 import {
   isDevelopmentPanel,

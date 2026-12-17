@@ -61,7 +61,7 @@ import {
 
 import { defineMessages, t } from "@paged-media/strings";
 
-import { downloadBytes } from "../../shell-file-saver";
+import { downloadBytes } from "../../document/shell-file-saver";
 
 const M = defineMessages("app.cockpitExportTargets", {
   comingSoon: "Coming soon",

@@ -77,7 +77,7 @@ import {
   shapeModeMutation,
   topToBottom,
   type PathfinderRegionVerb,
-} from "../pathfinder-commands";
+} from "../commands/pathfinder-commands";
 import {
   operandPreview,
   resultPreview,
@@ -85,8 +85,8 @@ import {
   type OperandBox,
   type PathfinderOp,
 } from "./pathfinder-preview";
-import { CoreCommandButton } from "../core-command-dialog";
-import { CORE_COMMAND_ENTRIES } from "../core-command-entries";
+import { CoreCommandButton } from "../commands/core-command-dialog";
+import { CORE_COMMAND_ENTRIES } from "../commands/core-command-entries";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { KitSelect } from "@paged-media/ui";
 import type { ElementId, PathfinderKind } from "@paged-media/client";

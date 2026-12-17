@@ -21,7 +21,7 @@
 //
 // THIS MODULE NO LONGER CONTRIBUTES A COMMAND. "Select: Parent group"
 // was paged.draw's; it is now the host's
-// (`paged.object.selectParentGroup`, `apps/canvas/src/object-commands.ts`),
+// (`paged.object.selectParentGroup`, `apps/canvas/src/commands/object-commands.ts`),
 // beside Group / Ungroup and the four Arrange verbs, because basic
 // object operations are what plugins BUILD ON. What stays is the pure
 // resolver two of draw's OWN features need: Appearance bake reads the

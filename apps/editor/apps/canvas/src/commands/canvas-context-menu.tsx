@@ -85,8 +85,8 @@ import {
 } from "./object-commands";
 import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
-import { PAGED_OBJECT_ADD_CONSTRAINT } from "./constraints/add-constraint";
-import { layoutPages } from "./ui/layout";
+import { PAGED_OBJECT_ADD_CONSTRAINT } from "../constraints/add-constraint";
+import { layoutPages } from "../ui/layout";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.canvasContextMenu", {

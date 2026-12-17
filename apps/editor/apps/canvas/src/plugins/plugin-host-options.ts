@@ -70,8 +70,8 @@ import {
 
 import type { PagedEditor } from "@paged-media/shell";
 
-import { editorPublication } from "./contract/sign-off-state";
-import { createHostConsole, journal } from "./journal-sink";
+import { editorPublication } from "../contract/sign-off-state";
+import { createHostConsole, journal } from "../document/journal-sink";
 import { createEditorAssetSource } from "./plugin-asset-source";
 import { createEditorBlobStore } from "./plugin-blob-store";
 import { createEditorClipboardBackend } from "./plugin-clipboard";
@@ -84,8 +84,8 @@ import {
   createEditorWorkerBackend,
   type BundleWorkerModuleResolver,
 } from "./plugin-worker";
-import { pickFiles } from "./shell-file-picker";
-import { saveFileBytes } from "./shell-file-saver";
+import { pickFiles } from "../document/shell-file-picker";
+import { saveFileBytes } from "../document/shell-file-saver";
 
 /** The members of the live editor handle (`usePaged()`) the options read.
  *  Read through `getEditor()` on every call, never captured: the handle is
@@ -337,7 +337,7 @@ export function createEditorHostOptions(
     // ADR 023 phase A/C — the app's ONE binding-provider registry (host
     // panels read the same instance).
     bindingProviders: deps.bindingProviders,
-    // ADR 323 — the ONE object registry (`./object-model.ts`): every
+    // ADR 323 — the ONE object registry (`../document/object-model.ts`): every
     // bundle's `contribute.objectModel` registers into it and its
     // `host.objects` routes across bundles. Flips supports("objects.shared@1").
     objects: deps.objects,
