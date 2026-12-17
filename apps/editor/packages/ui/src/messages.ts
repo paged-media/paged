@@ -104,4 +104,6 @@ export const INPUT = defineMessages("ui.input", {
     "{name} would be {value}, outside the allowed range. Nothing changes.",
   signedHint: "Sets {value}. To change it by an amount, type {example}.",
   unavailable: "Unavailable",
+  notAnOption: "{value}, not one of the options: it stays until you choose one",
+  optionDetails: "{label} ({value})",
 });

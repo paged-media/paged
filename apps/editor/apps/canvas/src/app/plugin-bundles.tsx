@@ -70,6 +70,11 @@ import { CodeEditor } from "@paged-media/ui";
 import { HostColorPicker } from "../plugins/plugin-color-picker";
 import { HostNumericField } from "../plugins/plugin-numeric-field";
 import {
+  HostCheckbox,
+  HostSelect,
+  HostSlider,
+} from "../plugins/plugin-field-widgets";
+import {
   ObjectPropertyField,
   ObjectPropertyFrame,
   setRegisteredActionsSource,
@@ -304,6 +309,9 @@ export function PluginBundles() {
         CodeEditor,
         ColorPicker: HostColorPicker,
         NumericField: HostNumericField,
+        Checkbox: HostCheckbox,
+        Select: HostSelect,
+        Slider: HostSlider,
         PropertyField: ObjectPropertyField,
         PropertyFrame: ObjectPropertyFrame,
       },
