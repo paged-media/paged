@@ -49,7 +49,7 @@
 // problem with a different fix. Both bottom out at 0%; they must never
 // render the same way.
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   CockpitPanelHeader,
   CockpitSection,
@@ -150,6 +150,21 @@ function overLimitFromHistogram(histogram: number[], limit: number): number {
 
 const pct = (v: number, digits = 1) => `${v.toFixed(digits)}%`;
 
+/** The plates any page needs, in first-use order. */
+function jobPlatesOf(
+  pages: readonly InkCoverageSummary[],
+): { inkId: string; name: string; isSpot: boolean }[] {
+  const seen = new Map<string, { name: string; isSpot: boolean }>();
+  for (const page of pages) {
+    for (const plate of page.plates) {
+      if (plate.areaPct > 0 && !seen.has(plate.inkId)) {
+        seen.set(plate.inkId, { name: plate.name, isSpot: plate.isSpot });
+      }
+    }
+  }
+  return [...seen.entries()].map(([inkId, v]) => ({ inkId, ...v }));
+}
+
 export function SeparationsPanel() {
   const navigateToPages = usePageNavigation();
   const strings = useStrings();
@@ -180,18 +195,7 @@ export function SeparationsPanel() {
   const separationAvailable = pages.length > 0 && pages[0].separationAvailable;
 
   // The union of plates any page needs — the job's plate list.
-  // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
-  const jobPlates = useMemo(() => {
-    const seen = new Map<string, { name: string; isSpot: boolean }>();
-    for (const page of pages) {
-      for (const plate of page.plates) {
-        if (plate.areaPct > 0 && !seen.has(plate.inkId)) {
-          seen.set(plate.inkId, { name: plate.name, isSpot: plate.isSpot });
-        }
-      }
-    }
-    return [...seen.entries()].map(([inkId, v]) => ({ inkId, ...v }));
-  }, [pages]);
+  const jobPlates = jobPlatesOf(pages);
 
   const pagesOverLimit = pages.filter(
     (p) => overLimitFromHistogram(p.histogram, limit) > 0,

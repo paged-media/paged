@@ -130,3 +130,19 @@ run(host); }` where `host` does not exist; draw's Symbols and Appearance buttons
   same commit.
 - Two expected-failure tests of the panel conformance programme (PN-308, PN-351: a registration
   while the panel is open did not show) pass now and are ordinary tests.
+
+## Amendment 2026-12-17
+
+Zero debt (Direct Layout CL-2). One ref stays written during render, the editor handle in
+`PagedEditorBinder`: the command registry's applicability checks (menus, the palette, the tool
+rail) read it through `getEditor()` while they render, so a write after the commit would hand
+them the previous handle. The caret's ref
+is no longer one of them: its setter, the only writer of the content selection, writes it
+before the render, and `ContentSelectionProvider` compiles. `RegistriesProvider` holds the
+registry set in lazy state (the keybinding listener attaches in its mount effect),
+`PluginBundles` writes its refs in a layout effect (the plugin panels that read its handle
+render before it, so they read the committed one as before), and `useObjectBindings` gave way to
+`useObjectBinding`, one hook call per field. Five suppressions are left in the repository: the
+binder's and four in the shell's chrome (the command palette, the fill and stroke cluster, the
+tool rail). The bailouts left in the ratchet are `PagedEditorBinder`, data's `BindingsPanel` and
+draw's `Component`.

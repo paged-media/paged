@@ -323,11 +323,15 @@ function usePlacedGeometry(
     () => learnSpreadPages(base, geometry),
     [base, geometry],
   );
-  useEffect(() => {
-    if (known !== base || learned.key !== pagesKey) {
-      setLearned({ key: pagesKey, pages: known });
-    }
-  }, [known, base, learned.key, pagesKey]);
+  // What this render learned is kept for the next, so an origin read off
+  // one selection still places the next selection's pasteboard items.
+  // Stored while rendering (React's "storing information from previous
+  // renders"): React renders again at once with it, before committing, and
+  // `learnSpreadPages` returns its input when nothing is new, so the
+  // second render stores nothing.
+  if (known !== base || learned.key !== pagesKey) {
+    setLearned({ key: pagesKey, pages: known });
+  }
 
   // Ask once per spread and page layout; a spread with no page-owned
   // item to read an origin off answers nothing, and asking again would

@@ -47,23 +47,35 @@ export interface SelectionObjectType {
   editContext: EditContextContribution | null;
 }
 
+type Entries = ReadonlyArray<{ value?: unknown }>;
+
+/** `element`'s property entries, or none when they cannot be read (an
+ *  unreadable element is unclassified, not an error state). */
+async function entriesOf(
+  client: ReturnType<typeof useCanvasClient>,
+  element: ElementId,
+): Promise<Entries> {
+  try {
+    const props = await client.elementProperties(element);
+    return props ? (props.entries as Entries) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The object type that claims `element`, and the context a double-click
- *  would enter; null when none does. Outside the hook: the React Compiler
- *  does not compile a conditional inside a `try` (ADR 229). */
+ *  would enter; null when none does, without a properties read when no
+ *  object type is registered. Outside the hook: the React Compiler does
+ *  not compile a conditional inside a `try` (ADR 229). */
 async function classifySelection(
   client: ReturnType<typeof useCanvasClient>,
   element: ElementId,
   objectTypes: ReturnType<typeof useRegistries>["objectTypes"],
   editContexts: ReturnType<typeof useRegistries>["editContexts"],
 ): Promise<SelectionObjectType | null> {
+  if (objectTypes.list().length === 0) return null;
   const kind = (element as unknown as { kind?: string }).kind;
-  let entries: ReadonlyArray<{ value?: unknown }> = [];
-  try {
-    const props = await client.elementProperties(element);
-    if (props) entries = props.entries as ReadonlyArray<{ value?: unknown }>;
-  } catch {
-    // Property read failed — unclassified, not an error state.
-  }
+  const entries = await entriesOf(client, element);
   for (const ot of objectTypes.list()) {
     const candidate = {
       id: element,
@@ -95,13 +107,16 @@ export function useSelectionObjectType(): SelectionObjectType | null {
   // Monotonic request stamp — a stale properties read must never clobber
   // the classification of a newer selection.
   const requestRef = useRef(0);
+  // Only a single selection has a type. Any other drops the last answer
+  // while rendering (React's "storing information from previous
+  // renders"), so the next single selection starts from none rather than
+  // from a type it does not have.
+  const single = elementSelection.length === 1;
+  if (!single && resolved !== null) setResolved(null);
 
   useEffect(() => {
     const req = ++requestRef.current;
-    if (elementSelection.length !== 1 || objectTypes.list().length === 0) {
-      setResolved(null);
-      return;
-    }
+    if (!single) return;
     const element = elementSelection[0];
     void classifySelection(client, element, objectTypes, editContexts).then(
       (next) => {
@@ -110,7 +125,7 @@ export function useSelectionObjectType(): SelectionObjectType | null {
     );
     // Registry churn after a selection (a bundle activating late) is not
     // re-observed — the next selection change re-classifies. v1 depth.
-  }, [elementSelection, client, objectTypes, editContexts]);
+  }, [single, elementSelection, client, objectTypes, editContexts]);
 
   return resolved;
 }
@@ -137,17 +152,15 @@ export function useSelectionEditContext(): EditContextContribution | null {
     null,
   );
   const requestRef = useRef(0);
+  // An empty selection, or one past the classifying limit, enters nothing:
+  // the last answer goes while rendering, as above.
+  const classifiable =
+    elementSelection.length > 0 && elementSelection.length <= MAX_CLASSIFIED;
+  if (!classifiable && resolved !== null) setResolved(null);
 
   useEffect(() => {
     const req = ++requestRef.current;
-    if (
-      elementSelection.length === 0 ||
-      elementSelection.length > MAX_CLASSIFIED ||
-      editContexts.list().length === 0
-    ) {
-      setResolved(null);
-      return;
-    }
+    if (!classifiable) return;
     const safe = (fn: () => boolean) => {
       try {
         return fn();
@@ -158,15 +171,11 @@ export function useSelectionEditContext(): EditContextContribution | null {
     const classify = async (
       element: (typeof elementSelection)[number],
     ): Promise<EditContextContribution | null> => {
+      // No context registered: nothing to enter, and nothing to read.
+      if (editContexts.list().length === 0) return null;
       const kind = (element as unknown as { kind?: string }).kind;
-      let entries: ReadonlyArray<{ value?: unknown }> = [];
-      try {
-        const props = await client.elementProperties(element);
-        if (props)
-          entries = props.entries as ReadonlyArray<{ value?: unknown }>;
-      } catch {
-        // Unreadable — classify by kind alone.
-      }
+      // Unreadable — classify by kind alone.
+      const entries = await entriesOf(client, element);
       const candidate = (metadataKey?: string) => ({
         id: element,
         kind,
@@ -192,7 +201,7 @@ export function useSelectionEditContext(): EditContextContribution | null {
       const agree = first !== null && each.every((c) => c?.type === first.type);
       setResolved(agree ? first : null);
     })();
-  }, [elementSelection, client, objectTypes, editContexts]);
+  }, [classifiable, elementSelection, client, objectTypes, editContexts]);
 
   return resolved;
 }
@@ -217,33 +226,38 @@ export function useSelectionMetadataOwner(): EditContextContribution | null {
   const { editContexts } = useRegistries();
   const [owner, setOwner] = useState<EditContextContribution | null>(null);
   const requestRef = useRef(0);
+  // Only a single selection has an owner; any other drops the last answer
+  // while rendering, as above.
+  const single = elementSelection.length === 1;
+  if (!single && owner !== null) setOwner(null);
 
   useEffect(() => {
     const req = ++requestRef.current;
-    const keyed = editContexts
-      .list()
-      .filter((c) => c.metadataKey && c.panelIds?.length);
-    if (elementSelection.length !== 1 || keyed.length === 0) {
-      setOwner(null);
-      return;
-    }
+    if (!single) return;
     const element = elementSelection[0];
-    void (async () => {
-      let entries: ReadonlyArray<{ value?: unknown }> = [];
-      try {
-        const props = await client.elementProperties(element);
-        if (props)
-          entries = props.entries as ReadonlyArray<{ value?: unknown }>;
-      } catch {
-        // Unreadable — no owner.
-      }
-      if (req !== requestRef.current) return;
-      setOwner(
-        keyed.find((c) => readEnvelope(entries, c.metadataKey!) !== null) ??
-          null,
-      );
-    })();
-  }, [elementSelection, client, editContexts]);
+    void metadataOwnerOf(client, element, editContexts).then((next) => {
+      if (req === requestRef.current) setOwner(next);
+    });
+  }, [single, elementSelection, client, editContexts]);
 
   return owner;
+}
+
+/** The context whose `x-paged:<plugin>` envelope `element` carries, among
+ *  those with a metadata key and an inspector surface; none without a
+ *  properties read when no context has both. */
+async function metadataOwnerOf(
+  client: ReturnType<typeof useCanvasClient>,
+  element: ElementId,
+  editContexts: ReturnType<typeof useRegistries>["editContexts"],
+): Promise<EditContextContribution | null> {
+  const keyed = editContexts
+    .list()
+    .filter((c) => c.metadataKey && c.panelIds?.length);
+  if (keyed.length === 0) return null;
+  // Unreadable — no owner.
+  const entries = await entriesOf(client, element);
+  return (
+    keyed.find((c) => readEnvelope(entries, c.metadataKey!) !== null) ?? null
+  );
 }
