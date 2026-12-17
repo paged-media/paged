@@ -47,3 +47,11 @@ export const DEV_TOOLS: boolean =
  *  embedded editor does, unless the page asks with `?debug=panels`
  *  (editor ADR 207, amendment of 2026-12-17; ADR 1248, DL-D6). */
 export const DEVELOPMENT_PANELS: boolean = TEST_AFFORDANCES;
+
+/** The Direct Layout workspace's preview (editor ADR 1251): its URL request
+ *  (`?workspace=direct`) and its Settings toggle are honoured in the
+ *  development and test builds only, until the flip; a production build
+ *  omits the unfinished surface (ADR 207, amendment of 2026-12-17; ADR
+ *  1248, DL-D6). A host's profile that sets `chrome:workspace.directLayout`
+ *  is honoured in every build. */
+export const DIRECT_LAYOUT_PREVIEW: boolean = TEST_AFFORDANCES;

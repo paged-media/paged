@@ -385,6 +385,7 @@ export function CanvasAppRoot() {
       canvasFurniture={instance.profile.canvas}
       compactLayout={instance.profile.compact}
       features={instance.profile.features}
+      directLayout={instance.directLayout}
       sessionPolicy={{ role, overrides: [] }}
       onSessionRoleChange={instance.role.set}
       bindingProviders={instance.services.bindingProviders}

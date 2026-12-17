@@ -33,3 +33,11 @@ a panel that is open on screen.
 `apps/canvas/test/panels/panel-rail.dom.test.tsx` covers the three cases (many tabs and an
 overflowing strip, hidden panels, hidden panels with the panel already active). The rail's
 switch no longer slides; the strip's still does.
+
+## Amendment 2026-12-17
+
+Superseded in part 2026-12-17 by [ADR 1248](1248-direct-layout-decisions.md), Direct Layout
+grouped docks; the cockpit remains until the flip. The Direct Layout workspace
+([ADR 1251](1251-direct-layout-shell.md)) arranges panels in groups with their own tabs, behind
+the profile feature `workspace.directLayout`; this record still describes the cockpit, the
+default until then.

@@ -123,6 +123,10 @@ const SITES: Record<string, number> = {
   "packages/shell/src/state/contrast.ts": 1,
   // Editor ADR 1248 DL-D4 — the theme: System, Light, Dark.
   "packages/shell/src/state/theme-context.tsx": 1,
+  // Editor ADR 1251 — the Direct Layout workspace's preview toggle and its
+  // own undo stack.
+  "packages/shell/src/layout/direct/flag.ts": 1,
+  "packages/shell/src/layout/direct/direct-layout-state.tsx": 2,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -192,6 +196,13 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.theme.system",
     "paged.view.theme.light",
     "paged.view.theme.dark",
+  ],
+  "packages/shell/src/layout/direct/flag.ts": [
+    "paged.view.directLayoutWorkspace",
+  ],
+  "packages/shell/src/layout/direct/direct-layout-state.tsx": [
+    "paged.workspace.undo",
+    "paged.workspace.redo",
   ],
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [

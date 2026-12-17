@@ -221,6 +221,14 @@ Two new region kinds are needed by the template shapes:
 - **`actions-bar`.** A short bar of host actions: "Back", "Save", "Add to cart". It is
   rendered where the host says, top or bottom, and runs the host's actions (§8.3).
 
+The Direct Layout workspace ([ADR 1251](adr/1251-direct-layout-shell.md), behind
+`chrome:workspace.directLayout`) adds two more, which the cockpit ignores:
+
+- **`shelf`.** The bottom shelf: drawers (Preflight, Links, Data, Find results), page
+  navigation, fit and zoom, full screen and All panels. `mode-bar` set to null hides it too.
+- **`document-row`.** The row above the canvas: document tabs, the breadcrumb, the save
+  status, Undo and Redo, and Proof. `panel-rail` set to null hides the dock groups' tab strips.
+
 ### 5.3 The `EditorProfile`
 
 `EditorProfile` is the runtime, data-only successor of `SoloProfile`. A sketch:

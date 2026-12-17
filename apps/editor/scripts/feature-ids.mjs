@@ -79,6 +79,7 @@ for (const name of CHROME_FEATURES) {
 // host could never learn its id.
 const SOURCES = [
   "packages/shell/src/cockpit/CockpitLayout.tsx",
+  "packages/shell/src/cockpit/CanvasColumn.tsx",
   "packages/shell/src/chrome/CanvasContextMenu.tsx",
 ];
 for (const file of SOURCES) {

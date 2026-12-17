@@ -61,7 +61,9 @@ export type RegionId =
   | "palette"
   | "context-menu"
   | "form"
-  | "actions-bar";
+  | "actions-bar"
+  | "shelf"
+  | "document-row";
 
 /** An entry of a region: an id, a separator, a spacer, a group, or the
  *  element left for a host component (`hostSlot`). */

@@ -52,6 +52,9 @@ export interface DockSplitterProps {
   label: string;
   /** The dock element's id (`aria-controls`). */
   controls?: string;
+  /** The width a double-click and Enter restore; else the cockpit's
+   *  (`DOCK_DEFAULT_PX`). The Direct Layout docks restore the brief's. */
+  defaultWidth?: number;
   /** A new width, while dragging and on a key press; the caller holds
    *  and remembers it. */
   onResize: (width: number) => void;
@@ -64,8 +67,10 @@ export function DockSplitter({
   max,
   label,
   controls,
+  defaultWidth,
   onResize,
 }: DockSplitterProps) {
+  const restored = defaultWidth ?? DOCK_DEFAULT_PX[dock];
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(
     null,
   );
@@ -113,7 +118,7 @@ export function DockSplitter({
         onPointerUp={end}
         onPointerCancel={end}
         onLostPointerCapture={end}
-        onDoubleClick={() => onResize(DOCK_DEFAULT_PX[dock])}
+        onDoubleClick={() => onResize(restored)}
         onKeyDown={(e) => {
           const next = dockWidthForKey(
             dock,
@@ -124,11 +129,12 @@ export function DockSplitter({
             max,
           );
           if (next === null) return;
+          const value = e.key === "Enter" ? restored : next;
           // The divider's keys are its own: no shortcut (a nudge on the
           // arrows, Enter into a selection) sees them.
           e.preventDefault();
           e.stopPropagation();
-          onResize(next);
+          onResize(value);
         }}
         style={{
           position: "absolute",

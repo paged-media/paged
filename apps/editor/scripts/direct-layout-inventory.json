@@ -5673,7 +5673,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.cockpit.docks.v1",
@@ -5683,7 +5683,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.adaptiveWorkspace",
