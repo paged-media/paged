@@ -120,38 +120,8 @@
       "count": 1
     }
   },
-  "apps/editor/packages/shell/src/catalog/binding-hook.ts": {
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
-  "apps/editor/packages/shell/src/catalog/binding-providers.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 3
-    }
-  },
   "apps/editor/packages/shell/src/catalog/object-field.tsx": {
     "react-hooks/rules-of-hooks": {
-      "count": 1
-    }
-  },
-  "apps/editor/packages/shell/src/catalog/object-model.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 5
-    }
-  },
-  "apps/editor/packages/shell/src/catalog/object-property-field.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
-  "apps/editor/packages/shell/src/catalog/property-field.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
-  "apps/editor/packages/shell/src/catalog/use-collection.ts": {
-    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
@@ -166,11 +136,6 @@
     }
   },
   "apps/editor/packages/shell/src/chrome/rail/ToolRail.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "apps/editor/packages/shell/src/overlays/thread-lines.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
