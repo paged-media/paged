@@ -105,6 +105,9 @@
     "packages/shell/src/catalog/property-provenance.ts": {
       "shared": "The explanations read for each target, keyed by the editor's engine client: each editor has its own client, so the cache is per editor by construction, and a WeakMap lets it go with the client.",
       "generations": "The document-state counter of each property model, keyed by that model object: a model belongs to one editor, so the counter is per editor by construction, and a WeakMap lets it go with the model."
+    },
+    "packages/shell/src/chrome/menu/placement/index.ts": {
+      "index": "The lookup over the placement tables, built once on first use from module constants that never change: every editor on the page reads the same immutable table."
     }
   }
 }

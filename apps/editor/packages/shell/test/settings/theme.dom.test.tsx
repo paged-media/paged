@@ -249,10 +249,14 @@ describe("setting paged.theme", () => {
       expect(isDark()).toBe(p === "dark");
       const ticked = r.menus
         .list()
-        .filter((m) => m.path.startsWith("Edit/Settings/Theme/"))
-        .filter((m) => m.checked?.(paged))
+        .filter((m) => m.path.startsWith("Edit/Settings/Appearance/"))
+        .filter((m) =>
+          typeof m.checked === "function"
+            ? m.checked(paged)
+            : m.checked === true,
+        )
         .map((m) => m.path);
-      expect(ticked).toEqual([`Edit/Settings/Theme/${labels[p]}`]);
+      expect(ticked).toEqual([`Edit/Settings/Appearance/${labels[p]}`]);
     }
   });
 

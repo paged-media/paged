@@ -6691,6 +6691,21 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Edit/Settings/Appearance/As the system",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings/Appearance/Dark",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings/Appearance/Light",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
       "id": "menu:Edit/Settings/Contrast/As the system",
       "kind": "menu",
       "owner": "editor"
@@ -6732,21 +6747,6 @@
     },
     {
       "id": "menu:Edit/Settings/Tab hides panels (InDesign)",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
-      "id": "menu:Edit/Settings/Theme/As the system",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
-      "id": "menu:Edit/Settings/Theme/Dark",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
-      "id": "menu:Edit/Settings/Theme/Light",
       "kind": "menu",
       "owner": "editor"
     },

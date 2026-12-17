@@ -126,6 +126,27 @@ export const EDIT_ROUTES: readonly RoutePlacement[] = [
     group: "find",
   },
   {
+    command: "paged.view.theme.system",
+    path: "Edit/Settings/Appearance",
+    label: "As the system",
+    order: 76,
+    group: "settings",
+  },
+  {
+    command: "paged.view.theme.light",
+    path: "Edit/Settings/Appearance",
+    label: "Light",
+    order: 77,
+    group: "settings",
+  },
+  {
+    command: "paged.view.theme.dark",
+    path: "Edit/Settings/Appearance",
+    label: "Dark",
+    order: 78,
+    group: "settings",
+  },
+  {
     command: "paged.view.density.comfortable",
     path: "Edit/Settings/Interface density",
     label: "Comfortable",

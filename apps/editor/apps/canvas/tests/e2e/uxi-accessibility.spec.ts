@@ -396,9 +396,9 @@ test.describe("the menus", () => {
   test("Edit ▸ Settings ▸ Theme: Light, Dark and As the system, each ticked and applied, the document unchanged @feat:editor-shell.theme @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
-    covers("menu:Edit/Settings/Theme/As the system");
-    covers("menu:Edit/Settings/Theme/Light");
-    covers("menu:Edit/Settings/Theme/Dark");
+    covers("menu:Edit/Settings/Appearance/As the system");
+    covers("menu:Edit/Settings/Appearance/Light");
+    covers("menu:Edit/Settings/Appearance/Dark");
     covers("command:paged.view.theme.system");
     covers("command:paged.view.theme.light");
     covers("command:paged.view.theme.dark");
@@ -410,16 +410,16 @@ test.describe("the menus", () => {
     const before = await modelSnapshot(page);
     await expectHistoryUnchanged(page, async () => {
       await expect(root).toHaveClass(/\bdark\b/);
-      await clickMenuRow(page, "Edit/Settings/Theme/Light");
+      await clickMenuRow(page, "Edit/Settings/Appearance/Light");
       await expect(root).not.toHaveClass(/\bdark\b/);
       expect(
         await page.evaluate(() => localStorage.getItem("paged.theme")),
       ).toBe("light");
-      await clickMenuRow(page, "Edit/Settings/Theme/Dark");
+      await clickMenuRow(page, "Edit/Settings/Appearance/Dark");
       await expect(root).toHaveClass(/\bdark\b/);
       await page.emulateMedia({ colorScheme: "light" });
       await expect(root).toHaveClass(/\bdark\b/);
-      await clickMenuRow(page, "Edit/Settings/Theme/As the system");
+      await clickMenuRow(page, "Edit/Settings/Appearance/As the system");
       await expect(root).not.toHaveClass(/\bdark\b/);
       await page.emulateMedia({ colorScheme: "dark" });
       await expect(root).toHaveClass(/\bdark\b/);

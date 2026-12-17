@@ -151,7 +151,7 @@ Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
 2. **Only a choice is saved.** The provider wrote its default on every mount; now nothing is
    written until the user chooses, so a new user keeps following the platform. The preference is
    per editor, in its storage (`state/storage.ts`), like the density and the contrast.
-3. **Where it is chosen.** Edit ▸ Settings ▸ Theme (As the system, Light, Dark;
+3. **Where it is chosen.** Edit ▸ Settings ▸ Appearance (As the system, Light, Dark;
    `paged.view.theme.system`, `.light`, `.dark`), and the header's toggle, which steps System →
    Light → Dark → System with the next one as its name. An embedding host still sets Light or
    Dark through `setTheme({ mode })`.

@@ -47,10 +47,14 @@
   Find previous  {paged.edit.findPrevious, order 23, group find}
   Go to page…  {paged.edit.goTo, order 24, group find}
   ---
-  > Settings  {order 80, group settings}
+  > Settings  {order 76, group settings}
+    > Appearance  {order 76, group settings}
+      As the system  [x]  {paged.view.theme.system, order 76, group settings}
+      Light  [ ]  {paged.view.theme.light, order 77, group settings}
+      Dark  [ ]  {paged.view.theme.dark, order 78, group settings}
     > Interface density  {order 80, group settings}
       Comfortable  [ ]  {paged.view.density.comfortable, order 80, group settings}
-      Professional  [x]  {paged.view.density.professional, order 81, group settings}
+      Professional  [x]  = Standard  {paged.view.density.professional, order 81, group settings}
       Compact  [ ]  {paged.view.density.compact, order 82, group settings}
     Tab hides panels (InDesign)  [ ]  {paged.preferences.tabHidesPanels, order 80, group settings}
     Keep modifier hints visible  [ ]  {paged.preferences.modifierHints, order 81, group settings}
@@ -502,10 +506,14 @@
   Rückwärts suchen  {paged.edit.findPrevious, order 23, group find}
   Gehe zu Seite…  {paged.edit.goTo, order 24, group find}
   ---
-  > Einstellungen  {order 80, group settings}
+  > Einstellungen  {order 76, group settings}
+    > Erscheinungsbild  {order 76, group settings}
+      Wie das System  [x]  {paged.view.theme.system, order 76, group settings}
+      Hell  [ ]  {paged.view.theme.light, order 77, group settings}
+      Dunkel  [ ]  {paged.view.theme.dark, order 78, group settings}
     > Oberflächendichte  {order 80, group settings}
       Komfortabel  [ ]  {paged.view.density.comfortable, order 80, group settings}
-      Professionell  [x]  {paged.view.density.professional, order 81, group settings}
+      Professionell  [x]  = Standard  {paged.view.density.professional, order 81, group settings}
       Kompakt  [ ]  {paged.view.density.compact, order 82, group settings}
     Tab blendet Bedienfelder aus (InDesign)  [ ]  {paged.preferences.tabHidesPanels, order 80, group settings}
     Keep modifier hints visible  [ ]  {paged.preferences.modifierHints, order 81, group settings}
@@ -666,7 +674,7 @@
     Phantasie  (when)  {paged.corners.fancy, order 69.04, group corners}
     Ohne  (when)  {paged.corners.none, order 69.05, group corners}
   ---
-  > Appearance  {order 71.5, group appearance}
+  > Erscheinungsbild  {order 71.5, group appearance}
     Fläche hinzufügen  (when)  {paged.appearance.addFill, order 71.5, group appearance}
     Kontur hinzufügen  (when)  {paged.appearance.addStroke, order 71.51, group appearance}
     Zurücksetzen  (when)  {paged.appearance.clear, order 71.52, group appearance}
@@ -838,7 +846,7 @@
   > Objekt und Layout  {order 40, group Panels}
     Align  (when)  {paged.panel.show.paged.align, order 40, group Panels}
     Anchored object  (when)  {paged.panel.show.paged.anchored, order 40, group Panels}
-    Appearance  (when)  {paged.panel.show.paged.appearance, order 40, group Panels}
+    Erscheinungsbild  (when)  {paged.panel.show.paged.appearance, order 40, group Panels}
     Artboards  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
     Document setup  (when)  {paged.panel.show.paged.document-setup, order 40, group Panels}
     Effekte  (when)  {paged.panel.show.paged.effects, order 40, group Panels}

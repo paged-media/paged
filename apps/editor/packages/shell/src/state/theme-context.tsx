@@ -36,6 +36,7 @@ import {
   type EditorScope,
   type ValueStore,
 } from "./editor-scope";
+import { placed } from "../chrome/menu/placement";
 import { useRegistries } from "./registries-context";
 import { editorStorage } from "./storage";
 
@@ -206,7 +207,7 @@ const M = defineMessages("shell.theme", {
 });
 
 defineMessages("menu", {
-  Theme: "Theme",
+  Appearance: "Appearance",
   "As the system": "As the system",
   Light: "Light",
   Dark: "Dark",
@@ -229,25 +230,21 @@ const is = (preference: ThemePreference) => (paged: unknown) =>
 export function useThemeCommands(): void {
   const registries = useRegistries();
   useEffect(() => {
-    const rows: Array<[ThemePreference, string, string, number]> = [
-      ["system", M.system, "As the system", 76],
-      ["light", M.light, "Light", 77],
-      ["dark", M.dark, "Dark", 78],
+    const rows: Array<[ThemePreference, string]> = [
+      ["system", M.system],
+      ["light", M.light],
+      ["dark", M.dark],
     ];
-    const disposables = rows.flatMap(([preference, title, label, order]) => [
+    const disposables = rows.flatMap(([preference, title]) => [
       registries.commands.register({
         id: THEME_COMMANDS[preference],
         title: t(title),
         category: "View",
         handler: to(preference),
       }),
-      registries.menus.register({
-        path: `Edit/Settings/Theme/${label}`,
-        command: THEME_COMMANDS[preference],
-        checked: is(preference),
-        order,
-        group: "settings",
-      }),
+      registries.menus.register(
+        placed(THEME_COMMANDS[preference], { checked: is(preference) }),
+      ),
     ]);
     return () => {
       for (const d of disposables) d.dispose();
