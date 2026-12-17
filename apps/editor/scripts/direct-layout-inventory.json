@@ -3023,7 +3023,7 @@
       "source": "apps/editor/apps/canvas/src/panels/template/form-panel.tsx",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`template/form-panel.tsx`, `progress.ts`, compact form-first",
       "delta": "`formProgress` counts every field (`total: rows.length`): count only required ones. Show Save draft only when the host has `save`. Four width bands; the field and caret survive a resize; Show preview and Review stages."
     },
@@ -3062,7 +3062,7 @@
       "source": "apps/editor/apps/canvas/src/embed/create-editor.ts",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`save-paged.ts` host branch",
       "delta": "Send `{bytes, name, revision}` to the host. Guard `paged.host.back` and `paged.host.close` with a \"Leave without saving · lose N edits\" / Retry save dialog. List the changes since the last save. Recovery path when storage is denied."
     },
@@ -3075,7 +3075,7 @@
       "source": "apps/editor/apps/canvas/src/embed/connect.ts",
       "track": "EM",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "Finish offers Export PDF and Save; host submit button",
       "delta": "Review stage showing the proof without marks. Host supplies a quote (quantity, stock, total, currency, quote id) through a new method or event. Proof id = document + revision + values hash + page set + product. Require a fresh review when price, design or proof changes; drop late proofs for older revisions."
     },
@@ -3088,7 +3088,7 @@
       "source": "apps/editor/apps/canvas/src/embed/bridge.ts",
       "track": "EM",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`app/instance.tsx` `hostCommands` (no guard while a submit is running)",
       "delta": "Submit payload `{jobId, requestId, proofId, quoteId}`; block a second submit while one is pending; on timeout, ask the host `status(requestId)` before offering retry."
     },
@@ -3101,7 +3101,7 @@
       "source": "apps/editor/apps/canvas/src/embed/protocol.ts",
       "track": "EM",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "protocol.ts",
       "delta": "Show the receipt only for a host acknowledgement that matches the request id (line, quantity, total, proof). Hand focus back to a host element."
     },
@@ -3114,7 +3114,7 @@
       "source": "apps/editor/apps/canvas/src/profiles/apply.ts",
       "track": "EM",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`profiles/apply.ts`, `shell/profile/resolve.ts`",
       "delta": "Refuse before mounting with a new error code `unknownProfile`, plus a suggestion found by edit distance over PRESETS. Separate the integrator's diagnostic from the customer's message. Check the role on its own. Add an export permission to the engine policy. Give the host a submission manifest so it can verify which mutations were made."
     },
@@ -3140,7 +3140,7 @@
       "source": "apps/editor/apps/canvas/src/embed/create-editor.ts",
       "track": "EM",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`create-editor.ts`",
       "delta": "`load({bytes, jobId})` returns a job token. Separate gates for ready, document, values and proof per job. Tag replies and events with jobId and revision and drop stale ones. A failed B keeps A active with submission paused. Rejected initial values mean no `ready`."
     },
@@ -5297,7 +5297,7 @@
       "chapter": "06",
       "track": "EM",
       "phase": "E",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-R08",
@@ -5324,7 +5324,7 @@
       "chapter": "06",
       "track": "EM",
       "phase": "E",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC1",
