@@ -188,6 +188,18 @@ export {
   type NavigationHistoryState,
 } from "./state/navigation-history";
 export {
+  elementAddress,
+  objectTarget,
+  rangeTarget,
+  requestFor,
+  sameTarget,
+  targetKey,
+  type ObjectIdentity,
+  type RangeIdentity,
+  type TargetIdentity,
+  type TargetRequest,
+} from "./state/target-identity";
+export {
   currentPageIndex,
   pageAtDocumentPoint,
   viewportCentreInDocument,
