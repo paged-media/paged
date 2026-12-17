@@ -50,10 +50,13 @@ import { DATA_ROUTES } from "./data";
 import { EDIT_ROUTES } from "./edit";
 import { FILE_ROUTES } from "./file";
 import { HELP_ROUTES } from "./help";
+import { INSERT_ROUTES } from "./insert";
 import { LAYOUT_ROUTES } from "./layout";
 import { OBJECT_ROUTES } from "./object";
 import { TYPE_ROUTES } from "./type";
 import { VIEW_ROUTES } from "./view";
+import { WINDOW_ROUTES } from "./window";
+import "./words";
 
 /** The placement tables, by the menu root their rows register under. */
 export const MENU_PLACEMENT: Readonly<
@@ -61,10 +64,12 @@ export const MENU_PLACEMENT: Readonly<
 > = {
   File: FILE_ROUTES,
   Edit: EDIT_ROUTES,
+  Insert: INSERT_ROUTES,
   Object: OBJECT_ROUTES,
   Type: TYPE_ROUTES,
   Layout: LAYOUT_ROUTES,
   View: VIEW_ROUTES,
+  Window: WINDOW_ROUTES,
   Help: HELP_ROUTES,
   Data: DATA_ROUTES,
 };

@@ -72,8 +72,8 @@ const soon = (command: string): RouteContribution => placed(command);
 
 /** A row that raises a registered panel (the registry derives a
  *  `paged.panel.show.<id>` command for every panel). */
-const panel = (id: string): RouteContribution =>
-  placed(`paged.panel.show.${id}`);
+const panel = (id: string, route?: string): RouteContribution =>
+  placed(`paged.panel.show.${id}`, {}, route);
 
 /** The rows; where each sits is its placement table's (shell
  *  `chrome/menu/placement`). */
@@ -122,8 +122,24 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   panel("paged.picture-adjustments"),
   // Editor ADR 313 — Generate Image: a prompt fills any image frame.
   panel("paged.generate-image"),
-  // ── Edit ▸ Settings ── editor ADR 290: the ML service's models.
+  // ── Edit ▸ Settings ── editor ADR 290: the ML service's models. The
+  //    brief's 08.02 adds the quick controls, the shortcut directory and
+  //    the publication's setup (a second route to each panel).
   panel("paged.models"),
+  panel("paged.control", "settings"),
+  panel("paged.keyboard-shortcuts", "settings"),
+  panel("paged.document-setup", "settings"),
+  // ── File, Object, Layout ── the panels the brief's 08.01, 08.04 and
+  //    08.06 open from their menus.
+  panel("paged.export-center"),
+  panel("paged.align"),
+  panel("paged.frame-fitting"),
+  panel("paged.text-wrap"),
+  panel("paged.master-pages"),
+  panel("paged.document-setup"),
+  // ── Help ▸ Diagnostics ── (08.10): the journal and the activity log.
+  panel("paged.journal"),
+  panel("paged.problems"),
   // ── Data ── D1: the Data rows open the same panels the Data-layout
   //    toolbar's pills do, through the panel-show commands the registry
   //    derives (commands/insert/plugin-inserts.ts). ── Help ── E1/E5:

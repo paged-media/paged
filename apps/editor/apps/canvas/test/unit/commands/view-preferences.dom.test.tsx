@@ -58,7 +58,7 @@ describe("paged.view.guidesAndGridPreferences", () => {
   test("opens the dialog with the stored preferences; the menu row points at it", async () => {
     covers(
       "command:paged.view.guidesAndGridPreferences",
-      "menu:View/Guides & grid preferences…",
+      "menu:View/Grids and snapping/Guides and grid preferences…",
       "setting:paged.viewPreferences",
     );
     stubGlobal("localStorage", memoryStorage());
@@ -111,6 +111,6 @@ describe("paged.view.guidesAndGridPreferences", () => {
           (m) => m.command === "paged.view.guidesAndGridPreferences",
         )!,
       ),
-    ).toBe("View/Guides & grid preferences…");
+    ).toBe("View/Grids and snapping/Guides and grid preferences…");
   });
 });

@@ -461,11 +461,11 @@ test.describe("UXI navigation — D. camera", () => {
       "command:paged.view.actualSize",
       "command:paged.view.calibratedSize",
       "command:paged.view.calibrateScreen",
-      "menu:View/Actual size",
-      "menu:View/Calibrated size",
-      "menu:View/Calibrate screen size…",
-      "menu:Layout/Go back",
-      "menu:Layout/Go forward",
+      "menu:View/Physical size/Size at 96 CSS px per inch",
+      "menu:View/Physical size/Calibrated size",
+      "menu:View/Physical size/Calibrate screen…",
+      "menu:Layout/Back to previous view",
+      "menu:Layout/Forward to next view",
       "setting:paged.view.calibration",
     );
     await page.emulateMedia({ reducedMotion: "reduce" });

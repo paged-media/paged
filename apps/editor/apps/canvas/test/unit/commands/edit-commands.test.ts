@@ -293,7 +293,6 @@ describe("SH-201 (UX audit F-28): Cut, Copy, Paste and Duplicate for page items"
       "Edit/Paste",
       "Edit/Paste in place",
       "Edit/Duplicate",
-      "Edit/Run command…",
       "Edit/Select all",
     ]);
   });

@@ -73,18 +73,26 @@ export interface PanelContribution extends Api.PanelContribution {
    *  InDesign's categories, or `Workspace` for the few panels one click
    *  deep. Absent: derived from `defaultGroup` (PagedShell). */
   windowCategory?: WindowCategory;
+  /** The panel opens where it is used (Edit ▸ Settings, Help, View ▸
+   *  Diagnostics, a section of Properties): the Window menu has no row
+   *  for it, and search finds it by its title (the Direct Layout brief's
+   *  migration of the former Window ▸ Utilities; editor ADR 1248). */
+  pointOfUse?: boolean;
 }
 
-/** The Window menu's sections, in their order (InDesign's categories). */
+/** The Window menu's sections, in their order: the direct panels, then a
+ *  directory per task (the Direct Layout brief's 08.09; editor ADR 1248). */
 export const WINDOW_CATEGORIES = [
   "Workspace",
   "Color",
   "Styles",
-  "Type & Tables",
-  "Object & Layout",
+  "Type and tables",
+  "Pages and layout",
+  "Objects and images",
   "Interactive",
-  "Output",
-  "Utilities",
+  "Data and automation",
+  "Output and review",
+  "Diagnostics",
 ] as const;
 
 export type WindowCategory = (typeof WINDOW_CATEGORIES)[number];

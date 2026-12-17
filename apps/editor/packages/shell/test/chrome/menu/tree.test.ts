@@ -391,4 +391,65 @@ describe("the context-menu helpers", () => {
     expect(someLeaf(nodes, (l) => l.command === "nope")).toBe(false);
     expect(someLeaf([], () => true)).toBe(false);
   });
+
+  test("a row's outerGroup places its outermost submenu; inside, the rows keep their sections (MN-3)", () => {
+    const [[, nodes]] = buildMenuTree([
+      item("Type/Paragraph styles", "styles", { group: "styles", order: 20 }),
+      item("Type/Character formatting/Bold", "bold", {
+        group: "emphasis",
+        groupLabel: "Emphasis",
+        outerGroup: "formatting",
+        order: 30.01,
+      }),
+      item("Type/Character formatting/All caps", "caps", {
+        group: "case",
+        groupLabel: "Case and position",
+        outerGroup: "formatting",
+        order: 30.05,
+      }),
+      item("Type/Glyphs", "glyphs", { group: "insert", order: 40 }),
+    ]);
+    expect(withSeparators(nodes)).toEqual([
+      "Paragraph styles",
+      "---",
+      "[Character formatting]",
+      "---",
+      "Glyphs",
+    ]);
+    const sub = nodes.find((n): n is MenuSubmenu => n.type === "submenu")!;
+    expect(sub.group).toBe("formatting");
+    expect(sub.groupLabel).toBeUndefined();
+    expect(withSeparators(sub.children)).toEqual(["Bold", "---", "All caps"]);
+    expect(sub.children.map((n) => n.groupLabel)).toEqual([
+      "Emphasis",
+      "Case and position",
+    ]);
+  });
+
+  test("a deeper submenu takes its row's own group and heading", () => {
+    const [[, nodes]] = buildMenuTree([
+      item("Edit/Settings…", "settings", { group: "settings", order: 75 }),
+      item("Edit/Settings/Appearance/Light", "light", {
+        group: "settings-app",
+        groupLabel: "Application",
+        outerGroup: "settings",
+        order: 76,
+      }),
+    ]);
+    const settings = nodes.find((n): n is MenuSubmenu => n.type === "submenu")!;
+    expect(settings.group).toBe("settings");
+    const appearance = settings.children[0] as MenuSubmenu;
+    expect(appearance).toMatchObject({
+      label: "Appearance",
+      group: "settings-app",
+      groupLabel: "Application",
+    });
+  });
+
+  test("an external row says so to the bar", () => {
+    const [[, nodes]] = buildMenuTree([
+      item("Help/Documentation", "docs", { external: true }),
+    ]);
+    expect((nodes[0] as MenuLeaf).external).toBe(true);
+  });
 });

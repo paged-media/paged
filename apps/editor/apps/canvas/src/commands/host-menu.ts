@@ -27,6 +27,7 @@ import { ASSET_EXPORT_MENU_ITEMS } from "../asset-export/commands";
 import { CONSTRAINT_MENU_ITEMS } from "../constraints/add-constraint";
 import { FIND_MENU_ITEMS } from "../find/find-commands";
 import { GLOBAL_LIGHT_MENU_ITEMS } from "../panels/appearance/global-light-dialog";
+import { INSERT_TABLE_DIALOG_MENU_ITEMS } from "./insert/table-dialog";
 import { BATCH_MENU_ITEMS } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_MENU_ITEMS } from "../panels/data/template/open-as-template-dialog";
 import { TRANSFORM_EACH_MENU_ITEMS } from "../panels/geometry/transform-each-dialog";
@@ -48,7 +49,7 @@ import { SELECT_ALL_MENU_ITEM } from "./select-all";
 import { STAR_MENU_ITEMS } from "./star-commands";
 import { STROKE_DASH_MENU_ITEMS } from "./stroke-dash-commands";
 import { SVG_MENU_ITEMS } from "./svg-commands";
-import { TEXT_FORMAT_MENU_ITEMS } from "./text-format-commands";
+import { TEXT_FORMAT_MENU_ITEMS } from "./text-format-state";
 import { VIEW_MENU_ITEMS } from "./view-commands";
 
 /** The canvas app's menu rows, before the profile keeps its menus. */
@@ -73,6 +74,7 @@ export function hostMenuRows(): MenuRegistrable[] {
     ...BARCODE_MENU_ITEMS,
     ...CORE_COMMAND_MENU_ITEMS,
     ...GLOBAL_LIGHT_MENU_ITEMS,
+    ...INSERT_TABLE_DIALOG_MENU_ITEMS,
     ...buildEffectMenuItems(),
     ...TRANSFORM_EACH_MENU_ITEMS,
     ...REFLECT_MENU_ITEMS,

@@ -106,6 +106,7 @@ export const MENU_BAR = defineMessages("shell.menuBar", {
   mainMenu: "Main menu",
   soon: "soon",
   namesakePanel: "{name} panel",
+  external: "Opens another site",
 });
 
 export const PALETTE = defineMessages("shell.palette", {

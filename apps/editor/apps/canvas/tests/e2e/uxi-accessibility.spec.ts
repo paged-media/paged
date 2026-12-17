@@ -285,8 +285,8 @@ test.describe("the menus", () => {
     covers("command:paged.transform.rotateStepClockwise");
     covers("command:paged.transform.rotateStepCounterclockwise");
     covers("command:paged.transform.scaleDown");
-    covers("menu:Object/Select next object below");
-    covers("menu:Object/Select next object above");
+    covers("menu:Object/Select/Select next object below");
+    covers("menu:Object/Select/Select next object above");
     covers("command:paged.edit.selectAbove");
     covers("menu:View/Go to object tree");
     await openUxiFixture(page, "A");

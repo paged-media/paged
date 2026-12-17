@@ -78,13 +78,10 @@ describe("headless editor", () => {
     const menus = ed.registries.menus.list();
     expect(menus.length).toBeGreaterThan(20);
     // Not headless: the `paged.panel.show.<id>` pairs derive from the panel
-    // registry (no panels mount here), a seam item is disabled by design,
-    // and Help ▸ About is a label.
+    // registry (no panels mount here), and a seam item is disabled by
+    // design. Help ▸ About Paged… is a command (it opens its dialog).
     const live = menus.filter(
-      (m) =>
-        !m.disabled &&
-        !m.command.startsWith("paged.panel.show.") &&
-        m.command !== "paged.help.version",
+      (m) => !m.disabled && !m.command.startsWith("paged.panel.show."),
     );
     expect(live.filter((m) => !commands.has(m.command))).toEqual([]);
     expect(commands.has("paged.object.group")).toBe(true);

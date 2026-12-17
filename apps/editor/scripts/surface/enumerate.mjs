@@ -138,6 +138,18 @@ export const DYNAMIC_SITES = new Map([
       "paged.view.toggleChrome beside the static host-reserved Cmd/Ctrl+\\, which the gate reads.",
   ],
   [
+    "command apps/editor/packages/shell/src/layout/direct/workspace-chooser-menu.ts",
+    "the Window ▸ Workspace chooser's command per workspace (`paged.workspace.choose.<name>`, " +
+      "the brief's chapter 33): its ids are the workspace modes and the user's saved " +
+      "workspaces, made at run time while the Direct Layout body is mounted.",
+  ],
+  [
+    "menu apps/editor/packages/shell/src/layout/direct/workspace-chooser-menu.ts",
+    "the Window ▸ Workspace chooser's row per workspace: its addresses are the workspace " +
+      "names, made at run time; apps/canvas/test/shell/direct-layout-menus.dom.test.tsx " +
+      "asserts them and their check.",
+  ],
+  [
     "setting modules/draw/packages/draw-bundle/src/tool-options.ts",
     "toolOptionsSpecOf(def) only strips the defaults from a definition; the definitions " +
       "themselves are defineToolOptions({ toolId, fields }) literals, which the gate reads directly.",

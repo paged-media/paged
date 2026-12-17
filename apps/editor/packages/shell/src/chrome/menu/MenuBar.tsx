@@ -671,6 +671,17 @@ function renderLeaf(
     >
       {ctx.strings.t(MENU_BAR.soon)}
     </span>
+  ) : item.external ? (
+    // Another site (the brief's 08.10): ↗ where a key would stand, with
+    // the words for a screen reader.
+    <span
+      className="pg-mono-meta"
+      style={{ marginLeft: "auto", paddingLeft: 16 }}
+      data-menu-external={item.command}
+      aria-label={ctx.strings.t(MENU_BAR.external)}
+    >
+      ↗
+    </span>
   ) : (
     accel && (
       <span

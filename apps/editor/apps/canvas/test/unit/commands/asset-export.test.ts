@@ -475,13 +475,13 @@ describe("Asset Export commands [editor-shell.panels.asset-export]", () => {
     expect(
       ASSET_EXPORT_MENU_ITEMS.map((m) => [routeAddress(m), m.command]),
     ).toEqual([
-      ["File/Export/Asset Export…", PAGED_FILE_ASSET_EXPORT],
+      ["File/Other formats/Asset export…", PAGED_FILE_ASSET_EXPORT],
       [
-        "Object/Collect for Export/As Multiple Assets",
+        "Object/Collect for export/As multiple assets",
         PAGED_ASSET_EXPORT_COLLECT,
       ],
       [
-        "Object/Collect for Export/As Single Asset",
+        "Object/Collect for export/As single asset",
         PAGED_ASSET_EXPORT_COLLECT_SINGLE,
       ],
     ]);

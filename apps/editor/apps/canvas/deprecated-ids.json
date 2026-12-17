@@ -66,6 +66,804 @@
       "replacement": null,
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Go to page…",
+      "replacement": "menu:Layout/Go to page…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Run command…",
+      "replacement": "menu:File/Automate/Run document command…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Export/Asset Export…",
+      "replacement": "menu:File/Other formats/Asset export…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Export/SVG (page)…",
+      "replacement": "menu:File/Other formats/SVG page…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Export/SVG (selection)…",
+      "replacement": "menu:File/Other formats/SVG selection…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Import/SVG…",
+      "replacement": "menu:File/Import artwork/SVG…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Open PDF…",
+      "replacement": "menu:File/Open by format/PDF…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Place…",
+      "replacement": "menu:File/Place image…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Save (.paged)",
+      "replacement": "menu:File/Save",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Save As IDML…",
+      "replacement": "menu:File/Export IDML copy…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Help/About",
+      "replacement": "menu:Help/About Paged…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Go back",
+      "replacement": "menu:Layout/Back to previous view",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Go forward",
+      "replacement": "menu:Layout/Forward to next view",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Margins and columns…",
+      "replacement": "menu:Layout/Margins and columns",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Move page…",
+      "replacement": "menu:Layout/Move pages…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Numbering and section options…",
+      "replacement": "menu:Layout/Numbering and sections",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Ruler guides…",
+      "replacement": "menu:Layout/Ruler guides",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Add constraint…",
+      "replacement": "menu:Object/Constraints/Add constraint…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Appearance/Clear",
+      "replacement": "menu:Object/Appearance/Clear appearance",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Bring forward",
+      "replacement": "menu:Object/Arrange/Bring forward",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Bring to front",
+      "replacement": "menu:Object/Arrange/Bring to front",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Clipping mask/Edit contents",
+      "replacement": "menu:Object/Masks/Clipping mask/Edit contents",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Clipping mask/Make",
+      "replacement": "menu:Object/Masks/Clipping mask/Make",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Clipping mask/Release",
+      "replacement": "menu:Object/Masks/Clipping mask/Release",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Collect for Export/As Multiple Assets",
+      "replacement": "menu:Object/Collect for export/As multiple assets",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Collect for Export/As Single Asset",
+      "replacement": "menu:Object/Collect for export/As single asset",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Corners/Bevel",
+      "replacement": "menu:Object/Paths/Corners/Bevel",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Corners/Fancy",
+      "replacement": "menu:Object/Paths/Corners/Fancy",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Corners/Inverse rounded",
+      "replacement": "menu:Object/Paths/Corners/Inverse rounded",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Corners/None",
+      "replacement": "menu:Object/Paths/Corners/None",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Corners/Rounded",
+      "replacement": "menu:Object/Paths/Corners/Rounded",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Effects/Appearance…",
+      "replacement": "menu:Object/Appearance/Appearance…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert anchored frame…",
+      "replacement": "menu:Insert/Story elements/Anchored frame…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert barcode…",
+      "replacement": "menu:Insert/Fields and data/Barcode…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert ellipse",
+      "replacement": "menu:Insert/Ellipse",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert field…",
+      "replacement": "menu:Insert/Fields and data/Field…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert hyperlink…",
+      "replacement": "menu:Insert/Links and references/Hyperlink…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert line",
+      "replacement": "menu:Insert/Line",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert rectangle",
+      "replacement": "menu:Insert/Rectangle",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert star…",
+      "replacement": "menu:Insert/More shapes/Star…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert table",
+      "replacement": "menu:Insert/Table…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert text frame",
+      "replacement": "menu:Insert/Text frame",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Nudge down",
+      "replacement": "menu:Object/Transform/Nudge down",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Nudge left",
+      "replacement": "menu:Object/Transform/Nudge left",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Nudge right",
+      "replacement": "menu:Object/Transform/Nudge right",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Nudge up",
+      "replacement": "menu:Object/Transform/Nudge up",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Opacity mask/Make…",
+      "replacement": "menu:Object/Masks/Opacity mask/Make…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Opacity mask/Release",
+      "replacement": "menu:Object/Masks/Opacity mask/Release",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Path/Close path",
+      "replacement": "menu:Object/Paths/Path/Close path",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Path/Insert point…",
+      "replacement": "menu:Object/Paths/Path/Insert point…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Path/Join paths",
+      "replacement": "menu:Object/Paths/Path/Join paths",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Path/Move point…",
+      "replacement": "menu:Object/Paths/Path/Move point…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Path/Offset path…",
+      "replacement": "menu:Object/Paths/Path/Offset path…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Path/Outline stroke…",
+      "replacement": "menu:Object/Paths/Path/Outline stroke…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Path/Remove point…",
+      "replacement": "menu:Object/Paths/Path/Remove point…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Crop",
+      "replacement": "menu:Object/Paths/Pathfinder/Crop",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Divide",
+      "replacement": "menu:Object/Paths/Pathfinder/Divide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Exclude",
+      "replacement": "menu:Object/Paths/Pathfinder/Exclude",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Intersect",
+      "replacement": "menu:Object/Paths/Pathfinder/Intersect",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Keep or remove faces…",
+      "replacement": "menu:Object/Paths/Pathfinder/Keep or remove faces…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Merge",
+      "replacement": "menu:Object/Paths/Pathfinder/Merge",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Minus back",
+      "replacement": "menu:Object/Paths/Pathfinder/Minus back",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Outline",
+      "replacement": "menu:Object/Paths/Pathfinder/Outline",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Subtract",
+      "replacement": "menu:Object/Paths/Pathfinder/Subtract",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Trim",
+      "replacement": "menu:Object/Paths/Pathfinder/Trim",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Pathfinder/Unite",
+      "replacement": "menu:Object/Paths/Pathfinder/Unite",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Select next object above",
+      "replacement": "menu:Object/Select/Select next object above",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Select next object below",
+      "replacement": "menu:Object/Select/Select next object below",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Select parent group",
+      "replacement": "menu:Object/Select/Select parent group",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Send backward",
+      "replacement": "menu:Object/Arrange/Send backward",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Send to back",
+      "replacement": "menu:Object/Arrange/Send to back",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Step and repeat…",
+      "replacement": "menu:Object/Transform/Step and repeat…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Stroke/Dashes…",
+      "replacement": "menu:Object/Paths/Stroke/Dashes…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Type on a path/Attach…",
+      "replacement": "menu:Object/Paths/Type on a path/Attach…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Type on a path/Detach",
+      "replacement": "menu:Object/Paths/Type on a path/Detach",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Bullets and numbering…",
+      "replacement": "menu:Type/Bullets and numbering",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Character…",
+      "replacement": "menu:Type/Character",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Align center",
+      "replacement": "menu:Type/Paragraph formatting/Align center",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Align left",
+      "replacement": "menu:Type/Paragraph formatting/Align left",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Align right",
+      "replacement": "menu:Type/Paragraph formatting/Align right",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/All caps",
+      "replacement": "menu:Type/Character formatting/All caps",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Bold",
+      "replacement": "menu:Type/Character formatting/Bold",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Decrease font size",
+      "replacement": "menu:Type/Character formatting/Decrease font size",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Decrease indent",
+      "replacement": "menu:Type/Paragraph formatting/Decrease indent",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Decrease leading",
+      "replacement": "menu:Type/Paragraph formatting/Decrease leading",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Decrease tracking",
+      "replacement": "menu:Type/Character formatting/Decrease tracking",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Increase font size",
+      "replacement": "menu:Type/Character formatting/Increase font size",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Increase indent",
+      "replacement": "menu:Type/Paragraph formatting/Increase indent",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Increase leading",
+      "replacement": "menu:Type/Paragraph formatting/Increase leading",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Increase tracking",
+      "replacement": "menu:Type/Character formatting/Increase tracking",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Italic",
+      "replacement": "menu:Type/Character formatting/Italic",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Justify",
+      "replacement": "menu:Type/Paragraph formatting/Justify",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Line spacing 1",
+      "replacement": "menu:Type/Paragraph formatting/Line spacing 1",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Line spacing 1.5",
+      "replacement": "menu:Type/Paragraph formatting/Line spacing 1.5",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Line spacing 2",
+      "replacement": "menu:Type/Paragraph formatting/Line spacing 2",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Small caps",
+      "replacement": "menu:Type/Character formatting/Small caps",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Strikethrough",
+      "replacement": "menu:Type/Character formatting/Strikethrough",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Subscript",
+      "replacement": "menu:Type/Character formatting/Subscript",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Superscript",
+      "replacement": "menu:Type/Character formatting/Superscript",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Format/Underline",
+      "replacement": "menu:Type/Character formatting/Underline",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Glyphs…",
+      "replacement": "menu:Type/Glyphs",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Insert bookmark…",
+      "replacement": "menu:Insert/Links and references/Bookmark…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Insert cross-reference…",
+      "replacement": "menu:Insert/Links and references/Cross-reference…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Insert endnote",
+      "replacement": "menu:Insert/Story elements/Endnote",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Insert footnote",
+      "replacement": "menu:Insert/Story elements/Footnote",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/New index entry…",
+      "replacement": "menu:Insert/Links and references/New index entry…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Paragraph…",
+      "replacement": "menu:Type/Paragraph",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Type/Tabs…",
+      "replacement": "menu:Type/Tabs",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Actual size",
+      "replacement": "menu:View/Physical size/Size at 96 CSS px per inch",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Calibrate screen size…",
+      "replacement": "menu:View/Physical size/Calibrate screen…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Calibrated size",
+      "replacement": "menu:View/Physical size/Calibrated size",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Fit page in window",
+      "replacement": "menu:View/Fit page",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Fit selection in window",
+      "replacement": "menu:View/Fit selection",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Fit spread in window",
+      "replacement": "menu:View/Fit spread",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Guides & grid preferences…",
+      "replacement": "menu:View/Grids and snapping/Guides and grid preferences…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Outline view",
+      "replacement": "menu:View/Preview options/Outline view",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Overprint Preview",
+      "replacement": "menu:View/Preview options/Overprint preview",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Pixel Preview",
+      "replacement": "menu:View/Preview options/Pixel preview",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Show grid",
+      "replacement": "menu:View/Grids and snapping/Show grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Show heading anchors",
+      "replacement": "menu:View/Editing aids/Show heading anchors",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Show issue markers",
+      "replacement": "menu:View/Editing aids/Show issue markers",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Show pixel grid",
+      "replacement": "menu:View/Grids and snapping/Show pixel grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Smart guides",
+      "replacement": "menu:View/Grids and snapping/Smart guides",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Snap to grid",
+      "replacement": "menu:View/Grids and snapping/Snap to grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Snap to pixel",
+      "replacement": "menu:View/Grids and snapping/Snap to pixel",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Snap to points",
+      "replacement": "menu:View/Grids and snapping/Snap to points",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Typography debugger",
+      "replacement": "menu:View/Diagnostics/Typography debugger",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/X-Ray",
+      "replacement": "menu:View/Diagnostics/X-Ray",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Window/All panels…",
+      "replacement": "menu:Window/Find panel…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Window/Move panel…",
+      "replacement": "menu:Window/Workspace/Move panel…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Window/Redo workspace change",
+      "replacement": "menu:Window/Workspace/Redo workspace change",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Window/Undo workspace change",
+      "replacement": "menu:Window/Workspace/Undo workspace change",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Window/Workspace/Reset workspace…",
+      "replacement": "menu:Window/Reset current workspace…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

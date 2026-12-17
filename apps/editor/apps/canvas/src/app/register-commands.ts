@@ -50,6 +50,7 @@ import { mlServiceOf } from "../ml/scope";
 import { buildTransformCommands } from "../commands/transform-commands";
 import { FIND_COMMANDS, FIND_KEYBINDINGS } from "../find/find-commands";
 import { GLOBAL_LIGHT_COMMANDS } from "../panels/appearance/global-light-dialog";
+import { INSERT_TABLE_DIALOG_COMMANDS } from "../commands/insert/table-dialog";
 import { buildViewCommands, VIEW_KEYBINDINGS } from "../commands/view-commands";
 import { openViewPreferences } from "../panels/view/view-preferences-dialog";
 import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
@@ -132,6 +133,7 @@ import {
   insertLine,
   insertRectangle,
   insertTable,
+  tableSizeOf,
   insertTextFrame,
   placeImage,
   pageTargetFor,
@@ -692,7 +694,8 @@ export function registerCanvasCommands({
     rectangle: freshInsert((p) => insertRectangle(p, insertReport)),
     ellipse: freshInsert((p) => insertEllipse(p, insertReport)),
     line: freshInsert((p) => insertLine(p, insertReport)),
-    table: freshInsert((p) => insertTable(p, insertReport)),
+    table: (p, payload) =>
+      freshInsert((q) => insertTable(q, insertReport, tableSizeOf(payload)))(p),
     // IMG-2 — Place's errors (a file it cannot read) are reported where
     // the user sees them, not only into a panel nobody has open.
     placeImage: (p, dropped) => {
@@ -874,6 +877,7 @@ export function registerCanvasCommands({
     ...barcodeCommands,
     ...alignCommands,
     ...GLOBAL_LIGHT_COMMANDS,
+    ...INSERT_TABLE_DIALOG_COMMANDS,
     // Editor ADR 309 — Object ▸ Effects ▸ <group> ▸ <effect>.
     ...buildEffectMenuCommands(),
     ...transformEachDialogCommands,
