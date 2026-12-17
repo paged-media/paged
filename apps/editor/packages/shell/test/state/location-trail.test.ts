@@ -24,7 +24,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  cellAddress,
   fitRectCamera,
   locationText,
   nearestSurvivingPage,
@@ -61,13 +60,6 @@ function place(over: Partial<Location> = {}): Location {
 }
 
 describe("a location in words", () => {
-  test("a cell reads as a spreadsheet names it", () => {
-    expect(cellAddress(2, 1)).toBe("B3");
-    expect(cellAddress(0, 0)).toBe("A1");
-    expect(cellAddress(9, 25)).toBe("Z10");
-    expect(cellAddress(0, 26)).toBe("AA1");
-  });
-
   test("the selection: a cell, a name, a type, or a count", () => {
     const names = new Map([['textFrame:"u1"', "Final frame"]]);
     expect(
@@ -78,7 +70,7 @@ describe("a location in words", () => {
         },
         names,
       ),
-    ).toBe("Cell B3");
+    ).toBe("Row 3, Column 2");
     expect(selectionLabel(frame, names)).toBe("Final frame");
     expect(selectionLabel(frame, new Map())).toBe("Text frame");
     expect(

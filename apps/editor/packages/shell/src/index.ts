@@ -208,7 +208,6 @@ export {
 } from "./state/target-identity";
 export {
   bindLocationCamera,
-  cellAddress,
   locationText,
   type LocationCamera,
 } from "./state/location-trail";
