@@ -32,6 +32,7 @@ import {
   TOUCH_TARGET_PX,
   chromeRegionsOf,
   isCompactWidth,
+  widthBand,
   type CompactLayout,
   type PanelContribution,
   type RegionId,
@@ -149,6 +150,124 @@ describe("the compact breakpoint", () => {
     expect(isCompactWidth(720)).toBe(false);
     expect(isCompactWidth(768)).toBe(false);
     expect(TOUCH_TARGET_PX).toBe(44);
+  });
+});
+
+describe("the four width bands (ADR 294, amendment of 2026-12-17)", () => {
+  test("wide from 960, medium from 720, narrow from 480, phone below", () => {
+    expect(
+      [1280, 960, 959, 721, 720, 719, 480, 479, 390].map(widthBand),
+    ).toEqual([
+      "wide",
+      "wide",
+      "medium",
+      "medium",
+      "medium",
+      "narrow",
+      "narrow",
+      "phone",
+      "phone",
+    ]);
+  });
+});
+
+describe("a name being typed while the editor is resized (the brief's 14.03)", () => {
+  async function requiredField(
+    h: PanelHarness<unknown>,
+    name: string,
+    kind: "text" | "image",
+    required: boolean,
+    top: number,
+  ) {
+    await h.client.setSessionPolicy({ role: "author", overrides: [] });
+    const reply = await h.mutate({
+      op: kind === "text" ? "insertTextFrame" : "insertFrame",
+      args: {
+        pageId: h.handle!.pageIds[0],
+        bounds: [top, 40, top + 60, 300],
+      },
+    } as never);
+    const id = (reply as { payload: { createdId: unknown } }).payload.createdId;
+    await h.mutate({
+      op: "setPluginMetadata",
+      args: {
+        elementId: id,
+        key: "x-paged:template",
+        value: JSON.stringify({
+          v: 1,
+          data: {
+            field: {
+              name,
+              kind,
+              label: name,
+              ...(required ? { required: true } : {}),
+            },
+          },
+        }),
+      },
+    } as never);
+    await h.client.setSessionPolicy({ role: "filler", overrides: [] });
+    await h.settle();
+  }
+
+  test("DL-14.03 — through 721, 720, 719 and 390 px the input, its caret and its focus survive, and empty optional artwork does not block review", async () => {
+    covers("panel:paged.template.form");
+    setWidth(1024);
+    const h = await layout("form-first");
+    await requiredField(h, "name", "text", true, 100);
+    await requiredField(h, "artwork", "image", false, 200);
+    const input = () =>
+      h.root.querySelector<HTMLInputElement>('[data-field-input="name"]')!;
+    await h.act(async () => {
+      input().focus();
+      await h.user.type(input(), "Ada Lovel");
+    });
+    // The caret back between "Ada" and " Lovel", as a correction would.
+    await h.act(async () => {
+      await h.user.keyboard("{ArrowLeft}".repeat(6));
+    });
+    expect([input().selectionStart, input().selectionEnd]).toEqual([3, 3]);
+    const bands: string[] = [];
+    for (const px of [721, 720, 719, 390]) {
+      await h.act(async () => {
+        setWidth(px);
+        window.dispatchEvent(new Event("resize"));
+      });
+      await h.settle();
+      const now = input();
+      expect([px, now.value]).toEqual([px, "Ada Lovel"]);
+      expect([px, document.activeElement === now]).toEqual([px, true]);
+      expect([px, now.selectionStart, now.selectionEnd]).toEqual([px, 3, 3]);
+      bands.push(
+        h.root
+          .querySelector("[data-template-form]")
+          ?.getAttribute("data-width-band") ?? "",
+      );
+    }
+    // The layout did change: the form moved from beside the preview to
+    // first, folded preview and all.
+    expect(bands).toEqual(["medium", "medium", "narrow", "phone"]);
+    expect(h.root.querySelector("[data-preview-toggle]")).not.toBeNull();
+    // Nothing was written yet: the draft is still the customer's.
+    const before = await h.client.templateFields();
+    expect(before.find((r) => r.field.name === "name")!.value).toEqual({
+      kind: "text",
+      text: "",
+    });
+    // Review: the name is the only required field, the artwork is
+    // optional and empty, and Finish goes through to the review.
+    await h.act(async () => {
+      await h.user.type(input(), "ace{Enter}");
+    });
+    await h.settle();
+    const rows = await h.client.templateFields();
+    expect(rows.find((r) => r.field.name === "name")!.value).toEqual({
+      kind: "text",
+      text: "Ada Lovelace",
+    });
+    await h.click(h.root.querySelector("[data-form-finish]")!);
+    expect(h.root.querySelector("[data-form-blocked]")).toBeNull();
+    expect(h.root.querySelector("[data-form-ready]")).not.toBeNull();
   });
 });
 

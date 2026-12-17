@@ -53,16 +53,34 @@ describe("template form progress", () => {
     row("e", null, true),
   ];
 
-  test("counts what holds a value; blank text is empty", () => {
+  test("DL-14.03 (count) — only required fields count toward completion; blank text is empty", () => {
     expect(rows.map(fieldFilled)).toEqual([true, false, false, true, false]);
     expect(formProgress(rows)).toEqual({
-      total: 5,
-      filled: 2,
+      counts: "required",
+      total: 3,
+      filled: 1,
       requiredMissing: ["b", "e"],
       overset: [],
       next: "b",
       ready: false,
     });
+  });
+
+  test("a template that marks nothing required counts every field; an empty optional field never blocks", () => {
+    const optional = [row("a", { kind: "text", text: "Ada" }), row("b", null)];
+    expect(formProgress(optional)).toMatchObject({
+      counts: "all",
+      total: 2,
+      filled: 1,
+      ready: true,
+    });
+    // Optional artwork left empty beside a filled required name: ready.
+    expect(
+      formProgress([
+        row("name", { kind: "text", text: "Ada" }, true),
+        row("art", null),
+      ]),
+    ).toMatchObject({ counts: "required", total: 1, filled: 1, ready: true });
   });
 
   test("walks the required fields first, round the form, then the optional ones", () => {

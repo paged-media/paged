@@ -55,9 +55,11 @@ import {
   type loadBundle,
 } from "@paged-media/plugin-sdk";
 import {
+  confirmReplace,
   createEditorScope,
   editorStorage,
   setDocumentSourceSink,
+  type DirtySource,
   type EditorScope,
 } from "@paged-media/shell";
 
@@ -151,7 +153,34 @@ const HOST = defineMessages("hostAction", {
   submit: "Submit",
   close: "Close",
   back: "Back",
+  leaving: "Leaving the editor",
 });
+
+/**
+ * The brief's 14.06: the shop owns Back and Close, and the editor asks
+ * first when an edit has not been saved — the same question File ▸ Open
+ * asks (save, don't save, cancel), whose Save is the host's save. A save
+ * the host acknowledged marks only the revision its bytes hold, so an edit
+ * made while it was under way still asks.
+ */
+async function mayLeave(
+  editor: { client?: unknown; scope?: EditorScope } | null | undefined,
+  scope: EditorScope | undefined,
+): Promise<boolean> {
+  const client = editor?.client as DirtySource | undefined;
+  const at = scope ?? editor?.scope;
+  if (!client || !at || typeof client.documentMeta !== "function") return true;
+  // A design the shop has just confirmed, unchanged since, is the shop's
+  // now (the receipt's View basket): nothing is lost by leaving.
+  const session = jobSessionOf(at);
+  const sent = session?.submission();
+  if (
+    sent?.state === "confirmed" &&
+    session?.tag()?.revision === sent.request.revision
+  )
+    return true;
+  return confirmReplace(at, client, { action: t(HOST.leaving) });
+}
 
 export function hostCommands(
   actions: HostActions,
@@ -174,13 +203,17 @@ export function hostCommands(
     out.push({
       id: "paged.host.close",
       title: t(HOST.close),
-      handler: () => close(),
+      handler: async (editor) => {
+        if (await mayLeave(editor as never, scope)) close();
+      },
     });
   if (back)
     out.push({
       id: "paged.host.back",
       title: t(HOST.back),
-      handler: () => back(),
+      handler: async (editor) => {
+        if (await mayLeave(editor as never, scope)) back();
+      },
     });
   return out;
 }

@@ -81,7 +81,9 @@ describe("Template form", () => {
     await h.client.setSessionPolicy({ role: "filler", overrides: [] });
     await h.settle();
     const text = (sel: string) => h.root.querySelector(sel)?.textContent ?? "";
-    expect(text("[data-form-progress-text]")).toBe("0 of 2 fields filled");
+    expect(text("[data-form-progress-text]")).toBe(
+      "0 of 1 required fields filled",
+    );
     expect(text("[data-form-required-left]")).toBe("1 required field is empty");
     expect(text('[data-template-field="headline"] [data-field-required]')).toBe(
       "Required",
@@ -114,7 +116,9 @@ describe("Template form", () => {
       await h.user.type(input, "Ada{Enter}");
     });
     await h.settle();
-    expect(text("[data-form-progress-text]")).toBe("1 of 2 fields filled");
+    expect(text("[data-form-progress-text]")).toBe(
+      "1 of 1 required fields filled",
+    );
     await h.act(async () => {
       await h.user.click(h.root.querySelector("[data-form-finish]")!);
     });

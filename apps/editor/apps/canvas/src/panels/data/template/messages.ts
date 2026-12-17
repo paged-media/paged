@@ -45,6 +45,7 @@ export const FORM = defineMessages("templateForm", {
   optional: "Optional",
   missing: "Required: fill this in.",
   progress: "{filled} of {total} fields filled",
+  progressRequired: "{filled} of {total} required fields filled",
   progressLabel: "Fields filled",
   requiredLeft:
     "{count, plural, one {# required field is empty} other {# required fields are empty}}",

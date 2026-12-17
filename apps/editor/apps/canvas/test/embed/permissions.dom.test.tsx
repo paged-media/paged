@@ -27,37 +27,24 @@
 // (it does not). The engine has no export permission yet (Direct Layout
 // EN-3): these are the editor's refusals.
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
-import { useEffect } from "react";
 
-import { CanvasClient, type Role } from "@paged-media/client";
 import {
   CanvasContextMenu,
   PAGED_FILE_OPEN_IDML,
-  PagedShell,
-  REGION_IDS,
   barPinsOf,
-  createEditorScope,
   dropFileAs,
-  memoryStorage,
   notifyPalette,
   openCanvasContextMenu,
   resolveDropIntent,
-  setEditorStorage,
-  useOptionalPaged,
-  useRegistries,
-  type EditorScope,
-  type ModeContribution,
-  type PagedEditor,
-  type ResolvedRegion,
-  type ShellRegistries,
 } from "@paged-media/shell";
 
 import { createEditor } from "../../src/embed/create-editor";
 import { PRESETS } from "../../src/profiles/presets";
 import { assertProfileResolves } from "../../src/profiles/refuse";
 import { resolveProfile } from "@paged-media/shell";
+import { mountShell, settle, type Mounted } from "./shell-fixture";
 import { disposeClients, template } from "./template-fixture";
 import {
   EXPORT_PDF_COMMAND,
@@ -71,17 +58,18 @@ import featureIds from "../../feature-ids.json";
 const COMMAND_IDS = featureIds.features
   .map((f: { id: string }) => f.id)
   .filter((id: string) => id.startsWith("command:"));
-import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 
-const MODES: ModeContribution[] = [
-  {
-    id: "design",
-    title: "Design",
-    icon: "mode-design",
-    order: 0,
-    slots: { left: "test.left" },
-  },
-];
+const contextMenu = (
+  <CanvasContextMenu
+    entries={[
+      {
+        command: EXPORT_PDF_COMMAND,
+        group: "output",
+        label: "Export the proof",
+      },
+    ]}
+  />
+);
 
 const g = globalThis as { crossOriginIsolated?: unknown };
 const isolated = Object.getOwnPropertyDescriptor(
@@ -95,124 +83,6 @@ afterEach(() => {
     Object.defineProperty(globalThis, "crossOriginIsolated", isolated);
   else delete g.crossOriginIsolated;
 });
-
-async function settle() {
-  for (let i = 0; i < 8; i++)
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
-    });
-}
-
-function Capture({
-  onReady,
-}: {
-  onReady(r: ShellRegistries, paged: PagedEditor | null): void;
-}) {
-  const registries = useRegistries();
-  const paged = useOptionalPaged();
-  useEffect(() => {
-    onReady(registries, paged);
-  });
-  return null;
-}
-
-const regions = (actions: readonly string[]) =>
-  Object.fromEntries(
-    REGION_IDS.map((id) => [
-      id,
-      id === "actions-bar"
-        ? ({ kind: "list", items: actions } satisfies ResolvedRegion)
-        : ({ kind: "all", exclude: [], append: [] } satisfies ResolvedRegion),
-    ]),
-  ) as Record<(typeof REGION_IDS)[number], ResolvedRegion>;
-
-interface Mounted {
-  scope: EditorScope;
-  registries: ShellRegistries;
-  paged: PagedEditor;
-  root: HTMLElement;
-  unmount(): void;
-}
-
-async function mountShell(
-  actions: readonly string[],
-  options: {
-    bytes?: Uint8Array;
-    role?: Role;
-    features?: Readonly<Record<string, boolean>>;
-  } = {},
-): Promise<Mounted & { client: CanvasClient }> {
-  const { worker } = await headlessEngine();
-  const engine = new EngineWorker(worker);
-  const client = new CanvasClient({
-    workerFactory: () => engine as unknown as Worker,
-  });
-  if (options.bytes) await client.loadDocument(options.bytes.slice());
-  else await client.newBlankDocument(612, 792);
-  if (options.role)
-    await client.setSessionPolicy({ role: options.role, overrides: [] });
-  const scope = createEditorScope();
-  setEditorStorage(scope, memoryStorage());
-  const host = document.createElement("div");
-  document.body.append(host);
-  let registries: ShellRegistries | null = null;
-  let paged: PagedEditor | null = null;
-  let view!: ReturnType<typeof render>;
-  await act(async () => {
-    view = render(
-      <PagedShell
-        client={client}
-        scope={scope}
-        ownsPage={false}
-        guardUnload={false}
-        regions={regions(actions)}
-        {...(options.role
-          ? { sessionPolicy: { role: options.role, overrides: [] } }
-          : {})}
-        {...(options.features ? { features: options.features } : {})}
-        panels={[
-          { id: "test.left", title: "Left", component: () => <p>left</p> },
-        ]}
-        modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <button data-test-canvas>canvas</button>}
-      >
-        <Capture
-          onReady={(r, p) => {
-            registries = r;
-            paged = p;
-          }}
-        />
-        <CanvasContextMenu
-          entries={[
-            {
-              command: EXPORT_PDF_COMMAND,
-              group: "output",
-              label: "Export the proof",
-            },
-          ]}
-        />
-      </PagedShell>,
-      { container: host },
-    );
-  });
-  await settle();
-  const root = host.querySelector<HTMLElement>("[data-paged-editor]");
-  if (!registries || !paged || !root)
-    throw new Error("the shell did not mount");
-  return {
-    client,
-    scope,
-    registries,
-    paged,
-    root,
-    unmount: () => {
-      view.unmount();
-      host.remove();
-      client.dispose();
-    },
-  };
-}
 
 /** What each door shows or does for the export command, now. */
 async function doors(m: Mounted, ran: string[]) {
@@ -297,7 +167,7 @@ async function doors(m: Mounted, ran: string[]) {
 
 describe("one permission check, every door", () => {
   test("export withheld: the menu bar, context menu, shortcut, search, pinned item, bar pin, invoke and the API all refuse it; no feature rule lifts it", async () => {
-    const m = await mountShell([EXPORT_PDF_COMMAND]);
+    const m = await mountShell([EXPORT_PDF_COMMAND], { children: contextMenu });
     // The shell's own File ▸ Export PDF; what ran is what `invoke` started.
     const ran: string[] = [];
     const watching = m.registries.commands.observe((e) => {
