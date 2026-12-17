@@ -392,6 +392,40 @@ test.describe("the menus", () => {
     });
     expect(await modelSnapshot(page)).toBe(before);
   });
+
+  test("Edit ▸ Settings ▸ Theme: Light, Dark and As the system, each ticked and applied, the document unchanged @feat:editor-shell.theme @feat:editor-shell.menus @level:happy", async ({
+    page,
+  }) => {
+    covers("menu:Edit/Settings/Theme/As the system");
+    covers("menu:Edit/Settings/Theme/Light");
+    covers("menu:Edit/Settings/Theme/Dark");
+    covers("command:paged.view.theme.system");
+    covers("command:paged.view.theme.light");
+    covers("command:paged.view.theme.dark");
+    covers("setting:paged.theme");
+    // Editor ADR 1248 DL-D4: a new user follows the platform.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await openUxiFixture(page, "A");
+    const root = page.locator("[data-paged-editor]").first();
+    const before = await modelSnapshot(page);
+    await expectHistoryUnchanged(page, async () => {
+      await expect(root).toHaveClass(/\bdark\b/);
+      await clickMenuRow(page, "Edit/Settings/Theme/Light");
+      await expect(root).not.toHaveClass(/\bdark\b/);
+      expect(
+        await page.evaluate(() => localStorage.getItem("paged.theme")),
+      ).toBe("light");
+      await clickMenuRow(page, "Edit/Settings/Theme/Dark");
+      await expect(root).toHaveClass(/\bdark\b/);
+      await page.emulateMedia({ colorScheme: "light" });
+      await expect(root).toHaveClass(/\bdark\b/);
+      await clickMenuRow(page, "Edit/Settings/Theme/As the system");
+      await expect(root).not.toHaveClass(/\bdark\b/);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect(root).toHaveClass(/\bdark\b/);
+    });
+    expect(await modelSnapshot(page)).toBe(before);
+  });
 });
 
 /** The rules axe may not hold the editor to yet, each with its reason. A

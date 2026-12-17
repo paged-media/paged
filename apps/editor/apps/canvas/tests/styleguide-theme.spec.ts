@@ -17,10 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Styleguide — dark default + theme flip re-resolves tokens.
+// Styleguide — the System default + theme flip re-resolves tokens.
 //
-// Dark is the DEFAULT editor surface (the `.dark` class is applied at
-// boot and the choice persists in `localStorage["paged.theme"]`). Both
+// A new user's theme follows the platform (System, editor ADR 1248
+// DL-D4; this suite runs as a dark platform, playwright.config.ts), and a
+// choice persists in `localStorage["paged.theme"]`. Both
 // themes are ONE token set (`:root` light + `.dark` overrides in
 // shell/styles/theme.css), so the styleguide contract is: flipping the
 // theme RE-RESOLVES the design-system tokens to their other-theme value
@@ -67,17 +68,17 @@ const THEME_VARYING = [
 ];
 
 test.describe("Styleguide — theme", () => {
-  test("dark is the persisted default at boot @feat:editor-shell.theme @feat:scripting.script-editor @level:smoke", async ({
+  test("a fresh boot follows the platform and saves nothing @feat:editor-shell.theme @feat:scripting.script-editor @level:smoke", async ({
     page,
   }) => {
     await openCanvas(page);
+    // The suite's platform is dark (playwright.config.ts).
     expect(await isDark(page)).toBe(true);
     const persisted = await page.evaluate(() =>
       localStorage.getItem("paged.theme"),
     );
-    // Either explicitly persisted "dark", or unset (the default resolver
-    // returns dark) — never "light" on a fresh boot.
-    expect(persisted === null || persisted === "dark").toBe(true);
+    // System is the default and is not written until a choice is made.
+    expect(persisted).toBeNull();
   });
 
   test("flipping the theme re-resolves the design-system tokens @feat:editor-shell.theme @feat:scripting.script-editor @level:happy", async ({

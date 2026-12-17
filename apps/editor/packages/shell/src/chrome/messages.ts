@@ -141,6 +141,7 @@ export const HEADER = defineMessages("shell.header", {
   searchOrAskKey: "Search or ask ({key}" + ")",
   lightMode: "Light mode",
   darkMode: "Dark mode",
+  systemMode: "Theme as the system",
   /** The browser tab's title while a document is open (F-24). */
   pageTitle: "{name} — Paged.",
 });

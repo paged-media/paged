@@ -23,9 +23,9 @@
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.theme",
-      "default": "dark",
-      "values": ["dark", "light"],
-      "effect": "the `dark` class on the editor's root element ([data-paged-editor])",
+      "default": "system",
+      "values": ["system", "light", "dark"],
+      "effect": "the `dark` class on the editor's root element ([data-paged-editor]); System follows `prefers-color-scheme` as it changes and is not written until a choice is made (Edit ▸ Settings ▸ Theme, the header's toggle; editor ADR 1248 DL-D4)",
       "source": "apps/editor/packages/shell/src/state/theme-context.tsx",
       "marker": "\"paged.theme\"",
       "sites": [

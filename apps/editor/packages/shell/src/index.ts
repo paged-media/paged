@@ -898,10 +898,19 @@ export { ModeSwitcher } from "./chrome/ModeSwitcher";
 export { PanelRail, type PanelRailItem } from "./chrome/PanelRail";
 export { ThemeToggle } from "./chrome/Header";
 export {
+  DEFAULT_THEME,
+  THEME_COMMANDS,
+  THEME_PREFERENCES,
   ThemeProvider,
+  effectiveTheme,
+  getThemePreference,
+  setThemePreference,
+  useEffectiveTheme,
   useTheme,
   useOptionalTheme,
+  useThemePreference,
   type EditorTheme,
+  type ThemePreference,
 } from "./state/theme-context";
 export {
   buildExportPdfCommand,

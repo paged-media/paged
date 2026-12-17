@@ -176,8 +176,9 @@ the clean-room icon system, and the cockpit UI kit
   `--paged-*` shadcn channels plus resolved layers (`--chrome-*`,
   `--status-*`, `--overlay-*`, `--pg-*`, rhythm/motion). Never
   hardcode hexes in chrome/panels; swatch/ink CONTENT colours stay
-  literal by design. **Dark is the default theme** (ThemeProvider,
-  `paged.theme`).
+  literal by design. The theme is **System** for a new user (it
+  follows `prefers-color-scheme`); a saved Light or Dark is kept
+  (`state/theme-context.tsx`, `paged.theme`; ADR 1248 DL-D4).
 - **Direct Layout roles** (ADR 1248 DL-D1, ADR 210 amendment of
   2026-12-17): `--pg-dock-bed`, `--pg-panel`, `--pg-panel-header`,
   `--pg-bar`, `--pg-text-primary`/`-secondary`, `--pg-field`,

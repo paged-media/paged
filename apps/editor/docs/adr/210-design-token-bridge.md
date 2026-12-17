@@ -140,6 +140,27 @@ Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
    surfaces they are drawn on; `test/styles/panel-kit-tokens.test.ts` holds the panel kit's
    fallbacks to the new values.
 
+## Amendment (2026-12-17): the theme follows the platform until the user chooses
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(DL-D4).
+
+1. **Three preferences.** `paged.theme` is System, Light or Dark. System follows the platform's
+   `prefers-color-scheme` as it changes and is the default for a new user; Dark is no longer the
+   default. A saved Light or Dark is kept, so a user who had the earlier default keeps Dark.
+2. **Only a choice is saved.** The provider wrote its default on every mount; now nothing is
+   written until the user chooses, so a new user keeps following the platform. The preference is
+   per editor, in its storage (`state/storage.ts`), like the density and the contrast.
+3. **Where it is chosen.** Edit ▸ Settings ▸ Theme (As the system, Light, Dark;
+   `paged.view.theme.system`, `.light`, `.dark`), and the header's toggle, which steps System →
+   Light → Dark → System with the next one as its name. An embedding host still sets Light or
+   Dark through `setTheme({ mode })`.
+4. **Tests.** `test/settings/theme.dom.test.tsx` (the default, the live follow, a kept choice,
+   reload, blocked storage, the commands and the menu's tick, the toggle's steps, two editors);
+   `tests/e2e/uxi-accessibility.spec.ts` drives the menu under an emulated colour scheme. The
+   Playwright suite runs as a dark platform (`playwright.config.ts`), the theme its specs were
+   written against.
+
 ## Related
 
 - [ADR 002](002-cockpit-over-dockview.md) — the layout substrate that replaced dockview

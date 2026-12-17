@@ -177,13 +177,15 @@ describe("the editor as an instance (E1)", () => {
     });
     expect(added).toEqual([]);
     expect(pageState()).toEqual(before);
-    // The theme is the root's: dark by default, and a flip stays there.
-    expect(shell.root.classList.contains("dark")).toBe(true);
-    await act(async () => {
-      shell.root.querySelector<HTMLElement>("[data-theme-toggle]")!.click();
-    });
-    await settle();
+    // The theme is the root's: it follows the platform (light here) until
+    // a choice, and a choice stays there (System → Light → Dark).
     expect(shell.root.classList.contains("dark")).toBe(false);
+    for (let i = 0; i < 2; i++)
+      await act(async () => {
+        shell.root.querySelector<HTMLElement>("[data-theme-toggle]")!.click();
+      });
+    await settle();
+    expect(shell.root.classList.contains("dark")).toBe(true);
     expect(pageState()).toEqual(before);
     // Nothing reached the page's storage: the host gave memory.
     expect(localStorage.length).toBe(storedBefore);

@@ -115,7 +115,7 @@ import { ScreenModeProvider } from "./state/screen-mode-context";
 import { SelectionProvider } from "./state/selection-context";
 import { SessionPolicyProvider } from "./state/session-role";
 import { TableSelectionProvider } from "./state/table-selection-context";
-import { ThemeProvider } from "./state/theme-context";
+import { ThemeProvider, useThemeCommands } from "./state/theme-context";
 import { ThreadingProvider } from "./state/threading-context";
 import { ToolProvider } from "./state/tool-context";
 import { ToolSettingsProvider } from "./state/tool-settings-context";
@@ -440,10 +440,12 @@ function ShellChrome({
   guardUnload: boolean;
 }>) {
   // The workspace's own commands: the Focus workspace
-  // (cockpit/focus-workspace.ts), Edit ▸ Settings ▸ Interface density
-  // (state/density.ts) and Contrast (state/contrast.ts), and the adaptive
-  // workspace's switch (cockpit/workspace-class.ts).
+  // (cockpit/focus-workspace.ts), Edit ▸ Settings ▸ Theme
+  // (state/theme-context.tsx), Interface density (state/density.ts) and
+  // Contrast (state/contrast.ts), and the adaptive workspace's switch
+  // (cockpit/workspace-class.ts).
   useFocusWorkspaceCommand();
+  useThemeCommands();
   useDensityCommands();
   useContrastCommands();
   useAdaptiveWorkspaceCommand();
