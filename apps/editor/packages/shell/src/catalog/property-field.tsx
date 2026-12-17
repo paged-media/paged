@@ -67,6 +67,7 @@ import {
   BoundsLeaf,
   CheckboxLeaf,
   CollectionSelectLeaf,
+  SliderLeaf,
   ColorSwatchLeaf,
   LengthLeaf,
   NumericScrubLeaf,
@@ -228,6 +229,7 @@ function leafValue(
     switch (widget) {
       case "length":
       case "number":
+      case "slider":
         return { type: "length", value: null } as unknown as Value;
       case "color":
         return { type: "colorRef", value: null } as Value;
@@ -244,6 +246,7 @@ function leafValue(
   switch (widget) {
     case "length":
     case "number":
+    case "slider":
       return { type: "length", value } as Value;
     case "color":
       return { type: "colorRef", value } as Value;
@@ -385,7 +388,7 @@ function ValueControl({
     ...(label ? { label, labelPosition: "left" } : {}),
   };
   if (
-    widget === "number" &&
+    (widget === "number" || widget === "slider") &&
     type.kind === "number" &&
     type.unit &&
     !chrome.suffix
@@ -419,6 +422,8 @@ function ValueControl({
       return <ToggleSwitchLeaf {...leafProps} />;
     case "checkbox":
       return <CheckboxLeaf {...leafProps} />;
+    case "slider":
+      return <SliderLeaf {...leafProps} />;
     case "bounds":
       return <BoundsLeaf {...leafProps} />;
     case "select":
@@ -751,7 +756,8 @@ export function PropertyField(props: PropertyFieldProps) {
   // A numeric widget is the one numeric field: it carries the bound badge
   // in the field (UXI-PNL-011) and reads "Mixed" (UXI-PNL-008); the label
   // keeps the inferred badge only.
-  const numeric = widget === "length" || widget === "number";
+  const numeric =
+    widget === "length" || widget === "number" || widget === "slider";
   // Over several objects a numeric entry previews per object: each one's
   // name, its value before and after, and the locked ones it skips
   // (Direct Layout 11.15). Only numbers preview; a target with no number
@@ -837,7 +843,7 @@ export function PropertyField(props: PropertyFieldProps) {
       : {}),
   };
   if (
-    widget === "number" &&
+    (widget === "number" || widget === "slider") &&
     type.kind === "number" &&
     type.unit &&
     !chrome.suffix
@@ -913,6 +919,9 @@ export function PropertyField(props: PropertyFieldProps) {
       break;
     case "checkbox":
       control = <CheckboxLeaf {...leafProps} />;
+      break;
+    case "slider":
+      control = <SliderLeaf {...leafProps} />;
       break;
     case "bounds":
       control = <BoundsLeaf {...leafProps} />;
@@ -1035,7 +1044,10 @@ function SummaryValue(props: {
   else if (value === null || value === undefined) text = null;
   else if (widget === "length" && typeof value === "number")
     text = formatLength(value, isLengthUnit(props.unit) ? props.unit : docUnit);
-  else if (widget === "number" && typeof value === "number")
+  else if (
+    (widget === "number" || widget === "slider") &&
+    typeof value === "number"
+  )
     text =
       formatValue(props.type, value) +
       (typeof props.suffix === "string" && props.suffix

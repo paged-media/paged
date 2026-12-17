@@ -71,6 +71,7 @@ export {
   type NumericTarget,
   type TargetPreview,
 } from "./inputs/NumericField";
+export { SliderField, type SliderFieldProps } from "./inputs/SliderField";
 export {
   applyRelative,
   decimalSeparator,

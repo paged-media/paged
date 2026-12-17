@@ -67,6 +67,7 @@ import {
   LengthInput,
   ColorPicker,
   NumberInput,
+  SliderField,
   type NumberInputProps,
   type NumericCommitMeta,
   type RelativeEdit,
@@ -411,6 +412,35 @@ export function NumericScrubLeaf({ value, onCommit, props }: LeafProps) {
           onCommitRelative={writes.onCommitRelative}
         />
       </span>
+    </LeafRow>
+  );
+}
+
+/** A slider beside its number, bound to a number (Direct Layout 11.20):
+ *  one draft, a drag previewed under one coalesce key and committed once
+ *  on release, a typed value committed once. `min` and `max` from the
+ *  props (default 0 to 100, a percentage). */
+export function SliderLeaf({ value, onCommit, props }: LeafProps) {
+  const seam = isSeam(props);
+  const writes = useNumericLeafWrites(onCommit, props);
+  const num = (key: string, fallback: number) =>
+    typeof props[key] === "number" ? (props[key] as number) : fallback;
+  return (
+    <LeafRow {...rowProps(props)}>
+      <SliderField
+        label={labelFromProps(props) ?? ""}
+        value={seam ? null : unwrapLength(value, props)}
+        min={num("min", 0)}
+        max={num("max", 100)}
+        step={num("step", 1)}
+        precision={num("precision", 0)}
+        suffix={strFromProps(props, "suffix")}
+        mixed={!seam && props.mixed === true}
+        disabled={seam || onCommit == null}
+        onCommit={writes.onCommit}
+        onPreview={writes.onPreview}
+        onCancelPreview={writes.onCancelPreview}
+      />
     </LeafRow>
   );
 }
