@@ -264,7 +264,10 @@ test.describe("WP4.10 — colour for the raster context", () => {
     const lab = await panel
       .locator("[data-mixer-channel] input")
       .evaluateAll((els) =>
-        els.map((e) => Number((e as HTMLInputElement).value)),
+        // A negative channel shows the Unicode minus (DL-11.14).
+        els.map((e) =>
+          Number((e as HTMLInputElement).value.replace("\u2212", "-")),
+        ),
       );
     expect(lab[0]).toBeGreaterThan(80);
     expect(lab[1]).toBeLessThan(-60);
