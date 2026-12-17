@@ -52,7 +52,7 @@
 // existed: it applies the operation with the last-used values, and says
 // so in the log.
 //
-// RASTERIZE IS HERE (Object ▸ Rasterize…): two parameters — the
+// RASTERIZE IS HERE (Draw ▸ Rasterize…): two parameters — the
 // resolution and the ground — and an Apply on the selection, which is
 // exactly a section; Illustrator's dialog has no more that this engine
 // can honour (anti-aliasing is always on, and a clipping mask or an added
@@ -275,7 +275,7 @@ export interface PathOptions {
   flare: FlareParams;
   selectSameWeight: SelectSameWeightOptions;
   widthProfile: WidthProfileOptions;
-  /** RASTERIZE — Object ▸ Rasterize…: the resolution and the ground
+  /** RASTERIZE — Draw ▸ Rasterize…: the resolution and the ground
    *  (`commands/rasterize.ts`). */
   rasterize: RasterizeParams;
 }
