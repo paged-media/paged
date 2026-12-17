@@ -27,141 +27,33 @@
 // host's values. (Happy-dom has no Tab traversal and no browser zoom: a
 // Tab is a `focus()` on the next control, the rest is keys.)
 
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  waitFor,
-} from "@testing-library/react";
-import { useEffect, type ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  BUILT_IN_LOCALES,
-  createStrings,
-  setActiveStrings,
-} from "@paged-media/strings";
+import { act, render, waitFor } from "@testing-library/react";
+import { describe, expect, test } from "bun:test";
+import { setActiveStrings } from "@paged-media/strings";
 
-import "../../src/translations";
-// Every shell module, as the editor loads them: each setting's owner binds
-// it for the directory as it loads.
-import "../../src/index";
-import type { CommandRegistry } from "../../src/registries/command";
-import { EditorRoot } from "../../src/state/editor-root";
-import {
-  createEditorScope,
-  EditorScopeProvider,
-  type EditorScope,
-} from "../../src/state/editor-scope";
-import {
-  RegistriesProvider,
-  useRegistries,
-} from "../../src/state/registries-context";
-import {
-  memoryStorage,
-  setEditorStorage,
-  type StorageAdapter,
-} from "../../src/state/storage";
-import { ThemeProvider } from "../../src/state/theme-context";
+import { createEditorScope } from "../../src/state/editor-scope";
+import { memoryStorage, setEditorStorage } from "../../src/state/storage";
 import { settingBinding } from "../../src/settings/bindings";
 import { setHostSettingsPolicy } from "../../src/settings/host-policy";
 import { planReset } from "../../src/settings/reset";
-import {
-  SETTINGS_COMMAND,
-  SettingsDirectory,
-} from "../../src/settings/SettingsDialog";
+import { SETTINGS_COMMAND } from "../../src/settings/SettingsDialog";
 import { settingsView } from "../../src/settings/session";
+import {
+  all,
+  Editor,
+  german,
+  H,
+  isDark,
+  key,
+  mount,
+  need,
+  open,
+  q,
+  typeInto,
+  installSettingsHarness,
+} from "./settings-harness";
 
-const german = () => createStrings("de", BUILT_IN_LOCALES["de"]);
-
-let commands: CommandRegistry | null = null;
-let ran: string[] = [];
-function Grab() {
-  const r = useRegistries();
-  useEffect(() => {
-    commands = r.commands;
-    const watch = r.commands.observe((e) => {
-      if (e.phase === "started") ran.push(e.invocation.id);
-    });
-    return () => watch.dispose();
-  });
-  return null;
-}
-
-const realMatchMedia = window.matchMedia;
-beforeEach(() => {
-  localStorage.clear();
-  ran = [];
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as never;
-});
-afterEach(() => {
-  cleanup();
-  localStorage.clear();
-  commands = null;
-  window.matchMedia = realMatchMedia;
-  setActiveStrings(createStrings());
-});
-
-function Editor({
-  scope,
-  children,
-}: {
-  scope: EditorScope;
-  children?: ReactNode;
-}) {
-  return (
-    <EditorScopeProvider scope={scope}>
-      <RegistriesProvider getEditor={() => ({ scope })}>
-        <Grab />
-        <ThemeProvider>
-          <EditorRoot>
-            <button type="button" data-opener="">
-              Opener
-            </button>
-            {children}
-            <SettingsDirectory />
-          </EditorRoot>
-        </ThemeProvider>
-      </RegistriesProvider>
-    </EditorScopeProvider>
-  );
-}
-
-function mount(storage: StorageAdapter = localStorage) {
-  const scope = createEditorScope();
-  setEditorStorage(scope, storage);
-  render(<Editor scope={scope} />);
-  return scope;
-}
-
-const q = <T extends Element = HTMLElement>(sel: string) =>
-  document.body.querySelector<T & Element>(sel);
-const need = <T extends Element = HTMLElement>(sel: string) => {
-  const el = q<T>(sel);
-  if (!el) throw new Error(`no ${sel}`);
-  return el as T;
-};
-const all = (sel: string) => [
-  ...document.body.querySelectorAll<HTMLElement>(sel),
-];
-const key = (el: Element, k: string, init: KeyboardEventInit = {}) =>
-  act(() => {
-    fireEvent.keyDown(el, { key: k, ...init });
-  });
-const isDark = () => need("[data-paged-editor]").classList.contains("dark");
-const open = (scope: EditorScope, target?: unknown) =>
-  act(async () => {
-    await commands!.invoke(SETTINGS_COMMAND, target);
-  });
-const typeInto = (el: HTMLInputElement, value: string) =>
-  act(() => {
-    fireEvent.change(el, { target: { value } });
-  });
+installSettingsHarness();
 
 describe("the Settings directory", () => {
   test("DL-12.01 — opened by keyboard in German, Appearance previews a change and Escape puts it back with the focus", async () => {
@@ -231,7 +123,7 @@ describe("the Settings directory", () => {
   test("DL-12.02 — search ranks names and aliases with value and owner, deep-links, and a cleared query restores the section and its offset; bleed leads to Document setup", async () => {
     const scope = mount();
     act(() => {
-      commands!.register({
+      H.commands!.register({
         id: "paged.panel.show.paged.document-setup",
         title: "Document setup",
         handler: () => {},
@@ -277,7 +169,7 @@ describe("the Settings directory", () => {
     expect(document.activeElement).toBe(openSetup);
     act(() => openSetup.click());
     // The row opens the editor that owns it; the directory edits nothing.
-    expect(ran).toContain("paged.panel.show.paged.document-setup");
+    expect(H.ran).toContain("paged.panel.show.paged.document-setup");
   });
 
   test("DL-12.03 — Restore only Appearance and choose Done; the changed view then holds geometry and modifier hints, and no undo step was made", async () => {
@@ -317,7 +209,7 @@ describe("the Settings directory", () => {
         .sort(),
     ).toEqual(["paged.modifierHints.always", "paged.units"]);
     // A setting is never an undo step: no command but Settings' own ran.
-    expect(ran.filter((id) => id !== SETTINGS_COMMAND)).toEqual([]);
+    expect(H.ran.filter((id) => id !== SETTINGS_COMMAND)).toEqual([]);
   });
 
   test("a per-row Restore keeps the focus on its row", async () => {
@@ -434,7 +326,7 @@ describe("the reset contract", () => {
     expect(settingBinding("paged.density")!.get(scope)).toBe("compact");
     expect(settingBinding("paged.contrast")!.get(scope)).toBe("more");
     // A local reset never saves or shares the document.
-    expect(ran.filter((id) => id !== SETTINGS_COMMAND)).toEqual([]);
+    expect(H.ran.filter((id) => id !== SETTINGS_COMMAND)).toEqual([]);
   });
 });
 
@@ -466,7 +358,7 @@ describe("embedded editors", () => {
     ).toBe(36);
     // B says once, near the actions, that nothing outlives the session.
     await act(async () => {
-      await commands!.invoke(SETTINGS_COMMAND);
+      await H.commands!.invoke(SETTINGS_COMMAND);
     });
     const dialogs = all("[data-settings-dialog]");
     expect(dialogs.length).toBe(1);

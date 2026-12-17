@@ -1240,5 +1240,13 @@
   "settings.label.view.issueMarkers": "Problemmarken",
   "settings.label.view.xray": "Dokument-Röntgenblick",
   "settings.label.view.typography": "Typografie-Debugger",
-  "menu.Settings…": "Einstellungen…"
+  "menu.Settings…": "Einstellungen…",
+  "settings.units.pt": "Punkt (pt)",
+  "settings.units.pc": "Pica (pc)",
+  "settings.units.in": "Zoll (in)",
+  "settings.units.mm": "Millimeter (mm)",
+  "settings.units.cm": "Zentimeter (cm)",
+  "settings.units.px": "Pixel (px)",
+  "settings.units.note": "Längen werden in dieser Einheit angezeigt. Eine mit eigener Einheit eingegebene Länge wird in dieser Einheit gelesen, und keine Länge eines Dokuments ändert sich mit dieser Auswahl.",
+  "settings.units.example": "A4 misst {size}"
 }

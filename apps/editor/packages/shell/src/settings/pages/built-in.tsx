@@ -26,6 +26,7 @@
 
 import type { CSSProperties } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { formatLengthPair } from "@paged-media/ui";
 
 import { useEffectiveTheme } from "../../state/theme-context";
 import { useEditorScope } from "../../state/editor-scope";
@@ -416,6 +417,50 @@ function HintsPage() {
   );
 }
 
+export const UNITS = defineMessages("settings.units", {
+  pt: "Points (pt)",
+  pc: "Picas (pc)",
+  in: "Inches (in)",
+  mm: "Millimeters (mm)",
+  cm: "Centimeters (cm)",
+  px: "Pixels (px)",
+  note: "Lengths are shown in this unit. A length typed with its own unit is read in that unit, and no length of a document changes with this choice.",
+  example: "A4 reads {size}",
+});
+
+const UNIT_IDS = ["pt", "pc", "in", "mm", "cm", "px"] as const;
+
+/** Units and measurement (the brief's 12.13): a display choice only. */
+function UnitsPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const [unit, setUnit] = useSetting<(typeof UNIT_IDS)[number]>("paged.units");
+  if (unit === undefined) return null;
+  return (
+    <>
+      <SettingRow
+        id="paged.units"
+        detail={
+          <span data-units-example="">
+            {t(UNITS.example, {
+              size: formatLengthPair(595.276, 841.89, unit),
+            })}
+          </span>
+        }
+      >
+        <Choices
+          id="paged.units"
+          label={labelOf(strings, "paged.units")}
+          value={unit}
+          options={UNIT_IDS.map((u) => [u, t(UNITS[u])] as const)}
+          onChoose={setUnit}
+        />
+      </SettingRow>
+      <PageNote>{t(UNITS.note)}</PageNote>
+    </>
+  );
+}
+
 function EditingAidsPage() {
   const strings = useStrings();
   return (
@@ -672,6 +717,7 @@ function ProofPage() {
 registerSettingsPage("appearance", AppearancePage);
 registerSettingsPage("density", DensityPage);
 registerSettingsPage("workspace-behavior", WorkspaceBehaviorPage);
+registerSettingsPage("units", UnitsPage);
 registerSettingsPage("keyboard", KeyboardPage);
 registerSettingsPage("shortcuts", ShortcutLookup);
 registerSettingsPage("hints", HintsPage);
