@@ -57,7 +57,7 @@ import {
   REFUSED,
   type InsertOutcome,
   type InsertReport,
-} from "./insert-commands";
+} from "./insert";
 import { layoutPages } from "../ui/layout";
 import { openStarDialog } from "../panels/geometry/star-dialog";
 

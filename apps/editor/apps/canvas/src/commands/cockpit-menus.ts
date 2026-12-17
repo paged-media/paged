@@ -114,12 +114,12 @@ export const COCKPIT_MENU_SEAMS: MenuItemContribution[] = [
   // made when the `paged.insert.*` layer landed.
   // `File/Place…` was a seam here until the `paged.insert.*` layer
   // landed; it is now a REAL entry (→ paged.insert.placeImage) that
-  // registers from `insert-commands.ts` at the same slot (order 40,
+  // registers from `commands/insert/` at the same slot (order 40,
   // group "place") — the MenuRegistry dedupes by path and would throw
   // on the collision, so the stub is gone rather than duplicated.
   soon("File/Package…", 60, "produce"),
   soon("File/Print…", 61, "produce"),
-  // ── Layout ── (pages are real, from insert-commands). UX audit F-15
+  // ── Layout ── (pages are real, from commands/insert). UX audit F-15
   //    (editor ADR 1221): three of these were "soon" seams while Window ▸
   //    Structure had working panels for them; they raise those panels
   //    now, as the Type menu's rows do. Create guides… (rows and columns

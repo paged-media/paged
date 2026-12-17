@@ -36,7 +36,7 @@ import type {
 } from "@paged-media/shell";
 import type { ElementId, SceneTreeNode } from "@paged-media/client";
 
-import { currentPageTarget } from "./insert-commands";
+import { currentPageTarget } from "./insert";
 import { wholeStorySelection } from "../ui/useTextEditing";
 import { defineMessages, t } from "@paged-media/strings";
 

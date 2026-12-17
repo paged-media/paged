@@ -188,7 +188,7 @@ import {
   INSERT_KEYBINDINGS,
   INSERT_MENU_ITEMS,
   type InsertReport,
-} from "../../src/commands/insert-commands";
+} from "../../src/commands/insert";
 import { generateImageHandler } from "../../src/ml/generate-image";
 import {
   SELECT_ALL_COMMAND,

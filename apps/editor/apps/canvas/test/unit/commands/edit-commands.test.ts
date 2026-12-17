@@ -48,7 +48,7 @@ import {
   buildInsertCommands,
   INSERT_KEYBINDINGS,
   INSERT_MENU_ITEMS,
-} from "../../../src/commands/insert-commands";
+} from "../../../src/commands/insert";
 import {
   buildObjectCommands,
   OBJECT_KEYBINDINGS,

@@ -77,7 +77,7 @@ import { viewportToDoc } from "@paged-media/client";
 import { scoped, scopeOf } from "@paged-media/shell";
 
 import { objectVerbApplies, refusalOf } from "./object";
-import { currentPageTarget, TEXT_FRAME_SIZE_PT } from "./insert-commands";
+import { currentPageTarget, TEXT_FRAME_SIZE_PT } from "./insert";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.clipboardCommands", {

@@ -54,7 +54,7 @@ import {
   placeImage,
   psdHeaderSize,
   type InsertReport,
-} from "../../../src/commands/insert-commands";
+} from "../../../src/commands/insert";
 import { appliedWith, id, refused, scriptedFake, typedClient } from "./support";
 
 type Report = ["error" | "info", string];

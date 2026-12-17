@@ -60,7 +60,7 @@ import {
   REFUSED,
   type InsertOutcome,
   type InsertReport,
-} from "./insert-commands";
+} from "./insert";
 import { layoutPages } from "../ui/layout";
 import { openBarcodeDialog } from "../panels/geometry/barcode-dialog";
 

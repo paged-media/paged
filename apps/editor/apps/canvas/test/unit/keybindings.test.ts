@@ -45,7 +45,7 @@ import {
 } from "@paged-media/slide";
 
 import { APP_KEYBINDINGS } from "../../src/commands/app-commands";
-import { INSERT_KEYBINDINGS } from "../../src/commands/insert-commands";
+import { INSERT_KEYBINDINGS } from "../../src/commands/insert";
 import { OBJECT_KEYBINDINGS } from "../../src/commands/object";
 import { SELECT_ALL_KEYBINDINGS } from "../../src/commands/select-all";
 import { VIEW_KEYBINDINGS } from "../../src/commands/view-commands";

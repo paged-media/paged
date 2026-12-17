@@ -408,7 +408,7 @@ import {
   setFacingPages,
   type InsertReport,
   deleteCurrentPage,
-} from "../commands/insert-commands";
+} from "../commands/insert";
 import { COCKPIT_MODES, PANEL_RAIL } from "./cockpit-modes";
 import { COCKPIT_MENU_SEAMS } from "../commands/cockpit-menus";
 import {
