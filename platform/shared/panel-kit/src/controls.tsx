@@ -121,9 +121,23 @@ export type ChoiceRowProps = {
   "role" | "aria-checked" | "onClick"
 >;
 
+/** The controls of a row that act on their own (an Export… button, a
+ *  link, a field), never a choice of the row they sit in. */
+const NESTED_CONTROL =
+  "button, a[href], input, select, textarea, summary, [role='button'], " +
+  "[role='link'], [role='menuitem'], [role='checkbox'], [role='switch']";
+
+/** Whether a click on `target` landed on a control inside `row`. */
+function onNestedControl(target: EventTarget, row: Element): boolean {
+  if (!(target instanceof Element)) return false;
+  const hit = target.closest(NESTED_CONTROL);
+  return hit !== null && hit !== row && row.contains(hit);
+}
+
 /** One row of a `ChoiceGroup`: `role="radio"`, `aria-checked`, a tab
- *  stop, Enter / Space to choose and ArrowUp / ArrowDown to the next row.
- *  A key pressed on a control inside the row stays that control's. */
+ *  stop, Enter / Space to choose and ArrowUp / ArrowDown to the next row
+ *  (focus only: the arrows never choose). A key pressed, or a click, on a
+ *  control inside the row stays that control's. */
 export function ChoiceRow(props: ChoiceRowProps): React.ReactElement {
   const { checked, onChoose, onKeyDown, tabIndex, ...rest } = props;
   return (
@@ -132,7 +146,10 @@ export function ChoiceRow(props: ChoiceRowProps): React.ReactElement {
       role="radio"
       aria-checked={checked}
       tabIndex={tabIndex ?? 0}
-      onClick={onChoose}
+      onClick={(e) => {
+        if (onNestedControl(e.target, e.currentTarget)) return;
+        onChoose();
+      }}
       onKeyDown={(e) => {
         onKeyDown?.(e);
         if (e.defaultPrevented || e.target !== e.currentTarget) return;
