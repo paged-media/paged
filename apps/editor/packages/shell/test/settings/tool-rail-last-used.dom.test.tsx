@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Setting `paged.toolRail.lastUsed` (chrome/rail/ToolRail.tsx): per tool
+// Setting `paged.toolRail.lastUsed` (chrome/rail/model.ts): per tool
 // group, the tool its rail slot shows — the last member that became the
 // effective tool. Seeded from the group default, persisted on every
 // change, read when the rail mounts (a reload keeps the faces).
