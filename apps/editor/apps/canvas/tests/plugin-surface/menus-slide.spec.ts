@@ -19,10 +19,12 @@
 
 // PLUGIN MENUS — paged.slide (modules/slide/packages/slide-bundle/src/menu.ts).
 //
-// Thirteen entries: File ▸ Open PowerPoint deck… and File ▸ Export PowerPoint
-// deck…, Insert ▸ Shapes…, Design ▸ Themes and Browse for Themes…, and eight slide verbs under the Slide menu (New,
-// Duplicate, Delete, Move up / down, Previous / Next slide, New comment),
-// which the bar folds into Plugins ▸ Slide beside the panels.
+// Thirteen entries: File ▸ Open by format ▸ PowerPoint deck… and File ▸
+// Other formats ▸ PowerPoint deck…, Insert ▸ Slide media ▸ Shapes…, and
+// under the Presentations menu Themes and Browse for Themes… and eight slide
+// verbs (New, Duplicate, Delete, Move up / down, Previous / Next slide, New
+// comment), which the bar folds into Plugins ▸ Presentations beside the
+// panels.
 //
 // ORDER MATTERS here (serial): the document starts as a blank one, where
 // only Open applies; the deck is then opened (through the importer, as
@@ -61,19 +63,19 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PPTX_FIXTURE = pathResolve(HERE, "../e2e/harness/slide-deck.pptx");
 const C = "media.paged.slide.command";
 
-const OPEN = "File/Open PowerPoint deck…";
-const EXPORT = "File/Export PowerPoint deck…";
-const NEW = "Slide/New slide";
-const DUPLICATE = "Slide/Duplicate slide";
-const DELETE = "Slide/Delete slide";
-const UP = "Slide/Move slide up";
-const DOWN = "Slide/Move slide down";
-const PREVIOUS = "Slide/Previous slide";
-const NEXT = "Slide/Next slide";
-const COMMENT = "Slide/New comment";
-const SHAPES = "Insert/Shapes…";
-const THEMES = "Design/Themes";
-const BROWSE_THEMES = "Design/Browse for Themes…";
+const OPEN = "File/Open by format/PowerPoint deck…";
+const EXPORT = "File/Other formats/PowerPoint deck…";
+const NEW = "Presentations/New slide";
+const DUPLICATE = "Presentations/Duplicate slide";
+const DELETE = "Presentations/Delete slide";
+const UP = "Presentations/Move slide up";
+const DOWN = "Presentations/Move slide down";
+const PREVIOUS = "Presentations/Previous slide";
+const NEXT = "Presentations/Next slide";
+const COMMENT = "Presentations/New comment";
+const SHAPES = "Insert/Slide media/Shapes…";
+const THEMES = "Presentations/Themes";
+const BROWSE_THEMES = "Presentations/Browse for Themes…";
 const SLIDE_VERBS = [NEW, DUPLICATE, DELETE, UP, DOWN, PREVIOUS, NEXT, COMMENT];
 
 interface CanvasProbe {
@@ -140,8 +142,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
 
   // ── a blank document ──
 
-  test("File/Open PowerPoint deck… — asks for a .pptx / .ppsx / .potx file", async () => {
-    covers("menu:File/Open PowerPoint deck…");
+  test("File/Open by format/PowerPoint deck… — asks for a .pptx / .ppsx / .potx file", async () => {
+    covers("menu:File/Open by format/PowerPoint deck…");
     covers("command:media.paged.slide.command.importPptx");
     await expectGreyedAndInert(bare, OPEN);
     const out = await clickEntry(live, OPEN, `${C}.importPptx`);
@@ -186,9 +188,9 @@ test.describe.serial("plugin menus — paged.slide", () => {
     await expectGreyedAndInert(live, PREVIOUS);
   });
 
-  test("Slide/Next slide and Slide/Previous slide — the view steps through the deck, the document unchanged", async () => {
-    covers("menu:Slide/Next slide");
-    covers("menu:Slide/Previous slide");
+  test("Presentations/Next slide and Presentations/Previous slide — the view steps through the deck, the document unchanged", async () => {
+    covers("menu:Presentations/Next slide");
+    covers("menu:Presentations/Previous slide");
     covers("command:media.paged.slide.command.nextSlide");
     covers("command:media.paged.slide.command.previousSlide");
     await expectGreyedAndInert(bare, NEXT);
@@ -204,8 +206,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     await expectEnabled(live, PREVIOUS, false);
   });
 
-  test("Slide/New comment — raises the Comments panel on the active slide", async () => {
-    covers("menu:Slide/New comment");
+  test("Presentations/New comment — raises the Comments panel on the active slide", async () => {
+    covers("menu:Presentations/New comment");
     covers("command:media.paged.slide.command.addComment");
     await expectGreyedAndInert(bare, COMMENT);
     await toFirstSlide(live);
@@ -217,8 +219,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     await expect(live.locator("[data-new-comment-input]")).toBeVisible();
   });
 
-  test("Insert/Shapes… — opens the Shapes panel on the active slide", async () => {
-    covers("menu:Insert/Shapes…");
+  test("Insert/Slide media/Shapes… — opens the Shapes panel on the active slide", async () => {
+    covers("menu:Insert/Slide media/Shapes…");
     covers("command:media.paged.slide.command.insertShapes");
     await expectGreyedAndInert(bare, SHAPES);
     await toFirstSlide(live);
@@ -229,8 +231,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     });
   });
 
-  test("Design/Themes — opens the Design panel with the deck's theme gallery", async () => {
-    covers("menu:Design/Themes");
+  test("Presentations/Themes — opens the Design panel with the deck's theme gallery", async () => {
+    covers("menu:Presentations/Themes");
     covers("command:media.paged.slide.command.design");
     await expectGreyedAndInert(bare, THEMES);
     await toFirstSlide(live);
@@ -244,8 +246,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     ).toBeVisible();
   });
 
-  test("Design/Browse for Themes… — asks for a .thmx / .potx / .pptx file", async () => {
-    covers("menu:Design/Browse for Themes…");
+  test("Presentations/Browse for Themes… — asks for a .thmx / .potx / .pptx file", async () => {
+    covers("menu:Presentations/Browse for Themes…");
     covers("command:media.paged.slide.command.browseThemes");
     await expectGreyedAndInert(bare, BROWSE_THEMES);
     const out = await clickEntry(live, BROWSE_THEMES, `${C}.browseThemes`);
@@ -260,8 +262,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     );
   });
 
-  test("Slide/New slide — adds a slide after the active one; one Undo removes it", async () => {
-    covers("menu:Slide/New slide");
+  test("Presentations/New slide — adds a slide after the active one; one Undo removes it", async () => {
+    covers("menu:Presentations/New slide");
     await expectGreyedAndInert(bare, NEW);
     await toFirstSlide(live);
     const before = await pageIds(live);
@@ -273,8 +275,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     await expectOneUndoRestores(live, NEW, out.before);
   });
 
-  test("Slide/Duplicate slide — copies the active slide right after it; one Undo removes it", async () => {
-    covers("menu:Slide/Duplicate slide");
+  test("Presentations/Duplicate slide — copies the active slide right after it; one Undo removes it", async () => {
+    covers("menu:Presentations/Duplicate slide");
     await expectGreyedAndInert(bare, DUPLICATE);
     await toFirstSlide(live);
     await expectEnabled(live, DUPLICATE, true);
@@ -287,9 +289,9 @@ test.describe.serial("plugin menus — paged.slide", () => {
     await expectOneUndoRestores(live, DUPLICATE, out.before);
   });
 
-  test("Slide/Move slide down and Slide/Move slide up — the slide passes its neighbour and back; one Undo each", async () => {
-    covers("menu:Slide/Move slide down");
-    covers("menu:Slide/Move slide up");
+  test("Presentations/Move slide down and Presentations/Move slide up — the slide passes its neighbour and back; one Undo each", async () => {
+    covers("menu:Presentations/Move slide down");
+    covers("menu:Presentations/Move slide up");
     await expectGreyedAndInert(bare, DOWN);
     await expectGreyedAndInert(bare, UP);
     await toFirstSlide(live);
@@ -308,8 +310,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     await expectOneUndoRestores(live, DOWN, down.before);
   });
 
-  test("Slide/Delete slide — removes the active slide; one Undo brings it back", async () => {
-    covers("menu:Slide/Delete slide");
+  test("Presentations/Delete slide — removes the active slide; one Undo brings it back", async () => {
+    covers("menu:Presentations/Delete slide");
     await expectGreyedAndInert(bare, DELETE);
     await toFirstSlide(live);
     await expectEnabled(live, DELETE, true);
@@ -321,8 +323,8 @@ test.describe.serial("plugin menus — paged.slide", () => {
     await expectOneUndoRestores(live, DELETE, digest);
   });
 
-  test("File/Export PowerPoint deck… — hands the written deck to the host's saver", async () => {
-    covers("menu:File/Export PowerPoint deck…");
+  test("File/Other formats/PowerPoint deck… — hands the written deck to the host's saver", async () => {
+    covers("menu:File/Other formats/PowerPoint deck…");
     covers("command:media.paged.slide.command.exportPptx");
     await expectGreyedAndInert(bare, EXPORT);
     const out = await clickEntry(live, EXPORT, `${C}.exportPptx`);

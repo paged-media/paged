@@ -53,8 +53,9 @@
 //     and move the active slide) with a menu entry each — only when the
 //     host answers `contribute.command@1`; the slide verbs also need the
 //     page doors (`viewport.pages@1`) and Export needs `storage.parts@1`;
-//   · the output commands (File ▸ Export…, Save as template…, Slide Show ▸
-//     Custom Shows…, Slide ▸ Add Section; slide ADR 720) with a menu entry
+//   · the output commands (File ▸ Other formats ▸ Export presentation… and
+//     Save as presentation template…, Presentations ▸ Custom Shows… and Add
+//     Section; slide ADR 720) with a menu entry
 //     each, and the Custom shows panel (never in the rail) — only when the
 //     host answers `contribute.command@1`; the panel also needs
 //     `contribute.panel@1`.
@@ -171,34 +172,35 @@ const PREVIEW_ANIMATIONS = "media.paged.slide.previewAnimations";
 /** The palette commands and the menu entry onto each (the bundle's
  *  `src/menu.ts`, restated). */
 const PALETTE = {
-  "media.paged.slide.command.newSlide": "Slide/New slide",
-  "media.paged.slide.command.duplicateSlide": "Slide/Duplicate slide",
-  "media.paged.slide.command.deleteSlide": "Slide/Delete slide",
-  "media.paged.slide.command.moveSlideUp": "Slide/Move slide up",
-  "media.paged.slide.command.moveSlideDown": "Slide/Move slide down",
-  "media.paged.slide.command.importPptx": "File/Open PowerPoint deck…",
-  "media.paged.slide.command.exportPptx": "File/Export PowerPoint deck…",
-  "media.paged.slide.command.previousSlide": "Slide/Previous slide",
-  "media.paged.slide.command.nextSlide": "Slide/Next slide",
-  "media.paged.slide.command.addComment": "Slide/New comment",
+  "media.paged.slide.command.newSlide": "Presentations/New slide",
+  "media.paged.slide.command.duplicateSlide": "Presentations/Duplicate slide",
+  "media.paged.slide.command.deleteSlide": "Presentations/Delete slide",
+  "media.paged.slide.command.moveSlideUp": "Presentations/Move slide up",
+  "media.paged.slide.command.moveSlideDown": "Presentations/Move slide down",
+  "media.paged.slide.command.importPptx":
+    "File/Open by format/PowerPoint deck…",
+  "media.paged.slide.command.exportPptx": "File/Other formats/PowerPoint deck…",
+  "media.paged.slide.command.previousSlide": "Presentations/Previous slide",
+  "media.paged.slide.command.nextSlide": "Presentations/Next slide",
+  "media.paged.slide.command.addComment": "Presentations/New comment",
   // Insert is the host's menu; the entry opens the Shapes panel (ADR 717).
-  "media.paged.slide.command.insertShapes": "Insert/Shapes…",
+  "media.paged.slide.command.insertShapes": "Insert/Slide media/Shapes…",
   // Slide W4: pictures and icons, the format painter, the SmartArt text pane.
-  "media.paged.slide.command.insertPicture": "Insert/Pictures…",
-  "media.paged.slide.command.insertIcon": "Insert/Icons…",
-  "media.paged.slide.command.formatPainter": "Slide/Format Painter",
+  "media.paged.slide.command.insertPicture": "Insert/Slide media/Pictures…",
+  "media.paged.slide.command.insertIcon": "Insert/Slide media/Icons…",
+  "media.paged.slide.command.formatPainter": "Presentations/Format Painter",
   // Slide W4: video and audio (ADR 718).
-  "media.paged.slide.command.insertVideo": "Insert/Video…",
-  "media.paged.slide.command.insertAudio": "Insert/Audio…",
-  "media.paged.slide.command.copyFormat": "Slide/Copy formatting",
-  "media.paged.slide.command.pasteFormat": "Slide/Paste formatting",
-  "media.paged.slide.command.smartArtText": "Slide/SmartArt text pane",
+  "media.paged.slide.command.insertVideo": "Insert/Slide media/Video…",
+  "media.paged.slide.command.insertAudio": "Insert/Slide media/Audio…",
+  "media.paged.slide.command.copyFormat": "Presentations/Copy formatting",
+  "media.paged.slide.command.pasteFormat": "Presentations/Paste formatting",
+  "media.paged.slide.command.smartArtText": "Presentations/SmartArt text pane",
   // Slide W3: Design ▸ Themes opens the Design panel (ADR 713).
-  "media.paged.slide.command.design": "Design/Themes",
-  "media.paged.slide.command.browseThemes": "Design/Browse for Themes…",
+  "media.paged.slide.command.design": "Presentations/Themes",
+  "media.paged.slide.command.browseThemes": "Presentations/Browse for Themes…",
   // Slide W3b: View ▸ Slide Master and Slide ▸ Reset slide (slide ADR 712).
-  "media.paged.slide.command.slideMaster": "View/Slide Master",
-  "media.paged.slide.command.resetSlide": "Slide/Reset slide",
+  "media.paged.slide.command.slideMaster": "Presentations/Slide master",
+  "media.paged.slide.command.resetSlide": "Presentations/Reset slide",
 } as const;
 
 /** The slide show's commands (slide ADR 716, `src/show/contribute.ts`):
@@ -206,23 +208,23 @@ const PALETTE = {
 const SHOW = {
   "media.paged.slide.command.slideShowFromBeginning": [
     "Slide show from the beginning",
-    "Slide Show/From Beginning",
+    "Presentations/From Beginning",
   ],
   "media.paged.slide.command.slideShowFromCurrent": [
     "Slide show from the current slide",
-    "Slide Show/From Current Slide",
+    "Presentations/From Current Slide",
   ],
   "media.paged.slide.command.presenterView": [
     "Presenter view",
-    "Slide Show/Presenter View",
+    "Presentations/Presenter View",
   ],
   "media.paged.slide.command.rehearseTimings": [
     "Rehearse timings",
-    "Slide Show/Rehearse Timings",
+    "Presentations/Rehearse Timings",
   ],
   "media.paged.slide.command.slideSorter": [
     "Slide sorter",
-    "View/Slide Sorter",
+    "Presentations/Slide sorter",
   ],
 } as const;
 
@@ -230,17 +232,23 @@ const SHOW = {
  *  720, `src/output/commands.ts`): their titles and their menu entries.
  *  Offered only in a deck with a slide. */
 const OUTPUT = {
-  "media.paged.slide.command.export": ["Export…", "File/Export…"],
+  "media.paged.slide.command.export": [
+    "Export…",
+    "File/Other formats/Export presentation…",
+  ],
   "media.paged.slide.command.saveAsTemplate": [
     "Save as template…",
-    "File/Save as template…",
+    "File/Other formats/Save as presentation template…",
   ],
   // Opens the Custom shows panel.
   "media.paged.slide.command.customShows": [
     "Custom shows…",
-    "Slide Show/Custom Shows…",
+    "Presentations/Custom Shows…",
   ],
-  "media.paged.slide.command.addSection": ["Add section", "Slide/Add Section"],
+  "media.paged.slide.command.addSection": [
+    "Add section",
+    "Presentations/Add Section",
+  ],
 } as const;
 
 /** The Animation pane, Preview and the Animation Painter (slide ADR 714,
@@ -250,15 +258,15 @@ const OUTPUT = {
 const ANIM = {
   "media.paged.slide.command.animationPane": [
     "Animation pane",
-    "Animations/Animation Pane",
+    "Presentations/Animation Pane",
   ],
   "media.paged.slide.command.previewAnimations": [
     "Preview animations",
-    "Animations/Preview Animations",
+    "Presentations/Preview Animations",
   ],
   "media.paged.slide.command.animationPainter": [
     "Animation Painter",
-    "Animations/Animation Painter",
+    "Presentations/Animation Painter",
   ],
 } as const;
 
@@ -756,7 +764,9 @@ test.describe("plugin surface · paged.slide", () => {
         }));
     });
     expect(menu.map((m) => m.path).sort()).toEqual(
-      DECLARED.panels.map((id) => `Plugins/Slide/${PANEL_TITLES[id]}`).sort(),
+      DECLARED.panels
+        .map((id) => `Plugins/Presentations/${PANEL_TITLES[id]}`)
+        .sort(),
     );
     for (const m of menu)
       expect(m.registered, `${m.path} → ${m.command}`).toBe(true);
@@ -825,7 +835,7 @@ test.describe("plugin surface · paged.slide", () => {
       { timeout: 15_000 },
     );
 
-    // The real menu bar: Plugins ▸ Slide lists all twelve, none greyed
+    // The real menu bar: Plugins ▸ Presentations lists all twelve, none greyed
     // (paged.slide has no edit context, so no context withholds them),
     // and picking one opens it.
     await page.keyboard.press("Escape");
@@ -833,16 +843,17 @@ test.describe("plugin surface · paged.slide", () => {
       .locator('nav[aria-label="Main menu"]')
       .getByRole("menuitem", { name: "Plugins", exact: true })
       .click();
-    await page.locator('[data-menu-submenu="Slide"]').hover();
+    await page.locator('[data-menu-submenu="Presentations"]').hover();
     const sub = page.getByRole("menu").last();
     for (const id of DECLARED.panels) {
       const item = sub.getByRole("menuitem", {
         name: PANEL_TITLES[id],
         exact: true,
       });
-      await expect(item, `Plugins ▸ Slide ▸ ${PANEL_TITLES[id]}`).toHaveCount(
-        1,
-      );
+      await expect(
+        item,
+        `Plugins ▸ Presentations ▸ ${PANEL_TITLES[id]}`,
+      ).toHaveCount(1);
       await expect(item).not.toHaveAttribute("aria-disabled", "true");
     }
     await sub.getByRole("menuitem", { name: "Slides", exact: true }).click();

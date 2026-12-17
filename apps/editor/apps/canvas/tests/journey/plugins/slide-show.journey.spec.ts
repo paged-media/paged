@@ -22,9 +22,9 @@
 // editor's chrome gone; PowerPoint's keys move through it (next, previous,
 // a number and Enter, black screen); Esc ends it and leaves the editor on
 // the slide it ended on. Shift+F5 starts on the current slide. The same
-// show and the Slide Sorter through the menus: Slide Show ▸ From
+// show and the Slide Sorter through the menus: Presentations ▸ From
 // Beginning / From Current Slide / Rehearse Timings (the time on each
-// slide lands in its transition) and View ▸ Slide Sorter (the sorter in
+// slide lands in its transition) and Presentations ▸ Slide sorter (the sorter in
 // place of the canvas; a double-click opens a slide).
 
 import { expect, test, type Page } from "@playwright/test";
@@ -175,46 +175,46 @@ test.describe("journey · paged.slide slide show", () => {
     await expect(show(page)).toHaveCount(0, { timeout: 10_000 });
   });
 
-  test("the Slide Show menu and View ▸ Slide Sorter @feat:plugin-slide.slide-sorter @level:happy", async ({
+  test("Presentations ▸ Presenting and Presentations ▸ Slide sorter @feat:plugin-slide.slide-sorter @level:happy", async ({
     page,
   }) => {
     covers(
-      "menu:Slide Show/From Beginning",
-      "menu:Slide Show/From Current Slide",
-      "menu:Slide Show/Rehearse Timings",
-      "menu:View/Slide Sorter",
+      "menu:Presentations/From Beginning",
+      "menu:Presentations/From Current Slide",
+      "menu:Presentations/Rehearse Timings",
+      "menu:Presentations/Slide sorter",
       "command:media.paged.slide.command.rehearseTimings",
       "command:media.paged.slide.command.slideSorter",
     );
     const ids = await openDeck(page);
     await installMenuProbe(page);
 
-    // Slide Show ▸ From Beginning.
+    // Presentations ▸ From Beginning.
     await clickEntry(
       page,
-      "Slide Show/From Beginning",
+      "Presentations/From Beginning",
       `${C}.slideShowFromBeginning`,
     );
     await expect(stage(page)).toHaveAttribute("data-slide-number", "1");
     await page.keyboard.press("Escape");
     await expect(show(page)).toHaveCount(0, { timeout: 10_000 });
 
-    // Slide Show ▸ From Current Slide.
+    // Presentations ▸ From Current Slide.
     await goToSlide(page, ids[4]);
     await clickEntry(
       page,
-      "Slide Show/From Current Slide",
+      "Presentations/From Current Slide",
       `${C}.slideShowFromCurrent`,
     );
     await expect(stage(page)).toHaveAttribute("data-slide-number", "5");
     await page.keyboard.press("Escape");
     await expect(show(page)).toHaveCount(0, { timeout: 10_000 });
 
-    // Slide Show ▸ Rehearse Timings: the time on each slide lands in its
+    // Presentations ▸ Rehearse Timings: the time on each slide lands in its
     // transition.
     await clickEntry(
       page,
-      "Slide Show/Rehearse Timings",
+      "Presentations/Rehearse Timings",
       `${C}.rehearseTimings`,
     );
     await expect(show(page).locator("[data-show-typed]")).toContainText("0:0");
@@ -232,8 +232,8 @@ test.describe("journey · paged.slide slide show", () => {
       )
       .toBeGreaterThan(0);
 
-    // View ▸ Slide Sorter: the sorter in place of the canvas.
-    await clickEntry(page, "View/Slide Sorter", `${C}.slideSorter`);
+    // Presentations ▸ Slide sorter: the sorter in place of the canvas.
+    await clickEntry(page, "Presentations/Slide sorter", `${C}.slideSorter`);
     const sorter = page.locator('[data-slide-sorter="ready"]');
     await expect(sorter).toBeVisible({ timeout: 10_000 });
     await expect(sorter.locator("[data-sorter-slide]")).toHaveCount(10);
