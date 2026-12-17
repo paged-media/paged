@@ -4056,7 +4056,7 @@
       "eventClass": "key:Enter",
       "scope": "panel/inspector-search",
       "adapter": "none",
-      "site": "apps/editor/apps/canvas/src/panels/inspector/properties-panel.tsx",
+      "site": "apps/editor/apps/canvas/src/panels/inspector/properties-sections.tsx",
       "listener": "element",
       "states": ["idle", "settled"],
       "permission": "No document change: search opens and marks sections for as long as the query lasts (editor ADR 1217).",
