@@ -43,6 +43,7 @@ import { useId, useState } from "react";
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
 import {
+  FieldGrid,
   FieldLabel,
   LabelledBy,
   SectionValuesScope,
@@ -543,25 +544,38 @@ export function LayoutClusterLeaf({ props }: LeafProps) {
     : [(props.children as React.ReactNode) ?? null];
 
   const cellId = useId();
-  const grid = (
-    <div
-      className="grid min-w-0 flex-1 gap-2"
-      style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
-      data-cluster={labelFromProps(props)}
-    >
-      {sublabels
-        ? cells.map((cell, i) => (
-            <ClusterCell
-              key={i}
-              id={`${cellId}-${i}`}
-              sublabel={sublabels[i] ?? ""}
-            >
-              {cell}
-            </ClusterCell>
-          ))
-        : cells}
-    </div>
-  );
+  const items = sublabels
+    ? cells.map((cell, i) => (
+        <ClusterCell
+          key={i}
+          id={`${cellId}-${i}`}
+          sublabel={sublabels[i] ?? ""}
+        >
+          {cell}
+        </ClusterCell>
+      ))
+    : cells;
+  // DL-11.01: a pair stacks when either value would clip in a narrow
+  // dock (the panel kit's FieldGrid, sized by the values its fields
+  // report); the cells keep their order, in the DOM and for Tab.
+  const grid =
+    count === 2 ? (
+      <FieldGrid
+        columns={2}
+        className="min-w-0 flex-1"
+        data-cluster={labelFromProps(props)}
+      >
+        {items}
+      </FieldGrid>
+    ) : (
+      <div
+        className="grid min-w-0 flex-1 gap-2"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+        data-cluster={labelFromProps(props)}
+      >
+        {items}
+      </div>
+    );
 
   const content = caption ? (
     <div className="flex items-center gap-2">

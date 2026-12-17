@@ -41,21 +41,29 @@ import { color, font } from "./tokens";
 
 // ------------------------------------------------------------ values
 
-type Reported = { words: string; text: string } | null;
+/** What a field reports: its label's words (empty when it has none),
+ *  its shown value, and the text its cell shows (with a prefix). */
+type Reported = { words: string; text: string; cell: string } | null;
 
 /** The values the fields of one section report, in the order they first
- *  did. */
+ *  did. A grid of fields inside a section collects its own and passes
+ *  them on (`parent`). */
 export class SectionValues {
   private readonly entries = new Map<string, Reported>();
   private readonly listeners = new Set<() => void>();
   private text = "";
+  private longest = 0;
+
+  constructor(private readonly parent: SectionValues | null = null) {}
 
   set(key: string, entry: Reported): void {
+    this.parent?.set(key, entry);
     const was = this.entries.get(key);
     if (
       this.entries.has(key) &&
       was?.words === entry?.words &&
-      was?.text === entry?.text
+      was?.text === entry?.text &&
+      was?.cell === entry?.cell
     )
       return;
     this.entries.set(key, entry);
@@ -63,12 +71,16 @@ export class SectionValues {
   }
 
   delete(key: string): void {
+    this.parent?.delete(key);
     if (this.entries.delete(key)) this.changed();
   }
 
   /** "Space before 0 pt · Space after 12 pt" (empty when nothing is
    *  reported). */
   summary = (): string => this.text;
+
+  /** The characters of the longest cell text reported. */
+  widest = (): number => this.longest;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -79,14 +91,24 @@ export class SectionValues {
 
   private changed(): void {
     const parts: string[] = [];
-    for (const e of this.entries.values())
-      if (e) parts.push(`${e.words} ${e.text}`);
+    let longest = 0;
+    for (const e of this.entries.values()) {
+      if (!e) continue;
+      if (e.words) parts.push(`${e.words} ${e.text}`);
+      longest = Math.max(longest, e.cell.length);
+    }
     this.text = parts.join(" · ");
+    this.longest = longest;
     for (const l of [...this.listeners]) l();
   }
 }
 
 const SectionValuesContext = React.createContext<SectionValues | null>(null);
+
+/** The values of the section (or grid) the caller is in. */
+export function useEnclosingValues(): SectionValues | null {
+  return React.useContext(SectionValuesContext);
+}
 
 /** One section's values (a section that draws its own heading). */
 export function useSectionValues(): SectionValues {
@@ -116,11 +138,14 @@ export function useSectionSummary(values: SectionValues): string {
 }
 
 /** Report a field's shown value ("12 pt") to the section it is in, named
- *  by `words` or else by the label that names the field. Nothing for
- *  `text` null (no value to tell). Renders nothing. */
+ *  by `words` or else by the label that names the field, and the text its
+ *  cell shows (`cell`, with a prefix: "X -12.35 mm"; the value by
+ *  default) to the grid it is in. Nothing for `text` null (no value to
+ *  tell). Renders nothing. */
 export function SectionValue(props: {
   text: string | null;
   words?: string;
+  cell?: string;
 }): null {
   const values = React.useContext(SectionValuesContext);
   const own = useFieldWords();
@@ -132,9 +157,15 @@ export function SectionValue(props: {
     if (!values) return;
     return () => values.delete(key);
   }, [values, key]);
+  const cell = props.cell ?? props.text;
   React.useEffect(() => {
-    values?.set(key, words && props.text ? { words, text: props.text } : null);
-  }, [values, key, words, props.text]);
+    values?.set(
+      key,
+      props.text
+        ? { words: words ?? "", text: props.text, cell: cell ?? props.text }
+        : null,
+    );
+  }, [values, key, words, props.text, cell]);
   return null;
 }
 

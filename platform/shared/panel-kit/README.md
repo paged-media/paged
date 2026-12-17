@@ -10,6 +10,7 @@ the built-in modules shares, one implementation each (docs/adr/PM-0002).
 | `Disclosure`, `About`                        | A native `<details>` section, and the collapsed "About" note.                                   |
 | `useDisclosure`                              | `aria-expanded` / `aria-controls` for a header a panel draws itself.                            |
 | `SectionValue`, `useSectionValues`           | A field's shown value; a closed section lists its fields' values in its heading's description.  |
+| `FieldGrid`, `useContainerWidth`             | Fields side by side, stacked when a value would clip; an element's width, kept current.         |
 | `createDebouncer`, `useDebouncedValue`       | Trailing-edge debouncing, with injectable timers.                                               |
 | `StatusLine`, `Refusal`, `useActionFeedback` | The outcome of an action, shown in the panel.                                                   |
 | `refusalText`, `humanize`                    | A refusal (log line, Error, engine error, its JSON) as one sentence; a token as words.          |

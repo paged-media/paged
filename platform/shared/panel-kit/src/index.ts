@@ -65,6 +65,13 @@ export {
 } from "./feedback";
 export { LoadFailed } from "./states";
 export {
+  cellWidthFor,
+  FieldGrid,
+  fieldColumns,
+  useContainerWidth,
+  type FieldGridProps,
+} from "./field-grid";
+export {
   DraftTextarea,
   type DraftCommitResult,
   type DraftTextareaProps,

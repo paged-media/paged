@@ -903,6 +903,7 @@ export function PropertyField(props: PropertyFieldProps) {
         value={state.state === "value" ? shown : null}
         unit={chrome.unit}
         suffix={chrome.suffix}
+        prefix={chrome.prefix}
         options={options}
         words={label}
       />
@@ -920,8 +921,9 @@ export function PropertyField(props: PropertyFieldProps) {
 }
 
 /** DL-11.02 — the field's value as it shows it ("12 pt", "On", the
- *  option's label), for a closed section's summary. Nothing for a value
- *  a word cannot say (a colour, bounds, a list). */
+ *  option's label), for a closed section's summary, and its cell's text
+ *  for the grid it is in (DL-11.01). Nothing for a value a word cannot
+ *  say (a colour, bounds, a list). */
 function SummaryValue(props: {
   widget: FieldWidget;
   type: ShellValueType;
@@ -929,6 +931,7 @@ function SummaryValue(props: {
   value: unknown;
   unit: unknown;
   suffix: unknown;
+  prefix: unknown;
   options: FieldOption[];
   words?: string;
 }) {
@@ -953,7 +956,12 @@ function SummaryValue(props: {
     text = option?.label ?? String(value);
   } else if (widget === "text" && typeof value === "string")
     text = value.split("\n")[0]!.slice(0, 40) || null;
-  return <SectionValue words={props.words} text={text} />;
+  // The cell shows its prefix too ("Start 2"): a grid sizes by both.
+  const cell =
+    text !== null && typeof props.prefix === "string" && props.prefix
+      ? `${props.prefix} ${text}`
+      : undefined;
+  return <SectionValue words={props.words} text={text} cell={cell} />;
 }
 
 function LabelledRow({
