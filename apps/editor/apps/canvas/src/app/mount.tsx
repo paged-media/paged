@@ -298,7 +298,7 @@ import {
   APP_MENU_ITEMS,
   buildAppCommands,
   PAGED_FILE_SAVE_PAGED,
-} from "../commands/app-commands";
+} from "../commands/app";
 import {
   arrangeSelection,
   buildObjectCommands,

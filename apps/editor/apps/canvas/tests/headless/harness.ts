@@ -110,7 +110,7 @@ import {
   buildAppCommands,
   APP_KEYBINDINGS,
   APP_MENU_ITEMS,
-} from "../../src/commands/app-commands";
+} from "../../src/commands/app";
 import {
   arrangeSelection,
   buildObjectCommands,

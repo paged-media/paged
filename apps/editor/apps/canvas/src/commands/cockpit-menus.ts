@@ -108,7 +108,7 @@ export const COCKPIT_MENU_SEAMS: MenuItemContribution[] = [
   },
   // `File/Save (.paged)` was a seam here until `client.exportPaged()`
   // got a caller; it is now a REAL entry registering from
-  // app-commands.ts at the same slot (order 31, group "save"). The
+  // commands/app/file.ts at the same slot (order 31, group "save"). The
   // MenuRegistry dedupes by path and would throw on the collision, so
   // the stub is gone rather than duplicated — same move `File/Place…`
   // made when the `paged.insert.*` layer landed.

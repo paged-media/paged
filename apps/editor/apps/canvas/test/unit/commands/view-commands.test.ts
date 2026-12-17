@@ -33,7 +33,7 @@ import {
   viewModeOf,
 } from "@paged-media/shell";
 
-import { APP_KEYBINDINGS } from "../../../src/commands/app-commands";
+import { APP_KEYBINDINGS } from "../../../src/commands/app";
 import {
   buildViewCommands,
   ROTATE_VIEW_STEP_DEG,

@@ -33,7 +33,7 @@ import {
   APP_KEYBINDINGS,
   APP_MENU_ITEMS,
   buildAppCommands,
-} from "../../../src/commands/app-commands";
+} from "../../../src/commands/app";
 import {
   buildClipboardCommands,
   CLIPBOARD_KEYBINDINGS,

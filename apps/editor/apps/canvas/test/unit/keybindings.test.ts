@@ -44,7 +44,7 @@ import {
   SLIDE_NORMAL_VIEW_KEYS,
 } from "@paged-media/slide";
 
-import { APP_KEYBINDINGS } from "../../src/commands/app-commands";
+import { APP_KEYBINDINGS } from "../../src/commands/app";
 import { INSERT_KEYBINDINGS } from "../../src/commands/insert";
 import { OBJECT_KEYBINDINGS } from "../../src/commands/object";
 import { SELECT_ALL_KEYBINDINGS } from "../../src/commands/select-all";

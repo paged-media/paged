@@ -43,7 +43,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, expect, test } from "bun:test";
 
-import { buildAppCommands } from "../../../src/commands/app-commands";
+import { buildAppCommands } from "../../../src/commands/app";
 import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
 import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";

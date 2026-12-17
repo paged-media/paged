@@ -116,7 +116,7 @@ export const PAGED_VIEW_PREFERENCES = "paged.view.guidesAndGridPreferences";
 
 // Editor ADR "Editing aids and Proof view" — one command per editing aid,
 // each flipping its remembered toggle (`view-toggles.ts`). Text threads
-// keeps its older id (app-commands.ts).
+// keeps its older id (commands/app/view.ts).
 export const PAGED_VIEW_TOGGLE_FRAME_EDGES = "paged.view.toggleFrameEdges";
 export const PAGED_VIEW_TOGGLE_MARGINS_COLUMNS =
   "paged.view.toggleMarginsColumns";
@@ -140,7 +140,7 @@ export const EDITING_AID_COMMANDS: Readonly<Record<EditingAidToggle, string>> =
     oversetMarkers: PAGED_VIEW_TOGGLE_OVERSET_MARKERS,
     hiddenCharacters: PAGED_VIEW_TOGGLE_HIDDEN_CHARACTERS,
     nonprinting: PAGED_VIEW_TOGGLE_NONPRINTING,
-    // Data ADR 566 — the binding badges keep their older id (app-commands).
+    // Data ADR 566 — the binding badges keep their older id (commands/app/view.ts).
     dataMarkers: "paged.view.toggleDataMarkers",
     constraints: PAGED_VIEW_TOGGLE_CONSTRAINTS,
   };

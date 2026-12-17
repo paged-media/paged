@@ -29,7 +29,7 @@ import { createCommandRegistry, isEnabled } from "@paged-media/shell";
 import {
   buildAppCommands,
   PAGED_VIEW_GO_TO_PAGE,
-} from "../../../src/commands/app-commands";
+} from "../../../src/commands/app";
 import { buildObjectCommands } from "../../../src/commands/object";
 
 const STATES: Record<string, unknown> = {
