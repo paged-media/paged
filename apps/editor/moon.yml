@@ -179,6 +179,28 @@ tasks:
       - "/tests/**/*.{ts,tsx,mts,mjs,js}"
       - "/package.json"
 
+  # The Direct Layout ratchet (editor ADR 1249): the inventory guard holds
+  # direct-layout-inventory.json to the brief and the plan, and the coverage
+  # report reads the DL claims in test titles and Rust fn names across the
+  # repository, as the interaction contract's does.
+  direct-layout-contract:
+    description: "The Direct Layout inventory in sync with the brief, and every DL id a test claims marked done (scripts/direct-layout-inventory.mjs, scripts/dl-coverage.mjs)."
+    script: "bun test --timeout 30000 ./scripts/direct-layout-inventory.test.mjs && bun scripts/direct-layout-inventory.mjs && bun scripts/dl-coverage.mjs --quiet --gate"
+    inputs:
+      - "scripts/direct-layout-inventory*"
+      - "scripts/dl-coverage.mjs"
+      - "scripts/interaction-inventory.mjs"
+      - "scripts/surface/**/*"
+      - "docs/design/direct-layout/**/*"
+      - "docs/direct-layout-plan.md"
+      - "apps/canvas/tests/quarantine.json"
+      - "/apps/**/*.{ts,tsx,mts,mjs,js}"
+      - "/modules/**/*.{ts,tsx,mts,mjs,rs,json}"
+      - "/platform/**/*.{ts,tsx,mts,mjs,js,rs,json}"
+      - "/engine/core/crates/**/*.{rs,json}"
+      - "/tests/**/*.{ts,tsx,mts,mjs,js}"
+      - "/package.json"
+
   js-build:
     description: "vite build of apps/* (needs the engine wasm and the bundles' engine wasm)."
     command: "bun run build"

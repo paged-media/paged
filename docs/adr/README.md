@@ -16,6 +16,8 @@ always used:
 | 1100–1199 | `platform/extensions` (from 2026-10-30, PM-0016) |
 | 1200–1299 | `apps/editor` (from 2026-11-13, PM-0019; its records 300–315, written in the extensions' range, keep their numbers) |
 | 1300–1399 | `engine/core` (from 2026-11-13, PM-0020) |
+| 1400–1499 | `apps/editor` (once 1200–1299 is full, PM-0025) |
+| 1500–1599 | `engine/core` (once 1300–1399 is full, PM-0025) |
 
 ## Numbers used twice
 
@@ -58,3 +60,4 @@ keeps its text.
 | [PM-0022](PM-0022-indesign-server-compatibility.md) | paged serves InDesign Server's clients and scripts (SOAP, ExtendScript, UXP, the cloud REST surface) as an adapter (`paged-compat-ids-*`) on a generic core (document host, server runtime, jobs, export profiles) that never depends on it; IDML only, no Adobe files, coverage measured by use, InDesign desktop as the oracle |
 | [PM-0023](PM-0023-a-publication-is-reproducible-without-the-editor.md) | A publication is reproducible without the editor: one recipe in labels, record scope and keys as engine types, candidates in a sandbox written by one writer, composition (merge, flow, repeat page, repeat group) as one host operation, data rules and the contract in the one preflight report, sign-off as a repository release, staged production runs (amends PM-0015) |
 | [PM-0024](PM-0024-paged-for-macos.md) | Paged for macOS: one universal Electron app with the editor's production build at `app://paged/` (its own `_headers`, no preload) and the native `paged` in `Contents/Helpers`, signed, notarized and attached to each stable release as `Paged-mac-universal.zip`, which also feeds its updates (update.electronjs.org); its scheme, host and bundle id are a stored-data contract |
+| [PM-0025](PM-0025-direct-layout-adr-ranges.md) | The editor's records continue at 1400–1499 once 1200–1299 is full, the engine's at 1500–1599 once 1300–1399 is full (the Direct Layout programme, editor ADR 1247) |

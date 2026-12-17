@@ -134,6 +134,10 @@ on:
       # Except the interaction specification: the inventory guard (job
       # `surface`) fails when the inventory no longer says what it says.
       - "apps/editor/docs/specs/ideas/paged_interaction_specification.md"
+      # And the Direct Layout brief and plan: the Direct Layout inventory
+      # guard (job `surface`) holds the inventory to both.
+      - "apps/editor/docs/design/direct-layout/**"
+      - "apps/editor/docs/direct-layout-plan.md"
       # Module prose (B3a made every module an editor input).
       - "!modules/*/docs/**/*.md"
   pull_request:
@@ -680,6 +684,16 @@ jobs:
         run: >-
           bun scripts/uxi-coverage.mjs --quiet --summary --gate
           --json "$RUNNER_TEMP/uxi-coverage.json"
+      - name: the Direct Layout inventory and its own tests
+        if: ${{ !cancelled() }}
+        run: >-
+          bun test --timeout 30000 ./scripts/direct-layout-inventory.test.mjs
+          && bun scripts/direct-layout-inventory.mjs --check
+      - name: Direct Layout coverage
+        if: ${{ !cancelled() }}
+        run: >-
+          bun scripts/dl-coverage.mjs --quiet --summary --gate
+          --json "$RUNNER_TEMP/dl-coverage.json"
       - name: upload the surface-conformance report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -689,6 +703,7 @@ jobs:
             ${{ runner.temp }}/surface-conformance.json
             ${{ runner.temp }}/surface-conformance.md
             ${{ runner.temp }}/uxi-coverage.json
+            ${{ runner.temp }}/dl-coverage.json
           if-no-files-found: warn
           retention-days: 90
 

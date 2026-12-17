@@ -1,0 +1,60 @@
+/* Reference palette and geometry for review. These scoped custom properties
+   illustrate the semantic roles in section 04. Map to the existing shell tokens. */
+[data-paged-direct-layout] {
+  --dl-font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --dl-font-code: "IBM Plex Mono", ui-monospace, monospace;
+  --dl-font-size: 14px;
+  --dl-label-size: 13px;
+  --dl-bar-height: 76px;
+  --dl-header-height: 48px;
+  --dl-control-height: 32px;
+  --dl-panel-header-height: 38px;
+  --dl-dock-gap: 6px;
+  --dl-panel-inset: 12px;
+  --dl-panel-radius: 5px;
+  --dl-field-radius: 4px;
+  --dl-control-gap: 8px;
+  --dl-pair-gap: 10px;
+  --dl-focus-width: 2px;
+  --dl-dock-bed: #e5e7ea;
+  --dl-panel: #fff;
+  --dl-header: #f7f8fa;
+  --dl-bar: #eceef1;
+  --dl-primary: #1b1d22;
+  --dl-secondary: #505863;
+  --dl-field: #fff;
+  --dl-outline: #85858e;
+  --dl-perimeter: #c4c8ce;
+  --dl-focus: #2149d8;
+  --dl-selection: #eaf0ff;
+  --dl-selection-text: #2149d8;
+  --dl-active-tool: #244cd7;
+  --dl-active-text: #fff;
+  --dl-warning: #953912;
+  --dl-warning-bed: #fff2df;
+  --dl-success: #086e53;
+  --dl-success-bed: #e6f4ef;
+  --dl-contact-shadow: 0 1px 2px #16192312;
+  --dl-floating-shadow: 0 3px 8px #0002;
+}
+[data-paged-direct-layout][data-theme="dark"] {
+  --dl-dock-bed: #191a1d;
+  --dl-panel: #2b2c31;
+  --dl-header: #26272b;
+  --dl-bar: #303136;
+  --dl-primary: #f2f3f6;
+  --dl-secondary: #c1c6d0;
+  --dl-field: #202125;
+  --dl-outline: #848891;
+  --dl-perimeter: #414349;
+  --dl-focus: #a7bfff;
+  --dl-selection: #344a76;
+  --dl-selection-text: #e3ebff;
+  --dl-active-tool: #315fdf;
+  --dl-warning: #ffcc98;
+  --dl-warning-bed: #462d1f;
+  --dl-success: #94e6ce;
+  --dl-success-bed: #1b3e38;
+  --dl-contact-shadow: none;
+  --dl-floating-shadow: 0 3px 8px #0004;
+}

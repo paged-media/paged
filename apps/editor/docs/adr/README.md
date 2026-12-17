@@ -7,7 +7,8 @@ added at the end.
 
 ADR numbers are unique across the paged-media repositories, so a number names the same
 record wherever it is cited. New records in this repository use 1200–1299, from 2026-11-13
-([PM-0019](../../../../docs/adr/PM-0019-editor-adr-range.md)). 200–299 is full, and the records
+([PM-0019](../../../../docs/adr/PM-0019-editor-adr-range.md)), and 1400–1499 once that is full
+([PM-0025](../../../../docs/adr/PM-0025-direct-layout-adr-ranges.md)). 200–299 is full, and the records
 written after it, 300, 301 and 303–315, sit in the extensions' range (300–349): they keep their
 numbers, the directory tells them apart from the extensions' records of the same numbers, and
 where a number alone is ambiguous it is cited with its component ("editor ADR 304",
@@ -167,6 +168,9 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1244](1244-the-publication-contract-is-checked-by-the-engine.md) | The publication contract is checked by the engine: the worker's preflight under the `contract` profile after each change, its findings worded by the editor from their `detail`; the export's readiness, the template's fields, the data issues and the approval stay the editor's (PM-0023) | Accepted 2026-12-13 |
 | [1245](1245-the-data-workspace.md) | The data workspace: paged.data's one panel whose tabs are the six steps of data ADR 566, each showing the data panels' parts that do it; the Bindings and Dataset parts mounted once across the steps; every command, menu row and import that raised a data panel opens it at that panel's step; Data layout's dock, toolbar pill, the rail and the solo profile open it; the old panels stay registered until it holds every part (PM-0023) | Accepted 2026-12-14 |
 | [1246](1246-signing-off-is-one-question.md) | Signing off is one question: the contract panel's Approve and `host.publication.signOff` open the same dialog; the engine signs, the approved state is kept as a checkpoint and released in the library (PM-0023) | Accepted 2026-12-16; amends 1236 |
+| [1247](1247-direct-layout-is-adopted.md) | Direct Layout is adopted: the design brief in `design/direct-layout/` is the editor's normative design target, its studies and tests are stable `DL-*` ids, it lands behind `workspace.directLayout` and then becomes the editor; a study is done when its acceptance test asserts model, undo and focus | Accepted 2026-12-17 |
+| [1248](1248-direct-layout-decisions.md) | Direct Layout decisions: blue interaction roles, several open documents, the brief's geometry as the default preset, a System theme, the "Soon" items built, unsupported surfaces omitted; and the resolution of each conflict with an accepted record | Accepted 2026-12-17 |
+| [1249](1249-direct-layout-coverage.md) | Direct Layout coverage is counted from test titles: one inventory of the brief's 486 ids, synced from the brief; DL claims in titles and Rust fn names, never from an image comparison; the status field is a two-way ratchet; phases are gated as they close; one title-claim reader shared with the UXI report | Accepted 2026-12-17 |
 
 Decisions made in other repositories that this editor's code rests on are listed in
 [`../README.md`](../README.md). Comments in the source also cite ADR 025 (the journal) and
