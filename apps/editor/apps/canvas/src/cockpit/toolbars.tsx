@@ -64,7 +64,7 @@ import {
 } from "@paged-media/shell";
 
 import {
-  recordFindings,
+  runPreflightCheck,
   severityCounts,
   usePreflightFindings,
 } from "../panels/cockpit/preflight-findings";
@@ -88,6 +88,7 @@ const M = defineMessages("app.cockpitToolbars", {
   errors: "{count, plural, one {# error} other {# errors}}",
   warnings: "{count, plural, one {# warning} other {# warnings}}",
   noIssues: "No issues",
+  changedSinceCheck: "Changed since check",
   workingProfile: "Working CMYK profile",
   noWorkingProfile: "No working CMYK profile",
   validateTitle: "Run preflight — the real PDF/X validation pipeline",
@@ -377,7 +378,7 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
   const meta = useDocumentMeta();
   const client = useCanvasClient();
   const screenMode = useScreenMode();
-  const { findings, runCount } = usePreflightFindings(client);
+  const { findings, checked, stale } = usePreflightFindings(client);
   const [running, setRunning] = useState(false);
 
   // The print-output facts (ADR 266): the PDF/X-4 checklist's "CMYK
@@ -391,21 +392,25 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
   const bleedOn = screenMode.screenMode === "bleed";
 
   const { errors, warnings } = severityCounts(findings ?? null);
-  const hasRun = runCount > 0;
+  const hasRun = checked !== null;
   const issueLabel = !hasRun
     ? strings.t(M.preflight)
-    : errors > 0
-      ? strings.t(M.errors, { count: errors })
-      : warnings > 0
-        ? strings.t(M.warnings, { count: warnings })
-        : strings.t(M.noIssues);
+    : stale
+      ? strings.t(M.changedSinceCheck)
+      : errors > 0
+        ? strings.t(M.errors, { count: errors })
+        : warnings > 0
+          ? strings.t(M.warnings, { count: warnings })
+          : strings.t(M.noIssues);
   const issueDot = !hasRun
     ? "var(--status-draft)"
-    : errors > 0
-      ? "var(--status-error)"
-      : warnings > 0
-        ? "var(--status-review)"
-        : "var(--status-approved)";
+    : stale
+      ? "var(--status-review)"
+      : errors > 0
+        ? "var(--status-error)"
+        : warnings > 0
+          ? "var(--status-review)"
+          : "var(--status-approved)";
 
   // Validate runs the REAL PDF pipeline; its typed return seeds the
   // shared findings store the Preflight panel + the Issues badge read.
@@ -414,9 +419,7 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
   const validate = () => {
     if (!loaded || running) return;
     setRunning(true);
-    void client
-      .exportPdf({ standard: "pdf17" })
-      .then((result) => recordFindings(scope, result))
+    void runPreflightCheck(scope, client)
       .catch(() => {
         /* surfaced in the Preflight panel; the badge stays as-is */
       })

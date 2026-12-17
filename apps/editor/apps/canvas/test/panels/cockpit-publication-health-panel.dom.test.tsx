@@ -31,7 +31,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
 import { PublicationHealthPanel } from "../../src/panels/cockpit/publication-health-panel";
-import { recordFindings } from "../../src/panels/cockpit/preflight-findings";
+import {
+  beginCheck,
+  recordCheck,
+} from "../../src/panels/cockpit/preflight-findings";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { linksDocument, pill } from "./support/cockpit";
@@ -198,7 +201,7 @@ describe("Publication health: states", () => {
     await freshLoad(h);
     expect(risks(h).preflight).toBe("—");
     await h.act(() =>
-      recordFindings(h.scope, {
+      recordCheck(h.scope, beginCheck(h.scope, h.client), {
         findings: [
           { code: "a", severity: "error", message: "x", pageIndex: 0 },
           { code: "b", severity: "warning", message: "y", pageIndex: null },
