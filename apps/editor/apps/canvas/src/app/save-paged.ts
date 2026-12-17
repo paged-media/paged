@@ -81,7 +81,7 @@ export interface SavePagedContext {
     }): Promise<{ failed: readonly string[]; timedOut: readonly string[] }>;
   };
   /** The embedding host's save action (concept §8.3), if it has one: the
-   *  bytes and the revision they hold (editor ADR 1252). Only its
+   *  bytes and the revision they hold (editor ADR 1253). Only its
    *  resolution marks that revision saved. */
   hostSave?: (file: {
     bytes: Uint8Array;
@@ -193,7 +193,7 @@ async function runSave(
   // not part of this save.
   const savedMark = client.editMark;
   // The revision the host is told these bytes hold: the job tags' number
-  // (editor ADR 1252), read at the same moment as the mark.
+  // (editor ADR 1253), read at the same moment as the mark.
   const savedRevision = documentRevision(client);
   let baseName = ctx.sourceName || "document";
   try {

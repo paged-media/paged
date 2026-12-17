@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Where an editor keeps its job session (editor ADR 1252): set by
+// Where an editor keeps its job session (editor ADR 1253): set by
 // `createEditor`, read by the host's Submit command and the form's review,
 // basket and receipt stages. A `mountEditor` mount has none: its Submit
 // calls the host's function as it always did.

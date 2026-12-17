@@ -56,7 +56,7 @@ ok<Assignable<Public.RegionId, ImplRegionId>>();
 ok<Assignable<ImplRegionId, Public.RegionId>>();
 ok<Assignable<Public.BridgedMethod, (typeof Impl.BRIDGED_METHODS)[number]>>();
 
-// The job model (editor ADR 1252): what a host passes fits, both ways where
+// The job model (editor ADR 1253): what a host passes fits, both ways where
 // it is data the host and the editor exchange.
 ok<Assignable<Public.JobRequest, Impl.JobRequest>>();
 ok<Assignable<Public.HostQuote, Impl.HostQuote>>();

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A customer's submission to the host (editor ADR 1252; the brief's 14.08
+// A customer's submission to the host (editor ADR 1253; the brief's 14.08
 // and 14.09, its embed rule 4, and R07). The editor sends the host one
 // request, `{jobId, requestId, proofId, quoteId, idempotencyKey}`, for the
 // approved proof at the reviewed price:

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The embedded editor's jobs, over the editor's doors (editor ADR 1252).
+// The embedded editor's jobs, over the editor's doors (editor ADR 1253).
 // `createEditor` makes one session and its handle drives it; the form's
 // review, basket and receipt stages read it (panels/data/template). What
 // it adds to the job model (job.ts) and the submissions (submission.ts):

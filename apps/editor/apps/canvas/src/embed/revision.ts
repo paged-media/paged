@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The open document's revision, for the job tags of editor ADR 1252: the
+// The open document's revision, for the job tags of editor ADR 1253: the
 // engine's own (protocol 91, engine ADR 1389), which every change reply
 // carries with its document and which only moves forward, an undo
 // included. Before the engine has named a document (no document, or a

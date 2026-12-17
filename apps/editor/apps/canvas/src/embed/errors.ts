@@ -36,16 +36,16 @@ export type EditorErrorCode =
   /** `config.profile` extends no preset, or its chain returns to itself
    *  (editor ADR 274, amendment of 2026-12-17). */
   | "unknownProfile"
-  /** A job's initial values were refused (editor ADR 1252): the editor
+  /** A job's initial values were refused (editor ADR 1253): the editor
    *  does not signal ready for it. `problems` names each field. */
   | "invalidValues"
-  /** A job's document did not open (editor ADR 1252); the active job, if
+  /** A job's document did not open (editor ADR 1253); the active job, if
    *  any, stays. */
   | "documentRejected"
-  /** A host action did not answer in time (editor ADR 1252). */
+  /** A host action did not answer in time (editor ADR 1253). */
   | "hostTimeout"
   /** The session may not do this: the host or the profile forbids it
-   *  (editor ADR 1252, the one permission check). */
+   *  (editor ADR 1253, the one permission check). */
   | "notPermitted";
 
 /** An error the embedding API refuses with. */

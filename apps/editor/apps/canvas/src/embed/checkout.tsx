@@ -18,7 +18,7 @@
  */
 
 // The customer's review, basket and receipt in an embedded editor (the
-// brief's 14.07, 14.08 and 14.09; editor ADR 1252), shown by the form when
+// brief's 14.07, 14.08 and 14.09; editor ADR 1253), shown by the form when
 // a job session runs. The review shows the current proof and the host's
 // price; a new price or a new revision asks for the review again. Add to
 // basket approves what is shown and submits it through the session: one

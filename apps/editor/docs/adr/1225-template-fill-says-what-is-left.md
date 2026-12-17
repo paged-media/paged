@@ -59,7 +59,7 @@ or save — beside the form.
 counts the required fields only ("1 of 1 required fields filled"), or every field of a template
 that marks none required; an empty optional field never holds Finish back
 (`FormProgress.counts`; the brief's 14.03). In an embedded job
-([ADR 1252](1252-embedded-jobs.md)) Finish shows the job's checkout instead of the file
+([ADR 1253](1253-embedded-jobs.md)) Finish shows the job's checkout instead of the file
 actions: the current proof, the host's quote and any change to either since approval, Add to
 basket, Check status and Try again for an unconfirmed request, and the receipt only for the
 shop's acknowledgement of this request (14.07–14.09). Export PDF shows only where the export is

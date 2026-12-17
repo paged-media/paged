@@ -91,7 +91,7 @@ export interface DropIntentInput {
    *  offered). */
   readonly canPlace: boolean;
   /** A file may be opened or imported: the editor offers File ▸ Open. A
-   *  host that withholds it closes this door too (editor ADR 1252).
+   *  host that withholds it closes this door too (editor ADR 1253).
    *  Absent: it may. */
   readonly canOpen?: boolean;
 }

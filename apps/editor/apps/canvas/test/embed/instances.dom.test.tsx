@@ -18,7 +18,7 @@
  */
 
 // Two editors on one page and an input method (the brief's R10 and embed
-// rule 5; editor ADR 1252): a composition finishes in the field it began
+// rule 5; editor ADR 1253): a composition finishes in the field it began
 // in, Enter while composing (or the Enter that ends a composition) runs no
 // command, command search keeps the keyboard in the editor it opened in,
 // shortcuts reach only the editor they were typed in, and Escape that

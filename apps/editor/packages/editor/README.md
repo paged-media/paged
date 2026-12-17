@@ -80,7 +80,7 @@ editor answers is always moved to your page, never copied twice.
 
 ## Jobs, proofs and the basket
 
-A shop's order is a job (editor ADR 1252). `handle.load({ bytes, jobId, values, product })`
+A shop's order is a job (editor ADR 1253). `handle.load({ bytes, jobId, values, product })`
 returns a token, and every event and every reply of the frame bridge carries
 `job: { jobId, revision }`: drop anything tagged with an older job or revision. Values the
 template refuses reject with `invalidValues` and the problems, before the editor says ready.

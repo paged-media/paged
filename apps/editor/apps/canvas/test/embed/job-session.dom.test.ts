@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The embedded editor's jobs over the real engine (editor ADR 1252): a job
+// The embedded editor's jobs over the real engine (editor ADR 1253): a job
 // is tried in a second engine before it replaces the open one, so a job
 // whose values are refused never touches the active job; a late answer
 // for an older job or revision is dropped; the customer approves one proof

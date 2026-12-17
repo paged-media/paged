@@ -664,7 +664,7 @@ function FinishSection({
   const touch = touchTargetStyle(useTouchSized());
   const [stage, setStage] = useState<"form" | "blocked" | "ready">("form");
   const p = formProgress(rows);
-  // An embedded editor's job (editor ADR 1252): its review, basket and
+  // An embedded editor's job (editor ADR 1253): its review, basket and
   // receipt replace the file actions.
   const jobs = jobSessionStore(useEditorScope());
   const checkout =

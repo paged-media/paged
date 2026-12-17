@@ -182,7 +182,7 @@ describe("resolveDropIntent", () => {
   });
 });
 
-describe("the host's open permission (editor ADR 1252)", () => {
+describe("the host's open permission (editor ADR 1253)", () => {
   test("without File ▸ Open, a document, an import and a picture on no page are refused; a picture onto a page still places", () => {
     const closed = { canOpen: false };
     const doc = { name: "other.paged", type: "" };

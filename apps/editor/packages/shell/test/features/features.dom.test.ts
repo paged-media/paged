@@ -32,7 +32,7 @@ import { entryApplies } from "../../src/registries/types";
 import { createFeatureStore } from "../../src/state/features";
 
 describe("createFeatureStore", () => {
-  test("a denial is a ceiling: no rule before or after lifts it, a glob covers a family (editor ADR 1252)", () => {
+  test("a denial is a ceiling: no rule before or after lifts it, a glob covers a family (editor ADR 1253)", () => {
     const f = createFeatureStore();
     let changes = 0;
     f.onChange(() => (changes += 1));

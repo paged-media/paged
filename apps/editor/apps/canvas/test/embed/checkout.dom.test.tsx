@@ -18,7 +18,7 @@
  */
 
 // The customer's review, basket and receipt in an embedded editor (the
-// brief's 14.08 and 14.09; editor ADR 1252), over the mounted shell and a
+// brief's 14.08 and 14.09; editor ADR 1253), over the mounted shell and a
 // real engine: the basket action waits while its request is pending, an
 // unanswered request is looked up before anything is sent again, and the
 // receipt shows only for the shop's acknowledgement of this very request.

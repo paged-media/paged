@@ -1,4 +1,4 @@
-# ADR 1252 — Embedded jobs: tagged replies, gates, one submission and one permission check
+# ADR 1253 — Embedded jobs: tagged replies, gates, one submission and one permission check
 
 - **Status:** Accepted 2026-12-17. Implements part of the EM track of
   [`direct-layout-plan.md`](../direct-layout-plan.md) ("Embedded editors"); amends ADRs 274, 276,

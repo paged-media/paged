@@ -208,6 +208,6 @@ development URLs, which show the full editor with the notice. The brief's 14.10 
 `apps/canvas/test/embed/permissions.dom.test.tsx` ("DL-14.10").
 
 A host's `permissions` (`export`, `open`, `place`) are feature DENIALS
-([ADR 1252](1252-embedded-jobs.md)): the profile's feature rules still decide what is offered,
+([ADR 1253](1253-embedded-jobs.md)): the profile's feature rules still decide what is offered,
 newest first, but a denied feature stays off whatever a later rule or an `enable` says. Every
 door reads the same check, the command registry's `offered`.

@@ -115,7 +115,7 @@ export interface MountOptions {
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
   /** What the customer may do beyond filling the document (editor ADR
-   *  1252): a permission set to false is withheld at every door. */
+   *  1253): a permission set to false is withheld at every door. */
   permissions?: EditorPermissions;
   /** Start the local document library (OPFS). Default: the plain editor only. */
   library?: boolean;

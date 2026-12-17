@@ -128,7 +128,7 @@ export function useDropIntent(
       target,
       needsSave: documentNeedsSave(scope),
       role,
-      // The one permission check (editor ADR 1252): a drop asks what the
+      // The one permission check (editor ADR 1253): a drop asks what the
       // menus, shortcuts and search ask, whether the command is offered.
       canPlace:
         Boolean(editor?.registries.commands.get(PLACE_DROPPED_COMMAND)) &&

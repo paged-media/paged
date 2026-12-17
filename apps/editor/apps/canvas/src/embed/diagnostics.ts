@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// What an embedded editor tells its integrator (editor ADR 1252; the
+// What an embedded editor tells its integrator (editor ADR 1253; the
 // brief's 14.11): a diagnostic says what went wrong and whose it is. A
 // host-policy problem (a message the bridge refused, a region command with
 // no handler, a permission it does not know, an acknowledgement of another

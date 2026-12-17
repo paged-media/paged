@@ -56,7 +56,7 @@ export type RemoteEditorHandle = {
     source: string,
   ): Promise<{ output: string[]; error: string | null }>;
   on(listener: (event: EditorEvent) => void): () => void;
-  /** What the bridge refused or the editor reported (editor ADR 1252):
+  /** What the bridge refused or the editor reported (editor ADR 1253):
    *  malformed messages either way, missing handlers, an acknowledgement
    *  of another request. The integrator's, never the customer's. */
   onDiagnostic(listener: (diagnostic: Diagnostic) => void): () => void;
@@ -135,7 +135,7 @@ export function connectEditor(
   };
   // The newest job and revision the editor has named. An event about an
   // older revision of the same job, or about a job the editor has since
-  // replaced, is stale and dropped (editor ADR 1252).
+  // replaced, is stale and dropped (editor ADR 1253).
   let latest: JobTag | null = null;
   let activeJob: string | null = null;
   const stale = (event: EditorEvent): boolean => {

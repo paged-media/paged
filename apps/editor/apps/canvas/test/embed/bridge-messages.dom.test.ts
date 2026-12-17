@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The bridge's messages (editor ADR 1252; the brief's 14.11 and R07): each
+// The bridge's messages (editor ADR 1253; the brief's 14.11 and R07): each
 // side checks a message's shape for its type and refuses a malformed one
 // with a diagnostic, never acting on half of it. Replies and events name
 // the job and revision; the host drops a stale one. What the frame asks of

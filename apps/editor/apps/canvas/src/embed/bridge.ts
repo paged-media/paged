@@ -23,7 +23,7 @@
 // init fixes the origin every later message must come from. A message from
 // another window (a sibling frame, the frame itself) is never heard.
 //
-// Editor ADR 1252: every message is checked for its type's shape before
+// Editor ADR 1253: every message is checked for its type's shape before
 // anything acts on it, and a malformed one is refused with a diagnostic to
 // the host (`paged:diagnostic`). A reply names the job and revision the
 // editor answered at. What the editor asks of the host (save, submit, its

@@ -95,7 +95,7 @@ that captures completion and places no order, and restores the author's field an
 exit. The Template panel's Preview as filler, which switches the live session's role, stays
 until that preview is built; it is not built yet (the brief's 14.02).
 
-A filled template reaches a shop as a job ([ADR 1252](1252-embedded-jobs.md)): `load` returns
+A filled template reaches a shop as a job ([ADR 1253](1253-embedded-jobs.md)): `load` returns
 a job token, every reply carries `{jobId, revision}`, values the engine refuses fail the
 `values` gate before the editor reports ready, and the submission carries the proof and the
 quote it was approved with. The engine's role policy stays the authority on what a filler may

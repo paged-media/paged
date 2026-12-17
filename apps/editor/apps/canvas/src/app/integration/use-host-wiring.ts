@@ -29,7 +29,7 @@ export function useHostWiring(
   instance: EditorInstance,
   registries: Registries,
 ): void {
-  // Editor ADR 1252 — the host's permissions, as denials, before the first
+  // Editor ADR 1253 — the host's permissions, as denials, before the first
   // paint: what the host withheld is never drawn, offered or run.
   useLayoutEffect(() => {
     if (instance.denials.length > 0)

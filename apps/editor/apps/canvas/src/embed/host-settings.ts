@@ -18,7 +18,7 @@
  */
 
 // Settings an embedding host provides (the brief's 12.31; editor ADR
-// 1252). The Settings directory shows each value the host fixed as
+// 1253). The Settings directory shows each value the host fixed as
 // "Provided by the host", never lets a local reset change it, and says
 // once, near the scope, when nothing the user changes outlives this
 // editor. This is the host's side: the config carries the values and the

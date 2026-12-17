@@ -18,7 +18,7 @@
  */
 
 // The host's settings as the Settings directory reads them (the brief's
-// 12.31; editor ADR 1252): whether the user's changes outlive this editor,
+// 12.31; editor ADR 1253): whether the user's changes outlive this editor,
 // which values are the host's, and who saves the document.
 
 import { describe, expect, test } from "bun:test";

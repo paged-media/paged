@@ -51,7 +51,7 @@ export const BRIDGED_METHODS = [
   "setFieldValues",
   "setRole",
   "setTheme",
-  // The job model (editor ADR 1252).
+  // The job model (editor ADR 1253).
   "verify",
   "returnTo",
   "checkProof",
@@ -167,7 +167,7 @@ export function embedOrigins(
   return [...new Set([self, ...list])];
 }
 
-// ── Message shapes (editor ADR 1252; the brief's 14.11) ───────────────────
+// ── Message shapes (editor ADR 1253; the brief's 14.11) ───────────────────
 // Each side checks a message's shape for its type before acting on it, and
 // refuses a malformed one with a diagnostic instead of half-acting on it.
 

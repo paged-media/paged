@@ -95,7 +95,7 @@ preset itself now uses the form region. The full and focused editors, and any pr
 [ADR 1248](1248-direct-layout-decisions.md) (its row for ADRs 274, 276, 1225 and 294) replaces
 the one breakpoint with the customer's four width bands, measured on the editor's root as
 before (`widthBand`, `useWidthBand`, `WIDTH_BAND_MIN_PX` in `packages/shell/src/state/compact.ts`;
-[ADR 1252](1252-embedded-jobs.md)):
+[ADR 1253](1253-embedded-jobs.md)):
 
 | Band | Width (CSS px) | Layout |
 | --- | --- | --- |

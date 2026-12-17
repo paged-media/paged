@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The embedded editor's job model (editor ADR 1252): the four gates, the
+// The embedded editor's job model (editor ADR 1253): the four gates, the
 // tags and what is dropped as stale, the paused submission of a failed
 // request, and the proof's id.
 

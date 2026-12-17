@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// One permission check, every door (editor ADR 1252; the brief's embed
+// One permission check, every door (editor ADR 1253; the brief's embed
 // rule 1 and 14.10). The host's permissions become feature denials, a
 // ceiling no rule lifts, and every door asks the same question — does the
 // editor offer this command? — so a withheld permission is refused alike

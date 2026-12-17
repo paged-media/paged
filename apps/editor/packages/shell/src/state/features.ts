@@ -29,7 +29,7 @@
 // document is a permission, checked by the engine.
 //
 // A denial (`deny`) is the host's permission as the editor models it
-// (editor ADR 1252): a ceiling no rule lifts, set when the editor mounts.
+// (editor ADR 1253): a ceiling no rule lifts, set when the editor mounts.
 // Every door asks `allows` — the menus, the context menu, shortcuts, command
 // search, pinned items, a script's or a plugin's `invoke`, drops and the
 // embedding API — so one denial closes them all. It is still the editor's
@@ -94,7 +94,7 @@ export interface FeatureStore {
   /** Fires after any rule changes. */
   onChange(handler: () => void): Disposable;
   /** Withhold a feature for good: no rule set before or after enables it
-   *  (the host's permissions, editor ADR 1252). Optional for a store that
+   *  (the host's permissions, editor ADR 1253). Optional for a store that
    *  predates it. */
   deny?(pattern: FeatureId | readonly FeatureId[]): void;
   /** The denials, oldest first. */

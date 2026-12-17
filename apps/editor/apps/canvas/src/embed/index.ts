@@ -40,7 +40,7 @@ export { connectEditor } from "./connect";
 export type { ConnectConfig, RemoteEditorHandle } from "./connect";
 export { BRIDGED_METHODS } from "./protocol";
 export type { FrameConfig } from "./protocol";
-// The job model (editor ADR 1252).
+// The job model (editor ADR 1253).
 export type {
   Gate,
   GateName,

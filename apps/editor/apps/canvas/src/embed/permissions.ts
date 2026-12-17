@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The host's permissions (editor ADR 1252; the brief's 14.10 and embed
+// The host's permissions (editor ADR 1253; the brief's 14.10 and embed
 // rule 1). A permission names what a customer may do beyond filling the
 // document: export it, open another file, place one. The host can only
 // take away: a permission set to false becomes a feature denial, a ceiling

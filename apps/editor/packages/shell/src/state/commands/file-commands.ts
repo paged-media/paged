@@ -377,7 +377,7 @@ export async function dropFile(
     await editor.registries.commands.invoke(PLACE_DROPPED_COMMAND, payload);
     return;
   }
-  // The one permission check (editor ADR 1252): a dropped file is opened
+  // The one permission check (editor ADR 1253): a dropped file is opened
   // only where File ▸ Open is offered.
   if (!opensFiles(editor)) {
     sinks.pushWarning(t(DROP.notPermitted));

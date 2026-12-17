@@ -111,7 +111,7 @@ export type EditorSurfaces = AppSurfaces<
  */
 export interface HostActions {
   /** Save: the `.paged` bytes, instead of a file write or a download, with
-   *  the job and the revision they hold (editor ADR 1252). The revision is
+   *  the job and the revision they hold (editor ADR 1253). The revision is
    *  saved once the returned promise resolves: an edit made meanwhile stays
    *  unsaved. */
   save?(file: {
@@ -122,7 +122,7 @@ export interface HostActions {
   }): Promise<void> | void;
   /** The actions bar's primary button (`paged.host.submit`) and the
    *  review's basket action: the customer's request for the approved
-   *  proof at the reviewed quote, sent once (editor ADR 1252). It answers
+   *  proof at the reviewed quote, sent once (editor ADR 1253). It answers
    *  with the acknowledgement, or nothing and acknowledges later
    *  (`EditorHandle.acknowledge`). The request is absent only from a
    *  `mountEditor` mount, which has no job model. */
@@ -192,7 +192,7 @@ export function hostCommands(
     out.push({
       id: "paged.host.submit",
       title: t(HOST.submit),
-      // Editor ADR 1252 — an embedded editor's Submit goes through its job
+      // Editor ADR 1253 — an embedded editor's Submit goes through its job
       // session: one request for the approved proof, never two.
       handler: () => {
         const session = scope ? jobSessionOf(scope) : null;
@@ -363,7 +363,7 @@ export interface EditorInstance {
   readonly profile: ResolvedProfile;
   readonly surfaces: EditorSurfaces;
   readonly actions: HostActions;
-  /** The features the host's permissions withhold (editor ADR 1252): set
+  /** The features the host's permissions withhold (editor ADR 1253): set
    *  as denials before the first paint, a ceiling no rule lifts. */
   readonly denials: readonly FeatureId[];
   readonly problems: readonly ProfileProblem[];

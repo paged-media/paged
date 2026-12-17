@@ -143,10 +143,10 @@ export interface EditorConfig {
   actions?: HostActions;
   /** Field values to set once the document is open. One the template
    *  refuses means no `ready`: `createEditor` rejects with an
-   *  `EditorError` of code `invalidValues` (editor ADR 1252). */
+   *  `EditorError` of code `invalidValues` (editor ADR 1253). */
   values?: Readonly<Record<string, FieldInput>>;
   /** The host's id for the job the config's document is (editor ADR
-   *  1252); one is made when absent. Every event and reply names it. */
+   *  1253); one is made when absent. Every event and reply names it. */
   jobId?: string;
   /** The host's product the job is for: part of the proof's id. */
   product?: string;
@@ -154,7 +154,7 @@ export interface EditorConfig {
    *  counts as unanswered, in ms (default 30 s): a `hostTimeout`. */
   hostTimeoutMs?: number;
   /** What the customer may do beyond filling the document (editor ADR
-   *  1252): `export`, `open`, `place`, each allowed unless set to false. A
+   *  1253): `export`, `open`, `place`, each allowed unless set to false. A
    *  permission withheld is refused at every door: menus, the context
    *  menu, shortcuts, command search, pins, drops, scripts and this API
    *  (`exportPdf` refuses with `notPermitted`). Only false changes
@@ -206,7 +206,7 @@ function storageOf(choice: EditorConfig["storage"]): StorageAdapter {
 }
 
 /** Every event names the job and the revision it is about (editor ADR
- *  1252): `job` is null only before the first job opened. */
+ *  1253): `job` is null only before the first job opened. */
 export type EditorEvent = { readonly job: JobTag | null } & (
   | { type: "ready" }
   | { type: "change" }
@@ -221,14 +221,14 @@ export type EditorEvent = { readonly job: JobTag | null } & (
   | { type: "jobStatus"; verification: JobVerification }
   /** The customer's submission moved (pending, unconfirmed, confirmed). */
   | { type: "submission"; submission: Submission }
-  /** Something for the integrator (editor ADR 1252): a host-policy
+  /** Something for the integrator (editor ADR 1253): a host-policy
    *  problem or a document problem, kept apart by `scope`. */
   | { type: "diagnostic"; diagnostic: Diagnostic }
 );
 
 export interface EditorHandle {
   /**
-   * Open a job: its document, and its values (editor ADR 1252). Resolves
+   * Open a job: its document, and its values (editor ADR 1253). Resolves
    * with the job's token once it is the active job; until then the open
    * job stays as it is. A document that does not open rejects with
    * `documentRejected`, refused values with `invalidValues`, and the open
@@ -602,7 +602,7 @@ export async function createEditor(
     },
     save: () => client.exportPaged(),
     async exportPdf(options = {}) {
-      // The one permission check (editor ADR 1252): the API asks what
+      // The one permission check (editor ADR 1253): the API asks what
       // File ▸ Export asks. The engine does not refuse an export yet
       // (Direct Layout EN-3); this is the editor's refusal.
       assertPermitted(registries.commands, EXPORT_PDF_COMMAND, "exportPdf");
@@ -719,7 +719,7 @@ export async function createEditor(
 }
 
 /**
- * The host's actions with their deadlines (editor ADR 1252): a save that
+ * The host's actions with their deadlines (editor ADR 1253): a save that
  * does not answer in time fails as `hostTimeout`, so the edit stays
  * unsaved and the customer is told, instead of the editor waiting for ever.
  * The save also says which job and revision its bytes hold. Submit and its

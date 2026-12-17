@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The embedded editor's job model (editor ADR 1252; the brief's 14.12 and
+// The embedded editor's job model (editor ADR 1253; the brief's 14.12 and
 // its embed rules 2 and 4). A host asks for a job: a document, its values
 // and the product they are for. The job it asked for is not the document
 // on screen until that job's document has opened and its values have been

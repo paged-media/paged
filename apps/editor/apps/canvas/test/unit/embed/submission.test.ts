@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A customer's submission (editor ADR 1252; the brief's 14.08 and 14.09):
+// A customer's submission (editor ADR 1253; the brief's 14.08 and 14.09):
 // one request at a time, the same request on a double submit, an
 // uncertain request looked up before a retry with the same idempotency
 // key, and only the matching acknowledgement confirms.
