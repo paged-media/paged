@@ -188,9 +188,10 @@ describe("SH-10 (UX audit F-01): a drop on an edited document asks first", () =>
     await s.edit();
     await s.drop(targetsFile());
     expect(s.button("replace-document-save")).not.toBeNull();
-    // The default answer is Save, never Don't save.
+    // Cancel starts with focus (ADR 230, amended by Direct Layout 13.14),
+    // never Don't save.
     expect(document.activeElement?.getAttribute("data-testid")).toBe(
-      "replace-document-save",
+      "replace-document-keep",
     );
     await s.click("replace-document-save");
     await settle();

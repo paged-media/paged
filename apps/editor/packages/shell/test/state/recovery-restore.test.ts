@@ -193,3 +193,66 @@ describe("a checkpoint that cannot be written", () => {
     expect(feedback.snapshot().problems).toHaveLength(0);
   });
 });
+
+describe("an editor whose engine stopped", () => {
+  test("closes keeping its copy: the editor started again is offered the seven edits; a clean close keeps nothing", async () => {
+    const fs = memoryFs();
+    const liveness = memoryLiveness();
+    /** An editor with an edited document and a confirmed copy. */
+    const edited = async () => {
+      const journal = new RecoveryJournal(fs, { liveness });
+      const scope = createEditorScope();
+      const close = attachRecovery(scope, {
+        journal,
+        session: await journal.begin(),
+        identify: () => ({ key: "t:1", stable: false }),
+        offers: [],
+      });
+      saveStateOf(scope).dispatch({
+        type: "opened",
+        origin: { kind: "opened", name: "Issue 04" },
+        at: 1,
+      });
+      saveStateOf(scope).dispatch({ type: "dirty", dirty: true });
+      const checkpoint = await writeCheckpoint(
+        scope,
+        {
+          editMark: 7,
+          exportPaged: async () => new Uint8Array([7, 7, 7]),
+          documentMeta: async () => ({ dirty: true }),
+        } as never,
+        { reason: "idle", name: "Issue 04", pages: 2 },
+      );
+      expect(checkpoint?.edits).toBe(7);
+      return close;
+    };
+    const offered = async () => {
+      const journal = new RecoveryJournal(fs, { liveness });
+      await journal.begin();
+      return journal.sweep();
+    };
+
+    await (
+      await edited()
+    )({ keep: true });
+    const offers = await offered();
+    expect(offers.map((c) => [c.document.name, c.edits])).toEqual([
+      ["Issue 04", 7],
+    ]);
+
+    // A clean close (the person closed the editor) keeps nothing.
+    const fresh = memoryFs();
+    const journal = new RecoveryJournal(fresh, { liveness });
+    const scope = createEditorScope();
+    const close = attachRecovery(scope, {
+      journal,
+      session: await journal.begin(),
+      identify: () => ({ key: "t:1", stable: false }),
+      offers: [],
+    });
+    await close();
+    expect(await new RecoveryJournal(fresh, { liveness }).orphans()).toEqual(
+      [],
+    );
+  });
+});

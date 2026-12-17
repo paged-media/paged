@@ -57,8 +57,8 @@ import { defineMessages, t, useStrings } from "@paged-media/strings";
 const M = defineMessages("app.openAsTemplate", {
   command: "Open as template…",
   title: "Open as template",
-  intro:
-    "The document's XML tags describe these fields. The ones you keep become the template's fields.",
+  intro: "Selected tags become editable fields in this template.",
+  toCreate: "Fields to create",
   loading: "Reading the tags…",
   empty: "Nothing in this document is tagged as a field.",
   kindText: "Text",
@@ -77,8 +77,8 @@ const M = defineMessages("app.openAsTemplate", {
   statusNew: "new",
   statusSame: "already a field",
   statusChanged: "now a {kind} field",
-  untagged:
-    "{count, plural, one {Kept, though no tag names it:} other {Kept, though no tag names them:}}",
+  retained: "Retained from the template",
+  existing: "Existing field",
 });
 
 // The menu's segment and the command's category stay English (they are
@@ -247,55 +247,73 @@ function OpenAsTemplateForm(): ReactElement {
           {strings.t(M.empty)}
         </div>
       ) : (
-        <ul
-          style={{
-            margin: 0,
-            padding: 0,
-            listStyle: "none",
-            display: "grid",
-            gap: 4,
-            fontSize: 11.5,
-          }}
-        >
-          {fields.map((f) => (
-            <li key={f.field.name} data-open-as-template-field={f.field.name}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={!skipped.includes(f.field.name)}
-                  onChange={(e) =>
-                    setSkipped(
-                      e.currentTarget.checked
-                        ? skipped.filter((n) => n !== f.field.name)
-                        : [...skipped, f.field.name],
-                    )
-                  }
-                />{" "}
-                <strong>{f.field.label ?? f.field.name}</strong>{" "}
-                <span style={{ color: color.mutedFg }}>
-                  {KIND_NAMES[f.field.kind]
-                    ? strings.t(KIND_NAMES[f.field.kind]!)
-                    : f.field.kind}{" "}
-                  — {targetText(f, strings.t)}
-                </span>{" "}
-                <span
-                  data-open-as-template-status={f.field.name}
-                  style={{ color: color.mutedFg, fontStyle: "italic" }}
-                >
-                  ({status(f)})
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div style={{ margin: "0 0 4px", fontSize: 11, fontWeight: 600 }}>
+            {strings.t(M.toCreate)}
+          </div>
+          <ul
+            data-open-as-template-create=""
+            style={{
+              margin: 0,
+              padding: 0,
+              listStyle: "none",
+              display: "grid",
+              gap: 4,
+              fontSize: 11.5,
+            }}
+          >
+            {fields.map((f) => (
+              <li key={f.field.name} data-open-as-template-field={f.field.name}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!skipped.includes(f.field.name)}
+                    onChange={(e) =>
+                      setSkipped(
+                        e.currentTarget.checked
+                          ? skipped.filter((n) => n !== f.field.name)
+                          : [...skipped, f.field.name],
+                      )
+                    }
+                  />{" "}
+                  <strong>{f.field.label ?? f.field.name}</strong>{" "}
+                  <span style={{ color: color.mutedFg }}>
+                    {KIND_NAMES[f.field.kind]
+                      ? strings.t(KIND_NAMES[f.field.kind]!)
+                      : f.field.kind}{" "}
+                    — {targetText(f, strings.t)}
+                  </span>{" "}
+                  <span
+                    data-open-as-template-status={f.field.name}
+                    style={{ color: color.mutedFg, fontStyle: "italic" }}
+                  >
+                    ({status(f)})
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
+      {/* Direct Layout 13.04: the template's fields no tag names stay, and
+          are shown as staying. */}
       {untagged.length ? (
         <div
           data-open-as-template-untagged=""
           style={{ margin: "8px 0 0", fontSize: 11 }}
         >
-          {strings.t(M.untagged, { count: untagged.length })}{" "}
-          {untagged.map((r) => r.field.label ?? r.field.name).join(", ")}
+          <div style={{ fontWeight: 600 }}>{strings.t(M.retained)}</div>
+          <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+            {untagged.map((r) => (
+              <li key={r.field.name} data-open-as-template-kept={r.field.name}>
+                {r.field.label ?? r.field.name}
+                <span style={{ color: color.mutedFg }}>
+                  {" · "}
+                  {strings.t(M.existing)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
       {derivation?.skipped.length ? (

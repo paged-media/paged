@@ -89,3 +89,33 @@ their panels (F-15).
   `apps/canvas/tests/e2e/uxi-export.spec.ts` (PDF/X-4 without an output intent is refused
   before anything starts, nothing is written and the model and history are unchanged; PDF 1.7
   shows its page stage and a result naming the file and where it went).
+
+## Amendment (2026-12-17): Create guides… and Print… are built; Package… leaves the menus; a download is "Download started"
+
+Amended 2026-12-17 by Direct Layout track DG, see [ADR 1248](1248-direct-layout-decisions.md)
+(DL-D5: the brief's "Soon" items are built). Decision 9's seams close for two of the three:
+
+- **Layout ▸ Create guides…** (`paged.layout.createGuides`, `panels/pages/create-guides-dialog.tsx`)
+  asks for rows and columns, each with a gutter, fitted to the margins or to the page of the
+  current page. It draws the guides it will make on a picture of the page before anything is
+  written; Create writes them as one batch of `insertGuide` operations, one undo step. Gutters
+  that leave the cells no room disable Create and say why.
+- **File ▸ Print…** (`paged.file.print`, `app/print-pdf.ts`) exports the document's PDF through
+  the export door, loads it into a hidden frame of the editor's page sandboxed to
+  `allow-same-origin allow-modals`, and opens that frame's print dialog. A browser whose frame
+  will not print gets the PDF as a named download ("… (print).pdf") with a report that says so;
+  nothing claims a print happened.
+- **File ▸ Package… leaves the menus** until collecting the links and fonts and verifying the
+  bundle work end to end in the browser (13.22, DL-D5): its row is gone, `menu:File/Package…` is
+  deprecated with no replacement, and the migration table keeps the route reserved.
+- **A download is "Download started".** The Export PDF result, a plugin exporter's file and the
+  page images say "Download started: {file}" (with pages and findings), never "Exported … in
+  your downloads": the browser was asked; the editor wrote no file and cannot see where it went
+  (13.19, 13.20). A cancelled export ends at the next page boundary, hands nothing to the
+  browser and keeps the dialog, its preset and its options for a retry.
+
+Tests: `apps/canvas/test/panels/create-guides-dialog.dom.test.tsx`,
+`apps/canvas/test/shell/print.dom.test.tsx`, `apps/canvas/test/shell/export-cancel.dom.test.tsx`
+(Cancel while page 36 is written: 36 pages written, the session cancelled, no download, the
+preset kept), `packages/shell/test/chrome/export-pdf-guided.dom.test.tsx` and the menu-tree
+snapshot.

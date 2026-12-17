@@ -173,7 +173,10 @@ for idml in "${fixtures[@]}"; do
   dir="$OUT/$name"
   rm -rf "$dir"; mkdir -p "$dir"
 
-  export_args=("$idml" "$dir/$name.pdf" --font "$FALLBACK_FONT")
+  # The renderer draws the trim box; a document's declared bleed would grow
+  # the exported page by it (fieldwork-issue-04 declares 3 mm), so the
+  # export is held to the trim as well: the loop compares trim to trim.
+  export_args=("$idml" "$dir/$name.pdf" --font "$FALLBACK_FONT" --bleed 0,0,0,0)
   inspect_args=(--render "$dir/native.png" --default-font "$FALLBACK_FONT")
   if [ -n "$PROFILE" ]; then
     export_args+=(--profile "$PROFILE")

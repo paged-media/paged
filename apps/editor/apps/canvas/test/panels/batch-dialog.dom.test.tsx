@@ -123,7 +123,7 @@ describe("Batch dialog [editor-shell.actions-batch]", () => {
       )
         await h.settle();
       expect(dialog.querySelector("[data-batch-summary]")?.textContent).toBe(
-        "2 saved, 0 failed",
+        "2 downloads requested · 0 failed",
       );
       expect(
         [...dialog.querySelectorAll("[data-batch-log-entry]")].map((e) =>
@@ -140,6 +140,112 @@ describe("Batch dialog [editor-shell.actions-batch]", () => {
       expect(document.querySelector("[data-batch-dialog]")).toBeNull();
     } finally {
       HTMLAnchorElement.prototype.click = click;
+    }
+  });
+
+  test("DL-13.23 — four files with a damaged third: one replace prompt, the third logged at open, three downloads requested", async () => {
+    covers("command:paged.actions.batch");
+    const h = await mountPanel(Both, {
+      id: "paged.actions",
+      document: "blank",
+      registries: (r) => {
+        for (const c of buildBatchCommands()) r.commands.register(c);
+        r.commands.register({
+          id: "test.stamp",
+          title: "Stamp",
+          handler: async () => {
+            await h.client.mutate({
+              op: "createSwatch",
+              args: {
+                spec: {
+                  name: "Stamp",
+                  space: "CMYK",
+                  value: [0, 0, 0, 20],
+                  model: "Process",
+                },
+              },
+            } as never);
+          },
+        });
+      },
+    });
+    await h.click(
+      h.root.querySelector('[data-cockpit-action="actions-record"]')!,
+    );
+    await h.act(() => h.registries.commands.invoke("test.stamp"));
+    await h.click(
+      h.root.querySelector('[data-cockpit-action="actions-stop"]')!,
+    );
+    // Four issues; the third is not a document.
+    const files: File[] = [];
+    for (const n of [1, 2, 3, 4]) {
+      const name = `Issue-0${n}.paged`;
+      if (n === 3) {
+        files.push(new File([new TextEncoder().encode("not a zip")], name));
+        continue;
+      }
+      await h.act(() => h.client.newBlankDocument(612, 792));
+      files.push(new File([(await h.client.exportPaged()).slice()], name));
+    }
+    // The open document has an edit nobody saved: the batch asks once.
+    await h.act(() => h.registries.commands.invoke("test.stamp"));
+    expect((await h.client.documentMeta()).dirty).toBe(true);
+    const asked: string[] = [];
+    const confirm = globalThis.confirm;
+    globalThis.confirm = (text?: string) => {
+      asked.push(String(text));
+      return true;
+    };
+    const downloads: string[] = [];
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    };
+    try {
+      await h.act(() => h.registries.commands.invoke(BATCH_COMMAND));
+      const dialog = document.querySelector<HTMLElement>(
+        "[data-batch-dialog]",
+      )!;
+      await h.user.upload(
+        dialog.querySelector<HTMLInputElement>("[data-batch-files]")!,
+        files,
+      );
+      await h.settle();
+      await h.user.selectOptions(
+        dialog.querySelector<HTMLSelectElement>("[data-batch-format]")!,
+        "pdf",
+      );
+      const run = dialog.querySelector<HTMLButtonElement>("[data-batch-run]")!;
+      expect(run.textContent).toBe("Run 4 files");
+      await h.click(run);
+      for (
+        let i = 0;
+        i < 80 && !dialog.querySelector("[data-batch-summary]");
+        i++
+      )
+        await h.settle();
+      // One replace prompt, before the first file.
+      expect(asked).toHaveLength(1);
+      expect(dialog.querySelector("[data-batch-summary]")?.textContent).toBe(
+        "3 downloads requested · 1 failed",
+      );
+      const entries = [
+        ...dialog.querySelectorAll<HTMLElement>("[data-batch-log-entry]"),
+      ];
+      expect(
+        entries.map((e) => e.getAttribute("data-batch-log-entry")),
+      ).toEqual(["ok", "ok", "failed", "ok"]);
+      expect(entries[2]!.textContent).toStartWith(
+        "Issue-03.paged: open failed",
+      );
+      expect(downloads).toEqual([
+        "Issue-01.pdf",
+        "Issue-02.pdf",
+        "Issue-04.pdf",
+      ]);
+    } finally {
+      HTMLAnchorElement.prototype.click = click;
+      globalThis.confirm = confirm;
     }
   });
 });

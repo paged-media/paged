@@ -86,6 +86,9 @@ interface RecoveryState {
   writing: Promise<RecoveryCheckpoint | null> | null;
   /** The last checkpoint could not be written, and the user was told. */
   checkpointFailed: boolean;
+  /** The newest checkpoint of the open document the journal confirmed
+   *  (Direct Layout 13.25: Editing stopped names it). */
+  point: RecoveryPoint | null;
   /** Bumped by every purge: a checkpoint whose export started before one
    *  is not written after it (it would hold work that was just saved). */
   generation: number;
@@ -99,6 +102,7 @@ const STATE = scoped("recovery", (): RecoveryState => ({
   baseMark: 0,
   writing: null,
   checkpointFailed: false,
+  point: null,
   generation: 0,
   listeners: new Set(),
 }));
@@ -119,7 +123,7 @@ function changed(st: RecoveryState): void {
 export function attachRecovery(
   scope: EditorScope,
   attachment: RecoveryAttachment,
-): () => Promise<void> {
+): RecoveryClose {
   const st = scope.get(STATE);
   st.attachment = attachment;
   st.offers = [...attachment.offers];
@@ -142,20 +146,57 @@ export function attachRecovery(
       if (saved !== null && !now.dirty) void purgeCheckpoints(scope);
     }
   });
-  return async () => {
+  return async (options = {}) => {
     off();
     if (st.attachment !== attachment) return;
     for (const o of st.offers) o.release();
     st.offers = [];
     st.attachment = null;
+    st.point = null;
     changed(st);
-    await attachment.session.end();
+    // An editor whose engine stopped keeps its copies for the next start
+    // (Direct Layout 13.25): its unsaved work was never saved.
+    if (options.keep) await attachment.session.leave();
+    else await attachment.session.end();
   };
 }
+
+/** How an editor's recovery session closes: cleanly (its checkpoints go),
+ *  or, with `keep`, leaving them to be offered at the next start. */
+export type RecoveryClose = (options?: { keep?: boolean }) => Promise<void>;
 
 /** Is a journal kept for this editor? */
 export function recoveryAttached(scope: EditorScope): boolean {
   return scope.get(STATE).attachment !== null;
+}
+
+/** A recovery copy of the open document the journal confirmed: when it
+ *  was kept and the unsaved changes it holds. */
+export interface RecoveryPoint {
+  readonly at: number;
+  readonly edits: number;
+}
+
+/** What `scope`'s editor can say about getting its unsaved work back: no
+ *  journal kept, none confirmed yet, or the newest confirmed copy. A
+ *  `useSyncExternalStore` source (the snapshot is stable until it
+ *  changes). */
+export interface RecoveryPointView {
+  subscribe(listener: () => void): () => void;
+  current(): RecoveryPoint | "none" | "not-kept";
+}
+
+export function recoveryPoint(scope: EditorScope): RecoveryPointView {
+  const st = scope.get(STATE);
+  return {
+    subscribe(listener) {
+      st.listeners.add(listener);
+      return () => {
+        st.listeners.delete(listener);
+      };
+    },
+    current: () => (st.attachment === null ? "not-kept" : (st.point ?? "none")),
+  };
 }
 
 /** The checkpoints offered for recovery, oldest question first. */
@@ -243,6 +284,8 @@ export async function writeCheckpoint(
     });
     if (checkpoint) {
       st.checkpointMark = mark;
+      st.point = { at: checkpoint.at, edits: checkpoint.edits };
+      changed(st);
       saveStateOf(scope).dispatch({ type: "checkpoint", at: checkpoint.at });
     }
     return checkpoint;
@@ -298,6 +341,8 @@ export async function purgeCheckpoints(scope: EditorScope): Promise<void> {
   const attachment = st.attachment;
   if (!attachment) return;
   st.checkpointMark = null;
+  st.point = null;
+  changed(st);
   st.generation += 1;
   // Queued in the session at once: a checkpoint written after this call
   // lands after the purge, never under it.

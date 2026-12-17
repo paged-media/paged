@@ -131,3 +131,34 @@ Tests: `apps/canvas/test/shell/write-back-destination.dom.test.tsx` (the shell o
 and the app's save: Cancel, a failed load, Save in the question, a cancelled picker and the input
 fallback leave A the destination and B's handle unwritten; an opened IDML's first save asks, its
 file is never written) and `packages/shell/test/stores/module-stores.test.ts`.
+
+## Amendment (2026-12-17): Save a working copy; a failed file write is a stated conflict, never a download
+
+Amended 2026-12-17 by Direct Layout track DG (13.11, 13.12), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Save a working copy** (13.11). An imported document's first save, and File ▸ Save a copy…
+  (`paged.file.saveCopy`), ask in one dialog (`chrome/file-dialogs/SaveWorkingCopyDialog.tsx`,
+  `askWorkingCopy`) where the `.paged` goes: a file chosen through the platform's save picker, the
+  browser library alone, or, where the platform cannot ask, a download named as one ("Download
+  copy"). The chosen file becomes the destination only once a write to it succeeded
+  (`writeToChosenFile` commits after the write); a copy becomes it only when asked. A cancelled
+  picker keeps the dialog open with "No location was chosen. Nothing was saved."; Cancel reports
+  the save as cancelled. This replaces the previous amendment's "a cancelled question saves
+  nothing and reports nothing".
+- **A failed file write is a conflict** (13.12). When the file does not take a save (permission
+  declined, the file gone, a write error, or the file changed on disk since the editor read or
+  wrote it, checked against its last-modified time and size), the save no longer downloads and no
+  longer marks the document saved: it stays dirty, the save state is `not-synced` with the library
+  revision kept, and `not-synced` now outranks `editing` until a save reaches the file. Couldn't
+  update file (`chrome/file-dialogs/FileConflictDialog.tsx`) sets the library revision, the file's
+  last written revision and any download request side by side, with Save a copy (focused), Retry
+  access (asks for permission again) or, for a file changed on disk, Replace file. The failure
+  stays in Activity (operation feedback, kind `conflict`) until a save reaches the file.
+- **A download is a request.** The status reads "Download started" and "Download requested:
+  {name}. The browser was asked; no file was written by the editor."
+
+Tests: `apps/canvas/test/shell/save-dialogs.dom.test.tsx` (DL-13.11, DL-13.12, the library as a
+destination, Save a copy, a file changed on disk),
+`apps/canvas/test/shell/write-back-destination.dom.test.tsx`,
+`apps/canvas/test/unit/app/save-paged.test.ts` and `packages/repository/test/save-state.test.ts`.
