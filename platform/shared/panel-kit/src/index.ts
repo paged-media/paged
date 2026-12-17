@@ -79,8 +79,11 @@ export {
 } from "./tabs";
 export {
   FieldInput,
+  FieldLabel,
+  FieldScope,
   FieldSelect,
   FieldTextarea,
+  focusLabelled,
   LabelledBy,
   NamedAs,
   useFieldName,

@@ -43,6 +43,7 @@ import { useId, useState } from "react";
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
 import {
+  FieldLabel,
   LabelledBy,
   Segment,
   useDisclosure,
@@ -166,30 +167,35 @@ function LeafRow({
   if (stack) {
     return (
       <div className="mb-px">
-        <div
+        <FieldLabel
+          as="div"
           id={labelId}
           className="text-[11.5px] mb-[5px]"
           style={{ color: "var(--pg-muted-fg)" }}
         >
           {label}
           {adornment}
-        </div>
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        </FieldLabel>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     );
   }
   return (
     <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span
+      <FieldLabel
         id={labelId}
         className="text-xs"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {label}
         {adornment}
-      </span>
+      </FieldLabel>
       <div className="min-w-0">
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     </div>
   );
@@ -471,16 +477,19 @@ function ClusterCell(props: {
   const row = useRowLabelId();
   return (
     <div className="flex min-w-0 flex-col gap-[3px]">
-      <LabelledBy id={row ? `${row} ${props.id}` : props.id}>
+      <LabelledBy
+        id={row ? `${row} ${props.id}` : props.id}
+        text={props.sublabel}
+      >
         {props.children}
       </LabelledBy>
-      <span
+      <FieldLabel
         id={props.id}
         className="select-none text-center text-[8.5px]"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {props.sublabel}
-      </span>
+      </FieldLabel>
     </div>
   );
 }

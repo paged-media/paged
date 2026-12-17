@@ -24,7 +24,12 @@
 
 import { useId, type ReactNode } from "react";
 
-import { LabelledBy, status, useDisclosure } from "@paged-media/panel-kit";
+import {
+  FieldLabel,
+  LabelledBy,
+  status,
+  useDisclosure,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { Icon } from "../../icons";
@@ -157,7 +162,7 @@ export function Row({
         marginBottom: 8,
       }}
     >
-      <span
+      <FieldLabel
         id={labelId}
         style={{
           fontSize: 12,
@@ -167,8 +172,10 @@ export function Row({
         }}
       >
         {label}
-      </span>
-      <LabelledBy id={labelId}>{children}</LabelledBy>
+      </FieldLabel>
+      <LabelledBy id={labelId} text={label}>
+        {children}
+      </LabelledBy>
     </div>
   );
 }

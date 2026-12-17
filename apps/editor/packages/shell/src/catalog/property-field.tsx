@@ -41,7 +41,12 @@ import { useEffect, useId, useState } from "react";
 
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
-import { IconButton, LabelledBy, NamedAs } from "@paged-media/panel-kit";
+import {
+  FieldLabel,
+  IconButton,
+  LabelledBy,
+  NamedAs,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { Input } from "../components/ui/input";
@@ -900,16 +905,18 @@ function LabelledRow({
   if (!label) return <>{children}</>;
   return (
     <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span
+      <FieldLabel
         id={labelId}
         className="text-xs"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {label}
         {adornment}
-      </span>
+      </FieldLabel>
       <div className="min-w-0">
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     </div>
   );

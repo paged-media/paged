@@ -27,19 +27,173 @@
 // control without a name of its own takes one from the nearest of them
 // (`useFieldName`). One row fixes every control in it, and one control
 // fixes every row it is used in.
+//
+// A label repeated across open panels ("Space before" in Paragraph and in
+// Style Options) would name two fields alike, and a screen reader could
+// not tell which panel a field is in (Direct Layout DL-11.03). A panel's
+// fields sit in a `FieldScope` that names the panel (and, where it says
+// so, the object); a row that says its label's words (`LabelledBy text`)
+// is counted, and while another scope has a row of the same words, the
+// field's name adds its scope's: "Space before, Paragraph". A label used
+// once names its field alone, as before. `FieldLabel` is the visible
+// label: a click on it focuses the control it names, and only that one.
 
 import * as React from "react";
 
-type Naming = { id: string } | { name: string };
+type Naming =
+  { id: string; scopeId?: string } | { name: string; scopeName?: string };
 const FieldNaming = React.createContext<Naming | undefined>(undefined);
 
-/** Name the controls inside by the element with id `id` (the row's
- *  visible label). */
-export function LabelledBy(props: {
+// ------------------------------------------------------------ scopes
+
+interface Scope {
   id: string;
+  name: string;
+}
+const FieldScopeContext = React.createContext<Scope | null>(null);
+
+/** Which scopes use which label words, across every open panel of the
+ *  page. A label is REPEATED for a scope when another scope uses it. */
+class LabelUse {
+  private readonly uses = new Map<string, Map<string, number>>();
+  private readonly listeners = new Set<() => void>();
+
+  add(words: string, scope: string): () => void {
+    const by = this.uses.get(words) ?? new Map<string, number>();
+    this.uses.set(words, by);
+    by.set(scope, (by.get(scope) ?? 0) + 1);
+    this.changed();
+    return () => {
+      const n = (by.get(scope) ?? 1) - 1;
+      if (n > 0) by.set(scope, n);
+      else by.delete(scope);
+      if (by.size === 0) this.uses.delete(words);
+      this.changed();
+    };
+  }
+
+  repeated(words: string, scope: string): boolean {
+    const by = this.uses.get(words);
+    if (!by) return false;
+    for (const other of by.keys()) if (other !== scope) return true;
+    return false;
+  }
+
+  /** Some label of `scope` is repeated in another scope. */
+  anyRepeated(scope: string): boolean {
+    for (const [words, by] of this.uses)
+      if (by.has(scope) && this.repeated(words, scope)) return true;
+    return false;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private changed(): void {
+    for (const l of [...this.listeners]) l();
+  }
+}
+
+const LABEL_USE = new LabelUse();
+
+/** An answer of the label counts, as a view (ADR 229): re-read whenever a
+ *  count changes, never memoized beside it. */
+function useLabelUse(read: () => boolean): boolean {
+  return React.useSyncExternalStore(LABEL_USE.subscribe, read, read);
+}
+
+/** Name the group of the fields inside: a panel ("Paragraph"), or a panel
+ *  and its object ("Style Options, Feature title"). Its words join a
+ *  field's name only where the field's label is repeated in another
+ *  scope; then a hidden element carries them for `aria-labelledby`. */
+export function FieldScope(props: {
+  name: string;
   children?: React.ReactNode;
 }): React.ReactElement {
-  return <FieldNaming value={{ id: props.id }}>{props.children}</FieldNaming>;
+  const id = React.useId();
+  const shown = useLabelUse(() => LABEL_USE.anyRepeated(id));
+  return (
+    <FieldScopeContext value={{ id, name: props.name }}>
+      {shown ? (
+        <span id={id} hidden data-field-scope="">
+          {props.name}
+        </span>
+      ) : null}
+      {props.children}
+    </FieldScopeContext>
+  );
+}
+
+/** Count a label's words for the scope it is in, and say whether another
+ *  scope uses them too. */
+function useRepeatedIn(scope: string | null, words: string | undefined) {
+  React.useEffect(() => {
+    if (scope === null || !words) return;
+    return LABEL_USE.add(words, scope);
+  }, [scope, words]);
+  return useLabelUse(() =>
+    scope !== null && words ? LABEL_USE.repeated(words, scope) : false,
+  );
+}
+
+/** Name the controls inside by the element with id `id` (the row's
+ *  visible label). With `text`, the label's words: counted, so a label
+ *  repeated in another open panel adds its panel's name. */
+export function LabelledBy(props: {
+  id: string;
+  text?: string;
+  children?: React.ReactNode;
+}): React.ReactElement {
+  const scope = React.useContext(FieldScopeContext);
+  const repeated = useRepeatedIn(scope?.id ?? null, props.text);
+  return (
+    <FieldNaming
+      value={{
+        id: props.id,
+        scopeId: repeated && scope ? scope.id : undefined,
+      }}
+    >
+      {props.children}
+    </FieldNaming>
+  );
+}
+
+/** The first control `aria-labelledby` names by `labelId`, focused. */
+export function focusLabelled(labelId: string, root?: ParentNode): boolean {
+  const within = root ?? document;
+  const el = within.querySelector<HTMLElement>(
+    `[aria-labelledby~="${CSS.escape(labelId)}"]`,
+  );
+  if (!el || (el as HTMLInputElement).disabled) return false;
+  el.focus();
+  return true;
+}
+
+/** A row's visible label: the element `LabelledBy` names its controls
+ *  by (a `span`, or a `div` with `as="div"`). A click on it focuses the
+ *  control it names. */
+export function FieldLabel(
+  props: {
+    id: string;
+    as?: "span" | "div";
+  } & React.HTMLAttributes<HTMLElement>,
+): React.ReactElement {
+  const { id, as, onClick, ...rest } = props;
+  const Tag = as ?? "span";
+  return (
+    <Tag
+      {...rest}
+      id={id}
+      onClick={(e: React.MouseEvent<HTMLElement>) => {
+        onClick?.(e);
+        if (!e.defaultPrevented) focusLabelled(id);
+      }}
+    />
+  );
 }
 
 /** Name the controls inside `name`, where no visible label does. With
@@ -51,9 +205,21 @@ export function NamedAs(props: {
   children?: React.ReactNode;
 }): React.ReactElement {
   const above = React.useContext(FieldNaming);
+  const scope = React.useContext(FieldScopeContext);
+  const repeated = useRepeatedIn(
+    props.fallback && above ? null : (scope?.id ?? null),
+    props.name,
+  );
   if (props.fallback && above) return <>{props.children}</>;
   return (
-    <FieldNaming value={{ name: props.name }}>{props.children}</FieldNaming>
+    <FieldNaming
+      value={{
+        name: props.name,
+        scopeName: repeated && scope ? scope.name : undefined,
+      }}
+    >
+      {props.children}
+    </FieldNaming>
   );
 }
 
@@ -73,9 +239,17 @@ export function useFieldName(own?: FieldName): FieldName {
     };
   }
   if (!naming) return {};
-  return "id" in naming
-    ? { "aria-labelledby": naming.id }
-    : { "aria-label": naming.name };
+  if ("id" in naming)
+    return {
+      "aria-labelledby": naming.scopeId
+        ? `${naming.id} ${naming.scopeId}`
+        : naming.id,
+    };
+  return {
+    "aria-label": naming.scopeName
+      ? `${naming.name}, ${naming.scopeName}`
+      : naming.name,
+  };
 }
 
 /** The id of the row label naming the controls here, if a `LabelledBy`
