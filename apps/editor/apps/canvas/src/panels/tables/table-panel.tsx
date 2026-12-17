@@ -105,6 +105,10 @@ import type {
 
 import { useAddressOfElement } from "../../document/object-model";
 import { CoreCommandButton } from "../../commands/core-command-dialog";
+import {
+  tableLineMutation,
+  type TableLineOp,
+} from "../../commands/target-commands";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { mutateReported } from "@paged-media/shell";
 
@@ -351,19 +355,12 @@ export function TablePanel() {
     } as Value);
   };
 
-  const tableLineOp = (
-    op:
-      | "insertTableRow"
-      | "deleteTableRow"
-      | "insertTableColumn"
-      | "deleteTableColumn",
-    at: number,
-  ) => {
+  // The row and column buttons run the table commands' op (Direct Layout
+  // MN-3: `paged.table.insertRowAbove`, `deleteRow`, …); a refusal reaches
+  // the Problems panel as every reported mutation's does.
+  const tableLineOp = (op: TableLineOp, at: number) => {
     if (!cell) return;
-    void mutateReported(client, {
-      op,
-      args: { storyId: cell.storyId, tableId: cell.tableId, at },
-    });
+    void mutateReported(client, tableLineMutation(cell, op, at));
   };
 
   // ── Spans (v35 setCellSpan). No read-back path on the cell surface

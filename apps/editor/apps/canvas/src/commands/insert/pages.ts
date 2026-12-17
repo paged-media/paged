@@ -76,11 +76,21 @@ export async function addPage(
   paged: PagedEditor,
   report: InsertReport,
 ): Promise<InsertOutcome> {
+  return addPageAfter(paged, report, null);
+}
+
+/** A fresh page after page `pageId`, else after the current one (Direct
+ *  Layout MN-3: a page's context menu names its page). */
+export async function addPageAfter(
+  paged: PagedEditor,
+  report: InsertReport,
+  pageId: string | null,
+): Promise<InsertOutcome> {
   if (blockedFor(paged, report, "Add page")) return REFUSED;
-  const target = currentPageTarget(paged);
+  const after = pageId ?? currentPageTarget(paged)?.pageId ?? null;
   const reply = await paged.client.mutate({
     op: "insertPage",
-    args: { afterPageId: target?.pageId ?? null, masterId: null },
+    args: { afterPageId: after, masterId: null },
   });
   const refusal = refusalOf(reply);
   if (refusal) {

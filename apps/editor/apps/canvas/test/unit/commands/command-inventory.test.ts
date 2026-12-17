@@ -66,6 +66,7 @@ import { buildClipboardCommands } from "../../../src/commands/clipboard-commands
 import { buildSvgCommands } from "../../../src/commands/svg-commands";
 import { buildAssetExportCommands } from "../../../src/asset-export/commands";
 import { buildVerbCommands } from "../../../src/commands/verb-commands";
+import { buildTargetCommands } from "../../../src/commands/target-commands";
 import {
   CANVAS_CONTEXT_MENU_COMMAND,
   SELECT_ABOVE_COMMAND,
@@ -137,7 +138,7 @@ const SITES: Record<string, number> = {
   // (the gate's DYNAMIC_SITES; not part of the static surface).
   "packages/shell/src/layout/direct/workspace-chooser-menu.ts": 1,
   // Editor ADR 1252 — the Settings window.
-  "packages/shell/src/settings/SettingsDialog.tsx": 1,
+  "packages/shell/src/settings/SettingsDialog.tsx": 2,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -227,7 +228,12 @@ const INLINE_IDS: Record<string, string[]> = {
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": [
     "paged.view.focusWorkspaceOptions",
   ],
-  "packages/shell/src/settings/SettingsDialog.tsx": ["paged.settings.open"],
+  "packages/shell/src/settings/SettingsDialog.tsx": [
+    "paged.settings.open",
+    // Direct Layout MN-3 — a page of the window by command.
+    "paged.settings.show.shortcuts",
+    "paged.settings.show.models",
+  ],
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
@@ -272,6 +278,7 @@ function tableIds(): string[] {
     ...buildStarCommands(noop, noop),
     ...buildBarcodeCommands(noop, noop),
     ...buildCoreCommandEntries(),
+    ...buildTargetCommands(noop),
     ...buildTransformCommands(noop),
     ...GLOBAL_LIGHT_COMMANDS,
     ...INSERT_TABLE_DIALOG_COMMANDS,
@@ -397,6 +404,7 @@ describe("the host command inventory", () => {
       "SELECT_ALL_COMMAND",
       "FIND_COMMANDS",
       "buildCoreCommandEntries()",
+      "targetCommands",
       "saveCopy",
     ]);
   });

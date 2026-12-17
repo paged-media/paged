@@ -131,6 +131,30 @@ describe("the Settings directory", () => {
     ).toBe("Standard");
   });
 
+  test("Settings: Shortcut lookup and Settings: Models and processing open the window on their page", async () => {
+    covers(
+      "command:paged.settings.show.shortcuts",
+      "command:paged.settings.show.models",
+    );
+    mount();
+    for (const [command, page] of [
+      ["paged.settings.show.shortcuts", "shortcuts"],
+      ["paged.settings.show.models", "models"],
+    ] as const) {
+      await act(async () => {
+        await H.commands!.invoke(command);
+      });
+      expect({
+        command,
+        selected: need(`[data-settings-page-tab="${page}"]`).getAttribute(
+          "aria-selected",
+        ),
+      }).toEqual({ command, selected: "true" });
+      act(() => need("[data-settings-done]").click());
+      expect(q("[data-settings-dialog]")).toBeNull();
+    }
+  });
+
   test("DL-12.02 — search ranks names and aliases with value and owner, deep-links, and a cleared query restores the section and its offset; bleed leads to Document setup", async () => {
     const scope = mount();
     act(() => {

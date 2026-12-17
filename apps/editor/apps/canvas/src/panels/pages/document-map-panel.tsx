@@ -57,6 +57,7 @@ import {
   useEffectEvent,
   useMemo,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
 } from "react";
 
@@ -74,6 +75,7 @@ import {
   useDocument,
   useDocumentMeta,
   useDocumentStats,
+  useEditorScope,
   type PanelProps,
   type SpreadEntry,
 } from "@paged-media/shell";
@@ -108,6 +110,11 @@ import {
   type LensActions,
   type LensId,
 } from "./page-lenses";
+import {
+  documentMapLens,
+  setDocumentMapLens,
+  subscribeDocumentMapLens,
+} from "./document-map-lens";
 
 const M = defineMessages("app.cockpitDocumentMapPanel", {
   title: "Document Map",
@@ -286,7 +293,15 @@ export function DocumentMapPanel(_props: PanelProps) {
   const [adding, setAdding] = useState(false);
   // Editor ADR "Page lenses and semantic zoom": the lens shown; Data only
   // while the document has a data binding.
-  const [lensChoice, setLens] = useState<LensId>("pages");
+  // The lens lives in the editor's scope: "Document map: Headings" and
+  // "Objects" choose it before they open the panel (Direct Layout MN-3).
+  const mapScope = useEditorScope();
+  const lensChoice = useSyncExternalStore(
+    (l) => subscribeDocumentMapLens(mapScope, l),
+    () => documentMapLens(mapScope),
+    () => "pages" as LensId,
+  );
+  const setLens = (next: LensId) => setDocumentMapLens(mapScope, next);
   const lenses = lensesFor(useHasDataBinding());
   const lens = lenses.includes(lensChoice) ? lensChoice : "pages";
   const selection = useSelection();
