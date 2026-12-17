@@ -110,16 +110,6 @@
       "count": 1
     }
   },
-  "apps/editor/apps/devtools/src/App.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "apps/editor/apps/devtools/src/RenderPane.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "apps/editor/packages/shell/src/chrome/CommandPalette.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
