@@ -268,6 +268,17 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   restart: "Restart",
   bodyNoCopy:
     "Nothing more can be changed in this session, and the change in progress was not applied. No recovery copy of the work since the last save could be confirmed: reloading may lose it.",
+  bodyRestartNoCopy:
+    "Nothing more can be changed in this session, and the change in progress was not applied. No copy of the edits since the last save is kept: restart the editor to go on from the last saved version.",
+  bodyHostNoCopy:
+    "Nothing more can be changed in this session, and the change in progress was not applied. No copy of the edits since the last save is kept: close the editor and open it again to go on from the last saved version.",
+  saved: "Last save: {where} · {time}",
+  savedRevision: "Last save: {where} · {time} · revision {revision}",
+  notSaved: "Not saved since it was opened",
+  whereHost: "the host",
+  whereLibrary: "this browser's library",
+  whereDownload: "download of {name}",
+  reportSaved: "Saved: {saved}",
   point: "Last recovery copy: {time} · {changes}",
   changes: "{count, plural, one {one change} other {# changes}}",
   noPoint: "No recovery copy could be confirmed",
