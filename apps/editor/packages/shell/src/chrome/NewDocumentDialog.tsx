@@ -30,7 +30,7 @@
 
 import { useEffect, useState } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { Segment, Tab } from "@paged-media/panel-kit";
+import { Segment, Tab, TabList } from "@paged-media/panel-kit";
 import {
   DOCUMENT_UNITS,
   KitSelect,
@@ -286,11 +286,7 @@ export function NewDocumentDialog() {
         <div style={bodyStyle}>
           {/* Purpose: the categories and their presets. */}
           <div style={{ minWidth: 0 }}>
-            <div
-              role="tablist"
-              aria-label={strings.t(M.purpose)}
-              style={tabsStyle}
-            >
+            <TabList label={strings.t(M.purpose)} style={tabsStyle}>
               {PRESET_CATEGORIES.map((c) => (
                 <Tab
                   key={c}
@@ -302,7 +298,7 @@ export function NewDocumentDialog() {
                   {strings.t(CATEGORY_WORDS[c])}
                 </Tab>
               ))}
-            </div>
+            </TabList>
             {category === "custom" ? (
               <p data-new-document-custom style={hintStyle}>
                 {strings.t(M.customHint)}

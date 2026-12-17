@@ -72,6 +72,12 @@ export {
   type TabProps,
 } from "./controls";
 export {
+  TabList,
+  TabPanel,
+  type TabListProps,
+  type TabPanelProps,
+} from "./tabs";
+export {
   FieldInput,
   FieldSelect,
   FieldTextarea,

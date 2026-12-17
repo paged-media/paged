@@ -252,4 +252,41 @@ describe("New document", () => {
       "8.5 × 11 in · 1 page · 1 column",
     );
   });
+
+  test("the purpose tabs are one tab stop; the arrow keys choose a purpose", async () => {
+    covers("command:paged.file.newDialog");
+    mount();
+    await open();
+    const tab = (c: string) => need(`[data-new-document-category="${c}"]`);
+    const chosen = () =>
+      [...document.querySelectorAll("[data-new-document-category]")]
+        .filter((t) => t.getAttribute("aria-selected") === "true")
+        .map((t) => t.getAttribute("data-new-document-category"));
+    const start = chosen()[0]!;
+    const stops = [
+      ...document.querySelectorAll<HTMLElement>("[data-new-document-category]"),
+    ].filter((t) => t.tabIndex >= 0);
+    expect(
+      stops.map((t) => t.getAttribute("data-new-document-category")),
+    ).toEqual([start]);
+    act(() => tab(start).focus());
+    act(() => {
+      fireEvent.keyDown(tab(start), { key: "Home" });
+    });
+    expect(chosen()).toEqual(["print"]);
+    expect(document.activeElement).toBe(tab("print"));
+    act(() => {
+      fireEvent.keyDown(tab("print"), { key: "ArrowRight" });
+    });
+    expect(chosen()).toEqual(["digital"]);
+    act(() => {
+      fireEvent.keyDown(tab("digital"), { key: "End" });
+    });
+    expect(chosen()).toEqual(["custom"]);
+    act(() => {
+      fireEvent.keyDown(tab("custom"), { key: "Home" });
+    });
+    expect(chosen()).toEqual(["print"]);
+    expect(document.activeElement).toBe(tab("print"));
+  });
 });
