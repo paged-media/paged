@@ -18,10 +18,5 @@
     "react-hooks/refs": {
       "count": 1
     }
-  },
-  "modules/web/packages/web-bundle/src/panels/web-source-panel.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 11
-    }
   }
 }
