@@ -906,5 +906,6 @@
   "shell.readiness.blocked": "Blockiert",
   "shell.readiness.attention": "Braucht Aufmerksamkeit",
   "shell.readiness.ready": "Bereit",
-  "shell.readiness.approved": "Freigegeben"
+  "shell.readiness.approved": "Freigegeben",
+  "shell.list.targetUnnamed": "Objekt {index}"
 }

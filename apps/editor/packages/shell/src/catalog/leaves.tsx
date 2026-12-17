@@ -57,6 +57,7 @@ import {
   LengthInput,
   ColorPicker,
   NumberInput,
+  type NumberInputProps,
   type NumericCommitMeta,
   type RelativeEdit,
 } from "@paged-media/ui";
@@ -229,7 +230,17 @@ function useNumericLeafWrites(
       : null;
   return {
     onCommit: (n: number, meta?: NumericCommitMeta) => {
-      if (committer) committer.commit(meta?.coalesceKey ?? null, write(n));
+      // A value typed over several objects of which some are locked goes
+      // to the others only (the field's preview named the skipped ones).
+      if (meta?.skipped?.length && commitEach) {
+        commitEach(() => ({ type: "length", value: n }) as Value);
+        return;
+      }
+      // The arrow steps of one burst join one undo step (Direct Layout
+      // 11.13); a typed commit or a scrub's release ends its run.
+      if (committer && meta?.source === "step" && meta.coalesceKey)
+        committer.step(meta.coalesceKey, write(n));
+      else if (committer) committer.commit(meta?.coalesceKey ?? null, write(n));
       else write(n)(null);
     },
     onPreview: previewable
@@ -256,6 +267,36 @@ function useNumericLeafWrites(
   };
 }
 
+/** The one numeric field's presentation a leaf takes from its props: the
+ *  step and precision, the bar or inline variant (one property shown in
+ *  the bar, the inspector and an inline editor reads and steps alike,
+ *  Direct Layout 11.13), the targets an entry is previewed over, and the
+ *  field's state beside its value (Direct Layout §3). */
+function numericChromeOf(props: Record<string, unknown>) {
+  const num = (key: string) =>
+    typeof props[key] === "number" ? (props[key] as number) : undefined;
+  const variant =
+    props.variant === "bar" || props.variant === "inline"
+      ? (props.variant as "bar" | "inline")
+      : undefined;
+  return {
+    step: num("step"),
+    precision: num("precision"),
+    variant,
+    targets: Array.isArray(props.targets)
+      ? (props.targets as NonNullable<NumberInputProps["targets"]>)
+      : undefined,
+    state:
+      props.fieldState && typeof props.fieldState === "object"
+        ? (props.fieldState as NumberInputProps["state"])
+        : undefined,
+    onReset:
+      typeof props.onReset === "function"
+        ? (props.onReset as () => void)
+        : undefined,
+  };
+}
+
 /** The value is data-bound (`props.bound`, PropertyField's verdict). */
 function boundOf(props: Record<string, unknown>): boolean | string | undefined {
   return props.bound === true || typeof props.bound === "string"
@@ -279,6 +320,7 @@ export function LengthLeaf({ value, onCommit, props }: LeafProps) {
     <LeafRow {...rowProps(props)}>
       <span data-seam={seam ? "true" : undefined} className="contents">
         <LengthInput
+          {...numericChromeOf(props)}
           valuePt={seam ? null : pointValue}
           mixed={!seam && props.mixed === true}
           bound={seam ? undefined : boundOf(props)}
@@ -315,6 +357,7 @@ export function NumericScrubLeaf({ value, onCommit, props }: LeafProps) {
     <LeafRow {...rowProps(props)}>
       <span data-seam={seam ? "true" : undefined} className="contents">
         <NumberInput
+          {...numericChromeOf(props)}
           value={seam ? null : pointValue}
           mixed={!seam && props.mixed === true}
           bound={seam ? undefined : boundOf(props)}

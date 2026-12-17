@@ -59,10 +59,17 @@ export {
 } from "./gestures/gesture-escape";
 
 export {
+  adaptiveDigits,
+  asRelativeEntry,
+  formatNumber,
   NumericField,
   numericErrorText,
+  previewTargets,
+  STEP_BURST_MS,
   type NumericCommitMeta,
   type NumericFieldProps,
+  type NumericTarget,
+  type TargetPreview,
 } from "./inputs/NumericField";
 export {
   applyRelative,

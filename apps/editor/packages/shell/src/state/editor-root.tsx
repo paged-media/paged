@@ -201,6 +201,14 @@ export function useEditorEscapeGuard(
       event.preventDefault();
       return;
     }
+    // Escape in a field holding a draft restores the draft; it does not
+    // also close the popover or dialog around the field (Direct Layout
+    // 11.16). The next Escape, with the draft gone, closes it.
+    const target = event.target as Element | null;
+    if (target?.closest?.("[data-field-draft]")) {
+      event.preventDefault();
+      return;
+    }
     onEscapeKeyDown?.(event);
   };
 }

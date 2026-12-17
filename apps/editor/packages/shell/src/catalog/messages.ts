@@ -96,6 +96,7 @@ export const LIST = defineMessages("shell.list", {
   boundsLeft: "L",
   boundsBottom: "B",
   boundsRight: "R",
+  targetUnnamed: "Object {index}",
 });
 
 // The strings guard reads double-quoted messages only, so these keep

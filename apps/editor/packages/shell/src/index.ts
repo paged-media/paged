@@ -793,6 +793,12 @@ export {
   ModalDialogTitle,
   type ModalDialogProps,
 } from "./components/ui/modal-dialog";
+export {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "./components/ui/popover";
 // Editor ADR 1223 — the publication's issues on the page.
 export {
   activateIssue,

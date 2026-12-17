@@ -67,7 +67,14 @@ import { POINTS_PER_UNIT, type LengthUnit } from "./units";
 /** Why typed text is not a value for the field. */
 export type NumericParseError =
   | { kind: "syntax"; at: number; reason: SyntaxReason }
-  | { kind: "range"; value: number; min?: number; max?: number }
+  | {
+      kind: "range";
+      value: number;
+      min?: number;
+      max?: number;
+      /** The value is not finite because the text divides by zero. */
+      divideByZero?: true;
+    }
   | { kind: "unit"; unit: string };
 
 /** What a syntax error is about (the field words each one). */
@@ -388,6 +395,8 @@ function div(c: Ctx, a: Dim, b: Dim): Dim {
   if (b.len && !a.len)
     throw new ParseFailure({ kind: "unit", unit: `1/${c.unitName}` });
   const n = a.n / b.n;
+  if (b.n === 0)
+    throw new ParseFailure({ kind: "range", value: n, divideByZero: true });
   if (!Number.isFinite(n)) throw new ParseFailure({ kind: "range", value: n });
   return { n, len: a.len && !b.len, percent: false };
 }
@@ -498,8 +507,19 @@ export function parseNumericExpression(
       return { ok: false, error: { kind: "unit", unit: `${c.unitName}²` } };
     const operand =
       (rel === "+" || rel === "-") && v.percent ? v.n : inFieldUnit(c, v);
-    if ((rel === "/" && operand === 0) || !Number.isFinite(operand))
-      return { ok: false, error: { kind: "range", value: operand } };
+    if (rel === "/" && operand === 0)
+      return {
+        ok: false,
+        error: withBounds(
+          { kind: "range", value: Infinity, divideByZero: true },
+          opts,
+        ),
+      };
+    if (!Number.isFinite(operand))
+      return {
+        ok: false,
+        error: withBounds({ kind: "range", value: operand }, opts),
+      };
     const relative: RelativeEdit = {
       op: rel,
       operand,
@@ -512,9 +532,30 @@ export function parseNumericExpression(
     const bad = inRange(value, opts);
     return bad ? { ok: false, error: bad } : { ok: true, value, relative };
   } catch (err) {
-    if (err instanceof ParseFailure) return { ok: false, error: err.error };
+    if (err instanceof ParseFailure)
+      return { ok: false, error: withBounds(err.error, opts) };
     throw err;
   }
+}
+
+/** A range error names the field's bounds, so its message can say what to
+ *  type instead ("Cannot divide by zero. Enter a value from 0 % to
+ *  100 %."). */
+function withBounds(
+  error: NumericParseError,
+  opts: ExpressionOptions,
+): NumericParseError {
+  if (
+    error.kind !== "range" ||
+    error.min !== undefined ||
+    error.max !== undefined
+  )
+    return error;
+  return {
+    ...error,
+    ...(opts.min !== undefined ? { min: opts.min } : {}),
+    ...(opts.max !== undefined ? { max: opts.max } : {}),
+  };
 }
 
 /** Points a length text reads as in a field shown in `unit`, or null when

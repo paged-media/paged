@@ -308,7 +308,7 @@ describe("Paragraph panel: every control writes the paragraph", () => {
 
     from = h.mark();
     await h.typeInto(
-      h.view.getByRole("textbox", { name: "rule-above weight" }),
+      h.view.getByRole("spinbutton", { name: "rule-above weight" }),
       "3",
     );
     sent = h.mutations(from) as unknown as Sent;

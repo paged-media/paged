@@ -652,11 +652,13 @@ function ItemsField({
 
 export function PropertyField(props: PropertyFieldProps) {
   const { path, scope = "element" } = props;
+  const strings = useStrings();
   const field = useObjectField({
     path,
     scope,
     targets: props.targets,
     schemaKind: props.schemaKind,
+    targetRows: true,
   });
 
   const row = field.row;
@@ -706,6 +708,29 @@ export function PropertyField(props: PropertyFieldProps) {
   // in the field (UXI-PNL-011) and reads "Mixed" (UXI-PNL-008); the label
   // keeps the inferred badge only.
   const numeric = widget === "length" || widget === "number";
+  // Over several objects a numeric entry previews per object: each one's
+  // name, its value before and after, and the locked ones it skips
+  // (Direct Layout 11.15). Only numbers preview; a target with no number
+  // (not applicable) is left out of it.
+  const lockedAt = new Set(
+    field.targets.filter((t) => t.locked).map((t) => t.address),
+  );
+  const previewTargets =
+    numeric && field.targets.length > 1
+      ? field.targets.flatMap((t, i) =>
+          t.value.kind === "value" && typeof t.value.value === "number"
+            ? [
+                {
+                  id: t.address,
+                  name:
+                    t.name ?? strings.t(LIST.targetUnnamed, { index: i + 1 }),
+                  value: t.value.value,
+                  ...(t.locked ? { locked: true } : {}),
+                },
+              ]
+            : [],
+        )
+      : null;
   const adornment = (
     <Badges bound={numeric ? false : field.bound} inferred={field.inferred} />
   );
@@ -725,8 +750,12 @@ export function PropertyField(props: PropertyFieldProps) {
       : {}),
     ...(numeric && field.commitEach
       ? {
+          // A locked target is skipped, by name (Direct Layout 11.15): the
+          // field's preview says so before the edit, and the write leaves
+          // it alone.
           commitEach: (next: (current: Value | null) => Value | null) => {
-            void field.commitEach?.((raw) => {
+            void field.commitEach?.((raw, address) => {
+              if (lockedAt.has(address)) return undefined;
               const out = next(
                 typeof raw === "number"
                   ? ({ type: "length", value: raw } as Value)
@@ -739,6 +768,7 @@ export function PropertyField(props: PropertyFieldProps) {
           },
         }
       : {}),
+    ...(numeric && previewTargets ? { targets: previewTargets } : {}),
   };
   if (
     widget === "number" &&
