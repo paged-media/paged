@@ -23,6 +23,11 @@
 // deprecation window, and until the window ends an alias keeps an old
 // profile or feature set working: the old id is read as its replacement, or,
 // when nothing replaces it, dropped, and the host is told once per editor.
+//
+// Region ids (`region:panel-rail`) take the same road (editor ADR 1248):
+// a region is not a feature a host switches but a place its profile names,
+// and a renamed region keeps an old profile's `regions` key and `adjust`
+// edits working through the window.
 
 import type { FeatureId, FeatureKind } from "../state/features";
 import type {
@@ -32,12 +37,19 @@ import type {
   RegionEdit,
 } from "./types";
 
+/** A region's id as a deprecation names it (`region:panel-rail`). */
+export type RegionDeprecationId = `region:${string}`;
+
+/** What a deprecation names: a feature id, or a region's. */
+export type DeprecatedId = FeatureId | RegionDeprecationId;
+
 /** One deprecated id: what replaces it, and the window it works in. */
 export interface IdDeprecation {
-  /** The old id (`panel:paged.layers`). */
-  readonly id: FeatureId;
-  /** The id that replaces it, or null when the feature is gone. */
-  readonly replacement: FeatureId | null;
+  /** The old id (`panel:paged.layers`, `region:panel-rail`). */
+  readonly id: DeprecatedId;
+  /** The id that replaces it (of the same kind for a region), or null when
+   *  the feature or the region is gone. */
+  readonly replacement: DeprecatedId | null;
   /** The release that deprecated it (`0.76.0`). */
   readonly deprecatedIn: string;
   /** The first release without the alias. */
@@ -53,6 +65,9 @@ export interface IdAliases {
   /** A bare id (a region item, a panel, a mode's slot) of one of these
    *  kinds, read the same way. */
   bare(id: string, kinds: readonly FeatureKind[]): string | null;
+  /** A region id (`panel-rail`), read the same way: a renamed region's
+   *  new id, null when it is gone, anything else itself. */
+  region(id: string): string | null;
   /** The deprecations met so far, oldest first. */
   used(): readonly IdDeprecation[];
   /** Called once for each deprecation as it is first met. */
@@ -78,7 +93,7 @@ export function createIdAliases(
       const d = byId.get(pattern);
       if (!d) return pattern;
       meet(d);
-      return d.replacement;
+      return d.replacement as FeatureId | null;
     },
     bare(id, kinds) {
       for (const kind of kinds) {
@@ -88,6 +103,14 @@ export function createIdAliases(
         return d.replacement === null ? null : bareOf(d.replacement);
       }
       return id;
+    },
+    region(id) {
+      const d = byId.get(`region:${id}`);
+      if (!d) return id;
+      meet(d);
+      return d.replacement === null || kindOf(d.replacement) !== "region"
+        ? null
+        : bareOf(d.replacement);
     },
     used: () => met,
     subscribe(listener) {
@@ -151,6 +174,10 @@ function matcher<T extends string | number | undefined>(
 }
 
 function edit(e: RegionEdit, aliases: IdAliases): RegionEdit {
+  // A renamed region's edit applies to the new region; a gone region's
+  // keeps its id, which names no region, and validation reports it.
+  const region = (aliases.region(e.region) ?? e.region) as RegionEdit["region"];
+  if (region !== e.region) e = { ...e, region };
   if (e.op === "remove") return { ...e, match: matcher(e.match, aliases) };
   if (e.op === "set") return { ...e, items: items(e.items, aliases) };
   return {
@@ -225,12 +252,19 @@ export function migrateProfileIds(
   }
   if (profile.regions) {
     const regions: Record<string, unknown> = {};
+    const renamed: Array<[string, unknown]> = [];
     for (const [region, spec] of Object.entries(profile.regions)) {
-      regions[region] =
+      const migrated =
         spec && spec.items !== "all"
           ? { ...spec, items: items(spec.items, aliases) }
           : spec;
+      const id = aliases.region(region);
+      if (id === region) regions[region] = migrated;
+      else if (id !== null) renamed.push([id, migrated]);
     }
+    // An old region's spec fills its new region unless the profile names
+    // the new region itself, which then wins.
+    for (const [id, spec] of renamed) if (!(id in regions)) regions[id] = spec;
     out.regions = regions as EditorProfile["regions"];
   }
   if (profile.adjust) out.adjust = profile.adjust.map((e) => edit(e, aliases));

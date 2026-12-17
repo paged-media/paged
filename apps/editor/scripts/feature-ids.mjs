@@ -44,6 +44,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { BUILT_IN_TOOLS } from "../packages/tools/src/built-in-tools.ts";
+import { REGION_IDS } from "../packages/shell/src/profile/types.ts";
 import { CHROME_FEATURES } from "../packages/shell/src/state/features.ts";
 import { enumerateSurface } from "./surface/enumerate.mjs";
 import { movedMenuDeprecations } from "./surface/menu-moves.mjs";
@@ -151,6 +152,12 @@ if (process.argv.includes("--deprecate-moved")) {
     `feature-ids: ${entries.length} moved menu id(s) filed in apps/canvas/deprecated-ids.json`,
   );
 }
+// A region id (`region:panel-rail`, editor ADR 1248) is not a feature: it
+// is live when the profile's regions name it (REGION_IDS).
+const isLive = (id) =>
+  id.startsWith("region:")
+    ? REGION_IDS.includes(id.slice("region:".length))
+    : byId.has(id);
 const deprecated = source.deprecated
   .map((d, i) => {
     const where = `deprecated-ids.json [${i}] ${d?.id ?? ""}`;
@@ -164,10 +171,17 @@ const deprecated = source.deprecated
       fail(
         `${where}: the window ${d.deprecatedIn} → ${d.removeIn} is shorter than two minor releases`,
       );
-    if (byId.has(d.id))
+    if (isLive(d.id))
       fail(`${where}: the id is still the editor's; it is not deprecated`);
-    if (d.replacement !== null && !byId.has(d.replacement))
+    if (d.replacement !== null && !isLive(d.replacement))
       fail(`${where}: the replacement ${d.replacement} is not a feature id`);
+    if (
+      d.replacement !== null &&
+      d.id.startsWith("region:") !== d.replacement.startsWith("region:")
+    )
+      fail(
+        `${where}: a region is replaced by a region, a feature by a feature`,
+      );
     if (compare(building, until) >= 0)
       fail(
         `${where}: its window ended (removeIn ${d.removeIn}, the tree builds ${building.join(".")}); remove the alias`,
