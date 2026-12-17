@@ -39,6 +39,7 @@ import { pageMedia, showMediaOf } from "../media.js";
 import { pageShapes } from "../anim/shapes.js";
 import type { ImportReport, SlideEngine } from "../engine.js";
 import { SHOW } from "../messages.js";
+import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
 import {
   setStateMutation,
   type Slide,
@@ -72,14 +73,45 @@ export const SHOW_KEYBINDINGS = [
   ["alt+f5", SHOW_CMD.presenterView],
 ] as const;
 
-/** `[path, command, group, order]`: the Slide Show menu (folded into
- *  Plugins ▸ Slide Show by the bar) and View ▸ Slide Sorter. */
-export const SHOW_MENU: [string, string, string, number][] = [
-  ["Slide Show/From Beginning", SHOW_CMD.fromBeginning, "start", 10],
-  ["Slide Show/From Current Slide", SHOW_CMD.fromCurrent, "start", 20],
-  ["Slide Show/Presenter View", SHOW_CMD.presenterView, "start", 30],
-  ["Slide Show/Rehearse Timings", SHOW_CMD.rehearseTimings, "setup", 10],
-  ["View/Slide Sorter", SHOW_CMD.slideSorter, "views", 90],
+/** `[path, command, group, order, formerPaths]`: Presentations'
+ *  Presenting section (menu-routes.ts; it was the Slide Show menu), and
+ *  Presentations ▸ Slide sorter (it was View ▸ Slide Sorter). */
+export const SHOW_MENU: SlideMenuRow[] = [
+  [
+    "Presentations/From Beginning",
+    SHOW_CMD.fromBeginning,
+    "start",
+    410,
+    ["Slide Show/From Beginning"],
+  ],
+  [
+    "Presentations/From Current Slide",
+    SHOW_CMD.fromCurrent,
+    "start",
+    420,
+    ["Slide Show/From Current Slide"],
+  ],
+  [
+    "Presentations/Presenter View",
+    SHOW_CMD.presenterView,
+    "start",
+    430,
+    ["Slide Show/Presenter View"],
+  ],
+  [
+    "Presentations/Rehearse Timings",
+    SHOW_CMD.rehearseTimings,
+    "setup",
+    440,
+    ["Slide Show/Rehearse Timings"],
+  ],
+  [
+    "Presentations/Slide sorter",
+    SHOW_CMD.slideSorter,
+    "views",
+    190,
+    ["View/Slide Sorter"],
+  ],
 ];
 
 /** What a show is asked to be (the presentation's options). */
@@ -527,9 +559,18 @@ export function contributeShow(
       }),
     );
   }
-  for (const [path, command, group, order] of SHOW_MENU) {
+  for (const [path, command, group, order, formerPaths] of SHOW_MENU) {
     if (!ids.has(command)) continue;
-    handles.push(host.contribute.menu({ path, command, group, order }));
+    handles.push(
+      host.contribute.menu({
+        path,
+        command,
+        group,
+        order,
+        formerPaths,
+        ...routeExtras(path, group, formerPaths),
+      }),
+    );
   }
 
   return {

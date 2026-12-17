@@ -19,10 +19,11 @@
 // paged.slide — the menu bar entries (`contribute.menu()`).
 //
 // The two file verbs go in the host's File menu beside the formats it opens
-// and exports (File ▸ Open PDF…, File ▸ Export PDF…): opening a deck
-// REPLACES the document, which is what File ▸ Open means, and the export
-// writes a file. The slide verbs go in a `Slide` menu of the plugin's own,
-// which the bar folds into Plugins ▸ Slide beside the panels.
+// and exports (File ▸ Open by format ▸ PowerPoint deck…, File ▸ Other
+// formats ▸ PowerPoint deck…): opening a deck REPLACES the document, which
+// is what File ▸ Open means, and the export writes a file. The slide verbs
+// go in the plugin's own Presentations menu (menu-routes.ts), which the bar
+// folds into Plugins ▸ Presentations beside the panels.
 //
 // An entry is greyed where its command does not apply (the command's
 // `when`, which the SDK's menu scope consults): the slide verbs outside a
@@ -32,24 +33,86 @@
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
 import { COMMAND_PREFIX } from "./commands.js";
+import { routeExtras, type SlideMenuRow } from "./menu-routes.js";
 
-/** `[path, command suffix, group, order]`; the File entries' orders place
- *  them after the host's Open PDF… (15) and Export PDF… (58). */
-const ENTRIES: [path: string, suffix: string, group: string, order: number][] =
+/** `[path, command suffix, group, order, formerPaths]`; the File entries
+ *  sit in the host's open (16.5, after Open by format ▸ PDF…) and produce
+ *  (55.1) sections, Shapes… first among Insert ▸ Slide media (60). */
+const ENTRIES: SlideMenuRow[] = [
   [
-    ["File/Open PowerPoint deck…", "importPptx", "open", 16],
-    ["File/Export PowerPoint deck…", "exportPptx", "produce", 59],
-    ["Slide/New slide", "newSlide", "slide", 10],
-    ["Slide/Duplicate slide", "duplicateSlide", "slide", 20],
-    ["Slide/Delete slide", "deleteSlide", "slide", 30],
-    ["Slide/Move slide up", "moveSlideUp", "order", 10],
-    ["Slide/Move slide down", "moveSlideDown", "order", 20],
-    ["Slide/Previous slide", "previousSlide", "navigate", 10],
-    ["Slide/Next slide", "nextSlide", "navigate", 20],
-    ["Slide/New comment", "addComment", "comment", 10],
-    // Insert is the host's menu: Insert ▸ Shapes… opens the Shapes panel.
-    ["Insert/Shapes…", "insertShapes", "objects", 40],
-  ];
+    "File/Open by format/PowerPoint deck…",
+    "importPptx",
+    "open",
+    16.5,
+    ["File/Open PowerPoint deck…"],
+  ],
+  [
+    "File/Other formats/PowerPoint deck…",
+    "exportPptx",
+    "produce",
+    55.1,
+    ["File/Export PowerPoint deck…"],
+  ],
+  ["Presentations/New slide", "newSlide", "slide", 110, ["Slide/New slide"]],
+  [
+    "Presentations/Duplicate slide",
+    "duplicateSlide",
+    "slide",
+    120,
+    ["Slide/Duplicate slide"],
+  ],
+  [
+    "Presentations/Delete slide",
+    "deleteSlide",
+    "slide",
+    130,
+    ["Slide/Delete slide"],
+  ],
+  [
+    "Presentations/Move slide up",
+    "moveSlideUp",
+    "order",
+    140,
+    ["Slide/Move slide up"],
+  ],
+  [
+    "Presentations/Move slide down",
+    "moveSlideDown",
+    "order",
+    145,
+    ["Slide/Move slide down"],
+  ],
+  [
+    "Presentations/Previous slide",
+    "previousSlide",
+    "navigate",
+    150,
+    ["Slide/Previous slide"],
+  ],
+  [
+    "Presentations/Next slide",
+    "nextSlide",
+    "navigate",
+    155,
+    ["Slide/Next slide"],
+  ],
+  [
+    "Presentations/New comment",
+    "addComment",
+    "comment",
+    185,
+    ["Slide/New comment"],
+  ],
+  // Insert is the host's menu: Insert ▸ Slide media ▸ Shapes… opens the
+  // Shapes panel.
+  [
+    "Insert/Slide media/Shapes…",
+    "insertShapes",
+    "content",
+    60,
+    ["Insert/Shapes…"],
+  ],
+];
 
 /** Register an entry for each of `registered` (the command ids the bundle
  *  registered on this host); one Disposable drops them all. */
@@ -58,10 +121,19 @@ export function contributeMenu(
   registered: (id: string) => boolean,
 ): Disposable {
   const handles: Disposable[] = [];
-  for (const [path, suffix, group, order] of ENTRIES) {
+  for (const [path, suffix, group, order, formerPaths] of ENTRIES) {
     const command = `${COMMAND_PREFIX}.${suffix}`;
     if (!registered(command)) continue;
-    handles.push(host.contribute.menu({ path, command, group, order }));
+    handles.push(
+      host.contribute.menu({
+        path,
+        command,
+        group,
+        order,
+        formerPaths,
+        ...routeExtras(path, group, formerPaths),
+      }),
+    );
   }
   host.log.info(`contributed ${handles.length} menu entries`);
   return {

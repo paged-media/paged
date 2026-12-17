@@ -29,6 +29,7 @@ import type {
 import { t } from "@paged-media/strings";
 
 import { OUTPUT, OUTPUT_MODEL } from "../messages.js";
+import { routeExtras, type SlideMenuRow } from "../menu-routes.js";
 import type { Output } from "./output.js";
 
 import exportPdfArgs from "../../schema/export-pdf.args.json" with { type: "json" };
@@ -79,14 +80,39 @@ export const OUTPUT_TYPED = {
 export const EXPORT_VIEW = `${P}.view.export`;
 export const CUSTOM_SHOWS_PANEL = `${P}.panel.customShows`;
 
-/** `[path, command, group, order]`. File ▸ Export… sits after Export
- *  PowerPoint deck… (59); the show and section entries join the Slide Show
- *  and Slide menus. */
-export const OUTPUT_MENU: [string, string, string, number][] = [
-  ["File/Export…", OUTPUT_CMD.export, "produce", 60],
-  ["File/Save as template…", OUTPUT_CMD.saveAsTemplate, "produce", 61],
-  ["Slide Show/Custom Shows…", OUTPUT_CMD.customShows, "setup", 20],
-  ["Slide/Add Section", OUTPUT_CMD.addSection, "section", 10],
+/** `[path, command, group, order, formerPaths]`. File ▸ Other formats ▸
+ *  Export presentation… and Save as presentation template… follow its
+ *  PowerPoint deck… (55.1); the show and section entries join
+ *  Presentations' Presenting and Slide editing sections (menu-routes.ts). */
+export const OUTPUT_MENU: SlideMenuRow[] = [
+  [
+    "File/Other formats/Export presentation…",
+    OUTPUT_CMD.export,
+    "produce",
+    55.2,
+    ["File/Export…"],
+  ],
+  [
+    "File/Other formats/Save as presentation template…",
+    OUTPUT_CMD.saveAsTemplate,
+    "produce",
+    55.3,
+    ["File/Save as template…"],
+  ],
+  [
+    "Presentations/Custom Shows…",
+    OUTPUT_CMD.customShows,
+    "setup",
+    450,
+    ["Slide Show/Custom Shows…"],
+  ],
+  [
+    "Presentations/Add Section",
+    OUTPUT_CMD.addSection,
+    "section",
+    160,
+    ["Slide/Add Section"],
+  ],
 ];
 
 const typed = <A, R>(
@@ -347,9 +373,18 @@ export function contributeOutputCommands(
   add(OUTPUT_CMD.addSection, t(OUTPUT.addSection), async () => {
     await output.addSection(t(OUTPUT.untitledSection));
   });
-  for (const [path, command, group, order] of OUTPUT_MENU) {
+  for (const [path, command, group, order, formerPaths] of OUTPUT_MENU) {
     if (ids.has(command))
-      handles.push(host.contribute.menu({ path, command, group, order }));
+      handles.push(
+        host.contribute.menu({
+          path,
+          command,
+          group,
+          order,
+          formerPaths,
+          ...routeExtras(path, group, formerPaths),
+        }),
+      );
   }
   return {
     ids,
