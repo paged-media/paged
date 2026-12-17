@@ -123,6 +123,17 @@ pub struct LayerDef {
     pub locked: bool,
 }
 
+impl LayerDef {
+    /// An unlocked layer.
+    pub fn new(self_id: String, name: &str) -> Self {
+        Self {
+            self_id,
+            name: name.to_string(),
+            locked: false,
+        }
+    }
+}
+
 /// W4.8 — a document-level `<Bookmark>` (a named anchor pointing at a
 /// hyperlink destination). Mirrors `idml_import::designmap::Bookmark`.
 pub struct BookmarkDef {

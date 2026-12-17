@@ -38,7 +38,7 @@ import {
   TogglePill,
   useCanvasClient,
   useDocument,
-  useObjectBindings,
+  useObjectBinding,
   useSelection,
   type ObjectField,
 } from "@paged-media/shell";
@@ -276,7 +276,14 @@ export function TransparencyPanel() {
   const { snapshots } = useDocument();
   const { elementSelection, setElementSelection, setElementGeometry } =
     useSelection();
-  const fields = useObjectBindings(BINDINGS);
+  const fields = {
+    blend: useObjectBinding(BINDINGS.blend),
+    opacity: useObjectBinding(BINDINGS.opacity),
+    mask: useObjectBinding(BINDINGS.mask),
+    maskType: useObjectBinding(BINDINGS.maskType),
+    invert: useObjectBinding(BINDINGS.invert),
+    clip: useObjectBinding(BINDINGS.clip),
+  };
   const [editing, setEditing] = useState<{ target: Ref; mask: Ref } | null>(
     null,
   );

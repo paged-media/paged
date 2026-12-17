@@ -78,6 +78,7 @@ import type { ShellObjectOp } from "./object-model-types";
 import { useCanvasClient } from "../state/canvas-client-context";
 import { useCollection } from "./use-collection";
 import { useReportBindingSurface } from "./panel-binding-surface";
+import { onDidChangeOf, useLive, type Listen } from "../state/live";
 
 /** Stable empty literals — `useReportBindingSurface` keys off CONTENT, but
  *  a fresh `[]` every render is still garbage nobody needs. */
@@ -292,15 +293,25 @@ function useProviderTick(host: ShellBindingProviderHost | null): number {
  */
 export function useActiveBindingProviders(): readonly ShellActiveBindingProvider[] {
   const host = useBindingProviderHost();
-  const tick = useProviderTick(host);
-  const [active, setActive] = useState<readonly ShellActiveBindingProvider[]>(
-    [],
-  );
-  useEffect(() => {
-    setActive(host ? host.activeProviders() : []);
-  }, [host, tick]);
-  return active;
+  // Read during render through a view the registry's `onDidChange`
+  // replaces (ADR 229), so the list is the registry's own at every render.
+  return useLive(
+    host ?? NO_PROVIDER_HOST,
+    onDidChangeOf as Listen<ProviderStack>,
+  ).activeProviders();
 }
+
+/** The slice of the registry the active stack is read from. */
+type ProviderStack = Pick<
+  ShellBindingProviderHost,
+  "activeProviders" | "onDidChange"
+>;
+
+/** No registry wired: no active provider, ever. */
+const NO_PROVIDER_HOST: ProviderStack = {
+  activeProviders: () => [],
+  onDidChange: () => ({ dispose() {} }),
+};
 
 /**
  * Does any ACTIVE provider own `collection`, and if so does it declare
@@ -417,12 +428,14 @@ export function useProvidedCollection<T>(
     provider: string;
     rows: readonly unknown[];
   } | null>(null);
+  // No registry, or no collection: core answers, and the last claim goes
+  // while rendering (React's "storing information from previous renders")
+  // so a later claim starts from core.
+  const asks = host !== null && name !== null;
+  if (!asks && claim !== null) setClaim(null);
 
   useEffect(() => {
-    if (!host || name === null) {
-      setClaim(null);
-      return;
-    }
+    if (!host || name === null) return;
     let cancelled = false;
     void host
       .readCollection({ collection: name })
@@ -457,6 +470,8 @@ export function useProvidedCollection<T>(
 export type ProvidedProperty =
   | { source: "provider"; provider: string; read: ShellBindingResolved }
   | { source: "core" };
+
+const CORE_ANSWERS: ProvidedProperty = { source: "core" };
 
 // ------------------------------------------------ the SELECTION lane
 //
@@ -613,13 +628,14 @@ export function useProviderProperty(
 ): ProvidedProperty {
   const host = useBindingProviderHost();
   const tick = useProviderTick(host);
-  const [state, setState] = useState<ProvidedProperty>({ source: "core" });
+  const [state, setState] = useState<ProvidedProperty>(CORE_ANSWERS);
   const key = target ? JSON.stringify(target) : "";
+  // No registry, or no target: core answers (set while rendering, as in
+  // `useProvidedCollection`).
+  const asks = host !== null && key !== "";
+  if (!asks && state.source !== "core") setState(CORE_ANSWERS);
   useEffect(() => {
-    if (!host || key === "") {
-      setState({ source: "core" });
-      return;
-    }
+    if (!host || key === "") return;
     let cancelled = false;
     void host
       .readProperty({ path, target: JSON.parse(key) as ShellBindingTarget })

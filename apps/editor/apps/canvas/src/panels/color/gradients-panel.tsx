@@ -53,7 +53,7 @@ export function GradientsPanel() {
             op="createGradient"
             label={strings.t(M.newGradientButton)}
             testId="gradient-new"
-            prefill={{
+            prefill={() => ({
               spec: {
                 selfId: `Gradient/u${Date.now().toString(36)}`,
                 name: strings.t(M.newGradientName),
@@ -63,7 +63,7 @@ export function GradientsPanel() {
                   { stopColor: "Color/Black", locationPct: 100 },
                 ],
               },
-            }}
+            })}
           />
         </div>
         {/* Concept 2 — the ramp editor (expert child). */}

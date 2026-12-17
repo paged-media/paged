@@ -106,9 +106,13 @@ export function makeSlidesPanel(
     const key = slides
       .map((s) => `${s.pageId}:${s.state.layout ?? ""}`)
       .join(",");
+    // The layouts are read for the slides of the render the effect runs
+    // after; it runs when their pages or layouts change, not when the list
+    // is handed again with the same ones.
+    const layoutsOfSlides = React.useEffectEvent(() => layouts(host, slides));
     React.useEffect(() => {
       let live = true;
-      void layouts(host, slides).then((ls) => {
+      void layoutsOfSlides().then((ls) => {
         if (!live) return;
         setOptions(ls);
         setChosen((c) =>

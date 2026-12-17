@@ -26,7 +26,7 @@
 //   rectangle       a corner per cell: type + radius, and a link that
 //                   writes all four at once
 //
-// Reads and single writes go through `host.objects` (`useObjectBindings`,
+// Reads and single writes go through `host.objects` (`useObjectBinding`,
 // ADR 323), like the rest of the panel. A write that sets several paths
 // at once — the linked radii, a radius that also turns a square corner
 // round, Invert pie — is ONE batch through the canvas client, so it is
@@ -37,7 +37,7 @@ import {
   Icon,
   ObjectFieldFrame,
   useCanvasClient,
-  useObjectBindings,
+  useObjectBinding,
   useSelection,
 } from "@paged-media/shell";
 import { KitSelect, LengthInput, NumberInput } from "@paged-media/ui";
@@ -145,7 +145,20 @@ export function ObjectShapeSection() {
   const strings = useStrings();
   const client = useCanvasClient();
   const { elementSelection } = useSelection();
-  const f = useObjectBindings(BINDINGS);
+  const f = {
+    sides: useObjectBinding(BINDINGS.sides),
+    inset: useObjectBinding(BINDINGS.inset),
+    pieStart: useObjectBinding(BINDINGS.pieStart),
+    pieEnd: useObjectBinding(BINDINGS.pieEnd),
+    optTopLeft: useObjectBinding(BINDINGS.optTopLeft),
+    optTopRight: useObjectBinding(BINDINGS.optTopRight),
+    optBottomRight: useObjectBinding(BINDINGS.optBottomRight),
+    optBottomLeft: useObjectBinding(BINDINGS.optBottomLeft),
+    radTopLeft: useObjectBinding(BINDINGS.radTopLeft),
+    radTopRight: useObjectBinding(BINDINGS.radTopRight),
+    radBottomRight: useObjectBinding(BINDINGS.radBottomRight),
+    radBottomLeft: useObjectBinding(BINDINGS.radBottomLeft),
+  };
   const [open, setOpen] = useState(true);
   // Linked unless the user unlinks (UI state, as in InDesign's dialog).
   const [linked, setLinked] = useState(true);

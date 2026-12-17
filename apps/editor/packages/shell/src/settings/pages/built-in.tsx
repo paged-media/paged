@@ -645,29 +645,40 @@ function CollaborationPage() {
     closeSettings(scope, "keep");
     void registries.commands.invoke(command);
   };
+  // A route the host withholds (an embed's `permissions`, editor ADR 1253)
+  // is not offered here either: the one permission check every door asks.
+  const offered = (command: string) =>
+    registries.commands.offered?.(command) !== false;
   return (
     <>
       <p data-collaboration={policy.collaboration ? "host" : "none"}>
         {policy.collaboration ? t(PAGE.collabHost) : t(PAGE.collabNone)}
       </p>
       <div style={{ display: "flex", gap: 8 }}>
-        <button
-          type="button"
-          data-collab-route="paged.file.exportPdf"
-          data-setting-control="page.collaboration"
-          onClick={() => run("paged.file.exportPdf")}
-          style={buttonStyle}
-        >
-          {t(PAGE.exportPdf)}
-        </button>
-        <button
-          type="button"
-          data-collab-route="paged.file.savePaged"
-          onClick={() => run("paged.file.savePaged")}
-          style={buttonStyle}
-        >
-          {t(PAGE.saveCopy)}
-        </button>
+        {offered("paged.file.exportPdf") && (
+          <button
+            type="button"
+            data-collab-route="paged.file.exportPdf"
+            data-setting-control="page.collaboration"
+            onClick={() => run("paged.file.exportPdf")}
+            style={buttonStyle}
+          >
+            {t(PAGE.exportPdf)}
+          </button>
+        )}
+        {offered("paged.file.savePaged") && (
+          <button
+            type="button"
+            data-collab-route="paged.file.savePaged"
+            data-setting-control={
+              offered("paged.file.exportPdf") ? undefined : "page.collaboration"
+            }
+            onClick={() => run("paged.file.savePaged")}
+            style={buttonStyle}
+          >
+            {t(PAGE.saveCopy)}
+          </button>
+        )}
       </div>
     </>
   );

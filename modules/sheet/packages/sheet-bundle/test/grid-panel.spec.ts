@@ -336,6 +336,37 @@ describe("sheet_grid_panel_edit_contract: edit-commit", () => {
   });
 });
 
+describe("sheet_grid_panel_edit_contract: the window follows the active cell", () => {
+  const origin = (tree: ReactTestRenderer) =>
+    JSON.stringify(byData(tree, "data-grid-origin")[0].props.children);
+
+  it("a cell selected below or above the window scrolls it into view, moving as little as possible", () => {
+    const { tree, session } = mountPanel();
+    expect(origin(tree)).toBe(JSON.stringify(["R", 0, " C", 0]));
+    // The fake scene shows two rows and two columns.
+    act(() => {
+      session.setGridSelection(5, 0, 1, 1);
+    });
+    expect(origin(tree)).toBe(JSON.stringify(["R", 4, " C", 0]));
+    act(() => {
+      session.setGridSelection(4, 3, 1, 1);
+    });
+    expect(origin(tree)).toBe(JSON.stringify(["R", 4, " C", 2]));
+    act(() => {
+      session.setGridSelection(1, 0, 1, 1);
+    });
+    expect(origin(tree)).toBe(JSON.stringify(["R", 1, " C", 0]));
+  });
+
+  it("a cell already in the window does not scroll it", () => {
+    const { tree, session } = mountPanel();
+    act(() => {
+      session.setGridSelection(1, 1, 1, 1);
+    });
+    expect(origin(tree)).toBe(JSON.stringify(["R", 0, " C", 0]));
+  });
+});
+
 describe("sheet_grid_panel_edit_contract: panel UX", () => {
   it("sizes the grid viewport from the panel's measured width, not a fixed width", () => {
     const { engine } = fakeEngine();

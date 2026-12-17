@@ -70,10 +70,10 @@ export function TableStylesPanel() {
           op="createTableStyle"
           label={strings.t(M.newStyleButton)}
           testId="table-style-new"
-          prefill={{
+          prefill={() => ({
             selfId: `TableStyle/u${Date.now().toString(36)}`,
             name: strings.t(M.newStyle),
-          }}
+          })}
         />
       </div>
       {items.length === 0 ? (

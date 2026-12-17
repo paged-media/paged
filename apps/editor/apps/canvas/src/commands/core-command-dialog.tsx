@@ -283,6 +283,15 @@ async function attempt(work: () => Promise<void>): Promise<string | null> {
 /** The address list a ref field picks from. */
 const queryKindOf = (to: string): string => (to === "item" ? "frame" : to);
 
+/** The fields the form asks for. Never asked: the document handle, and
+ *  an OPTIONAL self id (the engine mints one; an internal id is nothing a
+ *  user should type, R13, ADR 254). */
+function fieldsOf(info: CommandInfo | null) {
+  return Object.entries(info?.args.fields ?? {}).filter(
+    ([name, t]) => name !== "handle" && !(name === "selfId" && t.optional),
+  );
+}
+
 // -------------------------------------------------------------- dialog
 
 export function CoreCommandDialog() {
@@ -328,30 +337,34 @@ function CommandForm({ pending: p }: { pending: Pending }) {
         : null,
     [commands, op],
   );
-  // Never asked: the document handle, and an OPTIONAL self id (the
-  // engine mints one; an internal id is nothing a user should type, R13,
-  // ADR 254).
-  const fields = Object.entries(info?.args.fields ?? {}).filter(
-    ([name, t]) => name !== "handle" && !(name === "selfId" && t.optional),
-  );
+  const fields = fieldsOf(info);
 
-  // Seed the form: the selection / caret, then the entry's own prefill.
+  // Seed the form when the entry changes: the selection / caret, then the
+  // entry's own prefill. Set while rendering (React's "storing information
+  // from previous renders"), so the form never shows the last entry's
+  // texts.
+  const [seededFor, setSeededFor] = useState<CommandInfo | null>(null);
+  if (seededFor !== info) {
+    setSeededFor(info);
+    if (info) {
+      const seed = {
+        ...contextPrefill(Object.fromEntries(fields), liveContext(objects)),
+        ...(op === p.op ? p.prefill : {}),
+      };
+      setTexts(
+        Object.fromEntries(
+          fields.map(([name, t]) => [name, toText(t, seed[name])]),
+        ),
+      );
+      setError(null);
+    }
+  }
+
+  // The address lists the ref fields pick from, read for each entry.
   useEffect(() => {
     if (!info) return;
-    const seedFields = Object.fromEntries(fields);
-    const seed = {
-      ...contextPrefill(seedFields, liveContext(objects)),
-      ...(op === p.op ? p.prefill : {}),
-    };
-    setTexts(
-      Object.fromEntries(
-        fields.map(([name, t]) => [name, toText(t, seed[name])]),
-      ),
-    );
-    setError(null);
-    // The address lists the ref fields pick from.
     let cancelled = false;
-    const refs = fields.filter(
+    const refs = fieldsOf(info).filter(
       ([, t]) =>
         t.kind === "ref" || (t.kind === "list" && t.of?.kind === "ref"),
     );
@@ -377,7 +390,7 @@ function CommandForm({ pending: p }: { pending: Pending }) {
     return () => {
       cancelled = true;
     };
-  }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [info, objectRegistry]);
 
   // Escape closes: the modal tier of the Escape arbiter (ADR 1207).
   useEscapeHandler({
@@ -676,7 +689,9 @@ export function CoreCommandButton({
   op: string;
   label: string;
   args?: Args;
-  prefill?: Args;
+  /** The form's first values, or a function that makes them when the
+   *  button is pressed (a fresh id, say). */
+  prefill?: Args | (() => Args);
   title?: string;
   disabled?: boolean;
   testId?: string;
@@ -688,7 +703,8 @@ export function CoreCommandButton({
   const objects = useEditorObjects();
   const click = async (): Promise<void> => {
     if (!args) {
-      openCoreCommand(scope, op, prefill ?? {}, {
+      const seed = typeof prefill === "function" ? prefill() : prefill;
+      openCoreCommand(scope, op, seed ?? {}, {
         title: title ?? label,
         onDone,
       });

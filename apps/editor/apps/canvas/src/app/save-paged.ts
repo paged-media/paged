@@ -77,6 +77,8 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { documentRevision } from "../embed/revision";
+
 const M = defineMessages("app.savePaged", {
   pagedDocument: "Paged document",
   save: "save",
@@ -120,8 +122,14 @@ export interface SavePagedContext {
       format: "paged";
     }): Promise<{ failed: readonly string[]; timedOut: readonly string[] }>;
   };
-  /** The embedding host's save action (concept §8.3), if it has one. */
-  hostSave?: (file: { bytes: Uint8Array; name: string }) => unknown;
+  /** The embedding host's save action (concept §8.3), if it has one: the
+   *  bytes and the revision they hold (editor ADR 1253). Only its
+   *  resolution marks that revision saved. */
+  hostSave?: (file: {
+    bytes: Uint8Array;
+    name: string;
+    revision: number;
+  }) => unknown;
   sourceName: string | null | undefined;
   /** Hands the bytes to the browser as a download (a DOM `<a download>`
    *  in the app). */
@@ -404,6 +412,9 @@ async function runSave(
   // not part of this save.
   const savedMark = client.editMark;
   const revision = client.editsSinceOpen ?? null;
+  // The revision the host is told these bytes hold: the job tags' number
+  // (editor ADR 1253), read at the same moment as the mark.
+  const savedRevision = documentRevision(client);
   const baseName = await baseNameOf(ctx);
   const fileName = pagedName(baseName);
   /** The document is saved as of `savedMark`: clean unless an edit landed
@@ -420,7 +431,7 @@ async function runSave(
   if (ctx.hostSave) {
     report.dispatch({ type: "sync-started", target: { kind: "host" } });
     try {
-      await ctx.hostSave({ bytes, name: baseName });
+      await ctx.hostSave({ bytes, name: baseName, revision: savedRevision });
     } catch (err) {
       report.dispatch({
         type: "sync-failed",

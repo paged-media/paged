@@ -48,7 +48,7 @@ import { useState } from "react";
 
 import {
   ObjectFieldFrame,
-  useObjectBindings,
+  useObjectBinding,
   useRegistries,
   useRegistryView,
   useSelection,
@@ -830,7 +830,9 @@ function StackEditor({ field }: { field: ObjectField }) {
 }
 
 export function PictureAdjustmentsPanel() {
-  const resolved = useObjectBindings(BINDINGS);
+  const resolved = {
+    stack: useObjectBinding(BINDINGS.stack),
+  };
   return (
     <div className="flex flex-col p-3" data-picture-adjustments-panel="ready">
       <StackEditor field={resolved.stack} />
