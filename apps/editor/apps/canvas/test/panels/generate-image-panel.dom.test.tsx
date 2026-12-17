@@ -42,11 +42,11 @@ import {
   generationSize,
 } from "../../src/ml/generate-image";
 import { createMemoryModelFiles, ModelStore } from "../../src/ml/model-store";
-import { SHIPPED_REGISTRY } from "../../src/ml/registry";
+import { TEST_REGISTRY } from "../unit/ml/fixtures";
 import { setMlService } from "../../src/ml/scope";
 import { MlService } from "../../src/ml/service";
 import { GenerateImagePanel } from "../../src/panels/generate-image-panel";
-import { ORIGIN, publicFetch } from "../unit/ml/kit";
+import { ORIGIN, fixtureFetch } from "../unit/ml/kit";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import { crc32 } from "@paged-media/helpers";
@@ -102,11 +102,11 @@ function service(opts: { provider: boolean }) {
   if (opts.provider) provider.attach(backend.register(provider));
   const svc = new MlService({
     backend,
-    registry: SHIPPED_REGISTRY,
+    registry: TEST_REGISTRY,
     store: new ModelStore({
       files: createMemoryModelFiles(),
       origin: ORIGIN,
-      fetch: publicFetch().fetch,
+      fetch: fixtureFetch().fetch,
     }),
     worker: null,
     host: createMlHostClient({

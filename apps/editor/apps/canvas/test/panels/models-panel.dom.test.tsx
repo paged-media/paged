@@ -31,11 +31,11 @@ import { createMlHostClient, createMlRegistry } from "@paged-media/plugin-sdk";
 import { createEditorScope } from "@paged-media/shell";
 
 import { createMemoryModelFiles, ModelStore } from "../../src/ml/model-store";
-import { SHIPPED_REGISTRY } from "../../src/ml/registry";
+import { fixtureOf, TEST_REGISTRY } from "../unit/ml/fixtures";
 import { setMlService } from "../../src/ml/scope";
 import { MlService } from "../../src/ml/service";
 import { ModelsPanel } from "../../src/panels/models-panel";
-import { ORIGIN, publicFetch, realWorker } from "../unit/ml/kit";
+import { ORIGIN, fixtureFetch, realWorker } from "../unit/ml/kit";
 import { mountPanel, unmountAll } from "./harness";
 
 afterEach(unmountAll);
@@ -48,11 +48,11 @@ function service() {
   const worker = realWorker();
   const svc = new MlService({
     backend,
-    registry: SHIPPED_REGISTRY,
+    registry: TEST_REGISTRY,
     store: new ModelStore({
       files: createMemoryModelFiles(),
       origin: ORIGIN,
-      fetch: publicFetch().fetch,
+      fetch: fixtureFetch().fetch,
     }),
     worker: () => worker,
     // Nothing listens there: the host is "not running".
@@ -172,7 +172,7 @@ describe("Models panel", () => {
       select.value = "hard";
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    expect(svc.snapshot().models[0]!.variant).toBe("hard");
+    expect(fixtureOf(svc.snapshot()).variant).toBe("hard");
   });
 
   test("Tier B: the host is not running; the paths wait for the licence", async () => {

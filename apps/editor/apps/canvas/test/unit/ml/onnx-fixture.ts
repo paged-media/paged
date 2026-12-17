@@ -19,7 +19,7 @@
 
 // A tiny ONNX model written byte by byte: the test fixtures of the ML
 // service (editor ADR 290). One elementwise node over a float tensor, so a
-// test (and the shipped fixture under public/ml/fixtures) runs the real
+// test (and the fixture files under test/fixtures/ml) runs the real
 // onnxruntime-web without a model download. The protobuf is the subset of
 // onnx.proto a single-node graph needs: ModelProto, OperatorSetIdProto,
 // GraphProto, NodeProto, ValueInfoProto, TypeProto.Tensor and

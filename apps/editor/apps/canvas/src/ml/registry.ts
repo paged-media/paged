@@ -23,8 +23,11 @@
 // (a quantisation), the files with their URL, sha256 and size. It is a list
 // of what CAN be installed: nothing is downloaded until the user installs
 // it with consent, and an entry is offered only when `enabled`. The shipped
-// list enables the tiny test fixtures and the user-installed Tier-B model;
-// a Tier-A model joins once its files, hashes and licence are reviewed.
+// list enables the user-installed Tier-B model; a Tier-A model joins once
+// its files, hashes and licence are reviewed. The tiny test model lives with
+// the tests (test/fixtures/ml): a test build takes it from the page
+// (`withTestModels`), so a production editor never lists a test fixture
+// (editor ADR 207, amendment of 2026-12-17).
 
 import type { MlCapability, MlTier } from "@paged-media/plugin-api";
 
@@ -98,7 +101,7 @@ export interface ModelEntry {
   install: "download" | "user";
   /** Offered in Settings ▸ Models. */
   enabled: boolean;
-  /** A tiny test model (the fixtures under public/ml/fixtures). */
+  /** A tiny test model (test/fixtures/ml), never in the shipped list. */
   fixture?: boolean;
   /** Where the model comes from, for the user (a repository id). */
   source?: string;
@@ -238,6 +241,26 @@ export function parseModelRegistry(doc: unknown): {
 /** The registry the editor ships. */
 export const SHIPPED_REGISTRY: ModelRegistry =
   parseModelRegistry(shipped).registry;
+
+/** Where a test puts the registry of its test models before the page loads
+ *  (Playwright's `addInitScript`). Read only by a test build. */
+export const TEST_MODELS_GLOBAL = "__pagedTestModels";
+
+/** `registry` with the models a test put on the page (`TEST_MODELS_GLOBAL`),
+ *  each through the same shape check; an id the registry has wins. */
+export function withTestModels(
+  registry: ModelRegistry,
+  source: unknown = (globalThis as Record<string, unknown>)[TEST_MODELS_GLOBAL],
+): ModelRegistry {
+  if (source === undefined) return registry;
+  const known = new Set(registry.models.map((m) => m.id));
+  const extra = parseModelRegistry(source).registry.models.filter(
+    (m) => !known.has(m.id),
+  );
+  return extra.length
+    ? { version: 1, models: [...registry.models, ...extra] }
+    : registry;
+}
 
 export function variantOf(entry: ModelEntry, variantId?: string): ModelVariant {
   return (

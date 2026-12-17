@@ -2,55 +2,6 @@
   "version": 1,
   "models": [
     {
-      "id": "paged.fixture.matte",
-      "title": "Test fixture: sigmoid matte",
-      "tier": "A",
-      "capabilities": ["matting"],
-      "licence": {
-        "id": "AGPL-3.0-only OR LicenseRef-PMEL",
-        "title": "paged's own licence",
-        "url": "https://github.com/paged-media/paged/blob/main/LICENSE.md",
-        "requiresAcknowledgement": false,
-        "summary": "A one-node model written by paged's tests; not a real matting model."
-      },
-      "install": "download",
-      "enabled": true,
-      "fixture": true,
-      "variants": [
-        {
-          "id": "fp32",
-          "title": "Sigmoid (float32)",
-          "files": [
-            {
-              "name": "model.onnx",
-              "url": "/ml/fixtures/matte-sigmoid.onnx",
-              "sha256": "a9c3f054ed16ace54c2a1716826e9f4bf53ff29480bed2169d473153bfb947bc",
-              "size": 147
-            }
-          ]
-        },
-        {
-          "id": "hard",
-          "title": "Hard sigmoid (float32)",
-          "files": [
-            {
-              "name": "model.onnx",
-              "url": "/ml/fixtures/matte-hard-sigmoid.onnx",
-              "sha256": "c4c66e1cc9d7369865c7f82500ac6aa29daf99cb04c572eabea5cbcb4c277d70",
-              "size": 159
-            }
-          ]
-        }
-      ],
-      "defaultVariant": "fp32",
-      "adapter": {
-        "kind": "mask",
-        "input": "image",
-        "output": "mask",
-        "size": [32, 32]
-      }
-    },
-    {
       "id": "qwen-image-2.1",
       "title": "Qwen-Image 2.1",
       "tier": "B",

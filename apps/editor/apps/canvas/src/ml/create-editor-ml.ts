@@ -32,7 +32,8 @@ import {
   ModelStore,
 } from "./model-store";
 import { browserPngCodec } from "./png-codec";
-import { SHIPPED_REGISTRY } from "./registry";
+import { TEST_AFFORDANCES } from "../build-flags";
+import { SHIPPED_REGISTRY, withTestModels } from "./registry";
 import { MlService } from "./service";
 import { workerClient, type MlWorkerClient } from "./worker-protocol";
 // Vite `?worker`: the ML worker as its own chunk, served with the page's
@@ -48,7 +49,11 @@ export function createEditorMlService(backend: MlBackend): MlService {
   let worker: MlWorkerClient | null = null;
   const service = new MlService({
     backend,
-    registry: SHIPPED_REGISTRY,
+    // A test build also offers the models a test put on the page (the
+    // sigmoid fixture of tests/e2e/ml-models.spec.ts).
+    registry: TEST_AFFORDANCES
+      ? withTestModels(SHIPPED_REGISTRY)
+      : SHIPPED_REGISTRY,
     store: new ModelStore({
       files: opfs ? createOpfsModelFiles() : createMemoryModelFiles(),
       origin: location.origin,

@@ -41,13 +41,13 @@ import {
   createMemoryModelFiles,
   ModelStore,
 } from "../../../src/ml/model-store";
-import { SHIPPED_REGISTRY } from "../../../src/ml/registry";
+import { fixtureOf, TEST_REGISTRY } from "./fixtures";
 import {
   MlService,
   readMlSettings,
   type SettingsStorage,
 } from "../../../src/ml/service";
-import { ORIGIN, publicFetch, realWorker } from "./kit";
+import { ORIGIN, fixtureFetch, realWorker } from "./kit";
 
 const MANIFEST: PluginManifest = {
   id: "com.example.ml",
@@ -135,12 +135,12 @@ const codec = {
 
 function setup(settings = memorySettings(), withWorker = true) {
   const backend = createMlRegistry();
-  const net = publicFetch();
+  const net = fixtureFetch();
   const host = fakeHost();
   const worker = realWorker();
   const service = new MlService({
     backend,
-    registry: SHIPPED_REGISTRY,
+    registry: TEST_REGISTRY,
     store: new ModelStore({
       files: createMemoryModelFiles(),
       origin: ORIGIN,
@@ -211,7 +211,7 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
     expect([...r.alpha.data]).toEqual(new Array(16).fill(128)); // sigmoid(0) = 0.5
     const bright = await bundle.ml.matting({ image: grey(255) });
     expect(bright.alpha.data[0]).toBe(Math.round(255 / (1 + Math.exp(-1)))); // sigmoid(1)
-    expect(service.snapshot().models[0]!.detail).toBe("wasm");
+    expect(fixtureOf(service.snapshot()).detail).toBe("wasm");
 
     await service.remove("paged.fixture.matte");
     expect(bundle.supports("ml.matting@1")).toBe(false);
@@ -251,7 +251,7 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
         licenceAcknowledged: false,
       }),
     ).rejects.toThrow(/consent/);
-    const m = service.snapshot().models[0]!;
+    const m = fixtureOf(service.snapshot());
     expect(m.installed).toBeNull();
     expect(m.error).toMatch(/consent/);
     expect(bundle.supports("ml.matting@1")).toBe(false);

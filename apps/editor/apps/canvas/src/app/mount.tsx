@@ -165,6 +165,10 @@ import {
 import { applyProfile } from "../profiles/apply";
 import { profileFromSearch } from "../profiles/from-url";
 import { refuseUnresolved } from "../profiles/refuse";
+import {
+  registersDevelopmentPanels,
+  withoutDevelopmentPanels,
+} from "../panels/development-panels";
 // ADR 222 — the bundles are NOT imported here: each is a dynamic import()
 // in the table, so each is its own chunk and none sits in the entry.
 import { PLUGIN_BUNDLES } from "../plugin-bundle-table";
@@ -2372,12 +2376,23 @@ export function createEditorInstance(
   // ALLOW-LIST: a profile names what it SHOWS, so a host panel added later
   // is absent from a preset until someone puts it there deliberately
   // (`scripts/profile-presets-guard.mjs` catches a renamed id).
+  // Editor ADR 207, amendment of 2026-12-17: the developer panels and the
+  // panels without an engine behind them are registered only in a
+  // development build's page entry (or with `?debug=panels`).
+  const built = withoutDevelopmentPanels(
+    {
+      // UX audit F-18 — each panel's Window-menu category.
+      panels: withWindowCategories(BUILT_IN_PANELS),
+      modes: COCKPIT_MODES,
+      panelRail: PANEL_RAIL,
+    },
+    registersDevelopmentPanels(options.devTools === true),
+  );
   const surfaces = applyProfile(profile, {
-    // UX audit F-18 — each panel's Window-menu category.
-    panels: withWindowCategories(BUILT_IN_PANELS),
+    panels: built.panels,
     tools: BUILT_IN_TOOLS,
-    panelRail: PANEL_RAIL,
-    modes: COCKPIT_MODES,
+    panelRail: built.panelRail,
+    modes: built.modes,
     bundles: PLUGIN_BUNDLES,
   });
   const problems = [...resolved.problems, ...surfaces.problems];

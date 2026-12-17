@@ -399,6 +399,9 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
     defaultDock: "right",
     defaultGroup: "cockpit",
     icon: "ui-component",
+    // A "coming soon" card: no component library behind it (ADR 207,
+    // amendment of 2026-12-17). Development builds only.
+    unbacked: true,
   },
   // ── Cockpit fixed-slot panels (kit left panels + per-mode right
   //    inspectors + canvas-area mains). Registered like any panel;
@@ -461,6 +464,10 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
     defaultDock: "right",
     defaultGroup: "cockpit",
     icon: "panel-paragraph",
+    // A story count beside a "coming soon" card: per-story status waits on
+    // the stories collection and a collaboration backend. Development
+    // builds only (ADR 207, amendment of 2026-12-17).
+    unbacked: true,
   },
   {
     id: "paged.output-readiness",
@@ -1472,5 +1479,8 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
     defaultDock: "right",
     defaultGroup: "output",
     icon: "ui-export",
+    // A concept: the mapping waits on style-level export-metadata writes.
+    // Development builds only (ADR 207, amendment of 2026-12-17).
+    unbacked: true,
   },
 ];
