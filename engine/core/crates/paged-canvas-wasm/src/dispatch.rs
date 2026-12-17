@@ -432,6 +432,50 @@ impl WorkerCore {
         msg: MainToWorker,
         clock: &Clock<'_>,
     ) -> (WorkerToMain, CacheEffect) {
+        let (mut reply, effect) = self.dispatch_message(msg, clock);
+        self.stamp_revision(&mut reply.kind);
+        (reply, effect)
+    }
+
+    /// Engine ADR 1389 — every reply that answers a change of the document
+    /// carries the document's id and its revision after it, filled here,
+    /// in one place, from the model the change left.
+    fn stamp_revision(&self, kind: &mut WorkerToMainKind) {
+        let Some(model) = self.model.as_ref() else {
+            return;
+        };
+        let (id, rev) = (model.doc_id(), model.document_revision());
+        match kind {
+            WorkerToMainKind::MutationApplied {
+                doc_id, revision, ..
+            }
+            | WorkerToMainKind::UndoApplied {
+                doc_id, revision, ..
+            }
+            | WorkerToMainKind::RedoApplied {
+                doc_id, revision, ..
+            }
+            | WorkerToMainKind::GestureCommitted {
+                doc_id, revision, ..
+            } => {
+                *doc_id = id.to_string();
+                *revision = rev;
+            }
+            WorkerToMainKind::ScriptResult {
+                doc_id, revision, ..
+            } => {
+                *doc_id = Some(id.to_string());
+                *revision = Some(rev);
+            }
+            _ => {}
+        }
+    }
+
+    fn dispatch_message(
+        &mut self,
+        msg: MainToWorker,
+        clock: &Clock<'_>,
+    ) -> (WorkerToMain, CacheEffect) {
         let seq = Some(msg.seq);
         let msg_seq = msg.seq;
         let mut effect = CacheEffect::None;
@@ -615,6 +659,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             created_id: outcome.created_id,
                             page_structure_changed: outcome.page_structure_changed,
                             page_sizes_pt,
@@ -720,6 +767,9 @@ impl WorkerCore {
                             applied_seq: model.applied_log_back().map_or(0, |r| r.applied_seq),
                             page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             created_id: None,
                             minted: Vec::new(),
                             created_pages: Vec::new(),
@@ -1063,6 +1113,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             steps: None,
                             page_structure_changed,
                             page_sizes_pt: grid.as_ref().map(|g| g.0.clone()),
@@ -1729,6 +1782,7 @@ impl WorkerCore {
                         baseline_grid_relative_to: None,
                         baseline_grid_color: None,
                         plugin_metadata: None,
+                        text_defaults: Default::default(),
                     },
                 );
                 WorkerToMainKind::DocumentMetaReply { meta }
@@ -1748,15 +1802,20 @@ impl WorkerCore {
                     error: WorkerError::NoDocument,
                 },
             },
-            MainToWorkerKind::ExportPdfBegin { options } => match self.model.as_ref() {
+            MainToWorkerKind::ExportPdfBegin { options, job } => match self.model.as_ref() {
                 Some(m) => match paged_canvas::export::CanvasExportSession::begin(m, &options) {
-                    Ok((session, page_count)) => {
+                    Ok((mut session, page_count)) => {
                         let id = self.next_export_session;
                         self.next_export_session += 1;
+                        session.set_job(job);
+                        let (doc_id, revision) = session.revision();
+                        let (doc_id, revision) = (doc_id.to_string(), revision);
                         self.export_sessions.insert(id, session);
                         WorkerToMainKind::ExportPdfBegun {
                             session: id,
                             page_count: page_count as u32,
+                            doc_id,
+                            revision,
                         }
                     }
                     Err(error) => WorkerToMainKind::ExportPdfFailed { error },
@@ -1792,6 +1851,9 @@ impl WorkerCore {
                             pdf_bytes: done.pdf_bytes.into(),
                             diagnostics: done.diagnostics,
                             findings: done.findings,
+                            doc_id: done.doc_id,
+                            revision: done.revision,
+                            job: done.job,
                         },
                         Err(error) => WorkerToMainKind::ExportPdfFailed { error },
                     },
@@ -1963,6 +2025,8 @@ impl WorkerCore {
                         writes: None,
                         page_ids: None,
                         applied_seq: None,
+                        doc_id: None,
+                        revision: None,
                     });
                 };
                 // Engine ADR 1300 — a script never starts inside a gesture:
@@ -2024,6 +2088,8 @@ impl WorkerCore {
                         writes: None,
                         page_ids: None,
                         applied_seq: None,
+                        doc_id: None,
+                        revision: None,
                     });
                 };
                 let step = script.resume(model, &answers, &committed, clock);
@@ -2113,6 +2179,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             // v0.71.13 — a handle resize of one frame reports
                             // the reflow its `resizeFrame` would.
                             reflow: outcome.reflow,
@@ -2207,6 +2276,45 @@ impl WorkerCore {
                 };
                 WorkerToMainKind::Previewed(model.preview(&query))
             }
+            // v91 (engine ADR 1389) — where properties' values come from.
+            MainToWorkerKind::RequestProvenance(query) => {
+                let Some(model) = self.model.as_ref() else {
+                    reply!(WorkerToMainKind::MutationFailed {
+                        error: WorkerError::NoDocument,
+                    });
+                };
+                WorkerToMainKind::Provenance(model.provenance(&query))
+            }
+            // v91 (engine ADR 1389) — a style's reach and a change's dry run.
+            MainToWorkerKind::RequestStyleImpact(query) => {
+                let Some(model) = self.model.as_ref() else {
+                    reply!(WorkerToMainKind::MutationFailed {
+                        error: WorkerError::NoDocument,
+                    });
+                };
+                WorkerToMainKind::StyleImpact(Box::new(model.style_impact(&query)))
+            }
+            // v91 (engine ADR 1389) — a progressive load cancelled while it
+            // composes: the provisional document goes, as a replaced one
+            // does. A final document is not a load in progress.
+            MainToWorkerKind::CancelLoad => match self.model.as_ref() {
+                Some(model) if model.is_provisional() => {
+                    let doc_id = model.doc_id().to_string();
+                    self.model = None;
+                    paged_canvas::clear_decoded_images();
+                    self.script_sessions.clear();
+                    self.export_sessions.clear();
+                    effect = CacheEffect::ClearAll;
+                    WorkerToMainKind::LoadCancelled {
+                        cancelled: true,
+                        doc_id: Some(doc_id),
+                    }
+                }
+                _ => WorkerToMainKind::LoadCancelled {
+                    cancelled: false,
+                    doc_id: None,
+                },
+            },
             // v80 (engine ADR 1304) — a write that joins the run of its key.
             MainToWorkerKind::MutateCoalesced {
                 coalesce,
@@ -2288,6 +2396,14 @@ impl WorkerCore {
                             page_structure_changed: step.page_structure_changed,
                             page_sizes_pt,
                             page_origins_pt,
+                            doc_id: model.doc_id().to_string(),
+                            // Engine ADR 1389 — the load's missing faces,
+                            // again with its last step.
+                            font_alerts: if step.done {
+                                model.font_alerts()
+                            } else {
+                                Vec::new()
+                            },
                         }
                     }
                     Err(error) => WorkerToMainKind::LoadFailed { error },
@@ -2332,6 +2448,9 @@ impl WorkerCore {
                             applied_seq: outcome.applied_seq,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
+                            // Engine ADR 1389 — filled by `stamp_revision`.
+                            doc_id: String::new(),
+                            revision: 0,
                             steps: None,
                             page_structure_changed,
                             page_sizes_pt: grid.as_ref().map(|g| g.0.clone()),
@@ -2416,6 +2535,9 @@ impl WorkerCore {
                         applied_seq: last.applied_seq,
                         page_ids,
                         cache_stats: stats,
+                        // Engine ADR 1389 — filled by `stamp_revision`.
+                        doc_id: String::new(),
+                        revision: 0,
                         steps,
                         page_structure_changed,
                         page_sizes_pt,
@@ -2427,6 +2549,9 @@ impl WorkerCore {
                         applied_seq: last.applied_seq,
                         page_ids,
                         cache_stats: stats,
+                        // Engine ADR 1389 — filled by `stamp_revision`.
+                        doc_id: String::new(),
+                        revision: 0,
                         steps,
                         page_structure_changed,
                         page_sizes_pt,
@@ -2521,6 +2646,9 @@ impl WorkerCore {
                 page_ids: result.page_ids,
                 // ADR 1004 amendment — the one step the run ended in.
                 applied_seq: result.applied_seq,
+                // Engine ADR 1389 — filled by `stamp_revision`.
+                doc_id: None,
+                revision: None,
             },
             (paged_script::ScriptStep::Suspended { calls }, Some(session)) => {
                 let id = session.id();
@@ -2538,6 +2666,8 @@ impl WorkerCore {
                 writes: None,
                 page_ids: None,
                 applied_seq: None,
+                doc_id: None,
+                revision: None,
             },
         }
     }

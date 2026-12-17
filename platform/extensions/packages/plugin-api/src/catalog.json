@@ -1947,6 +1947,41 @@
       "summary": "The verification oracle: every page's display-list digest, their FNV-1a fold and the model's state hash — what `paged digest` prints."
     },
     {
+      "name": "paged.provenance",
+      "params": "(items)",
+      "returns": "ProvenanceReport JSON | null",
+      "kind": "read",
+      "summary": "Where the values of properties come from, for many objects at once: items is an address (every explained property), { address, paths? } or an array of them. Per object the facts X-Ray reads — the value in force, its source (character, paragraph, item, a style at its BasedOn depth, the default) and the levels it shadows — keyed by object-model path (characterFontSize, paragraphSpaceBefore, frameFillColor; X-Ray's names such as pointSize work too), the style chains that apply, and for a mixed text range each run's facts. A text range, a story, a page item, or a paragraph, character or object style definition. With the document's id and revision."
+    },
+    {
+      "name": "paged.styleImpact",
+      "params": "(style, change?)",
+      "returns": "StyleImpactReport JSON | null",
+      "kind": "read",
+      "summary": "What a style reaches and what a change of it would move: its uses (paragraphs, runs or items using it or a style based on it), the uses that keep their own value over it (overridingUses; by the changed path, or any local override), the pages they stand on, and with change { path, value } a dry run on a copy: the pages laid out differently (changedPages) and pageCountDelta. style is style:paragraph/<id or name>, style:character/… or style:object/…. A read: the document is untouched."
+    },
+    {
+      "name": "paged.explain",
+      "params": "(address, aspect?)",
+      "returns": "Explanation JSON | null",
+      "kind": "read",
+      "summary": "Document X-Ray: why a page item, a story or a text range looks and behaves as it does — the style cascade per property, layer, locks, visibility, link, bindings, thread and overset, effects and what editing its styles changes. aspect overview, all (default) or overset, which adds the lines overset text would set (flow.oversetLines, flow.oversetPreview) from a dry run."
+    },
+    {
+      "name": "paged.clearProperty",
+      "params": "(address, path)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Remove the object's own value of one property so it takes the inherited one again — a text range's from its styles, a page item's from its object style, a style definition's from the style it is based on (Mutation::ClearProperty, one undo step). Refused (false, with a warning) for a path with no unset state."
+    },
+    {
+      "name": "paged.setTextDefaults",
+      "params": "({paragraphStyle?, characterStyle?, fontFamily?, fontStyle?, pointSize?})",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Set the document's text defaults, whole: new text frames start in that paragraph and character style, face and size. Stored in the document, one undo step; {} clears them. paged.documentMeta().textDefaults reads them."
+    },
+    {
       "name": "paged.templateFields",
       "params": "()",
       "returns": "TemplateFieldSummary[] JSON",
@@ -2533,6 +2568,7 @@
     "insertLine",
     "insertPath",
     "setDocumentDefaults",
+    "setTextDefaults",
     "setColorSettings",
     "setProofSetup",
     "importSwatchLibrary",
@@ -2583,6 +2619,7 @@
     "layerRemove",
     "setElementProperty",
     "set",
+    "clearProperty",
     "pathfinderBoolean",
     "pathfinderDivide",
     "pathfinderTrim",

@@ -426,6 +426,11 @@ export const HOST_FEATURES: readonly string[] = [
   "comments@1",
   "document.frameChain@1",
   "document.dryRun@1",
+  // Engine ADR 1389 (protocol 91) — provenance by path and a style's
+  // impact. STATIC: the worker handshake refuses an engine older than the
+  // pinned protocol, which answers them.
+  "document.provenance@1",
+  "document.styleImpact@1",
   "document.meta@1",
   "document.pathAnchors@1",
   "document.hitTest@1",

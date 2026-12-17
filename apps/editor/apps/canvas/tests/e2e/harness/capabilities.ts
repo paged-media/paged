@@ -453,6 +453,17 @@ export const CAPABILITIES: Capability[] = [
     status: "supported",
     note: "proto 71; {address, path, value} — ADR 132's typed Set over the address grammar; the editor's object-model PropertyFields write through it (host.objects)",
   },
+  // Protocol 91 (engine ADR 1389, Direct Layout EN-1).
+  {
+    op: "clearProperty",
+    status: "supported",
+    note: "proto 91; {address, path}: removes a local value on a range, object or style so the inherited one applies; one undo step; refuses a path that holds no clearable value",
+  },
+  {
+    op: "setTextDefaults",
+    status: "supported",
+    note: "proto 91; {paragraphStyle?, characterStyle?, fontFamily?, fontStyle?, pointSize?}: what the next new story is set in, a document label that survives IDML export; undoable",
+  },
   {
     op: "createTextVariable",
     status: "supported",

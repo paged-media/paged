@@ -41,6 +41,10 @@ import type {
   LineEvidenceReport,
   PreviewQuery,
   PreviewReport,
+  ProvenanceQuery,
+  ProvenanceReport,
+  StyleImpactQuery,
+  StyleImpactReport,
   GradientDetail,
   LayerSummary,
   LineBounds,
@@ -56,6 +60,7 @@ import type {
   WordBounds,
 } from "../protocol";
 import type { CanvasClient } from "../client";
+import type { ClientCore } from "./core";
 
 /** `CanvasClient.hiddenCharacters`. */
 export async function hiddenCharacters(
@@ -173,6 +178,36 @@ export async function preview(
   });
   if (reply.kind === "previewed") return reply.payload;
   throw new Error(`unexpected reply: ${reply.kind}`);
+}
+
+/** `CanvasClient.provenance`. */
+export async function provenance(
+  client: CanvasClient,
+  query: ProvenanceQuery,
+): Promise<ProvenanceReport> {
+  const reply = await client.send({
+    kind: "requestProvenance",
+    payload: query,
+  });
+  if (reply.kind === "provenance") return reply.payload;
+  throw new Error(`unexpected reply: ${reply.kind}`);
+}
+
+/** `CanvasClient.styleImpact`: each request takes the next ticket; an
+ *  answer whose ticket is no longer the newest is dropped (`null`). */
+export async function styleImpact(
+  client: CanvasClient,
+  core: ClientCore,
+  query: Omit<StyleImpactQuery, "ticket">,
+): Promise<StyleImpactReport | null> {
+  const ticket = (core.styleImpactTicket = (core.styleImpactTicket + 1) >>> 0);
+  const reply = await client.send({
+    kind: "requestStyleImpact",
+    payload: { ...query, ticket },
+  });
+  if (reply.kind !== "styleImpact")
+    throw new Error(`unexpected reply: ${reply.kind}`);
+  return core.styleImpactTicket === ticket ? reply.payload : null;
 }
 
 /** `CanvasClient.elementGeometry`. */

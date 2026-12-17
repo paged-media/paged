@@ -38,6 +38,7 @@ export {
   type EditScope,
   type GesturePressResult,
   type IdmlExport,
+  type PdfExportResult,
   type UndoGroupResult,
   type DefaultFontFace,
   type HostObjectAnswerWire,

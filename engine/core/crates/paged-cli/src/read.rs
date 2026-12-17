@@ -269,6 +269,49 @@ pub enum ReadCommand {
         #[arg(short, long)]
         out: PathBuf,
     },
+    /// Where the values of properties come from (engine ADR 1389): per
+    /// object the value in force, its source and the levels it shadows,
+    /// keyed by object-model path; per run for a mixed text range.
+    Provenance {
+        #[command(flatten)]
+        on: ReadTarget,
+        /// Object-model addresses: `storyRange:<story>@<a>..<b>`,
+        /// `story:<id>`, `textFrame:<id>`, `style:paragraph/<id or name>`, ….
+        #[arg(required = true)]
+        addresses: Vec<String>,
+        /// Only these properties (repeatable), by path
+        /// (`characterFontSize`) or X-Ray's name (`pointSize`).
+        #[arg(long = "path")]
+        paths: Vec<String>,
+    },
+    /// What a style reaches and what a change of it would move (engine ADR
+    /// 1389): its uses, the uses that override it, their pages, and with
+    /// `--path`/`--value` a dry run's changed pages and page-count delta.
+    StyleImpact {
+        #[command(flatten)]
+        on: ReadTarget,
+        /// `style:paragraph/<id or name>`, `style:character/…`,
+        /// `style:object/…`.
+        style: String,
+        /// The property the change sets.
+        #[arg(long, requires = "value")]
+        path: Option<String>,
+        /// Its new value, as JSON (`12`, `"Color/Red"`, `null` to clear).
+        #[arg(long, requires = "path")]
+        value: Option<String>,
+    },
+    /// Document X-Ray (engine ADRs 1309, 1389): why an item or a text range
+    /// looks and behaves as it does; `--aspect overset` adds the lines
+    /// overset text would set.
+    Explain {
+        #[command(flatten)]
+        on: ReadTarget,
+        /// `kind:id` address or `storyRange:<storyId>@<start>..<end>`.
+        id: String,
+        /// overview | all | overset.
+        #[arg(long)]
+        aspect: Option<String>,
+    },
 }
 
 impl ReadCommand {
@@ -294,7 +337,10 @@ impl ReadCommand {
             | Self::MeasureText { on, .. }
             | Self::PlacedAsset { on, .. }
             | Self::FontFace { on, .. }
-            | Self::SwatchLibrary { on, .. } => on,
+            | Self::SwatchLibrary { on, .. }
+            | Self::Provenance { on, .. }
+            | Self::StyleImpact { on, .. }
+            | Self::Explain { on, .. } => on,
         }
     }
 }
@@ -669,6 +715,63 @@ pub fn run(what: &ReadCommand) -> Result<()> {
                 }
                 other => emit(other, compact),
             }
+        }
+        ReadCommand::Provenance {
+            addresses, paths, ..
+        } => {
+            let items = addresses
+                .iter()
+                .map(|a| paged_canvas::provenance::ProvenanceItem {
+                    address: a.clone(),
+                    paths: paths.clone(),
+                })
+                .collect();
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestProvenance(paged_canvas::provenance::ProvenanceQuery {
+                    items,
+                }),
+            )?;
+            emit(&reply, compact)
+        }
+        ReadCommand::StyleImpact {
+            style, path, value, ..
+        } => {
+            let change = match (path, value) {
+                (Some(path), Some(value)) => Some(paged_canvas::provenance::StyleChange {
+                    path: path.clone(),
+                    value: serde_json::from_str(value)
+                        .map_err(|e| anyhow!("--value {value:?} is not JSON: {e}"))?,
+                }),
+                _ => None,
+            };
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestStyleImpact(paged_canvas::provenance::StyleImpactQuery {
+                    style: style.clone(),
+                    change,
+                    ticket: None,
+                }),
+            )?;
+            emit(&reply, compact)
+        }
+        ReadCommand::Explain { id, aspect, .. } => {
+            let aspect = match aspect.as_deref() {
+                None => None,
+                Some(a) => Some(
+                    serde_json::from_value(serde_json::Value::String(a.to_string()))
+                        .map_err(|_| anyhow!("{a:?} is not an aspect: overview | all | overset"))?,
+                ),
+            };
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestExplain {
+                    item: address(id)?,
+                    aspect,
+                    selection: None,
+                },
+            )?;
+            emit(&reply, compact)
         }
     }
 }

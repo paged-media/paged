@@ -82,7 +82,7 @@ fn rect(id: &str, top: f32, extra: &str, inner: &str) -> String {
     )
 }
 
-fn package() -> Vec<u8> {
+pub(crate) fn package() -> Vec<u8> {
     let designmap = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <Document DOMVersion="20.0" Self="d" {PKG}>
@@ -154,7 +154,7 @@ fn package() -> Vec<u8> {
     buf
 }
 
-fn model() -> CanvasModel {
+pub(crate) fn model() -> CanvasModel {
     CanvasModel::load(
         "xray",
         &package(),
@@ -166,7 +166,7 @@ fn model() -> CanvasModel {
     .expect("load")
 }
 
-fn caret(story: &str, at: u32) -> ElementId {
+pub(crate) fn caret(story: &str, at: u32) -> ElementId {
     ElementId::StoryRange {
         story_id: story.into(),
         start: at,

@@ -1,0 +1,6 @@
+$ paged read style-impact doc.paged style:paragraph/x --path characterFontSize --value '{not json'
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: --value "{not json" is not JSON: key must be a string at line 1 column 2

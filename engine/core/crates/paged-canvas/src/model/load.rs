@@ -520,6 +520,8 @@ impl CanvasModel {
                     .collect(),
                 None => Vec::new(),
             },
+            font_alerts: self.font_alerts(),
+            revision: self.document_revision(),
         }
     }
 

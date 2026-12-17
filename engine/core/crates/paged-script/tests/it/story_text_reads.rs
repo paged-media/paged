@@ -71,7 +71,7 @@ fn story(id: &str, paragraphs: &[(&str, &str)]) -> String {
 
 /// A price list: one frame holding a name and a price, one a name only,
 /// and a rectangle in object style "Box".
-fn package() -> Vec<u8> {
+pub(crate) fn package() -> Vec<u8> {
     let designmap = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <Document DOMVersion="20.0" Self="d" {PKG}>

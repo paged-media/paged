@@ -168,6 +168,18 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
     ("read font-face", script(READ, None)),
     ("read swatch-library", script(READ, None)),
     (
+        "read provenance",
+        script(&["paged.provenance", "paged.read", "document.read"], None),
+    ),
+    (
+        "read style-impact",
+        script(&["paged.styleImpact", "paged.read", "document.read"], None),
+    ),
+    (
+        "read explain",
+        script(&["paged.explain", "paged.read", "document.read"], None),
+    ),
+    (
         "place",
         script(&["frame.place", "paged.placeFile"], Some("place_file")),
     ),

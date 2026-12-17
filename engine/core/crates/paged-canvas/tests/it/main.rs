@@ -41,6 +41,7 @@ mod delete_unheld_stories;
 mod delete_wire;
 mod determinism;
 mod digest_gate;
+mod direct_layout_reads;
 mod document_metadata;
 mod document_xray;
 mod dry_run;

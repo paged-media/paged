@@ -486,6 +486,45 @@
       }
     },
     {
+      "command": "read provenance",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.provenance",
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read style-impact",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.styleImpact",
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read explain",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.explain",
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
       "command": "place",
       "counterpart": {
         "conformance": "place_file",
@@ -2357,8 +2396,8 @@
   "summary": {
     "capabilities": 35,
     "capabilitiesWithACommand": 29,
-    "commands": 81,
-    "pairs": 57,
+    "commands": 84,
+    "pairs": 60,
     "pending": 2,
     "process": 22
   }

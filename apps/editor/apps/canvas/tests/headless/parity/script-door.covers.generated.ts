@@ -46,6 +46,9 @@ export function coversDoor(
         case "batch":
           covers("script:paged.batch");
           return;
+        case "clearProperty":
+          covers("script:paged.clearProperty");
+          return;
         case "closePath":
           covers("script:paged.closePath");
           return;
@@ -444,6 +447,9 @@ export function coversDoor(
           return;
         case "setStyleProperty":
           covers("script:paged.setStyleProperty");
+          return;
+        case "setTextDefaults":
+          covers("script:paged.setTextDefaults");
           return;
         case "setUseStandardLabForSpots":
           covers("script:paged.setUseStandardLabForSpots");

@@ -122,6 +122,7 @@ impl CanvasModel {
             | Mutation::EditSection { .. }
             | Mutation::DeleteSection { .. } => self.translate_pages(mutation, mint_offset),
             Mutation::SetDocumentMetadata { .. }
+            | Mutation::SetTextDefaults { .. }
             | Mutation::CreateTextVariable { .. }
             | Mutation::DeleteTextVariable { .. }
             | Mutation::CreateXmlTag { .. }

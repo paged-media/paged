@@ -24,6 +24,7 @@
 // Internal to `@paged-media/client`: not exported from the package index.
 
 import type {
+  CheckJob,
   ExportPdfWireOptions,
   ElementId,
   PageId,
@@ -40,6 +41,7 @@ import type {
   SnapshotOptions,
   JournalDrain,
   IdmlExport,
+  PdfExportResult,
 } from "./api";
 import type { ClientCore } from "./core";
 import { replyBytes } from "./support";
@@ -170,15 +172,21 @@ export async function exportPaged(client: CanvasClient): Promise<Uint8Array> {
 export async function beginPdfExport(
   client: CanvasClient,
   options: ExportPdfWireOptions,
-): Promise<{ session: number; pageCount: number }> {
+  job?: CheckJob,
+): Promise<{
+  session: number;
+  pageCount: number;
+  revision: { docId: string; revision: number } | null;
+}> {
   const reply = await client.send({
     kind: "exportPdfBegin",
-    payload: { options },
+    payload: job ? { options, job } : { options },
   });
   if (reply.kind === "exportPdfBegun") {
     return {
       session: reply.payload.session,
       pageCount: reply.payload.pageCount,
+      revision: stamp(reply.payload.docId, reply.payload.revision),
     };
   }
   if (reply.kind === "exportPdfFailed") {
@@ -191,26 +199,34 @@ export async function beginPdfExport(
 export async function finishPdfExport(
   client: CanvasClient,
   session: number,
-): Promise<{
-  bytes: Uint8Array;
-  diagnostics: string[];
-  findings: PreflightFinding[];
-}> {
+): Promise<PdfExportResult> {
   const reply = await client.send({
     kind: "exportPdfFinish",
     payload: { session },
   });
   if (reply.kind === "pdfExported") {
+    const findings: PreflightFinding[] = reply.payload.findings ?? [];
     return {
       bytes: replyBytes(reply.payload.pdfBytes),
       diagnostics: reply.payload.diagnostics,
-      findings: reply.payload.findings ?? [],
+      findings,
+      revision: stamp(reply.payload.docId, reply.payload.revision),
+      job: reply.payload.job ?? null,
     };
   }
   if (reply.kind === "exportPdfFailed") {
     throw new Error(reply.payload.error);
   }
   throw new Error(`unexpected reply: ${reply.kind}`);
+}
+
+/** A reply's `{docId, revision}` (v91, engine ADR 1389), or null from an
+ *  engine that does not say. */
+function stamp(
+  docId: string | undefined,
+  revision: number | undefined,
+): { docId: string; revision: number } | null {
+  return docId ? { docId, revision: revision ?? 0 } : null;
 }
 
 /** `CanvasClient.cancelPdfExport`. */

@@ -51,6 +51,11 @@ pub struct FinishedExport {
     /// Structured findings (code + severity + page) for the grouped
     /// findings list.
     pub findings: Vec<crate::channel::PreflightFinding>,
+    /// Engine ADR 1389 — the document and the revision the export was
+    /// built from, and the check it ran for.
+    pub doc_id: String,
+    pub revision: u64,
+    pub job: Option<crate::channel::CheckJob>,
 }
 
 /// Face bytes copied out of the model's font table at begin time —
@@ -79,6 +84,12 @@ pub struct CanvasExportSession {
     /// host has none to work in: the export says so.
     profile_unavailable: Option<String>,
     session: ExportSession,
+    /// Engine ADR 1389 — the page items by their `Self` id, so a finding
+    /// names the item it is about.
+    items: HashMap<String, crate::element_selection::ElementId>,
+    doc_id: String,
+    revision: u64,
+    job: Option<crate::channel::CheckJob>,
 }
 
 impl CanvasExportSession {
@@ -249,9 +260,32 @@ impl CanvasExportSession {
                 doc_slug,
                 profile_unavailable,
                 session,
+                items: {
+                    let mut items = HashMap::new();
+                    for parsed in &model.scene.spreads {
+                        crate::explain::for_each_item_id(&parsed.spread, |id| {
+                            items.insert(id.raw_id().to_string(), id);
+                        });
+                    }
+                    items
+                },
+                doc_id: model.doc_id().to_string(),
+                revision: model.document_revision(),
+                job: None,
             },
             pages,
         ))
+    }
+
+    /// Engine ADR 1389 — the check this export runs for, echoed when it
+    /// finishes.
+    pub fn set_job(&mut self, job: Option<crate::channel::CheckJob>) {
+        self.job = job;
+    }
+
+    /// The document and the revision the export is built from.
+    pub fn revision(&self) -> (&str, u64) {
+        (&self.doc_id, self.revision)
     }
 
     /// Export ONE page. Returns (done, total).
@@ -325,6 +359,7 @@ impl CanvasExportSession {
                         severity: f.severity.as_str().to_string(),
                         message: f.message.clone(),
                         page_index: f.page_index.map(|p| p as u32),
+                        item: f.item.as_ref().and_then(|id| self.items.get(id).cloned()),
                     }),
             )
             .collect();
@@ -334,6 +369,9 @@ impl CanvasExportSession {
             pdf_bytes: result.bytes,
             diagnostics,
             findings,
+            doc_id: self.doc_id,
+            revision: self.revision,
+            job: self.job,
         })
     }
 }
@@ -366,6 +404,7 @@ pub(crate) fn profile_unavailable_finding(declared: &str) -> crate::channel::Pre
              with the naive formula"
         ),
         page_index: None,
+        item: None,
     }
 }
 

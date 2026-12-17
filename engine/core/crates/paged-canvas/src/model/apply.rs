@@ -510,16 +510,26 @@ impl CanvasModel {
         // lane, so each `Set` merges against the state its predecessors
         // left — two `Set`s on one swatch must not both start from the
         // pre-batch spec).
-        if let Mutation::Set {
-            address,
-            path,
-            value,
-        } = mutation
-        {
-            let resolved = self
-                .target_of(address)
-                .and_then(|target| self.resolve_set(&target, path, value))
-                .map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
+        // Engine ADR 1389 — `ClearProperty` is a `Set` of the property's
+        // unset value: the same resolution, the same op, the same inverse.
+        let resolved = match mutation {
+            Mutation::Set {
+                address,
+                path,
+                value,
+            } => Some(
+                self.target_of(address)
+                    .and_then(|target| self.resolve_set(&target, path, value)),
+            ),
+            Mutation::ClearProperty { address, path } => Some(
+                self.target_of(address)
+                    .and_then(|target| self.resolve_clear(&target, path)),
+            ),
+            _ => None,
+        };
+        if let Some(resolved) = resolved {
+            let resolved =
+                resolved.map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
             return match resolved {
                 virtual_set::Resolved::Mutation(m) => match self.app_state_snapshot(&m) {
                     Some(prev) => {

@@ -38,9 +38,9 @@ use base64::Engine as _;
 use paged_introspect::catalog::{
     addressed_on, lookup_path, schema, wire_name, ADDRESSED_PATHS, ALL_PATHS,
 };
-use paged_introspect::schema::{validate, PropertySchema};
+use paged_introspect::schema::{coerce, validate, Input, PropertySchema};
 use paged_introspect::virtual_paths::{
-    lookup_derived, lookup_virtual, segment, style_paths, CONTENT_PATH,
+    lookup_derived, lookup_virtual, schema_for, segment, style_paths, CONTENT_PATH,
 };
 use paged_mutate::{NodeId, Operation, PathPointRole, PropertyPath, StyleCollection, Value};
 use paged_wire::{Address, ByteBuf, ElementId, PageId, StyleFamily, VirtualTarget};
@@ -213,6 +213,39 @@ fn checked(schema: &PropertySchema, value: &Value, what: &str) -> Result<Value, 
 }
 
 impl CanvasModel {
+    /// Engine ADR 1389 — resolve one `ClearProperty`: the `Set` of the
+    /// path's unset value (`null` as the schema reads it: no length, no
+    /// colour, the empty text, the tri-state switch's "inherit"), so the
+    /// object takes the value its styles (or the default) give it again.
+    /// `Err` for a path the object does not have, a read-only one, the
+    /// text itself, or a path that has no unset state (a value the object
+    /// always carries, which clearing would not return to anything).
+    pub fn resolve_clear(&self, address: &VirtualTarget, path: &str) -> Result<Resolved, String> {
+        let kind = address.address_kind();
+        let what = format!("{kind}.{path}");
+        if path == CONTENT_PATH || path == "frameText" || path == "cellText" {
+            return Err(format!(
+                "{what}: the text is not a property with an inherited value"
+            ));
+        }
+        let family = match address {
+            VirtualTarget::Style { family, .. } => Some(family.as_str()),
+            _ => None,
+        };
+        let row = schema_for(kind, family, path)
+            .ok_or_else(|| format!("{what}: no such settable path on a {kind}"))?;
+        if row.read_only || row.derived {
+            return Err(format!("{what}: read-only (nothing local to clear)"));
+        }
+        if !row.nullable {
+            return Err(format!(
+                "{what}: has no local value to clear (the object always carries it)"
+            ));
+        }
+        let unset = coerce(&row, Input::Null).map_err(|e| format!("{what}: {e}"))?;
+        self.resolve_set(address, path, &unset)
+    }
+
     /// Resolve one `Set` to the operation that already writes it. `Err`
     /// names why (unknown path for the kind, a value outside the schema,
     /// a target that does not exist).

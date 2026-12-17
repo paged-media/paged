@@ -55,8 +55,11 @@
 //! editing aids a screen draws; 44 of 96 with v82's X-Ray, line evidence
 //! and dry run (engine ADRs 1309, 1310), the editor's inspectors and
 //! previews; 44 of 97 with v84's `ComposeNext` (engine ADR 1314), the steps
-//! of a progressive load in a live canvas; what remains is almost entirely
-//! the first kind.
+//! of a progressive load in a live canvas; 47 of 100 with v91's provenance,
+//! style impact and `CancelLoad` (engine ADR 1389), `paged read provenance`,
+//! `paged read style-impact` and `paged read explain` closing three, the
+//! cancel of a load the CLI never makes progressive excused; what remains is
+//! almost entirely the first kind.
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in
@@ -189,8 +192,6 @@ const UNREACHED: &[(&str, &str)] = &[
      "a run of writes that is one undo step (engine ADR 1304) is an inspector scrub in a live session; a subcommand is one write and exits, so no later write has a run to join"),
     ("EndCoalesce",
      "a run of writes that is one undo step (engine ADR 1304) is an inspector scrub in a live session; a subcommand is one write and exits, so no later write has a run to join"),
-    ("RequestExplain",
-     "Document X-Ray (engine ADR 1309) answers the editor's \"Why?\" inspector about a selection on a live canvas; the CLI has no `paged explain` subcommand yet, so it never asks why an item looks as it does"),
     ("RequestLineEvidence",
      "the Typography Debugger's line evidence and its preview (engine ADR 1310) serve the editor's panel and canvas view; the CLI has no subcommand that reports a story's composed lines yet"),
     ("RequestPreview",
@@ -203,6 +204,8 @@ const UNREACHED: &[(&str, &str)] = &[
      "an editing aid (engine ADR 1306): the frames' own baseline grids a live canvas draws over its pages; the CLI draws no screen, and `paged describe` already reads a frame's text frame options"),
     ("ComposeNext",
      "a step of a progressive load (engine ADR 1314): a live canvas composes the pages in view first and the rest after; the CLI loads a document whole (no `firstPages`), so it is never provisional"),
+    ("CancelLoad",
+     "cancelling a progressive load (engine ADR 1389) stops a live canvas composing a document its user gave up on; the CLI loads a document whole (no `firstPages`), so no load of it is ever in progress to cancel"),
 ];
 
 /// Pinned so the list cannot grow quietly.
@@ -344,9 +347,9 @@ fn every_reason_is_a_reason() {
 
 /// The headline in the module doc, pinned against the code.
 #[test]
-fn the_cli_reaches_44_of_97() {
-    assert_eq!(kinds_the_cli_sends().len(), 44);
-    assert_eq!(every_kind().len(), 97);
+fn the_cli_reaches_47_of_100() {
+    assert_eq!(kinds_the_cli_sends().len(), 47);
+    assert_eq!(every_kind().len(), 100);
 }
 
 /// The second axis, started (ADR 132): the CLI's own source names

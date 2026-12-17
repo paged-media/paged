@@ -1,6 +1,6 @@
 # Status
 
-> Status as of 2026-12-17 (engine protocol 90). The live, tested state of every capability is
+> Status as of 2026-12-17 (engine protocol 91). The live, tested state of every capability is
 > the capability record, [docs.paged.media/state](https://docs.paged.media/state/); this page
 > is the short summary beside it. Until 2026-12-17 this page was a long inventory (last brought
 > up to date on 2026-11-22 at engine 0.66); it is in the repository's history.
@@ -12,7 +12,7 @@ What the editor ships, what is under way and what it does not do. How the parts 
 
 - **One editor, many surfaces.** The React shell, the engine in a worker (WebGPU with a CPU
   fallback) and the engine's wasm built from the same checkout
-  (`@paged-media/canvas-wasm`, protocol 90). The fixed cockpit layout: tool rail, left
+  (`@paged-media/canvas-wasm`, protocol 91). The fixed cockpit layout: tool rail, left
   panel, canvas, right dock, panel rail and six workflow modes.
 - **Documents.** Open `.idml`, `.paged` and every format a module's importer claims; New
   document; Save as `.paged` and Save As IDML; exports through the export dialog and every

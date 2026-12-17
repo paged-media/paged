@@ -55,6 +55,10 @@ import type {
   LossEntry,
   PreviewQuery,
   PreviewReport,
+  ProvenanceQuery,
+  ProvenanceReport,
+  StyleImpactQuery,
+  StyleImpactReport,
 } from "./wire.js";
 import type {
   CanvasPointerEvent,
@@ -1806,6 +1810,26 @@ export interface DocumentSurface {
    *  read (`capabilities.document.read`). Gated:
    *  `supports("document.dryRun@1")`. */
   dryRun(query: PreviewQuery): Promise<PreviewReport>;
+  /** Where each asked property's value comes from (engine ADR 1389,
+   *  protocol 91), for many objects in one round trip: per address (a text
+   *  range, a story, a page item, a paragraph, character or object style)
+   *  the facts of the asked `paths` (object-model paths such as
+   *  `characterFontSize`, or X-Ray's names; none asks for all), the style
+   *  chains that apply, and for a mixed text range each run's facts. Each
+   *  fact names the `path` that writes it. Stamped with the document and
+   *  revision it read. A read (`capabilities.document.read`). Gated:
+   *  `supports("document.provenance@1")`. */
+  provenance(query: ProvenanceQuery): Promise<ProvenanceReport>;
+  /** What a style reaches (engine ADR 1389, protocol 91): its uses and
+   *  those of the styles based on it, the uses whose own value wins for the
+   *  changed property, their pages, and with a `change` the pages a dry run
+   *  of it lays out differently and the page-count delta. The document is
+   *  untouched. A newer call supersedes an older one, which resolves
+   *  `null`. A read (`capabilities.document.read`). Gated:
+   *  `supports("document.styleImpact@1")`. */
+  styleImpact(
+    query: Omit<StyleImpactQuery, "ticket">,
+  ): Promise<StyleImpactReport | null>;
   /** DOC-03 (protocol v54) — read a story's full content (paragraphs → runs →
    *  text + applied styles + direct overrides), or `null` when the story id
    *  doesn't resolve. Where `collection<StorySummary>("stories")` gives counts,

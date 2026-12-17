@@ -126,6 +126,78 @@ describe("host doors — measurement / picker / widgets / frame-chain / scene-la
     ).rejects.toThrow();
   });
 
+  it("document.provenance reads where values come from, by path, a read (engine ADR 1389)", async () => {
+    const fake = makeFakeEditor();
+    const report = {
+      items: [
+        {
+          address: "storyRange:u1@0..4",
+          found: true,
+          facts: [],
+          styles: [],
+          mixed: false,
+          runs: [],
+          unknown: [],
+        },
+      ],
+      docId: "doc-1",
+      revision: 3,
+    };
+    fake.onSend("requestProvenance", () => ({
+      kind: "provenance",
+      payload: report,
+    }));
+    const host = (caps: PluginManifest["capabilities"]) =>
+      createBundleHost(() => fake.editor, manifest(caps), {
+        console: silent,
+        storage: mapBacking(),
+        capabilityMode: "enforce",
+      }).host;
+    const reader = host({ document: { read: "broad" } });
+    expect(reader.supports("document.provenance@1")).toBe(true);
+    const query = {
+      items: [{ address: "storyRange:u1@0..4", paths: ["characterFontSize"] }],
+    };
+    expect(await reader.document.provenance(query)).toEqual(report as never);
+    expect(fake.sent.at(-1)).toEqual({
+      kind: "requestProvenance",
+      payload: query,
+    });
+    await expect(host({}).document.provenance(query)).rejects.toThrow();
+  });
+
+  it("document.styleImpact answers the newest call; an older one resolves null (engine ADR 1389)", async () => {
+    const fake = makeFakeEditor();
+    const resolvers: Array<() => void> = [];
+    fake.onSend("requestStyleImpact", (payload) => {
+      const ticket = (payload as { ticket: number }).ticket;
+      return new Promise((resolve) =>
+        resolvers.push(() =>
+          resolve({
+            kind: "styleImpact",
+            payload: { ticket, uses: 2 },
+          } as never),
+        ),
+      ) as never;
+    });
+    const { host } = createBundleHost(
+      () => fake.editor,
+      manifest({ document: { read: "broad" } }),
+      { console: silent, storage: mapBacking(), capabilityMode: "enforce" },
+    );
+    expect(host.supports("document.styleImpact@1")).toBe(true);
+    const older = host.document.styleImpact({ style: "style:paragraph/Body" });
+    const newer = host.document.styleImpact({
+      style: "style:paragraph/Body",
+      change: { path: "characterFontSize", value: 12 },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    for (const r of resolvers) r();
+    expect(await newer).toMatchObject({ ticket: 2, uses: 2 });
+    expect(await older).toBeNull();
+  });
+
   it("document.frameChain is gated — refused without capabilities.document.read", async () => {
     const { host } = makeHost();
     await expect(host.document.frameChain("story-1")).rejects.toThrow();

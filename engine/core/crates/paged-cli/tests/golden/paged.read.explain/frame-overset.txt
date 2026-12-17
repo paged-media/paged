@@ -1,0 +1,10 @@
+$ paged read explain doc.paged textFrame:u1 --aspect overset
+--- exit: 0
+--- stdout
+kind: "explained"
+found: true
+payload keys: ["appearance", "bindings", "blendMode", "dependents", "effects", "flow", "found", "item", "kind", "layer", "link", "lock", "name", "objectStyle", "opacity", "page", "revision", "text", "unknown", "visibility"]
+flow.overset: false
+flow.oversetLines: null
+--- stderr
+(empty)
