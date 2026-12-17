@@ -22,22 +22,34 @@
 // Readiness, ReviewInspector). Kit shape, real data where the wire
 // carries it, visible seams elsewhere.
 
+import { useState } from "react";
 import {
   CockpitPanelHeader,
   CockpitSection,
   ComingSoon,
   Icon,
   StatusPill,
-  printOutputFacts,
+  chooseOutputJob,
+  formatWords,
+  outputJobChoices,
+  useCockpitActions,
   useCollection,
   useDocumentMeta,
   useDocumentStats,
+  useEditorScope,
+  useOutputJob,
+  usePaged,
+  useScreenMode,
   workingProfileLabel,
   type PanelProps,
 } from "@paged-media/shell";
-import type { FontSummary, LinkSummary } from "@paged-media/client";
-import { formatLength, useDocumentUnit } from "@paged-media/ui";
+import type { ElementId, FontSummary, LinkSummary } from "@paged-media/client";
+import { KitSelect, formatLength, useDocumentUnit } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
+
+import { hostElement } from "../../issues/publication-issues";
+import { revealItems } from "../../issues/reveal-targets";
+import { useJobFacts } from "../output/job-check";
 
 const M = defineMessages("app.cockpitModeInspectors", {
   story: "Story",
@@ -46,7 +58,9 @@ const M = defineMessages("app.cockpitModeInspectors", {
   storyBody:
     "Words, overset risk, language expansion and approval state land with " +
     "the engine's stories collection and the collaboration backend.",
-  cmyk: "CMYK working space active",
+  cmyk: "Output intent",
+  notRequired: "{detail} · not required for {standard}",
+  choose: "Choose profile…",
   fonts: "All fonts available",
   ok: "ok",
   missing: "{count} missing",
@@ -54,17 +68,28 @@ const M = defineMessages("app.cockpitModeInspectors", {
   ppi: "Images ≥ {ppi} PPI",
   lowRes: "{count} low-res",
   unknown: "{count} unknown",
-  bleed: "Bleed {length}",
+  bleed: "Artwork at bleed",
+  inspect: "Inspect",
+  inspectTitle:
+    "Show the page edges with the bleed: a bleed setting does not certify the artwork reaches it",
+  bleedConfigured: "Bleed configured · {length}",
+  bleedNone: "Bleed configured · none",
   title: "Output readiness",
-  x4Ready: "PDF/X-4 ready",
+  ready: "{standard} ready",
   notReady: "Not ready",
   unverified: "Unverified",
-  checklist: "PDF/X-4 checklist",
+  checklist: "Requirements · {standard}",
+  job: "Check job",
+  lastUsed: "Options as last used",
+  required: "Required format · {standard}",
+  blocked: "Export blocked. {reason}",
+  x4Blocked: "Choose a CMYK output intent for this job.",
+  passed: "Passed checks · {count, plural, one {# check} other {# checks}}",
+  showUnknown: "Show the placements whose resolution is unknown",
   color: "Color",
   colorBody:
     "Profile, rendering intent and ink limits read from the document's " +
     "color settings — see the Color settings panel.",
-  soon: "soon",
   review: "Review",
   approvalsSoon: "Approvals coming soon",
   approvalsBody:
@@ -75,9 +100,6 @@ const M = defineMessages("app.cockpitModeInspectors", {
 /** Low-res convention shared with Preflight/Health — placements below
  *  this effective PPI warn (the editor's "warn, not fail" floor). */
 const LOW_RES_PPI = 150;
-
-/** The prepress bleed the checklist asks for: 3 mm (8.5 pt). */
-const BLEED_PT = (3 * 72) / 25.4;
 
 /** Placements with no pixel grid of their own — a resolution check
  *  does not apply to them. */
@@ -112,35 +134,51 @@ export function StoryInspectorPanel(_props: PanelProps) {
 }
 
 /** A single output-readiness check. `pass` null = the data source
- *  isn't wired (honest seam, "soon"); true/false = a real verdict;
- *  "unknown" = the check ran but the document does not carry what it
- *  measures, so it can neither pass nor fail. */
+ *  isn't wired (honest seam); true/false = a real verdict; "unknown" = the
+ *  check ran but the document does not carry what it measures, so it can
+ *  neither pass nor fail. */
 interface ReadinessCheck {
   key: string;
   label: string;
   pass: boolean | null | "unknown";
+  /** Whether the job needs it: a check the job does not need is shown,
+   *  and never blocks. */
+  required: boolean;
   /** Mono detail shown on the right when the check has run. */
   detail?: string;
+  /** What the detail does (open the affected placements, the bleed). */
+  action?: { label: string; title: string; run: () => void };
 }
 
-/** Prepress mode — output readiness (kit PreflightInspector).
- *
- *  W2.6 (Full-Green) — every row is honest-or-live. LIVE rows read the
- *  same W0.6 wire summaries the Health/Preflight panels consume:
- *  CMYK working space (`meta.cmykProfileActive`), missing fonts
- *  (`FontSummary.isMissing`), missing links + low-res placements
- *  (`LinkSummary.status` / `.effectivePpi`). Bleed stays an HONEST
- *  seam until the engine grows a bleed-coverage accessor. */
+/** Prepress mode — output readiness (the brief's 21.07; Output job →
+ *  Requirements). The target is labelled at the top and switched there:
+ *  the job decides which requirements block its export (a PDF/X-4 job
+ *  needs an output intent, a PDF 1.7 proof does not), and a job chosen by
+ *  name is never moved to another standard behind the user's back. The
+ *  live rows read the same wire summaries Health and Preflight do; a
+ *  configured bleed is a fact of the job, and whether the artwork reaches
+ *  it is the check still to do (Inspect shows the page edges). An unknown
+ *  resolution opens the placements it is about. */
 export function OutputReadinessPanel(_props: PanelProps) {
   const strings = useStrings();
+  const scope = useEditorScope();
+  const paged = usePaged();
   const unit = useDocumentUnit();
   const meta = useDocumentMeta();
   const fonts = useCollection<FontSummary>("fonts");
   const links = useCollection<LinkSummary>("links");
+  const chosen = useOutputJob();
+  const { job, facts, blockers } = useJobFacts();
+  const screenMode = useScreenMode();
+  const actions = useCockpitActions();
+  // The presets as stored when the panel opened (the dialog saves new ones).
+  const [choices] = useState(() => outputJobChoices(scope, strings.t));
   const loaded = meta != null && meta.pageCount > 0;
   // The print-output facts (ADR 266): the Prepress bar's chip reads the
   // same derivation, so the row and the chip cannot disagree.
-  const print = printOutputFacts(meta);
+  const print = facts.print;
+  const standard = formatWords(job.form.standard);
+  const x4 = job.form.standard === "pdfx4";
 
   const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : null;
   const missingLinks = links
@@ -156,26 +194,58 @@ export function OutputReadinessPanel(_props: PanelProps) {
   // only the known-low ones read "ok" for a document whose every image
   // was unmeasured. Missing links are the links check's finding, and a
   // vector placement has no pixels to count.
-  const ppiUnknown = links
+  const unknownLinks = links
     ? links.filter(
         (l) =>
           l.status !== "missing" &&
           l.effectivePpi == null &&
           !VECTOR_PLACEMENT.test(l.uri),
-      ).length
+      )
     : null;
+  const ppiUnknown = unknownLinks ? unknownLinks.length : null;
+  const showUnknown = () => {
+    const items = (unknownLinks ?? [])
+      .map(hostElement)
+      .filter((e): e is ElementId => e !== null);
+    void revealItems(
+      paged,
+      {
+        invoke: (id, payload) => paged.registries.commands.invoke(id, payload),
+      },
+      items,
+    );
+  };
+  const bleedOn = screenMode.screenMode === "bleed";
 
+  const cmykDetail = workingProfileLabel(print);
   const checks: ReadinessCheck[] = [
     {
       key: "cmyk",
       label: strings.t(M.cmyk),
       pass: loaded ? print.profileActive : null,
-      detail: loaded ? workingProfileLabel(print) : undefined,
+      required: x4,
+      detail: !loaded
+        ? undefined
+        : x4 || print.profileActive
+          ? cmykDetail
+          : strings.t(M.notRequired, { detail: cmykDetail, standard }),
+      action:
+        loaded &&
+        x4 &&
+        !print.profileActive &&
+        job.form.outputIntentProfile === ""
+          ? {
+              label: strings.t(M.choose),
+              title: strings.t(M.x4Blocked),
+              run: () => actions.openPanel?.("paged.color-settings"),
+            }
+          : undefined,
     },
     {
       key: "fonts",
       label: strings.t(M.fonts),
       pass: missingFonts == null ? null : missingFonts === 0,
+      required: true,
       detail:
         missingFonts == null
           ? undefined
@@ -187,6 +257,7 @@ export function OutputReadinessPanel(_props: PanelProps) {
       key: "links",
       label: strings.t(M.links),
       pass: missingLinks == null ? null : missingLinks === 0,
+      required: true,
       detail:
         missingLinks == null
           ? undefined
@@ -205,6 +276,7 @@ export function OutputReadinessPanel(_props: PanelProps) {
             : ppiUnknown > 0
               ? "unknown"
               : true,
+      required: true,
       detail:
         lowRes == null || ppiUnknown == null
           ? undefined
@@ -213,25 +285,47 @@ export function OutputReadinessPanel(_props: PanelProps) {
             : ppiUnknown > 0
               ? strings.t(M.unknown, { count: ppiUnknown })
               : strings.t(M.ok),
+      action:
+        lowRes === 0 && (ppiUnknown ?? 0) > 0
+          ? {
+              label: strings.t(M.unknown, { count: ppiUnknown ?? 0 }),
+              title: strings.t(M.showUnknown),
+              run: showUnknown,
+            }
+          : undefined,
     },
-    // HONEST seam — no bleed-coverage accessor on the wire yet.
+    // No engine accessor measures artwork coverage: the check is the
+    // user's to do, and Inspect shows the page edges with the bleed.
     {
       key: "bleed",
-      label: strings.t(M.bleed, { length: formatLength(BLEED_PT, unit) }),
+      label: strings.t(M.bleed),
       pass: null,
+      required: false,
+      action: loaded
+        ? {
+            label: strings.t(M.inspect),
+            title: strings.t(M.inspectTitle),
+            run: () => screenMode.setScreenMode(bleedOn ? "normal" : "bleed"),
+          }
+        : undefined,
     },
   ];
 
-  // The X-4 verdict is the AND of the live checks (seams don't block).
-  // An unverified check does not fail the document, but it cannot
-  // declare it ready either.
-  const liveChecks = checks.filter((c) => c.pass != null);
-  const anyFail = liveChecks.some((c) => c.pass === false);
+  // The verdict is the job's: what it requires, of the live checks. A
+  // blocker refuses the export; an unverified check does not fail the
+  // document, but it cannot declare it ready either.
+  const liveChecks = checks.filter((c) => c.pass != null && c.required);
+  const blocked = loaded && blockers.length > 0;
+  const anyFail = blocked || liveChecks.some((c) => c.pass === false);
   const allPass = liveChecks.every((c) => c.pass === true);
+  const passed = liveChecks.filter((c) => c.pass === true).length;
+  const bleed = configuredBleed(job.form, facts.pages?.[0] ?? null);
 
   return (
     <div
       data-output-readiness-panel
+      data-output-job={job.preset}
+      data-output-standard={job.form.standard}
       style={{ overflowY: "auto", height: "100%" }}
     >
       <CockpitPanelHeader
@@ -239,22 +333,85 @@ export function OutputReadinessPanel(_props: PanelProps) {
         action={
           loaded ? (
             <StatusPill
-              tone={allPass ? "ready" : anyFail ? "warn" : "info"}
+              tone={allPass && !anyFail ? "ready" : anyFail ? "warn" : "info"}
               testId="readiness-x4"
             >
-              {allPass
-                ? strings.t(M.x4Ready)
-                : anyFail
-                  ? strings.t(M.notReady)
+              {anyFail
+                ? strings.t(M.notReady)
+                : allPass
+                  ? strings.t(M.ready, { standard })
                   : strings.t(M.unverified)}
             </StatusPill>
           ) : undefined
         }
       />
-      <CockpitSection title={strings.t(M.checklist)}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+          padding: "0 14px 10px",
+        }}
+      >
+        <label className="pg-label" htmlFor="output-readiness-job">
+          {strings.t(M.job)}
+        </label>
+        <KitSelect
+          id="output-readiness-job"
+          data-output-job-select=""
+          value={chosen.preset}
+          onChange={(e) => chooseOutputJob(scope, e.target.value, strings.t)}
+        >
+          <option value="custom">{strings.t(M.lastUsed)}</option>
+          {choices.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </KitSelect>
+        <span className="pg-ui-xs" data-output-required={job.form.standard}>
+          {strings.t(M.required, { standard })}
+        </span>
+        {blocked &&
+          blockers.map((b) => (
+            <span
+              key={b.id}
+              className="pg-ui-xs"
+              data-output-blocked={b.id}
+              style={{ color: "var(--status-error)" }}
+            >
+              {strings.t(M.blocked, {
+                reason: b.id === "standard" ? strings.t(M.x4Blocked) : b.text,
+              })}
+            </span>
+          ))}
+      </div>
+      <CockpitSection title={strings.t(M.checklist, { standard })}>
         {checks.map((c) => (
           <ReadinessRow key={c.key} check={c} />
         ))}
+        {loaded && (
+          <span
+            className="pg-ui-xs pg-value"
+            data-readiness-fact="bleed-configured"
+            style={{ display: "block", padding: "6px 0" }}
+          >
+            {bleed === null
+              ? strings.t(M.bleedNone)
+              : strings.t(M.bleedConfigured, {
+                  length: bleed.map((pt) => formatLength(pt, unit)).join(" / "),
+                })}
+          </span>
+        )}
+        {loaded && (
+          <span
+            className="pg-ui-xs"
+            data-readiness-passed={passed}
+            style={{ display: "block" }}
+          >
+            {strings.t(M.passed, { count: passed })}
+          </span>
+        )}
       </CockpitSection>
       <CockpitSection title={strings.t(M.color)} defaultOpen={false}>
         <span className="pg-ui-xs" style={{ lineHeight: 1.45 }}>
@@ -265,14 +422,37 @@ export function OutputReadinessPanel(_props: PanelProps) {
   );
 }
 
+/** The bleed the job writes, pt: one value when every side is the same,
+ *  else top / left / bottom / right; null for none. */
+function configuredBleed(
+  form: { useDocumentBleed: boolean; bleedPt: string },
+  page: {
+    bleedTopPt?: number;
+    bleedLeftPt?: number;
+    bleedBottomPt?: number;
+    bleedRightPt?: number;
+  } | null,
+): number[] | null {
+  const sides = form.useDocumentBleed
+    ? [
+        page?.bleedTopPt ?? 0,
+        page?.bleedLeftPt ?? 0,
+        page?.bleedBottomPt ?? 0,
+        page?.bleedRightPt ?? 0,
+      ]
+    : [Math.max(0, Number(form.bleedPt) || 0)];
+  if (sides.every((v) => v === 0)) return null;
+  return sides.every((v) => v === sides[0]) ? [sides[0]!] : sides;
+}
+
 function ReadinessRow({ check }: { check: ReadinessCheck }) {
-  const strings = useStrings();
   const seam = check.pass == null;
   const unknown = check.pass === "unknown";
   return (
     <div
       data-readiness-row={check.key}
       data-readiness-pass={seam ? undefined : String(check.pass)}
+      data-readiness-required={check.required ? undefined : "false"}
       data-seam={seam ? "" : undefined}
       style={{
         display: "flex",
@@ -311,9 +491,30 @@ function ReadinessRow({ check }: { check: ReadinessCheck }) {
       <span style={{ fontSize: 12.5, fontFamily: "var(--font-sans)" }}>
         {check.label}
       </span>
-      <span className="pg-mono-meta" style={{ marginLeft: "auto" }}>
-        {seam ? strings.t(M.soon) : (check.detail ?? "")}
-      </span>
+      {check.action ? (
+        <button
+          type="button"
+          data-readiness-action={check.key}
+          title={check.action.title}
+          onClick={check.action.run}
+          className="pg-mono-meta"
+          style={{
+            marginLeft: "auto",
+            border: "none",
+            background: "transparent",
+            padding: 0,
+            color: "var(--pg-link)",
+            cursor: "pointer",
+            font: "inherit",
+          }}
+        >
+          {check.action.label}
+        </button>
+      ) : (
+        <span className="pg-mono-meta" style={{ marginLeft: "auto" }}>
+          {seam ? "—" : (check.detail ?? "")}
+        </span>
+      )}
     </div>
   );
 }

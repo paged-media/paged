@@ -1,6 +1,7 @@
 # ADR 1223 — Publication health on the page
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Amended 2026-12-17: issues first, with their sources, see
+  [ADR 1248](1248-direct-layout-decisions.md).
 - **Scope:** `packages/shell/src/state/publication-issues.ts` (new: the issues, the active one,
   the view to return to, per editor), `overlays/issue-markers.tsx` (new: the markers), the view
   toggle `issueMarkers`; `apps/canvas/src/publication-issues.ts` (new: the issues gathered from
@@ -59,3 +60,19 @@ low-resolution or wrong-colour-space picture is now **Relink…** ("Choose the p
 frame, its fitting and the picture's size stay. One undo step."): a file picker, then
 `relinkImage` with the file's name and bytes (`apps/canvas/src/relink.ts`); **Open Links** stays
 beside it. The Links panel's Relink… does the same for the link the user picks.
+
+## Amendment (2026-12-17): issues first, each with its sources
+
+Amended 2026-12-17 by Direct Layout track PN (the brief's 21.06 and 09.71), see [ADR 1248](1248-direct-layout-decisions.md).
+
+- **The PDF findings come from the check-result store** (`packages/shell/src/state/check-results.ts`):
+  the PDF check of the active output job, at the revision the engine echoes (engine ADR 1389), not
+  the last export of any job. A finding names the item it is about (`PreflightFinding.item`), so
+  going to it selects that frame.
+- **One cause, one issue.** A PDF finding about the item of a live issue of the same cause (an
+  overset frame, a missing picture) joins that issue: it is reported by "Layout + PDF". Once the
+  document changes after the PDF check, the PDF part asks for a recheck instead of being shown as
+  current.
+- **Health leads with the issues.** The panel opens on the unresolved issues and what they cost
+  ("Text would be lost in the PDF."), then the job's PDF line and Recheck, then the other checks;
+  the document statistics are folded.

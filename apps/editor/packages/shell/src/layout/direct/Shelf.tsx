@@ -35,8 +35,6 @@
 import { useStrings } from "@paged-media/strings";
 import { useEffect, useId, useState, type CSSProperties } from "react";
 
-import { onDocumentChange } from "@paged-media/client";
-
 import { FOCUS_WORKSPACE_COMMAND } from "../../cockpit/focus-workspace";
 import { PanelHost } from "../../cockpit/PanelHost";
 import { ZOOM } from "../../chrome/messages";
@@ -50,13 +48,11 @@ import {
 import { openPanelPicker } from "../../chrome/PanelPicker";
 import { Icon } from "../../icons";
 import { useNavigationHistoryState } from "../../state/camera-context";
-import { useCanvasClient } from "../../state/canvas-client-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
-import {
-  publicationIssuesOf,
-  usePublicationIssues,
-} from "../../state/publication-issues";
+import { useDocumentMeta } from "../../catalog/use-collection";
+import { useCheckView } from "../../state/check-results";
+import { pagesWords } from "../../chrome/checks/check-words";
 import { useRegistries } from "../../state/registries-context";
 import { useOptionalDocument } from "../../state/document-context";
 import {
@@ -173,38 +169,22 @@ export function Shelf() {
   );
 }
 
-/** The layout checks' state, on Preflight's button (the brief's 07.11,
- *  as far as today's state goes; check-status.ts): what they found and
- *  when, "Changed since check" from the moment an edit lands until they
- *  are placed again, the previous result kept and labelled, and never a
+/** The layout checks' state, on Preflight's button (the brief's 07.11):
+ *  the last completed check, its coverage, revision and age; "Changed
+ *  since check" from the moment an edit lands until a check of the new
+ *  revision completes; the previous result kept and labelled; and never a
  *  claim about an exported PDF. */
 function PreflightState() {
   const strings = useStrings();
-  const scope = useEditorScope();
-  const client = useCanvasClient();
-  const { issues, checkedAt, checks } = usePublicationIssues();
-  // The check an edit landed after: stale until a later one.
-  const [editedAfter, setEditedAfter] = useState<number | null>(null);
-  useEffect(
-    () =>
-      onDocumentChange(client, () =>
-        setEditedAfter(publicationIssuesOf(scope).checks),
-      ),
-    [client, scope],
-  );
+  const view = useCheckView("layout");
+  const pageCount = useDocumentMeta()?.pageCount;
   // "checked 2 minutes ago" keeps time.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const status = checkStatusOf({
-    issues,
-    checkedAt,
-    checks,
-    editedAfter,
-    now: Math.max(now, checkedAt ?? 0),
-  });
+  const status = checkStatusOf(view, Math.max(now, view.result?.at ?? 0));
   const result =
     status.errors > 0
       ? strings.t(STATUS.errors, { count: status.errors })
@@ -216,7 +196,9 @@ function PreflightState() {
       ? strings.t(STATUS.unchecked)
       : status.tone === "stale"
         ? strings.t(STATUS.stale)
-        : result;
+        : status.tone === "failed"
+          ? strings.t(STATUS.failed)
+          : result;
   const when =
     status.minutesAgo === null
       ? null
@@ -227,18 +209,43 @@ function PreflightState() {
           : strings.t(STATUS.checkedHours, {
               count: Math.floor(status.minutesAgo / 60),
             });
-  // "Layout checks · 1 warning · checked 2 minutes ago", then why it is
-  // stale and what the PDF still needs.
-  const current = status.tone !== "unchecked" && status.tone !== "stale";
+  // "Last completed check · Layout checks · 1 warning · Coverage · All 96
+  // pages · Revision 48 · checked 2 minutes ago", then why it is stale and
+  // what the PDF still needs.
+  const current =
+    status.tone !== "unchecked" &&
+    status.tone !== "stale" &&
+    status.tone !== "failed";
+  const job = view.result?.job ?? view.job;
   const detail = [
-    [strings.t(STATUS.layoutChecks), current ? result : null, when]
-      .filter((part): part is string => part !== null)
-      .join(" · "),
-    status.tone === "stale" ? strings.t(STATUS.staleDetail) : null,
-    status.tone === "stale" ? strings.t(STATUS.previous, { result }) : null,
+    view.result
+      ? [
+          strings.t(STATUS.lastCompleted),
+          strings.t(STATUS.layoutChecks),
+          current ? result : null,
+          strings.t(STATUS.coverage, {
+            pages: pagesWords(strings, job?.range ?? null, pageCount),
+          }),
+          status.revision !== null
+            ? strings.t(STATUS.revision, { revision: status.revision })
+            : null,
+          when,
+        ]
+          .filter((part): part is string => part !== null)
+          .join(" · ")
+      : strings.t(STATUS.layoutChecks),
+    status.tone === "stale"
+      ? strings.t(STATUS.staleDetail, { revision: status.now ?? 0 })
+      : null,
+    status.tone === "stale" || status.tone === "failed"
+      ? view.result
+        ? strings.t(STATUS.previous, { result })
+        : null
+      : null,
+    view.failure && status.tone === "failed" ? view.failure.reason : null,
     strings.t(STATUS.pdf),
   ]
-    .filter((line): line is string => line !== null)
+    .filter((line): line is string => line !== null && line !== "")
     .join(" ");
   const good = status.tone === "clear";
   const neutral = status.tone === "unchecked" || status.tone === "stale";
@@ -246,6 +253,7 @@ function PreflightState() {
     <span
       data-dl-preflight={status.tone}
       data-dl-check-detail={detail}
+      data-dl-check-revision={status.revision ?? undefined}
       title={detail}
       className="pg-value"
       style={{
