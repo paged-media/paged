@@ -5,7 +5,7 @@
     "chrome": 5,
     "command": 997,
     "keybinding": 217,
-    "menu": 717,
+    "menu": 716,
     "panel": 153,
     "tool": 123
   },
@@ -6901,11 +6901,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:File/Package…",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
       "id": "menu:File/Place…",
       "kind": "menu",
       "owner": "editor"
@@ -11093,6 +11088,12 @@
     {
       "id": "menu:Data/Dataset preview…",
       "replacement": "menu:Data/Data query…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Package…",
+      "replacement": null,
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },

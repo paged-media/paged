@@ -141,14 +141,6 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
     group: "produce",
   },
   {
-    command: "paged.soon.file-package-",
-    path: "File",
-    label: "Package…",
-    order: 60,
-    group: "produce",
-    disabled: true,
-  },
-  {
     command: "paged.file.print",
     path: "File",
     label: "Print…",
