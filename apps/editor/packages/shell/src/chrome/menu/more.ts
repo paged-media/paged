@@ -1,0 +1,129 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// A narrow editor's menu bar (the Direct Layout brief's main header and
+// its chapter 33: "Consolidate low-priority menu roots into a visible More
+// menu before clipping"; "A narrow editor nests complete menus under More
+// or Menu in the same order"). When the menus no longer fit their zone of
+// the header, the bar keeps its first six menus and nests the rest, whole,
+// under More; when that does not fit either, every menu sits under Menu. A
+// contextual menu (Draw, Image) stays on the bar beside More, as the
+// active editor's; under Menu it follows the others. Measured, not set by
+// a width: German labels and enlarged text need the room they take.
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import { defineMessages } from "@paged-media/strings";
+
+import type { MenuNode } from "./tree";
+
+defineMessages("menu", {
+  More: "More",
+  Menu: "Menu",
+});
+
+/** How much of the bar fits: all of it, six menus and More, or Menu. */
+export type MenuBarFit = "full" | "more" | "menu";
+
+/** The menus the bar keeps beside More, in the bar's order. */
+export const KEPT_BESIDE_MORE = 6;
+
+/** One step narrower. */
+export const narrower = (fit: MenuBarFit): MenuBarFit =>
+  fit === "full" ? "more" : "menu";
+
+type Menu = readonly [string, MenuNode[]];
+
+const nested = (menus: readonly Menu[]): MenuNode[] =>
+  menus.map(([label, nodes], i) => ({
+    type: "submenu",
+    label,
+    children: nodes,
+    order: i,
+    group: "menus",
+  }));
+
+/** The bar's menus for `fit`: the core menus and the contextual ones,
+ *  with those that do not fit nested, whole and in order. */
+export function fitMenus(
+  core: readonly Menu[],
+  context: readonly Menu[],
+  fit: MenuBarFit,
+): { core: Menu[]; context: Menu[] } {
+  if (fit === "full" || core.length + context.length <= 1)
+    return { core: [...core], context: [...context] };
+  if (fit === "menu")
+    return { core: [["Menu", nested([...core, ...context])]], context: [] };
+  if (core.length <= KEPT_BESIDE_MORE)
+    return { core: [...core], context: [...context] };
+  return {
+    core: [
+      ...core.slice(0, KEPT_BESIDE_MORE),
+      ["More", nested(core.slice(KEPT_BESIDE_MORE))],
+    ],
+    context: [...context],
+  };
+}
+
+/** Whether the bar's zone (the header's scroll box around it) clips it. */
+const clipped = (zone: Element | null | undefined): boolean =>
+  !!zone && zone.scrollWidth > zone.clientWidth + 1;
+
+/**
+ * How much of the bar fits, measured as the editor, the bar or its zone
+ * resize: a zone that clips the bar nests one more step; an editor grown
+ * wider than where it last nested tries the whole bar again (and nests
+ * again if it must).
+ */
+export function useMenuBarFit(
+  bar: HTMLElement | null,
+  root: Element | null,
+): MenuBarFit {
+  const [fit, setFit] = useState<MenuBarFit>("full");
+  // The editor's width when the bar last nested a step.
+  const nestedAtRef = useRef(Number.POSITIVE_INFINITY);
+  const latestRef = useRef(fit);
+  useLayoutEffect(() => {
+    latestRef.current = fit;
+  });
+  useEffect(() => {
+    if (!root || !bar || typeof ResizeObserver === "undefined") return;
+    const step = (next: MenuBarFit) => {
+      latestRef.current = next;
+      setFit(next);
+    };
+    const observer = new ResizeObserver(() => {
+      const now = latestRef.current;
+      const width = root.getBoundingClientRect().width;
+      if (clipped(bar.parentElement)) {
+        if (now === "menu") return;
+        nestedAtRef.current = width;
+        step(narrower(now));
+      } else if (now !== "full" && width > nestedAtRef.current) {
+        nestedAtRef.current = Number.POSITIVE_INFINITY;
+        step("full");
+      }
+    });
+    observer.observe(root);
+    observer.observe(bar);
+    if (bar.parentElement) observer.observe(bar.parentElement);
+    return () => observer.disconnect();
+  }, [bar, root]);
+  return fit;
+}

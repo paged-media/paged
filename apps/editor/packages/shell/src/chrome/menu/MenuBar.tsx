@@ -59,6 +59,7 @@ import {
   useEditorRoot,
 } from "../../state/editor-root";
 import { acceleratorLookup, prettyKey } from "./accelerators";
+import { fitMenus, useMenuBarFit } from "./more";
 import { useMenuReveal, type MenuRevealRequest } from "./reveal";
 import {
   buildMenuTree,
@@ -82,6 +83,8 @@ const MENU_SURFACE = "menuBar";
 export function MenuBar() {
   const keys = useEditorKeys();
   const root = useEditorRoot();
+  const [barEl, setBarEl] = useState<HTMLElement | null>(null);
+  const fit = useMenuBarFit(barEl, root);
   const strings = useStrings();
   const registries = useRegistries();
   const chrome = useChromeRegions();
@@ -232,8 +235,12 @@ export function MenuBar() {
     ([label]) => label,
     ([label]) => !CORE_MENUS.includes(label),
   );
-  const core = kept.filter(([label]) => CORE_MENUS.includes(label));
-  const context = kept.filter(([label]) => !CORE_MENUS.includes(label));
+  // A narrow editor nests whole menus under More or Menu (./more.ts).
+  const { core, context } = fitMenus(
+    kept.filter(([label]) => CORE_MENUS.includes(label)),
+    kept.filter(([label]) => !CORE_MENUS.includes(label)),
+    fit,
+  );
 
   const ctx: RenderCtx = {
     subOpen: (key) => openSubs.has(key),
@@ -350,7 +357,11 @@ export function MenuBar() {
   );
 
   return (
-    <nav aria-label={strings.t(MENU_BAR.mainMenu)} style={menuBarStyle}>
+    <nav
+      ref={setBarEl}
+      aria-label={strings.t(MENU_BAR.mainMenu)}
+      style={menuBarStyle}
+    >
       <RevealDoor
         shown={shown}
         reveal={(row, returnTo) => {
