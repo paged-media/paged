@@ -19,7 +19,7 @@
 
 // Gallery pixel-parity — the kit Smart Dial's MICRO row
 // (brand kit smart-dial.jsx, `micro` mode): a 26px rotary arc +
-// label + editable mono value with unit, one row. Ported as a
+// label + editable tabular value with unit, one row. Ported as a
 // controlled component; drag (vertical) adjusts, Shift = fine,
 // Alt = coarse, wheel steps, click value to type. Disabled renders
 // at 45%.

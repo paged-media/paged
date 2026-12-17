@@ -168,9 +168,10 @@ headers `SharedArrayBuffer` needs.
 
 The visual + UX source of truth is the **`paged-media/brand`** repo
 (a local design-source checkout): tokens (`colors_and_type.css`),
-content rules (sentence case, mono tabular values, **no emoji**),
-the clean-room icon system, and the cockpit UI kit
-(`ui_kits/editor/`). In this repo:
+content rules (sentence case, **no emoji**), the clean-room icon
+system, and the cockpit UI kit (`ui_kits/editor/`). The Direct Layout
+brief (`docs/design/direct-layout/`, ADRs 1247 and 1248) is the
+normative target and amends it where they differ. In this repo:
 
 - **Tokens** live in `packages/shell/src/styles/theme.css` — the
   `--paged-*` shadcn channels plus resolved layers (`--chrome-*`,
@@ -196,6 +197,18 @@ the clean-room icon system, and the cockpit UI kit
   guides = violet — the DTP cues.
 - **Fonts**: IBM Plex Sans/Mono self-hosted via fontsource;
   Newsreader Semibold for the `Paged.` wordmark (`.pg-wordmark`).
+  **Values** (a number in a field, a measure, a count, a readout) are
+  Plex Sans with **tabular figures**: `--font-value` with
+  `font-variant-numeric: tabular-nums`, or the `.pg-value` class (ADR 1248
+  DL-D3; the old "mono tabular values" rule is withdrawn). Plex Mono
+  (`--font-mono`) is for code: scripts, the REPL, the journal, paths,
+  XML. Plex Sans falls back to a metric-matched Arial
+  (`"IBM Plex Sans Fallback"`, globals.css).
+- **Density**: Standard (stored `professional`) is the brief's reference
+  geometry — header 48, bar 76, control 32, panel header 38, radii 4/5,
+  dock gutter 6, inset 12, gap 8, pair gap 10 (`--density-*`,
+  `--chrome-*-h`); Compact and Comfortable are × 7/8 and × 9/8 (ADR 1209,
+  amendment of 2026-12-17).
 - **Icons**: three registries (`tool-`/`panel-`/`ui-*`) in
   `packages/ui/src/icons/` (the shell re-exports them) — 24×24 line SVG, currentColor,
   1.5–1.9 stroke. Author new glyphs to those rules; never emoji or

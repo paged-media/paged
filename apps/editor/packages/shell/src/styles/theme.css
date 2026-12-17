@@ -214,7 +214,12 @@
   --paper-selection-wash: rgba(33, 73, 216, 0.12);
 
   /* ── type ──────────────────────────────────────────────────── */
-  --font-sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  /* The fallback face is Arial with Plex Sans's metrics (globals.css), so
+     the layout holds while the face loads (the brief, §04). */
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Fallback", Arial, sans-serif;
+  /* Values and readouts: the interface face with tabular figures, never
+     the mono (editor ADR 1248 DL-D3); Plex Mono is for code. */
+  --font-value: var(--font-sans);
   --font-mono:
     "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
   --font-logo: "Newsreader Variable", Georgia, serif;

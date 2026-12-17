@@ -161,6 +161,30 @@ Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
    Playwright suite runs as a dark platform (`playwright.config.ts`), the theme its specs were
    written against.
 
+## Amendment (2026-12-17): values in the interface face; a fallback with Plex Sans's metrics
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(DL-D3, "values are set in Plex Sans with tabular figures"; it withdraws the "mono tabular values"
+rule of the editor's `CLAUDE.md`).
+
+1. **Values.** A value (a number in a field, a measure, a count, a readout) is set in IBM Plex
+   Sans with tabular figures: the new token `--font-value` (the interface face) with
+   `font-variant-numeric: tabular-nums`, or the `.pg-value` class. The rulers, the precision
+   magnifier, the new-document sizes, the list rows' secondary line, the colour wheel and mixer
+   read it. The numeric field and the smart dial draw their value inline in `var(--font-mono)`; a
+   rule in `globals.css` re-points that token to the value face inside them, until the field kit
+   reads `--font-value` itself. Plex Mono stays for code: scripts, the REPL, the journal, paths,
+   XML and error details.
+2. **A fallback with matching metrics** (the brief, §04). `--font-sans` names
+   `"IBM Plex Sans Fallback"` after Plex Sans: Arial (or Liberation Sans) with `size-adjust`,
+   `ascent-override`, `descent-override` and `line-gap-override` measured from the two fonts'
+   tables, so text set before the face loads, or in a glyph it lacks, takes the same room. Both
+   shipped locales are Latin and Plex Sans covers them; a locale in another script adds its own
+   measured face to the stack.
+3. **Tests.** `test/styles/value-face.test.ts` holds the token, the class, the inputs' rule, the
+   readouts and the fallback face; `apps/canvas/tests/theme.spec.ts` reads a value's computed face
+   and figures in the browser.
+
 ## Related
 
 - [ADR 002](002-cockpit-over-dockview.md) — the layout substrate that replaced dockview

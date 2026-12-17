@@ -409,7 +409,8 @@ export function ColorWheel({
             alignItems: "flex-end",
             justifyContent: "center",
             paddingBottom: 5,
-            fontFamily: "var(--font-mono)",
+            fontFamily: "var(--font-value)",
+            fontVariantNumeric: "tabular-nums",
             fontSize: 8,
             flexShrink: 0,
           }}
@@ -631,7 +632,8 @@ export function ColorWheel({
                   alignItems: "center",
                   justifyContent: "flex-end",
                   paddingBottom: 6,
-                  fontFamily: "var(--font-mono)",
+                  fontFamily: "var(--font-value)",
+                  fontVariantNumeric: "tabular-nums",
                   fontSize: 8.5,
                   letterSpacing: "0.01em",
                 }}
@@ -749,7 +751,8 @@ const fieldStyle: CSSProperties = {
   background: "var(--pg-bg)",
   color: "var(--pg-fg)",
   padding: "6px 4px",
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value)",
+  fontVariantNumeric: "tabular-nums",
   fontSize: 12,
   outline: "none",
 };

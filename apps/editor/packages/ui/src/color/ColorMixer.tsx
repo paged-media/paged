@@ -422,7 +422,8 @@ const hexInput: CSSProperties = {
   padding: "2px 6px",
   border: "1px solid var(--pg-control-border)",
   borderRadius: 3,
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value)",
+  fontVariantNumeric: "tabular-nums",
   background: "var(--elevated)",
   color: "var(--fg)",
 };

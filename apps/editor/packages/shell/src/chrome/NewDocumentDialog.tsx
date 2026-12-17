@@ -643,7 +643,7 @@ const presetStyle = (on: boolean): React.CSSProperties => ({
 });
 
 const presetSizeStyle: React.CSSProperties = {
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value)",
   fontSize: 11,
   fontVariantNumeric: "tabular-nums",
   color: "var(--pg-muted-fg)",
@@ -678,7 +678,7 @@ const previewStyle: React.CSSProperties = {
 
 const summaryStyle: React.CSSProperties = {
   margin: "6px 0 10px",
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value)",
   fontSize: 11,
   fontVariantNumeric: "tabular-nums",
   color: "var(--pg-muted-fg)",

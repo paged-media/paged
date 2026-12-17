@@ -203,7 +203,8 @@ export function ListRows({
                 <span
                   style={{
                     display: "block",
-                    fontFamily: "var(--font-mono)",
+                    fontFamily: "var(--font-value)",
+                    fontVariantNumeric: "tabular-nums",
                     fontSize: 10.5,
                     color: "var(--pg-muted-fg)",
                     whiteSpace: "nowrap",

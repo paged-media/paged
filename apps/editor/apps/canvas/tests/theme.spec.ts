@@ -85,6 +85,22 @@ test.describe("Design system — theme", () => {
     await expect.poll(() => htmlIsDark(page)).toBe(true);
   });
 
+  test("values are set in Plex Sans with tabular figures, not the mono @feat:editor-shell.theme @level:happy", async ({
+    page,
+  }) => {
+    await openCanvas(page);
+    // The zoom field is a value (`.pg-value`; editor ADR 1248 DL-D3).
+    const value = await page.evaluate(() => {
+      const el = document.querySelector("[data-paged-editor] .pg-value");
+      if (!el) return null;
+      const s = getComputedStyle(el);
+      return { family: s.fontFamily, numeric: s.fontVariantNumeric };
+    });
+    expect(value?.family).toContain("IBM Plex Sans");
+    expect(value?.family).not.toContain("Mono");
+    expect(value?.numeric).toBe("tabular-nums");
+  });
+
   test("the IBM Plex faces actually load @feat:editor-shell.theme @level:happy", async ({
     page,
   }) => {

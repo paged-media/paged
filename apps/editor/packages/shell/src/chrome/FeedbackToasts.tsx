@@ -264,7 +264,8 @@ const toastStyle: React.CSSProperties = {
 
 const repeatStyle: React.CSSProperties = {
   marginLeft: 6,
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value)",
+  fontVariantNumeric: "tabular-nums",
   fontWeight: 400,
   fontSize: 11,
   color: "var(--pg-muted-fg)",

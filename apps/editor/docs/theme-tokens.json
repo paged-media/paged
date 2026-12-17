@@ -321,8 +321,13 @@
     },
     "--font-sans": {
       "group": "type",
-      "light": "\"IBM Plex Sans\", \"Helvetica Neue\", Arial, sans-serif",
-      "dark": "\"IBM Plex Sans\", \"Helvetica Neue\", Arial, sans-serif"
+      "light": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", Arial, sans-serif",
+      "dark": "\"IBM Plex Sans\", \"IBM Plex Sans Fallback\", Arial, sans-serif"
+    },
+    "--font-value": {
+      "group": "type",
+      "light": "var(--font-sans)",
+      "dark": "var(--font-sans)"
     },
     "--foreground": {
       "group": "shadcn variable bridge",
