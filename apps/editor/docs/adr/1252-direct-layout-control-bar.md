@@ -1,0 +1,111 @@
+# ADR 1252 — The Direct Layout control bar: controls per layout context, a pure allocator, one reference point
+
+- **Status:** Accepted 2026-12-17. Implements CB-1 of
+  [`direct-layout-plan.md`](../direct-layout-plan.md) (§3 "Bar contract", "Reference point",
+  "Field semantics", "Target identity"; contract batch C1 of §5). The cockpit keeps its one-row
+  bar until the flip (ADR 1247). Amends ADRs 1217 §5, 256, 295, 298 and 1215 §6.
+- **Scope:** the contract's controls and groups (extensions ADR 348, amendment 2;
+  plugin-sdk and plugin-api 0.74.3-canary.158, API_VERSION 0.2.602);
+  `packages/shell/src/chrome/control-bar/` (the allocator, the bar, its fields, target chip,
+  contexts and stored arrangement), `packages/shell/src/registries/controls.ts`,
+  `packages/shell/src/state/reference-point.ts`; `apps/canvas/src/control-bar/` (the host's
+  controls and the fields both bars share) and the `paged.control` panel. Brief: ch05; ch07
+  (07.05, 07.06); ch09 (09.01, 09.03, 09.75, 09.77); ch02 task 1; R04.
+
+## Context
+
+The control bar was one hand-written row per selection type (`cockpit/control-bar.tsx`), with
+module groups added per edit context (ADR 298). A group was one opaque component, so the host
+could show it or hide it and nothing else: on a narrow window controls fell off the end, and
+"More…" (ADR 1217 §5) only opened Properties. Three surfaces had their own pivot: the bar had
+none (X and Y were the left and top edges, W and H kept the left edge), each geometry panel kept
+an anchor in local state, and Free Transform had its own setting (ADR 295). The brief asks for a
+bar the host lays out in a stable order, label over field, that gives way by whole groups, keeps
+a route to every displaced control, lets the user pin and order per context, names its target,
+and survives a control that fails.
+
+## Decision
+
+1. **Controls and groups are contributed per layout context.** A `ControlContribution` has a
+   stable id, label, contexts, group, one canonical door (an object-model `property` or a
+   `command`), a type, a unit policy, availability with a reason, a minimum width, a priority,
+   aliases and an optional specialised render; a `ControlGroupContribution` a label, contexts,
+   order and the layout fields every group has (`priority`, `collapse`, `detail`, `compact`).
+   The host's contexts are `paged.layout.{empty, opening, document, object, locked, text, cell,
+   loaded, tool:<id>}`; a module's edit context comes first when one is active. They are
+   resolved from the editor's state, most specific first (`resolveBarContexts`, pure); the
+   first is the one whose arrangement is kept. A `ControlBarGroupContribution` of the first
+   version is laid out as one custom control in a group of its own.
+2. **The allocator is pure** (`bar-layout.ts`, `allocateBar`): given the measured width, the
+   entries in order and what each needs, it returns what the bar shows, in which form (full,
+   compact, label) and what goes to More. When the entries do not fit it gives way one entry at
+   a time, lowest rank first: optional parts to More; a `label` group to its label, a `more`
+   group to More whole; a label to More; then overflow, which only `never` groups and the active
+   one reach. Rank is the user's explicit order when there is one (the last entry goes first),
+   else the host's priorities with pins above every unpinned group; the entry being edited goes
+   last. Priority 0 is offered in More, search and Customize without being placed. More keeps
+   the bar's order and counts its controls. While a pointer is down, a field is typed in or a
+   popover is open, the bar keeps the layout it drew as long as it still fits. At 1680 px the
+   text bar shows everything; at 1440 and 1366 tracking and kerning, text fill and OpenType are
+   in More; at 1280 alignment is also a label (measured with the German labels).
+3. **The bar** (`ControlBar`): the target chip first (the object's name or kind, a text range's
+   words "Headline · 4 words", with a Frame | Text switch for a text frame), then the groups,
+   label over field, a ↗ to the group's inspector section, then More and Customize. A property
+   control without its own render is the shell's bar field over the inspector's door, draft and
+   provenance: one operation, one draft across bar, More and inspector. A local value offers
+   Reset through the engine's `clearProperty` when the client has it; otherwise the field says
+   why there is no Reset, rather than faking one. The field being edited that no longer fits
+   moves into More with its draft and focus; Escape reverts it and leaves More open with the
+   focus on its trigger; More stays open while a field in it holds an invalid value. Each
+   control renders in its own boundary: one that throws is replaced by "Reload controls", and
+   the rest of the bar stands.
+4. **Customize** sits at the end of the bar: search pins a control without applying it, entries
+   move up and down by keyboard, and Reset forgets one context's arrangement only. The `paged.
+   control` panel is the same Customize (`CustomizeBar`, study 22.05); the horizontal strip of
+   Properties sections it held is gone. The arrangement (`{ pins, order? }` per context) is
+   stored per editor under `paged.barPins.v1` through the StorageAdapter. Migration: on first
+   read, when that key is absent, the bar seeds it from layout v2's `barPins` (ADR 1251); there
+   is no older bar arrangement to migrate. Layout v2's `barPins` becomes the store once the
+   Direct Layout state can write it; the key is then read once more and dropped.
+5. **One reference point** (`state/reference-point.ts`): one of nine origins per editor,
+   resolved on one item's own turned box (a mirror undone, the engine's decomposition) or, for
+   several items, a group or a shear, on the selection's page box. X and Y read where the point
+   is and move the selection rigidly; W and H resize about it, linked when proportions are.
+   The bar, the inspector's Object section, the Transform panel and the Free Transform tool all
+   read and write it, through one grid component.
+6. **The host's controls** (`apps/canvas/src/control-bar/contributions.tsx`) re-express today's
+   bar: Start (New document, Open, Open recent, Shortcuts); Opening (the file and the load's
+   stage); Pages (‹ n / N ›, Go to by folio, Page setup from the size) and View (Bleed,
+   Preview); Transform, rotation, stroke and opacity, Align for two or more, Arrange; Locked
+   (Unlock all on spread); paragraph and character style, font, size and leading, tracking and
+   kerning, alignment, text fill, OpenType; Placing (the hint and Cancel); Free Transform's
+   options. A field both bars show is one component, split out of `cockpit/control-bar.tsx`.
+7. **The cockpit keeps its bar.** Direct Layout mounts `ControlBar` in its bar region; the
+   cockpit's `ContextToolbar` stays as it is until the flip, sharing the same field components
+   and the same reference point.
+
+## Consequences
+
+- A module can contribute property controls the host draws, moves into More and lets the user
+  pin, without writing a bar of its own; an old group keeps working through the adapter.
+- The study claims of this change: DL-09.01, DL-09.03 and DL-07.05
+  (`apps/canvas/test/control-bar/control-bar.dom.test.tsx`) and DL-R04
+  (`apps/canvas/test/panels/reference-point-r04.dom.test.tsx`).
+- Left for CB-2: the Opening bar's cancel and late-event acceptance (09.02), the Page and
+  Artboard tools' bars (09.04, 09.05), the nested-selection trail in the chip (09.10), Fractions
+  and the other OpenType features (07.06's acceptance), the host's use of the tool options'
+  `when`, `readout` and `preset` and of gesture `hints`, `expandedSurface`, the
+  `host.widgets` Checkbox, Select and Slider with field states, the recovery of an image session
+  through Reload controls (09.77), Library and Import on the empty bar, and drag to reorder.
+
+## Evidence
+
+`packages/shell/test/chrome/control-bar/bar-layout.test.ts` (the four widths, German labels,
+priority 0, pins, explicit order, the active entry, freeze); `bar-model.test.ts` (the contexts,
+the group views, the adapter, the stored arrangement); `packages/shell/test/state/
+reference-point.test.ts`; `apps/canvas/test/control-bar/control-bar.dom.test.tsx` (each
+context over the real engine, More and its draft, Customize, the boundary, the target chip);
+`apps/canvas/test/panels/reference-point-r04.dom.test.tsx`;
+`apps/canvas/test/panels/control-panel.dom.test.tsx`;
+`packages/tools/test/free-transform-tool.test.ts`;
+`platform/extensions/packages/plugin-sdk/test/control-doors.spec.ts`.

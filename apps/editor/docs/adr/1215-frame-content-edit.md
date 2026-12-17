@@ -62,3 +62,12 @@ context was entered, so the canvas, the rulers and the docks jumped down and bac
   `tryEnterEditContext`.
 - The UX audit's F-45 (context labels; the control bar's selection label follows the same
   `label`) and F-48 close; F-43 is helped (one level control, the image tools only on Edit).
+
+## Amendment (2026-12-17): the trail in the Direct Layout bar (ADR 1252)
+
+§6 still holds for the cockpit's context toolbar. In the Direct Layout bar the target chip opens
+the bar: it names the target (an object's name or kind, a text range's word count) and carries
+the Frame | Text switch for a text frame. The trail of entered groups and contexts joins that
+chip with the nested-selection study (09.10), which is not part of this change; until then the
+trail stays in the context toolbar, and a body that mounts the Direct Layout bar in its place
+shows none.

@@ -30,3 +30,13 @@ settings first in text context and the frame's settings after them.
   the Playwright `transform-readout.spec.ts` reads the new cells).
 - Top / Left / Bottom / Right are no longer typed anywhere in the Object section; the edge values
   stay readable through `frameBounds` (Transform panel's inner box, scripting).
+
+## Amendment (2026-12-17): one reference point (ADR 1252)
+
+The geometry row's reference point is the editor's one reference point
+(`state/reference-point.ts`), the same in the Object section, the Transform panel, the control
+bar and Free Transform; the grid is one shared component. On one item it sits on the item's own
+turned box, a mirror undone, so X and Y read where the chosen point is on the page. W and H
+resize about that point for a rectangle, ellipse or text frame that is turned or mirrored but not
+sheared: the inner box is written, the transform kept, and the point stays where it was. Several
+items, a group or a sheared item read the selection's page box, and W and H are read-only there.
