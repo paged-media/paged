@@ -410,6 +410,12 @@ function useLockedTarget(lock: PanelLock | null): {
     : { geometry: NO_GEOMETRY, removed: false };
 }
 
+/** The same draft, or both none (the strip keeps its state). */
+function sameHeld(a: HeldDraft | null, b: HeldDraft | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.key === b.key && a.text === b.text;
+}
+
 function LockStrip({
   panelId,
   lock,
@@ -440,9 +446,7 @@ function LockStrip({
       setHeld((prev) => {
         const next =
           found ?? (removed && prev && store.get(prev.key) ? prev : null);
-        return prev?.key === next?.key && prev?.text === next?.text
-          ? prev
-          : next;
+        return sameHeld(prev, next) ? prev : next;
       });
     };
     read();
