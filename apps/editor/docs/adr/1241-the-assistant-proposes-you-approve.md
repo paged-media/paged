@@ -10,7 +10,7 @@
   Implements the interaction specification's §25.1 ("AI-assisted edits: proposed change set →
   user preview → user approval → normal operation / mutation / undo pipeline") and `UXI-MUT-001`
   for AI-assisted workflows ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); task PX6
-  of [`interaction-plan.md`](../interaction-plan.md), the strategy's Concept G and its §15
+  of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md), the strategy's Concept G and its §15
   ("don't make AI the central navigation mechanism"). Amends [ADR 221](221-claude-through-a-same-origin-proxy.md)
   (what the assistant may do) and relates to [ADR 252](252-ask-affordances-know-the-ai-service.md).
 

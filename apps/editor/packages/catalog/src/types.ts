@@ -75,7 +75,7 @@ export interface BindingDeclaration {
 
 /**
  * SDK Phase 5 — finite, curated enumeration of every document
- * collection a panel may read. Per `docs/design/panel-catalog.md`
+ * collection a panel may read. Per `docs/archive/editor/panel-catalog.md`
  * §5.1 (Decision D1). The set is closed: a `documentCollection:`
  * read referencing a name not in this union is a tsc error, and
  * the future A2UI adapter rejects external compositions referencing
@@ -136,7 +136,7 @@ export type DocumentMetaKey =
 /**
  * SDK Phase 5 — read declaration in `BindingDeclaration.reads`. The
  * typed string-template-literal form per
- * `docs/design/panel-catalog.md` §5.7. Comprises:
+ * `docs/archive/editor/panel-catalog.md` §5.7. Comprises:
  *   - `selectionProperty:<path>` — the existing element/content
  *     property reads; `<path>` is a `PropertyPath` discriminant or
  *     the wildcard `"*"` (audit declaration for primitive leaves

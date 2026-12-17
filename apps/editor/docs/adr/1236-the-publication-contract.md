@@ -9,7 +9,7 @@
   `panels/window-categories.ts`; `packages/shell/src/state/publication-readiness.ts` (new: the
   readiness per editor), `chrome/ReadinessBadge.tsx` (new: the header's badge), `chrome/Header.tsx`
   (beside the save status). The UX strategy's Concept I; task PX8 of
-  [`interaction-plan.md`](../interaction-plan.md). Builds on
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Builds on
   [ADR 1221](1221-guided-export.md) and [ADR 238](238-the-default-pdf-is-one-the-document-can-meet.md)
   (the export's readiness check), [ADR 1223](1223-publication-health-on-the-page.md) (the issues)
   and [ADR 1234](1234-named-checkpoints.md) (the approved state kept).

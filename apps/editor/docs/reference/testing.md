@@ -156,7 +156,7 @@ errors to hard assertions once a pack is known clean.
 
 ## Interaction contract harness
 
-The interaction contract (`docs/specs/ideas/paged_interaction_specification.md`, §23) asks every
+The interaction contract (`docs/specs/paged_interaction_specification.md`, §23) asks every
 acceptance test to assert the document and its history, never a screenshot alone. The harness in
 `apps/canvas/tests/e2e/harness/` gives each half one call:
 

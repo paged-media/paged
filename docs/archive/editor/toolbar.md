@@ -1,13 +1,15 @@
 # Paged — Concept 1: The Toolbar
 
-June 2026. Concept paper. Sections describe intent; where the implementation differs, `../status.md` and the ADRs in `../adr/` are authoritative.
+> Archived 2026-12-17: the tool rail's concept paper ("Concept 1" in source comments), built; superseded by the [Direct Layout brief](../../../apps/editor/docs/design/direct-layout/README.md).
+
+June 2026. Concept paper. Sections describe intent; where the implementation differs, `apps/editor/docs/status.md` and the editor's ADRs are authoritative.
 
 Sections not relevant outside the original planning context have been removed; numbering is unchanged. Source comments in this repository cite this paper as "Concept 1", with its decision ids (T1–T9) and acceptance-criteria numbers.
 
 > **Status note 2026-06-07 — "dockview substrate" → "cockpit".** Where this doc
 > says the tool rail lives in shell chrome _outside the dockview substrate_, the
 > substrate is now the **Cockpit** (Dockview removed; see
-> [ADR 002](../adr/002-cockpit-over-dockview.md)). The point is unchanged and in fact
+> [ADR 002](../../../apps/editor/docs/adr/002-cockpit-over-dockview.md)). The point is unchanged and in fact
 > sharper: the rail is fixed chrome, not a Cockpit panel slot — it never floats,
 > tabs, or pops out (the Cockpit has no floating panels at all). Read "dockview
 > substrate" as "the Cockpit's panel region" throughout.
@@ -37,7 +39,7 @@ Out of scope:
 
 ## Position in the architecture
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 002](../adr/002-cockpit-over-dockview.md) (there is no `DockingSubstrate`; the rail is `packages/shell/src/chrome/ToolRail.tsx`, chrome beside the cockpit's panel region)._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 002](../../../apps/editor/docs/adr/002-cockpit-over-dockview.md) (there is no `DockingSubstrate`; the rail is `packages/shell/src/chrome/ToolRail.tsx`, chrome beside the cockpit's panel region)._
 
 The toolbar sits in the **shell chrome**, not inside the dockview substrate. This is the first non-obvious placement decision. A dock panel is something the user can move, float, tab, and pop out; the tool rail is none of those things in any DTP tool — it is fixed chrome anchored to an edge, like the application header. The catalog's `Surface: bar` is exactly this distinction (`bar` ≠ `dock`). So the rail is rendered by the shell directly, outside the `DockingSubstrate`, in the same layer as the header and the future Control strip.
 
@@ -64,7 +66,7 @@ The catalog ([panel-catalog.md](panel-catalog.md)) classifies `paged.tools` as a
 
 ## The load-bearing decision: a tool is a contribution, not a string
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../adr/208-tools-are-data-plus-gesture-handler.md). In `packages/shell/src/registries/tool.ts` as built, `group` is a free-form string naming one rail slot, a separate `section` field carries the four clusters, `gesture` is optional, and a `status: "planned"` marker exists for tools that are not implemented._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../../../apps/editor/docs/adr/208-tools-are-data-plus-gesture-handler.md). In `packages/shell/src/registries/tool.ts` as built, `group` is a free-form string naming one rail slot, a separate `section` field carries the four clusters, `gesture` is optional, and a `status: "planned"` marker exists for tools that are not implemented._
 
 `activeTool: Observable<ToolId>` is enough to _track_ the active tool, but not to _define_ the tool set. A tool carries an icon, a label, a keyboard shortcut, a flyout group, a cursor, modifier behaviour, optional tool-level options, an enablement predicate, and — critically — **the gesture handler it mounts on the canvas overlay when active**. That bundle is a registry entry, exactly like a panel or a command.
 
@@ -123,7 +125,7 @@ The same three-part split the shell already uses for panels reappears one layer 
 
 ## The GestureHandler contract
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../adr/208-tools-are-data-plus-gesture-handler.md). The spine is built (`packages/shell/src/tools/gesture-spine.ts`, mounted by `apps/canvas/src/ui/useGestureSpine.ts`), and `onDeactivate` takes the reason (`"switch"` or `"suspend"`) that the next section asks for._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../../../apps/editor/docs/adr/208-tools-are-data-plus-gesture-handler.md). The spine is built (`packages/shell/src/tools/gesture-spine.ts`, mounted by `apps/canvas/src/ui/useGestureSpine.ts`), and `onDeactivate` takes the reason (`"switch"` or `"suspend"`) that the next section asks for._
 
 A tool's gesture handler is the object the gesture spine mounts on the overlay when the tool becomes active. The toolbar concept does not implement the spine, but it must pin the _contract_, because `ToolContribution.gesture` returns one and because the handler is what makes a tool more than an icon.
 
@@ -152,7 +154,7 @@ export interface GestureHandler {
 }
 ```
 
-The discipline from the catalog holds: a handler **mutates only through `paged.mutate(Operation::…)`** (or the gesture-spine's atomic `SetFrameBounds` for drag), never by reaching into the model. A drag with the Selection tool emits one `SetFrameBounds` on pointer-up (with live preview on the overlay during the drag); the Pen tool emits `AddAnchor`/`ConvertAnchor` as the path is built; the Rectangle tool emits a create-frame Operation on pointer-up. Imperative _rendering_ of the in-progress gesture; declarative _contract_ for the committed mutation. This is invariant 9 of [client-sdk.md](client-sdk.md) §9, applied to tools.
+The discipline from the catalog holds: a handler **mutates only through `paged.mutate(Operation::…)`** (or the gesture-spine's atomic `SetFrameBounds` for drag), never by reaching into the model. A drag with the Selection tool emits one `SetFrameBounds` on pointer-up (with live preview on the overlay during the drag); the Pen tool emits `AddAnchor`/`ConvertAnchor` as the path is built; the Rectangle tool emits a create-frame Operation on pointer-up. Imperative _rendering_ of the in-progress gesture; declarative _contract_ for the committed mutation. This is invariant 9 of [client-sdk.md](../../../apps/editor/docs/design/client-sdk.md) §9, applied to tools.
 
 The lifecycle ordering matters for correctness: switching tools must `onDeactivate()` the outgoing handler (committing or cancelling any in-flight gesture) before `onActivate()` on the incoming one. Spring-loading (below) makes this ordering load-bearing.
 
@@ -176,7 +178,7 @@ This is the cleanest place to absorb a subtlety: the override should not fire `b
 
 ## Flyout groups (the little triangle)
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../adr/208-tools-are-data-plus-gesture-handler.md) and [ADR 207](../adr/207-honest-seams.md). `packages/tools/src/built-in-tools.ts` registers 28 tools, five of them (Gap, Content Collector, Content Placer, Free Transform, Note) as inert `planned` entries; it does not register Type-on-Path, the three anchor tools, Erase or Measure._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../../../apps/editor/docs/adr/208-tools-are-data-plus-gesture-handler.md) and [ADR 207](../../../apps/editor/docs/adr/207-honest-seams.md). `packages/tools/src/built-in-tools.ts` registers 28 tools, five of them (Gap, Content Collector, Content Placer, Free Transform, Note) as inert `planned` entries; it does not register Type-on-Path, the three anchor tools, Erase or Measure._
 
 The rail's four clusters are visual section breaks, not the flyout model. The actual flyouts are the hidden-tool stacks:
 
@@ -193,7 +195,7 @@ Several tools carry options: Polygon (number of sides, star inset), Pencil/Smoot
 
 ## The keyboard layer
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 209](../adr/209-command-is-the-action-primitive.md) and `packages/shell/src/state/commands/tool-commands.ts`. Cycling within a group is built as Alt+click on the rail slot (`packages/shell/src/chrome/ToolRail.tsx`), not as a repeated `Shift`+shortcut._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 209](../../../apps/editor/docs/adr/209-command-is-the-action-primitive.md) and `packages/shell/src/state/commands/tool-commands.ts`. Cycling within a group is built as Alt+click on the rail slot (`packages/shell/src/chrome/ToolRail.tsx`), not as a repeated `Shift`+shortcut._
 
 Tool shortcuts are single-key (`V`, `A`, `T`, `P`, `M`, `L`, `N`, `\`, `C`, `E`, `R`, `S`, `O`, `G`, `I`, `K`, `H`, `Z`, plus `Shift`-modified variants) and route through the `KeybindingRegistry` — which the original shell spec deferred, and this is one of its first real consumers. Four constraints, each non-obvious:
 
@@ -289,7 +291,7 @@ The geometry Operations are catalogued in [panel-catalog.md](panel-catalog.md) �
 
 ## Decisions register
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../adr/208-tools-are-data-plus-gesture-handler.md) for the tool registry, the active-tool stack and the handler contract as built, and [ADR 207](../adr/207-honest-seams.md) for tools that are registered but not implemented._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 208](../../../apps/editor/docs/adr/208-tools-are-data-plus-gesture-handler.md) for the tool registry, the active-tool stack and the handler contract as built, and [ADR 207](../../../apps/editor/docs/adr/207-honest-seams.md) for tools that are registered but not implemented._
 
 | #   | Decision                                                                                                                                                 | Status   |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |

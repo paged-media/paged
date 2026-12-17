@@ -11,7 +11,7 @@
   that is not open, `compare-dialog.tsx` Preview and Compare), `panels/library-panel.tsx` (the
   timeline; a restored version keeps the open state first), `app/mount.tsx` (the second engine's
   factory, the dialog, the export watch). The UX strategy's Concept H; task PX7 of
-  [`interaction-plan.md`](../interaction-plan.md). Builds on
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Builds on
   [ADR 225](225-the-local-library.md) and [ADR 1204](1204-recovery-journal.md).
 
 ## Context

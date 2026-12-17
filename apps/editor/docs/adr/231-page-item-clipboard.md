@@ -39,7 +39,7 @@ native page items, one undo step. Decisions 2 and 3 above stand for everything e
 
 ## Amendment (2026-11-13): the verbs run in order (UXI-CLP-001 to 005)
 
-Task DF9 of [`interaction-plan.md`](../interaction-plan.md) held the clipboard to the interaction
+Task DF9 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md) held the clipboard to the interaction
 specification's §16.2.
 
 1. **One verb after the other.** A copy takes three round trips before its clip exists (the

@@ -133,7 +133,7 @@ on:
       - "!apps/editor/docs/**/*.md"
       # Except the interaction specification: the inventory guard (job
       # `surface`) fails when the inventory no longer says what it says.
-      - "apps/editor/docs/specs/ideas/paged_interaction_specification.md"
+      - "apps/editor/docs/specs/paged_interaction_specification.md"
       # And the Direct Layout brief and plan: the Direct Layout inventory
       # guard (job `surface`) holds the inventory to both.
       - "apps/editor/docs/design/direct-layout/**"

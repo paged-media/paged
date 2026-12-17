@@ -252,7 +252,7 @@ the way it pulls `playwright-results`.
 ## Interaction contract coverage
 
 The interaction specification
-([`specs/ideas/paged_interaction_specification.md`](../specs/ideas/paged_interaction_specification.md),
+([`specs/paged_interaction_specification.md`](../specs/paged_interaction_specification.md),
 adopted by [ADR 1200](../adr/1200-the-interaction-contract-is-adopted.md)) names requirements
 `UXI-<DOMAIN>-###` and 76 acceptance tests, `UXI-T01`…`UXI-T76`, in six groups (§23.1), with
 gates G0–G4 (§23.4). They are contract ids, not surface ids, so `covers()` never takes them. Two
@@ -298,7 +298,7 @@ The guard fails when:
   a form the parser reads (a table row, a line `` `UXI-…` — ``, a heading);
 - an id does not resolve: a requirement, a test, an owner, a phase, a gate, a fixture, a layer,
   an interaction, a surface id (checked against `scripts/surface/enumerate.mjs`, family members
-  included), a source file, or a plan task in `docs/interaction-plan.md`;
+  included), a source file, or a plan task in `docs/archive/editor/interaction-plan.md`;
 - an exception is past its expiry;
 - two interactions with different owners claim one event class in one scope (`UXI-MIG-002`),
   unless an unexpired exception that names `UXI-MIG-002` lists one of them;
@@ -375,7 +375,7 @@ task that will claim it and why none does yet:
 }
 ```
 
-The task must be one of [`interaction-plan.md`](../interaction-plan.md); the reason at least 40
+The task must be one of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md); the reason at least 40
 characters. The ratchet runs both ways: a test that starts claiming an acknowledged id fails the
 run until its entry goes (`--prune`), and a claimed id that loses its test fails unless it is
 acknowledged again. On 2026-11-13 the baseline (`apps/canvas/tests/e2e/uxi-baseline.spec.ts`,

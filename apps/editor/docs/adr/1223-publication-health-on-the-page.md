@@ -9,7 +9,7 @@
   Publication health), `panels/cockpit/page-lenses.tsx` (the Issues lens reads the same issues),
   `app-commands.ts` (View ▸ Show issue markers). The UX strategy's Concept B;
   `UXI-T55` of the interaction specification; task DF7 of
-  [`interaction-plan.md`](../interaction-plan.md). Closes UX audit F-09.
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Closes UX audit F-09.
 
 ## Context
 

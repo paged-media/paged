@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The UX audit's canvas-gesture findings (docs/design/ux-audit-2026-10.md)
+// The UX audit's canvas-gesture findings (docs/archive/editor/ux-audit-2026-10.md)
 // as regression tests: an open finding is an expected failure
 // (`test.fail`), titled with its finding id; a fixed one is a plain test
 // (F-26, F-29, F-30, GM-2: ADR 235; F-31, F-33: ADR 246). When a fix lands the test

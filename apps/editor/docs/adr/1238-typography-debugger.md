@@ -8,7 +8,7 @@
   (`paged.view.toggleTypographyDebugger`), `app/mount.tsx`, `locales/de.json`;
   `packages/shell/src/state/view-toggles.ts` (the `typography` toggle), `state/editing-aids.ts`;
   `packages/client` (`CanvasClient.lineEvidence`, protocol 82). The UX strategy's Concept E; task
-  PX2 of [`interaction-plan.md`](../interaction-plan.md). The engine's side is engine ADR 1310.
+  PX2 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). The engine's side is engine ADR 1310.
 
 ## Context
 

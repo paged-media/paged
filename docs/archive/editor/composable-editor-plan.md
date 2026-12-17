@@ -1,8 +1,10 @@
 # The composable editor — Implementation plan
 
-October 2026. Companion to [`composable-editor.md`](composable-editor.md) (the concept, cited
+> Archived 2026-12-17: finished, every task done; the concept stays in [`composable-editor.md`](../../../apps/editor/docs/composable-editor.md), the decisions in the editor's ADRs 274–277.
+
+October 2026. Companion to [`composable-editor.md`](../../../apps/editor/docs/composable-editor.md) (the concept, cited
 here as "the concept, §n"). This plan says **what is built, where, in which order, and how
-each step is proven**. When code lands, ADRs record the decisions and [`status.md`](status.md)
+each step is proven**. When code lands, ADRs record the decisions and [`status.md`](../../../apps/editor/docs/status.md)
 records what ships. This plan is then amended or retired; it never overrides either.
 
 Paths are relative to the repository root. Line numbers are as of the plan's date and serve as
@@ -238,7 +240,7 @@ changes for the editor.
   3. `adjust.ts`: `remove`, `insert({before|after|position})`, `set` and `update`, by matcher
      (exact id, glob, `first`/`last`, index). These are pure functions over `RegionItem[]`.
   4. `validate.ts`: a shape check in the style of the stored-settings checks
-     ([ADR 247](adr/247-stored-settings-are-shape-checked.md)), returning
+     ([ADR 247](../../../apps/editor/docs/adr/247-stored-settings-are-shape-checked.md)), returning
      `{ profile, problems[] }`. Unknown keys and bad types are problems, never throws.
   5. Express the six `SoloProfile`s (`apps/canvas/src/solo/profiles.ts`) as `solo:<name>`
      presets in `presets.ts`, as plain data. Add `full`, which mirrors today's
@@ -572,7 +574,7 @@ targets, value, validity }`.
      - `choice`: `Set { address, path, value }` after checking the allowed list;
      - `visibility`: `ElementVisible`.
 
-     The result is one undo step ([ADR 253](adr/253-one-action-one-batch.md)), and every
+     The result is one undo step ([ADR 253](../../../apps/editor/docs/adr/253-one-action-one-batch.md)), and every
      lowered operation passes the policy check as usual.
 
   3. Constraints:
@@ -709,7 +711,7 @@ Goal: the `template-fill`, `form` and `viewer` presets work end to end in the ed
 ### D2 — The form region
 
 - **Files.** New `apps/editor/apps/canvas/src/panels/template/form-panel.tsx`, with leaves
-  from the shared panel kit ([ADR 233](adr/233-panel-controls-share-one-kit.md)), registered
+  from the shared panel kit ([ADR 233](../../../apps/editor/docs/adr/233-panel-controls-share-one-kit.md)), registered
   as `paged.template.form`.
 - **Steps.**
   1. Group and order fields as the policy says.
@@ -735,7 +737,7 @@ Goal: the `template-fill`, `form` and `viewer` presets work end to end in the ed
 - **Steps.**
   1. Draw outlines and, on hover, labels for fields (author: always; filler: on hover and for
      invalid fields), with a new `--overlay-field` token.
-  2. Image fields get a Replace button, a drop target ([ADR 258](adr/258-a-dropped-picture-is-placed-where-it-lands.md)
+  2. Image fields get a Replace button, a drop target ([ADR 258](../../../apps/editor/docs/adr/258-a-dropped-picture-is-placed-where-it-lands.md)
      semantics: dropped onto a field, the field takes it), and `pickAsset` when present.
   3. In a filler session, a single click on a text field enters text editing.
   4. Hit testing uses `Selectable` (C5) for fillers and viewers.
@@ -832,7 +834,7 @@ suite.
   1. Add `HostActions { save, export, upload, pickAsset, resolveAsset, submit, close, back,
 validate }`, all optional, in `mountEditor` options.
   2. Each is a command `paged.host.<name>`, registered only when supplied
-     ([ADR 209](adr/209-command-is-the-action-primitive.md)). Regions can therefore place them,
+     ([ADR 209](../../../apps/editor/docs/adr/209-command-is-the-action-primitive.md)). Regions can therefore place them,
      and features can gate them.
   3. Save: `savePagedFile` calls `actions.save(bytes, meta)` when present, otherwise today's
      File System Access or download path.
@@ -921,8 +923,8 @@ package by package.
      This bumps plugin-sdk's version and plugin-api's with it, under the contract guard. A
      community plugin that passes plain strings keeps working, untranslated.
   4. **Formatting.** Numbers, measurements and dates go through one locale-aware formatter.
-     Units follow the editor's unit rules ([ADR 245](adr/245-one-document-unit.md),
-     [ADR 254](adr/254-engine-values-read-in-words.md)): the unit names translate, the values
+     Units follow the editor's unit rules ([ADR 245](../../../apps/editor/docs/adr/245-one-document-unit.md),
+     [ADR 254](../../../apps/editor/docs/adr/254-engine-values-read-in-words.md)): the unit names translate, the values
      do not change. Engine messages surfaced to users (refusals, preflight findings) are keyed
      by their typed kind (C6), not by their English text.
   5. **The guard.** `strings-guard.mjs` fails CI on a new literal user-facing string in the

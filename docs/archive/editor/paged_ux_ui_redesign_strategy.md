@@ -1,5 +1,7 @@
 # Paged — A Comprehensive UX/UI Redesign Strategy
 
+> Archived 2026-12-17: superseded by the [Direct Layout brief](../../../apps/editor/docs/design/direct-layout/README.md) ([ADR 1247](../../../apps/editor/docs/adr/1247-direct-layout-is-adopted.md)).
+
 > **Product critique · Editor architecture · Canvas interaction · Interface design · Creative concepts · Prioritized roadmap**  
 > **Review date:** November 13, 2026  
 > **Project:** [paged-media/paged](https://github.com/paged-media/paged)
@@ -30,8 +32,8 @@ I reviewed the `paged-media/paged` repository, particularly the editor shell, ca
 
 ### Relevant repository material
 
-- [October UX audit — 57 documented findings](https://github.com/paged-media/paged/blob/main/apps/editor/docs/design/ux-audit-2026-10.md)
-- [Panel audit — 107 panels reviewed](https://github.com/paged-media/paged/blob/main/apps/editor/docs/design/panel-audit-2026-10.md)
+- [October UX audit — 57 documented findings](https://github.com/paged-media/paged/blob/main/docs/archive/editor/ux-audit-2026-10.md)
+- [Panel audit — 107 panels reviewed](https://github.com/paged-media/paged/blob/main/docs/archive/editor/panel-audit-2026-10.md)
 - [Composable-editor concept](https://github.com/paged-media/paged/blob/main/apps/editor/docs/composable-editor.md)
 - [Current cockpit layout implementation](https://github.com/paged-media/paged/blob/main/apps/editor/packages/shell/src/cockpit/CockpitLayout.tsx)
 
@@ -1184,10 +1186,10 @@ That is a more compelling long-term direction than becoming a browser-based clon
 - Editor README: https://github.com/paged-media/paged/blob/main/apps/editor/README.md
 - Editor architecture: https://github.com/paged-media/paged/blob/main/apps/editor/docs/architecture.md
 - Editor status: https://github.com/paged-media/paged/blob/main/apps/editor/docs/status.md
-- October UX audit: https://github.com/paged-media/paged/blob/main/apps/editor/docs/design/ux-audit-2026-10.md
-- October panel audit: https://github.com/paged-media/paged/blob/main/apps/editor/docs/design/panel-audit-2026-10.md
+- October UX audit: https://github.com/paged-media/paged/blob/main/docs/archive/editor/ux-audit-2026-10.md
+- October panel audit: https://github.com/paged-media/paged/blob/main/docs/archive/editor/panel-audit-2026-10.md
 - Composable editor concept: https://github.com/paged-media/paged/blob/main/apps/editor/docs/composable-editor.md
-- Composable editor plan: https://github.com/paged-media/paged/blob/main/apps/editor/docs/composable-editor-plan.md
+- Composable editor plan: https://github.com/paged-media/paged/blob/main/docs/archive/editor/composable-editor-plan.md
 - Open command-palette issue: https://github.com/paged-media/paged/issues/32
 
 _Design examples and diagrams are proposals, not screenshots or representations of already-implemented features. Relative effort levels are hypotheses to validate with maintainers. Statements about audit performance and issues refer to the documented October 2026 baseline unless otherwise qualified._

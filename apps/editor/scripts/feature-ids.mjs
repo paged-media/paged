@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The feature-id inventory (docs/composable-editor-plan.md, B3; ADR 275).
+ * The feature-id inventory (docs/archive/editor/composable-editor-plan.md, B3; ADR 275).
  *
  * An embedding host switches features by id (`command:paged.object.lock`,
  * `panel:paged.layers`, `chrome:rulers`). Once hosts write those ids into

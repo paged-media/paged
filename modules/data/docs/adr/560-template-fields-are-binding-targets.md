@@ -9,7 +9,7 @@
   `media.paged.data.templateFieldTargets`, `media.paged.data.bindTemplateField` and
   `media.paged.data.runCatalogue`; in the engine, the target of `RemovePage` and
   `DuplicatePage` in `engine/core/crates/paged-mutate/src/apply/permit.rs`. Task F8 of the
-  editor's composable-editor plan (`apps/editor/docs/composable-editor-plan.md`).
+  editor's composable-editor plan (`docs/archive/editor/composable-editor-plan.md`).
 
 ## Context
 

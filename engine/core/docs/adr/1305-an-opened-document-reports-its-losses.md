@@ -6,7 +6,7 @@
   (`CanvasClient.exportIdml` answers `{ bytes, lost, links }`; `DocumentHandle.losses` on
   `loadDocument`), `modules/publish` (the IDML export's diagnostics carry each loss's items and
   page). Implements `UXI-FIL-002` of the editor's interaction contract (editor ADR 1200), task
-  EN6 of `apps/editor/docs/interaction-plan.md`; the engine half of `UXI-T66`, whose report UI is
+  EN6 of `docs/archive/editor/interaction-plan.md`; the engine half of `UXI-T66`, whose report UI is
   task DF4.
 
 ## Context

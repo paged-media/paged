@@ -19,7 +19,7 @@
 
 // A resolved editor profile, applied to the surfaces the app owns: which
 // host panels, tools, rail launchers, modes and menus are registered, and
-// which plugin bundles are activated (docs/composable-editor-plan.md, A4).
+// which plugin bundles are activated (docs/archive/editor/composable-editor-plan.md, A4).
 // What a profile leaves out is never registered or never activated, as in
 // solo mode (ADR 213); what the shell then shows of the rest follows the
 // profile's regions.

@@ -11,7 +11,7 @@
   ([extensions ADR 1107](../../../../platform/extensions/docs/adr/1107-host-notify.md)).
   `UXI-FBK-001`, `UXI-FBK-002`, `UXI-FBK-003`, `UXI-ASY-009`, `UXI-ASY-010`, `UXI-ASY-011` of
   the interaction specification ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); task
-  DF8 of [`interaction-plan.md`](../interaction-plan.md). Completes UX audit F-02.
+  DF8 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Completes UX audit F-02.
 
 ## Context
 

@@ -7,7 +7,7 @@
   contract's `EditContextContribution.verbs`
   ([extensions ADR 1110](../../../../platform/extensions/docs/adr/1110-an-edit-context-names-its-verbs.md));
   the edit contexts of `modules/sheet`, `modules/image` and `modules/data`. Task PX9 of
-  [`interaction-plan.md`](../interaction-plan.md), the strategy's Concept J ("a shared visual
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md), the strategy's Concept J ("a shared visual
   language for creative modules") and its §15 ("don't add a separate interface for every
   plugin"). Relates to [ADR 1218](1218-commands-say-why-they-do-not-apply.md) and the module
   conformance suite (task CM4, gate G2).

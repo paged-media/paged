@@ -9,7 +9,7 @@
   `packages/shell/src/state/workflow-mode-context.tsx`; `apps/canvas/src/profiles/` and the
   profile wiring in `apps/canvas/src/main.tsx`; `scripts/profile-presets-guard.mjs`. Amends
   [ADR 213](213-solo-mode.md). Tasks A1–A6 of
-  [the composable editor's plan](../composable-editor-plan.md).
+  [the composable editor's plan](../../../../docs/archive/editor/composable-editor-plan.md).
 
 ## Context
 

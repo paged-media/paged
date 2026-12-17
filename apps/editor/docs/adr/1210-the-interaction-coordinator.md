@@ -9,7 +9,7 @@
   `apps/canvas/src/ui/ViewportCanvas.tsx` (the canvas's pointer sessions); the client's
   `onFatal` and `failure`; `chrome/EngineFailureNotice.tsx`; the page entry's `__interaction`
   handle and the `failNext` / `failWorker` of `__chaos`; the `uxi-coordinator` Playwright
-  project. Plan tasks IC1–IC4 of [`interaction-plan.md`](../interaction-plan.md); builds on
+  project. Plan tasks IC1–IC4 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md); builds on
   ADR 1200 (the contract), ADR 1201 (its decisions) and ADR 1202 (the inventory whose owner
   names `owners.ts` mirrors).
 

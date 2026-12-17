@@ -6,7 +6,7 @@
   `GestureBegunAt`, `From<HitTestResult> for HitResult`), `paged-canvas-wasm` (its dispatch
   arm), the editor's client (`CanvasClient.beginGestureAt`, `GesturePressResult`). Implements
   `UXI-OWN-006` and `UXI-OWN-007` of the editor's interaction contract (editor ADR 1200), task
-  EN7 of `apps/editor/docs/interaction-plan.md`; proven by `UXI-T58`.
+  EN7 of `docs/archive/editor/interaction-plan.md`; proven by `UXI-T58`.
 
 ## Context
 

@@ -7,7 +7,7 @@
   ends the run), the editor's client (`CanvasClient.mutate(mutation, { coalesce, label })`,
   `CanvasClient.endCoalesce`). Implements the history table of the editor's interaction contract
   (`§17.2`: a single inspector numeric scrub is one step despite many preview updates) and
-  `UXI-MUT-005`, task EN8 of `apps/editor/docs/interaction-plan.md`. Builds on engine ADR 1004
+  `UXI-MUT-005`, task EN8 of `docs/archive/editor/interaction-plan.md`. Builds on engine ADR 1004
   (amending writes).
 
 ## Context

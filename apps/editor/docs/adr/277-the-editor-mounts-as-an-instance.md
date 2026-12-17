@@ -8,7 +8,7 @@
   `useEditorKeys`), `packages/shell/src/state/storage.ts` (`StorageAdapter`),
   `apps/canvas/src/boot/trusted-types.ts`, `apps/canvas/src/entry.tsx` (the page entry), and the
   gate `apps/editor/scripts/instance-guard.mjs`. Task E1 of
-  [the composable editor's plan](../composable-editor-plan.md).
+  [the composable editor's plan](../../../../docs/archive/editor/composable-editor-plan.md).
 
 ## Context
 

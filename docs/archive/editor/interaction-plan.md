@@ -1,13 +1,15 @@
 # The interaction contract — Implementation plan
 
+> Archived 2026-12-17: finished, every track done and every UXI acceptance test claimed; the contract stays in the [interaction specification](../../../apps/editor/docs/specs/paged_interaction_specification.md) and the editor's ADRs 1200–1242. `apps/editor/scripts/interaction-inventory.mjs` still reads its task ids.
+
 November 2026. Companion to the
-[interaction specification](specs/ideas/paged_interaction_specification.md)
+[interaction specification](../../../apps/editor/docs/specs/paged_interaction_specification.md)
 (`PM-UX-INTERACTION-001`, cited here as "the spec, §n") and the
-[UX/UI redesign strategy](specs/ideas/paged_ux_ui_redesign_strategy.md) ("the strategy, §n"),
-which [ADR 1200](adr/1200-the-interaction-contract-is-adopted.md) adopts, with the decisions of
-[ADR 1201](adr/1201-interaction-decisions.md). This plan says **what is built, where, in which
+[UX/UI redesign strategy](paged_ux_ui_redesign_strategy.md) ("the strategy, §n"),
+which [ADR 1200](../../../apps/editor/docs/adr/1200-the-interaction-contract-is-adopted.md) adopts, with the decisions of
+[ADR 1201](../../../apps/editor/docs/adr/1201-interaction-decisions.md). This plan says **what is built, where, in which
 order, and how each step is proven**. When code lands, ADRs record the decisions and
-[`status.md`](status.md) records what ships. This plan is then amended or retired; it never
+[`status.md`](../../../apps/editor/docs/status.md) records what ships. This plan is then amended or retired; it never
 overrides either.
 
 Paths are relative to the repository root, shortened by these abbreviations:
@@ -25,8 +27,8 @@ Paths are relative to the repository root, shortened by these abbreviations:
 
 Line numbers are as of the plan's date and serve as orientation only. `T07` is short for the
 spec's test `UXI-T07`; `F-nn` is a finding of the October UX audit
-([`design/ux-audit-2026-10.md`](design/ux-audit-2026-10.md)); `GF-n` and `GT-n` are findings of
-[`reference/gestures.md`](reference/gestures.md).
+([`design/ux-audit-2026-10.md`](ux-audit-2026-10.md)); `GF-n` and `GT-n` are findings of
+[`reference/gestures.md`](../../../apps/editor/docs/reference/gestures.md).
 
 ---
 
@@ -45,7 +47,7 @@ spec's test `UXI-T07`; `F-nn` is a finding of the October UX audit
   which gate it raises.
 - **§1 lists facts in the code the plan is built around.** Read it before any task.
 
-## 0a. Progress (2026-11-13)
+## 0a. Progress (2026-11-13; closed 2026-12-17)
 
 | Part                                                                                                                                                                                                                  | State                                                                                                                                                                                                                                                                                                                                                                                                                         | Where                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -53,7 +55,7 @@ spec's test `UXI-T07`; `F-nn` is a finding of the October UX audit
 | W0.2 the ADR ranges                                                                                                                                                                                                   | Done                                                                                                                                                                                                                                                                                                                                                                                                                          | PM-0019 (editor 1200–1299), PM-0020 (engine 1300–1399)      |
 | W0.3 adoption and decisions                                                                                                                                                                                           | Done: adopted and decided, nothing implemented                                                                                                                                                                                                                                                                                                                                                                                | ADR 1200, ADR 1201                                          |
 | W0.8 this plan and the status block                                                                                                                                                                                   | Done                                                                                                                                                                                                                                                                                                                                                                                                                          | this file, `status.md`                                      |
-| W0.4–W0.7 inventory, coverage report, harness, baseline                                                                                                                                                               | In progress                                                                                                                                                                                                                                                                                                                                                                                                                   | §3                                                          |
+| W0.4–W0.7 inventory, coverage report, harness, baseline                                                                                                                                                               | Done: the inventory and its guard, the UXI coverage report and its ratchet, the harness and fixtures, the pointer-tape baseline                                                                                                                                                                                                                                                                                               | §3                                                          |
 | EN1–EN4, the engine and protocol 79                                                                                                                                                                                   | Done: a gesture holds the document; the marquee's mode, scope and canvas rectangle; snap hysteresis, current zoom, ranking and target kinds; the live duplicate preview                                                                                                                                                                                                                                                       | §6; engine ADR 1300, amendments to 125, 193, 1011           |
 | EN5–EN8, the engine and protocol 80                                                                                                                                                                                   | Done: the edit scope; losses on load and export; the press in one call; coalesced writes; copies all or nothing and paths following their box (GF-5, GF-6)                                                                                                                                                                                                                                                                    | §6; engine ADRs 1301–1305, amendment 2 to 193               |
 | IC1–IC11 the coordinator, the terminal events, the stale guards, the adapters, the press in one call, the selection model, the geometry pressed, named snaps, the cursor contract, modifier hints, the Pen and points | Done; the coordinator is the one pointer path (the legacy path removed)                                                                                                                                                                                                                                                                                                                                                       | ADR 1210; ADRs 235 and 310 amended; ADRs 1226, 1227         |
@@ -62,7 +64,7 @@ spec's test `UXI-T07`; `F-nn` is a finding of the October UX audit
 | AP1–AP5 accessibility, devices, performance                                                                                                                                                                           | Done: the object tree, keyboard-only inserts and transforms, the selection cycle, AA tokens, high contrast, axe, 200 % zoom; pen pressure for pens only, the pinch over a pending press; the performance budgets, a progressive CPU render, typing folded, the nightly suite (decoded images: `EXC-003`)                                                                                                                      | ADR 1230, ADR 1231, ADR 1232                                |
 | PX1–PX2 Document X-Ray and the Typography Debugger                                                                                                                                                                    | Done: the engine's provenance facts in a "Why?" panel and View ▸ X-Ray; every line's composition record, its evidence in a panel and on the canvas, a change previewed in a copy of the document                                                                                                                                                                                                                              | protocol 82; editor ADRs 1237, 1238; engine ADRs 1309, 1310 |
 | PX4, PX6, PX9 actions, the assistant, the verbs                                                                                                                                                                       | Done: actions record what was meant (the selection as an intent, field edits, the canvas's committed move, copy, resize, scale and rotate), with parameters, a preview, precise refusals and one undo step; the assistant proposes a change set and applies it on approval, with consent per request (the Script panel's Ask too) and checks on this device; eight verbs on every object, the module's own where it names one | editor ADRs 1240–1242; extensions ADR 1110                  |
-| Tracks KF, IC, EN, WS, DF, FI, CM, AP, PX                                                                                                                                                                             | Not started                                                                                                                                                                                                                                                                                                                                                                                                                   | §4–§12                                                      |
+| Tracks KF, IC, EN, WS, DF, FI, CM, AP, PX                                                                                                                                                                             | Done: every UXI acceptance test is claimed (`uxi-acknowledged.json` lists none)                                                                                                                                                                                                                                                                                                                                               | §4–§12                                                      |
 
 ## 1. Facts in the code that shape the plan
 
@@ -186,7 +188,7 @@ Lands before the tracks. Exit: PM-0019, PM-0020, ADR 1200 and ADR 1201 on `main`
 guard and the coverage report run in CI (report mode).
 
 - **W0.1 The documents.** Both are stored in `apps/editor/docs/specs/ideas/`, kept as written,
-  with an entry in [`README.md`](README.md). Their adoption is recorded in ADR 1200, not in them.
+  with an entry in [`README.md`](../../../apps/editor/docs/README.md). Their adoption is recorded in ADR 1200, not in them.
 - **W0.2 The ADR ranges.** PM-0019 (the editor continues at 1200–1299; 200–299 and 300–315 keep
   their numbers, the collision with the extensions' 300–315 recorded) and PM-0020 (the engine
   continues at 1300–1399), with rows in `docs/adr/README.md` and the range notes of the
@@ -220,7 +222,7 @@ guard and the coverage report run in CI (report mode).
 - **W0.7 The baseline.** Pointer-tape goldens in `TESTS/e2e/tapes/` for the legacy Select, Text,
   Hand and Zoom paths (the parity reference of `UXI-MIG-001`); the T-tests that already pass are
   written; the rest are acknowledged with their target task.
-- **W0.8 This plan** and the status block in [`status.md`](status.md).
+- **W0.8 This plan** and the status block in [`status.md`](../../../apps/editor/docs/status.md).
 
 ---
 
@@ -320,8 +322,8 @@ Two protocol versions: EN1–EN4 in the first, EN5–EN8 in the second. Engine r
 
 ## 7. Track WS — Workspace and camera (the strategy's Phase 1 workspace; the spec's CAM)
 
-WS0–WS7 landed on 2026-11-13 ([ADR 1208](adr/1208-docks-are-resizable-and-the-workspace-adapts.md),
-[ADR 1209](adr/1209-density-presets.md)). Two choices the bullets below leave open: the classes
+WS0–WS7 landed on 2026-11-13 ([ADR 1208](../../../apps/editor/docs/adr/1208-docks-are-resizable-and-the-workspace-adapts.md),
+[ADR 1209](../../../apps/editor/docs/adr/1209-density-presets.md)). Two choices the bullets below leave open: the classes
 are measured on the cockpit's own element against canvas budgets beside the default docks (about
 1575 / 1095 px of window with the editor's rails), and the browser suite boots with the adaptive
 workspace off (its window is 1280 px) unless a spec is about the workspace.
@@ -349,7 +351,7 @@ workspace off (its window is 1280 px) unless a spec is about the workspace.
   (`CV/ui/useAnimatedCamera.ts`), navigation history (back and forward), an editable
   `ZoomField` with a fit menu and Actual size, and one `SH/state/current-page.ts` in place of four
   computations. Tests: T47, T48, T53, T54. Closes F-52. **Done**
-  ([ADR 1211](adr/1211-navigation-history-and-one-current-page.md)): the history lives in the camera
+  ([ADR 1211](../../../apps/editor/docs/adr/1211-navigation-history-and-one-current-page.md)): the history lives in the camera
   context and records explicit navigations only; Go back / Go forward are InDesign's
   Cmd/Ctrl+PageUp / PageDown; the field is the shell's `ZoomControl`; the calibration is
   `paged.view.calibration` in device pixels per inch; T55's navigation half is claimed (DF7 adds the
@@ -357,7 +359,7 @@ workspace off (its window is 1280 px) unless a spec is about the workspace.
   left to IC (the bounds are ignored already).
 - **WS9 Editing aids.** One control for frame edges, margins, guides, the baseline grid, threads,
   overset, hidden characters and non-printing items, and a Proof view
-  (`SH/state/view-toggles.ts`). **Done** ([ADR 1212](adr/1212-editing-aids-and-proof-view.md)):
+  (`SH/state/view-toggles.ts`). **Done** ([ADR 1212](../../../apps/editor/docs/adr/1212-editing-aids-and-proof-view.md)):
   the overlay host applies one rule (`SH/state/editing-aids.ts`); Proof view is the Preview screen
   mode completed. Its engine gaps are closed by engine ADR 1306 (protocol 81, track EN part 3):
   the hidden characters are reported per composed line and drawn as an overlay, nonprinting items
@@ -365,7 +367,7 @@ workspace off (its window is 1280 px) unless a spec is about the workspace.
   to one screen extent, and frames' own baseline grids are on the wire (ADR 1212, amendment
   2026-11-14).
 - **WS10 Page lenses** (Pages, Structure, Layers, Issues, Data) and semantic zoom. Closes F-57.
-  **Done** ([ADR 1213](adr/1213-page-lenses-and-semantic-zoom.md)): the lenses live in the
+  **Done** ([ADR 1213](../../../apps/editor/docs/adr/1213-page-lenses-and-semantic-zoom.md)): the lenses live in the
   document map (`CV/panels/cockpit/page-lenses.tsx`); the tiers in `SH/state/semantic-zoom.ts`
   join the overlay host's rule; the Issues lens is the page data DF7's markers draw on.
 
@@ -415,10 +417,10 @@ workspace off (its window is 1280 px) unless a spec is about the workspace.
   and `SH/chrome/applicability.ts` everywhere; the palette says why a command is disabled; "Go to
   page N"; Help entries; `SCRIPTS/applicability-guard.mjs` extended. Closes F-19.
 - **FI5 Align's key object (D-07)** through `SH/state/align-scope.ts` on every align route.
-- **Status (2026-11-13): built.** FI1 in [ADR 1216](adr/1216-one-numeric-field.md) (the rule
+- **Status (2026-11-13): built.** FI1 in [ADR 1216](../../../apps/editor/docs/adr/1216-one-numeric-field.md) (the rule
   `raw-number-input` keeps the modules' copies for CM5 and the standalone devtools inspector),
-  FI2 and FI3 in [ADR 1217](adr/1217-inspector-search-and-disclosure.md), FI4 in
-  [ADR 1218](adr/1218-commands-say-why-they-do-not-apply.md) (F-19 closed), FI5 in ADR 1201's
+  FI2 and FI3 in [ADR 1217](../../../apps/editor/docs/adr/1217-inspector-search-and-disclosure.md), FI4 in
+  [ADR 1218](../../../apps/editor/docs/adr/1218-commands-say-why-they-do-not-apply.md) (F-19 closed), FI5 in ADR 1201's
   D-07 amendment. A scrub's one undo step is EN8's coalesce key (engine ADR 1304).
 
 ## 10. Track CM — Contexts and modules (spec wave 4; the strategy's §7)
@@ -469,14 +471,14 @@ workspace off (its window is 1280 px) unless a spec is about the workspace.
 
 - **AP1 The object tree (D-13).** `CV/ui/A11yObjectTree.tsx`, virtualized and synchronised with
   the selection; `@axe-core/playwright` in the journeys. Tests: T69. **Done**
-  ([ADR 1230](adr/1230-an-accessible-object-tree.md)): the Tree panel (`paged.tree`) is the tree;
+  ([ADR 1230](../../../apps/editor/docs/adr/1230-an-accessible-object-tree.md)): the Tree panel (`paged.tree`) is the tree;
   `paged.view.objectTree` (Alt+Shift+O) reaches it; axe runs in `TESTS/e2e/uxi-accessibility.spec.ts`.
 - **AP2 Keyboard-only creation and transforms** as commands. Tests: T70. **Done** (ADR 1230):
   inserts land in view, Object ▸ Transform's rotate and scale steps, and
   `paged.edit.selectBelow` / `.selectAbove` (⌥⌘[ / ⌥⌘], IC6’s cycle with a keyboard half) for overlapping objects — the
   cycle IC6's object picker reuses.
 - **AP3 High contrast**, the contrast fixes, 200 % UI zoom (tokens). Tests: T74, T75. Closes F-51.
-  **Done** ([ADR 1231](adr/1231-high-contrast-and-aa.md)).
+  **Done** ([ADR 1231](../../../apps/editor/docs/adr/1231-high-contrast-and-aa.md)).
 - **AP4 Touch and pen.** Pressure and tilt reach the draw tools; a pinch over a pending selection
   candidate changes the camera only. Tests: T71, T72. **Done** (ADR 1230, decision 8): pen
   pressure is read only for a pen (the brushes tapered every mouse stroke's end); the pinch
@@ -485,8 +487,8 @@ workspace off (its window is 1280 px) unless a spec is about the workspace.
   change to VC was needed.
 - **AP5 Performance.** Progressive first paint, cache and memory budgets, typing coalescing, p95
   and p99 budgets; performance probes in a nightly job; a stress suite (chaos and large files).
-  Closes F-54, F-56; raises G3. **Done** ([ADR 1232](adr/1232-performance-budgets.md);
-  [`reference/performance.md`](reference/performance.md)): the CPU render one tile per tick from
+  Closes F-54, F-56; raises G3. **Done** ([ADR 1232](../../../apps/editor/docs/adr/1232-performance-budgets.md);
+  [`reference/performance.md`](../../../apps/editor/docs/reference/performance.md)): the CPU render one tile per tick from
   the viewport's centre, a 64 MB tile budget, typing folded per round trip, the budgets suite
   and its nightly workflow. Track EN part 4 closed the engine's gaps: placed pictures decoded
   at the size they are shown, within a budget (engine ADR 1311; `EXC-003` closed); a burst of
@@ -511,7 +513,7 @@ preview? }`, the preview composed in a copy of the document; the panel and View 
   debugger.
 - **PX3 Design constraints.** Constraint records in the document's metadata (equal spacing,
   align to, maximum lines, minimum gap, fits), evaluated as DF7 health rules with suggested fixes
-  and a preview; no solver. **Done** ([ADR 1233](adr/1233-constraints-are-validated-intent.md)):
+  and a preview; no solver. **Done** ([ADR 1233](../../../apps/editor/docs/adr/1233-constraints-are-validated-intent.md)):
   six kinds (align — edges, centres, first baselines — equal spacing, minimum gap, maximum
   lines, must fit, align to margin) in the document label `x-paged:constraints`, kept by `.paged`
   and IDML; Object ▸ Add constraint… and the context menu; evaluated after each change, the pages
@@ -523,7 +525,7 @@ preview? }`, the preview composed in a copy of the document; the panel and View 
   undo batch; export as a `paged.*` script (on `actions@1`, PM-0015).
 - **PX5 Layout variants** as library branches (the repository package), compared side by side
   with a frame and typography diff; shared-style propagation explicit. **Done**
-  ([ADR 1235](adr/1235-layout-variants.md)): draft refs `drafts/<person>/variants/<slug>`
+  ([ADR 1235](../../../apps/editor/docs/adr/1235-layout-variants.md)): draft refs `drafts/<person>/variants/<slug>`
   branched from main; an open variant takes the saves; Compare reuses PX7's dialog; Make main
   is a new version of main; Apply shared changes previews and then writes style properties and
   pictures through a second engine, the variants' own overrides kept.
@@ -532,7 +534,7 @@ preview? }`, the preview composed in a copy of the document; the panel and View 
   (extends `SH/components/cockpit/ai-assistant.tsx` and `platform/shared/ai`).
 - **PX7 Publication time travel.** A timeline of named checkpoints (DF2 and the repository's
   commits), a read-only preview, a visual diff. **Done**
-  ([ADR 1234](adr/1234-named-checkpoints.md)): checkpoints are commits on the person's draft ref
+  ([ADR 1234](../../../apps/editor/docs/adr/1234-named-checkpoints.md)): checkpoints are commits on the person's draft ref
   `drafts/<person>/checkpoints` (never main, never a save), indexed in `checkpoints.json`; the
   import, Save checkpoint…, every reported export and every replacing operation keep one; bounded
   (256 MB, 20 automatic, 100 named); the Library panel's timeline offers Preview, Compare with
@@ -541,7 +543,7 @@ preview? }`, the preview composed in a copy of the document; the panel and View 
 - **PX8 A living publication contract.** The contract in the document's properties (output
   standard, dimensions, bleed, profile, fonts, image resolution, data completeness, approvals),
   evaluated continuously through DF7 and preflight. **Done**
-  ([ADR 1236](adr/1236-the-publication-contract.md)): the label `x-paged:contract`; the
+  ([ADR 1236](../../../apps/editor/docs/adr/1236-the-publication-contract.md)): the label `x-paged:contract`; the
   assessment reuses the export's `pdfReadiness` and adds the contract's own requirements;
   readiness beside the save status; unmet requirements Publication health does not report join
   its issues; approval by explicit actions, an approval kept as the checkpoint "Approved".
@@ -621,7 +623,7 @@ screenshot alone. The strategy's ten core journeys (§14) become
 ## 17. Decisions
 
 The open decisions of the spec (D-01…D-16) and the Escape order are settled in
-[ADR 1201](adr/1201-interaction-decisions.md); this plan names where each is built (D-01 in IC6
+[ADR 1201](../../../apps/editor/docs/adr/1201-interaction-decisions.md); this plan names where each is built (D-01 in IC6
 and EN2, D-02 in EN4, D-03 in KF3, D-04 in CM2, D-05 in CM3, D-09 in IC4, D-10 in DF1, D-11 in
 KF5, D-12 in WS8, D-13 in AP1, D-16 in FI4, the Escape order in KF1 and IC4). A decision taken
 while building is recorded there or in the task's own ADR before it ships.

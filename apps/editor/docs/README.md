@@ -6,27 +6,21 @@ What this folder holds.
 - [`architecture.md`](architecture.md): how it is built. The packages and their layering,
   the worker and canvas path, the shell and its registries, how plugins are hosted, how
   documents are opened and saved, and how it is built and tested.
-- [`status.md`](status.md): what ships today, the limits of what ships, and what is not built.
+- [`status.md`](status.md): a short summary of what ships, what is under way and what is not
+  built, beside the capability record at [docs.paged.media/state](https://docs.paged.media/state/).
 - [`composable-editor.md`](composable-editor.md): the concept paper for an editor that an
   embedding product composes: runtime profiles over the chrome's regions, feature gates,
   templates with fields, roles and engine-enforced permissions, the embedding API, and a
   phased roadmap.
-- [`composable-editor-plan.md`](composable-editor-plan.md): the implementation plan for the
-  composable editor: workstreams, tasks with files and tests, milestones, the ADR ledger and
-  the risks.
-- [`interaction-plan.md`](interaction-plan.md): the implementation plan for the interaction
-  contract ([ADR 1200](adr/1200-the-interaction-contract-is-adopted.md), decisions in
-  [ADR 1201](adr/1201-interaction-decisions.md)): Wave 0, the tracks KF, IC, EN, WS, DF, FI, CM,
-  AP and PX with their tasks, files and `UXI-T` tests, the phases and the critical path, the
-  risks and the gates.
-- [`specs/ideas/`](specs/ideas/): proposals received for the editor, kept as written. The
-  [interaction specification](specs/ideas/paged_interaction_specification.md)
-  (`PM-UX-INTERACTION-001`, a proposed normative interaction contract with the `UXI-*`
-  requirement and test ids) and the
-  [UX/UI redesign strategy](specs/ideas/paged_ux_ui_redesign_strategy.md). What of them is
-  adopted is recorded in ADRs; a proposal never overrides an ADR or `status.md`. ADR 1200 adopts
-  both: the specification as the normative interaction target, the strategy as product
-  direction.
+- [`specs/paged_interaction_specification.md`](specs/paged_interaction_specification.md): the
+  interaction specification (`PM-UX-INTERACTION-001`), kept as written: the normative
+  interaction target with the `UXI-*` requirement and test ids
+  ([ADR 1200](adr/1200-the-interaction-contract-is-adopted.md), decisions in
+  [ADR 1201](adr/1201-interaction-decisions.md)). `scripts/interaction-inventory.mjs` reads it.
+  What of it is adopted is recorded in ADRs; it never overrides an ADR or `status.md`.
+- [`direct-layout-plan.md`](direct-layout-plan.md): the implementation plan for the Direct
+  Layout redesign ([ADR 1247](adr/1247-direct-layout-is-adopted.md)), over its brief in
+  [`design/direct-layout/`](design/direct-layout/README.md).
 - [`adr/`](adr/README.md): the decision records of this repository: 002, 023 and 024; 200–299;
   300, 301 and 303–315, which sit in the extensions' range and are told apart from the
   extensions' records by their directory; and, from 2026-11-13, 1200–1299
@@ -35,14 +29,6 @@ What this folder holds.
   layer (`packages/client`, `catalog`, `shell`): the split between a framework-agnostic
   client and a React shell, the contribution model, the catalogue and its bindings.
   Source comments cite it as `sdk.md`.
-- [`design/toolbar.md`](design/toolbar.md): the concept paper for the tool rail: a tool as
-  a contribution, the gesture-handler contract, the tool stack, flyout groups, cursors.
-  Source comments cite it as "Concept 1".
-- [`design/panel-catalog.md`](design/panel-catalog.md): the panel inventory of a full
-  page-layout editor, and what that inventory demands of the binding vocabulary.
-- [`reference/panels.md`](reference/panels.md): per panel, what it binds to and what its
-  target state is, with the engine gaps that stand between the two. Its status marks are a
-  snapshot of 2026-06-05.
 - [`reference/testing.md`](reference/testing.md): the end-to-end operation suite under
   `apps/canvas/tests/e2e/`: the operation sandwich, the capability matrix, the domain
   suites, the corpus mode, and how to add a test for a new operation.
@@ -50,6 +36,11 @@ What this folder holds.
   operation suite surfaced, each with symptom, cause and dated status.
 - [`reference/gestures.md`](reference/gestures.md): the test plan for canvas gestures. It
   is the source of the test ids (`DR-05`, `INV-1`, `E2E-07`, …) that the gesture suites cite.
+- Finished plans and dated snapshots are archived in
+  [`docs/archive/editor/`](../../../docs/archive/editor/): the composable editor's and the
+  interaction contract's implementation plans, the UX/UI redesign strategy, the October 2026
+  UX and panel audits, the tool rail and panel catalogue concept papers ("Concept 1" in source
+  comments is the tool rail's) and the panel reference of 2026-06-05.
 
 ## Decisions in other repositories that bind this one
 

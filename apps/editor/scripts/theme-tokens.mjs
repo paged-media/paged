@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The theme-token contract (docs/composable-editor-plan.md, E4).
+ * The theme-token contract (docs/archive/editor/composable-editor-plan.md, E4).
  *
  * An embedding host restyles the editor through `handle.setTheme({ tokens })`
  * with the editor's own custom properties. Once hosts set them, their names

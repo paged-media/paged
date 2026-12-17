@@ -48,7 +48,7 @@ stale is now a lookup in this table rather than a mystery.
 
 ## Interaction contract fixtures (A–H)
 
-The fixtures of the interaction contract (`apps/editor/docs/specs/ideas/paged_interaction_specification.md`
+The fixtures of the interaction contract (`apps/editor/docs/specs/paged_interaction_specification.md`
 §23.1) are not binaries: they are built in code, deterministic, and every id and hit point is
 exported beside its builder. Positions are page-local pt on a 612 × 792 page.
 

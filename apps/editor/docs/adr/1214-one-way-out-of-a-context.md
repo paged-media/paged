@@ -8,7 +8,7 @@
   (`setContextResolver`), `state/selection-context.tsx` (`activeGroupPath`),
   `chrome/ContextExitPrompt.tsx`, `chrome/EditContextBreadcrumb.tsx`, `chrome/ToolRail.tsx`;
   the modules' contexts declare `exitPolicy` (extensions ADR 1106). Tasks CM1 and CM2 of
-  [`interaction-plan.md`](../interaction-plan.md); D-04 of [ADR 1201](1201-interaction-decisions.md).
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md); D-04 of [ADR 1201](1201-interaction-decisions.md).
   Amends [ADR 250](250-escape-climbs-out-of-a-group.md) and
   [ADR 281](281-the-canvas-mounts-frame-surfaces.md).
 

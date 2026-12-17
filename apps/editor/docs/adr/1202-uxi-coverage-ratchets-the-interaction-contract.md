@@ -6,7 +6,7 @@
   `scripts/uxi-acknowledged.json`, the shared readers in `scripts/surface/covers-reader.mjs`,
   `.github/workflows/editor-tests.yml` (job `surface`), `moon.yml`
   (`editor:interaction-contract`). Plan tasks W0.4 and W0.5
-  ([`interaction-plan.md`](../interaction-plan.md)); builds on ADR 227 (surface conformance),
+  ([`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md)); builds on ADR 227 (surface conformance),
   ADR 228 (quarantine) and ADR 1200 (the contract, its exception ledger and its gates). The first
   record of this repository's range 1200–1299 after the adoption
   ([PM-0019](../../../../docs/adr/PM-0019-editor-adr-range.md)).

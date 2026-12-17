@@ -13,7 +13,7 @@
   ([extensions ADR 1107](../../../../platform/extensions/docs/adr/1107-host-notify.md)).
   `UXI-FIL-001`, `UXI-FIL-002` of the interaction specification
   ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); the UX strategy's §6.4; task DF4 of
-  [`interaction-plan.md`](../interaction-plan.md).
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md).
 
 ## Context
 

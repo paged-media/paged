@@ -1,15 +1,17 @@
 # Paged — Panel Catalog & SDK Extension
 
-May 2026. Concept paper. Sections describe intent; where the implementation differs, `../status.md` and the ADRs in `../adr/` are authoritative.
+> Archived 2026-12-17: a concept paper of May 2026 that source comments still cite by section; superseded by the [Direct Layout brief](../../../apps/editor/docs/design/direct-layout/README.md).
 
-Source comments in this repository cite this paper as `panel-catalog-and-sdk-extension.md`. "SDK" here means the editor's client layer; the paper those comments call `sdk.md` is [client-sdk.md](client-sdk.md).
+May 2026. Concept paper. Sections describe intent; where the implementation differs, `apps/editor/docs/status.md` and the editor's ADRs are authoritative.
+
+Source comments in this repository cite this paper as `panel-catalog-and-sdk-extension.md`. "SDK" here means the editor's client layer; the paper those comments call `sdk.md` is [client-sdk.md](../../../apps/editor/docs/design/client-sdk.md).
 
 This document does two coupled jobs in one place:
 
 1. **The panel inventory** — every panel a full page-layout editor needs, each tagged with its catalog disposition, binding manifest (`reads` / `writes`), required Rust `Operation`s, UI field breakdown, and phase.
 2. **The SDK extension** — the read/write vocabulary the inventory _forces_, with a decision for each gap: **raise the binding ceiling**, or **push to an expert leaf**.
 
-The two are not independent. The panel list is the forcing function. You cannot know what the SDK must add until you have enumerated every panel and seen which ones the current binding ceiling (§11.5 of the client-SDK concept paper, an open question that [client-sdk.md](client-sdk.md) does not reproduce: _literals + selectionProperty refs + unit coerce_) can and cannot express. So this document is written inventory-first, and the SDK extension is presented as the _consequence_ of the inventory rather than as a wishlist.
+The two are not independent. The panel list is the forcing function. You cannot know what the SDK must add until you have enumerated every panel and seen which ones the current binding ceiling (§11.5 of the client-SDK concept paper, an open question that [client-sdk.md](../../../apps/editor/docs/design/client-sdk.md) does not reproduce: _literals + selectionProperty refs + unit coerce_) can and cannot express. So this document is written inventory-first, and the SDK extension is presented as the _consequence_ of the inventory rather than as a wishlist.
 
 ---
 
@@ -20,9 +22,9 @@ A complete enumeration of the panel set — all ~55 panels, listed in §6 — fo
 - **One new _read_ kind:** `documentCollection:<name>`.
 - **Zero new _write_ kinds.**
 
-Everything richer than a single-path property write — collection mutations, multi-target geometry, boolean path ops, style-definition edits — resolves cleanly into the **expert-leaf** contract that already exists ([client-sdk.md](client-sdk.md) invariant 9: expert leaves get imperative _rendering_, never imperative _mutation_; they still write only through `paged.mutate(...)`).
+Everything richer than a single-path property write — collection mutations, multi-target geometry, boolean path ops, style-definition edits — resolves cleanly into the **expert-leaf** contract that already exists ([client-sdk.md](../../../apps/editor/docs/design/client-sdk.md) invariant 9: expert leaves get imperative _rendering_, never imperative _mutation_; they still write only through `paged.mutate(...)`).
 
-This is the load-bearing claim of the document, and §5 proves it kind by kind. The practical consequence: the binding ceiling **holds**. The A2UI adapter's "reject anything not in the catalog" invariant ([client-sdk.md](client-sdk.md) invariant 11) stays enforceable because the binding language did not grow a Turing tarpit of write expressions. The one addition is a _read_ — and reads cannot violate the mutation invariant.
+This is the load-bearing claim of the document, and §5 proves it kind by kind. The practical consequence: the binding ceiling **holds**. The A2UI adapter's "reject anything not in the catalog" invariant ([client-sdk.md](../../../apps/editor/docs/design/client-sdk.md) invariant 11) stays enforceable because the binding language did not grow a Turing tarpit of write expressions. The one addition is a _read_ — and reads cannot violate the mutation invariant.
 
 If this finding survives review, the SDK extension is a half-day of types plus the Rust collection-read methods, not a redesign.
 
@@ -32,15 +34,15 @@ If this finding survives review, the SDK extension is a half-day of types plus t
 
 Every panel in §6 carries a fixed header block:
 
-| Field           | Meaning                                                                                                                                                         |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **id**          | Catalog/registry id, `paged.*` namespace.                                                                                                                       |
-| **Disposition** | `composition` \| `expert-leaf` \| `hybrid`. See §2.                                                                                                             |
-| **Surface**     | `dock` (persistent panel) \| `popover` (launched from a control) \| `bar` (Control/Properties strip) \| `overlay` (on-canvas).                                  |
-| **Reads**       | The declared `ReadSpec[]`. The panel re-renders when any of these change.                                                                                       |
-| **Writes**      | The declared `WriteSpec[]`. For compositions these are all `selectionProperty`; for expert leaves they are whatever `paged.mutate` carries.                     |
-| **Operations**  | The Rust `Operation` variants the panel requires. Gaps here are work items, per [client-sdk.md](client-sdk.md) invariant 8 ("panel friction is specification"). |
-| **Phase**       | Where it lands relative to the original implementation plan, an internal document; §8 lists the phases.                                                         |
+| Field           | Meaning                                                                                                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **id**          | Catalog/registry id, `paged.*` namespace.                                                                                                                                                        |
+| **Disposition** | `composition` \| `expert-leaf` \| `hybrid`. See §2.                                                                                                                                              |
+| **Surface**     | `dock` (persistent panel) \| `popover` (launched from a control) \| `bar` (Control/Properties strip) \| `overlay` (on-canvas).                                                                   |
+| **Reads**       | The declared `ReadSpec[]`. The panel re-renders when any of these change.                                                                                                                        |
+| **Writes**      | The declared `WriteSpec[]`. For compositions these are all `selectionProperty`; for expert leaves they are whatever `paged.mutate` carries.                                                      |
+| **Operations**  | The Rust `Operation` variants the panel requires. Gaps here are work items, per [client-sdk.md](../../../apps/editor/docs/design/client-sdk.md) invariant 8 ("panel friction is specification"). |
+| **Phase**       | Where it lands relative to the original implementation plan, an internal document; §8 lists the phases.                                                                                          |
 
 Each entry then lists its **fields** (the actual UI controls) and any **notes** on disposition rationale.
 
@@ -48,7 +50,7 @@ Each entry then lists its **fields** (the actual UI controls) and any **notes** 
 
 ## 2. The disposition model
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../adr/204-declarative-property-panels.md). The two file conventions named below were not adopted as written: see the note on §6._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../../../apps/editor/docs/adr/204-declarative-property-panels.md). The two file conventions named below were not adopted as written: see the note on §6._
 
 Three dispositions, with a hard test for each.
 
@@ -83,7 +85,7 @@ Crucially: **document-level collection data is a _read_ concern, not a write con
 
 ## 3. The current SDK surface (recap)
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../adr/204-declarative-property-panels.md). As built, the handle panels receive is `PagedEditor` (`packages/shell/src/state/paged-editor.tsx`), a `selectionProperty` binding also carries a `scope` (`element` or `content`), and the primitive leaves are the entries registered in `packages/shell/src/catalog/built-in.ts`._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../../../apps/editor/docs/adr/204-declarative-property-panels.md). As built, the handle panels receive is `PagedEditor` (`packages/shell/src/state/paged-editor.tsx`), a `selectionProperty` binding also carries a `scope` (`element` or `content`), and the primitive leaves are the entries registered in `packages/shell/src/catalog/built-in.ts`._
 
 From Phases 1–3 of the original implementation plan. The `paged` handle both scripts and panels receive:
 
@@ -142,7 +144,7 @@ Five classes. The next section shows that four of them need **no SDK change** an
 
 ## 5. The SDK extension (one read kind; everything else is expert-leaf)
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../adr/204-declarative-property-panels.md) and, for the engine side of collection reads, [ADR 008](https://github.com/paged-media/paged/blob/main/engine/core/docs/adr/008-read-surfaces-first-class-wire-collections.md). Decision D1 is built: `ReadSpec`, `WriteSpec` and `CollectionName` are in `packages/catalog/src/types.ts` (`CollectionName` also has `"inks"`; `WriteSpec` also has the audit tag `"zOrder"`), and `collection()` and `documentMeta()` are methods of `CanvasClient` (`packages/client/src/client.ts`). The mixed state of §5.6 is resolved in `packages/shell/src/catalog/binding-hook.ts`, not in a `packages/catalog/src/binding.ts`._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../../../apps/editor/docs/adr/204-declarative-property-panels.md) and, for the engine side of collection reads, [ADR 008](https://github.com/paged-media/paged/blob/main/engine/core/docs/adr/008-read-surfaces-first-class-wire-collections.md). Decision D1 is built: `ReadSpec`, `WriteSpec` and `CollectionName` are in `packages/catalog/src/types.ts` (`CollectionName` also has `"inks"`; `WriteSpec` also has the audit tag `"zOrder"`), and `collection()` and `documentMeta()` are methods of `CanvasClient` (`packages/client/src/client.ts`). The mixed state of §5.6 is resolved in `packages/shell/src/catalog/binding-hook.ts`, not in a `packages/catalog/src/binding.ts`._
 
 ### 5.1 G1 — Collection reads → **one new read kind**
 
@@ -311,7 +313,7 @@ Note the asymmetry, and that it is the whole point: **`ReadSpec` grows; `Binding
 
 ## 6. The panel inventory
 
-_Status note (2026-10-02): this section predates the implementation. The panels that exist today, their fields and what backs each field are listed in [reference/panels.md](../reference/panels.md); see [ADR 204](../adr/204-declarative-property-panels.md) for how a property panel is built and [ADR 207](../adr/207-honest-seams.md) for controls without engine support. Compositions are TypeScript modules (`apps/canvas/src/panels/*.composition.ts`), not `*.composition.json` files. No `*.bindings.ts` file exists in the repository: reads and writes are declared only by the primitive leaves in `packages/shell/src/catalog/built-in.ts`, and the hand-written panels under `apps/canvas/src/panels/` carry no such declaration._
+_Status note (2026-10-02): this section predates the implementation. The panels that exist today, their fields and what backs each field are listed in [reference/panels.md](panels.md); see [ADR 204](../../../apps/editor/docs/adr/204-declarative-property-panels.md) for how a property panel is built and [ADR 207](../../../apps/editor/docs/adr/207-honest-seams.md) for controls without engine support. Compositions are TypeScript modules (`apps/canvas/src/panels/*.composition.ts`), not `*.composition.json` files. No `*.bindings.ts` file exists in the repository: reads and writes are declared only by the primitive leaves in `packages/shell/src/catalog/built-in.ts`, and the hand-written panels under `apps/canvas/src/panels/` carry no such declaration._
 
 Organized by tier. Tier order ≈ build order and ≈ conceptual dependency, not strict phase order (phases are in §8).
 
@@ -325,7 +327,7 @@ Legend for disposition: **C** = composition, **E** = expert-leaf, **H** = hybrid
 **Reads:** `camera`, `document` · **Writes:** ø (gesture spine mutates; the panel itself writes nothing)
 **Operations:** none directly — all mutation flows through the gesture spine.
 **Fields:** none (it _is_ the render surface).
-**Notes:** [client-sdk.md](client-sdk.md) §5.1. Registers in the catalog as an expert leaf so the registry is exhaustive, but it is the sole panel that legitimately renders the document itself. Its `.bindings.ts` declares `reads: ["camera","document"], writes: []`.
+**Notes:** [client-sdk.md](../../../apps/editor/docs/design/client-sdk.md) §5.1. Registers in the catalog as an expert leaf so the registry is exhaustive, but it is the sole panel that legitimately renders the document itself. Its `.bindings.ts` declares `reads: ["camera","document"], writes: []`.
 
 ---
 
@@ -831,9 +833,9 @@ All **H**, all the same shape (§5.3 + §5.5). One template, five instances.
 
 ## 7. Consolidated Rust Operation requirements
 
-_Status note (2026-10-02): this section predates the implementation. The `Operation` names below are the concept's; the operations the engine accepts are probed one by one against a live document, see [ADR 215](../adr/215-measured-capability-table.md)._
+_Status note (2026-10-02): this section predates the implementation. The `Operation` names below are the concept's; the operations the engine accepts are probed one by one against a live document, see [ADR 215](../../../apps/editor/docs/adr/215-measured-capability-table.md)._
 
-Every `Operation` referenced above, deduplicated, grouped by domain. This is the Rust-side work the panel set implies — directly feeds the "each Operation gap is phase work" discipline ([client-sdk.md](client-sdk.md) invariant 8). Items likely already shipped are marked **[M]**.
+Every `Operation` referenced above, deduplicated, grouped by domain. This is the Rust-side work the panel set implies — directly feeds the "each Operation gap is phase work" discipline ([client-sdk.md](../../../apps/editor/docs/design/client-sdk.md) invariant 8). Items likely already shipped are marked **[M]**.
 
 **Property writes — Character:** `SetProperty{CharacterFontFamily, CharacterFontStyle, CharacterFontSize, CharacterLeading, CharacterKerning, CharacterTracking, CharacterHScale, CharacterVScale, CharacterBaselineShift, CharacterSkew, CharacterCase, CharacterPosition, CharacterLanguage, CharacterFillColor, CharacterStrokeColor, CharacterUnderline, CharacterStrikethrough, CharacterLigatures, CharacterOpenTypeFeatures}`
 
@@ -877,7 +879,7 @@ Every `Operation` referenced above, deduplicated, grouped by domain. This is the
 
 ## 8. Phasing (mapped onto the implementation plan)
 
-_Status note (2026-10-02): this section predates the implementation; see [reference/panels.md](../reference/panels.md) for the panels that exist today._
+_Status note (2026-10-02): this section predates the implementation; see [reference/panels.md](panels.md) for the panels that exist today._
 
 The plan's phases stop at the proof slice + the named Phase-5 sweep. This inventory extends past that, so panels beyond the plan's named set get a coarser bucket: **v1** (ship for a usable editor), **v2** (rounding out parity), **far-future** (high-end print, cross-doc, external services).
 
@@ -896,7 +898,7 @@ The plan's phases stop at the proof slice + the named Phase-5 sweep. This invent
 
 ## 9. Catalog primitive additions implied by the inventory
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../adr/204-declarative-property-panels.md). Of the six ids below, `paged.input.collection-select` and `paged.input.toggle-group` are registered in `packages/shell/src/catalog/built-in.ts`; the other four are not registered there._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../../../apps/editor/docs/adr/204-declarative-property-panels.md). Of the six ids below, `paged.input.collection-select` and `paged.input.toggle-group` are registered in `packages/shell/src/catalog/built-in.ts`; the other four are not registered there._
 
 New primitive leaves the inventory justifies (each meets the §9 ">= 2 panels" rule). Added to the Phase-3b vocabulary.
 
@@ -943,7 +945,7 @@ Invariant: **every row's mutation path is `paged.mutate`, the gesture spine, or 
 
 ## 11. Decisions register (this document)
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../adr/204-declarative-property-panels.md) for the binding model as built. D1, D3 and D8 are implemented, D2 holds (`Binding` has two kinds), and two of D7's six primitives are registered._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 204](../../../apps/editor/docs/adr/204-declarative-property-panels.md) for the binding model as built. D1, D3 and D8 are implemented, D2 holds (`Binding` has two kinds), and two of D7's six primitives are registered._
 
 | #   | Decision                                                                                                                                 | Status   |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- |

@@ -90,7 +90,7 @@ jobs:
       # the build's options (apps/editor ADR 229): the editor and every module
       # bundle ship them compiled.
       # Every message the editor and the modules define has its German
-      # text, with the same {parameters} (docs/composable-editor-plan.md E10).
+      # text, with the same {parameters} (docs/archive/editor/composable-editor-plan.md E10).
       - name: strings guard
         run: bun platform/shared/strings/scripts/guard.mjs
       - name: bun test, panel-kit compiled (React Compiler)

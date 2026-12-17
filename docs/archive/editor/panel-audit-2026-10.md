@@ -1,5 +1,7 @@
 # Panel audit — October 2026
 
+> Archived 2026-12-17: a dated snapshot of October 2026; superseded by the [Direct Layout brief](../../../apps/editor/docs/design/direct-layout/README.md).
+
 All 107 user-facing panels (87 host, 20 plugin) were opened in the 320 px right dock,
 with a document loaded, and reviewed against the design system. The plugin panels were
 also read in source at each plugin's `main`.
@@ -138,7 +140,7 @@ The editor backs it in `apps/canvas/src/plugin-pages.ts`.
   its own way.
 - **Shared primitives: resolved (2026-11-13).** The editor's one numeric field reaches plugins
   as `host.widgets.NumericField` (`widgets.numericField@1`), beside the colour picker and the
-  property field ([ADR 1216](../adr/1216-one-numeric-field.md)).
+  property field ([ADR 1216](../../../apps/editor/docs/adr/1216-one-numeric-field.md)).
 - **Doc plugin size: resolved.** paged.doc's wasm was 8.64 MB when this audit was written,
   over its manifest's 8 MiB budget. The `wasm-release` profile (2026-10-14) brought it
   down, and the build now enforces `maxBytes`. It measured 6.56 MiB raw (1.79 MiB gzip)

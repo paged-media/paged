@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The frame every demo page shares (docs/composable-editor-plan.md,
+// The frame every demo page shares (docs/archive/editor/composable-editor-plan.md,
 // workstream H): a header with the demo's title and a way back to the
 // gallery, the element the editor is mounted in, and an aside for the
 // host's own UI. Plain DOM: the demos are host pages, not editor code.

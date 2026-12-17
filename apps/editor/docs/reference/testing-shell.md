@@ -117,7 +117,7 @@ its default, round trip, older shapes, invalid values and effect in
 A test that exposes a product bug is an expected failure (`test.failing` in bun,
 `test.fail()` in Playwright) named with its finding id, and fails for the finding's
 reason. The shell's findings (`SH-*`), with the UX audit
-([ux-audit-2026-10.md](../design/ux-audit-2026-10.md)) id where there is one:
+([ux-audit-2026-10.md](../../../../docs/archive/editor/ux-audit-2026-10.md)) id where there is one:
 
 | Id               | Surface                                                                                                                        | Test                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |

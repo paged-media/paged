@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "interaction-inventory.schema.json",
   "title": "The editor's interaction inventory",
-  "description": "The machine-readable companion of the interaction specification (apps/editor/docs/specs/ideas/paged_interaction_specification.md; editor ADRs 1200 and 1202). The sections owners, phases, groups, fixtures, gates, layers, requirements and the spec fields of tests are written by `bun scripts/interaction-inventory.mjs --sync` from the spec and never by hand; tests' gates, fixture, layers and requirements, the interactions, the exceptions and enforcedGates are curated. OWNER NAMES ARE DATA: `owners` (and the `ownerName` enum below) are the spec's InteractionOwner union (§3.2), and apps/editor/packages/shell/src/interaction/owners.ts mirrors them; once that file exists the guard fails when it does not name every owner. scripts/interaction-inventory.mjs validates the inventory against this schema with its own validator, which refuses a keyword it does not implement.",
+  "description": "The machine-readable companion of the interaction specification (apps/editor/docs/specs/paged_interaction_specification.md; editor ADRs 1200 and 1202). The sections owners, phases, groups, fixtures, gates, layers, requirements and the spec fields of tests are written by `bun scripts/interaction-inventory.mjs --sync` from the spec and never by hand; tests' gates, fixture, layers and requirements, the interactions, the exceptions and enforcedGates are curated. OWNER NAMES ARE DATA: `owners` (and the `ownerName` enum below) are the spec's InteractionOwner union (§3.2), and apps/editor/packages/shell/src/interaction/owners.ts mirrors them; once that file exists the guard fails when it does not name every owner. scripts/interaction-inventory.mjs validates the inventory against this schema with its own validator, which refuses a keyword it does not implement.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -25,7 +25,7 @@
     "$comment": { "type": "string" },
     "spec": {
       "description": "The specification the inventory mirrors (repository-relative).",
-      "const": "apps/editor/docs/specs/ideas/paged_interaction_specification.md"
+      "const": "apps/editor/docs/specs/paged_interaction_specification.md"
     },
     "owners": {
       "description": "The InteractionOwner names of the spec's §3.2, in its order.",

@@ -1,6 +1,6 @@
 # ADR 1227 — Cursor contract
 
-- **Status:** Accepted 2026-11-14 (plan task IC9 of [`interaction-plan.md`](../interaction-plan.md)).
+- **Status:** Accepted 2026-11-14 (plan task IC9 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md)).
 - **Scope:** `packages/shell/src/tools/cursor.ts` (the controller, `writeCursor`, `holdCursor`);
   `apps/canvas/src/ui/ViewportCanvas.tsx` (the canvas's layers); `gestures/use-scrub-gesture.ts`,
   `cockpit/canvas-frame/ThreadingController.tsx`, `state/pending-placement.ts` (their writes);
