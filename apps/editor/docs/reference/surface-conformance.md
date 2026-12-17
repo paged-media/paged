@@ -414,13 +414,9 @@ it has an asserting test in; the clauses are in [What each kind requires](#what-
 
 The six families (`command:paged.panel.show.*` and the others) are asserted member by member.
 
-**Four (id, clause) pairs are acknowledged**, each with a written reason in
+**Two (id, clause) pairs are acknowledged**, each with a written reason in
 `scripts/surface-acknowledged/`:
 
-- `command:paged.sample.hello` (integration) and `menu:Tools/Sample bundle hello` (e2e): the
-  editor never loads the shell's sample worker bundle, so no editor session has them. The
-  command, its key binding and the menu registration are asserted through the shell's loader
-  in a unit test.
 - `command:paged.ai.ask` (unit) and `setting:paged.library` (unit): both live in
   `apps/canvas/src/main.tsx`, which boots the editor when imported. A unit test needs the
   code moved into an importable module. `paged.ai.ask` is asserted in the browser.

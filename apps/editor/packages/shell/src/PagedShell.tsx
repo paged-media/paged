@@ -276,9 +276,9 @@ export interface PagedShellProps {
    * name a REGISTERED panel id. Empty/omitted hides the rail. */
   panelRail?: PanelRailItem[];
   /** Cockpit — the document viewport component (apps/canvas's
-   * CanvasPanel). Required for the fixed cockpit layout: the canvas
-   * is a SLOT, not a dockview panel. */
-  canvasComponent?: ComponentType<PanelProps>;
+   * CanvasPanel). The fixed cockpit layout renders it in its canvas
+   * slot; the canvas is not a panel. */
+  canvasComponent: ComponentType<PanelProps>;
   /** Solo mode — force the starting workflow mode and skip persistence.
    *
    *  An app registering exactly one mode must not inherit the mode a
@@ -596,7 +596,7 @@ function ShellChrome({
   notices?: ReactNode;
   modes?: ModeContribution[];
   panelRail?: PanelRailItem[];
-  canvasComponent?: ComponentType<PanelProps>;
+  canvasComponent: ComponentType<PanelProps>;
   initialDocumentSizePt?: readonly [number, number];
   guardUnload: boolean;
 }>) {
@@ -787,10 +787,6 @@ function ShellChrome({
   // The host's own tools — every other rail tool came from a bundle.
   const hostToolIds = new Set((tools ?? []).map((t) => t.id));
 
-  // The fixed cockpit layout is the only work area — apps supply the
-  // viewport component (the canvas is a SLOT, not a panel).
-  const cockpitActive = Boolean(canvasComponent);
-
   // Concept 1 — the chrome hide: `paged.view.toggleChrome` (Cmd/Ctrl+\)
   // toggles the panels and the tool rail, `paged.chrome.togglePanels` the
   // panels only; with the "Tab hides panels (InDesign)" preference on, Tab
@@ -818,7 +814,6 @@ function ShellChrome({
   // late-registered plugin/bundle panels appear automatically; this
   // is the guaranteed reachable home for any custom panel.
   useEffect(() => {
-    if (!cockpitActive) return;
     const items = new Map<string, Disposable>();
     const add = (p: PanelContribution) => {
       if (p.id === "paged.canvas" || items.has(p.id)) return;
@@ -894,7 +889,7 @@ function ShellChrome({
       sub.dispose();
       for (const d of items.values()) d.dispose();
     };
-  }, [cockpitActive, registries]);
+  }, [registries]);
 
   useEffect(() => {
     // D-03 (ADR 1201, amending ADR 234's decision 2) — Tab and Shift+Tab
@@ -1611,9 +1606,8 @@ function ShellChrome({
       <EngineFailureNotice />
       {notices}
 
-      {/* Body row: the left tool rail (shell chrome, OUTSIDE the
-       *   dockview substrate) + the work area — either the fixed
-       *   cockpit layout or the legacy dockview substrate. */}
+      {/* Body row: the left tool rail, the fixed cockpit layout (the
+       *   work area) and the right-edge panel rail. */}
       <div style={bodyRowStyle}>
         {chrome.has("tool-rail") && !railHidden && !compactLayout && (
           <ToolRail
@@ -1627,18 +1621,11 @@ function ShellChrome({
             }
           />
         )}
-        {canvasComponent ? (
-          <CockpitLayout
-            canvasComponent={canvasComponent}
-            panelsHidden={panelsHidden}
-            onFile={onFile}
-          />
-        ) : (
-          <div className="pg-ui-xs" style={{ flex: 1, padding: 24 }}>
-            No viewport component supplied — pass `canvasComponent` to
-            PagedShell.
-          </div>
-        )}
+        <CockpitLayout
+          canvasComponent={canvasComponent}
+          panelsHidden={panelsHidden}
+          onFile={onFile}
+        />
         {chrome.has("panel-rail") &&
           !railHidden &&
           !focus &&
@@ -1720,7 +1707,7 @@ function ShellChrome({
       {/* Editor ADR "Operation feedback" — the one toast channel. */}
       <FeedbackToasts />
 
-      {/* Canvas-app-specific integration: legacy hooks (keyboard
+      {/* Canvas-app-specific integration: hooks (keyboard
        *   shortcuts, camera tweens, text editing) that read from
        *   the editor contexts but live in apps/canvas because they
        *   key off canvas-specific helpers. Renders nothing. */}
@@ -1728,9 +1715,7 @@ function ShellChrome({
     </div>
   );
 
-  // The cockpit's tab state mounts only on the cockpit path so the
-  // legacy dockview layout keys survive while the flag is off.
-  return cockpitActive ? (
+  return (
     <CockpitStateProvider>
       {guardUnload && <UnsavedChangesGuard />}
       {debugHandlesEnabled() && (
@@ -1738,8 +1723,6 @@ function ShellChrome({
       )}
       {shellBody}
     </CockpitStateProvider>
-  ) : (
-    shellBody
   );
 }
 
@@ -1891,7 +1874,7 @@ function shellWarning(w: string): OperationReport {
 }
 
 /**
- * Minimal error boundary so a panel / dockview crash leaves a
+ * Minimal error boundary so a crash in the shell chrome leaves a
  * visible diagnostic instead of unmounting the whole shell.
  */
 class DebugErrorBoundary extends React.Component<

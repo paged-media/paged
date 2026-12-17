@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 4,
-    "command": 988,
-    "keybinding": 218,
-    "menu": 711,
+    "command": 987,
+    "keybinding": 217,
+    "menu": 710,
     "panel": 153,
     "tool": 123
   },
@@ -4456,11 +4456,6 @@
       "owner": "editor"
     },
     {
-      "id": "command:paged.sample.hello",
-      "kind": "command",
-      "owner": "editor"
-    },
-    {
       "id": "command:paged.stroke.dashDashDot",
       "kind": "command",
       "owner": "editor"
@@ -5444,11 +5439,6 @@
       "id": "keybinding:cmd+shift+h→media.paged.doc.command.word.hidden",
       "kind": "keybinding",
       "owner": "media.paged.doc"
-    },
-    {
-      "id": "keybinding:cmd+shift+h→paged.sample.hello",
-      "kind": "keybinding",
-      "owner": "editor"
     },
     {
       "id": "keybinding:cmd+shift+k→media.paged.doc.command.word.smallCaps",
@@ -9056,11 +9046,6 @@
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Tools/Sample bundle hello",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
       "id": "menu:Type/Bullets and numbering…",
       "kind": "menu",
       "owner": "editor"
@@ -10998,6 +10983,18 @@
   ],
   "deprecated": [
     {
+      "id": "command:paged.sample.hello",
+      "replacement": null,
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "keybinding:cmd+shift+h→paged.sample.hello",
+      "replacement": null,
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Data/Bindings…",
       "replacement": "menu:Object/Insert data binding…",
       "deprecatedIn": "0.91.0",
@@ -11006,6 +11003,12 @@
     {
       "id": "menu:Data/Dataset preview…",
       "replacement": "menu:Data/Data query…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Tools/Sample bundle hello",
+      "replacement": null,
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
