@@ -30,6 +30,7 @@
 import type { ReactNode } from "react";
 
 import { useStrings } from "@paged-media/strings";
+import { KitSelect } from "@paged-media/ui";
 
 import { Icon } from "../../icons";
 import { displayName } from "../../catalog/leaves";
@@ -98,43 +99,31 @@ export function ApplyList({
     <div data-apply-list={testId}>
       <div className="px-3 pb-2 pt-3">
         <div className="flex items-center gap-[6px]">
-          <span className="relative inline-flex min-w-0 flex-1">
-            <select
-              value={mixed ? MIXED_VALUE : appliedId}
-              data-mixed={mixed ? "" : undefined}
-              disabled={readonly || onApply == null}
-              aria-label={strings.t(M.appliedStyle)}
-              data-apply-select
-              data-collection={collection}
-              onChange={(e) => {
-                if (e.target.value !== MIXED_VALUE) onApply?.(e.target.value);
-              }}
-              className="h-[30px] w-full appearance-none overflow-hidden text-ellipsis whitespace-nowrap rounded-[6px] border border-input bg-background pl-2.5 pr-7 text-[12.5px] disabled:opacity-55"
-              style={{
-                fontFamily: "var(--font-sans)",
-                color: "var(--pg-fg)",
-              }}
-            >
-              {mixed && (
-                <option value={MIXED_VALUE} disabled>
-                  {strings.t(M.mixed)}
-                </option>
-              )}
-              <option value="">{strings.t(M.none)}</option>
-              {flat.map((i) => (
-                <option key={i.selfId} value={i.selfId}>
-                  {displayName(i.name)}
-                  {i.override ? " +" : ""}
-                </option>
-              ))}
-            </select>
-            <Icon
-              name="ui-chevron-down"
-              size={13}
-              className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
-              style={{ color: "var(--pg-muted-fg)" }}
-            />
-          </span>
+          <KitSelect
+            className="min-w-0 flex-1"
+            value={mixed ? MIXED_VALUE : appliedId}
+            data-mixed={mixed ? "" : undefined}
+            disabled={readonly || onApply == null}
+            aria-label={strings.t(M.appliedStyle)}
+            data-apply-select
+            data-collection={collection}
+            onChange={(e) => {
+              if (e.target.value !== MIXED_VALUE) onApply?.(e.target.value);
+            }}
+          >
+            {mixed && (
+              <option value={MIXED_VALUE} disabled>
+                {strings.t(M.mixed)}
+              </option>
+            )}
+            <option value="">{strings.t(M.none)}</option>
+            {flat.map((i) => (
+              <option key={i.selfId} value={i.selfId}>
+                {displayName(i.name)}
+                {i.override ? " +" : ""}
+              </option>
+            ))}
+          </KitSelect>
           {/* Clear override — awaiting the override surface
               (style-infra roadmap). */}
           <button
