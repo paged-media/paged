@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// View ▸ Slide Master (slide ADR 712): the deck's slide masters, each with
+// Presentations ▸ Slide master (slide ADR 712): the deck's slide masters, each with
 // its layouts under it, in place of the canvas (a module view). The rail
 // on the left lists them with a thumbnail of each (the engine draws a
 // master page as a page, over the master it is based on); the selected one

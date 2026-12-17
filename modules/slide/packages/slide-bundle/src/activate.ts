@@ -386,7 +386,7 @@ export function activate(host: BundleHost): BundleHandle {
   const smartArt = new SmartArtStore(host);
   disposers.push(() => smartArt.dispose());
   let textPane = false;
-  // Design ▸ Themes (slide ADR 713): the gallery, applying a theme in one
+  // Presentations ▸ Themes (slide ADR 713): the gallery, applying a theme in one
   // undo step, and the theme's missing references (slide ADR 719).
   const design = new DesignStore(host, slideEngine);
   disposers.push(() => design.dispose());
@@ -437,7 +437,7 @@ export function activate(host: BundleHost): BundleHandle {
       // Pictures, icons, the format painter and SmartArt text (slide ADR
       // 717 amendment).
       ...contentTypedCommands(host, content, clipboard),
-      // Design ▸ Themes (slide ADR 713).
+      // Presentations ▸ Themes (slide ADR 713).
       ...designTypedCommands(host, () => designDeps),
       // Masters and layouts (slide ADR 712), last in the manifest.
       ...masterTypedCommands(host, masterDeps),
@@ -654,7 +654,7 @@ export function activate(host: BundleHost): BundleHandle {
   );
 
   // Slide ADR 716 — Slide Show, Presenter View, Rehearse Timings (one
-  // presentation, extensions ADR 345) and View ▸ Slide Sorter (a module
+  // presentation, extensions ADR 345) and Presentations ▸ Slide sorter (a module
   // view in place of the canvas).
   if (store) {
     const show = contributeShow(
@@ -684,7 +684,7 @@ export function activate(host: BundleHost): BundleHandle {
     });
   }
 
-  // Slide ADR 712 — View ▸ Slide Master (a module view) and Reset Slide.
+  // Slide ADR 712 — Presentations ▸ Slide master (a module view) and Reset Slide.
   if (store) {
     if (host.supports("shell.views@1")) {
       disposers.push(
@@ -819,7 +819,7 @@ export function activate(host: BundleHost): BundleHandle {
             ),
           ),
           defaultDock: "right",
-          // Design ▸ Themes opens it, as the ribbon's Design tab does.
+          // Presentations ▸ Themes opens it, as the ribbon's Design tab does.
           rail: false,
           // A slide with a palette of swatches.
           iconSvg:

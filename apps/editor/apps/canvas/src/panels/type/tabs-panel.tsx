@@ -33,7 +33,7 @@
 // only applies to CharacterAlign stops; the leader is a short string
 // repeated to fill the gap (e.g. "." for a dot leader).
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   CatalogRegistryProvider,
@@ -146,11 +146,14 @@ export function TabsPanel() {
   // edit) so the editor reflects the document; local edits between
   // commits stay in `draft`.
   const [draft, setDraft] = useState<TabStopSpec[]>(live);
-  useEffect(() => {
-    setDraft(unwrapStops(binding.value));
-    // Re-seed keyed on the wire shape so an identical list doesn't
-    // clobber an in-flight edit.
-  }, [JSON.stringify(binding.value)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Re-seed keyed on the wire shape so an identical list doesn't clobber
+  // an in-flight edit (set while rendering, when the shape changes).
+  const liveKey = JSON.stringify(binding.value);
+  const [draftOf, setDraftOf] = useState(liveKey);
+  if (draftOf !== liveKey) {
+    setDraftOf(liveKey);
+    setDraft(live);
+  }
 
   /** Commit the WHOLE list as one op (the only wire shape there is).
    *  Single mutate per call — callers pass the full next list. */

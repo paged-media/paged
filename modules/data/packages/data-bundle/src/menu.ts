@@ -25,9 +25,6 @@ const C = "media.paged.data.command";
 
 /** `[path, command suffix, group]`. */
 const ENTRIES: [path: string, suffix: string, group: string][] = [
-  // KEEPS THE PATH users and a spec know (`Object ▸ Insert data
-  // binding…`, where the host once curated it), and paged.data owns it.
-  ["Object/Insert data binding…", "defineBinding", "insert-plugin"],
   // The data workspace's first steps (editor ADR 1245): Connect source,
   // Choose records.
   ["Data/Data sources…", "importData", "panel"],
@@ -38,6 +35,26 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
   ["Data/Repeat the selected group with data…", "repeatWithData", "resolve"],
   ["Data/Capture current values as a data set", "captureDataSet", "dataset"],
   ["Data/Apply a data set…", "applyDataSet", "dataset"],
+];
+
+/** The rows in the host's own menus, `[path, command suffix, group, order,
+ *  formerPaths]`: Data binding… in Insert ▸ Fields and data (it was Object ▸
+ *  Insert data binding…, where the host once curated it; paged.data owns it) (editor ADR 1248; the design brief's chapter 33),
+ *  in the host's content section; the row names the path it had. */
+const HOST_MENU_ROWS: [
+  path: string,
+  suffix: string,
+  group: string,
+  order: number,
+  formerPaths?: readonly string[],
+][] = [
+  [
+    "Insert/Fields and data/Data binding…",
+    "defineBinding",
+    "content",
+    42,
+    ["Object/Insert data binding…"],
+  ],
 ];
 
 /** Register every entry; one Disposable drops them all. */
@@ -56,6 +73,17 @@ export function contributeMenu(host: BundleHost): Disposable {
       }),
     );
   }
+  for (const [path, suffix, group, order, formerPaths] of HOST_MENU_ROWS) {
+    handles.push(
+      host.contribute.menu({
+        path,
+        command: `${C}.${suffix}`,
+        group,
+        order,
+        formerPaths,
+      }),
+    );
+  }
   host.log.info(`contributed ${handles.length} menu entries`);
   return {
     dispose() {
@@ -65,6 +93,17 @@ export function contributeMenu(host: BundleHost): Disposable {
   };
 }
 
-/** Exported for the bundle's own test. */
-export const MENU_ENTRIES = ENTRIES;
+/** Exported for the bundle's own test: every row, `[path, command suffix,
+ *  group]`, the host menus' last. */
+export const MENU_ENTRIES: readonly (readonly [
+  path: string,
+  suffix: string,
+  group: string,
+])[] = [
+  ...ENTRIES,
+  ...HOST_MENU_ROWS.map(
+    ([path, suffix, group]) => [path, suffix, group] as const,
+  ),
+];
+export const HOST_MENU_ENTRIES = HOST_MENU_ROWS;
 export const MENU_COMMAND_PREFIX = C;

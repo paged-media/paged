@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// View ▸ Slide Sorter (slide ADR 716): the deck's slides as a grid of
+// Presentations ▸ Slide sorter (slide ADR 716): the deck's slides as a grid of
 // thumbnails in place of the canvas (a module view, extensions ADR 345).
 // Click selects, Shift+click selects a run, Cmd/Ctrl+click adds or
 // removes one; dragging moves the selection; the bar hides or shows the

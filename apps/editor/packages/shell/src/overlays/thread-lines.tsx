@@ -186,14 +186,16 @@ function ThreadLinesRender(props: OverlayProps) {
     setGeometry(read.geometry);
   }, [client]);
 
+  // Toggling off drops the mirror, so re-enabling always re-reads rather
+  // than flashing a stale route from three edits ago. Dropped while
+  // rendering (React's "storing information from previous renders").
+  if (!on && (chains.length > 0 || geometry.size > 0)) {
+    setChains([]);
+    setGeometry(new Map());
+  }
+
   useEffect(() => {
-    if (!on) {
-      // Toggling off drops the mirror, so re-enabling always re-reads
-      // rather than flashing a stale route from three edits ago.
-      setChains([]);
-      setGeometry(new Map());
-      return;
-    }
+    if (!on) return;
     void refresh();
     const off = client.subscribe((msg) => {
       // `stats` is the reply to a content-selection change (`setSelection`):

@@ -152,11 +152,10 @@ export const LAYOUT_ROUTES: readonly RoutePlacement[] = [
     formerPaths: ["Layout/Ruler guides…"],
   },
   {
-    command: "paged.soon.layout-create-guides-",
+    command: "paged.layout.createGuides",
     path: "Layout",
     label: "Create guides…",
     order: 34,
     group: "setup",
-    disabled: true,
   },
 ];

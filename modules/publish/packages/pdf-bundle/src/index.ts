@@ -37,7 +37,7 @@ export {
   IMPORT_PDF_RESULT_TYPE,
 } from "./commands";
 export type { PdfImportArgs } from "./commands";
-// File ▸ Import ▸ PDF or AI as Vectors… (publish ADR 658): the panel, its
+// File ▸ Import artwork ▸ PDF or AI as vectors… (publish ADR 658): the panel, its
 // command and its menu row.
 export {
   contributeImportVectors,

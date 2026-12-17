@@ -33,7 +33,10 @@
 // (`ConnectConfig.transferBuffers`).
 
 import type { EditorConfig, EditorEvent, EditorHandle } from "./create-editor";
+import { diagnostic, type Diagnostic } from "./diagnostics";
 import type { EditorErrorCode } from "./errors";
+import type { JobTag } from "./job";
+import type { SubmitRequest } from "./submission";
 
 /** The handle's methods a host reaches through the frame: the ones whose
  *  arguments and answers are data. */
@@ -48,6 +51,15 @@ export const BRIDGED_METHODS = [
   "setFieldValues",
   "setRole",
   "setTheme",
+  // The job model (editor ADR 1253).
+  "verify",
+  "returnTo",
+  "checkProof",
+  "setQuote",
+  "review",
+  "submission",
+  "acknowledge",
+  "diagnose",
 ] as const satisfies readonly (keyof EditorHandle)[];
 
 export type BridgedMethod = (typeof BRIDGED_METHODS)[number];
@@ -61,10 +73,22 @@ export type BridgedMethod = (typeof BRIDGED_METHODS)[number];
  */
 export const SCRIPT_METHOD = "runScript";
 
+/** The host actions a frame can ask its host for. */
+export const HOST_ACTIONS = [
+  "save",
+  "submit",
+  "submitStatus",
+  "close",
+  "back",
+  "restart",
+] as const;
+
+export type HostActionName = (typeof HOST_ACTIONS)[number];
+
 /** What the frame's editor is made with: the config without functions, and
  *  the names of the host actions the host answers. */
 export type FrameConfig = Omit<EditorConfig, "actions"> & {
-  actions?: readonly ("save" | "submit" | "close" | "back" | "restart")[];
+  actions?: readonly HostActionName[];
 };
 
 export type HostToFrame =
@@ -80,6 +104,8 @@ export type HostToFrame =
       id: number;
       ok: boolean;
       error?: string;
+      /** What the action answered (a submit's acknowledgement, a status). */
+      value?: unknown;
     };
 
 export type FrameToHost =
@@ -92,14 +118,24 @@ export type FrameToHost =
       ok: boolean;
       value?: unknown;
       error?: string;
+      /** The job and revision the editor was at when it answered. */
+      job?: JobTag | null;
     }
   | { type: "paged:event"; event: EditorEvent }
+  | { type: "paged:diagnostic"; diagnostic: Diagnostic }
   | {
       type: "paged:action";
       id: number;
-      action: "save" | "submit" | "close" | "back" | "restart";
+      action: HostActionName;
       bytes?: Uint8Array;
       name?: string;
+      /** `save`: the job and revision the bytes hold. */
+      jobId?: string;
+      revision?: number;
+      /** `submit`: the request. */
+      request?: SubmitRequest;
+      /** `submitStatus`: the request asked about. */
+      requestId?: string;
     };
 
 /** The ArrayBuffers in `value`, to transfer rather than copy: the sender's
@@ -129,4 +165,161 @@ export function embedOrigins(
     .map((o) => o.trim().replace(/\/$/, ""))
     .filter(Boolean);
   return [...new Set([self, ...list])];
+}
+
+// ── Message shapes (editor ADR 1253; the brief's 14.11) ───────────────────
+// Each side checks a message's shape for its type before acting on it, and
+// refuses a malformed one with a diagnostic instead of half-acting on it.
+
+/** A message as checked: the message, or why it was refused. */
+export type Checked<T> =
+  | { readonly ok: true; readonly message: T }
+  | { readonly ok: false; readonly diagnostic: Diagnostic };
+
+type Shape = Record<string, (v: unknown) => boolean>;
+
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const isString = (v: unknown) => typeof v === "string";
+const isBoolean = (v: unknown) => typeof v === "boolean";
+const isId = (v: unknown) =>
+  typeof v === "number" && Number.isInteger(v) && v > 0;
+const optional =
+  (check: (v: unknown) => boolean) =>
+  (v: unknown): boolean =>
+    v === undefined || check(v);
+const isBytes = (v: unknown) => v instanceof Uint8Array;
+const isJobTag = (v: unknown) =>
+  v === null ||
+  (isObject(v) && isString(v.jobId) && typeof v.revision === "number");
+const oneOf =
+  (values: readonly string[]) =>
+  (v: unknown): boolean =>
+    typeof v === "string" && values.includes(v);
+const ROLES = ["author", "editor", "filler", "viewer"];
+
+const CONFIG: Shape = {
+  profile: optional((v) => isString(v) || isObject(v)),
+  role: optional(oneOf(ROLES)),
+  document: optional((v) => isObject(v) && isBytes(v.bytes)),
+  seed: optional(isString),
+  sample: optional(isString),
+  samplesUrl: optional(isString),
+  values: optional(isObject),
+  jobId: optional(isString),
+  product: optional(isString),
+  hostTimeoutMs: optional((v) => typeof v === "number" && v > 0),
+  permissions: optional(isObject),
+  settings: optional(isObject),
+  locale: optional(isString),
+  messages: optional(isObject),
+  assetBase: optional(isString),
+  engineWasm: optional(isString),
+  storage: optional(oneOf(["local", "memory", "none"])),
+  actions: optional((v) => Array.isArray(v) && v.every(oneOf(HOST_ACTIONS))),
+};
+
+const HOST_TO_FRAME: Record<HostToFrame["type"], Shape> = {
+  // A config field the editor does not know is left alone (a newer host);
+  // one it knows must have its shape.
+  "paged:init": { config: (v) => isObject(v) && fits(v, CONFIG) },
+  "paged:call": {
+    id: isId,
+    method: isString,
+    args: optional(Array.isArray),
+  },
+  "paged:action-reply": {
+    id: isId,
+    ok: isBoolean,
+    error: optional(isString),
+    value: () => true,
+  },
+};
+
+const FRAME_TO_HOST: Record<FrameToHost["type"], Shape> = {
+  "paged:loaded": {},
+  "paged:ready": {},
+  "paged:failed": { error: isString, code: optional(isString) },
+  "paged:reply": {
+    id: isId,
+    ok: isBoolean,
+    value: () => true,
+    error: optional(isString),
+    job: optional(isJobTag),
+  },
+  "paged:event": {
+    event: (v) => isObject(v) && isString(v.type),
+  },
+  "paged:diagnostic": {
+    diagnostic: (v) => isObject(v) && isString(v.code) && isString(v.message),
+  },
+  "paged:action": {
+    id: isId,
+    action: oneOf(HOST_ACTIONS),
+    bytes: optional(isBytes),
+    name: optional(isString),
+    jobId: optional(isString),
+    revision: optional((v) => typeof v === "number"),
+    request: optional(
+      (v) =>
+        isObject(v) &&
+        isString(v.jobId) &&
+        isString(v.requestId) &&
+        isString(v.idempotencyKey),
+    ),
+    requestId: optional(isString),
+  },
+};
+
+/** Whether every field `shape` names fits. */
+function fits(value: Record<string, unknown>, shape: Shape): boolean {
+  for (const [key, check] of Object.entries(shape))
+    if (!check(value[key])) return false;
+  return true;
+}
+
+function check<T extends { type: string }>(
+  data: unknown,
+  shapes: Record<string, Shape>,
+): Checked<T> {
+  if (!isObject(data) || !isString(data.type))
+    return {
+      ok: false,
+      diagnostic: diagnostic(
+        "malformedMessage",
+        "A message without a type was refused.",
+      ),
+    };
+  const type = data.type as string;
+  const shape = Object.hasOwn(shapes, type) ? shapes[type] : undefined;
+  if (!shape)
+    return {
+      ok: false,
+      diagnostic: diagnostic(
+        "unknownMessage",
+        `A message of an unknown type was refused: ${type}.`,
+        { type },
+      ),
+    };
+  const bad = Object.entries(shape).find(([key, ok]) => !ok(data[key]));
+  if (bad)
+    return {
+      ok: false,
+      diagnostic: diagnostic(
+        "malformedMessage",
+        `A ${type} message was refused: its "${bad[0]}" does not fit.`,
+        { type, field: bad[0] },
+      ),
+    };
+  return { ok: true, message: data as unknown as T };
+}
+
+/** A message from the host, as the frame checks it. */
+export function checkHostMessage(data: unknown): Checked<HostToFrame> {
+  return check<HostToFrame>(data, HOST_TO_FRAME);
+}
+
+/** A message from the frame, as the host checks it. */
+export function checkFrameMessage(data: unknown): Checked<FrameToHost> {
+  return check<FrameToHost>(data, FRAME_TO_HOST);
 }

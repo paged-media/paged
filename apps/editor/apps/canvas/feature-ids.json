@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1006,
+    "command": 1010,
     "keybinding": 219,
-    "menu": 741,
+    "menu": 742,
     "panel": 153,
     "tool": 123
   },
@@ -1452,6 +1452,11 @@
     },
     {
       "id": "command:media.paged.image.command.average",
+      "kind": "command",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "command:media.paged.image.command.backToFrame",
       "kind": "command",
       "owner": "media.paged.image"
     },
@@ -4041,7 +4046,17 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.file.print",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.file.saveAsIdml",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.file.saveCopy",
       "kind": "command",
       "owner": "editor"
     },
@@ -4252,6 +4267,11 @@
     },
     {
       "id": "command:paged.layers.toggleVisible",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.layout.createGuides",
       "kind": "command",
       "owner": "editor"
     },
@@ -6161,21 +6181,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Animations/Animation Painter",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
-      "id": "menu:Animations/Animation Pane",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
-      "id": "menu:Animations/Preview Animations",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
       "id": "menu:Context/Circle invalid data",
       "kind": "menu",
       "owner": "media.paged.sheet"
@@ -6321,16 +6326,6 @@
       "owner": "media.paged.data"
     },
     {
-      "id": "menu:Design/Browse for Themes…",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
-      "id": "menu:Design/Themes",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
       "id": "menu:Draw/Blend/Expand",
       "kind": "menu",
       "owner": "media.paged.draw"
@@ -6376,6 +6371,46 @@
       "owner": "media.paged.draw"
     },
     {
+      "id": "menu:Draw/Distort and warp/Envelope distort/Edit contents",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Distort and warp/Envelope distort/Envelope mesh tool",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Distort and warp/Envelope distort/Expand",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Distort and warp/Envelope distort/Make with mesh",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Distort and warp/Envelope distort/Make with top object",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Distort and warp/Envelope distort/Make with warp",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Distort and warp/Puppet warp",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Expand appearance",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
       "id": "menu:Draw/Graphic style/Apply",
       "kind": "menu",
       "owner": "media.paged.draw"
@@ -6402,11 +6437,6 @@
     },
     {
       "id": "menu:Draw/Graphic style/Save from selection",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Draw/Image trace…",
       "kind": "menu",
       "owner": "media.paged.draw"
     },
@@ -6447,6 +6477,11 @@
     },
     {
       "id": "menu:Draw/Path/Average endpoints",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Path/Create outlines",
       "kind": "menu",
       "owner": "media.paged.draw"
     },
@@ -6492,6 +6527,56 @@
     },
     {
       "id": "menu:Draw/Pattern/Save as pattern swatch",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Attach to active plane",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Perspective grid/Hide grid",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Perspective grid/Lock grid",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Perspective grid/One-point perspective",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Perspective grid/Show grid",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Perspective grid/Three-point perspective",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Perspective grid/Two-point perspective",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Perspective grid/Unlock grid",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Perspective/Release with perspective",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Draw/Rasterize…",
       "kind": "menu",
       "owner": "media.paged.draw"
     },
@@ -6596,6 +6681,11 @@
       "owner": "media.paged.draw"
     },
     {
+      "id": "menu:Draw/Trace image…",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
       "id": "menu:Draw/Type on a path/Attach",
       "kind": "menu",
       "owner": "media.paged.draw"
@@ -6606,24 +6696,9 @@
       "owner": "media.paged.draw"
     },
     {
-      "id": "menu:Draw/Type/Create outlines",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
       "id": "menu:Draw/Update linked recipes",
       "kind": "menu",
       "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Edit/Content-aware fill…",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:Edit/Content-aware scale…",
-      "kind": "menu",
-      "owner": "media.paged.image"
     },
     {
       "id": "menu:Edit/Copy",
@@ -6671,11 +6746,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Edit/Free transform",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
       "id": "menu:Edit/History",
       "kind": "menu",
       "owner": "editor"
@@ -6689,16 +6759,6 @@
       "id": "menu:Edit/Paste in place",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:Edit/Path to selection",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:Edit/Puppet warp…",
-      "kind": "menu",
-      "owner": "media.paged.image"
     },
     {
       "id": "menu:Edit/Redo",
@@ -6764,11 +6824,6 @@
       "id": "menu:Edit/Select same/Symbol instance",
       "kind": "menu",
       "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Edit/Selection to path",
-      "kind": "menu",
-      "owner": "media.paged.image"
     },
     {
       "id": "menu:Edit/Settings/Adapt the workspace to the window",
@@ -6866,21 +6921,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Edit/Transform/Free distort",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:Edit/Transform/Perspective",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:Edit/Transform/Warp…",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
       "id": "menu:Edit/Undo",
       "kind": "menu",
       "owner": "editor"
@@ -6911,29 +6951,19 @@
       "owner": "editor"
     },
     {
-      "id": "menu:File/Export PowerPoint deck…",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
       "id": "menu:File/Export center",
       "kind": "menu",
       "owner": "editor"
     },
     {
-      "id": "menu:File/Export…",
+      "id": "menu:File/Import artwork/PDF or AI as vectors…",
       "kind": "menu",
-      "owner": "media.paged.slide"
+      "owner": "media.paged.pdf"
     },
     {
       "id": "menu:File/Import artwork/SVG…",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:File/Import/PDF or AI as Vectors…",
-      "kind": "menu",
-      "owner": "media.paged.pdf"
     },
     {
       "id": "menu:File/New document…",
@@ -6946,11 +6976,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:File/Open PowerPoint deck…",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
       "id": "menu:File/Open as template…",
       "kind": "menu",
       "owner": "editor"
@@ -6959,6 +6984,11 @@
       "id": "menu:File/Open by format/PDF…",
       "kind": "menu",
       "owner": "editor"
+    },
+    {
+      "id": "menu:File/Open by format/PowerPoint deck…",
+      "kind": "menu",
+      "owner": "media.paged.slide"
     },
     {
       "id": "menu:File/Open recent…",
@@ -6976,6 +7006,16 @@
       "owner": "editor"
     },
     {
+      "id": "menu:File/Other formats/Export presentation…",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:File/Other formats/PowerPoint deck…",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "menu:File/Other formats/SVG page…",
       "kind": "menu",
       "owner": "editor"
@@ -6986,9 +7026,9 @@
       "owner": "editor"
     },
     {
-      "id": "menu:File/Package…",
+      "id": "menu:File/Other formats/Save as presentation template…",
       "kind": "menu",
-      "owner": "editor"
+      "owner": "media.paged.slide"
     },
     {
       "id": "menu:File/Place image…",
@@ -7006,9 +7046,9 @@
       "owner": "editor"
     },
     {
-      "id": "menu:File/Save as template…",
+      "id": "menu:File/Save a copy…",
       "kind": "menu",
-      "owner": "media.paged.slide"
+      "owner": "editor"
     },
     {
       "id": "menu:Help/About Paged…",
@@ -7076,662 +7116,722 @@
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Apply crop",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:Image/Apply perspective crop",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
       "id": "menu:Image/Auto-enhance",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Bake adjustments into layer",
+      "id": "menu:Image/Back to frame",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Brush/Brush presets",
+      "id": "menu:Image/Brushes and fill/Brush presets",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Brush/Brush settings",
+      "id": "menu:Image/Brushes and fill/Brush settings",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Brush/Define brush preset…",
+      "id": "menu:Image/Brushes and fill/Clone source",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Brush/Export brush presets (.abr)…",
+      "id": "menu:Image/Brushes and fill/Content-aware",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Brush/Export brush presets (.json)…",
+      "id": "menu:Image/Brushes and fill/Content-aware fill…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Brush/Import brush presets…",
+      "id": "menu:Image/Brushes and fill/Define brush preset…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Brush/Lock transparent pixels",
+      "id": "menu:Image/Brushes and fill/Define pattern",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Clone source",
+      "id": "menu:Image/Brushes and fill/Export brush presets (.abr)…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Commit edits to the document",
+      "id": "menu:Image/Brushes and fill/Export brush presets (.json)…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/File/Apply adjustments to the file",
+      "id": "menu:Image/Brushes and fill/Foreground color",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/File/Export as…",
+      "id": "menu:Image/Brushes and fill/Gradient…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/File/Export slices…",
+      "id": "menu:Image/Brushes and fill/Import brush presets…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/File/Save the adjusted file",
+      "id": "menu:Image/Brushes and fill/Load brush library (.abr)…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Fill/Content-aware",
+      "id": "menu:Image/Brushes and fill/Lock transparent pixels",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Fill/Define pattern",
+      "id": "menu:Image/Brushes and fill/Noise…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Fill/Foreground color",
+      "id": "menu:Image/Brushes and fill/Pattern",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Fill/Gradient…",
+      "id": "menu:Image/Brushes and fill/Preset manager…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Fill/Noise…",
+      "id": "menu:Image/Color mode and proof/16 bits per channel",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Fill/Pattern",
+      "id": "menu:Image/Color mode and proof/32 bits per channel",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Desaturate",
+      "id": "menu:Image/Color mode and proof/8 bits per channel",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Develop…",
+      "id": "menu:Image/Color mode and proof/CMYK color",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Equalize",
+      "id": "menu:Image/Color mode and proof/Gamut warning",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Gradient map…",
+      "id": "menu:Image/Color mode and proof/Greyscale",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/HDR toning…",
+      "id": "menu:Image/Color mode and proof/Indexed color…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Match color…",
+      "id": "menu:Image/Color mode and proof/Lab color",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Replace color…",
+      "id": "menu:Image/Color mode and proof/Multichannel",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Selective color…",
+      "id": "menu:Image/Color mode and proof/Proof colors",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Adjust/Shadows–highlights…",
+      "id": "menu:Image/Color mode and proof/RGB color",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur gallery/Field blur…",
+      "id": "menu:Image/Color mode and proof/Working CMYK",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur gallery/Iris blur…",
+      "id": "menu:Image/Color mode and proof/Working grey",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur gallery/Path blur…",
+      "id": "menu:Image/Commit image edits",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur gallery/Spin blur…",
+      "id": "menu:Image/Export image/Apply adjustments to the file",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur gallery/Tilt-shift…",
+      "id": "menu:Image/Export image/Export as…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur/Average",
+      "id": "menu:Image/Export image/Export slices…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur/Box blur…",
+      "id": "menu:Image/Export image/Save the adjusted file",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur/Gaussian blur…",
+      "id": "menu:Image/Filters/Adjust/Desaturate",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur/Lens blur…",
+      "id": "menu:Image/Filters/Adjust/Develop…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur/Motion blur…",
+      "id": "menu:Image/Filters/Adjust/Equalize",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur/Radial blur…",
+      "id": "menu:Image/Filters/Adjust/Gradient map…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Blur/Surface blur…",
+      "id": "menu:Image/Filters/Adjust/HDR toning…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Convert for smart filters",
+      "id": "menu:Image/Filters/Adjust/Match color…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Distort/Displace…",
+      "id": "menu:Image/Filters/Adjust/Replace color…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Distort/Polar coordinates…",
+      "id": "menu:Image/Filters/Adjust/Selective color…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Distort/Ripple…",
+      "id": "menu:Image/Filters/Adjust/Shadows–highlights…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Distort/Shear…",
+      "id": "menu:Image/Filters/Blur gallery/Field blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Distort/ZigZag…",
+      "id": "menu:Image/Filters/Blur gallery/Iris blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Accented edges…",
+      "id": "menu:Image/Filters/Blur gallery/Path blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Angled strokes…",
+      "id": "menu:Image/Filters/Blur gallery/Spin blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Bas relief…",
+      "id": "menu:Image/Filters/Blur gallery/Tilt-shift…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Chalk & charcoal…",
+      "id": "menu:Image/Filters/Blur/Average",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Charcoal…",
+      "id": "menu:Image/Filters/Blur/Box blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Chrome…",
+      "id": "menu:Image/Filters/Blur/Gaussian blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Colored pencil…",
+      "id": "menu:Image/Filters/Blur/Lens blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Conté crayon…",
+      "id": "menu:Image/Filters/Blur/Motion blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Craquelure…",
+      "id": "menu:Image/Filters/Blur/Radial blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Crosshatch…",
+      "id": "menu:Image/Filters/Blur/Surface blur…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Cutout…",
+      "id": "menu:Image/Filters/Convert for smart filters",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Dark strokes…",
+      "id": "menu:Image/Filters/Distort/Displace…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Diffuse glow…",
+      "id": "menu:Image/Filters/Distort/Polar coordinates…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Dry brush…",
+      "id": "menu:Image/Filters/Distort/Ripple…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Film grain…",
+      "id": "menu:Image/Filters/Distort/Shear…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Fresco…",
+      "id": "menu:Image/Filters/Distort/ZigZag…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Glass…",
+      "id": "menu:Image/Filters/Filter Gallery/Accented edges…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Grain…",
+      "id": "menu:Image/Filters/Filter Gallery/Angled strokes…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Graphic pen…",
+      "id": "menu:Image/Filters/Filter Gallery/Bas relief…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Halftone pattern…",
+      "id": "menu:Image/Filters/Filter Gallery/Chalk & charcoal…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Ink outlines…",
+      "id": "menu:Image/Filters/Filter Gallery/Charcoal…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Mosaic tiles…",
+      "id": "menu:Image/Filters/Filter Gallery/Chrome…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Neon glow…",
+      "id": "menu:Image/Filters/Filter Gallery/Colored pencil…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Note paper…",
+      "id": "menu:Image/Filters/Filter Gallery/Conté crayon…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Ocean ripple…",
+      "id": "menu:Image/Filters/Filter Gallery/Craquelure…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Paint daubs…",
+      "id": "menu:Image/Filters/Filter Gallery/Crosshatch…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Palette knife…",
+      "id": "menu:Image/Filters/Filter Gallery/Cutout…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Patchwork…",
+      "id": "menu:Image/Filters/Filter Gallery/Dark strokes…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Photocopy…",
+      "id": "menu:Image/Filters/Filter Gallery/Diffuse glow…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Plaster…",
+      "id": "menu:Image/Filters/Filter Gallery/Dry brush…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Plastic wrap…",
+      "id": "menu:Image/Filters/Filter Gallery/Film grain…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Poster edges…",
+      "id": "menu:Image/Filters/Filter Gallery/Fresco…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Reticulation…",
+      "id": "menu:Image/Filters/Filter Gallery/Glass…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Rough pastels…",
+      "id": "menu:Image/Filters/Filter Gallery/Grain…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Smudge stick…",
+      "id": "menu:Image/Filters/Filter Gallery/Graphic pen…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Spatter…",
+      "id": "menu:Image/Filters/Filter Gallery/Halftone pattern…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Sponge…",
+      "id": "menu:Image/Filters/Filter Gallery/Ink outlines…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Sprayed strokes…",
+      "id": "menu:Image/Filters/Filter Gallery/Mosaic tiles…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Stained glass…",
+      "id": "menu:Image/Filters/Filter Gallery/Neon glow…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Stamp…",
+      "id": "menu:Image/Filters/Filter Gallery/Note paper…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Sumi-e…",
+      "id": "menu:Image/Filters/Filter Gallery/Ocean ripple…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Texturizer…",
+      "id": "menu:Image/Filters/Filter Gallery/Paint daubs…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Torn edges…",
+      "id": "menu:Image/Filters/Filter Gallery/Palette knife…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Underpainting…",
+      "id": "menu:Image/Filters/Filter Gallery/Patchwork…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Water paper…",
+      "id": "menu:Image/Filters/Filter Gallery/Photocopy…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter Gallery/Watercolor…",
+      "id": "menu:Image/Filters/Filter Gallery/Plaster…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Filter gallery…",
+      "id": "menu:Image/Filters/Filter Gallery/Plastic wrap…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Liquify…",
+      "id": "menu:Image/Filters/Filter Gallery/Poster edges…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Neural filters/JPEG artifact removal",
+      "id": "menu:Image/Filters/Filter Gallery/Reticulation…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Neural filters/Super zoom",
+      "id": "menu:Image/Filters/Filter Gallery/Rough pastels…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Noise/Add noise…",
+      "id": "menu:Image/Filters/Filter Gallery/Smudge stick…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Noise/Despeckle…",
+      "id": "menu:Image/Filters/Filter Gallery/Spatter…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Noise/Dust & scratches…",
+      "id": "menu:Image/Filters/Filter Gallery/Sponge…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Noise/Median…",
+      "id": "menu:Image/Filters/Filter Gallery/Sprayed strokes…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Noise/Reduce noise…",
+      "id": "menu:Image/Filters/Filter Gallery/Stained glass…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Other/High pass…",
+      "id": "menu:Image/Filters/Filter Gallery/Stamp…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Other/Maximum…",
+      "id": "menu:Image/Filters/Filter Gallery/Sumi-e…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Other/Minimum…",
+      "id": "menu:Image/Filters/Filter Gallery/Texturizer…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Other/Offset…",
+      "id": "menu:Image/Filters/Filter Gallery/Torn edges…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Pixelate/Color halftone…",
+      "id": "menu:Image/Filters/Filter Gallery/Underpainting…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Pixelate/Crystallize…",
+      "id": "menu:Image/Filters/Filter Gallery/Water paper…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Pixelate/Facet",
+      "id": "menu:Image/Filters/Filter Gallery/Watercolor…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Pixelate/Mezzotint…",
+      "id": "menu:Image/Filters/Filter gallery…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Pixelate/Mosaic…",
+      "id": "menu:Image/Filters/Liquify…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Pixelate/Pointillize…",
+      "id": "menu:Image/Filters/Neural filters/JPEG artifact removal",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Render/Clouds…",
+      "id": "menu:Image/Filters/Neural filters/Super zoom",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Render/Difference clouds…",
+      "id": "menu:Image/Filters/Noise/Add noise…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Render/Fibers…",
+      "id": "menu:Image/Filters/Noise/Despeckle…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Render/Lens flare…",
+      "id": "menu:Image/Filters/Noise/Dust & scratches…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Render/Lighting effects…",
+      "id": "menu:Image/Filters/Noise/Median…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Shape blur",
+      "id": "menu:Image/Filters/Noise/Reduce noise…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Sharpen/Smart sharpen…",
+      "id": "menu:Image/Filters/Other/High pass…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Emboss…",
+      "id": "menu:Image/Filters/Other/Maximum…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Extrude…",
+      "id": "menu:Image/Filters/Other/Minimum…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Find edges…",
+      "id": "menu:Image/Filters/Other/Offset…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Glowing edges…",
+      "id": "menu:Image/Filters/Pixelate/Color halftone…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Solarize",
+      "id": "menu:Image/Filters/Pixelate/Crystallize…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Tiles…",
+      "id": "menu:Image/Filters/Pixelate/Facet",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Trace contour…",
+      "id": "menu:Image/Filters/Pixelate/Mezzotint…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Filter/Stylize/Wind…",
+      "id": "menu:Image/Filters/Pixelate/Mosaic…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Flip horizontal",
+      "id": "menu:Image/Filters/Pixelate/Pointillize…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Flip vertical",
+      "id": "menu:Image/Filters/Render/Clouds…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Render/Difference clouds…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Render/Fibers…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Render/Lens flare…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Render/Lighting effects…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Shape blur",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Sharpen/Smart sharpen…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Emboss…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Extrude…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Find edges…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Glowing edges…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Solarize",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Tiles…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Trace contour…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Filters/Stylize/Wind…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
@@ -7776,522 +7876,532 @@
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/History/History options…",
+      "id": "menu:Image/Image guides and rulers/Clear image guides",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/History/New snapshot",
+      "id": "menu:Image/Image guides and rulers/Clear image ruler",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Image rotation/Arbitrary…",
+      "id": "menu:Image/Image guides and rulers/Lock image guides",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Image size…",
+      "id": "menu:Image/Image guides and rulers/New image guide…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Add",
+      "id": "menu:Image/Image guides and rulers/Ruler units/Centimetres",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Add mask (hide all)",
+      "id": "menu:Image/Image guides and rulers/Ruler units/Inches",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Add mask (reveal all)",
+      "id": "menu:Image/Image guides and rulers/Ruler units/Millimetres",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Align/Bottom edges",
+      "id": "menu:Image/Image guides and rulers/Ruler units/Pixels",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Align/Horizontal centres",
+      "id": "menu:Image/Image guides and rulers/Show image guides",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Align/Left edges",
+      "id": "menu:Image/Image guides and rulers/Snap to image guides",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Align/Right edges",
+      "id": "menu:Image/Image history/History options…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Align/Top edges",
+      "id": "menu:Image/Image history/New snapshot",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Align/Vertical centres",
+      "id": "menu:Image/Layers/Add",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Convert to smart object",
+      "id": "menu:Image/Layers/Add mask (hide all)",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Distribute/Horizontal centres",
+      "id": "menu:Image/Layers/Add mask (reveal all)",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Distribute/Vertical centres",
+      "id": "menu:Image/Layers/Align/Bottom edges",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Flatten image",
+      "id": "menu:Image/Layers/Align/Horizontal centres",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer comps/New layer comp",
+      "id": "menu:Image/Layers/Align/Left edges",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Bevel and emboss…",
+      "id": "menu:Image/Layers/Align/Right edges",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Blending options…",
+      "id": "menu:Image/Layers/Align/Top edges",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Clear layer style",
+      "id": "menu:Image/Layers/Align/Vertical centres",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Color overlay…",
+      "id": "menu:Image/Layers/Bake adjustments into layer",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Copy layer style",
+      "id": "menu:Image/Layers/Convert to smart object",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Drop shadow…",
+      "id": "menu:Image/Layers/Distribute/Horizontal centres",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Global light…",
+      "id": "menu:Image/Layers/Distribute/Vertical centres",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Gradient overlay…",
+      "id": "menu:Image/Layers/Flatten image",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Hide all effects",
+      "id": "menu:Image/Layers/Layer comps/New layer comp",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Inner glow…",
+      "id": "menu:Image/Layers/Layer style/Bevel and emboss…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Inner shadow…",
+      "id": "menu:Image/Layers/Layer style/Blending options…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Outer glow…",
+      "id": "menu:Image/Layers/Layer style/Clear layer style",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Paste layer style",
+      "id": "menu:Image/Layers/Layer style/Color overlay…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Pattern overlay…",
+      "id": "menu:Image/Layers/Layer style/Copy layer style",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Satin…",
+      "id": "menu:Image/Layers/Layer style/Drop shadow…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Scale effects…",
+      "id": "menu:Image/Layers/Layer style/Global light…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Layer style/Stroke…",
+      "id": "menu:Image/Layers/Layer style/Gradient overlay…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Link with layer below",
+      "id": "menu:Image/Layers/Layer style/Hide all effects",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Merge down",
+      "id": "menu:Image/Layers/Layer style/Inner glow…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Merge group",
+      "id": "menu:Image/Layers/Layer style/Inner shadow…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Merge visible",
+      "id": "menu:Image/Layers/Layer style/Outer glow…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Black & white…",
+      "id": "menu:Image/Layers/Layer style/Paste layer style",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Brightness–contrast…",
+      "id": "menu:Image/Layers/Layer style/Pattern overlay…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Channel mixer…",
+      "id": "menu:Image/Layers/Layer style/Satin…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Color balance…",
+      "id": "menu:Image/Layers/Layer style/Scale effects…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Color lookup…",
+      "id": "menu:Image/Layers/Layer style/Stroke…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Curves…",
+      "id": "menu:Image/Layers/Link with layer below",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Develop…",
+      "id": "menu:Image/Layers/Merge down",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Exposure…",
+      "id": "menu:Image/Layers/Merge group",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Gradient map…",
+      "id": "menu:Image/Layers/Merge visible",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Hue–saturation…",
+      "id": "menu:Image/Layers/New adjustment layer/Black & white…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Invert",
+      "id": "menu:Image/Layers/New adjustment layer/Brightness–contrast…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Levels…",
+      "id": "menu:Image/Layers/New adjustment layer/Channel mixer…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Photo filter…",
+      "id": "menu:Image/Layers/New adjustment layer/Color balance…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Posterize…",
+      "id": "menu:Image/Layers/New adjustment layer/Color lookup…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Selective color…",
+      "id": "menu:Image/Layers/New adjustment layer/Curves…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Threshold…",
+      "id": "menu:Image/Layers/New adjustment layer/Develop…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New adjustment layer/Vibrance…",
+      "id": "menu:Image/Layers/New adjustment layer/Exposure…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New fill layer/Gradient…",
+      "id": "menu:Image/Layers/New adjustment layer/Gradient map…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New fill layer/Pattern…",
+      "id": "menu:Image/Layers/New adjustment layer/Hue–saturation…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New fill layer/Solid color…",
+      "id": "menu:Image/Layers/New adjustment layer/Invert",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New/Layer via copy",
+      "id": "menu:Image/Layers/New adjustment layer/Levels…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/New/Layer via cut",
+      "id": "menu:Image/Layers/New adjustment layer/Photo filter…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Place layers as frames",
+      "id": "menu:Image/Layers/New adjustment layer/Posterize…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Rasterize",
+      "id": "menu:Image/Layers/New adjustment layer/Selective color…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Close contents without saving",
+      "id": "menu:Image/Layers/New adjustment layer/Threshold…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Edit contents",
+      "id": "menu:Image/Layers/New adjustment layer/Vibrance…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Embed linked",
+      "id": "menu:Image/Layers/New fill layer/Gradient…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Export contents…",
+      "id": "menu:Image/Layers/New fill layer/Pattern…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Place selected page items",
+      "id": "menu:Image/Layers/New fill layer/Solid color…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Relink to file…",
+      "id": "menu:Image/Layers/New/Layer via copy",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Replace contents…",
+      "id": "menu:Image/Layers/New/Layer via cut",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Save and close contents",
+      "id": "menu:Image/Layers/Open image panel",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Transform…",
+      "id": "menu:Image/Layers/Place layers as frames",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Smart objects/Update from file…",
+      "id": "menu:Image/Layers/Rasterize",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Stamp visible",
+      "id": "menu:Image/Layers/Smart objects/Close contents without saving",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Unlink",
+      "id": "menu:Image/Layers/Smart objects/Edit contents",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Vector mask/Current path",
+      "id": "menu:Image/Layers/Smart objects/Embed linked",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Vector mask/Delete",
+      "id": "menu:Image/Layers/Smart objects/Export contents…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Vector mask/Enable or disable",
+      "id": "menu:Image/Layers/Smart objects/Place selected page items",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Vector mask/Hide all",
+      "id": "menu:Image/Layers/Smart objects/Relink to file…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Vector mask/Invert",
+      "id": "menu:Image/Layers/Smart objects/Replace contents…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Vector mask/Rasterize",
+      "id": "menu:Image/Layers/Smart objects/Save and close contents",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Layer/Vector mask/Reveal all",
+      "id": "menu:Image/Layers/Smart objects/Transform…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Load brush library (.abr)…",
+      "id": "menu:Image/Layers/Smart objects/Update from file…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/16 bits per channel",
+      "id": "menu:Image/Layers/Stamp visible",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/32 bits per channel",
+      "id": "menu:Image/Layers/Unlink",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/8 bits per channel",
+      "id": "menu:Image/Layers/Vector mask/Current path",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/CMYK color",
+      "id": "menu:Image/Layers/Vector mask/Delete",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/Greyscale",
+      "id": "menu:Image/Layers/Vector mask/Enable or disable",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/Indexed color…",
+      "id": "menu:Image/Layers/Vector mask/Hide all",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/Lab color",
+      "id": "menu:Image/Layers/Vector mask/Invert",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/Multichannel",
+      "id": "menu:Image/Layers/Vector mask/Rasterize",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Mode/RGB color",
+      "id": "menu:Image/Layers/Vector mask/Reveal all",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Open image panel",
+      "id": "menu:Image/Paths and type/Fill path",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Paths/Fill path",
+      "id": "menu:Image/Paths and type/Paint text into layer",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Paths/Save work path",
+      "id": "menu:Image/Paths and type/Rasterize type layer",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Paths/Stroke path",
+      "id": "menu:Image/Paths and type/Save work path",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Presets/Preset manager…",
+      "id": "menu:Image/Paths and type/Set type",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Proof/Gamut warning",
+      "id": "menu:Image/Paths and type/Stroke path",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Proof/Proof colors",
+      "id": "menu:Image/Paths and type/Warp text…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Proof/Working CMYK",
+      "id": "menu:Image/Rotate and flip/Arbitrary…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Proof/Working grey",
+      "id": "menu:Image/Rotate and flip/Flip horizontal",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Rotate 180°",
+      "id": "menu:Image/Rotate and flip/Flip vertical",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Rotate 90° clockwise",
+      "id": "menu:Image/Rotate and flip/Rotate 180°",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Rotate 90° counter-clockwise",
+      "id": "menu:Image/Rotate and flip/Rotate 90° clockwise",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Rotate and flip/Rotate 90° counter-clockwise",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Rotate and flip/Straighten to ruler",
       "kind": "menu",
       "owner": "media.paged.image"
     },
@@ -8341,6 +8451,11 @@
       "owner": "media.paged.image"
     },
     {
+      "id": "menu:Image/Selection/Path to selection",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "menu:Image/Selection/Quick mask",
       "kind": "menu",
       "owner": "media.paged.image"
@@ -8371,44 +8486,104 @@
       "owner": "media.paged.image"
     },
     {
+      "id": "menu:Image/Selection/Selection to path",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
       "id": "menu:Image/Selection/Similar",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Set type",
+      "id": "menu:Image/Size and crop/Apply crop",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Straighten to ruler",
+      "id": "menu:Image/Size and crop/Apply perspective crop",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Trim…",
+      "id": "menu:Image/Size and crop/Image size…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Type/Paint text into layer",
+      "id": "menu:Image/Size and crop/Trim…",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Type/Rasterize type layer",
+      "id": "menu:Image/Slices, notes and counts/Clear count",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Image/Type/Warp text…",
+      "id": "menu:Image/Slices, notes and counts/Delete all notes",
       "kind": "menu",
       "owner": "media.paged.image"
     },
     {
-      "id": "menu:Insert/Audio…",
+      "id": "menu:Image/Slices, notes and counts/Delete all slices",
       "kind": "menu",
-      "owner": "media.paged.slide"
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Slices, notes and counts/New count group",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Slices, notes and counts/Slices from guides",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Transform pixels/Content-aware scale…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Transform pixels/Free distort",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Transform pixels/Free transform",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Transform pixels/Perspective",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Transform pixels/Puppet warp…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Image/Transform pixels/Warp…",
+      "kind": "menu",
+      "owner": "media.paged.image"
+    },
+    {
+      "id": "menu:Insert/Documents and embeds/Spreadsheet…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Insert/Documents and embeds/Web frame",
+      "kind": "menu",
+      "owner": "media.paged.web"
+    },
+    {
+      "id": "menu:Insert/Documents and embeds/Word document…",
+      "kind": "menu",
+      "owner": "media.paged.doc"
     },
     {
       "id": "menu:Insert/Ellipse",
@@ -8421,14 +8596,14 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Insert/Fields and data/Data binding…",
+      "kind": "menu",
+      "owner": "media.paged.data"
+    },
+    {
       "id": "menu:Insert/Fields and data/Field…",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:Insert/Icons…",
-      "kind": "menu",
-      "owner": "media.paged.slide"
     },
     {
       "id": "menu:Insert/Line",
@@ -8456,14 +8631,34 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Insert/More shapes/Arc…",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Insert/More shapes/Flare…",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Insert/More shapes/Polar grid…",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Insert/More shapes/Rectangular grid…",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
+      "id": "menu:Insert/More shapes/Spiral…",
+      "kind": "menu",
+      "owner": "media.paged.draw"
+    },
+    {
       "id": "menu:Insert/More shapes/Star…",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:Insert/Pictures…",
-      "kind": "menu",
-      "owner": "media.paged.slide"
     },
     {
       "id": "menu:Insert/Place image…",
@@ -8476,7 +8671,27 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Insert/Shapes…",
+      "id": "menu:Insert/Slide media/Audio…",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Insert/Slide media/Icons…",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Insert/Slide media/Pictures…",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Insert/Slide media/Shapes…",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Insert/Slide media/Video…",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
@@ -8504,11 +8719,6 @@
       "id": "menu:Insert/Text frame",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:Insert/Video…",
-      "kind": "menu",
-      "owner": "media.paged.slide"
     },
     {
       "id": "menu:Layout/Add page",
@@ -8656,11 +8866,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Object/Convert Placed PDF to Vectors",
-      "kind": "menu",
-      "owner": "media.paged.pdf"
-    },
-    {
       "id": "menu:Object/Delete",
       "kind": "menu",
       "owner": "editor"
@@ -8691,41 +8896,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Object/Envelope distort/Edit contents",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Envelope distort/Envelope mesh tool",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Envelope distort/Expand",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Envelope distort/Make with mesh",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Envelope distort/Make with top object",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Envelope distort/Make with warp",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Expand appearance",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
       "id": "menu:Object/Frame fitting",
       "kind": "menu",
       "owner": "editor"
@@ -8744,51 +8914,6 @@
       "id": "menu:Object/Hide",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:Object/Insert Word document…",
-      "kind": "menu",
-      "owner": "media.paged.doc"
-    },
-    {
-      "id": "menu:Object/Insert arc…",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Insert data binding…",
-      "kind": "menu",
-      "owner": "media.paged.data"
-    },
-    {
-      "id": "menu:Object/Insert flare…",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Insert polar grid…",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Insert rectangular grid…",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Insert spiral…",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Insert spreadsheet…",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Object/Insert web frame",
-      "kind": "menu",
-      "owner": "media.paged.web"
     },
     {
       "id": "menu:Object/Lock",
@@ -8951,26 +9076,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Object/Perspective/Attach to active plane",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Perspective/Release with perspective",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Puppet warp",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:Object/Rasterize…",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
       "id": "menu:Object/Select/Select next object above",
       "kind": "menu",
       "owner": "editor"
@@ -9086,209 +9191,249 @@
       "owner": "editor"
     },
     {
+      "id": "menu:PDF/Convert placed PDF to vectors",
+      "kind": "menu",
+      "owner": "media.paged.pdf"
+    },
+    {
       "id": "menu:Plugins/*",
       "kind": "menu",
       "owner": "editor"
     },
     {
-      "id": "menu:Sheet/Add sheet",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Copy cells",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Delete columns",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Delete rows",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Export sheet as CSV…",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Find & replace…",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Hide grid in frame",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Insert columns",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Insert rows",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/New blank workbook",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/New comment…",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/New sheet from dataset",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Open sheet grid",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Paginate into threaded frames",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Paste into sheet",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Place chart on page",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Place selection on page",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/R1C1 reference style",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Show grid in frame",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Sort range…",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Sheet/Style from cell",
-      "kind": "menu",
-      "owner": "media.paged.sheet"
-    },
-    {
-      "id": "menu:Slide Show/Custom Shows…",
+      "id": "menu:Presentations/Add Section",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide Show/From Beginning",
+      "id": "menu:Presentations/Animation Painter",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide Show/From Current Slide",
+      "id": "menu:Presentations/Animation Pane",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide Show/Presenter View",
+      "id": "menu:Presentations/Browse for Themes…",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide Show/Rehearse Timings",
+      "id": "menu:Presentations/Copy formatting",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Add Section",
+      "id": "menu:Presentations/Custom Shows…",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Copy formatting",
+      "id": "menu:Presentations/Delete slide",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Delete slide",
+      "id": "menu:Presentations/Duplicate slide",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Duplicate slide",
+      "id": "menu:Presentations/Format Painter",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Format Painter",
+      "id": "menu:Presentations/From Beginning",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Move slide down",
+      "id": "menu:Presentations/From Current Slide",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Move slide up",
+      "id": "menu:Presentations/Move slide down",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/New comment",
+      "id": "menu:Presentations/Move slide up",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/New slide",
+      "id": "menu:Presentations/New comment",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Next slide",
+      "id": "menu:Presentations/New slide",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Paste formatting",
+      "id": "menu:Presentations/Next slide",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Previous slide",
+      "id": "menu:Presentations/Paste formatting",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/Reset slide",
+      "id": "menu:Presentations/Presenter View",
       "kind": "menu",
       "owner": "media.paged.slide"
     },
     {
-      "id": "menu:Slide/SmartArt text pane",
+      "id": "menu:Presentations/Preview Animations",
       "kind": "menu",
       "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Presentations/Previous slide",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Presentations/Rehearse Timings",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Presentations/Reset slide",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Presentations/Slide master",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Presentations/Slide sorter",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Presentations/SmartArt text pane",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Presentations/Themes",
+      "kind": "menu",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "menu:Spreadsheets/Add sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Copy cells",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Delete columns",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Delete rows",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Export sheet as CSV…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Find & replace…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Hide grid in frame",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Insert columns",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Insert rows",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/New blank workbook",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/New comment…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/New sheet from dataset",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Open sheet grid",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Paginate into threaded frames",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Paste into sheet",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Place chart on page",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Place selection on page",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/R1C1 reference style",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Show grid in frame",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Sort range…",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
+    },
+    {
+      "id": "menu:Spreadsheets/Style from cell",
+      "kind": "menu",
+      "owner": "media.paged.sheet"
     },
     {
       "id": "menu:Type/Bullets and numbering",
@@ -9441,6 +9586,21 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Type/Stories/Go to next overset story",
+      "kind": "menu",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "menu:Type/Stories/Story map",
+      "kind": "menu",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "menu:Type/Stories/Story view",
+      "kind": "menu",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "menu:Type/Tabs",
       "kind": "menu",
       "owner": "editor"
@@ -9449,31 +9609,6 @@
       "id": "menu:Type/Text variables",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:View/Clear count",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Clear guides",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Clear ruler",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Delete all notes",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Delete all slices",
-      "kind": "menu",
-      "owner": "media.paged.image"
     },
     {
       "id": "menu:View/Diagnostics/Typography debugger",
@@ -9576,11 +9711,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:View/Go to next overset story",
-      "kind": "menu",
-      "owner": "media.paged.doc"
-    },
-    {
       "id": "menu:View/Go to object tree",
       "kind": "menu",
       "owner": "editor"
@@ -9619,56 +9749,6 @@
       "id": "menu:View/Grids and snapping/Snap to points",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:View/Lock guides",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/New count group",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/New guide…",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Perspective grid/Hide grid",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:View/Perspective grid/Lock grid",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:View/Perspective grid/One-point perspective",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:View/Perspective grid/Show grid",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:View/Perspective grid/Three-point perspective",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:View/Perspective grid/Two-point perspective",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
-      "id": "menu:View/Perspective grid/Unlock grid",
-      "kind": "menu",
-      "owner": "media.paged.draw"
     },
     {
       "id": "menu:View/Physical size/Calibrate screen…",
@@ -9719,61 +9799,6 @@
       "id": "menu:View/Rotate view/Reset rotation",
       "kind": "menu",
       "owner": "editor"
-    },
-    {
-      "id": "menu:View/Rulers/Centimetres",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Rulers/Inches",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Rulers/Millimetres",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Rulers/Pixels",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Show guides",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Slices from guides",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Slide Master",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
-      "id": "menu:View/Slide Sorter",
-      "kind": "menu",
-      "owner": "media.paged.slide"
-    },
-    {
-      "id": "menu:View/Snap to guides",
-      "kind": "menu",
-      "owner": "media.paged.image"
-    },
-    {
-      "id": "menu:View/Story map",
-      "kind": "menu",
-      "owner": "media.paged.doc"
-    },
-    {
-      "id": "menu:View/Story view",
-      "kind": "menu",
-      "owner": "media.paged.doc"
     },
     {
       "id": "menu:View/Zoom in",
@@ -11260,8 +11285,26 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Animations/Animation Painter",
+      "replacement": "menu:Presentations/Animation Painter",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Animations/Animation Pane",
+      "replacement": "menu:Presentations/Animation Pane",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Animations/Preview Animations",
+      "replacement": "menu:Presentations/Preview Animations",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Data/Bindings…",
-      "replacement": "menu:Object/Insert data binding…",
+      "replacement": "menu:Insert/Fields and data/Data binding…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11272,14 +11315,98 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Design/Browse for Themes…",
+      "replacement": "menu:Presentations/Browse for Themes…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Design/Themes",
+      "replacement": "menu:Presentations/Themes",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Draw/Image trace…",
+      "replacement": "menu:Draw/Trace image…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Draw/Type/Create outlines",
+      "replacement": "menu:Draw/Path/Create outlines",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Content-aware fill…",
+      "replacement": "menu:Image/Brushes and fill/Content-aware fill…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Content-aware scale…",
+      "replacement": "menu:Image/Transform pixels/Content-aware scale…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Free transform",
+      "replacement": "menu:Image/Transform pixels/Free transform",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Edit/Go to page…",
       "replacement": "menu:Layout/Go to page…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Edit/Path to selection",
+      "replacement": "menu:Image/Selection/Path to selection",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Puppet warp…",
+      "replacement": "menu:Image/Transform pixels/Puppet warp…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Edit/Run command…",
       "replacement": "menu:File/Automate/Run document command…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Selection to path",
+      "replacement": "menu:Image/Selection/Selection to path",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Transform/Free distort",
+      "replacement": "menu:Image/Transform pixels/Free distort",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Transform/Perspective",
+      "replacement": "menu:Image/Transform pixels/Perspective",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Edit/Transform/Warp…",
+      "replacement": "menu:Image/Transform pixels/Warp…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Export PowerPoint deck…",
+      "replacement": "menu:File/Other formats/PowerPoint deck…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11302,6 +11429,18 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:File/Export…",
+      "replacement": "menu:File/Other formats/Export presentation…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Import/PDF or AI as Vectors…",
+      "replacement": "menu:File/Import artwork/PDF or AI as vectors…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:File/Import/SVG…",
       "replacement": "menu:File/Import artwork/SVG…",
       "deprecatedIn": "0.91.0",
@@ -11310,6 +11449,18 @@
     {
       "id": "menu:File/Open PDF…",
       "replacement": "menu:File/Open by format/PDF…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Open PowerPoint deck…",
+      "replacement": "menu:File/Open by format/PowerPoint deck…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Package…",
+      "replacement": null,
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11332,8 +11483,1490 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:File/Save as template…",
+      "replacement": "menu:File/Other formats/Save as presentation template…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Help/About",
       "replacement": "menu:Help/About Paged…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Apply crop",
+      "replacement": "menu:Image/Size and crop/Apply crop",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Apply perspective crop",
+      "replacement": "menu:Image/Size and crop/Apply perspective crop",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Bake adjustments into layer",
+      "replacement": "menu:Image/Layers/Bake adjustments into layer",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Brush/Brush presets",
+      "replacement": "menu:Image/Brushes and fill/Brush presets",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Brush/Brush settings",
+      "replacement": "menu:Image/Brushes and fill/Brush settings",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Brush/Define brush preset…",
+      "replacement": "menu:Image/Brushes and fill/Define brush preset…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Brush/Export brush presets (.abr)…",
+      "replacement": "menu:Image/Brushes and fill/Export brush presets (.abr)…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Brush/Export brush presets (.json)…",
+      "replacement": "menu:Image/Brushes and fill/Export brush presets (.json)…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Brush/Import brush presets…",
+      "replacement": "menu:Image/Brushes and fill/Import brush presets…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Brush/Lock transparent pixels",
+      "replacement": "menu:Image/Brushes and fill/Lock transparent pixels",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Clone source",
+      "replacement": "menu:Image/Brushes and fill/Clone source",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Commit edits to the document",
+      "replacement": "menu:Image/Commit image edits",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/File/Apply adjustments to the file",
+      "replacement": "menu:Image/Export image/Apply adjustments to the file",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/File/Export as…",
+      "replacement": "menu:Image/Export image/Export as…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/File/Export slices…",
+      "replacement": "menu:Image/Export image/Export slices…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/File/Save the adjusted file",
+      "replacement": "menu:Image/Export image/Save the adjusted file",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Fill/Content-aware",
+      "replacement": "menu:Image/Brushes and fill/Content-aware",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Fill/Define pattern",
+      "replacement": "menu:Image/Brushes and fill/Define pattern",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Fill/Foreground color",
+      "replacement": "menu:Image/Brushes and fill/Foreground color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Fill/Gradient…",
+      "replacement": "menu:Image/Brushes and fill/Gradient…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Fill/Noise…",
+      "replacement": "menu:Image/Brushes and fill/Noise…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Fill/Pattern",
+      "replacement": "menu:Image/Brushes and fill/Pattern",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Desaturate",
+      "replacement": "menu:Image/Filters/Adjust/Desaturate",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Develop…",
+      "replacement": "menu:Image/Filters/Adjust/Develop…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Equalize",
+      "replacement": "menu:Image/Filters/Adjust/Equalize",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Gradient map…",
+      "replacement": "menu:Image/Filters/Adjust/Gradient map…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/HDR toning…",
+      "replacement": "menu:Image/Filters/Adjust/HDR toning…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Match color…",
+      "replacement": "menu:Image/Filters/Adjust/Match color…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Replace color…",
+      "replacement": "menu:Image/Filters/Adjust/Replace color…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Selective color…",
+      "replacement": "menu:Image/Filters/Adjust/Selective color…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Adjust/Shadows–highlights…",
+      "replacement": "menu:Image/Filters/Adjust/Shadows–highlights…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur gallery/Field blur…",
+      "replacement": "menu:Image/Filters/Blur gallery/Field blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur gallery/Iris blur…",
+      "replacement": "menu:Image/Filters/Blur gallery/Iris blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur gallery/Path blur…",
+      "replacement": "menu:Image/Filters/Blur gallery/Path blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur gallery/Spin blur…",
+      "replacement": "menu:Image/Filters/Blur gallery/Spin blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur gallery/Tilt-shift…",
+      "replacement": "menu:Image/Filters/Blur gallery/Tilt-shift…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur/Average",
+      "replacement": "menu:Image/Filters/Blur/Average",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur/Box blur…",
+      "replacement": "menu:Image/Filters/Blur/Box blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur/Gaussian blur…",
+      "replacement": "menu:Image/Filters/Blur/Gaussian blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur/Lens blur…",
+      "replacement": "menu:Image/Filters/Blur/Lens blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur/Motion blur…",
+      "replacement": "menu:Image/Filters/Blur/Motion blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur/Radial blur…",
+      "replacement": "menu:Image/Filters/Blur/Radial blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Blur/Surface blur…",
+      "replacement": "menu:Image/Filters/Blur/Surface blur…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Convert for smart filters",
+      "replacement": "menu:Image/Filters/Convert for smart filters",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Distort/Displace…",
+      "replacement": "menu:Image/Filters/Distort/Displace…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Distort/Polar coordinates…",
+      "replacement": "menu:Image/Filters/Distort/Polar coordinates…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Distort/Ripple…",
+      "replacement": "menu:Image/Filters/Distort/Ripple…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Distort/Shear…",
+      "replacement": "menu:Image/Filters/Distort/Shear…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Distort/ZigZag…",
+      "replacement": "menu:Image/Filters/Distort/ZigZag…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Accented edges…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Accented edges…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Angled strokes…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Angled strokes…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Bas relief…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Bas relief…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Chalk & charcoal…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Chalk & charcoal…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Charcoal…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Charcoal…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Chrome…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Chrome…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Colored pencil…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Colored pencil…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Conté crayon…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Conté crayon…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Craquelure…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Craquelure…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Crosshatch…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Crosshatch…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Cutout…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Cutout…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Dark strokes…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Dark strokes…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Diffuse glow…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Diffuse glow…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Dry brush…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Dry brush…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Film grain…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Film grain…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Fresco…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Fresco…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Glass…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Glass…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Grain…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Grain…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Graphic pen…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Graphic pen…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Halftone pattern…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Halftone pattern…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Ink outlines…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Ink outlines…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Mosaic tiles…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Mosaic tiles…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Neon glow…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Neon glow…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Note paper…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Note paper…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Ocean ripple…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Ocean ripple…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Paint daubs…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Paint daubs…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Palette knife…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Palette knife…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Patchwork…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Patchwork…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Photocopy…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Photocopy…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Plaster…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Plaster…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Plastic wrap…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Plastic wrap…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Poster edges…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Poster edges…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Reticulation…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Reticulation…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Rough pastels…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Rough pastels…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Smudge stick…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Smudge stick…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Spatter…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Spatter…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Sponge…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Sponge…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Sprayed strokes…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Sprayed strokes…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Stained glass…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Stained glass…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Stamp…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Stamp…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Sumi-e…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Sumi-e…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Texturizer…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Texturizer…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Torn edges…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Torn edges…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Underpainting…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Underpainting…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Water paper…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Water paper…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter Gallery/Watercolor…",
+      "replacement": "menu:Image/Filters/Filter Gallery/Watercolor…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Filter gallery…",
+      "replacement": "menu:Image/Filters/Filter gallery…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Liquify…",
+      "replacement": "menu:Image/Filters/Liquify…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Neural filters/JPEG artifact removal",
+      "replacement": "menu:Image/Filters/Neural filters/JPEG artifact removal",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Neural filters/Super zoom",
+      "replacement": "menu:Image/Filters/Neural filters/Super zoom",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Noise/Add noise…",
+      "replacement": "menu:Image/Filters/Noise/Add noise…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Noise/Despeckle…",
+      "replacement": "menu:Image/Filters/Noise/Despeckle…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Noise/Dust & scratches…",
+      "replacement": "menu:Image/Filters/Noise/Dust & scratches…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Noise/Median…",
+      "replacement": "menu:Image/Filters/Noise/Median…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Noise/Reduce noise…",
+      "replacement": "menu:Image/Filters/Noise/Reduce noise…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Other/High pass…",
+      "replacement": "menu:Image/Filters/Other/High pass…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Other/Maximum…",
+      "replacement": "menu:Image/Filters/Other/Maximum…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Other/Minimum…",
+      "replacement": "menu:Image/Filters/Other/Minimum…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Other/Offset…",
+      "replacement": "menu:Image/Filters/Other/Offset…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Pixelate/Color halftone…",
+      "replacement": "menu:Image/Filters/Pixelate/Color halftone…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Pixelate/Crystallize…",
+      "replacement": "menu:Image/Filters/Pixelate/Crystallize…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Pixelate/Facet",
+      "replacement": "menu:Image/Filters/Pixelate/Facet",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Pixelate/Mezzotint…",
+      "replacement": "menu:Image/Filters/Pixelate/Mezzotint…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Pixelate/Mosaic…",
+      "replacement": "menu:Image/Filters/Pixelate/Mosaic…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Pixelate/Pointillize…",
+      "replacement": "menu:Image/Filters/Pixelate/Pointillize…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Render/Clouds…",
+      "replacement": "menu:Image/Filters/Render/Clouds…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Render/Difference clouds…",
+      "replacement": "menu:Image/Filters/Render/Difference clouds…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Render/Fibers…",
+      "replacement": "menu:Image/Filters/Render/Fibers…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Render/Lens flare…",
+      "replacement": "menu:Image/Filters/Render/Lens flare…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Render/Lighting effects…",
+      "replacement": "menu:Image/Filters/Render/Lighting effects…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Shape blur",
+      "replacement": "menu:Image/Filters/Shape blur",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Sharpen/Smart sharpen…",
+      "replacement": "menu:Image/Filters/Sharpen/Smart sharpen…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Emboss…",
+      "replacement": "menu:Image/Filters/Stylize/Emboss…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Extrude…",
+      "replacement": "menu:Image/Filters/Stylize/Extrude…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Find edges…",
+      "replacement": "menu:Image/Filters/Stylize/Find edges…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Glowing edges…",
+      "replacement": "menu:Image/Filters/Stylize/Glowing edges…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Solarize",
+      "replacement": "menu:Image/Filters/Stylize/Solarize",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Tiles…",
+      "replacement": "menu:Image/Filters/Stylize/Tiles…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Trace contour…",
+      "replacement": "menu:Image/Filters/Stylize/Trace contour…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Filter/Stylize/Wind…",
+      "replacement": "menu:Image/Filters/Stylize/Wind…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Flip horizontal",
+      "replacement": "menu:Image/Rotate and flip/Flip horizontal",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Flip vertical",
+      "replacement": "menu:Image/Rotate and flip/Flip vertical",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/History/History options…",
+      "replacement": "menu:Image/Image history/History options…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/History/New snapshot",
+      "replacement": "menu:Image/Image history/New snapshot",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Image rotation/Arbitrary…",
+      "replacement": "menu:Image/Rotate and flip/Arbitrary…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Image size…",
+      "replacement": "menu:Image/Size and crop/Image size…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Add",
+      "replacement": "menu:Image/Layers/Add",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Add mask (hide all)",
+      "replacement": "menu:Image/Layers/Add mask (hide all)",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Add mask (reveal all)",
+      "replacement": "menu:Image/Layers/Add mask (reveal all)",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Align/Bottom edges",
+      "replacement": "menu:Image/Layers/Align/Bottom edges",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Align/Horizontal centres",
+      "replacement": "menu:Image/Layers/Align/Horizontal centres",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Align/Left edges",
+      "replacement": "menu:Image/Layers/Align/Left edges",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Align/Right edges",
+      "replacement": "menu:Image/Layers/Align/Right edges",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Align/Top edges",
+      "replacement": "menu:Image/Layers/Align/Top edges",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Align/Vertical centres",
+      "replacement": "menu:Image/Layers/Align/Vertical centres",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Convert to smart object",
+      "replacement": "menu:Image/Layers/Convert to smart object",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Distribute/Horizontal centres",
+      "replacement": "menu:Image/Layers/Distribute/Horizontal centres",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Distribute/Vertical centres",
+      "replacement": "menu:Image/Layers/Distribute/Vertical centres",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Flatten image",
+      "replacement": "menu:Image/Layers/Flatten image",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer comps/New layer comp",
+      "replacement": "menu:Image/Layers/Layer comps/New layer comp",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Bevel and emboss…",
+      "replacement": "menu:Image/Layers/Layer style/Bevel and emboss…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Blending options…",
+      "replacement": "menu:Image/Layers/Layer style/Blending options…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Clear layer style",
+      "replacement": "menu:Image/Layers/Layer style/Clear layer style",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Color overlay…",
+      "replacement": "menu:Image/Layers/Layer style/Color overlay…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Copy layer style",
+      "replacement": "menu:Image/Layers/Layer style/Copy layer style",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Drop shadow…",
+      "replacement": "menu:Image/Layers/Layer style/Drop shadow…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Global light…",
+      "replacement": "menu:Image/Layers/Layer style/Global light…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Gradient overlay…",
+      "replacement": "menu:Image/Layers/Layer style/Gradient overlay…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Hide all effects",
+      "replacement": "menu:Image/Layers/Layer style/Hide all effects",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Inner glow…",
+      "replacement": "menu:Image/Layers/Layer style/Inner glow…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Inner shadow…",
+      "replacement": "menu:Image/Layers/Layer style/Inner shadow…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Outer glow…",
+      "replacement": "menu:Image/Layers/Layer style/Outer glow…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Paste layer style",
+      "replacement": "menu:Image/Layers/Layer style/Paste layer style",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Pattern overlay…",
+      "replacement": "menu:Image/Layers/Layer style/Pattern overlay…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Satin…",
+      "replacement": "menu:Image/Layers/Layer style/Satin…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Scale effects…",
+      "replacement": "menu:Image/Layers/Layer style/Scale effects…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Layer style/Stroke…",
+      "replacement": "menu:Image/Layers/Layer style/Stroke…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Link with layer below",
+      "replacement": "menu:Image/Layers/Link with layer below",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Merge down",
+      "replacement": "menu:Image/Layers/Merge down",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Merge group",
+      "replacement": "menu:Image/Layers/Merge group",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Merge visible",
+      "replacement": "menu:Image/Layers/Merge visible",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Black & white…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Black & white…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Brightness–contrast…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Brightness–contrast…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Channel mixer…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Channel mixer…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Color balance…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Color balance…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Color lookup…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Color lookup…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Curves…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Curves…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Develop…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Develop…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Exposure…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Exposure…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Gradient map…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Gradient map…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Hue–saturation…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Hue–saturation…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Invert",
+      "replacement": "menu:Image/Layers/New adjustment layer/Invert",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Levels…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Levels…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Photo filter…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Photo filter…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Posterize…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Posterize…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Selective color…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Selective color…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Threshold…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Threshold…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New adjustment layer/Vibrance…",
+      "replacement": "menu:Image/Layers/New adjustment layer/Vibrance…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New fill layer/Gradient…",
+      "replacement": "menu:Image/Layers/New fill layer/Gradient…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New fill layer/Pattern…",
+      "replacement": "menu:Image/Layers/New fill layer/Pattern…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New fill layer/Solid color…",
+      "replacement": "menu:Image/Layers/New fill layer/Solid color…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New/Layer via copy",
+      "replacement": "menu:Image/Layers/New/Layer via copy",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/New/Layer via cut",
+      "replacement": "menu:Image/Layers/New/Layer via cut",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Place layers as frames",
+      "replacement": "menu:Image/Layers/Place layers as frames",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Rasterize",
+      "replacement": "menu:Image/Layers/Rasterize",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Close contents without saving",
+      "replacement": "menu:Image/Layers/Smart objects/Close contents without saving",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Edit contents",
+      "replacement": "menu:Image/Layers/Smart objects/Edit contents",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Embed linked",
+      "replacement": "menu:Image/Layers/Smart objects/Embed linked",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Export contents…",
+      "replacement": "menu:Image/Layers/Smart objects/Export contents…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Place selected page items",
+      "replacement": "menu:Image/Layers/Smart objects/Place selected page items",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Relink to file…",
+      "replacement": "menu:Image/Layers/Smart objects/Relink to file…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Replace contents…",
+      "replacement": "menu:Image/Layers/Smart objects/Replace contents…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Save and close contents",
+      "replacement": "menu:Image/Layers/Smart objects/Save and close contents",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Transform…",
+      "replacement": "menu:Image/Layers/Smart objects/Transform…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Smart objects/Update from file…",
+      "replacement": "menu:Image/Layers/Smart objects/Update from file…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Stamp visible",
+      "replacement": "menu:Image/Layers/Stamp visible",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Unlink",
+      "replacement": "menu:Image/Layers/Unlink",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Vector mask/Current path",
+      "replacement": "menu:Image/Layers/Vector mask/Current path",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Vector mask/Delete",
+      "replacement": "menu:Image/Layers/Vector mask/Delete",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Vector mask/Enable or disable",
+      "replacement": "menu:Image/Layers/Vector mask/Enable or disable",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Vector mask/Hide all",
+      "replacement": "menu:Image/Layers/Vector mask/Hide all",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Vector mask/Invert",
+      "replacement": "menu:Image/Layers/Vector mask/Invert",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Vector mask/Rasterize",
+      "replacement": "menu:Image/Layers/Vector mask/Rasterize",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Layer/Vector mask/Reveal all",
+      "replacement": "menu:Image/Layers/Vector mask/Reveal all",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Load brush library (.abr)…",
+      "replacement": "menu:Image/Brushes and fill/Load brush library (.abr)…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/16 bits per channel",
+      "replacement": "menu:Image/Color mode and proof/16 bits per channel",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/32 bits per channel",
+      "replacement": "menu:Image/Color mode and proof/32 bits per channel",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/8 bits per channel",
+      "replacement": "menu:Image/Color mode and proof/8 bits per channel",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/CMYK color",
+      "replacement": "menu:Image/Color mode and proof/CMYK color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/Greyscale",
+      "replacement": "menu:Image/Color mode and proof/Greyscale",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/Indexed color…",
+      "replacement": "menu:Image/Color mode and proof/Indexed color…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/Lab color",
+      "replacement": "menu:Image/Color mode and proof/Lab color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/Multichannel",
+      "replacement": "menu:Image/Color mode and proof/Multichannel",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Mode/RGB color",
+      "replacement": "menu:Image/Color mode and proof/RGB color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Open image panel",
+      "replacement": "menu:Image/Layers/Open image panel",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Paths/Fill path",
+      "replacement": "menu:Image/Paths and type/Fill path",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Paths/Save work path",
+      "replacement": "menu:Image/Paths and type/Save work path",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Paths/Stroke path",
+      "replacement": "menu:Image/Paths and type/Stroke path",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Presets/Preset manager…",
+      "replacement": "menu:Image/Brushes and fill/Preset manager…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Proof/Gamut warning",
+      "replacement": "menu:Image/Color mode and proof/Gamut warning",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Proof/Proof colors",
+      "replacement": "menu:Image/Color mode and proof/Proof colors",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Proof/Working CMYK",
+      "replacement": "menu:Image/Color mode and proof/Working CMYK",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Proof/Working grey",
+      "replacement": "menu:Image/Color mode and proof/Working grey",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Rotate 180°",
+      "replacement": "menu:Image/Rotate and flip/Rotate 180°",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Rotate 90° clockwise",
+      "replacement": "menu:Image/Rotate and flip/Rotate 90° clockwise",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Rotate 90° counter-clockwise",
+      "replacement": "menu:Image/Rotate and flip/Rotate 90° counter-clockwise",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Set type",
+      "replacement": "menu:Image/Paths and type/Set type",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Straighten to ruler",
+      "replacement": "menu:Image/Rotate and flip/Straighten to ruler",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Trim…",
+      "replacement": "menu:Image/Size and crop/Trim…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Type/Paint text into layer",
+      "replacement": "menu:Image/Paths and type/Paint text into layer",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Type/Rasterize type layer",
+      "replacement": "menu:Image/Paths and type/Rasterize type layer",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Image/Type/Warp text…",
+      "replacement": "menu:Image/Paths and type/Warp text…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Insert/Audio…",
+      "replacement": "menu:Insert/Slide media/Audio…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Insert/Icons…",
+      "replacement": "menu:Insert/Slide media/Icons…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Insert/Pictures…",
+      "replacement": "menu:Insert/Slide media/Pictures…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Insert/Shapes…",
+      "replacement": "menu:Insert/Slide media/Shapes…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Insert/Video…",
+      "replacement": "menu:Insert/Slide media/Video…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11428,6 +13061,12 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Object/Convert Placed PDF to Vectors",
+      "replacement": "menu:PDF/Convert placed PDF to vectors",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Object/Corners/Bevel",
       "replacement": "menu:Object/Paths/Corners/Bevel",
       "deprecatedIn": "0.91.0",
@@ -11464,14 +13103,74 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Object/Envelope distort/Edit contents",
+      "replacement": "menu:Draw/Distort and warp/Envelope distort/Edit contents",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Envelope distort/Envelope mesh tool",
+      "replacement": "menu:Draw/Distort and warp/Envelope distort/Envelope mesh tool",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Envelope distort/Expand",
+      "replacement": "menu:Draw/Distort and warp/Envelope distort/Expand",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Envelope distort/Make with mesh",
+      "replacement": "menu:Draw/Distort and warp/Envelope distort/Make with mesh",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Envelope distort/Make with top object",
+      "replacement": "menu:Draw/Distort and warp/Envelope distort/Make with top object",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Envelope distort/Make with warp",
+      "replacement": "menu:Draw/Distort and warp/Envelope distort/Make with warp",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Expand appearance",
+      "replacement": "menu:Draw/Expand appearance",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert Word document…",
+      "replacement": "menu:Insert/Documents and embeds/Word document…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Object/Insert anchored frame…",
       "replacement": "menu:Insert/Story elements/Anchored frame…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Object/Insert arc…",
+      "replacement": "menu:Insert/More shapes/Arc…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Object/Insert barcode…",
       "replacement": "menu:Insert/Fields and data/Barcode…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert data binding…",
+      "replacement": "menu:Insert/Fields and data/Data binding…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11488,6 +13187,12 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Object/Insert flare…",
+      "replacement": "menu:Insert/More shapes/Flare…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Object/Insert hyperlink…",
       "replacement": "menu:Insert/Links and references/Hyperlink…",
       "deprecatedIn": "0.91.0",
@@ -11500,8 +13205,32 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Object/Insert polar grid…",
+      "replacement": "menu:Insert/More shapes/Polar grid…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Object/Insert rectangle",
       "replacement": "menu:Insert/Rectangle",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert rectangular grid…",
+      "replacement": "menu:Insert/More shapes/Rectangular grid…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert spiral…",
+      "replacement": "menu:Insert/More shapes/Spiral…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert spreadsheet…",
+      "replacement": "menu:Insert/Documents and embeds/Spreadsheet…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11520,6 +13249,12 @@
     {
       "id": "menu:Object/Insert text frame",
       "replacement": "menu:Insert/Text frame",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Insert web frame",
+      "replacement": "menu:Insert/Documents and embeds/Web frame",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11668,6 +13403,30 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Object/Perspective/Attach to active plane",
+      "replacement": "menu:Draw/Perspective/Attach to active plane",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Perspective/Release with perspective",
+      "replacement": "menu:Draw/Perspective/Release with perspective",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Puppet warp",
+      "replacement": "menu:Draw/Distort and warp/Puppet warp",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Rasterize…",
+      "replacement": "menu:Draw/Rasterize…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:Object/Select next object above",
       "replacement": "menu:Object/Select/Select next object above",
       "deprecatedIn": "0.91.0",
@@ -11718,6 +13477,246 @@
     {
       "id": "menu:Object/Type on a path/Detach",
       "replacement": "menu:Object/Paths/Type on a path/Detach",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Add sheet",
+      "replacement": "menu:Spreadsheets/Add sheet",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Copy cells",
+      "replacement": "menu:Spreadsheets/Copy cells",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Delete columns",
+      "replacement": "menu:Spreadsheets/Delete columns",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Delete rows",
+      "replacement": "menu:Spreadsheets/Delete rows",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Export sheet as CSV…",
+      "replacement": "menu:Spreadsheets/Export sheet as CSV…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Find & replace…",
+      "replacement": "menu:Spreadsheets/Find & replace…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Hide grid in frame",
+      "replacement": "menu:Spreadsheets/Hide grid in frame",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Insert columns",
+      "replacement": "menu:Spreadsheets/Insert columns",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Insert rows",
+      "replacement": "menu:Spreadsheets/Insert rows",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/New blank workbook",
+      "replacement": "menu:Spreadsheets/New blank workbook",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/New comment…",
+      "replacement": "menu:Spreadsheets/New comment…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/New sheet from dataset",
+      "replacement": "menu:Spreadsheets/New sheet from dataset",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Open sheet grid",
+      "replacement": "menu:Spreadsheets/Open sheet grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Paginate into threaded frames",
+      "replacement": "menu:Spreadsheets/Paginate into threaded frames",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Paste into sheet",
+      "replacement": "menu:Spreadsheets/Paste into sheet",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Place chart on page",
+      "replacement": "menu:Spreadsheets/Place chart on page",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Place selection on page",
+      "replacement": "menu:Spreadsheets/Place selection on page",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/R1C1 reference style",
+      "replacement": "menu:Spreadsheets/R1C1 reference style",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Show grid in frame",
+      "replacement": "menu:Spreadsheets/Show grid in frame",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Sort range…",
+      "replacement": "menu:Spreadsheets/Sort range…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Sheet/Style from cell",
+      "replacement": "menu:Spreadsheets/Style from cell",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide Show/Custom Shows…",
+      "replacement": "menu:Presentations/Custom Shows…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide Show/From Beginning",
+      "replacement": "menu:Presentations/From Beginning",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide Show/From Current Slide",
+      "replacement": "menu:Presentations/From Current Slide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide Show/Presenter View",
+      "replacement": "menu:Presentations/Presenter View",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide Show/Rehearse Timings",
+      "replacement": "menu:Presentations/Rehearse Timings",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Add Section",
+      "replacement": "menu:Presentations/Add Section",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Copy formatting",
+      "replacement": "menu:Presentations/Copy formatting",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Delete slide",
+      "replacement": "menu:Presentations/Delete slide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Duplicate slide",
+      "replacement": "menu:Presentations/Duplicate slide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Format Painter",
+      "replacement": "menu:Presentations/Format Painter",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Move slide down",
+      "replacement": "menu:Presentations/Move slide down",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Move slide up",
+      "replacement": "menu:Presentations/Move slide up",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/New comment",
+      "replacement": "menu:Presentations/New comment",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/New slide",
+      "replacement": "menu:Presentations/New slide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Next slide",
+      "replacement": "menu:Presentations/Next slide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Paste formatting",
+      "replacement": "menu:Presentations/Paste formatting",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Previous slide",
+      "replacement": "menu:Presentations/Previous slide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/Reset slide",
+      "replacement": "menu:Presentations/Reset slide",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Slide/SmartArt text pane",
+      "replacement": "menu:Presentations/SmartArt text pane",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11944,6 +13943,36 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:View/Clear count",
+      "replacement": "menu:Image/Slices, notes and counts/Clear count",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Clear guides",
+      "replacement": "menu:Image/Image guides and rulers/Clear image guides",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Clear ruler",
+      "replacement": "menu:Image/Image guides and rulers/Clear image ruler",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Delete all notes",
+      "replacement": "menu:Image/Slices, notes and counts/Delete all notes",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Delete all slices",
+      "replacement": "menu:Image/Slices, notes and counts/Delete all slices",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:View/Fit page in window",
       "replacement": "menu:View/Fit page",
       "deprecatedIn": "0.91.0",
@@ -11962,8 +13991,32 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:View/Go to next overset story",
+      "replacement": "menu:Type/Stories/Go to next overset story",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:View/Guides & grid preferences…",
       "replacement": "menu:View/Grids and snapping/Guides and grid preferences…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Lock guides",
+      "replacement": "menu:Image/Image guides and rulers/Lock image guides",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/New count group",
+      "replacement": "menu:Image/Slices, notes and counts/New count group",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/New guide…",
+      "replacement": "menu:Image/Image guides and rulers/New image guide…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -11980,14 +14033,86 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:View/Perspective grid/Hide grid",
+      "replacement": "menu:Draw/Perspective/Perspective grid/Hide grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Perspective grid/Lock grid",
+      "replacement": "menu:Draw/Perspective/Perspective grid/Lock grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Perspective grid/One-point perspective",
+      "replacement": "menu:Draw/Perspective/Perspective grid/One-point perspective",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Perspective grid/Show grid",
+      "replacement": "menu:Draw/Perspective/Perspective grid/Show grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Perspective grid/Three-point perspective",
+      "replacement": "menu:Draw/Perspective/Perspective grid/Three-point perspective",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Perspective grid/Two-point perspective",
+      "replacement": "menu:Draw/Perspective/Perspective grid/Two-point perspective",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Perspective grid/Unlock grid",
+      "replacement": "menu:Draw/Perspective/Perspective grid/Unlock grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:View/Pixel Preview",
       "replacement": "menu:View/Preview options/Pixel preview",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:View/Rulers/Centimetres",
+      "replacement": "menu:Image/Image guides and rulers/Ruler units/Centimetres",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Rulers/Inches",
+      "replacement": "menu:Image/Image guides and rulers/Ruler units/Inches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Rulers/Millimetres",
+      "replacement": "menu:Image/Image guides and rulers/Ruler units/Millimetres",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Rulers/Pixels",
+      "replacement": "menu:Image/Image guides and rulers/Ruler units/Pixels",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:View/Show grid",
       "replacement": "menu:View/Grids and snapping/Show grid",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Show guides",
+      "replacement": "menu:Image/Image guides and rulers/Show image guides",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -12010,6 +14135,24 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:View/Slices from guides",
+      "replacement": "menu:Image/Slices, notes and counts/Slices from guides",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Slide Master",
+      "replacement": "menu:Presentations/Slide master",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Slide Sorter",
+      "replacement": "menu:Presentations/Slide sorter",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:View/Smart guides",
       "replacement": "menu:View/Grids and snapping/Smart guides",
       "deprecatedIn": "0.91.0",
@@ -12022,6 +14165,12 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:View/Snap to guides",
+      "replacement": "menu:Image/Image guides and rulers/Snap to image guides",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "menu:View/Snap to pixel",
       "replacement": "menu:View/Grids and snapping/Snap to pixel",
       "deprecatedIn": "0.91.0",
@@ -12030,6 +14179,18 @@
     {
       "id": "menu:View/Snap to points",
       "replacement": "menu:View/Grids and snapping/Snap to points",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Story map",
+      "replacement": "menu:Type/Stories/Story map",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Story view",
+      "replacement": "menu:Type/Stories/Story view",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },

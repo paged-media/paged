@@ -76,7 +76,7 @@
 // ContentSelection.cell → useTextEditing). This panel edits cell
 // STRUCTURE; the in-canvas caret edits cell TEXT.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { NumberInput } from "@paged-media/ui";
 
 import {
@@ -217,6 +217,8 @@ interface TableReadback {
   columnCount: number | null;
 }
 
+const NO_TARGETS: readonly string[] = [];
+
 // ADR 323 — every cell / table property is an object-model field on a
 // `cell:<table>/<r>,<c>` or `table:<id>` address: reads and writes go
 // through `host.objects` (the app's table seam maps them onto the same
@@ -224,27 +226,34 @@ interface TableReadback {
 // step), and each control sits in an `ObjectFieldFrame` ("Bind to data…"
 // + badges). Structure edits (rows, columns, spans, header/footer) are
 // ops, not properties, and stay ops.
-const CELL_PATHS = [
-  "cellFillColor",
-  "cellInsetTop",
-  "cellInsetLeft",
-  "cellInsetBottom",
-  "cellInsetRight",
-  "cellVerticalJustification",
-  "appliedCellStyle",
-  "cellTopEdgeStrokeColor",
-  "cellTopEdgeStrokeWeight",
-  "cellTopEdgeStrokeTint",
-  "cellBottomEdgeStrokeColor",
-  "cellBottomEdgeStrokeWeight",
-  "cellBottomEdgeStrokeTint",
-  "cellLeftEdgeStrokeColor",
-  "cellLeftEdgeStrokeWeight",
-  "cellLeftEdgeStrokeTint",
-  "cellRightEdgeStrokeColor",
-  "cellRightEdgeStrokeWeight",
-  "cellRightEdgeStrokeTint",
-] as const;
+/** The cell's object fields, one per path, over its address. */
+function useCellFields(address: string | null): Record<string, ObjectField> {
+  const targets = address ? [address] : NO_TARGETS;
+  const at = (path: string) => ({ path, targets, schemaKind: "cell" });
+  return {
+    cellFillColor: useObjectField(at("cellFillColor")),
+    cellInsetTop: useObjectField(at("cellInsetTop")),
+    cellInsetLeft: useObjectField(at("cellInsetLeft")),
+    cellInsetBottom: useObjectField(at("cellInsetBottom")),
+    cellInsetRight: useObjectField(at("cellInsetRight")),
+    cellVerticalJustification: useObjectField(at("cellVerticalJustification")),
+    appliedCellStyle: useObjectField(at("appliedCellStyle")),
+    cellTopEdgeStrokeColor: useObjectField(at("cellTopEdgeStrokeColor")),
+    cellTopEdgeStrokeWeight: useObjectField(at("cellTopEdgeStrokeWeight")),
+    cellTopEdgeStrokeTint: useObjectField(at("cellTopEdgeStrokeTint")),
+    cellBottomEdgeStrokeColor: useObjectField(at("cellBottomEdgeStrokeColor")),
+    cellBottomEdgeStrokeWeight: useObjectField(
+      at("cellBottomEdgeStrokeWeight"),
+    ),
+    cellBottomEdgeStrokeTint: useObjectField(at("cellBottomEdgeStrokeTint")),
+    cellLeftEdgeStrokeColor: useObjectField(at("cellLeftEdgeStrokeColor")),
+    cellLeftEdgeStrokeWeight: useObjectField(at("cellLeftEdgeStrokeWeight")),
+    cellLeftEdgeStrokeTint: useObjectField(at("cellLeftEdgeStrokeTint")),
+    cellRightEdgeStrokeColor: useObjectField(at("cellRightEdgeStrokeColor")),
+    cellRightEdgeStrokeWeight: useObjectField(at("cellRightEdgeStrokeWeight")),
+    cellRightEdgeStrokeTint: useObjectField(at("cellRightEdgeStrokeTint")),
+  };
+}
 
 /** Cell paths with no bespoke control: schema-driven `PropertyField`s on
  *  the cell address (the span — core's `Set` lowers `rowSpan` /
@@ -254,27 +263,16 @@ const CELL_SCHEMA_FIELDS: ReadonlyArray<{ path: string; label: string }> = [
   { path: "rowSpan", label: M.rowSpan },
   { path: "columnSpan", label: M.columnSpan },
 ];
-const TABLE_PATHS = [
-  "appliedTableStyle",
-  "tableRowCount",
-  "tableColumnCount",
-] as const;
-const NO_TARGETS: readonly string[] = [];
 
-/** One object field per path over ONE address (a fixed path list, so
- *  the hook count never changes). */
-function useAddressFields(
-  paths: readonly string[],
-  address: string | null,
-  schemaKind: string,
-): Record<string, ObjectField> {
-  const out: Record<string, ObjectField> = {};
+/** The table's object fields, one per path, over its address. */
+function useTableFields(address: string | null): Record<string, ObjectField> {
   const targets = address ? [address] : NO_TARGETS;
-  for (const path of paths) {
-    // A hook in a loop is sound here: `paths` is a fixed list per call site.
-    out[path] = useObjectField({ path, targets, schemaKind });
-  }
-  return out;
+  const at = (path: string) => ({ path, targets, schemaKind: "table" });
+  return {
+    appliedTableStyle: useObjectField(at("appliedTableStyle")),
+    tableRowCount: useObjectField(at("tableRowCount")),
+    tableColumnCount: useObjectField(at("tableColumnCount")),
+  };
 }
 
 const raw = (f: ObjectField | undefined): unknown =>
@@ -325,8 +323,8 @@ export function TablePanel() {
         id: { story_id: cell.storyId, table_id: cell.tableId },
       } as ElementId)
     : null;
-  const cellFields = useAddressFields(CELL_PATHS, cellAddress, "cell");
-  const tableFields = useAddressFields(TABLE_PATHS, tableAddress, "table");
+  const cellFields = useCellFields(cellAddress);
+  const tableFields = useTableFields(tableAddress);
   const cellRead: CellReadback | null = cell ? readCell(cellFields) : null;
   const rowCount = num(tableFields.tableRowCount);
   const columnCount = num(tableFields.tableColumnCount);
@@ -375,11 +373,20 @@ export function TablePanel() {
   const [rowSpan, setRowSpan] = useState(1);
   const [columnSpan, setColumnSpan] = useState(1);
   // Reset the span draft when the selected cell changes (a fresh cell is
-  // 1×1 from the panel's perspective until the user merges it).
-  useEffect(() => {
+  // 1×1 from the panel's perspective until the user merges it). Set while
+  // rendering, when the cell changes.
+  const cellKey = JSON.stringify([
+    cell?.storyId,
+    cell?.tableId,
+    cell?.row,
+    cell?.col,
+  ]);
+  const [spanOf, setSpanOf] = useState(cellKey);
+  if (spanOf !== cellKey) {
+    setSpanOf(cellKey);
     setRowSpan(1);
     setColumnSpan(1);
-  }, [cell?.storyId, cell?.tableId, cell?.row, cell?.col]);
+  }
 
   const applySpan = (nextRowSpan: number, nextColumnSpan: number) => {
     if (!cell) return;
@@ -406,10 +413,12 @@ export function TablePanel() {
   //    cell/table change. ────────────────────────────────────────────
   const [headerApplied, setHeaderApplied] = useState(0);
   const [footerApplied, setFooterApplied] = useState(0);
-  useEffect(() => {
+  const [appliedOf, setAppliedOf] = useState(cell?.tableId);
+  if (appliedOf !== cell?.tableId) {
+    setAppliedOf(cell?.tableId);
     setHeaderApplied(0);
     setFooterApplied(0);
-  }, [cell?.tableId]);
+  }
 
   const headerFooterOp = (
     op:

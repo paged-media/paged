@@ -79,6 +79,14 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
     formerPaths: ["File/Save (.paged)"],
   },
   {
+    // Direct Layout 13.11 — a copy where the person chooses.
+    command: "paged.file.saveCopy",
+    path: "File",
+    label: "Save a copy…",
+    order: 32,
+    group: "save",
+  },
+  {
     command: "paged.file.close",
     path: "File",
     label: "Close",
@@ -151,20 +159,11 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
     group: "produce",
   },
   {
-    command: "paged.soon.file-package-",
-    path: "File",
-    label: "Package…",
-    order: 60,
-    group: "produce",
-    disabled: true,
-  },
-  {
-    command: "paged.soon.file-print-",
+    command: "paged.file.print",
     path: "File",
     label: "Print…",
     order: 61,
     group: "produce",
-    disabled: true,
   },
   {
     command: "paged.actions.batch",

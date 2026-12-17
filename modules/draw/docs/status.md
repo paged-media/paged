@@ -135,7 +135,7 @@ canary added is under [Releases](#releases).
   result in one undo step (the record keeps the options, every region names its image);
   a trace made **live** is traced again inside the edit that changes its image's link or
   bytes, over the recipe auto-update's step amend. An Image Trace panel holds the preset, the
-  options, Live, Trace and Re-trace; Draw ▸ Image trace… raises it.
+  options, Live, Trace and Re-trace; Draw ▸ Trace image… raises it.
 - **Recolor Artwork and the Color Guide (WP6.5).** Edit ▸ Edit colors ▸ Recolor artwork…
   raises a panel that reads the selection's colours (fills, strokes, gradient stops and
   appearance layers, heaviest first, at their display colours) and recolours them by a
@@ -230,15 +230,15 @@ first consumers' fix-ups, §12.7 the panel property row). It is on `main` and pu
   points the brush affects; Wrinkle's horizontal / vertical): a press, every drag sample and,
   while the button rests, a dwell timer step the kernel; the release writes the re-fitted
   paths (the selection's, or every path on the page with nothing selected) in one undo step.
-  **Puppet Warp** in the Free Transform flyout (and Object ▸ Puppet warp): the selection is
+  **Puppet Warp** in the Free Transform flyout (and Draw ▸ Distort and warp ▸ Puppet warp): the selection is
   meshed with three automatic pins; click adds a pin, dragging one bends the artwork live
   (as-rigid-as-possible), the ring round the selected pin turns about it, Alt+click or Delete
   removes one; mesh density and the mesh display are options. **Perspective Grid** and
-  **Perspective Selection**: a per-page one-, two- or three-point grid (View ▸ Perspective grid:
+  **Perspective Selection**: a per-page one-, two- or three-point grid (Draw ▸ Perspective ▸ Perspective grid:
   show / hide / lock / unlock / the three presets), its handles (origin, horizon, vanishing
   points, extents, cell) and the plane widget (keys 1–4); dragging artwork onto the active
   plane attaches it, attached artwork moves along its plane, and with the tool's option a drag
-  on nothing draws a rectangle or an ellipse on the plane (Object ▸ Perspective ▸ Attach to
+  on nothing draws a rectangle or an ellipse on the plane (Draw ▸ Perspective ▸ Attach to
   active plane / Release with perspective). Each artwork change is one undo step; grid edits
   are a view setting and do not undo.
 - **Typed commands.** 139 of the 149 commands have a typed twin with the same id; ten

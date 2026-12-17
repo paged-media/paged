@@ -170,11 +170,11 @@ test.describe("journey · paged.slide effects", () => {
     expect(s1.match(/<a:bevelT/g)?.length).toBeGreaterThanOrEqual(12);
   });
 
-  test("Slide ▸ Format Painter; twice quickly it keeps painting until Esc @feat:plugin-slide.native-effects @level:happy", async ({
+  test("Presentations ▸ Format Painter; twice quickly it keeps painting until Esc @feat:plugin-slide.native-effects @level:happy", async ({
     page,
   }) => {
     covers(
-      "menu:Slide/Format Painter",
+      "menu:Presentations/Format Painter",
       "command:media.paged.slide.command.formatPainter",
       "command:media.paged.slide.command.formatPainterOff",
       "keybinding:escape→media.paged.slide.command.formatPainterOff",
@@ -198,7 +198,7 @@ test.describe("journey · paged.slide effects", () => {
     await click(page, designer, byId(104));
     await clickEntry(
       page,
-      "Slide/Format Painter",
+      "Presentations/Format Painter",
       "media.paged.slide.command.formatPainter",
     );
     await click(page, designer, byId(105));

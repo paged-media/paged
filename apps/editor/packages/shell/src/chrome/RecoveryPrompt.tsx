@@ -17,16 +17,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The recovery prompt (editor ADR 1204; the UX strategy's §6.2; UX audit
-// F-06): after the editor closed with unsaved work — a crash, a reload, a
-// closed tab — it offers the journal's copy back. Restore recovered work,
+// The recovery prompt (editor ADR 1204, amended 2026-12-17; the UX
+// strategy's §6.2; UX audit F-06; Direct Layout 13.03): after the editor
+// closed with unsaved work — a crash, a reload, a closed tab — it offers
+// the journal's copy back. It says how many changes the copy holds and
+// the name the restored document opens under. Restore recovered work,
 // Compare with the saved version, Discard the recovered copy, or Not now
 // (Escape: the copy stays and is offered at the next start). Restoring
 // opens the copy as a new document and never writes over the saved version
-// (UXI-MUT-010).
+// (UXI-MUT-010). Discard takes two explicit steps: the first asks, naming
+// the changes it loses, with Cancel focused; only the second discards.
 
 import type { RecoveryCheckpoint } from "@paged-media/repository";
 import { useState, useSyncExternalStore } from "react";
+import { ConfirmButton } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { Button } from "../components/ui/button";
@@ -135,12 +139,30 @@ function RecoveryQuestion({
         <DialogHeader>
           <DialogTitle>{strings.t(RECOVERY_PROMPT.title)}</DialogTitle>
           <DialogDescription data-testid="recovery-body">
+            {checkpoint.edits > 0 && (
+              <span data-testid="recovery-ended">
+                {strings.t(RECOVERY_PROMPT.ended, {
+                  count: checkpoint.edits,
+                })}{" "}
+              </span>
+            )}
             {strings.t(RECOVERY_PROMPT.body, {
               name,
               time: time(checkpoint.at),
             })}
           </DialogDescription>
         </DialogHeader>
+        <dl style={compareStyle} data-testid="recovery-restore-as">
+          <dt style={termStyle}>{strings.t(RECOVERY_PROMPT.restoreAs)}</dt>
+          <dd style={defStyle} />
+          <dt style={termStyle}>{strings.t(RECOVERY_PROMPT.restoreName)}</dt>
+          <dd style={defStyle} data-testid="recovery-restore-name">
+            {strings.t(RECOVERY.recoveredName, { name })}
+          </dd>
+          <p style={{ ...defStyle, gridColumn: "1 / -1" }}>
+            {strings.t(RECOVERY_PROMPT.keeps)}
+          </p>
+        </dl>
         {comparing && (
           <dl data-testid="recovery-compare" style={compareStyle}>
             <dt style={termStyle}>
@@ -182,21 +204,29 @@ function RecoveryQuestion({
             </p>
           </dl>
         )}
-        <DialogFooter className="gap-2 sm:justify-between">
-          <Button
-            type="button"
-            variant="ghost"
+        <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+          <ConfirmButton
             data-testid="recovery-discard"
             disabled={busy}
-            onClick={() => {
+            target={`${checkpoint.session}:${checkpoint.seq}`}
+            label={strings.t(RECOVERY_PROMPT.discardCount, {
+              count: checkpoint.edits,
+            })}
+            question={strings.t(RECOVERY_PROMPT.discardQuestion, { name })}
+            details={strings.t(RECOVERY_PROMPT.discardDetails, {
+              count: checkpoint.edits,
+            })}
+            confirmLabel={strings.t(RECOVERY_PROMPT.discardAction, {
+              count: checkpoint.edits,
+            })}
+            style={discardStyle}
+            onConfirm={() => {
               setBusy(true);
               void discardCheckpoint(scope, checkpoint).finally(() =>
                 setBusy(false),
               );
             }}
-          >
-            {strings.t(RECOVERY_PROMPT.discard)}
-          </Button>
+          />
           <div className="flex gap-2">
             <Button
               type="button"
@@ -252,4 +282,13 @@ const termStyle: React.CSSProperties = {
 const defStyle: React.CSSProperties = {
   margin: 0,
   color: "var(--pg-muted-fg)",
+};
+
+const discardStyle: React.CSSProperties = {
+  border: "none",
+  background: "transparent",
+  color: "var(--pg-muted-fg)",
+  fontSize: 13,
+  cursor: "pointer",
+  padding: "0 8px",
 };

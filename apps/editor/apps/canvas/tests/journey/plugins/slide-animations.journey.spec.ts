@@ -131,13 +131,13 @@ test.describe("journey · paged.slide animations", () => {
     await page.keyboard.press("Escape");
   });
 
-  test("Animations ▸ Animation Pane, Preview Animations and Animation Painter @feat:plugin-slide.animations @level:happy", async ({
+  test("Presentations ▸ Animation Pane, Preview Animations and Animation Painter @feat:plugin-slide.animations @level:happy", async ({
     page,
   }) => {
     covers(
-      "menu:Animations/Animation Pane",
-      "menu:Animations/Preview Animations",
-      "menu:Animations/Animation Painter",
+      "menu:Presentations/Animation Pane",
+      "menu:Presentations/Preview Animations",
+      "menu:Presentations/Animation Painter",
       "command:media.paged.slide.command.animationPane",
       "command:media.paged.slide.command.previewAnimations",
       "command:media.paged.slide.command.animationPainter",
@@ -151,7 +151,7 @@ test.describe("journey · paged.slide animations", () => {
     await designer.selectElement(shapes[0].kind, shapes[0].id);
     await clickEntry(
       page,
-      "Animations/Animation Pane",
+      "Presentations/Animation Pane",
       "media.paged.slide.command.animationPane",
     );
     const pane = page.locator("[data-animations-panel]");
@@ -164,7 +164,7 @@ test.describe("journey · paged.slide animations", () => {
     // Preview plays the slide's animations over it in the editor.
     await clickEntry(
       page,
-      "Animations/Preview Animations",
+      "Presentations/Preview Animations",
       "media.paged.slide.command.previewAnimations",
     );
     await expect(
@@ -175,7 +175,7 @@ test.describe("journey · paged.slide animations", () => {
     await designer.selectElement(shapes[0].kind, shapes[0].id);
     await clickEntry(
       page,
-      "Animations/Animation Painter",
+      "Presentations/Animation Painter",
       "media.paged.slide.command.animationPainter",
     );
     // Select the next shape as a click does (the host's selection, which

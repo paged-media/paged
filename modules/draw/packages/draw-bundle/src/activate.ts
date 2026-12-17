@@ -398,7 +398,7 @@ export function activate(host: BundleHost): BundleHandle {
     ...makePathOptionsPanel(host),
   });
   // WP6.6 — IMAGE TRACE options: the presets, the options they set, Live,
-  // Trace and Re-trace (the Draw ▸ Image trace… row raises it).
+  // Trace and Re-trace (the Draw ▸ Trace image… row raises it).
   host.contribute.panel({
     id: IMAGE_TRACE_PANEL_ID,
     icon: "ui-filter",

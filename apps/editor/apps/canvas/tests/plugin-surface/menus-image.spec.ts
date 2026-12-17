@@ -19,10 +19,11 @@
 
 // PLUGIN MENUS — paged.image (modules/image/glue/src/menu.ts).
 //
-// Two hundred and twenty-eight entries: two hundred and twenty-five under the Image menu (folded into
-// Plugins ▸ Image; shown as a context menu inside a raster frame) and three
-// under the host's Edit menu (Edit ▸ Selection to path, Edit ▸ Path to
-// selection, Edit ▸ Content-aware fill…).
+// Every entry is under the Image menu (folded into Plugins ▸ Image;
+// shown as a context menu inside a raster frame), the host's Edit rows
+// among them since editor ADR 1248 (Image ▸ Selection ▸
+// Selection to path and Path to selection, Image ▸ Brushes and fill ▸
+// Content-aware fill…).
 //
 // THE STATE IS A DOCUMENT WITH NO IMAGE OPEN, deliberately: paged.image's
 // kernels are WebGPU-only and this lane's Chromium has no adapter, so an
@@ -71,12 +72,12 @@ test.describe.serial("plugin menus — paged.image", () => {
     await close();
   });
 
-  test("Image/Open image panel — with no image open, raises the Image panel", async () => {
-    covers("menu:Image/Open image panel");
-    await expectGreyedAndInert(bare, "Image/Open image panel");
+  test("Image/Layers/Open image panel — with no image open, raises the Image panel", async () => {
+    covers("menu:Image/Layers/Open image panel");
+    await expectGreyedAndInert(bare, "Image/Layers/Open image panel");
     const out = await clickEntry(
       live,
-      "Image/Open image panel",
+      "Image/Layers/Open image panel",
       "media.paged.image.command.openImage",
     );
     expect(out.shell).toEqual([
@@ -143,12 +144,12 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Apply crop — runs commitCrop; with no image open it changes nothing", async () => {
-    covers("menu:Image/Apply crop");
-    await expectGreyedAndInert(bare, "Image/Apply crop");
+  test("Image/Size and crop/Apply crop — runs commitCrop; with no image open it changes nothing", async () => {
+    covers("menu:Image/Size and crop/Apply crop");
+    await expectGreyedAndInert(bare, "Image/Size and crop/Apply crop");
     const out = await clickEntry(
       live,
-      "Image/Apply crop",
+      "Image/Size and crop/Apply crop",
       "media.paged.image.command.commitCrop",
     );
     expect(out.shell).toEqual([]);
@@ -157,13 +158,13 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Type/Warp text… — raises the Image panel (its Warp text section)", async () => {
-    covers("menu:Image/Type/Warp text…");
+  test("Image/Paths and type/Warp text… — raises the Image panel (its Warp text section)", async () => {
+    covers("menu:Image/Paths and type/Warp text…");
     covers("command:media.paged.image.command.warpText");
-    await expectGreyedAndInert(bare, "Image/Type/Warp text…");
+    await expectGreyedAndInert(bare, "Image/Paths and type/Warp text…");
     const out = await clickEntry(
       live,
-      "Image/Type/Warp text…",
+      "Image/Paths and type/Warp text…",
       "media.paged.image.command.warpText",
     );
     expect(out.shell).toEqual([
@@ -174,13 +175,16 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Type/Rasterize type layer — raises the Image panel; with no type layer it changes nothing", async () => {
-    covers("menu:Image/Type/Rasterize type layer");
+  test("Image/Paths and type/Rasterize type layer — raises the Image panel; with no type layer it changes nothing", async () => {
+    covers("menu:Image/Paths and type/Rasterize type layer");
     covers("command:media.paged.image.command.rasterizeType");
-    await expectGreyedAndInert(bare, "Image/Type/Rasterize type layer");
+    await expectGreyedAndInert(
+      bare,
+      "Image/Paths and type/Rasterize type layer",
+    );
     const out = await clickEntry(
       live,
-      "Image/Type/Rasterize type layer",
+      "Image/Paths and type/Rasterize type layer",
       "media.paged.image.command.rasterizeType",
     );
     expect(out.shell).toEqual([
@@ -191,13 +195,16 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Type/Paint text into layer — raises the Image panel; with no image open it changes nothing", async () => {
-    covers("menu:Image/Type/Paint text into layer");
+  test("Image/Paths and type/Paint text into layer — raises the Image panel; with no image open it changes nothing", async () => {
+    covers("menu:Image/Paths and type/Paint text into layer");
     covers("command:media.paged.image.command.paintTextIntoLayer");
-    await expectGreyedAndInert(bare, "Image/Type/Paint text into layer");
+    await expectGreyedAndInert(
+      bare,
+      "Image/Paths and type/Paint text into layer",
+    );
     const out = await clickEntry(
       live,
-      "Image/Type/Paint text into layer",
+      "Image/Paths and type/Paint text into layer",
       "media.paged.image.command.paintTextIntoLayer",
     );
     expect(out.shell).toEqual([
@@ -208,12 +215,15 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Load brush library (.abr)… — raises the Image panel and asks for an .abr file", async () => {
-    covers("menu:Image/Load brush library (.abr)…");
-    await expectGreyedAndInert(bare, "Image/Load brush library (.abr)…");
+  test("Image/Brushes and fill/Load brush library (.abr)… — raises the Image panel and asks for an .abr file", async () => {
+    covers("menu:Image/Brushes and fill/Load brush library (.abr)…");
+    await expectGreyedAndInert(
+      bare,
+      "Image/Brushes and fill/Load brush library (.abr)…",
+    );
     const out = await clickEntry(
       live,
-      "Image/Load brush library (.abr)…",
+      "Image/Brushes and fill/Load brush library (.abr)…",
       "media.paged.image.command.loadBrushLibrary",
     );
     expect(out.shell).toEqual([
@@ -224,24 +234,24 @@ test.describe.serial("plugin menus — paged.image", () => {
   });
 
   // Image ADR 477 — snapshots, History Options and the Preset Manager.
-  test("Image/History/New snapshot — with no image open, takes none and leaves the document alone", async () => {
-    covers("menu:Image/History/New snapshot");
-    await expectGreyedAndInert(bare, "Image/History/New snapshot");
+  test("Image/Image history/New snapshot — with no image open, takes none and leaves the document alone", async () => {
+    covers("menu:Image/Image history/New snapshot");
+    await expectGreyedAndInert(bare, "Image/Image history/New snapshot");
     const out = await clickEntry(
       live,
-      "Image/History/New snapshot",
+      "Image/Image history/New snapshot",
       "media.paged.image.command.newSnapshot",
     );
     expect(out.shell).toEqual([]);
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/History/History options… — raises the Image panel, where the dialog opens", async () => {
-    covers("menu:Image/History/History options…");
-    await expectGreyedAndInert(bare, "Image/History/History options…");
+  test("Image/Image history/History options… — raises the Image panel, where the dialog opens", async () => {
+    covers("menu:Image/Image history/History options…");
+    await expectGreyedAndInert(bare, "Image/Image history/History options…");
     const out = await clickEntry(
       live,
-      "Image/History/History options…",
+      "Image/Image history/History options…",
       "media.paged.image.command.historyOptions",
     );
     expect(out.shell).toEqual([
@@ -250,12 +260,12 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Presets/Preset manager… — raises the Image panel, where the dialog opens", async () => {
-    covers("menu:Image/Presets/Preset manager…");
-    await expectGreyedAndInert(bare, "Image/Presets/Preset manager…");
+  test("Image/Brushes and fill/Preset manager… — raises the Image panel, where the dialog opens", async () => {
+    covers("menu:Image/Brushes and fill/Preset manager…");
+    await expectGreyedAndInert(bare, "Image/Brushes and fill/Preset manager…");
     const out = await clickEntry(
       live,
-      "Image/Presets/Preset manager…",
+      "Image/Brushes and fill/Preset manager…",
       "media.paged.image.command.presetManager",
     );
     expect(out.shell).toEqual([
@@ -264,12 +274,12 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Commit edits to the document — runs commitImage; with no image open it changes nothing", async () => {
-    covers("menu:Image/Commit edits to the document");
-    await expectGreyedAndInert(bare, "Image/Commit edits to the document");
+  test("Image/Commit image edits — runs commitImage; with no image open it changes nothing", async () => {
+    covers("menu:Image/Commit image edits");
+    await expectGreyedAndInert(bare, "Image/Commit image edits");
     const out = await clickEntry(
       live,
-      "Image/Commit edits to the document",
+      "Image/Commit image edits",
       "media.paged.image.command.commitImage",
     );
     expect(out.shell).toEqual([]);
@@ -278,13 +288,16 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Apply perspective crop — runs commitPerspectiveCrop; with no quad drawn it changes nothing @feat:image.editor.transform-warp", async () => {
-    covers("menu:Image/Apply perspective crop");
+  test("Image/Size and crop/Apply perspective crop — runs commitPerspectiveCrop; with no quad drawn it changes nothing @feat:image.editor.transform-warp", async () => {
+    covers("menu:Image/Size and crop/Apply perspective crop");
     covers("command:media.paged.image.command.commitPerspectiveCrop");
-    await expectGreyedAndInert(bare, "Image/Apply perspective crop");
+    await expectGreyedAndInert(
+      bare,
+      "Image/Size and crop/Apply perspective crop",
+    );
     const out = await clickEntry(
       live,
-      "Image/Apply perspective crop",
+      "Image/Size and crop/Apply perspective crop",
       "media.paged.image.command.commitPerspectiveCrop",
     );
     expect(out.shell).toEqual([]);
@@ -293,12 +306,12 @@ test.describe.serial("plugin menus — paged.image", () => {
     );
   });
 
-  test("Image/Brush/Brush settings — raises the Brush Settings panel", async () => {
-    covers("menu:Image/Brush/Brush settings");
-    await expectGreyedAndInert(bare, "Image/Brush/Brush settings");
+  test("Image/Brushes and fill/Brush settings — raises the Brush Settings panel", async () => {
+    covers("menu:Image/Brushes and fill/Brush settings");
+    await expectGreyedAndInert(bare, "Image/Brushes and fill/Brush settings");
     const out = await clickEntry(
       live,
-      "Image/Brush/Brush settings",
+      "Image/Brushes and fill/Brush settings",
       "media.paged.image.command.openBrushSettings",
     );
     expect(out.shell).toEqual([
@@ -307,12 +320,12 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Brush/Brush presets — raises the Brush Presets panel", async () => {
-    covers("menu:Image/Brush/Brush presets");
-    await expectGreyedAndInert(bare, "Image/Brush/Brush presets");
+  test("Image/Brushes and fill/Brush presets — raises the Brush Presets panel", async () => {
+    covers("menu:Image/Brushes and fill/Brush presets");
+    await expectGreyedAndInert(bare, "Image/Brushes and fill/Brush presets");
     const out = await clickEntry(
       live,
-      "Image/Brush/Brush presets",
+      "Image/Brushes and fill/Brush presets",
       "media.paged.image.command.openBrushPresets",
     );
     expect(out.shell).toEqual([
@@ -321,12 +334,15 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Brush/Define brush preset… — with no image open, raises the presets panel and defines nothing", async () => {
-    covers("menu:Image/Brush/Define brush preset…");
-    await expectGreyedAndInert(bare, "Image/Brush/Define brush preset…");
+  test("Image/Brushes and fill/Define brush preset… — with no image open, raises the presets panel and defines nothing", async () => {
+    covers("menu:Image/Brushes and fill/Define brush preset…");
+    await expectGreyedAndInert(
+      bare,
+      "Image/Brushes and fill/Define brush preset…",
+    );
     const out = await clickEntry(
       live,
-      "Image/Brush/Define brush preset…",
+      "Image/Brushes and fill/Define brush preset…",
       "media.paged.image.command.defineBrushPreset",
     );
     expect(out.shell).toEqual([
@@ -335,12 +351,15 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Brush/Import brush presets… — raises the presets panel and asks for an .abr or .json", async () => {
-    covers("menu:Image/Brush/Import brush presets…");
-    await expectGreyedAndInert(bare, "Image/Brush/Import brush presets…");
+  test("Image/Brushes and fill/Import brush presets… — raises the presets panel and asks for an .abr or .json", async () => {
+    covers("menu:Image/Brushes and fill/Import brush presets…");
+    await expectGreyedAndInert(
+      bare,
+      "Image/Brushes and fill/Import brush presets…",
+    );
     const out = await clickEntry(
       live,
-      "Image/Brush/Import brush presets…",
+      "Image/Brushes and fill/Import brush presets…",
       "media.paged.image.command.importBrushPresets",
     );
     expect(out.shell).toEqual([
@@ -350,15 +369,15 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Brush/Export brush presets (.abr)… — saves brush-presets.abr", async () => {
-    covers("menu:Image/Brush/Export brush presets (.abr)…");
+  test("Image/Brushes and fill/Export brush presets (.abr)… — saves brush-presets.abr", async () => {
+    covers("menu:Image/Brushes and fill/Export brush presets (.abr)…");
     await expectGreyedAndInert(
       bare,
-      "Image/Brush/Export brush presets (.abr)…",
+      "Image/Brushes and fill/Export brush presets (.abr)…",
     );
     const out = await clickEntry(
       live,
-      "Image/Brush/Export brush presets (.abr)…",
+      "Image/Brushes and fill/Export brush presets (.abr)…",
       "media.paged.image.command.exportBrushPresetsAbr",
     );
     expect(out.shell).toEqual([
@@ -367,15 +386,15 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Brush/Export brush presets (.json)… — saves brush-presets.json", async () => {
-    covers("menu:Image/Brush/Export brush presets (.json)…");
+  test("Image/Brushes and fill/Export brush presets (.json)… — saves brush-presets.json", async () => {
+    covers("menu:Image/Brushes and fill/Export brush presets (.json)…");
     await expectGreyedAndInert(
       bare,
-      "Image/Brush/Export brush presets (.json)…",
+      "Image/Brushes and fill/Export brush presets (.json)…",
     );
     const out = await clickEntry(
       live,
-      "Image/Brush/Export brush presets (.json)…",
+      "Image/Brushes and fill/Export brush presets (.json)…",
       "media.paged.image.command.exportBrushPresetsJson",
     );
     expect(out.shell).toEqual([
@@ -384,12 +403,15 @@ test.describe.serial("plugin menus — paged.image", () => {
     expect(out.after).toBe(out.before);
   });
 
-  test("Image/Brush/Lock transparent pixels — runs toggleLockTransparent and leaves the document alone", async () => {
-    covers("menu:Image/Brush/Lock transparent pixels");
-    await expectGreyedAndInert(bare, "Image/Brush/Lock transparent pixels");
+  test("Image/Brushes and fill/Lock transparent pixels — runs toggleLockTransparent and leaves the document alone", async () => {
+    covers("menu:Image/Brushes and fill/Lock transparent pixels");
+    await expectGreyedAndInert(
+      bare,
+      "Image/Brushes and fill/Lock transparent pixels",
+    );
     const out = await clickEntry(
       live,
-      "Image/Brush/Lock transparent pixels",
+      "Image/Brushes and fill/Lock transparent pixels",
       "media.paged.image.command.toggleLockTransparent",
     );
     expect(out.shell).toEqual([]);
@@ -397,12 +419,12 @@ test.describe.serial("plugin menus — paged.image", () => {
   });
 
   // WP5.8 — Edit ▸ Content-Aware Fill… and Image ▸ Clone source.
-  test("Image/Clone source — raises the Clone Source panel", async () => {
-    covers("menu:Image/Clone source");
-    await expectGreyedAndInert(bare, "Image/Clone source");
+  test("Image/Brushes and fill/Clone source — raises the Clone Source panel", async () => {
+    covers("menu:Image/Brushes and fill/Clone source");
+    await expectGreyedAndInert(bare, "Image/Brushes and fill/Clone source");
     const out = await clickEntry(
       live,
-      "Image/Clone source",
+      "Image/Brushes and fill/Clone source",
       "media.paged.image.command.openCloneSource",
     );
     expect(out.shell).toEqual([

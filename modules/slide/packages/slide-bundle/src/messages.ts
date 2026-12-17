@@ -279,6 +279,21 @@ defineMessages("menu", {
   Design: "Design",
   Themes: "Themes",
   "Browse for Themes…": "Browse for Themes…",
+  // The Direct Layout routes (editor ADR 1248; menu-routes.ts): the
+  // Presentations directory and its section headings, File ▸ Open by
+  // format and Other formats, Insert ▸ Slide media. The former segments
+  // above stay: search reads a moved row's old path through them.
+  Presentations: "Presentations",
+  "Slide editing": "Slide editing",
+  Presenting: "Presenting",
+  "Slide sorter": "Slide sorter",
+  "Slide master": "Slide master",
+  "Open by format": "Open by format",
+  "Other formats": "Other formats",
+  "PowerPoint deck…": "PowerPoint deck…",
+  "Export presentation…": "Export presentation…",
+  "Save as presentation template…": "Save as presentation template…",
+  "Slide media": "Slide media",
 });
 
 /** The palette category of this bundle's commands (an identity, labelled
@@ -443,7 +458,7 @@ export const SMARTART = defineMessages("slide.smartart", {
   hint: "Enter writes the text; Shift+Enter starts a new paragraph. Points are edited, not added: the diagram keeps its layout.",
 });
 
-/** Design ▸ Themes and the deck's document styles (slide ADRs 713, 719;
+/** Presentations ▸ Themes and the deck's document styles (slide ADRs 713, 719;
  *  panels/design-panel.tsx). */
 export const DESIGN = defineMessages("slide.design", {
   title: "Design",

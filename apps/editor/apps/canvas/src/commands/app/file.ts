@@ -41,6 +41,7 @@ import {
   PAGED_FILE_OPEN_PDF,
   PAGED_FILE_OPEN_RECENT,
   PAGED_FILE_SAVE_AS_IDML,
+  PAGED_FILE_SAVE_COPY,
   PAGED_FILE_SAVE_PAGED,
 } from "./ids";
 import type { AppCommandHandlers } from "./handlers";
@@ -102,6 +103,7 @@ export const FILE_MENU_ITEMS: RouteContribution[] = [
   placed(PAGED_FILE_OPEN_RECENT),
   placed(PAGED_FILE_CLOSE),
   placed(PAGED_FILE_SAVE_PAGED),
+  placed(PAGED_FILE_SAVE_COPY),
   placed(PAGED_FILE_SAVE_AS_IDML),
 ];
 

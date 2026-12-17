@@ -29,20 +29,70 @@ import { Tree } from "./Tree";
 import { Properties } from "./Properties";
 import { RenderPane } from "./RenderPane";
 
+/** What a read answered: its value, or the error it threw. */
+type Read<T> = { ok: true; value: T } | { ok: false; error: string };
+
+function readOf<T>(read: () => T): Read<T> {
+  try {
+    return { ok: true, value: read() };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/** A page rendered to a PNG object URL (the caller revokes it). */
+function pagePicture(client: InspectorClient, pageIndex: number): string {
+  const png = client.renderPage(pageIndex, 144);
+  // wasm-bindgen returns a Uint8Array backed by `ArrayBufferLike`;
+  // TS strict can't prove it isn't a SharedArrayBuffer. Cast via
+  // BlobPart — the runtime value is always a plain ArrayBuffer.
+  const blob = new Blob([png as unknown as BlobPart], { type: "image/png" });
+  return URL.createObjectURL(blob);
+}
+
 export function App() {
   const [client, setClient] = useState<InspectorClient | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<NodeId | null>(null);
   const [descriptors, setDescriptors] = useState<PropertyDescriptor[]>([]);
-  const [renderEpoch, setRenderEpoch] = useState(0);
   const [pageIndex, setPageIndex] = useState(0);
-  // The scene tree is read where it changes (a file opened, a mutation
-  // applied) and kept in state. Read from `client` during render, it would
-  // be computed once per client: the client object stays the same while
-  // its document changes (ADR 229).
+  // The page as a picture: its object URL, or why it did not render.
+  const [picture, setPicture] = useState<Read<string> | null>(null);
+  // The scene tree, the selected node's properties and the page picture
+  // are read where they change (a file opened, a node or page picked, a
+  // mutation applied) and kept in state. Read from `client` during
+  // render, they would be computed once per client: the client object
+  // stays the same while its document changes (ADR 229).
   const [tree, setTree] = useState<ReturnType<InspectorClient["tree"]> | null>(
     null,
   );
+
+  // A replaced picture's URL is released (and the last one at unmount).
+  const pictureUrl = picture?.ok ? picture.value : null;
+  useEffect(
+    () => () => {
+      if (pictureUrl) URL.revokeObjectURL(pictureUrl);
+    },
+    [pictureUrl],
+  );
+
+  const showPage = (c: InspectorClient, index: number) => {
+    setPageIndex(index);
+    setPicture(readOf(() => pagePicture(c, index)));
+  };
+
+  const describe = (c: InspectorClient | null, node: NodeId | null) => {
+    if (!c || !node) {
+      setDescriptors([]);
+      return;
+    }
+    const read = readOf(() => c.properties(node));
+    if (read.ok) setDescriptors(read.value);
+    else setError(read.error);
+  };
 
   const handleFile = async (file: File) => {
     try {
@@ -53,35 +103,27 @@ export function App() {
       setTree(c.tree());
       setSelected(null);
       setDescriptors([]);
-      setPageIndex(0);
-      setRenderEpoch((e) => e + 1);
+      showPage(c, 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
 
-  useEffect(() => {
-    if (!client || !selected) {
-      setDescriptors([]);
-      return;
-    }
-    try {
-      setDescriptors(client.properties(selected));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  }, [client, selected, renderEpoch]);
+  const select = (node: NodeId | null) => {
+    setSelected(node);
+    describe(client, node);
+  };
 
   const applyMutation = (mutation: Mutation) => {
     if (!client) return;
     try {
       client.apply(mutation);
       setTree(client.tree());
-      // Trigger re-fetch of descriptors + re-render of PNG. This is
-      // the "live, not snapshot" stand-in for M0; a real subscription
-      // path lands once paged-mutate's Notifier surfaces through the
-      // bridge.
-      setRenderEpoch((e) => e + 1);
+      // Re-read the properties and re-render the page. This is the "live,
+      // not snapshot" stand-in for M0; a real subscription path lands
+      // once paged-mutate's Notifier surfaces through the bridge.
+      describe(client, selected);
+      showPage(client, pageIndex);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -100,8 +142,12 @@ export function App() {
             <Tree
               tree={tree}
               selectedKey={selected ? nodeKey(selected) : null}
-              onSelect={setSelected}
-              onSelectPage={setPageIndex}
+              onSelect={select}
+              onSelectPage={(index) => {
+                // A frame click names its page too: the page on show is
+                // not rendered again.
+                if (index !== pageIndex) showPage(client, index);
+              }}
             />
           ) : (
             <Empty>Drop or pick an IDML to begin.</Empty>
@@ -109,11 +155,7 @@ export function App() {
         </aside>
         <section className="pane pane-render">
           {client ? (
-            <RenderPane
-              client={client}
-              pageIndex={pageIndex}
-              epoch={renderEpoch}
-            />
+            <RenderPane picture={picture} pageIndex={pageIndex} />
           ) : (
             <Empty />
           )}

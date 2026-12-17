@@ -48,7 +48,7 @@
 // panel actually takes you to the story on canvas — in addition to the
 // caret-at-head content selection the text tool drives.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   CockpitPanelHeader,
@@ -218,9 +218,16 @@ export function StoriesPanel() {
   // selection so the canvas caret and the inspector agree, but keep a
   // local mirror so a click selects even when no caret has landed yet.
   const [inspectedId, setInspectedId] = useState<string | null>(null);
-  useEffect(() => {
-    if (contentSelection?.storyId) setInspectedId(contentSelection.storyId);
-  }, [contentSelection?.storyId]);
+  // A caret landing in another story inspects it (set while rendering,
+  // when the caret's story changes).
+  const caretStoryId = contentSelection?.storyId;
+  const [followedStoryId, setFollowedStoryId] = useState<
+    string | null | undefined
+  >(null);
+  if (followedStoryId !== caretStoryId) {
+    setFollowedStoryId(caretStoryId);
+    if (caretStoryId) setInspectedId(caretStoryId);
+  }
 
   if (stories === null) {
     return (

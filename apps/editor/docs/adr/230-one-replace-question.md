@@ -60,3 +60,23 @@ cancel, save and do it again, and its text said Cmd+S on every platform.
 - A drop of an image, a Word or a spreadsheet file still opens it as a document when an
   importer opens it; placing such a file into the open document instead (F-03) is a separate
   decision.
+
+## Amendment (2026-12-17): Cancel starts with focus; the question names what it costs
+
+Amended 2026-12-17 by Direct Layout track DG (13.14), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Cancel is the default button**, replacing decision 2's "the default button is Save". Enter on
+  a question nobody read keeps the document; Save and Don't save each take a deliberate choice.
+- **The question names the cost.** It counts the unsaved edits (the client's `unsavedEdits`, edits
+  since the last save or the opening), says where Save writes (the open file, a new `.paged` for an
+  imported source, the browser library, the embedding host, or the library and a download), and,
+  when another document is waiting, names it with where it was asked for (File ▸ Open…, Open
+  recent). For an open, the buttons read "Save and open" and "Open without saving · Lose N edits";
+  the question is asked once per replacement, as before.
+- A save that fails or is cancelled keeps the document, unchanged from decision 2; the failure is
+  now said (Couldn't update file, ADR 1203's amendment of this date).
+
+Tests: `apps/canvas/test/shell/save-dialogs.dom.test.tsx` (DL-13.14: a save that fails while B
+replaces A keeps A open with its zoom, selection, destination and seven edits; B never loads) and
+`apps/canvas/test/shell/document-replace.dom.test.tsx` (Cancel focused).

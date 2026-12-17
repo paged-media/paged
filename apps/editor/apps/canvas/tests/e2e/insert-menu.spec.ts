@@ -79,7 +79,7 @@ test.describe("C1 — the Insert menu reaches plugin content", () => {
       .toBe(true);
   });
 
-  test("AC-INSERT-1 — every plugin content type has an Object ▸ Insert entry @feat:editor-shell.menus @feat:plugin-platform.bundle-lifecycle @level:happy", async ({
+  test("AC-INSERT-1 — every plugin content type has an Insert entry @feat:editor-shell.menus @feat:plugin-platform.bundle-lifecycle @level:happy", async ({
     page,
   }) => {
     const items = await menuItems(page);
@@ -96,11 +96,12 @@ test.describe("C1 — the Insert menu reaches plugin content", () => {
       expect(paths, `${p} disappeared`).toContain(p);
     }
 
+    // The plugins' own, in the Insert menu's sections (editor ADR 1248).
     for (const p of [
-      "Object/Insert web frame",
-      "Object/Insert spreadsheet…",
-      "Object/Insert Word document…",
-      "Object/Insert data binding…",
+      "Insert/Documents and embeds/Web frame",
+      "Insert/Documents and embeds/Spreadsheet…",
+      "Insert/Documents and embeds/Word document…",
+      "Insert/Fields and data/Data binding…",
     ]) {
       expect(paths, `${p} missing`).toContain(p);
     }

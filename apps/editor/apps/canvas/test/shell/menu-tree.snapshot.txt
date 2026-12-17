@@ -12,6 +12,7 @@
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
   Save  {paged.file.savePaged, order 30, group save}
+  Save a copy…  {paged.file.saveCopy, order 32, group save}
   Close  {paged.file.close, order 34, group save}
   ---
   Place image…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
@@ -25,8 +26,7 @@
     SVG selection…  (when)  {paged.file.exportSvgSelection, order 55.01, group produce}
     Asset export…  (when)  {paged.file.assetExport, order 55.02, group produce}
   Export center  {paged.panel.show.paged.export-center, order 56, group produce}
-  Package…  (soon)  {paged.soon.file-package-, order 60, group produce}
-  Print…  (soon)  {paged.soon.file-print-, order 61, group produce}
+  Print…  {paged.file.print, order 61, group produce}
   ---
   > Automate  {order 70, group automate}
     Batch…  {paged.actions.batch, order 70, group automate}
@@ -314,7 +314,7 @@
   Document setup  {paged.panel.show.paged.document-setup, order 31, group setup}
   Margins and columns  {paged.panel.show.paged.margins-columns, order 32, group setup}
   Ruler guides  {paged.panel.show.paged.guides, order 33, group setup}
-  Create guides…  (soon)  {paged.soon.layout-create-guides-, order 34, group setup}
+  Create guides…  {paged.layout.createGuides, order 34, group setup}
 # View
   Proof view  [ ]  {paged.view.toggleScreenPreview, order 1, group proof}
   > Preview options  {order 2, group proof}
@@ -507,6 +507,7 @@
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
   Speichern  {paged.file.savePaged, order 30, group save}
+  Kopie speichern…  {paged.file.saveCopy, order 32, group save}
   Schließen  {paged.file.close, order 34, group save}
   ---
   Bild platzieren…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
@@ -520,8 +521,7 @@
     SVG-Auswahl…  (when)  {paged.file.exportSvgSelection, order 55.01, group produce}
     Export von Elementen…  (when)  {paged.file.assetExport, order 55.02, group produce}
   Exportzentrale  {paged.panel.show.paged.export-center, order 56, group produce}
-  Verpacken…  (soon)  {paged.soon.file-package-, order 60, group produce}
-  Drucken…  (soon)  {paged.soon.file-print-, order 61, group produce}
+  Drucken…  {paged.file.print, order 61, group produce}
   ---
   > Automatisieren  {order 70, group automate}
     Stapelverarbeitung…  {paged.actions.batch, order 70, group automate}
@@ -809,7 +809,7 @@
   Dokument einrichten  {paged.panel.show.paged.document-setup, order 31, group setup}
   Ränder und Spalten  {paged.panel.show.paged.margins-columns, order 32, group setup}
   Hilfslinien  {paged.panel.show.paged.guides, order 33, group setup}
-  Hilfslinien erstellen…  (soon)  {paged.soon.layout-create-guides-, order 34, group setup}
+  Hilfslinien erstellen…  {paged.layout.createGuides, order 34, group setup}
 # Ansicht
   Proof-Ansicht  [ ]  {paged.view.toggleScreenPreview, order 1, group proof}
   > Vorschauoptionen  {order 2, group proof}

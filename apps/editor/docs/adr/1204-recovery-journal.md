@@ -78,3 +78,39 @@ offered back as Restore, Compare or Discard, never written over the source silen
   checkpoint precedes the question), and `apps/canvas/tests/e2e/uxi-documents.spec.ts` (a reload
   with a dirty journal offers it; Restore opens the recovered model as a new document with
   nothing to undo; Discard and a save leave nothing to offer).
+
+## Amendment (2026-12-17): the prompt counts the changes; Discard takes two steps
+
+Amended 2026-12-17 by Direct Layout track DG (13.03), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- The prompt says how many unsaved changes the last session ended with and the name the restored
+  document opens under ("Restore as a new document · Name: Issue 04 (recovered)"). Not now reads
+  "Later"; it keeps the copy for the next start as before.
+- **Discard takes two explicit steps.** "Discard recovered copy… · N changes" asks first (the
+  panel kit's stable confirm, Cancel focused), naming the changes it loses; only "Discard N
+  changes" discards.
+
+Tests: `packages/shell/test/chrome/recovery-prompt.dom.test.tsx` (the two steps) and
+`apps/canvas/test/shell/recovery-restore.dom.test.tsx` (DL-13.03: Later, a reopened editor
+restores the draft as a new document, the saved version stays in the library).
+
+## Amendment 2 (2026-12-17): an editor whose engine stopped keeps its copy; Editing stopped names it
+
+Amended 2026-12-17 by Direct Layout track DG (13.25), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **A stopped editor's close is not clean.** Disposing an editor whose engine stopped (the
+  embedding host's restart, `actions.restart`) used to end its session like any close, which
+  purged the one copy of its unsaved work. It now leaves the session (`RecoverySession.leave`,
+  the close's `{ keep: true }`): the lock goes, the checkpoints stay, and the editor started
+  again is offered them like a crashed session's. Sibling editors are untouched.
+- **Editing stopped names the last confirmed copy.** The engine-failure notice shows the newest
+  checkpoint the journal confirmed in this session (time and changes, `recoveryPoint`), or says
+  that none could be confirmed, or that this editor keeps none; it only promises "reload to get
+  it back" when a copy was confirmed. Copy report puts the failure, its time, the recovery point
+  and the browser on the clipboard.
+
+Tests: `packages/repository/test/recovery.test.ts` (leave), `packages/shell/test/state/recovery-restore.test.ts`
+(a stopped editor's close keeps the seven edits for the next start) and
+`packages/shell/test/chrome/engine-failure-notice.dom.test.tsx`.

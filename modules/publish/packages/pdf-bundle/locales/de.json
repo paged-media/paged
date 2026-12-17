@@ -1,6 +1,10 @@
 {
   "menu.Convert Placed PDF to Vectors": "Platziertes PDF in Vektoren umwandeln",
+  "menu.Convert placed PDF to vectors": "Platziertes PDF in Vektoren umwandeln",
+  "menu.Import artwork": "Grafik importieren",
+  "menu.PDF": "PDF",
   "menu.PDF or AI as Vectors…": "PDF oder AI als Vektoren…",
+  "menu.PDF or AI as vectors…": "PDF oder AI als Vektoren…",
   "publish.pdfCommands.convertPlaced": "Platziertes PDF in Vektoren umwandeln",
   "publish.pdfCommands.hostCannotOpen": "diese Umgebung kann kein Dokument öffnen",
   "publish.pdfCommands.hostDeclined": "die Umgebung hat das Öffnen von {name} abgelehnt",

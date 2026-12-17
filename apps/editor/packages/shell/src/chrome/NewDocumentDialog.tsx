@@ -36,6 +36,7 @@ import {
   KitSelect,
   LengthInput,
   NumberInput,
+  formatLength,
   formatLengthPair,
   useDocumentUnitStore,
   type LengthUnit,
@@ -69,6 +70,7 @@ import {
   presetsIn,
   previewGeometry,
   PRESET_CATEGORIES,
+  columnWidth,
   readStoredSetup,
   setupOfPreset,
   validateSetup,
@@ -143,6 +145,8 @@ const M = defineMessages("shell.newDocumentDialog", {
   marginsTooWide: "The inside and outside margins leave no room on the page.",
   columnsRange: "Between 1 and 216 columns.",
   columnsTooNarrow: "The columns and gutters do not fit between the margins.",
+  columnFits: "Columns {column} wide · {available} between the margins",
+  columnNeeds: "The gutters need {needed} · {available} between the margins",
 });
 
 /** The setting the dialog remembers its last setup under (ADR 247). */
@@ -260,6 +264,10 @@ export function NewDocumentDialog() {
   };
 
   const unit = setup.unit;
+  const liveWidth = Math.max(
+    0,
+    setup.widthPt - setup.margins.inside - setup.margins.outside,
+  );
   const length = (
     label: string,
     valuePt: number,
@@ -486,6 +494,27 @@ export function NewDocumentDialog() {
                 )}
               </Row>
             </div>
+            {/* Direct Layout 13.01: the room the columns have, beside the
+                gutter, in the dialog's unit; the typed values stay. */}
+            <div
+              data-new-document-column-width={
+                columnWidth(setup) > 0 ? "fits" : "too-narrow"
+              }
+              style={readoutStyle}
+            >
+              {columnWidth(setup) > 0
+                ? strings.t(M.columnFits, {
+                    column: formatLength(columnWidth(setup), unit),
+                    available: formatLength(liveWidth, unit),
+                  })
+                : strings.t(M.columnNeeds, {
+                    needed: formatLength(
+                      Math.max(0, setup.columns - 1) * setup.gutterPt,
+                      unit,
+                    ),
+                    available: formatLength(liveWidth, unit),
+                  })}
+            </div>
             {problem(problems.columns ?? problems.gutter)}
           </div>
         </div>
@@ -711,6 +740,13 @@ const unavailableStyle: React.CSSProperties = {
   fontSize: 12,
   lineHeight: 1.4,
   color: "var(--pg-muted-fg)",
+};
+
+const readoutStyle: React.CSSProperties = {
+  margin: "-4px 0 8px",
+  fontSize: 12,
+  color: "var(--pg-muted-fg)",
+  fontVariantNumeric: "tabular-nums",
 };
 
 const problemStyle: React.CSSProperties = {

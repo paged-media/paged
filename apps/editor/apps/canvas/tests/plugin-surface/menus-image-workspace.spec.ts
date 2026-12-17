@@ -19,9 +19,11 @@
 
 // PLUGIN MENUS — paged.image's workspace rows of WP5.12 (image ADR 475,
 // extensions ADR 340), live only inside the rasterImage edit context:
-// View ▸ Rulers ▸ Pixels / Inches / Centimetres / Millimetres, Show / Lock /
-// Snap to / Clear Guides, New guide…, the slice, note, count and ruler
-// verbs, Image ▸ Straighten to ruler and Image ▸ File ▸ Export slices….
+// Image ▸ Image guides and rulers (Show / Lock / Snap to / Clear image
+// guides, New image guide…, Clear image ruler, Ruler units ▸ Pixels /
+// Inches / Centimetres / Millimetres), Image ▸ Slices, notes and counts,
+// Image ▸ Rotate and flip ▸ Straighten to ruler and Image ▸ Export image ▸
+// Export slices… (they were View's and Image's own; editor ADR 1248).
 //
 // Each row is clicked through the real bar and must run exactly its
 // command; what it does is asserted where the editor shows it: the HOST
@@ -105,8 +107,8 @@ async function enterRasterContext(page: Page): Promise<void> {
   await page.locator("body").focus();
 }
 
-/** Click a context-scoped row: View rows sit in the host's View menu, the
- *  Image rows wherever the bar shows the bundle's Image menu. */
+/** Click a context-scoped row: the Image rows wherever the bar shows the
+ *  bundle's Image menu (Plugins ▸ Image, or the context's own). */
 async function run(page: Page, path: string, command: string) {
   let route: MenuRoute = routeOf(path);
   try {
@@ -172,9 +174,13 @@ test.describe.serial(
       await page.context().close();
     });
 
-    test("View/New guide… — the dialog adds a guide the HOST draws, the rulers count pixels", async () => {
-      covers("menu:View/New guide…");
-      const out = await run(page, "View/New guide…", `${C}.newGuide`);
+    test("Image/Image guides and rulers/New image guide… — the dialog adds a guide the HOST draws, the rulers count pixels", async () => {
+      covers("menu:Image/Image guides and rulers/New image guide…");
+      const out = await run(
+        page,
+        "Image/Image guides and rulers/New image guide…",
+        `${C}.newGuide`,
+      );
       expect(out.after, "a dialog leaves the document alone").toBe(out.before);
       const dialog = page.locator("[data-image-new-guide-dialog]");
       await expect(dialog).toBeVisible();
@@ -191,12 +197,12 @@ test.describe.serial(
       );
     });
 
-    test("View/Rulers/Inches, Centimetres, Millimetres, Pixels — the host rulers change unit", async () => {
+    test("Image/Image guides and rulers/Ruler units/Inches, Centimetres, Millimetres, Pixels — the host rulers change unit", async () => {
       covers(
-        "menu:View/Rulers/Inches",
-        "menu:View/Rulers/Centimetres",
-        "menu:View/Rulers/Millimetres",
-        "menu:View/Rulers/Pixels",
+        "menu:Image/Image guides and rulers/Ruler units/Inches",
+        "menu:Image/Image guides and rulers/Ruler units/Centimetres",
+        "menu:Image/Image guides and rulers/Ruler units/Millimetres",
+        "menu:Image/Image guides and rulers/Ruler units/Pixels",
       );
       const ruler = page.locator("[data-h-ruler]");
       for (const [leaf, suffix, unit] of [
@@ -211,78 +217,132 @@ test.describe.serial(
       }
     });
 
-    test("View/Lock guides — the guide keeps drawing but cannot be grabbed", async () => {
-      covers("menu:View/Lock guides");
-      await run(page, "View/Lock guides", `${C}.toggleLockGuides`);
+    test("Image/Image guides and rulers/Lock image guides — the guide keeps drawing but cannot be grabbed", async () => {
+      covers("menu:Image/Image guides and rulers/Lock image guides");
+      await run(
+        page,
+        "Image/Image guides and rulers/Lock image guides",
+        `${C}.toggleLockGuides`,
+      );
       await expect(guides(page)).toHaveCount(1);
       await expect(page.locator("[data-workspace-guide-hit]")).toHaveCount(0);
-      await run(page, "View/Lock guides", `${C}.toggleLockGuides`);
+      await run(
+        page,
+        "Image/Image guides and rulers/Lock image guides",
+        `${C}.toggleLockGuides`,
+      );
       await expect(page.locator("[data-workspace-guide-hit]")).toHaveCount(1);
     });
 
-    test("View/Show guides — hides and shows the image's guides", async () => {
-      covers("menu:View/Show guides");
-      await run(page, "View/Show guides", `${C}.toggleGuides`);
+    test("Image/Image guides and rulers/Show image guides — hides and shows the image's guides", async () => {
+      covers("menu:Image/Image guides and rulers/Show image guides");
+      await run(
+        page,
+        "Image/Image guides and rulers/Show image guides",
+        `${C}.toggleGuides`,
+      );
       await expect(guides(page)).toHaveCount(0);
-      await run(page, "View/Show guides", `${C}.toggleGuides`);
+      await run(
+        page,
+        "Image/Image guides and rulers/Show image guides",
+        `${C}.toggleGuides`,
+      );
       await expect(guides(page)).toHaveCount(1);
     });
 
-    test("View/Snap to guides — the Workspace section follows", async () => {
-      covers("menu:View/Snap to guides");
+    test("Image/Image guides and rulers/Snap to image guides — the Workspace section follows", async () => {
+      covers("menu:Image/Image guides and rulers/Snap to image guides");
       const box = panel(page).locator("[data-image-snap-guides]");
       await expect(box).toBeChecked();
-      await run(page, "View/Snap to guides", `${C}.toggleSnapGuides`);
+      await run(
+        page,
+        "Image/Image guides and rulers/Snap to image guides",
+        `${C}.toggleSnapGuides`,
+      );
       await expect(box).not.toBeChecked();
-      await run(page, "View/Snap to guides", `${C}.toggleSnapGuides`);
+      await run(
+        page,
+        "Image/Image guides and rulers/Snap to image guides",
+        `${C}.toggleSnapGuides`,
+      );
       await expect(box).toBeChecked();
     });
 
-    test("View/Slices from guides and View/Delete all slices", async () => {
-      covers("menu:View/Slices from guides", "menu:View/Delete all slices");
-      await run(page, "View/Slices from guides", `${C}.slicesFromGuides`);
+    test("Image/Slices, notes and counts/Slices from guides and Delete all slices", async () => {
+      covers(
+        "menu:Image/Slices, notes and counts/Slices from guides",
+        "menu:Image/Slices, notes and counts/Delete all slices",
+      );
+      await run(
+        page,
+        "Image/Slices, notes and counts/Slices from guides",
+        `${C}.slicesFromGuides`,
+      );
       await expect(panel(page).locator("[data-image-slice]")).toHaveCount(2);
-      await run(page, "View/Delete all slices", `${C}.clearSlices`);
+      await run(
+        page,
+        "Image/Slices, notes and counts/Delete all slices",
+        `${C}.clearSlices`,
+      );
       await expect(panel(page).locator("[data-image-slice]")).toHaveCount(0);
     });
 
-    test("Image/File/Export slices… — with no slices it says so and saves nothing", async () => {
-      covers("menu:Image/File/Export slices…");
+    test("Image/Export image/Export slices… — with no slices it says so and saves nothing", async () => {
+      covers("menu:Image/Export image/Export slices…");
       const out = await run(
         page,
-        "Image/File/Export slices…",
+        "Image/Export image/Export slices…",
         `${C}.exportSlices`,
       );
       expect(out.shell.filter((s) => s.door === "saveFile")).toEqual([]);
     });
 
-    test("View/New count group and View/Clear count", async () => {
-      covers("menu:View/New count group", "menu:View/Clear count");
-      await run(page, "View/New count group", `${C}.newCountGroup`);
+    test("Image/Slices, notes and counts/New count group and Clear count", async () => {
+      covers(
+        "menu:Image/Slices, notes and counts/New count group",
+        "menu:Image/Slices, notes and counts/Clear count",
+      );
+      await run(
+        page,
+        "Image/Slices, notes and counts/New count group",
+        `${C}.newCountGroup`,
+      );
       await expect(
         panel(page).locator("[data-image-count-group] option"),
       ).toHaveCount(1);
-      await run(page, "View/Clear count", `${C}.clearCount`);
+      await run(
+        page,
+        "Image/Slices, notes and counts/Clear count",
+        `${C}.clearCount`,
+      );
       await expect(panel(page).locator("[data-image-count-total]")).toHaveText(
         /^0 /,
       );
     });
 
-    test("View/Delete all notes, View/Clear ruler and Image/Straighten to ruler run inside the image", async () => {
+    test("Image/Slices, notes and counts/Delete all notes, Image/Image guides and rulers/Clear image ruler and Image/Rotate and flip/Straighten to ruler run inside the image", async () => {
       covers(
-        "menu:View/Delete all notes",
-        "menu:View/Clear ruler",
-        "menu:Image/Straighten to ruler",
+        "menu:Image/Slices, notes and counts/Delete all notes",
+        "menu:Image/Image guides and rulers/Clear image ruler",
+        "menu:Image/Rotate and flip/Straighten to ruler",
       );
-      const notes = await run(page, "View/Delete all notes", `${C}.clearNotes`);
+      const notes = await run(
+        page,
+        "Image/Slices, notes and counts/Delete all notes",
+        `${C}.clearNotes`,
+      );
       expect(notes.after).toBe(notes.before);
-      await run(page, "View/Clear ruler", `${C}.clearRuler`);
+      await run(
+        page,
+        "Image/Image guides and rulers/Clear image ruler",
+        `${C}.clearRuler`,
+      );
       await expect(
         panel(page).locator("[data-image-ruler-readout]"),
       ).toHaveCount(0);
       const s = await run(
         page,
-        "Image/Straighten to ruler",
+        "Image/Rotate and flip/Straighten to ruler",
         `${C}.straightenToRuler`,
       );
       expect(s.after, "nothing to straighten: the document is unchanged").toBe(
@@ -290,9 +350,13 @@ test.describe.serial(
       );
     });
 
-    test("View/Clear guides — the image's guides go, the document is untouched", async () => {
-      covers("menu:View/Clear guides");
-      const out = await run(page, "View/Clear guides", `${C}.clearGuides`);
+    test("Image/Image guides and rulers/Clear image guides — the image's guides go, the document is untouched", async () => {
+      covers("menu:Image/Image guides and rulers/Clear image guides");
+      const out = await run(
+        page,
+        "Image/Image guides and rulers/Clear image guides",
+        `${C}.clearGuides`,
+      );
       await expect(guides(page)).toHaveCount(0);
       expect(out.after).toBe(out.before);
       expect(await contextType(page)).toBe("rasterImage");
@@ -332,6 +396,18 @@ test.describe.serial(
         rows.locator('[data-info-row="Image RGB"] [data-info-value]'),
       ).toHaveText("32 80 208");
       expect(await contextType(page)).toBe("rasterImage");
+    });
+
+    // Last: it leaves the context every row above runs in.
+    test("Image/Back to frame — leaves the image for its frame", async () => {
+      covers(
+        "menu:Image/Back to frame",
+        "command:media.paged.image.command.backToFrame",
+      );
+      await run(page, "Image/Back to frame", `${C}.backToFrame`);
+      await expect
+        .poll(() => contextType(page), { timeout: 20_000 })
+        .not.toBe("rasterImage");
     });
   },
 );

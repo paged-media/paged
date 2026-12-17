@@ -115,11 +115,13 @@ export function useFieldTargets(
   const [bound, setBound] = useState<string[]>(() =>
     bindName && bindings ? asAddressList(bindings.get(bindName)) : [],
   );
+  // No published binding to follow: no address. Set while rendering
+  // (React's "storing information from previous renders"), as the
+  // queried list below.
+  const follows = !!bindName && !!bindings;
+  if (!follows && bound.length > 0) setBound([]);
   useEffect(() => {
-    if (!bindName || !bindings) {
-      setBound([]);
-      return;
-    }
+    if (!bindName || !bindings) return;
     const read = () => {
       const next = asAddressList(bindings.get(bindName));
       setBound((prev) => (sameList(prev, next) ? prev : next));
@@ -163,13 +165,11 @@ export function useFieldTargets(
     list: [],
     hostOf: new Map(),
   });
+  const queries = !!model && (selector !== null || scopedToKind);
+  if (!queries && queried.list.length > 0)
+    setQueried({ list: [], hostOf: new Map() });
   useEffect(() => {
-    if (!model || (selector === null && !scopedToKind)) {
-      setQueried((prev) =>
-        prev.list.length === 0 ? prev : { list: [], hostOf: new Map() },
-      );
-      return;
-    }
+    if (!model || (selector === null && !scopedToKind)) return;
     let cancelled = false;
     void (async () => {
       const list: string[] = [];

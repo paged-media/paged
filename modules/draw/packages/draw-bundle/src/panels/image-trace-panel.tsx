@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The IMAGE TRACE panel (WP6.6) — where the Draw ▸ Image trace… row's
+// The IMAGE TRACE panel (WP6.6) — where the Draw ▸ Trace image… row's
 // ellipsis asks its question: a PRESET (Illustrator's names), the options
 // it sets (any of which can be changed — the preset then reads "Custom"),
 // LIVE (re-trace when the image's link changes) and the two verbs: Trace

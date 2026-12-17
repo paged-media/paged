@@ -105,3 +105,12 @@ document turns facing pages on or off. Document Setup has a Facing pages row (`d
 switch; one undo step, every item stays on its page), and `paged.insert.facingPages` sets it from
 the palette or a script (`{ facing }`, or a toggle without a payload). Tests: the engine's
 `it::facing_pages`, `test/panels/document-setup-panel.dom.test.tsx`.
+
+## Amendment (2026-12-17): the room the columns have is named beside the gutter
+
+Amended 2026-12-17 by Direct Layout track DG (13.01), see
+[ADR 1248](1248-direct-layout-decisions.md). Under the columns and gutter the dialog says, in its
+unit, how wide each column is and how much width lies between the inside and outside margins
+("Columns 54 mm wide · 174 mm between the margins"); when the columns no longer fit it says what
+the gutters need against that width, keeps the typed value and holds Create back, as decision 3
+does. Test: `packages/shell/test/chrome/new-document-dialog.dom.test.tsx` (DL-13.01).

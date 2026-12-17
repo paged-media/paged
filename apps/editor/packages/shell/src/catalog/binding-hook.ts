@@ -168,6 +168,11 @@ export function useBindings(
   const [snapshot, setSnapshot] = useState<
     Map<string, ElementProperties | null>
   >(new Map());
+  // Nothing addressed: no snapshot. Dropped while rendering (React's
+  // "storing information from previous renders"), so the next address
+  // starts from none rather than from the values of the last.
+  const addressesNothing = dedupeAddresses(addresses).length === 0;
+  if (addressesNothing && snapshot.size > 0) setSnapshot(new Map());
 
   // ADR 023 follow-up — report the PATHS this composition node binds, so
   // the shell can tell whether entering an edit context would displace a
@@ -184,10 +189,7 @@ export function useBindings(
   // `redoApplied` so values stay live.
   useEffect(() => {
     const distinct = dedupeAddresses(addresses);
-    if (distinct.length === 0) {
-      setSnapshot(new Map());
-      return;
-    }
+    if (distinct.length === 0) return;
     let cancelled = false;
     const refetch = () => {
       Promise.all(
@@ -226,6 +228,10 @@ export function useBindings(
     new Map(),
   );
   const providerPathsKey = JSON.stringify(selectionPaths(bindings));
+  // No provider, or nothing to ask one: no claims (dropped while
+  // rendering, as above).
+  const noProviderLane = !providerHost || providerPathsKey === "[]";
+  if (noProviderLane && claims.size > 0) setClaims(new Map());
   const [providerTick, setProviderTick] = useState(0);
   useEffect(() => {
     if (!providerHost) return;
@@ -236,10 +242,7 @@ export function useBindings(
     const wanted = JSON.parse(providerPathsKey) as Array<
       [string, PropertyPath, "element" | "content"]
     >;
-    if (!providerHost || wanted.length === 0) {
-      setClaims((prev) => (prev.size === 0 ? prev : new Map()));
-      return;
-    }
+    if (!providerHost || wanted.length === 0) return;
     let cancelled = false;
     void Promise.all(
       wanted.map(

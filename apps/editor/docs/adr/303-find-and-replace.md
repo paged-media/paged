@@ -56,3 +56,17 @@ offsets and replaces in one batch (engine ADR 1021); what was missing was the UI
   format" filters on applied styles only; `^m` cannot be put in by a replace.
 - The panel and dialog are covered by `test/find/find-replace.dom.test.tsx` over the real engine
   and by the `doc-word-editing` journey (Cmd+H → Replace All → one undo).
+
+## Amendment (2026-12-17): Go to page reads the printed label, by section
+
+Amended 2026-12-17 by Direct Layout track DG (13.06), see
+[ADR 1248](1248-direct-layout-decisions.md). The Go to page dialog's field is the **page label**:
+it reads the printed label (folio) first and a position second. "+N" is always the page at
+position N; a number no page is labelled with is a position too. A label more than one section
+prints (two sections that both number from 1) lists every page that carries it, each with its
+section ("Section 2", its prefix when it has one) and its position ("Page 3 of 4"); Go stays off
+until one is chosen, and it reads "Go to {label}". The jump goes through the page doors' go-to, so
+it is one Back step; nothing moves while the label is ambiguous. Pages before the first section
+the document names count as the document's first section. Tests:
+`apps/canvas/test/panels/go-to-page.dom.test.tsx` (DL-13.06) and
+`apps/canvas/test/unit/find/find-model.test.ts`.

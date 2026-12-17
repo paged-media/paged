@@ -263,10 +263,10 @@ describe("paged.slide palette commands", () => {
     const verbs = MANIFEST.contributes.commands.filter((c) => !show.has(c));
     expect([...s.commands.keys()].sort()).toEqual([...verbs].sort());
     expect(s.menus.map((m) => m.command).sort()).toEqual([...verbs].sort());
-    // The file verbs in the host's File menu, the slide verbs in Slide.
+    // The file verbs in the host's File menu, the slide verbs in Presentations.
     expect(s.menus.map((m) => m.path)).toEqual(MENU_ENTRIES.map(([p]) => p));
     for (const [path] of MENU_ENTRIES)
-      expect(["File", "Slide", "Insert"]).toContain(path.split("/")[0]);
+      expect(["File", "Presentations", "Insert"]).toContain(path.split("/")[0]);
     s.menu.dispose();
     s.handle.dispose();
     expect(s.menus).toEqual([]);

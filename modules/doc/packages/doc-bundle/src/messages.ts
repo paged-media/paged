@@ -114,6 +114,14 @@ export const MENU = defineMessages("menu", {
   "Story view": "Story view",
   "Story map": "Story map",
   "Go to next overset story": "Go to next overset story",
+  // The Direct Layout routes (editor ADR 1248): Type ▸ Stories, Insert ▸
+  // Documents and embeds ▸ Word document…, and the module's directory,
+  // Plugins ▸ Documents. The former segments above stay: search reads a
+  // moved row's old path through them.
+  Stories: "Stories",
+  "Documents and embeds": "Documents and embeds",
+  "Word document…": "Word document…",
+  Documents: "Documents",
 });
 
 export const TEMPLATE = defineMessages("doc.template", {

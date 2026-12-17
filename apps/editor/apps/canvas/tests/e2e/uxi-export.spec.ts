@@ -118,7 +118,7 @@ test.describe("UXI-T68 — Request unsupported PDF export standard", () => {
     expect(file.suggestedFilename()).toMatch(/\.pdf$/);
     await expect(dialog(page)).toHaveCount(0);
     await expect(result(page)).toContainText(file.suggestedFilename());
-    await expect(result(page)).toContainText("in your downloads");
+    await expect(result(page)).toContainText("Download started");
     await expect(result(page)).toHaveAttribute("data-outcome", "success");
     // An export changes neither the document nor its history.
     expect(await modelSnapshot(page)).toBe(model);

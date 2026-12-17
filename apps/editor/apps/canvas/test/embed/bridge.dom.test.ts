@@ -103,10 +103,12 @@ describe("iframe bridge", () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(fits).toBe(1);
+    // Every reply names the job it answers at (editor ADR 1253): none here.
     expect(r.posted.map((p) => p.msg)).toContainEqual({
       type: "paged:reply",
       id: 4,
       ok: true,
+      job: null,
     });
   });
 
