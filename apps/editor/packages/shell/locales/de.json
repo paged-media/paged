@@ -1126,7 +1126,7 @@
   "shell.directLayout.status.pdf": "Das exportierte PDF braucht eine eigene Prüfung.",
   "shell.locations.page": "S. {page}",
   "shell.locations.pages": "S. {first}–{last}",
-  "shell.locations.cell": "Zelle {address}",
+  "shell.locations.cell": "Zeile {row}, Spalte {col}",
   "shell.locations.objects": "{count, plural, one {# Objekt} other {# Objekte}}",
   "shell.locations.fitPage": "Seite einpassen",
   "shell.locations.fitSpread": "Druckbogen einpassen",

@@ -368,7 +368,7 @@ describe("Locations (SH-2)", () => {
     );
     expect(rows).toHaveLength(2);
     expect(rows[0]).toBe("p. 9 · Text frame · Fit selection · 125%");
-    expect(rows[1]).toBe("p. 8 · Cell B3 · 180%");
+    expect(rows[1]).toBe("p. 8 · Row 3, Column 2 · 180%");
     expect(
       pop!.querySelector("[data-dl-location-current]")?.textContent,
     ).toMatch(/^Current viewpp\. 6–7 · Text frame · Fit spread · \d+%$/);
