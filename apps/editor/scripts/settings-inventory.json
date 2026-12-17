@@ -125,6 +125,29 @@
       ]
     },
     {
+      "id": "paged.layout.v2",
+      "kind": "persisted-ui-state",
+      "storage": "localStorage",
+      "key": "paged.layout.v2",
+      "scoped": true,
+      "scope": "workspace",
+      "default": {
+        "schemaVersion": 2,
+        "workspaces": {},
+        "barPins": {},
+        "toolPins": {},
+        "collapsed": [],
+        "autoCollapsed": []
+      },
+      "effect": "the Direct Layout workspace's arrangement (layout model v2, editor ADR 1251): per workspace (the workflow mode's id until named workspaces) its docks' widths and groups, each group's tabs with their order, height, pin and whether they were opened on demand; where a closed panel returns; the control bar's and tool rail's pins; the groups the user closed. Auto-collapse is never stored. An editor without one migrates paged.cockpit.v1 and paged.cockpit.docks.v1 by panel id on a copy; unknown ids and fields are kept",
+      "source": "apps/editor/packages/shell/src/layout/direct/layout-store.ts",
+      "marker": "\"paged.layout.v2\"",
+      "sites": [
+        ["getItem", "LAYOUT_KEY(scope)"],
+        ["setItem", "LAYOUT_KEY(scope)"]
+      ]
+    },
+    {
       "id": "paged.adaptiveWorkspace",
       "kind": "preference",
       "storage": "localStorage",
