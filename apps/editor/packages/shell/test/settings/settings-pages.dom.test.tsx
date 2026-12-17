@@ -121,7 +121,7 @@ describe("Settings pages", () => {
     expect(getViewToggle(scope, "smartGuides")).toBe(true);
   });
 
-  test("DL-12.11 — DL-C-paged.modifierHints.uses — DL-C-paged.modifierHints.always — Polygon's hints recede after five uses, apart from Rectangle's, and resetting Polygon leaves Rectangle's count", async () => {
+  test("DL-12.11 — Polygon's hints recede after five uses, apart from Rectangle's, and resetting Polygon leaves Rectangle's count @dl:DL-C-paged.modifierHints.uses @dl:DL-C-paged.modifierHints.always", async () => {
     const scope = createEditorScope();
     setEditorStorage(scope, localStorage);
     const hints = [{ keys: ["shift"], label: "Constrain" }] as never;
@@ -169,7 +169,7 @@ describe("Settings pages", () => {
     expect(localStorage.getItem("paged.modifierHints.always")).toBe("true");
   });
 
-  test("DL-12.17 — in German, 0,125 in in Gridline every reads 9 pt, an invalid length explains itself, and Revert restores the grid and the snap step", async () => {
+  test("DL-12.17 — in German, 0,125 in in Gridline every reads 9 pt, an invalid length explains itself, and Revert restores the grid and the snap step @dl:DL-C-view.showGrid", async () => {
     setActiveStrings(german());
     const scope = mount();
     await open(scope, { page: "grid" });
@@ -202,7 +202,7 @@ describe("Settings pages", () => {
     expect(localStorage.getItem("paged.viewPreferences")).toBeNull();
   });
 
-  test("DL-12.18 — DL-C-view.smartGuides — a custom 30° ray and intersections return when Smart guides come back from View, and equal gaps stay off", async () => {
+  test("DL-12.18 — a custom 30° ray and intersections return when Smart guides come back from View, and equal gaps stay off", async () => {
     const scope = mount();
     await open(scope, { page: "smart-guides" });
     const angle = need<HTMLInputElement>(
@@ -279,7 +279,7 @@ describe("Settings pages", () => {
     expect(getViewToggle(scope, "oversetMarkers")).toBe(true);
   });
 
-  test("DL-12.30 — DL-C-paged.palette.recents.v1 — Clear recent commands empties the list and keeps the preset, the workspace, the library and the actions", async () => {
+  test("DL-12.30 — Clear recent commands empties the list and keeps the preset, the workspace, the library and the actions @dl:DL-C-paged.palette.recents.v1", async () => {
     const kept: Record<string, string> = {
       "paged.newDocument.v1": '{"preset":"a4"}',
       "paged.workflowMode": "data",
@@ -309,7 +309,7 @@ describe("Settings pages", () => {
       expect(localStorage.getItem(k)).toBe(v);
   });
 
-  test("DL-12.32 — with no collaboration service there is no Share and no invitation control; the PDF route opens and cancels without sending anything", async () => {
+  test("DL-12.32 — with no collaboration service there is no Share and no invitation control; the PDF route hands over to Export PDF and nothing is shared", async () => {
     const scope = mount();
     render(
       <EditorScopeProvider scope={scope}>
@@ -337,6 +337,13 @@ describe("Settings pages", () => {
     expect(exported).toBe(1);
     expect(q("[data-settings-dialog]")).toBeNull();
     expect(H.ran).toEqual(["paged.settings.open", "paged.file.exportPdf"]);
+    // Nothing was shared: still no Share, still no service.
+    expect(q("[data-collab-share]")).toBeNull();
+    await open(scope, { page: "collaboration" });
+    expect(
+      need("[data-collaboration]").getAttribute("data-collaboration"),
+    ).toBe("none");
+    act(() => need("[data-settings-done]").click());
     // A host with a service gets its Share back.
     act(() => setHostSettingsPolicy(scope, { collaboration: true }));
     expect(q("[data-collab-share]")).not.toBeNull();
@@ -361,7 +368,7 @@ describe("Settings pages", () => {
     expect(H.ran).toEqual(["paged.settings.open"]);
   });
 
-  test("DL-C-paged.density — DL-C-paged.contrast — the saved density preset shows as chosen, and contrast follows the system until a choice is made", async () => {
+  test("DL-C-paged.density — the saved density preset shows as chosen, and contrast follows the system until a choice is made @dl:DL-C-paged.contrast", async () => {
     localStorage.setItem("paged.density", "compact");
     window.matchMedia = ((query: string) => ({
       matches: query === "(prefers-contrast: more)",

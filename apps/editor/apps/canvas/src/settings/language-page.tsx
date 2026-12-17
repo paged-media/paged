@@ -33,6 +33,7 @@ import {
   SettingsChoices,
   useEditorScope,
   useHostSettingsPolicy,
+  useSetting,
 } from "@paged-media/shell";
 import {
   BUILT_IN_LOCALES,
@@ -76,7 +77,8 @@ export function LanguagePage() {
   const t = strings.t;
   const scope = useEditorScope();
   useHostSettingsPolicy();
-  const choice = LOCALE_CHOICE.use();
+  const [stored] = useSetting<string>("paged.locale");
+  const choice = stored ?? "";
   const host = hostProvided(scope, "paged.locale");
   const languages =
     typeof navigator === "undefined"

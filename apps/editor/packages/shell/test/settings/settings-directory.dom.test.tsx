@@ -235,7 +235,7 @@ describe("the reset contract", () => {
     "paged.ml.settings": '{"licences":{"model-a@1":true}}',
   };
 
-  test("DL-C-paged.actions.v1 — DL-C-paged.recovery — DL-C-paged.exportPdf.presets.v1 — DL-C-paged.library — DL-C-paged.ml.settings — restoring every setting names its keys first and keeps the user's data and licences", async () => {
+  test("DL-C-paged.actions.v1 — restoring every setting names its keys first and keeps the user's data and licences @dl:DL-C-paged.recovery @dl:DL-C-paged.exportPdf.presets.v1 @dl:DL-C-paged.library @dl:DL-C-paged.ml.settings", async () => {
     for (const [k, v] of Object.entries(PROTECTED)) localStorage.setItem(k, v);
     const scope = mount();
     act(() => settingBinding("paged.theme")!.set(scope, "light"));
