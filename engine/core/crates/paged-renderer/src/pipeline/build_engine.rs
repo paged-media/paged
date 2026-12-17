@@ -22,6 +22,7 @@
 
 use super::*;
 use std::collections::HashMap;
+mod overset_report;
 
 /// ADR 028 — re-emit passes a story may spend on keep options beyond the
 /// footnote ones, on top of two per chain frame. A break holds only where
@@ -9189,24 +9190,7 @@ fn emit_paragraph_lines(
                 // first that didn't fit, so `current_line_idx` (not yet
                 // incremented; the increment is at the end of the loop, past
                 // this `continue`) is the overset line within the paragraph.
-                let mut d = Diagnostic::new(
-                    DiagnosticCode::OversetTextDropped,
-                    "text overflows the last frame in its chain; trailing lines clipped (overset)",
-                )
-                .with_page(page)
-                .with_overset(em.paragraph_idx, current_line_idx as u32);
-                if !em.current_story_id.is_empty() {
-                    d = d.with_story(em.current_story_id.clone());
-                }
-                // Engine ADR 1389 — the frame the text overflows: what a
-                // preflight finding selects.
-                if let Some(id) = em
-                    .chain
-                    .get(em.frame_idx)
-                    .and_then(|f| f.self_id.as_deref())
-                {
-                    d = d.with_frame(id);
-                }
+                let d = overset_report::overset_dropped(em, page, current_line_idx as u32);
                 em.diagnostics.push(d);
             }
             em.record_line(None);
