@@ -91,6 +91,8 @@ const M = defineMessages("app.historyPanel", {
   empty: "No steps yet. Every change appears here.",
   depth: "History depth",
   depthValue: "{count, plural, one {# step} other {# steps}}",
+  depthRefused:
+    "The history depth was not changed: the engine did not take it ({reason}).",
   shown: "Showing the newest {shown} of {total} steps",
   steps: "History steps",
 });
@@ -250,6 +252,8 @@ export function HistoryPanel(_props: PanelProps) {
   const [depthPref, setDepthPref] = useState<number | null>(() =>
     readDepthPref(editor.scope),
   );
+  // A depth the engine did not take: why, until the next choice.
+  const [depthError, setDepthError] = useState<string | null>(null);
 
   const log = state.log;
   if (!editor.document.handle && !context) {
@@ -266,10 +270,15 @@ export function HistoryPanel(_props: PanelProps) {
     void keepInLibrary(editor, name);
   };
 
+  // The depth is the engine's to take: the preference and the field move
+  // only once it did, to the depth it applied. A refusal leaves both where
+  // they were and says why.
   const onDepth = (depth: number) => {
-    setDepthPref(depth);
-    writeDepthPref(editor.scope, depth);
-    void store.setDepth(depth);
+    setDepthError(null);
+    void applyDepth(editor.scope, store, depth).then((outcome) => {
+      if (outcome.applied !== null) setDepthPref(outcome.applied);
+      else setDepthError(outcome.reason);
+    });
   };
 
   return (
@@ -320,6 +329,15 @@ export function HistoryPanel(_props: PanelProps) {
           </label>
         </>
       )}
+      {depthError !== null ? (
+        <div
+          data-history-depth-error
+          role="status"
+          style={{ padding: "4px 12px", color: status.error, fontSize: 11 }}
+        >
+          {strings.t(M.depthRefused, { reason: depthError })}
+        </div>
+      ) : null}
       {state.error ? (
         <div
           data-history-error
@@ -741,6 +759,26 @@ function writeDepthPref(
     editorStorage(scope).setItem(HISTORY_DEPTH_KEY, String(depth));
   } catch {
     /* storage refused: the depth still applies for this session */
+  }
+}
+
+/** Ask the engine for history depth `depth`, and keep the depth it applied
+ *  as the preference. A refusal or a failure stores nothing: `applied` is
+ *  null and `reason` says why. */
+async function applyDepth(
+  scope: Parameters<typeof editorStorage>[0],
+  store: { setDepth(depth: number): Promise<number> },
+  depth: number,
+): Promise<{ applied: number | null; reason: string }> {
+  try {
+    const applied = await store.setDepth(depth);
+    writeDepthPref(scope, applied);
+    return { applied, reason: "" };
+  } catch (err) {
+    return {
+      applied: null,
+      reason: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 
