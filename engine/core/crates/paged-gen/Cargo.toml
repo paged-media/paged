@@ -27,6 +27,8 @@ blake3 = "1"
 clap = { version = "4", features = ["derive"] }
 # The pictures a sample links that paged-gen draws (`links`, engine ADR 1375).
 image = { workspace = true }
+# The TIFF pictures the Direct Layout reference documents place.
+tiff = { workspace = true }
 
 [dev-dependencies]
 idml-import = { path = "../idml-import" }

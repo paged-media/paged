@@ -137,10 +137,12 @@ pub fn build() -> Sample {
             LayerDef {
                 self_id: layer_front,
                 name: "Foreground".to_string(),
+                locked: false,
             },
             LayerDef {
                 self_id: layer_back,
                 name: "Background".to_string(),
+                locked: false,
             },
         ],
         ..MarkerResources::default()

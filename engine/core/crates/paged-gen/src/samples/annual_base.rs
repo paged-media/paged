@@ -2432,6 +2432,7 @@ them.",
             .map(|(i, name)| LayerDef {
                 self_id: self_id(SAMPLE, "Layer", i as u32),
                 name: name.to_string(),
+                locked: false,
             })
             .collect(),
         text_variables: vec![

@@ -25,6 +25,11 @@
 //! detail finer than a resampling filter's reach at the sizes the sample
 //! places it, and nothing symmetric, so a turned, skewed or offset picture
 //! shows which way it went.
+//!
+//! The Direct Layout reference documents place TIFFs drawn the same way:
+//! `fieldwork-issue-04` its `paper-fold.tif`, `cover-studies` its
+//! `fold-detail.tif`, each also embedded in the IDML so the editor shows
+//! it without the file.
 
 use std::io::Cursor;
 
@@ -37,6 +42,14 @@ pub const PHOTO_SIZE: (u32, u32) = (2000, 1333);
 pub fn linked_files(sample: &str) -> Vec<(&'static str, Vec<u8>)> {
     match sample {
         "images" => vec![("photo.webp", photo_webp())],
+        "fieldwork-issue-04" => vec![(
+            crate::samples::fieldwork::IMAGE_FILE,
+            crate::samples::fieldwork::paper_fold_tif(),
+        )],
+        "cover-studies" => vec![(
+            crate::samples::cover_studies::IMAGE_FILE,
+            crate::samples::cover_studies::fold_detail_tif(),
+        )],
         _ => Vec::new(),
     }
 }

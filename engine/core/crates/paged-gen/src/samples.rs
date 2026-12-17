@@ -28,11 +28,13 @@ pub mod column_rules;
 pub mod composer;
 pub mod conditions;
 pub mod corners;
+pub mod cover_studies;
 pub mod docx_pagination;
 pub mod effects;
 pub mod effects_attrs;
 pub mod endnotes;
 pub mod feather_strokes;
+pub mod fieldwork;
 pub mod footnote_columns;
 pub mod footnote_numbering;
 pub mod footnote_references;
@@ -237,6 +239,8 @@ pub const SAMPLES: &[&str] = &[
     "notes",
     "svg-filters",
     "svg-vectors",
+    "fieldwork-issue-04",
+    "cover-studies",
 ];
 
 /// Build a sample by its CLI name, or `None` if the name is unknown.
@@ -348,6 +352,8 @@ pub fn build(name: &str) -> Option<crate::Sample> {
         "object-style-options" => object_style_options::build(),
         "svg-filters" => svg_filters::build(),
         "svg-vectors" => svg_vectors::build(),
+        "fieldwork-issue-04" => fieldwork::build(),
+        "cover-studies" => cover_studies::build(),
         _ => return None,
     })
 }
@@ -376,7 +382,7 @@ mod tests {
     fn the_list_is_not_missing_a_sample() {
         assert_eq!(
             SAMPLES.len(),
-            105,
+            107,
             "sample count changed — add the new name to SAMPLES (and only then \
              update this number), or the editor's CI silently stops emitting it"
         );
