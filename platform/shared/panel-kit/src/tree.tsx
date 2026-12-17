@@ -261,12 +261,11 @@ export function VirtualTree<N extends TreeNode>(
 
   const ancestorsOf = (id: string): TreeRow<N>[] => {
     const out: TreeRow<N>[] = [];
-    for (
-      let p = byId.get(byId.get(id)?.parentId ?? "");
-      p;
-      p = byId.get(p.parentId ?? "")
-    )
+    let p = byId.get(byId.get(id)?.parentId ?? "");
+    while (p) {
       out.push(p);
+      p = byId.get(p.parentId ?? "");
+    }
     return out;
   };
   const nameOf = (row: TreeRow<N>) => {
