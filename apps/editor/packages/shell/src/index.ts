@@ -907,11 +907,14 @@ export {
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";
+export { useFeedbackWiring } from "./shell/wiring/useFeedbackWiring";
 export { setEngineRestart } from "./chrome/EngineFailureNotice";
 export {
+  lockRefusalOf,
   mutateReported,
   refusedMutationReport,
   setMutationReportSink,
+  type LockRefusal,
 } from "./state/mutate-reported";
 export {
   DialogErrorBoundary,
@@ -1057,6 +1060,7 @@ export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
+export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
 export {
   nextPdfRun,
   notifyExportPdfDialog,
@@ -1685,9 +1689,11 @@ export {
   type FieldDraftStore,
 } from "./catalog/field-draft";
 export {
-  EXPLAIN_PROPERTY,
+  clearPropertyMutation,
+  lockOwnerOf,
   provenanceOf,
   usePropertyProvenance,
+  useResetProperty,
   withProvenance,
   type PropertyProvenance,
 } from "./catalog/property-provenance";

@@ -26,6 +26,7 @@
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { useStrings, type Strings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { useObjectModel } from "../../catalog/object-model";
 import { useCanvasClient } from "../../state/canvas-client-context";
@@ -156,29 +157,18 @@ export function ChecksSection({
           {strings.t(P.checksIntro)}
         </div>
         {CHECK_IDS.map((id) => (
-          <label
+          <KitCheckbox
             key={id}
-            style={{
-              display: "flex",
-              gap: 6,
-              alignItems: "center",
-              fontSize: 12,
-            }}
+            data-ai-check={id}
+            checked={on.includes(id)}
+            onChange={(e) =>
+              setOn((prev) =>
+                e.target.checked ? [...prev, id] : prev.filter((c) => c !== id),
+              )
+            }
           >
-            <input
-              type="checkbox"
-              data-ai-check={id}
-              checked={on.includes(id)}
-              onChange={(e) =>
-                setOn((prev) =>
-                  e.target.checked
-                    ? [...prev, id]
-                    : prev.filter((c) => c !== id),
-                )
-              }
-            />
             {strings.t(CHECK_LABEL[id], { size: minSize })}
-          </label>
+          </KitCheckbox>
         ))}
         <div
           style={{
@@ -369,22 +359,14 @@ export function ConsentCard({
             onChange={(v) => change({ scope: v })}
             name="consent"
           />
-          <label
-            style={{
-              display: "flex",
-              gap: 6,
-              alignItems: "center",
-              margin: "6px 0",
-            }}
+          <KitCheckbox
+            className="my-[6px]"
+            data-ai-allow-text
+            checked={request.allowText}
+            onChange={(e) => change({ allowText: e.target.checked })}
           >
-            <input
-              type="checkbox"
-              data-ai-allow-text
-              checked={request.allowText}
-              onChange={(e) => change({ allowText: e.target.checked })}
-            />
             {strings.t(P.allowText)}
-          </label>
+          </KitCheckbox>
           <div style={{ ...MUTED, marginBottom: 6 }}>
             {strings.t(P.consentNothing)}
           </div>
@@ -392,26 +374,18 @@ export function ConsentCard({
       )}
       {request.kind === "script" && (
         <>
-          <label
-            style={{
-              display: "flex",
-              gap: 6,
-              alignItems: "center",
-              margin: "6px 0",
-            }}
+          <KitCheckbox
+            className="my-[6px]"
+            data-ai-send-script
+            checked={script?.send ?? false}
+            disabled={!script || script.lines === 0}
+            onChange={(e) =>
+              script &&
+              change({ script: { ...script, send: e.target.checked } })
+            }
           >
-            <input
-              type="checkbox"
-              data-ai-send-script
-              checked={script?.send ?? false}
-              disabled={!script || script.lines === 0}
-              onChange={(e) =>
-                script &&
-                change({ script: { ...script, send: e.target.checked } })
-              }
-            />
             {strings.t(P.sendScript)}
-          </label>
+          </KitCheckbox>
           <div style={{ ...MUTED, marginBottom: 6 }}>
             {strings.t(P.consentScriptRuns)}
           </div>
@@ -625,12 +599,11 @@ function ProposalItem({
         borderRadius: "var(--radius-md)",
       }}
     >
-      <input
-        type="checkbox"
+      <KitCheckbox
+        className="mt-[2px]"
         checked={accepted}
         onChange={onToggle}
         aria-label={item.subject}
-        style={{ marginTop: 2 }}
       />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div

@@ -308,207 +308,210 @@ function spanColumnsSection(strings: Strings): CompositionNode {
 // `host.objects` (one batch = one undo step over a multi-selection), and
 // each field offers "Bind to data…" with a binding badge. Seams stay seams.
 export function paragraphComposition(strings: Strings): CompositionNode {
-  return asPropertyFields({
-    catalogId: PAGED_LAYOUT_SECTION,
-    props: { title: strings.t(M.paragraph), heading: false },
-    bindings: {},
-    children: [
-      {
-        catalogId: PAGED_INPUT_TOGGLE_GROUP,
-        props: {
-          label: strings.t(M.align),
-          labelPosition: "stack",
-          options: [
-            { value: "LeftAlign", label: "ui-align-left" },
-            { value: "CenterAlign", label: "ui-align-center" },
-            { value: "RightAlign", label: "ui-align-right" },
-            { value: "LeftJustified", label: "ui-align-justify" },
+  return asPropertyFields(
+    {
+      catalogId: PAGED_LAYOUT_SECTION,
+      props: { title: strings.t(M.paragraph), heading: false },
+      bindings: {},
+      children: [
+        {
+          catalogId: PAGED_INPUT_TOGGLE_GROUP,
+          props: {
+            label: strings.t(M.align),
+            labelPosition: "stack",
+            options: [
+              { value: "LeftAlign", label: "ui-align-left" },
+              { value: "CenterAlign", label: "ui-align-center" },
+              { value: "RightAlign", label: "ui-align-right" },
+              { value: "LeftJustified", label: "ui-align-justify" },
+            ],
+          },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "paragraphJustification",
+            },
+          },
+        },
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
+          props: {
+            count: 3,
+            sublabels: [
+              strings.t(M.lIndent),
+              strings.t(M.rIndent),
+              strings.t(M.n1stIndent),
+            ],
+          },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-align-left", showUnit: false },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphLeftIndent",
+                },
+              },
+            },
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-align-right", showUnit: false },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphRightIndent",
+                },
+              },
+            },
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-align-left", showUnit: false },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphFirstLineIndent",
+                },
+              },
+            },
           ],
         },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "paragraphJustification",
+        {
+          catalogId: PAGED_INPUT_LENGTH,
+          props: {
+            label: strings.t(M.lastLineIndent),
+            icon: "ui-align-right",
+            showUnit: false,
+            hideUnreported: true,
           },
+          bindings: paraAhead("paragraphLastLineIndent"),
         },
-      },
-      {
-        catalogId: PAGED_LAYOUT_CLUSTER,
-        props: {
-          count: 3,
-          sublabels: [
-            strings.t(M.lIndent),
-            strings.t(M.rIndent),
-            strings.t(M.n1stIndent),
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
+          props: { count: 2 },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-leading" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphSpaceBefore",
+                },
+              },
+            },
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-leading" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphSpaceAfter",
+                },
+              },
+            },
           ],
         },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            props: { icon: "ui-align-left", showUnit: false },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "paragraphLeftIndent",
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
+          props: { count: 2, caption: strings.t(M.dropCap) },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+              props: { prefix: strings.t(M.drop) },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphDropCapCharacters",
+                },
               },
             },
-          },
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            props: { icon: "ui-align-right", showUnit: false },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "paragraphRightIndent",
+            {
+              catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+              props: { prefix: strings.t(M.lines) },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphDropCapLines",
+                },
               },
             },
-          },
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            props: { icon: "ui-align-left", showUnit: false },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "paragraphFirstLineIndent",
-              },
-            },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_INPUT_LENGTH,
-        props: {
-          label: strings.t(M.lastLineIndent),
-          icon: "ui-align-right",
-          showUnit: false,
-          hideUnreported: true,
-        },
-        bindings: paraAhead("paragraphLastLineIndent"),
-      },
-      {
-        catalogId: PAGED_LAYOUT_CLUSTER,
-        props: { count: 2 },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            props: { icon: "ui-leading" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "paragraphSpaceBefore",
-              },
-            },
-          },
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            props: { icon: "ui-leading" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "paragraphSpaceAfter",
-              },
-            },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_LAYOUT_CLUSTER,
-        props: { count: 2, caption: strings.t(M.dropCap) },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-            props: { prefix: strings.t(M.drop) },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "paragraphDropCapCharacters",
-              },
-            },
-          },
-          {
-            catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-            props: { prefix: strings.t(M.lines) },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "paragraphDropCapLines",
-              },
-            },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.hyphenate) },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "paragraphHyphenation",
-          },
-        },
-      },
-      // InDesign's Paragraph panel menu ▸ Balance Ragged Lines and its
-      // Justification dialog (Auto Leading, Single Word Justification).
-      {
-        catalogId: PAGED_INPUT_SELECT,
-        props: {
-          label: strings.t(M.balanceRaggedLines),
-          hideUnreported: true,
-          options: [
-            styleDefault(strings),
-            { value: "NoBalancing", label: strings.t(M.noBalancing) },
-            { value: "FullyBalanced", label: strings.t(M.fullyBalanced) },
-            { value: "PyramidShape", label: strings.t(M.pyramid) },
-            { value: "VeeShape", label: strings.t(M.vee) },
           ],
         },
-        bindings: paraAhead("paragraphBalanceRaggedLines"),
-      },
-      {
-        catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-        props: {
-          label: strings.t(M.autoLeading),
-          suffix: "%",
-          hideUnreported: true,
+        {
+          catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+          props: { label: strings.t(M.hyphenate) },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "paragraphHyphenation",
+            },
+          },
         },
-        bindings: paraAhead("paragraphAutoLeading"),
-      },
-      {
-        catalogId: PAGED_INPUT_SELECT,
-        props: {
-          label: strings.t(M.singleWord),
-          hideUnreported: true,
-          options: [
-            styleDefault(strings),
-            { value: "FullyJustified", label: strings.t(M.fullJustify) },
-            { value: "LeftAlign", label: strings.t(M.alignLeft) },
-            { value: "CenterAlign", label: strings.t(M.alignCenter) },
-            { value: "RightAlign", label: strings.t(M.alignRight) },
-          ],
+        // InDesign's Paragraph panel menu ▸ Balance Ragged Lines and its
+        // Justification dialog (Auto Leading, Single Word Justification).
+        {
+          catalogId: PAGED_INPUT_SELECT,
+          props: {
+            label: strings.t(M.balanceRaggedLines),
+            hideUnreported: true,
+            options: [
+              styleDefault(strings),
+              { value: "NoBalancing", label: strings.t(M.noBalancing) },
+              { value: "FullyBalanced", label: strings.t(M.fullyBalanced) },
+              { value: "PyramidShape", label: strings.t(M.pyramid) },
+              { value: "VeeShape", label: strings.t(M.vee) },
+            ],
+          },
+          bindings: paraAhead("paragraphBalanceRaggedLines"),
         },
-        bindings: paraAhead("paragraphSingleWordJustification"),
-      },
-      {
-        // Engine gap — no align-to-baseline-grid PropertyPath on the
-        // v28 wire; stays an honest seam.
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.alignToBaselineGrid), seam: true },
-        bindings: {},
-      },
-      keepOptionsSection(strings),
-      spanColumnsSection(strings),
-    ],
-  });
+        {
+          catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+          props: {
+            label: strings.t(M.autoLeading),
+            suffix: "%",
+            hideUnreported: true,
+          },
+          bindings: paraAhead("paragraphAutoLeading"),
+        },
+        {
+          catalogId: PAGED_INPUT_SELECT,
+          props: {
+            label: strings.t(M.singleWord),
+            hideUnreported: true,
+            options: [
+              styleDefault(strings),
+              { value: "FullyJustified", label: strings.t(M.fullJustify) },
+              { value: "LeftAlign", label: strings.t(M.alignLeft) },
+              { value: "CenterAlign", label: strings.t(M.alignCenter) },
+              { value: "RightAlign", label: strings.t(M.alignRight) },
+            ],
+          },
+          bindings: paraAhead("paragraphSingleWordJustification"),
+        },
+        {
+          // Engine gap — no align-to-baseline-grid PropertyPath on the
+          // v28 wire; stays an honest seam.
+          catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+          props: { label: strings.t(M.alignToBaselineGrid), seam: true },
+          bindings: {},
+        },
+        keepOptionsSection(strings),
+        spanColumnsSection(strings),
+      ],
+    },
+    { provenance: true },
+  );
 }

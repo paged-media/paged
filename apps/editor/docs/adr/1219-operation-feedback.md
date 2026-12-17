@@ -1,6 +1,6 @@
 # ADR 1219 — Operation feedback
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Amended 2026-12-17 (a result names its revision; a later success clears a refusal; see the amendment).
 - **Scope:** `packages/shell/src/state/operation-feedback.ts` (new: the outcomes, the wording,
   the routing, one store per editor), `chrome/FeedbackToasts.tsx` (new: the one toast channel),
   `PagedShell.tsx` (the shell's warnings list goes; its flows report here; remedies run as
@@ -76,3 +76,22 @@ operation failed, nothing changed".
   `apps/canvas/test/panels/problems-panel.dom.test.tsx` (F-02), and the second test of
   `UXI-T66` in `apps/canvas/tests/e2e/uxi-import-report.spec.ts` (a damaged file: a toast, a
   Problems entry, the model and the history unchanged).
+
+## Amendment
+
+Amended 2026-12-17 by Direct Layout track FC (11.32, 11.33), see
+[ADR 1248](1248-direct-layout-decisions.md):
+
+- A report may carry the document revision it is of (`revision`, from the reply: the PDF export
+  passes its result's). The toast names that revision and, once the document moves past it, says
+  the result stays as it was; nothing is announced again.
+- `clear(key)` takes a live failure toast and its Problems entry away without a word, so an action
+  that later succeeds clears its own warning.
+- The Properties panel's position fields report a refused move or resize here as well as in
+  Problems: the headline names the action and the reason the engine's explain read gives (a locked
+  layer, object, group or role), the toast says nothing changed, offers the remedy (Show in Layers,
+  Unlock all on spread) and keeps the engine's words behind Details. panel-kit's `Refusal` line
+  takes the same parts for a module panel.
+- Tests: `apps/canvas/test/panels/action-feedback.dom.test.tsx`,
+  `apps/canvas/test/panels/refused-action.dom.test.tsx`,
+  `platform/shared/panel-kit/test/refusal.dom.test.tsx`.

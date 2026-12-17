@@ -32,15 +32,79 @@
 // binding's commit, a planner) need nothing but the client they already
 // hold: the shell names the sink once (`setMutationReportSink`).
 
-import type { CanvasClient, Mutation, WorkerToMain } from "@paged-media/client";
+import type {
+  CanvasClient,
+  ElementId,
+  Mutation,
+  WorkerToMain,
+} from "@paged-media/client";
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
-import type { OperationReport } from "./operation-feedback";
+import type { FeedbackAction, OperationReport } from "./operation-feedback";
 
 const M = defineMessages("shell.mutation", {
   action: "apply the change",
+  layerLocked: "the {layer} layer is locked",
+  itemLocked: "the object is locked",
+  groupLocked: "its group is locked",
+  roleLocked: "your role, {role}, may not change it",
+  showLayer: "Show in Layers",
+  unlockAll: "Unlock all on spread",
 });
+
+/** What a lock refusal says and where it goes on (Direct Layout 11.33):
+ *  why the object could not change, in the editor's words, and the way
+ *  out: a locked layer is unlocked in Layers, a locked object by Unlock
+ *  all on spread. */
+export interface LockRefusal {
+  reason: string;
+  remedy?: FeedbackAction;
+}
+
+/**
+ * Why `item` refused a change because it is locked, and the remedy, from
+ * X-Ray's lock facts: null when the engine
+ * says it is not locked, or cannot say. One read, made only after a
+ * refusal.
+ */
+export async function lockRefusalOf(
+  client: Pick<CanvasClient, "explain">,
+  item: ElementId,
+): Promise<LockRefusal | null> {
+  let explanation: Awaited<ReturnType<CanvasClient["explain"]>>;
+  try {
+    explanation = await client.explain(item);
+  } catch {
+    return null;
+  }
+  if (!explanation.lock.locked) return null;
+  const reason = explanation.lock.reasons[0];
+  const unlock = {
+    reason: t(M.itemLocked),
+    remedy: {
+      label: t(M.unlockAll),
+      command: "paged.object.unlockAllOnSpread",
+    },
+  };
+  if (!reason) return unlock;
+  switch (reason.kind) {
+    case "layer":
+      return {
+        reason: t(M.layerLocked, { layer: reason.name }),
+        remedy: {
+          label: t(M.showLayer),
+          command: "paged.panel.show.paged.layers",
+        },
+      };
+    case "container":
+      return { reason: t(M.groupLocked) };
+    case "role":
+      return { reason: t(M.roleLocked, { role: reason.role }) };
+    default:
+      return unlock;
+  }
+}
 
 type Sink = (report: OperationReport) => void;
 const SINKS = new WeakMap<object, Sink>();

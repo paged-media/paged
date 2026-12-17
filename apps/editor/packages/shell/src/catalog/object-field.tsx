@@ -42,7 +42,13 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import type { ElementId, Value } from "@paged-media/client";
-import { refusalText, status } from "@paged-media/panel-kit";
+import {
+  FIELD_STATE,
+  fieldStateText,
+  refusalText,
+  status,
+  type FieldValueState,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { Icon } from "../icons";
@@ -178,14 +184,74 @@ export function useObjectBinding(spec: ObjectBindingSpec): ObjectField {
 export function Badges({
   bound,
   inferred,
+  standing = null,
+  onReset = null,
 }: {
   bound: boolean;
   inferred: boolean;
+  /** The value's standing (Direct Layout §3): inherited from a source, a
+   *  local override, locked by an owner. Shown as a mark with its words
+   *  (the mark's title, and text for assistive technology). */
+  standing?: FieldValueState | null;
+  /** A local override's reset (11.21): it takes the override off. */
+  onReset?: (() => unknown) | null;
 }) {
   const strings = useStrings();
-  if (!bound && !inferred) return null;
+  const shown =
+    standing !== null &&
+    (standing.state === "inherited" ||
+      standing.state === "local" ||
+      standing.state === "locked");
+  if (!bound && !inferred && !shown) return null;
+  const words = shown ? fieldStateText(strings, standing) : null;
+  const resetLabel =
+    standing?.state === "local"
+      ? standing.inherited !== undefined
+        ? strings.t(FIELD_STATE.resetTo, { value: standing.inherited })
+        : strings.t(FIELD_STATE.reset)
+      : null;
   return (
     <span className="ml-1 inline-flex items-center gap-[3px] align-middle">
+      {shown ? (
+        <span
+          data-badge={standing.state}
+          title={words ?? undefined}
+          className="inline-flex items-center"
+          style={{
+            color:
+              standing.state === "local"
+                ? "var(--pg-primary)"
+                : "var(--pg-muted-fg)",
+          }}
+        >
+          <Icon
+            name={
+              standing.state === "locked"
+                ? "ui-lock"
+                : standing.state === "local"
+                  ? "ui-dot"
+                  : "ui-based-on"
+            }
+            size={10}
+          />
+          <span className="sr-only" data-field-state-text="">
+            {words}
+          </span>
+        </span>
+      ) : null}
+      {resetLabel !== null && onReset ? (
+        <button
+          type="button"
+          data-property-reset=""
+          aria-label={resetLabel}
+          title={resetLabel}
+          className="inline-flex items-center bg-transparent"
+          style={{ color: "var(--pg-muted-fg)", border: "none", padding: 0 }}
+          onClick={() => void onReset()}
+        >
+          <Icon name="ui-return" size={10} />
+        </button>
+      ) : null}
       {bound && (
         <span
           data-badge="bound"
