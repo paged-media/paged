@@ -1,8 +1,10 @@
 {
-  "apps/editor/apps/canvas/src/app/mount.tsx": {
+  "apps/editor/apps/canvas/src/app/plugin-bundles.tsx": {
     "react-hooks/refs": {
       "count": 4
-    },
+    }
+  },
+  "apps/editor/apps/canvas/src/app/root.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

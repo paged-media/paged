@@ -857,7 +857,7 @@ export async function createHeadlessEditor(
   } as unknown as PagedEditor;
 
   // The object registry reads the editor lazily and arms the Boa host
-  // bridge on the client (mount.tsx: `objects.setEditor(paged)`).
+  // bridge on the client (plugin-bundles.tsx: `objects.setEditor(paged)`).
   editorObjectsOf(scope).setEditor(editor as unknown as ContractEditor);
 
   const setSelection = async (ids: ElementId[]) => {
@@ -1044,7 +1044,7 @@ export async function createHeadlessEditor(
       ]),
     () => problemsSink.clear(CORNER_DIAGNOSTIC_SOURCE),
   );
-  // `paged.text.*` on the live text selection, as mount.tsx registers them.
+  // `paged.text.*` on the live text selection, as register-commands.ts registers them.
   const textFormatCommands = buildTextFormatCommands(
     {
       client,

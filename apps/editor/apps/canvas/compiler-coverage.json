@@ -4,7 +4,7 @@
   "skipped": 2,
   "bailouts": [
     {
-      "file": "src/app/mount.tsx",
+      "file": "src/app/plugin-bundles.tsx",
       "function": "PluginBundles",
       "reason": "Refs",
       "detail": "Cannot access refs during render"

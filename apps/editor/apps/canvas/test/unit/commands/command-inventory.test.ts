@@ -118,7 +118,8 @@ const SITES: Record<string, number> = {
   "packages/shell/src/state/density.ts": 1,
   "packages/shell/src/state/contrast.ts": 1,
   // The app tables, and the host actions as commands (hostCommands).
-  "apps/canvas/src/app/mount.tsx": 2,
+  "apps/canvas/src/app/register-commands.ts": 1,
+  "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": 1,
   "apps/canvas/src/panels/dev/schema-tree-demo-panel.tsx": 2,
   "apps/canvas/src/panels/structure/layers-panel.tsx": 1,
@@ -175,7 +176,7 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.contrast.standard",
     "paged.view.contrast.high",
   ],
-  "apps/canvas/src/app/mount.tsx": [AI_ASK_COMMAND],
+  "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
   ],
@@ -273,7 +274,7 @@ describe("the host command inventory", () => {
           ),
         ].some((m) => m[2] === id && src.includes(`id: ${m[1]}`));
         const viaImport =
-          file === "apps/canvas/src/app/mount.tsx" &&
+          file === "apps/canvas/src/app/register-commands.ts" &&
           id === AI_ASK_COMMAND &&
           src.includes("id: AI_ASK_COMMAND");
         const viaBuilder =
@@ -292,7 +293,10 @@ describe("the host command inventory", () => {
   });
 
   test("main.tsx registers exactly the tables this inventory builds", () => {
-    const src = readFileSync(at("apps/canvas/src/app/mount.tsx"), "utf8");
+    const src = readFileSync(
+      at("apps/canvas/src/app/register-commands.ts"),
+      "utf8",
+    );
     const start = src.indexOf("const cmdDisposables = [");
     const block = src.slice(
       start,

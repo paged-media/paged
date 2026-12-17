@@ -22,7 +22,7 @@
 
 import type { PagedEditor } from "@paged-media/shell";
 import type { ElementId } from "@paged-media/client";
-import { type MutateReply } from "@paged-media/tools";
+import type { MutateReply } from "@paged-media/tools";
 import { refusalOf } from "../object";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
