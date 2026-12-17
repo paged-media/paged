@@ -60,6 +60,15 @@ export {
 } from "./feedback";
 export { LoadFailed } from "./states";
 export {
+  CollectionFilter,
+  collectionChoices,
+  groupPathOfSelf,
+  useCollectionWords,
+  type CollectionChoice,
+  type CollectionChoices,
+  type CollectionEntry,
+} from "./collection";
+export {
   buildTreeRows,
   ORPHAN_GROUP_ID,
   VirtualTree,
