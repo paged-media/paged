@@ -30,8 +30,12 @@
 //     frame of its chain (`frameChain`, the link marked `overflow`);
 //   · fonts (`FontSummary.isMissing`): a missing font — the document's,
 //     on no page;
-//   · the last export's preflight findings (`PreflightFinding.pageIndex`):
-//     an output-standard finding — on its page;
+//   · the output job's PDF check (the check-result store): an
+//     output-standard finding — on the item it names, else its page. A
+//     finding about the same item as a live layout issue of the same cause
+//     (overset text on that frame, a missing link on that picture) joins
+//     it: ONE issue, reported by layout and PDF (the brief's 21.06). A PDF
+//     result that no longer holds marks its issues for a recheck;
 //   · the compatibility report (editor ADR 1222): what an import left out
 //     or converted, on the pages and items it names;
 //   · paged.data's issues on the diagnostics channel: missing data — the
@@ -56,17 +60,18 @@ import {
   setPublicationIssues,
   useCanvasClient,
   useCockpitActions,
+  useCheckView,
   useCollection,
   useDocumentMeta,
   useEditorScope,
   usePaged,
   useRegistries,
+  type IssueKind,
   type PagedEditor,
   type PublicationIssue,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { usePreflightFindings } from "../panels/output/preflight-findings";
 import { useCompatReports } from "../panels/review/compatibility-report-store";
 import { useProblems } from "../panels/review/problems-store";
 import { revealItems, revealPage } from "./reveal-targets";
@@ -133,6 +138,55 @@ export function hostElement(link: LinkSummary): ElementId | null {
 interface Pending extends PublicationIssue {
   /** An overset story's id (its last frame is found through the chain). */
   storyId?: string;
+  /** A PDF finding's cause, as the live issue kind it matches. */
+  cause?: IssueKind | null;
+}
+
+/** The live issue kind a PDF finding's code reports, when it reports one
+ *  the layout reads see too. */
+export function causeOf(code: string): IssueKind | null {
+  if (code.startsWith("overset")) return "overset";
+  if (code.startsWith("image_link_missing") || code === "missing_link")
+    return "missing-link";
+  return null;
+}
+
+const elementKeyOf = (e: ElementId) =>
+  `${e.kind}:${typeof e.id === "string" ? e.id : JSON.stringify(e.id)}`;
+
+/** One issue per cause and item: a PDF finding about the item of a live
+ *  issue of the same cause joins it (reported by layout and PDF); the
+ *  others stay as they are. */
+export function mergeSources(
+  issues: readonly (PublicationIssue & { cause?: IssueKind | null })[],
+): PublicationIssue[] {
+  const live = new Map<string, PublicationIssue>();
+  const out: PublicationIssue[] = [];
+  for (const { cause: _cause, ...issue } of issues) {
+    if (issue.kind !== "output-standard" && issue.element)
+      live.set(`${issue.kind}|${elementKeyOf(issue.element)}`, issue);
+  }
+  const joined = new Set<PublicationIssue>();
+  for (const full of issues) {
+    const { cause, ...issue } = full;
+    if (issue.kind === "output-standard" && cause && issue.element) {
+      const match = live.get(`${cause}|${elementKeyOf(issue.element)}`);
+      if (match) {
+        if (!joined.has(match)) {
+          joined.add(match);
+          (match as { sources?: PublicationIssue["sources"] }).sources = [
+            "layout",
+            "pdf",
+          ];
+        }
+        if (issue.recheck) (match as { recheck?: boolean }).recheck = true;
+        continue;
+      }
+    }
+    if (issue.kind === "output-standard" || !issue.element) out.push(issue);
+    else out.push(live.get(`${issue.kind}|${elementKeyOf(issue.element)}`)!);
+  }
+  return out;
 }
 
 /** Place each issue on its item's page and box (one geometry read). */
@@ -199,7 +253,9 @@ export function usePublicationIssuesSource(): void {
   const links = useCollection<LinkSummary>("links");
   const fonts = useCollection<FontSummary>("fonts");
   const stories = useCollection<StorySummary>("stories");
-  const { findings } = usePreflightFindings(client);
+  const pdf = useCheckView("pdf");
+  const findings = pdf.result?.findings ?? [];
+  const pdfRecheck = pdf.result !== null && pdf.status !== "current";
   const reports = useCompatReports();
   const problemsStore = useProblems();
   const problems = useSyncExternalStore(
@@ -221,6 +277,7 @@ export function usePublicationIssuesSource(): void {
         severity: "error",
         label: strings.t(M.missingLink, { name }),
         element,
+        sources: ["layout"],
       });
     if (l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI)
       pending.push({
@@ -247,6 +304,7 @@ export function usePublicationIssuesSource(): void {
       severity: "warning",
       label: strings.t(M.overset),
       storyId: s.selfId,
+      sources: ["layout"],
     });
   }
   for (const f of fonts ?? []) {
@@ -258,16 +316,20 @@ export function usePublicationIssuesSource(): void {
       label: strings.t(M.missingFont, { family: f.family }),
     });
   }
-  (findings ?? []).forEach((f, i) => {
+  findings.forEach((f, i) => {
     const index = f.pageIndex ?? undefined;
     pending.push({
       id: `output-standard:${f.code}:${i}`,
       kind: "output-standard",
       severity: f.severity === "error" ? "error" : "warning",
       label: f.message,
+      ...(f.item ? { element: f.item } : {}),
       ...(index !== undefined && pageIds[index]
         ? { pageIndex: index, pageId: pageIds[index] }
         : {}),
+      sources: ["pdf"],
+      ...(pdfRecheck ? { recheck: true } : {}),
+      cause: causeOf(f.code),
     });
   });
   for (const r of reports) {
@@ -313,7 +375,7 @@ export function usePublicationIssuesSource(): void {
       pending: Pending[];
     };
     void place(client, ids, list).then((issues) => {
-      if (!cancelled) setPublicationIssues(scope, issues);
+      if (!cancelled) setPublicationIssues(scope, mergeSources(issues));
     });
     return () => {
       cancelled = true;

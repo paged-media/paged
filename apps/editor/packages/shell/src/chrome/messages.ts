@@ -169,6 +169,8 @@ export const READINESS = defineMessages("shell.readiness", {
   attention: "Needs attention",
   ready: "Ready",
   approved: "Approved",
+  changed: "Changed since check",
+  checkedRevision: "Checked revision {revision}",
 });
 
 export const SAVE_STATUS = defineMessages("shell.saveStatus", {

@@ -33,7 +33,7 @@
 //     check is asynchronous: "Checking affected pages…", cancellable.
 //   · A LATE ANSWER never applies to what happens to be current when it
 //     arrives. Each answer is checked against the document revision it was
-//     made for (`client.isCurrent`) and against the target the check was
+//     made for (`describesNow`) and against the target the check was
 //     opened for (target identity, `requestFor`); a newer check of the same
 //     review supersedes an older one, and a cancelled one drops its answer.
 //
@@ -247,7 +247,10 @@ export function createStyleImpactCheck(
     // answer is not about the document as it is. Ask again.
     const holds =
       report !== null &&
-      client.isCurrent({ docId: report.docId, revision: report.revision });
+      describesNow(client.documentRevision, {
+        docId: report.docId,
+        revision: report.revision,
+      });
     if (!holds) {
       if (attempt < RE_ASKS) return ask(token, request, attempt + 1);
       set({
@@ -283,7 +286,7 @@ export function createStyleImpactCheck(
     holds() {
       return (
         state.status === "ready" &&
-        client.isCurrent(state.impact.at) &&
+        describesNow(client.documentRevision, state.impact.at) &&
         targetApplies()
       );
     },
@@ -295,4 +298,15 @@ export function createStyleImpactCheck(
 export function reviewPages(impact: StyleImpact): number[] {
   const pages = impact.changedPages ?? impact.pages;
   return pages.map((p) => p + 1);
+}
+
+/** Whether an answer stamped `at` describes the open document now: the
+ *  same document, at its revision or later (the engine's revision can be
+ *  ahead of the client's: a rebuild whose reply carries no revision, such
+ *  as a font registration). */
+export function describesNow(
+  now: DocumentRevision | null,
+  at: DocumentRevision | null | undefined,
+): boolean {
+  return !!now && !!at && at.docId === now.docId && at.revision >= now.revision;
 }

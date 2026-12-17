@@ -210,6 +210,7 @@ export {
 // 13.15): the one impact model of every shared-definition edit.
 export {
   createStyleImpactCheck,
+  describesNow,
   reviewPages,
   styleImpactOf,
   type DocumentRevision,
@@ -1000,13 +1001,12 @@ export {
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
 export {
-  nextPdfRun,
   notifyExportPdfDialog,
-  onPdfExported,
   PDF_EXPORT_FEEDBACK_KEY,
-  type PdfExportFindings,
-  type PdfExportJob,
 } from "./chrome/export-pdf/dialog-events";
+// The check results (Direct Layout plan §3): layout, PDF and file claims,
+// each with its job, revision, run time and findings (checks.ts).
+export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,

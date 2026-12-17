@@ -40,6 +40,12 @@ export interface PublicationReadiness {
   open: number;
   /** One line per unmet requirement, for the badge's tooltip. */
   details: readonly string[];
+  /** The document revision the engine's check of the contract read
+   *  (null: not checked yet). */
+  checkedRevision?: number | null;
+  /** The document changed after that check: its "Ready" or "Approved"
+   *  is not claimed until the check of the change lands. */
+  stale?: boolean;
 }
 
 interface ReadinessSlot {

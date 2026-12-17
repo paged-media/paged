@@ -20,8 +20,12 @@
 // The publication's readiness in the header, beside the save status
 // (editor ADR 1236): a dot and a word — Blocked, Needs attention, Ready,
 // Approved — when the document carries a publication contract; its
-// tooltip lists what is not met; a click opens the contract. Below the
-// save status's label width the dot shows alone, its word the name.
+// tooltip lists what is not met and the revision the engine checked; a
+// click opens the contract. Below the save status's label width the dot
+// shows alone, its word the name. A pass is never claimed for a revision
+// the check has not read: after an edit, "Ready" and "Approved" read
+// "Changed since check" until the check of the change lands (the brief's
+// 07.11).
 
 import { useStrings } from "@paged-media/strings";
 
@@ -41,22 +45,37 @@ export function ReadinessBadge() {
   const { readiness, open } = usePublicationReadiness();
   const wide = useSaveStatusLabelShown();
   if (!readiness) return null;
+  const passing = readiness.level === "ready" || readiness.level === "approved";
+  const changed = passing && readiness.stale === true;
   const word = strings.t(
-    readiness.level === "blocked"
-      ? READINESS.blocked
-      : readiness.level === "attention"
-        ? READINESS.attention
-        : readiness.level === "ready"
-          ? READINESS.ready
-          : READINESS.approved,
+    changed
+      ? READINESS.changed
+      : readiness.level === "blocked"
+        ? READINESS.blocked
+        : readiness.level === "attention"
+          ? READINESS.attention
+          : readiness.level === "ready"
+            ? READINESS.ready
+            : READINESS.approved,
   );
   const label = strings.t(READINESS.label, { state: word });
-  const title = [label, ...readiness.details].join("\n");
+  const title = [
+    label,
+    ...readiness.details,
+    ...(readiness.checkedRevision != null
+      ? [
+          strings.t(READINESS.checkedRevision, {
+            revision: readiness.checkedRevision,
+          }),
+        ]
+      : []),
+  ].join("\n");
   return (
     <button
       type="button"
       data-publication-readiness={readiness.level}
       data-readiness-open={readiness.open}
+      data-readiness-stale={changed ? "" : undefined}
       aria-label={label}
       title={title}
       onClick={() => open?.()}
@@ -64,7 +83,10 @@ export function ReadinessBadge() {
     >
       <span
         aria-hidden
-        style={{ ...dotStyle, background: DOT[readiness.level] }}
+        style={{
+          ...dotStyle,
+          background: changed ? "var(--status-review)" : DOT[readiness.level],
+        }}
       />
       {wide && <span style={labelStyle}>{word}</span>}
     </button>
