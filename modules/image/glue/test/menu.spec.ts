@@ -96,7 +96,7 @@ function registered(canLeave: boolean): MenuContribution[] {
     },
     log: { info() {} },
   } as unknown as BundleHost;
-  contributeMenu(host);
+  contributeMenu(host, () => ({ dispose() {} }));
   return rows;
 }
 

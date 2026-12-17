@@ -160,7 +160,6 @@ const CMD = defineMessages("image.command", {
   flipCanvasHorizontal: "Flip canvas horizontal",
   flipCanvasVertical: "Flip canvas vertical",
   commitImageEditsToTheDocument: "Commit image edits to the document",
-  backToFrame: "Back to frame",
   convertActiveLayerToSmartObject: "Convert active layer to smart object",
   smartEditContents: "Edit smart object contents",
   smartSaveContents: "Save and close smart object contents",
@@ -1647,18 +1646,6 @@ export function activate(host: BundleHost): BundleHandle {
       void session.commitToDocument();
     },
   });
-  // Back to frame (editor ADR 1248): leave the image for the frame that
-  // holds it. The context's exit hands pending pixels to the document
-  // (`exitPolicy: "commit-if-safe"`, `onExit` commits), so nothing is
-  // lost. Answers whether a context was left: `false` when the image is
-  // not being edited or the host cannot leave from a command (the menu
-  // row is offered only where it can, see menu.ts).
-  command({
-    id: "media.paged.image.command.backToFrame",
-    title: t(CMD.backToFrame),
-    category: "Image",
-    handler: () => host.shell.exitEditContext({ commit: true }),
-  });
   command({
     id: "media.paged.image.command.convertLayerToSmart",
     title: t(CMD.convertActiveLayerToSmartObject),
@@ -2465,7 +2452,7 @@ export function activate(host: BundleHost): BundleHandle {
 
   // F1 — the menu bar. 23 commands and, before plugin-api 0.2.33, no
   // route to one: a raster editor's whole vocabulary lived in Cmd+K.
-  const menuSub = contributeMenu(host);
+  const menuSub = contributeMenu(host, command);
 
   // ADR 323 — the layer stacks as addressable, typed objects (headless:
   // no edit context, no GPU), plus a typed twin of every command above.

@@ -2083,14 +2083,6 @@
           }
         },
         {
-          "id": "media.paged.image.command.backToFrame",
-          "title": "Back to frame",
-          "args": {
-            "kind": "struct",
-            "fields": {}
-          }
-        },
-        {
           "id": "media.paged.image.command.convertLayerToSmart",
           "title": "Convert active layer to smart object",
           "args": {
@@ -2906,6 +2898,14 @@
         {
           "id": "media.paged.image.command.clearRuler",
           "title": "Clear ruler",
+          "args": {
+            "kind": "struct",
+            "fields": {}
+          }
+        },
+        {
+          "id": "media.paged.image.command.backToFrame",
+          "title": "Back to frame",
           "args": {
             "kind": "struct",
             "fields": {}

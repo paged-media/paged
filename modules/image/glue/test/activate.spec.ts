@@ -270,8 +270,6 @@ describe("imageBundle.activate", () => {
       "media.paged.image.command.newAdjustmentDevelop",
       // Commit the image's layers into the document.
       "media.paged.image.command.commitImage",
-      // Back to frame: leave the image for its frame (editor ADR 1248).
-      "media.paged.image.command.backToFrame",
       // Built long before anything reached them: smart objects, pattern
       // fill (with Define pattern), shape blur.
       "media.paged.image.command.convertLayerToSmart",
@@ -382,6 +380,8 @@ describe("imageBundle.activate", () => {
       "media.paged.image.command.newCountGroup",
       "media.paged.image.command.straightenToRuler",
       "media.paged.image.command.clearRuler",
+      // Back to frame, the Image menu's own (menu.ts; editor ADR 1248).
+      "media.paged.image.command.backToFrame",
     ]);
     expect(fake.tools.ids()).toEqual([
       "media.paged.image.tool.crop",

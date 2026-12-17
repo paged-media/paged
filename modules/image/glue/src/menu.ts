@@ -35,8 +35,12 @@
  *     compositor calls, not a verb a person performs.
  */
 
-import type { BundleHost, Disposable } from "@paged-media/plugin-api";
-import { defineMessages } from "@paged-media/strings";
+import type {
+  BundleHost,
+  CommandContribution,
+  Disposable,
+} from "@paged-media/plugin-api";
+import { defineMessages, t } from "@paged-media/strings";
 
 // The paths stay English: they are the entries' identities (the host's
 // Edit menu among them). Each segment this bundle creates is a message
@@ -371,6 +375,10 @@ defineMessages("menu", {
 });
 
 const C = "media.paged.image.command";
+
+const CMD = defineMessages("image.command", {
+  backToFrame: "Back to frame",
+});
 
 /** A row that acts on the image being edited: it shows only while the
  *  image's context (`rasterImage`) is active. */
@@ -2021,11 +2029,28 @@ const ENTRIES: [
   ],
 ];
 
-/** Register every entry; one Disposable drops them all. */
-export function contributeMenu(host: BundleHost): Disposable {
+/** Register every entry and the menu's own command, Back to frame,
+ *  through `command` (activate.ts's, which gives it its typed twin); one
+ *  Disposable drops them all. */
+export function contributeMenu(
+  host: BundleHost,
+  command: (c: CommandContribution) => Disposable,
+): Disposable {
   const handles: Disposable[] = [];
-  // Back to frame leaves through the host; a host that cannot is offered
-  // no row.
+  // Back to frame (editor ADR 1248): leave the image for the frame that
+  // holds it. The context's exit hands pending pixels to the document
+  // (`exitPolicy: "commit-if-safe"`, `onExit` commits), so nothing is
+  // lost. It answers whether a context was left: `false` when the image
+  // is not being edited or the host cannot leave from a command, and such
+  // a host is offered no row.
+  handles.push(
+    command({
+      id: `${C}.backToFrame`,
+      title: t(CMD.backToFrame),
+      category: "Image",
+      handler: () => host.shell.exitEditContext({ commit: true }),
+    }),
+  );
   const canLeave = host.supports("shell.exitEditContext@1");
   let order = 0;
   for (const [path, suffix, group, formerPaths, where] of ENTRIES) {
