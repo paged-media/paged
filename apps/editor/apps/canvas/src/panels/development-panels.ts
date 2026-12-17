@@ -35,8 +35,8 @@
 
 import type { ModeContribution, PanelContribution } from "@paged-media/shell";
 
-import { DEVELOPMENT_PANELS } from "../build-flags";
-import { debugFlag } from "../debug-flags";
+import { DEVELOPMENT_PANELS } from "../app/build-flags";
+import { debugFlag } from "../app/debug-flags";
 
 /** Whether a panel is for development only. */
 export function isDevelopmentPanel(

@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ExportTaggingPanel } from "../../src/panels/concept/export-tagging-panel";
+import { ExportTaggingPanel } from "../../src/panels/output/export-tagging-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

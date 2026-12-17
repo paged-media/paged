@@ -40,7 +40,7 @@ import {
   readPreflightFindings,
   recordCheck,
   recordExportResult,
-} from "../../../src/panels/cockpit/preflight-findings";
+} from "../../../src/panels/output/preflight-findings";
 
 interface FakeClient {
   client: CanvasClient;

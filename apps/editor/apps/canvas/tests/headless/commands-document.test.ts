@@ -40,7 +40,7 @@ import {
 } from "@paged-media/test-kit";
 import { dumpDiff, elementKey } from "@paged-media/test-kit/headless";
 
-import { editorObjectsOf } from "../../src/object-model";
+import { editorObjectsOf } from "../../src/document/object-model";
 import { createHeadlessEditor, type HeadlessEditor } from "./harness";
 
 let ed: HeadlessEditor | null = null;

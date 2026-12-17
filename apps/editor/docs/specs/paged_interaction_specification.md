@@ -1543,10 +1543,10 @@ The following files and designs informed this proposal. These links are to the c
 - [`TextInputSurface.tsx` — text composition surface](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/ui/TextInputSurface.tsx)
 - [`layout.ts` — page and camera geometry](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/ui/layout.ts)
 - [`fit-views.ts` — fit behavior](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/ui/fit-views.ts)
-- [`canvas-context-menu.tsx` — canvas context menu](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/canvas-context-menu.tsx)
+- [`canvas-context-menu.tsx` — canvas context menu](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/commands/canvas-context-menu.tsx)
 - [`ReplaceDocumentPrompt.tsx` — replacement guard](https://github.com/paged-media/paged/blob/main/apps/editor/packages/shell/src/chrome/ReplaceDocumentPrompt.tsx)
 - [`profiles/presets.ts` — editor profiles](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/profiles/presets.ts)
-- [`properties-panel.tsx` — contextual inspection](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/panels/properties-panel.tsx)
+- [`properties-panel.tsx` — contextual inspection](https://github.com/paged-media/paged/blob/main/apps/editor/apps/canvas/src/panels/inspector/properties-panel.tsx)
 - [Known real-Chrome palette Escape issue (#32)](https://github.com/paged-media/paged/issues/32)
 
 ### Recommended next artifacts

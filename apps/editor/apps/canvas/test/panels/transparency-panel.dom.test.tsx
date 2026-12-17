@@ -27,7 +27,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ElementId, Mutation } from "@paged-media/client";
 
-import { TransparencyPanel } from "../../src/panels/transparency-panel";
+import { TransparencyPanel } from "../../src/panels/appearance/transparency-panel";
 import {
   apply,
   shapesScene,

@@ -20,7 +20,7 @@
 //     path a .wasm in the output is (matched by content), so it can be hosted
 //     at <host>/<package>/<version>/<path> and redirected;
 //   - vite.config.ts, at build time: the MODULE MANIFEST the editor's
-//     module door answers from (src/plugin-modules.ts) — every plugin bundle
+//     module door answers from (src/plugins/plugin-modules.ts) — every plugin bundle
 //     installed here, and the sha384 + host version of each wasm artifact it
 //     declares in `capabilities.wasm`.
 //

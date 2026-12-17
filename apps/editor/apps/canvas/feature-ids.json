@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 4,
-    "command": 987,
+    "command": 990,
     "keybinding": 217,
-    "menu": 710,
+    "menu": 713,
     "panel": 153,
     "tool": 123
   },
@@ -4861,6 +4861,21 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.view.theme.dark",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.view.theme.light",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.view.theme.system",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.view.toggleBaselineGrid",
       "kind": "command",
       "owner": "editor"
@@ -6717,6 +6732,21 @@
     },
     {
       "id": "menu:Edit/Settings/Tab hides panels (InDesign)",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings/Theme/As the system",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings/Theme/Dark",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings/Theme/Light",
       "kind": "menu",
       "owner": "editor"
     },

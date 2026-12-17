@@ -335,7 +335,7 @@ function boundOf(props: Record<string, unknown>): boolean | string | undefined {
 }
 
 /** Numeric metric bound to a `Value::Length` — the kit `Num`: h28,
- *  mono value with the unit INSIDE ("16 pt"), optional glyph chip
+ *  tabular value with the unit INSIDE ("16 pt"), optional glyph chip
  *  (the scrub handle) and in-field `prefix`. A mixed selection reads
  *  "Mixed", no selection the em-dash; seams show `placeholder` text.
  *  The one numeric field: expressions, a live scrub preview (one undo
@@ -1180,7 +1180,7 @@ function formatReadoutValue(v: Value): string {
   }
 }
 
-/** Read-only mono value row. `text` renders a literal when no
+/** Read-only tabular value row. `text` renders a literal when no
  *  binding is wired. No write surface by design. */
 export function ReadoutLeaf({ value, props }: LeafProps) {
   const literal = typeof props.text === "string" ? props.text : null;
@@ -1725,7 +1725,8 @@ export function ListLeaf({ props }: LeafProps) {
                     <span
                       className="block truncate text-[10.5px]"
                       style={{
-                        fontFamily: "var(--font-mono)",
+                        fontFamily: "var(--font-value)",
+                        fontVariantNumeric: "tabular-nums",
                         color: "var(--pg-muted-fg)",
                       }}
                       data-list-secondary

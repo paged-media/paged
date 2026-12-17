@@ -18,7 +18,7 @@
  */
 
 // The readout behind Transform ▸ X / Y and Properties ▸ Bounds, tested in
-// the open (no browser — `page-box.ts` and `object-commands.ts` import only
+// the open (no browser — `page-box.ts` and `commands/object/` import only
 // types). The browser tier (`tests/e2e/transform-readout.spec.ts`) proves the
 // numbers against the real engine; this tier pins the rules: what a
 // footprint is, when an edge may be written, and that a typed position
@@ -34,11 +34,11 @@ import {
   innerBoundsFor,
   unionBox,
   type PlacedLeaf,
-} from "../../../src/panels/page-box";
+} from "../../../src/panels/geometry/page-box";
 import {
   translationPlan,
   type TranslationClient,
-} from "../../../src/object-commands";
+} from "../../../src/commands/object";
 
 const C30 = Math.cos(Math.PI / 6);
 const S30 = Math.sin(Math.PI / 6);

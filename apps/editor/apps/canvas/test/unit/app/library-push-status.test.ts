@@ -31,7 +31,7 @@ import {
   setCurrentLibraryDocument,
 } from "@paged-media/shell";
 
-import { pushReported } from "../../../src/panels/library-panel";
+import { pushReported } from "../../../src/panels/review/library-panel";
 
 const DOC: DocumentEntry = {
   id: "d1",

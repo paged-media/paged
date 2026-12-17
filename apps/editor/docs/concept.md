@@ -74,7 +74,7 @@ may not look at the plugin's identity to decide what to do.
 <!-- source: packages/shell/src/catalog/binding-providers.tsx:40-46 -->
 
 **Send the journal anywhere.** The local event log is "KEPT, not SENT".
-<!-- source: apps/canvas/src/journal-sink.ts:32 -->
+<!-- source: apps/canvas/src/document/journal-sink.ts:32 -->
 
 **Loosen a threshold to hide a regression.** Fidelity thresholds are sized to measurements
 plus headroom: fix the regression first, tighten afterwards.

@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ControlPanel } from "../../src/panels/control-panel";
+import { ControlPanel } from "../../src/panels/inspector/control-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

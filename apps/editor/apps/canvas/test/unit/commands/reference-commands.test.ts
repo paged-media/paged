@@ -32,7 +32,7 @@ import {
   REFERENCE_ENTRIES,
   REFERENCE_MENU_ITEMS,
   type ReferenceDeps,
-} from "../../../src/reference-commands";
+} from "../../../src/commands/reference-commands";
 
 function rig(caret = true) {
   const sent: unknown[] = [];

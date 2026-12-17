@@ -54,12 +54,12 @@ under the corpus checkout at `apps/editor/corpus` (`fidelity/thresholds.ts`,
 Locally the suite runs against the Vite dev server with one worker. CI
 (`.github/workflows/editor-tests.yml`) changes three things:
 
-| Var                          | CI      | Meaning                                                                                                                                                                                                                            |
-| ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PAGED_E2E_SERVER`           | preview | `preview` serves the production build of `bun run build:e2e` (`dist-e2e`, `vite build --mode e2e`) with `vite preview`; the default, `dev`, is the dev server. The e2e build keeps the page's test handles (`src/build-flags.ts`). |
-| `PAGED_E2E_WORKERS`          | 2       | Playwright workers. Spec files run side by side; a file's tests run in order.                                                                                                                                                      |
-| `REQUIRE_REAL_ENGINE`        | 1       | A journey whose data or web engine does not boot fails instead of skipping.                                                                                                                                                        |
-| `PAGED_GESTURE_MATRIX_ZOOMS` | 1       | The gesture matrix at 100% only; the scheduled run leaves it unset (every zoom).                                                                                                                                                   |
+| Var                          | CI      | Meaning                                                                                                                                                                                                                                |
+| ---------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PAGED_E2E_SERVER`           | preview | `preview` serves the production build of `bun run build:e2e` (`dist-e2e`, `vite build --mode e2e`) with `vite preview`; the default, `dev`, is the dev server. The e2e build keeps the page's test handles (`src/app/build-flags.ts`). |
+| `PAGED_E2E_WORKERS`          | 2       | Playwright workers. Spec files run side by side; a file's tests run in order.                                                                                                                                                          |
+| `REQUIRE_REAL_ENGINE`        | 1       | A journey whose data or web engine does not boot fails instead of skipping.                                                                                                                                                            |
+| `PAGED_GESTURE_MATRIX_ZOOMS` | 1       | The gesture matrix at 100% only; the scheduled run leaves it unset (every zoom).                                                                                                                                                       |
 
 To reproduce a CI failure that the dev server does not show:
 

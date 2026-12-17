@@ -31,10 +31,13 @@ import {
   buildTransformEachDialogCommands,
   TRANSFORM_EACH_MENU_ITEMS,
   TransformEachDialog,
-} from "../../src/panels/transform-each-dialog";
-import { TRANSFORM_EACH_COMMAND } from "../../src/transform-each-plan";
-import { buildTransformCommands } from "../../src/transform-commands";
-import { transformBounds, type Affine } from "../../src/transform-targets";
+} from "../../src/panels/geometry/transform-each-dialog";
+import { TRANSFORM_EACH_COMMAND } from "../../src/commands/transform-each-plan";
+import { buildTransformCommands } from "../../src/commands/transform-commands";
+import {
+  transformBounds,
+  type Affine,
+} from "../../src/commands/transform-targets";
 import { shapesScene, type ShapesScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr } from "./support/frames";

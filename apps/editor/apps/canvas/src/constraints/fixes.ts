@@ -26,7 +26,7 @@
 import type { Mutation } from "@paged-media/client";
 import type { PagedEditor } from "@paged-media/shell";
 
-import { translationPlan, type TranslationClient } from "../object-commands";
+import { translationPlan, type TranslationClient } from "../commands/object";
 import type { FixPlan } from "./evaluate";
 
 /** The ops of a move fix, or why there are none. */

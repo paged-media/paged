@@ -31,7 +31,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [207](207-honest-seams.md) | Unbacked UI ships as a visible, inert seam | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1208) |
 | [208](208-tools-are-data-plus-gesture-handler.md) | Tools are data plus a gesture handler | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-18) |
 | [209](209-command-is-the-action-primitive.md) | The command is the single action primitive | Accepted, recorded retroactively 2026-10-02 |
-| [210](210-design-token-bridge.md) | One token file bridges the brand system to the UI substrate | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1209) |
+| [210](210-design-token-bridge.md) | One token file bridges the brand system to the UI substrate | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1209; 2026-12-17 by 1248: blue interface accent, Direct Layout roles, System theme) |
 | [211](211-no-backend.md) | The editor has no backend: documents are local files | Accepted, recorded retroactively 2026-10-02 |
 | [212](212-one-automation-surface.md) | One automation surface for tests, demos and the playground | Accepted, recorded retroactively 2026-10-02 |
 | [213](213-solo-mode.md) | Solo mode is a filter over the same app | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-22) |
@@ -40,7 +40,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [216](216-test-tiers.md) | Test tiers, and where each one gates | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-19) |
 | [217](217-showcase-reference-document.md) | The showcase: one reference document built through the real editor | Accepted, recorded retroactively 2026-10-02 |
 | [218](218-network-wall-build-time-data-origins.md) | The network wall admits exact data origins listed at build time | Accepted, 2026-10-05 |
-| [219](219-plugin-documents-door.md) | A plugin may replace the open document, and the editor asks first | Accepted, 2026-10-06 |
+| [219](219-plugin-documents-door.md) | A plugin may replace the open document, and the editor asks first | Accepted, 2026-10-06; superseded in part 2026-12-17 by 1250 (several open documents) |
 | [220](220-wasm-modules-are-hosted.md) | Wasm modules are hosted, not deployed | Accepted, 2026-10-11 |
 | [221](221-claude-through-a-same-origin-proxy.md) | Claude reaches the editor through one same-origin proxy | Accepted 2026-10-11 |
 | [222](222-code-split-plugin-bundles.md) | Plugin bundles are code-split; PDF loads on first import | Accepted 2026-10-11 |
@@ -52,7 +52,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [228](228-flaky-tests-are-quarantined.md) | A flaky test is quarantined with an owner and an expiry, not retried until green | Accepted 2026-10-19 |
 | [229](229-react-compiler.md) | The React Compiler compiles every first-party React source | Accepted 2026-10-19 |
 | [230](230-one-replace-question.md) | One question before any document replaces the open one | Accepted 2026-10-19 |
-| [231](231-page-item-clipboard.md) | The page-item clipboard: Cut, Copy, Paste, Paste in place, Duplicate | Accepted 2026-10-19 (amended 2026-10-28 by 289; 2026-11-13: the verbs run in order) |
+| [231](231-page-item-clipboard.md) | The page-item clipboard: Cut, Copy, Paste, Paste in place, Duplicate | Accepted 2026-10-19 (amended 2026-10-28 by 289; 2026-11-13: the verbs run in order; 2026-12-17 by 1250: pasting between open documents) |
 | [232](232-canvas-context-menu.md) | The canvas context menu is made of commands | Accepted 2026-10-19 |
 | [233](233-panel-controls-share-one-kit.md) | Panel controls share one kit: named by their row, refusals in words | Accepted 2026-10-19 (amended 2026-11-13 by 1216) |
 | [234](234-keyboard-focus-and-text-input.md) | Keyboard focus belongs to the focused control; text arrives as input | Accepted 2026-10-19 (amended 2026-11-13 by 1201; D-03 implemented 2026-11-13) |
@@ -133,7 +133,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1206](1206-focus-returns-to-the-opener.md) | Focus returns to the opener, else to the canvas: one focus-return service for dialogs, the palette, menus and the context menu | Accepted 2026-11-13 |
 | [1207](1207-one-escape.md) | One Escape: an arbiter per editor resolves each press once, in the specification's §12.1 order; handlers by tier, the gestures still to join defer; ratchets `escape-listener` and `raw-window-key-listener` | Accepted 2026-11-13 (amended 2026-11-13 by 1214); amends 250 |
 | [1208](1208-docks-are-resizable-and-the-workspace-adapts.md) | Docks are resizable and the workspace adapts: dividers and per-mode widths, wide / laptop / narrow by the width the cockpit is given, the camera keeps the centre on a resize, the Focus workspace, progressive loading stages, the header and the Window menu | Accepted 2026-11-13; amends 002, 207, 237 |
-| [1209](1209-density-presets.md) | Density presets: Comfortable, Professional and Compact through `[data-density]` tokens; density never sizes the document | Accepted 2026-11-13; amends 210 |
+| [1209](1209-density-presets.md) | Density presets: Comfortable, Standard (stored as `professional`; the Direct Layout reference, amendment 2026-12-17) and Compact through `[data-density]` tokens; density never sizes the document | Accepted 2026-11-13; amends 210 |
 | [1210](1210-the-interaction-coordinator.md) | The interaction coordinator: one per editor, with sessions (owners ranked by §3.4, legal phase edges, ended exactly once), epochs and guarded tokens for late answers, and a trace with no user text; the terminal events (blur, a hidden page, a lost capture, a document or tool switch, a failed worker, unmount) end every session; no refused begin and no Escape turns a drag into a pan; behind the `coordinator` flag first | Accepted 2026-11-13 |
 | [1211](1211-navigation-history-and-one-current-page.md) | Navigation history and one current page: one rule for the current page (rotation included), Back and Forward through explicit navigations, every zoom route in the one range, an editable zoom field, Actual size and a calibrated size, reduced motion and tweens that yield | Accepted 2026-11-13; amends 246, 257 |
 | [1212](1212-editing-aids-and-proof-view.md) | Editing aids and Proof view: eight aids each remembered on its own (two disabled until the engine supports them), one overlay rule in the host, hidden guides do not snap, Proof view masks the pasteboard at the trim or the bleed and keeps the selection | Accepted 2026-11-13; amends 287 |
@@ -171,6 +171,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1247](1247-direct-layout-is-adopted.md) | Direct Layout is adopted: the design brief in `design/direct-layout/` is the editor's normative design target, its studies and tests are stable `DL-*` ids, it lands behind `workspace.directLayout` and then becomes the editor; a study is done when its acceptance test asserts model, undo and focus | Accepted 2026-12-17 |
 | [1248](1248-direct-layout-decisions.md) | Direct Layout decisions: blue interaction roles, several open documents, the brief's geometry as the default preset, a System theme, the "Soon" items built, unsupported surfaces omitted; and the resolution of each conflict with an accepted record | Accepted 2026-12-17 |
 | [1249](1249-direct-layout-coverage.md) | Direct Layout coverage is counted from test titles: one inventory of the brief's 486 ids, synced from the brief; DL claims in titles and Rust fn names, never from an image comparison; the status field is a two-way ratchet; phases are gated as they close; one title-claim reader shared with the UXI report | Accepted 2026-12-17 |
+| [1250](1250-multi-document-editing.md) | Several open documents share one worker and one engine instance: the engine holds a table of documents and every message names its document (protocol 93); the editor keeps a `DocumentSession` and a `DocumentClient` per document; a result belongs to the document that asked; faces are shared per session or owned by one document; R01's handle, the recovery journal and Open recent key by document; the embedding API stays single-document unless `workspace.multipleDocuments` is on | Accepted 2026-12-17; supersedes 219's exclusion, amends 231 |
 
 Decisions made in other repositories that this editor's code rests on are listed in
 [`../README.md`](../README.md). Comments in the source also cite ADR 025 (the journal) and

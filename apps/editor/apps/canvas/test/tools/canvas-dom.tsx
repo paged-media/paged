@@ -78,7 +78,7 @@ import {
   type ModelDump,
 } from "@paged-media/test-kit/headless";
 
-import { CanvasPanel } from "../../src/panels/canvas-panel";
+import { CanvasPanel } from "../../src/panels/canvas/canvas-panel";
 import { usePathEditMode } from "../../src/ui/usePathEditMode";
 import { layoutPages } from "../../src/ui/layout";
 

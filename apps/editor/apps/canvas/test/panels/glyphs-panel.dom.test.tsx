@@ -23,7 +23,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { GlyphsPanel } from "../../src/panels/concept/glyphs-panel";
+import { GlyphsPanel } from "../../src/panels/type/glyphs-panel";
 import { richScene, TEXT, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

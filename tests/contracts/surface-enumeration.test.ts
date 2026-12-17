@@ -49,7 +49,7 @@ import {
   type ManifestConformanceOptions,
 } from "@paged-media/plugin-sdk";
 
-import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugin-bundle-table";
+import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugins/plugin-bundle-table";
 import { enumerateSurface } from "../../apps/editor/scripts/surface/enumerate.mjs";
 
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));

@@ -35,7 +35,7 @@ import { covers } from "@paged-media/test-kit";
 import {
   PAGED_EDIT_SELECT_BELOW,
   SELECT_BELOW_COMMAND,
-} from "../../src/canvas-context-menu";
+} from "../../src/commands/canvas-context-menu";
 
 const rect = (id: string): ElementId =>
   ({ kind: "rectangle", id }) as ElementId;

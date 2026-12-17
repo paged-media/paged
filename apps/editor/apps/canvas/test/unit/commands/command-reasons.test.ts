@@ -29,8 +29,8 @@ import { createCommandRegistry, isEnabled } from "@paged-media/shell";
 import {
   buildAppCommands,
   PAGED_VIEW_GO_TO_PAGE,
-} from "../../../src/app-commands";
-import { buildObjectCommands } from "../../../src/object-commands";
+} from "../../../src/commands/app";
+import { buildObjectCommands } from "../../../src/commands/object";
 
 const STATES: Record<string, unknown> = {
   noDocument: {},

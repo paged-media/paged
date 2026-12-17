@@ -24,7 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { InspectorPanel } from "../../src/panels/inspector-panel";
+import { InspectorPanel } from "../../src/panels/inspector/inspector-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

@@ -33,7 +33,10 @@ import {
 } from "@paged-media/client";
 import type { DataService } from "@paged-media/plugin-api";
 
-import { answerScriptData, NO_DATA_SERVICE } from "../../../src/script-data";
+import {
+  answerScriptData,
+  NO_DATA_SERVICE,
+} from "../../../src/document/script-data";
 
 /** Run `calls` in a worker against `answer`; resolves to each call's
  *  answer JSON, parsed. */

@@ -27,7 +27,7 @@ import {
   fieldFilled,
   formProgress,
   nextIncomplete,
-} from "../../src/panels/template/progress";
+} from "../../src/panels/data/template/progress";
 
 const row = (
   name: string,

@@ -27,7 +27,7 @@ import { covers } from "@paged-media/test-kit";
 import { createBindingProviderRegistry } from "@paged-media/plugin-sdk";
 import { settleTimers } from "./support/styles";
 
-import { LinksPanel } from "../../src/panels/links-panel";
+import { LinksPanel } from "../../src/panels/structure/links-panel";
 import { mountPanel, unmountAll } from "./harness";
 import {
   rows,

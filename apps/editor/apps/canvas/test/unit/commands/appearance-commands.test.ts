@@ -32,13 +32,13 @@ import {
   buildAppearanceCommands,
   editAppearance,
   type AppearanceDeps,
-} from "../../../src/appearance-commands";
+} from "../../../src/commands/appearance-commands";
 import {
   addFill,
   clear,
   move,
   remove,
-} from "../../../src/panels/appearance-layers";
+} from "../../../src/panels/appearance/appearance-layers";
 
 const RECT = { kind: "rectangle", id: "r" } as unknown as ElementId;
 const POLY = { kind: "polygon", id: "p" } as unknown as ElementId;

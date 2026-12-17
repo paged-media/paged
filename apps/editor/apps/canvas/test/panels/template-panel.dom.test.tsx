@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { TemplatePanel } from "../../src/panels/template/template-panel";
+import { TemplatePanel } from "../../src/panels/data/template/template-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

@@ -194,7 +194,7 @@ Select parent group used to be `media.paged.draw.command.*`, which meant
 a user without paged.draw loaded could not group — although `createGroup`
 / `dissolveGroup` have been wire ops the whole time. They are HOST
 commands now (`paged.object.group` / `.ungroup` / `.selectParentGroup`
-in `editor` `apps/canvas/src/object-commands.ts`, alongside the four
+in `editor` `apps/canvas/src/commands/object/`, alongside the four
 Arrange verbs the editor never had), and their conformance moved with
 them to `apps/canvas/tests/e2e/object-commands.spec.ts`. Basic object
 operations are what plugins BUILD ON, so exactly one implementation

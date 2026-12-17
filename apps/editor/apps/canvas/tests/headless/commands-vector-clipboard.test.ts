@@ -35,7 +35,7 @@ import {
 } from "@paged-media/test-kit";
 import { dumpDiff } from "@paged-media/test-kit/headless";
 
-import { pageItemClipboard } from "../../src/clipboard-commands";
+import { pageItemClipboard } from "../../src/commands/clipboard-commands";
 import { createHeadlessEditor, type HeadlessEditor } from "./harness";
 
 const fixture = (name: string) =>

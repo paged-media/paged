@@ -26,7 +26,7 @@ import {
   TEXT_FORMAT_VERBS,
   applyTextVerb,
   buildTextFormatCommands,
-} from "../../../src/text-format-commands";
+} from "../../../src/commands/text-format-commands";
 
 /** A fake client over one story, "Hello world" and "Second line". */
 function fake(

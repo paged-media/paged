@@ -61,7 +61,7 @@ transforms and asset actions run in the engine's script interpreter. On `main`:
   as `sample_products` and the query `sample`; `src/drop-place.ts`).
 
 The Data panel and the bind popover (editor ADRs 291, 292) are built in the editor
-(`apps/canvas/src/panels/data-panel.tsx`, `packages/shell/src/catalog/bind-popover.tsx`) over
+(`apps/canvas/src/panels/data/data-panel.tsx`, `packages/shell/src/catalog/bind-popover.tsx`) over
 the data door. The record templates library and the pagination inspector that editor ADR 291
 left to this module are built as its own panels (see Shipped). `paged data apply` writes every
 binding kind headless (core ADR 1014, amendments 3 to 6); a document asset id (`asset:<id>`) is

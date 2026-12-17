@@ -24,7 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { TextWrapPanel } from "../../src/panels/text-wrap-panel";
+import { TextWrapPanel } from "../../src/panels/type/text-wrap-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {

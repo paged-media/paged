@@ -50,7 +50,7 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import { keepBefore } from "../checkpoints/checkpoints";
 import { openSideDocument } from "../compare/side-engine";
-import { hostElement } from "../publication-issues";
+import { hostElement } from "../issues/publication-issues";
 
 const M = defineMessages("app.variants", {
   notInLibrary:

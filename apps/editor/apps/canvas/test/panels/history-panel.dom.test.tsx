@@ -37,8 +37,11 @@ import {
 
 import type { UndoLog } from "@paged-media/client";
 
-import { HISTORY_ROW_PX, HistoryPanel } from "../../src/panels/history-panel";
-import { historyStoreOf } from "../../src/panels/history-store";
+import {
+  HISTORY_ROW_PX,
+  HistoryPanel,
+} from "../../src/panels/review/history-panel";
+import { historyStoreOf } from "../../src/panels/review/history-store";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

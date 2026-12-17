@@ -14,7 +14,7 @@
  */
 
 // Types for module-index.mjs (read by vite.config.ts).
-import type { ModuleManifest } from "../src/plugin-modules";
+import type { ModuleManifest } from "../src/plugins/plugin-modules";
 
 export const APP: string;
 export const MODULE_HOST: string;

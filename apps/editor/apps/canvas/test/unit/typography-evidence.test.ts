@@ -32,7 +32,7 @@ import {
   spacingFacts,
   TYPO,
   whyThisBreak,
-} from "../../src/typography-evidence";
+} from "../../src/issues/typography-evidence";
 
 const t = (key: string, p?: Record<string, string | number>) =>
   p ? `${key}${JSON.stringify(p)}` : key;

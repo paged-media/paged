@@ -67,7 +67,7 @@ _Status note (2026-10-02): this section predates the implementation; the shipped
 `host.workers.concurrency()` (the granted worker count), and the manifest carries no list of
 worker modules — which module paths resolve is decided by the host's `WorkerBackend`
 (`packages/plugin-sdk/src/host-impl.ts`; in the editor a per-bundle resolver,
-`editor: apps/canvas/src/plugin-worker.ts`)._
+`editor: apps/canvas/src/plugins/plugin-worker.ts`)._
 
 ```ts
 // host.workers (gated on capabilities.workers)

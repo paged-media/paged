@@ -35,7 +35,7 @@ import {
 } from "@paged-media/repository";
 import { setCurrentLibraryDocument, setLibrary } from "@paged-media/shell";
 
-import { LibraryPanel } from "../../src/panels/library-panel";
+import { LibraryPanel } from "../../src/panels/review/library-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 beforeAll(() => {

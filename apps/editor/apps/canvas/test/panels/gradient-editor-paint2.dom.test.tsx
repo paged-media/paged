@@ -26,7 +26,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { fireEvent } from "@testing-library/react";
 
-import { GradientsPanel } from "../../src/panels/gradients-panel";
+import { GradientsPanel } from "../../src/panels/color/gradients-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

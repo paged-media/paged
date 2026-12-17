@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { InkManagerPanel } from "../../src/panels/ink-manager-panel";
+import { InkManagerPanel } from "../../src/panels/color/ink-manager-panel";
 import { apply, richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

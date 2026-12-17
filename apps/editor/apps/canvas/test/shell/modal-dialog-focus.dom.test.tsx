@@ -44,7 +44,10 @@ import {
 } from "@paged-media/shell";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 
-import { openStarDialog, StarDialog } from "../../src/panels/star-dialog";
+import {
+  openStarDialog,
+  StarDialog,
+} from "../../src/panels/geometry/star-dialog";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 
 function Capture({ onScope }: { onScope(scope: EditorScope): void }) {

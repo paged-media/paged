@@ -30,7 +30,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ComponentType } from "react";
 
-import { CoreCommandDialog } from "../../src/core-command-dialog";
+import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import {
   ConditionOptionsPanel,
   FieldOptionsPanel,
@@ -38,7 +38,7 @@ import {
   MasterOptionsPanel,
   SectionOptionsPanel,
   TextVariablesPanel,
-} from "../../src/panels/object-options-panels";
+} from "../../src/panels/options/object-options-panels";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { conditionsIdml, fieldScene } from "./support/options";

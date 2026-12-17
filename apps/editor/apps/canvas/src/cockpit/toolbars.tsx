@@ -67,8 +67,8 @@ import {
   runPreflightCheck,
   severityCounts,
   usePreflightFindings,
-} from "../panels/cockpit/preflight-findings";
-import { setSelectedExportTarget } from "../panels/cockpit/export-targets";
+} from "../panels/output/preflight-findings";
+import { setSelectedExportTarget } from "../panels/output/export-targets";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.cockpitToolbars", {

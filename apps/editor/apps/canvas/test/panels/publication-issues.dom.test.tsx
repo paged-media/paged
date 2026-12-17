@@ -26,8 +26,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { issueMarkersOf, publicationIssuesOf } from "@paged-media/shell";
 
-import { PublicationHealthPanel } from "../../src/panels/cockpit/publication-health-panel";
-import { usePublicationIssuesSource } from "../../src/publication-issues";
+import { PublicationHealthPanel } from "../../src/panels/output/publication-health-panel";
+import { usePublicationIssuesSource } from "../../src/issues/publication-issues";
 import { mountPanel, unmountAll } from "./harness";
 import { LINKS, linksDocument } from "./support/cockpit";
 

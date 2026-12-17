@@ -29,7 +29,7 @@ import { documentUnitStore } from "@paged-media/shell";
 import {
   DocumentSetupPanel,
   MarginsColumnsPanel,
-} from "../../src/panels/document-setup-panel";
+} from "../../src/panels/pages/document-setup-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { conditionsIdml } from "./support/options";

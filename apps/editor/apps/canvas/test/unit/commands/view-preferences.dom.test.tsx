@@ -36,8 +36,11 @@ import {
 import {
   openViewPreferences,
   ViewPreferencesDialog,
-} from "../../../src/panels/view-preferences-dialog";
-import { buildViewCommands, VIEW_MENU_ITEMS } from "../../../src/view-commands";
+} from "../../../src/panels/view/view-preferences-dialog";
+import {
+  buildViewCommands,
+  VIEW_MENU_ITEMS,
+} from "../../../src/commands/view-commands";
 import { memoryStorage } from "../settings/memory-storage";
 
 afterEach(() => {

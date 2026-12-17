@@ -30,8 +30,8 @@ import { covers } from "@paged-media/test-kit";
 import { createBindingProviderRegistry } from "@paged-media/plugin-sdk";
 import type { BindingPropertyWrite, Value } from "@paged-media/plugin-api";
 
-import { ColorPanel } from "../../src/panels/color-panel";
-import { SwatchesPanel } from "../../src/panels/swatches-panel";
+import { ColorPanel } from "../../src/panels/color/color-panel";
+import { SwatchesPanel } from "../../src/panels/color/swatches-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { settleTimers } from "./support/styles";

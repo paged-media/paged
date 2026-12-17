@@ -49,11 +49,11 @@ import {
   CANVAS_CONTEXT_MENU_COMMAND,
   CANVAS_CONTEXT_MENU_KEYBINDINGS,
   CanvasContextMenuHost,
-} from "../../src/canvas-context-menu";
+} from "../../src/commands/canvas-context-menu";
 import {
   buildClipboardCommands,
   CLIPBOARD_KEYBINDINGS,
-} from "../../src/clipboard-commands";
+} from "../../src/commands/clipboard-commands";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 
 const MODES: ModeContribution[] = [

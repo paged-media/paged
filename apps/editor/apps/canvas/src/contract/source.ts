@@ -59,8 +59,8 @@ import {
   type PublicationIssue,
 } from "@paged-media/shell";
 
-import { useProblems } from "../panels/problems-store";
-import { hostElement } from "../publication-issues";
+import { useProblems } from "../panels/review/problems-store";
+import { hostElement } from "../issues/publication-issues";
 import {
   assessContract,
   type ContractAssessment,

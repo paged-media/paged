@@ -39,7 +39,7 @@ import {
   type ShellRegistries,
 } from "@paged-media/shell";
 
-import { TemplateFormPanel } from "../../src/panels/template/form-panel";
+import { TemplateFormPanel } from "../../src/panels/data/template/form-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 const FORM: ResolvedRegion = { kind: "list", items: ["paged.template.form"] };

@@ -33,13 +33,13 @@ import {
   viewModeOf,
 } from "@paged-media/shell";
 
-import { APP_KEYBINDINGS } from "../../../src/app-commands";
+import { APP_KEYBINDINGS } from "../../../src/commands/app";
 import {
   buildViewCommands,
   ROTATE_VIEW_STEP_DEG,
   VIEW_KEYBINDINGS,
   VIEW_MENU_ITEMS,
-} from "../../../src/view-commands";
+} from "../../../src/commands/view-commands";
 
 function harness() {
   const calls: Array<[string, unknown?]> = [];

@@ -57,7 +57,7 @@ import {
   exportAssets,
   pageDrafts,
 } from "../../../src/asset-export/run";
-import { problemsOf } from "../../../src/panels/problems-store";
+import { problemsOf } from "../../../src/panels/review/problems-store";
 
 const RECT = { kind: "rectangle", id: "u1" };
 const OVAL = { kind: "oval", id: "u2" };
