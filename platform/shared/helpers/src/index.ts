@@ -191,6 +191,8 @@ export {
   leadingFor,
   lineSpacingOf,
   runTextVerb,
+  TEXT_VERB_STATE_PATHS,
+  textVerbState,
   stepFontSize,
   steppedIndent,
   steppedLeading,
