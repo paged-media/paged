@@ -38,6 +38,7 @@ import {
   mintBlankDocument,
   noStorage,
   pageStorage,
+  setHostSettingsPolicy,
   type StorageAdapter,
   openDocumentFile,
   type EditorProfile,
@@ -53,8 +54,8 @@ import type { HostActions, ShellAccess } from "../app/instance";
 import { openSideDocument } from "../compare/side-engine";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
 import {
-  hostSettingsPolicy,
-  setHostSettingsPolicy,
+  hostPolicyOf,
+  settingsStorage,
   type HostSettings,
 } from "./host-settings";
 import {
@@ -199,7 +200,9 @@ function storageKind(
 }
 
 function storageOf(choice: EditorConfig["storage"]): StorageAdapter {
-  if (choice === "local") return pageStorage();
+  // A page whose storage refuses a write keeps the session in memory, and
+  // the Settings window says so (the brief's 12.31).
+  if (choice === "local") return settingsStorage(pageStorage());
   if (choice === "none") return noStorage();
   if (choice === undefined || choice === "memory") return memoryStorage();
   return choice;
@@ -421,13 +424,11 @@ export async function createEditor(
     ...(config.engineWasm ? { engineWasm: config.engineWasm } : {}),
     storage,
   });
-  // The Settings directory's view of the host (the brief's 12.31): set
-  // before the shell first renders.
+  // The Settings directory's view of the host (the brief's 12.31; the
+  // shell's host policy): set before the shell first renders.
   setHostSettingsPolicy(
     mounted.instance.scope,
-    hostSettingsPolicy({
-      storage,
-      storageKind: storageKind(config.storage),
+    hostPolicyOf({
       ...(config.settings ? { settings: config.settings } : {}),
       hostSaves: typeof config.actions?.save === "function",
     }),
@@ -677,7 +678,7 @@ export async function createEditor(
       offAliases();
       jobs.dispose();
       setJobSession(mounted.instance.scope, null);
-      setHostSettingsPolicy(mounted.instance.scope, null);
+      setHostSettingsPolicy(mounted.instance.scope, {});
       listeners.clear();
       for (const name of themed) shell.root.style.removeProperty(name);
       mounted.dispose();

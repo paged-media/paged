@@ -38,6 +38,7 @@ import {
   type PagedEditor,
   type ResolvedRegion,
   type ShellRegistries,
+  type StorageAdapter,
 } from "@paged-media/shell";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
@@ -99,6 +100,11 @@ export async function mountShell(
     children?: ReactNode;
     /** Where the host page puts the editor; the page's body by default. */
     container?: HTMLElement;
+    /** The editor's settings store (memory by default). */
+    storage?: StorageAdapter;
+    /** Runs on the editor's scope before the shell first renders, as
+     *  `createEditor` sets the host's policy. */
+    before?: (scope: EditorScope) => void;
   } = {},
 ): Promise<Mounted & { client: CanvasClient }> {
   const { worker } = await headlessEngine();
@@ -111,7 +117,8 @@ export async function mountShell(
   if (options.role)
     await client.setSessionPolicy({ role: options.role, overrides: [] });
   const scope = createEditorScope();
-  setEditorStorage(scope, memoryStorage());
+  setEditorStorage(scope, options.storage ?? memoryStorage());
+  options.before?.(scope);
   const host = document.createElement("div");
   (options.container ?? document.body).append(host);
   let registries: ShellRegistries | null = null;

@@ -203,14 +203,30 @@ export interface FeatureStore {
   denials?(): readonly FeatureId[];
 }
 
-/** A setting's value as a host gives it. */
-export type SettingValue = string | number | boolean;
+/** A setting the host provides (`HostSettings.provided`). */
+export interface HostProvidedSetting {
+  /** The value it applies (absent: the editor's own value stays, but the
+   *  row still says the host decides it). */
+  value?: unknown;
+  /** The Settings directory shows the value and offers no control.
+   *  Default true. */
+  locked?: boolean;
+}
 
-/** Settings the host provides (`EditorConfig.settings`). */
+/** What the host manages itself, named in the Settings directory. */
+export type HostManaged = "saving" | "sharing";
+
+/** The host's settings policy (`EditorConfig.settings`; the brief's
+ *  12.31). A host that supplies `actions.save` manages saving whether or
+ *  not it says so here. */
 export interface HostSettings {
-  /** Values the host fixes, by setting id (`units.geometry`,
-   *  `grid.interval`, `interface.language`). */
-  readonly values?: Readonly<Record<string, SettingValue>>;
+  /** Settings by id (`paged.locale`, `paged.units`, …). A local reset
+   *  of preferences keeps them. */
+  provided?: Readonly<Record<string, HostProvidedSetting>>;
+  managed?: readonly HostManaged[];
+  /** The host offers live collaboration (people, invitations); without
+   *  it the editor shows no Share control. */
+  collaboration?: boolean;
 }
 
 /** What the customer may do beyond filling the document, each allowed

@@ -28,6 +28,11 @@ import type * as ImplErrors from "../../../apps/canvas/src/embed/errors";
 import type * as Connect from "../../../apps/canvas/src/embed/connect";
 import type { PRESETS as ImplPresets } from "../../../apps/canvas/src/profiles/presets";
 import type { RegionId as ImplRegionId } from "../../shell/src/profile/types";
+import type {
+  HostManaged as ImplHostManaged,
+  HostProvidedSetting as ImplHostProvided,
+  HostSettingsPolicy as ImplHostPolicy,
+} from "../../shell/src/settings/host-policy";
 import type * as Public from "../src/types";
 
 type Assignable<From, To> = [From] extends [To] ? true : false;
@@ -82,9 +87,16 @@ ok<Assignable<Impl.IntegrationReport, Public.IntegrationReport>>();
 ok<Assignable<Public.EditorPermissions, Impl.EditorPermissions>>();
 ok<Assignable<Impl.EditorPermissions, Public.EditorPermissions>>();
 ok<Assignable<Public.MountOptions, Impl.MountOptions>>();
-// The host's settings (the brief's 12.31), both ways.
+// The host's settings (the brief's 12.31): the shell's host policy, both
+// ways.
 ok<Assignable<Public.HostSettings, Impl.HostSettings>>();
 ok<Assignable<Impl.HostSettings, Public.HostSettings>>();
+ok<Assignable<Public.HostSettings, ImplHostPolicy>>();
+ok<Assignable<ImplHostPolicy, Public.HostSettings>>();
+ok<Assignable<Public.HostProvidedSetting, ImplHostProvided>>();
+ok<Assignable<ImplHostProvided, Public.HostProvidedSetting>>();
+ok<Assignable<Public.HostManaged, ImplHostManaged>>();
+ok<Assignable<ImplHostManaged, Public.HostManaged>>();
 
 // The functions the build's virtual modules stand for (src/virtual.d.ts).
 type Runtime = typeof import("virtual:paged-editor/runtime");

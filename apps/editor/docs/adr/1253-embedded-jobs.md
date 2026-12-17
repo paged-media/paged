@@ -76,11 +76,15 @@ API ran a command a host had withheld.
    `open`; one that places needs `place`). The API's `exportPdf` asks the same check. The
    engine does not enforce export: `paged-template`'s `Permission` has no export entry, so a
    withheld export is the editor's restriction until the engine holds it (the plan's EN-3).
-8. **Host-provided settings.** `EditorConfig.settings.values` carries the host's settings and
-   the editor publishes a host-settings policy per editor (`persistent`, `provided`,
-   `saving: "editor" | "host"`) for the Settings directory to mark session-only and
-   host-provided rows (12.31). The type lives in the embed layer (`host-settings.ts`) until
-   the shell's Settings directory offers its own host-policy interface, which then reads it.
+8. **Host-provided settings.** `EditorConfig.settings` is the Settings directory's host policy
+   ([ADR 1252](1252-the-settings-directory.md), `setHostSettingsPolicy(scope, { provided,
+   managed, collaboration })`), and `createEditor` sets it before the shell first renders: the
+   values the host provides and locks, what it manages (saving too, whenever it supplies
+   `actions.save`), its collaboration service. The settings store decides the session-only
+   marker: a browser store that refuses a write (a sandboxed frame, a full store) is replaced
+   by memory, so the window says changes last for this session. The permissions close the
+   window's routes as they close every other door: a withheld export is not offered on
+   Settings ▸ Collaboration (12.31; `embed/host-settings.ts`).
 9. **The customer's states.** The form's Finish shows the job's checkout when the editor runs
    a job: the proof, the host's quote, a notice when either changed, Add to basket (pending
    while its request is), Check status and Try again for an unconfirmed request, and the
@@ -91,12 +95,15 @@ API ran a command a host had withheld.
 ## Consequences
 
 - `@paged-media/editor` gains the job, review, submission, diagnostic, permission and
-  host-settings types, `load()` returns a `JobToken`, and the handle gains `verify`,
+  host-settings types (`HostSettings`, `HostProvidedSetting`, `HostManaged`: the shell's
+  host policy), `load()` returns a `JobToken`, and the handle gains `verify`,
   `returnTo`, `checkProof`, `setQuote`, `review`, `submission`, `acknowledge` and `diagnose`;
   `EditorErrorCode` gains `invalidValues`, `documentRejected`, `hostTimeout` and
   `notPermitted`. The frame bridge carries the same methods and actions.
 - Evidence: `apps/canvas/test/unit/embed/job.test.ts`, `submission.test.ts`,
-  `host-settings.test.ts`; `test/embed/job-session.dom.test.ts` (real engine: DL-14.12,
+  `host-settings.test.ts`; `test/embed/host-settings.dom.test.tsx` (the Settings window of an
+  embed: session-only, the host's values, saving, a withheld export);
+  `test/embed/job-session.dom.test.ts` (real engine: DL-14.12,
   DL-14.07, DL-R07), `bridge-messages.dom.test.ts`, `permissions.dom.test.tsx` (every door
   against the one check; DL-14.10), `checkout.dom.test.tsx` (DL-14.08, DL-14.09),
   `instances.dom.test.tsx` (DL-R10; Escape in a host dialog),

@@ -17,16 +17,18 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The host's settings as the Settings directory reads them (the brief's
-// 12.31; editor ADR 1253): whether the user's changes outlive this editor,
-// which values are the host's, and who saves the document.
+// An embedded editor's host policy from its config (the brief's 12.31;
+// editor ADR 1253): the host's settings pass to the Settings directory's
+// policy as they are, a host that saves manages saving, and a settings
+// store that refuses a write is replaced by memory.
 
 import { describe, expect, test } from "bun:test";
 
 import { memoryStorage, noStorage } from "@paged-media/shell";
 
 import {
-  hostSettingsPolicy,
+  hostPolicyOf,
+  settingsStorage,
   storageKeeps,
 } from "../../../src/embed/host-settings";
 
@@ -38,61 +40,37 @@ const blocked = {
   removeItem: () => {},
 };
 
-describe("the host settings policy", () => {
-  test("memory, none and a blocked browser storage keep nothing past this editor", () => {
-    expect(
-      hostSettingsPolicy({
-        storage: memoryStorage(),
-        storageKind: "memory",
-        hostSaves: false,
-      }).persistent,
-    ).toBe(false);
-    expect(
-      hostSettingsPolicy({
-        storage: noStorage(),
-        storageKind: "none",
-        hostSaves: false,
-      }).persistent,
-    ).toBe(false);
+describe("the host policy of an embedded editor", () => {
+  test("a store that refuses a write is replaced by memory, which promises nothing", () => {
     expect(storageKeeps(blocked)).toBe(false);
-    expect(
-      hostSettingsPolicy({
-        storage: blocked,
-        storageKind: "local",
-        hostSaves: false,
-      }).persistent,
-    ).toBe(false);
-    expect(
-      hostSettingsPolicy({
-        storage: memoryStorage(),
-        storageKind: "host",
-        hostSaves: false,
-      }).persistent,
-    ).toBe(true);
+    const kept = settingsStorage(blocked);
+    expect(kept).not.toBe(blocked);
+    expect(kept.persistent).toBe(false);
+    const memory = memoryStorage();
+    expect(settingsStorage(memory)).toBe(memory);
+    const none = noStorage();
+    expect(settingsStorage(none)).toBe(none);
+    expect(none.persistent).toBe(false);
   });
 
-  test("the host's values are kept as given; anything but a plain value is dropped; saving is the host's when it saves", () => {
-    const policy = hostSettingsPolicy({
-      storage: memoryStorage(),
-      storageKind: "memory",
-      settings: {
-        values: {
-          "units.geometry": "in",
-          "grid.interval": 9,
-          "interface.directLayout": true,
-          broken: { nested: 1 } as never,
-        },
-      },
-      hostSaves: true,
+  test("the host's settings pass as they are; saving is the host's when it saves", () => {
+    const provided = {
+      "paged.units": { value: "mm" },
+      "paged.locale": { locked: true },
+    };
+    expect(
+      hostPolicyOf({
+        settings: { provided, managed: ["sharing"], collaboration: true },
+        hostSaves: true,
+      }),
+    ).toEqual({
+      provided,
+      managed: ["sharing", "saving"],
+      collaboration: true,
     });
-    expect(policy).toEqual({
-      persistent: false,
-      provided: {
-        "units.geometry": "in",
-        "grid.interval": 9,
-        "interface.directLayout": true,
-      },
-      saving: "host",
-    });
+    expect(
+      hostPolicyOf({ settings: { managed: ["saving"] }, hostSaves: true }),
+    ).toEqual({ managed: ["saving"] });
+    expect(hostPolicyOf({ hostSaves: false })).toEqual({});
   });
 });
