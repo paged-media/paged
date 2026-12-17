@@ -1192,9 +1192,17 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
 ];
 
 /** The whole table: the entries, then the details. */
+/** Rows the editor placed after chapter 33 was mapped, each where it
+ *  stays: the brief names them in its studies, not in its menu table. */
+export const LATER_MENU_ROWS: readonly MenuMove[] = [
+  // Direct Layout 13.11 — Save a working copy; the studies call it "Save a copy…".
+  row("File/Save a copy…", "paged.file.saveCopy", "File/Save a copy…"),
+];
+
 export const MENU_MIGRATION: readonly MenuMove[] = [
   ...BRIEF_MENU_ENTRIES,
   ...BRIEF_MENU_DETAILS,
+  ...LATER_MENU_ROWS,
 ];
 
 const byFrom = new Map(MENU_MIGRATION.map((m) => [m.from, m]));

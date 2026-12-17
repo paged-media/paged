@@ -711,6 +711,13 @@ export function registerCanvasCommands({
   // (transform-commands.ts): declared args, one batch = one undo.
   // WP4.4 — Object ▸ Transform ▸ Transform each… opens its dialog over
   // the selection's addresses.
+  // Layout ▸ Create guides…, File ▸ Print… and File ▸ Save a copy…
+  // (Direct Layout DG).
+  const createGuidesCommands = buildCreateGuidesCommands();
+  const printCommands = buildPrintCommands({
+    sourceName: () => sourceName ?? null,
+  });
+  const saveCopy = saveCopyCommands(saveDoors);
   const transformEachDialogCommands = buildTransformEachDialogCommands(
     (paged) =>
       ((paged as PagedEditor | null)?.selection.elementSelection ?? []).map(
@@ -857,8 +864,8 @@ export function registerCanvasCommands({
     // Editor ADR 309 — Object ▸ Effects ▸ <group> ▸ <effect>.
     ...buildEffectMenuCommands(),
     ...transformEachDialogCommands,
-    ...buildCreateGuidesCommands(),
-    ...buildPrintCommands({ sourceName: () => sourceName ?? null }),
+    ...createGuidesCommands,
+    ...printCommands,
     ...reflectCommands,
     ...buildBatchCommands(),
     ...viewCommands,
@@ -873,7 +880,7 @@ export function registerCanvasCommands({
     ...FIND_COMMANDS,
     // ADR 323 §4 — the typed core commands' menu / palette doors.
     ...buildCoreCommandEntries(),
-    ...saveCopyCommands(saveDoors),
+    ...saveCopy,
   ].map((c) => registries.commands.register(c));
   const unregisterSaveDoors = registerSaveDoors(saveDoors, registries);
   const menuDisposables = hostMenuRows()
