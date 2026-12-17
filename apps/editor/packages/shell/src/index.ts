@@ -1285,8 +1285,10 @@ export {
 export {
   useCollection,
   useCollectionNames,
+  useCollectionRead,
   useDocumentMeta,
   useDocumentStats,
+  type CollectionRead,
 } from "./catalog/use-collection";
 export {
   PanelHeader as CockpitPanelHeader,

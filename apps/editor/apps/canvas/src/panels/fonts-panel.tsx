@@ -33,9 +33,13 @@
 
 import { useState } from "react";
 
-import { ListRows, useCollection, type ListRowSpec } from "@paged-media/shell";
+import {
+  ListRows,
+  useCollectionRead,
+  type ListRowSpec,
+} from "@paged-media/shell";
 import type { FontSummary } from "@paged-media/client";
-import { Segment } from "@paged-media/panel-kit";
+import { LoadFailed, Segment } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 type FontFilter = "All" | "In use" | "Missing";
@@ -49,6 +53,7 @@ const M = defineMessages("app.fontsPanel", {
   inUse: "In use",
   missing: "Missing",
   empty: "No fonts in use.",
+  loadFailed: "The document's fonts could not be read.",
   noneMissing: "No missing fonts — every referenced family resolved.",
 });
 
@@ -60,8 +65,21 @@ const FILTER_LABEL: Record<FontFilter, string> = {
 
 export function FontsPanel() {
   const strings = useStrings();
-  const items = useCollection<FontSummary>("fonts");
+  const read = useCollectionRead<FontSummary>("fonts");
+  const items = read.items;
   const [filter, setFilter] = useState<FontFilter>("All");
+  // A read that failed is no empty list: "No fonts in use" would be false.
+  if (read.error !== null) {
+    return (
+      <div data-fonts-panel="failed">
+        <LoadFailed
+          message={strings.t(M.loadFailed)}
+          detail={read.error}
+          onRetry={read.retry}
+        />
+      </div>
+    );
+  }
   if (items === null) {
     return (
       <div

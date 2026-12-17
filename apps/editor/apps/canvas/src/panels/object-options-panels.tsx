@@ -47,11 +47,12 @@ import {
   ObjectFieldFrame,
   displayName,
   useCollection,
+  useCollectionRead,
   useDocument,
   useObjectField,
   useObjectModel,
 } from "@paged-media/shell";
-import { FieldInput, FieldSelect } from "@paged-media/panel-kit";
+import { FieldInput, FieldSelect, LoadFailed } from "@paged-media/panel-kit";
 import { formatAddress } from "@paged-media/plugin-sdk";
 import type {
   ConditionSummary,
@@ -138,6 +139,7 @@ const M = defineMessages("app.objectOptionsPanels", {
   textFields: "Text Fields",
   textField: "Text Field",
   noTextFields: "No text fields (Insert ▸ Field adds a placeholder).",
+  loadFailed: "{what}: the document's list could not be read.",
   insert: "Insert…",
   setValue: "Set value…",
 });
@@ -147,10 +149,16 @@ const M = defineMessages("app.objectOptionsPanels", {
 const SELECT =
   "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]";
 
-/** Addresses matching a selector, refreshed on every object change. */
-function useQuery(selector: string): string[] | null {
+/** Addresses matching a selector, refreshed on every object change, and
+ *  why the last read failed (never an empty list: Direct Layout, PP). */
+function useQuery(selector: string): {
+  list: string[] | null;
+  error: string | null;
+  retry: () => void;
+} {
   const model = useObjectModel();
   const [list, setList] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!model) return;
@@ -166,16 +174,19 @@ function useQuery(selector: string): string[] | null {
     void model.objects
       .query(selector)
       .then((r) => {
-        if (!cancelled) setList(r);
+        if (cancelled) return;
+        setList(r);
+        setError(null);
       })
-      .catch(() => {
-        if (!cancelled) setList([]);
+      .catch((err: unknown) => {
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : String(err));
       });
     return () => {
       cancelled = true;
     };
   }, [model, selector, tick]);
-  return list;
+  return { list, error, retry: () => setTick((n) => n + 1) };
 }
 
 /** Each address's own `name`, when it has one: the picker listed raw ids
@@ -390,7 +401,8 @@ const swatchAddress = (selfId: string): string =>
 
 export function SwatchOptionsPanel() {
   const strings = useStrings();
-  const swatches = useCollection<SwatchSummary>("swatches");
+  const read = useCollectionRead<SwatchSummary>("swatches");
+  const swatches = read.error !== null ? null : read.items;
   const [pick, setPick] = useState("");
   // [None], [Registration] and [Black] are reserved, as in the Swatches
   // grid and in InDesign, where Swatch Options cannot edit them (PN-165).
@@ -409,7 +421,9 @@ export function SwatchOptionsPanel() {
   const targets = address ? [address] : [];
   return (
     <div
-      data-swatch-options-panel={swatches ? "ready" : "loading"}
+      data-swatch-options-panel={
+        read.error !== null ? "failed" : swatches ? "ready" : "loading"
+      }
       data-options-target={address ?? ""}
     >
       <CockpitPanelHeader title={strings.t(M.swatchOptions)} />
@@ -438,6 +452,14 @@ export function SwatchOptionsPanel() {
             testId="swatch"
           />
         </>
+      ) : read.error !== null ? (
+        <LoadFailed
+          message={strings.t(M.loadFailed, {
+            what: strings.t(M.swatchOptions),
+          })}
+          detail={read.error}
+          onRetry={read.retry}
+        />
       ) : (
         <Empty>{strings.t(M.noEditableSwatches)}</Empty>
       )}
@@ -494,14 +516,19 @@ function AddressListPanel({
   actions?: (address: string | null) => ReactNode;
 }) {
   const strings = useStrings();
-  const list = useQuery(selector);
+  const query = useQuery(selector);
+  // A failed read lists nothing to edit and says so; it is not the empty
+  // state, which would claim the document has none.
+  const list = query.error !== null ? null : query.list;
   const names = useObjectNames(list, namePath);
   const [pick, setPick] = useState("");
   const address = pick && list?.includes(pick) ? pick : (list?.[0] ?? null);
   const targets = address ? [address] : [];
   return (
     <div
-      data-object-options-panel={list ? testId : "loading"}
+      data-object-options-panel={
+        query.error !== null ? "failed" : list ? testId : "loading"
+      }
       data-options-target={address ?? ""}
     >
       <CockpitPanelHeader title={strings.t(title)} />
@@ -535,6 +562,12 @@ function AddressListPanel({
             testId={testId}
           />
         </>
+      ) : query.error !== null ? (
+        <LoadFailed
+          message={strings.t(M.loadFailed, { what: strings.t(title) })}
+          detail={query.error}
+          onRetry={query.retry}
+        />
       ) : (
         <Empty>{strings.t(empty)}</Empty>
       )}
@@ -665,7 +698,8 @@ const SECTION_SECTIONS: readonly SectionSpec[] = [
 
 export function SectionOptionsPanel() {
   const strings = useStrings();
-  const sections = useCollection<SectionSummary>("sections");
+  const read = useCollectionRead<SectionSummary>("sections");
+  const sections = read.error !== null ? null : read.items;
   const [pick, setPick] = useState("");
   const selfId =
     pick && sections?.some((s) => s.selfId === pick)
@@ -677,7 +711,9 @@ export function SectionOptionsPanel() {
   const targets = address ? [address] : [];
   return (
     <div
-      data-section-options-panel={sections ? "ready" : "loading"}
+      data-section-options-panel={
+        read.error !== null ? "failed" : sections ? "ready" : "loading"
+      }
       data-options-target={address ?? ""}
     >
       <CockpitPanelHeader title={strings.t(M.sectionOptions)} />
@@ -711,6 +747,14 @@ export function SectionOptionsPanel() {
             />
           </div>
         </>
+      ) : read.error !== null ? (
+        <LoadFailed
+          message={strings.t(M.loadFailed, {
+            what: strings.t(M.sectionOptions),
+          })}
+          detail={read.error}
+          onRetry={read.retry}
+        />
       ) : (
         <Empty>{strings.t(M.noSections)}</Empty>
       )}

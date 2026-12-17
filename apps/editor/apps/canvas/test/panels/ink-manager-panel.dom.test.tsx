@@ -173,3 +173,79 @@ describe("Ink Manager panel: controls", () => {
     expect(own).not.toContain(h.scene.spot);
   });
 });
+
+describe("Ink Manager panel: failures are said, never swallowed", () => {
+  test("inks that cannot be read: not 'no spot inks', but what failed and Retry", async () => {
+    covers("panel:paged.ink-manager");
+    const h = await mount();
+    const client = h.client as unknown as {
+      collection(name: string): Promise<unknown[]>;
+    };
+    const real = client.collection.bind(h.client);
+    let failing = true;
+    client.collection = (name: string) =>
+      failing && name === "inks"
+        ? Promise.reject(new Error("the engine is not answering"))
+        : real(name);
+    await h.mutate({
+      op: "insertTextFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [300, 300, 380, 380] },
+    } as never);
+    await h.settle();
+    expect(
+      h.root
+        .querySelector("[data-ink-manager]")
+        ?.getAttribute("data-ink-manager"),
+    ).toBe("failed");
+    expect(h.root.querySelector('[data-inks="empty"]')).toBeNull();
+    expect(
+      h.root.querySelector("[data-panel-load-failed]")?.textContent,
+    ).toContain("The document's inks could not be read.");
+    failing = false;
+    await h.click(h.root.querySelector("[data-panel-retry]")!);
+    expect(ink(h, h.scene.spot)).not.toBeNull();
+  });
+
+  test("a refused ink setting keeps the shown value and says what failed", async () => {
+    covers("panel:paged.ink-manager");
+    const h = await mount();
+    const client = h.client as unknown as {
+      mutate(m: unknown): Promise<unknown>;
+    };
+    client.mutate = () =>
+      Promise.reject(new Error("the engine is not answering"));
+    const box = () =>
+      ink(h, h.scene.spot).querySelector<HTMLInputElement>(
+        '[data-action="convert-to-process"]',
+      )!;
+    await h.click(box());
+    await h.settle();
+    expect(box().checked).toBe(false);
+    expect((await inks(h))[0].convertToProcess).toBe(false);
+    const said = h.root.querySelector("[data-ink-write-error]")?.textContent;
+    expect(said).toBe(
+      "The output setting of Spot was not changed: The engine is not answering.",
+    );
+  });
+
+  test("a refused Use Standard Lab Values goes back to what it was and says so", async () => {
+    covers("panel:paged.ink-manager");
+    const h = await mount();
+    const client = h.client as unknown as {
+      mutate(m: unknown): Promise<unknown>;
+    };
+    client.mutate = async () => ({
+      kind: "mutationFailed",
+      payload: { error: { kind: "invalidValue", details: "not now" } },
+    });
+    const box = () =>
+      h.root.querySelector<HTMLInputElement>('[data-action="standard-lab"]')!;
+    await h.click(box());
+    await h.settle();
+    expect(box().checked).toBe(false);
+    expect((await h.client.documentMeta()).useStandardLabForSpots).toBe(false);
+    expect(
+      h.root.querySelector("[data-ink-write-error]")?.textContent,
+    ).toContain("Use Standard Lab Values for Spots was not changed");
+  });
+});

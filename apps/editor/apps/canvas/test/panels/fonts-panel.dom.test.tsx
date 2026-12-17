@@ -153,3 +153,44 @@ describe("Fonts panel: findings", () => {
     expect(rows(h.root)[0].badge).toBeNull();
   });
 });
+
+describe("Fonts panel: a read that fails", () => {
+  test("is no empty list: it says what could not be read, and Retry reads again", async () => {
+    covers("panel:paged.fonts");
+    const h = await mount();
+    const families = rows(h.root).map((r) => r.primary);
+    expect(families.length).toBeGreaterThan(0);
+    // The next read of the fonts fails (the engine not answering).
+    const client = h.client as unknown as {
+      collection(name: string): Promise<unknown[]>;
+    };
+    const real = client.collection.bind(h.client);
+    let failing = true;
+    client.collection = (name: string) =>
+      failing && name === "fonts"
+        ? Promise.reject(new Error("the engine is not answering"))
+        : real(name);
+    // A registered font makes the panel read again.
+    await registerInter(h);
+    expect(
+      h.root
+        .querySelector("[data-fonts-panel]")
+        ?.getAttribute("data-fonts-panel"),
+    ).toBe("failed");
+    expect(h.root.querySelector("[data-empty-fonts]")).toBeNull();
+    expect(
+      h.root.querySelector("[data-panel-load-failed]")?.textContent,
+    ).toContain("The document's fonts could not be read.");
+    expect(
+      h.root.querySelector("[data-panel-load-failed]")?.textContent,
+    ).toContain("the engine is not answering");
+    failing = false;
+    await h.click(h.root.querySelector("[data-panel-retry]")!);
+    expect(
+      h.root
+        .querySelector("[data-fonts-panel]")
+        ?.getAttribute("data-fonts-panel"),
+    ).toBe("ready");
+    expect(rows(h.root).map((r) => r.primary)).toEqual(families);
+  });
+});

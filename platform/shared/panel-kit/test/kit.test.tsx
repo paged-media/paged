@@ -20,7 +20,7 @@
 // reaches a panel in, `humanize`, the debouncer and its hook, and the
 // tokens' one-fallback rule.
 
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 
 import {
@@ -31,6 +31,7 @@ import {
   radius,
   space,
   humanize,
+  LoadFailed,
   refusalText,
   status,
   useDebouncedValue,
@@ -237,5 +238,28 @@ describe("tokens", () => {
     ]) {
       expect(value).toMatch(/^var\(--[a-z0-9-]+, [^,]+\)$/);
     }
+  });
+});
+
+describe("LoadFailed", () => {
+  it("says what could not be read and why, and Retry reads again", () => {
+    let retried = 0;
+    const view = render(
+      <LoadFailed
+        message="The fonts could not be read."
+        detail="The engine is not answering"
+        onRetry={() => (retried += 1)}
+      />,
+    );
+    const box = view.container.querySelector("[data-panel-load-failed]")!;
+    expect(
+      box.querySelector('[role="status"]')?.getAttribute("data-tone"),
+    ).toBe("error");
+    expect(box.textContent).toContain("The fonts could not be read.");
+    expect(box.textContent).toContain("The engine is not answering");
+    const retry = box.querySelector<HTMLButtonElement>("[data-panel-retry]")!;
+    expect(retry.textContent).toBe("Retry");
+    fireEvent.click(retry);
+    expect(retried).toBe(1);
   });
 });

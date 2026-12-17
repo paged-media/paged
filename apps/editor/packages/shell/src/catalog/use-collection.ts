@@ -67,8 +67,36 @@ import { useDocument } from "../state/document-context";
  * to a backing accessor.
  */
 export function useCollection<T>(name: CollectionName): T[] | null {
+  const read = useCollectionRead<T>(name);
+  // A failed read reads as empty here, as it always has; a panel whose
+  // empty state says something about the document reads the failure apart
+  // (`useCollectionRead`).
+  return read.error !== null ? ([] as T[]) : read.items;
+}
+
+/** A collection as last read: its items, or why the read failed. */
+export interface CollectionRead<T> {
+  /** The items of the last read that succeeded; `null` before one. */
+  items: T[] | null;
+  /** Why the last read failed (the engine's words); `null` when it did
+   *  not. A failure is never an empty collection. */
+  error: string | null;
+  /** Read again. */
+  retry: () => void;
+}
+
+/**
+ * `useCollection` with the failure told apart from an empty collection
+ * (Direct Layout, PP): a panel that says "No fonts in use" for an empty
+ * list must not say it when the list could not be read, and offers Retry
+ * instead (`LoadFailed` of `@paged-media/panel-kit`).
+ */
+export function useCollectionRead<T>(name: CollectionName): CollectionRead<T> {
   const client = useCanvasClient();
-  const [items, setItems] = useState<T[] | null>(null);
+  const [read, setRead] = useState<{ items: T[] | null; error: string | null }>(
+    { items: null, error: null },
+  );
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,11 +105,14 @@ export function useCollection<T>(name: CollectionName): T[] | null {
         .collection<T>(name)
         .then((next) => {
           if (cancelled) return;
-          setItems(next as T[]);
+          setRead({ items: next as T[], error: null });
         })
-        .catch(() => {
+        .catch((err: unknown) => {
           if (cancelled) return;
-          setItems([] as T[]);
+          setRead((prev) => ({
+            items: prev.items,
+            error: err instanceof Error ? err.message : String(err),
+          }));
         });
     };
     refetch();
@@ -92,9 +123,13 @@ export function useCollection<T>(name: CollectionName): T[] | null {
       cancelled = true;
       off();
     };
-  }, [client, name]);
+  }, [client, name, attempt]);
 
-  return items;
+  return {
+    items: read.items,
+    error: read.error,
+    retry: () => setAttempt((n) => n + 1),
+  };
 }
 
 /**
