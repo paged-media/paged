@@ -88,7 +88,7 @@ and adds its behaviour (`placed(command, { when, checked, labelFor })`). A route
 heading for its group (`groupLabel`), a tri-state check (`checked`: true, false or `"mixed"`,
 shown as `aria-checked="mixed"`), a computed label (`labelFor`), search aliases (`aliases`) and
 the addresses it had (`formerPaths`); the extension contract carries the same fields (C2 of ADR
-1248, plugin-sdk `0.74.3-canary.156`). `Context/<target>/…` addresses for the targets `text`,
+1248, plugin-sdk `0.74.3-canary.157`). `Context/<target>/…` addresses for the targets `text`,
 `picture`, `objects`, `cell`, `page` and `pasteboard` are reserved for the target-typed context
 menus of MN-3; the frame-surface context menu skips them.
 
