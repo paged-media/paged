@@ -19,8 +19,9 @@
 
 // The pending placement (pending-placement.ts): Insert ▸ … and Place
 // arm a placement and wait for the user's click (or drag) on the canvas.
-// A click resolves the point, a drag the box; Escape, a right-click or a
-// click outside the canvas resolve null, and the caller places nothing.
+// A click resolves the point, a drag the box; Escape or a right-click on
+// the canvas resolve null, and the caller places nothing. A press outside
+// the canvas passes through and leaves it armed (Direct Layout R02).
 // While armed, <html> carries `data-paged-placement` and a copy cursor.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -117,7 +118,7 @@ describe("pending placement", () => {
     ]);
   });
 
-  test("Escape, a right-click or a click outside the canvas resolve null", async () => {
+  test("Escape or a right-click on the canvas resolve null", async () => {
     const esc = awaitPlacementPoint(scope);
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(await esc).toBeNull();
@@ -125,11 +126,39 @@ describe("pending placement", () => {
     const right = awaitPlacementPoint(scope);
     pointer("pointerdown", viewport, 5, 5, 2);
     expect(await right).toBeNull();
-
-    const away = awaitPlacementPoint(scope);
-    pointer("pointerdown", outside, 5, 5);
-    expect(await away).toBeNull();
     expect(placementArmed(scope)).toBe(false);
+  });
+
+  // Direct Layout R02: paging through a panel or the filmstrip, or
+  // scrolling, to find the place is not a cancel. The press reaches what
+  // it landed on, untouched, and the placement waits for the canvas.
+  test("a press outside the canvas passes through and leaves the placement armed", async () => {
+    const point = awaitPlacementPoint(scope);
+    const control = document.createElement("button");
+    viewport.append(control);
+    const reached: string[] = [];
+    for (const [name, el] of [
+      ["outside", outside],
+      ["control over the canvas", control],
+    ] as const) {
+      el.addEventListener("pointerdown", (e) => {
+        if (!e.defaultPrevented) reached.push(name);
+      });
+      for (const button of [0, 2]) {
+        pointer("pointerdown", el, 5, 5, button);
+        pointer("pointerup", el, 5, 5, button);
+      }
+    }
+    expect(reached).toEqual([
+      "outside",
+      "outside",
+      "control over the canvas",
+      "control over the canvas",
+    ]);
+    expect(placementArmed(scope)).toBe(true);
+    pointer("pointerdown", viewport, 30, 40);
+    pointer("pointerup", viewport, 30, 40);
+    expect(await point).toEqual({ clientX: 30, clientY: 40 });
   });
 
   test("other keys do not cancel", async () => {

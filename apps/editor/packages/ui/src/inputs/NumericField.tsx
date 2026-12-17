@@ -26,7 +26,8 @@
 //
 //   · Typing reads ONE grammar (`./expression`): units, + − × ÷, brackets,
 //     relative "+=5 mm" / "*110%", mixed units resolved to the field's
-//     unit, the UI locale's decimal comma.
+//     unit, a decimal comma or point in every locale, no thousands
+//     grouping (editor ADR 1248).
 //   · Enter or blur commits; Escape restores what was there.
 //   · A value that is not one says why: `aria-invalid` and an inline
 //     message (invalid syntax, out of range, a unit the field cannot take).
@@ -58,7 +59,6 @@ import { useStrings, type Strings } from "@paged-media/strings";
 import { INPUT } from "../messages";
 import { unitDigits, useDocumentUnit } from "./document-unit";
 import {
-  decimalSeparator,
   parseNumericExpression,
   type NumericParseError,
   type RelativeEdit,
@@ -238,7 +238,6 @@ export function NumericField(props: NumericFieldProps) {
   const shownMax = props.max === undefined ? undefined : props.max / per;
   const shownValue = value === null ? null : value / per;
   const readOnly = displayText != null || props.readOnly === true;
-  const decimal = decimalSeparator(strings.locale);
 
   const display = (v: number | null): string => {
     if (displayText != null) return displayText;
@@ -269,6 +268,10 @@ export function NumericField(props: NumericFieldProps) {
   // to it is no change. Not the live `value`: an owner that follows
   // `onChange` while the user types has already moved it.
   const baseRef = useRef<number | null>(null);
+  // The last arrow step: the value the field had when it was taken and the
+  // value it stepped to, at full precision. A second press that lands
+  // before the owner's re-read steps on from it.
+  const stepRef = useRef<{ from: number | null; to: number } | null>(null);
 
   // A new value (or a new way of showing it) re-syncs the text unless the
   // user is typing in the field.
@@ -361,7 +364,6 @@ export function NumericField(props: NumericFieldProps) {
       current: mixed ? null : shownValue,
       min: shownMin,
       max: shownMax,
-      decimal,
     });
     if (!r.ok) return r;
     if (r.value === null && !props.onCommitRelative)
@@ -423,14 +425,27 @@ export function NumericField(props: NumericFieldProps) {
       props.onCommitRelative(edit, meta("step", edit));
       return;
     }
-    // Step from what the field shows: a second press can land before the
-    // first one's re-read.
-    const typed = read(text);
-    const base = typed.ok && typed.shown !== null ? typed.shown : shownValue;
+    // A step starts from the canonical value, never from the shown text
+    // (editor ADR 1248, Direct Layout R03): the text is rounded, so a step
+    // from it moved the stored width by the rounding too, and "8.268 in"
+    // re-read in a comma locale was once 8268. Typed text not yet committed
+    // is the base when there is some; a second press before the owner's
+    // re-read steps on from the first.
+    const typed = dirty ? read(text) : null;
+    const last = stepRef.current;
+    const base =
+      typed?.ok && typed.shown !== null
+        ? typed.shown
+        : last && last.from === value
+          ? last.to
+          : shownValue;
     let next = base + delta;
     if (shownMin !== undefined) next = Math.max(shownMin, next);
     if (shownMax !== undefined) next = Math.min(shownMax, next);
-    next = Math.round(next * 10 ** precision) / 10 ** precision;
+    // Full precision: twelve significant digits drop the binary noise of
+    // the addition and keep far more than any field shows.
+    next = Number(next.toPrecision(12));
+    stepRef.current = { from: value, to: next };
     setText(fmt(next, precision));
     setDirty(false);
     setError(null);
@@ -541,6 +556,8 @@ export function NumericField(props: NumericFieldProps) {
       onChange={(e) => {
         setText(e.target.value);
         setDirty(true);
+        // Typed text is the next step's base, not the last step.
+        stepRef.current = null;
         if (error) setError(null);
         // Live update when the partial text already reads as a value.
         if (e.target.value.trim() === "" && props.onClear) props.onClear();

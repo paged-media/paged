@@ -25,9 +25,12 @@
 // engine. It owns:
 //
 //   - the LOADED-CURSOR window listeners (bound only while a cursor is
-//     loaded): a pointerdown anywhere on the canvas resolves to either
-//     an existing EMPTY text frame (→ linkFrames, TH-01) or empty
-//     canvas (→ insertTextFrame + linkFrames as ONE batch, TH-02);
+//     loaded): a pointerdown on the canvas resolves to either an existing
+//     EMPTY text frame (→ linkFrames, TH-01) or empty canvas (→
+//     insertTextFrame + linkFrames, TH-02). A press anywhere else (the
+//     Pages panel, the filmstrip, a scrollbar, the host page) is not
+//     theirs: it navigates, and the cursor stays loaded (Direct Layout
+//     R02);
 //   - Escape → clear the loaded cursor, zero mutation (TH-03);
 //   - the ENGINE-TRUTH chain state (W3.A2): on every Operation push it
 //     reads `nextTextFrame` / `previousTextFrame` off the SELECTED
@@ -70,6 +73,7 @@ import { useSelection } from "../../state/selection-context";
 import { useThreading, type LoadedCursor } from "../../state/threading-context";
 import { layoutPageRects, type ShellPageRect } from "./page-layout";
 import { queryEditor, useEditorRoot } from "../../state/editor-root";
+import { pressOnCanvas } from "../../state/editor-dom";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { useInteractionCoordinator } from "../../interaction/coordinator";
 
@@ -432,12 +436,12 @@ export function ThreadingController() {
   // ── loaded-cursor window listeners (bound only while loaded) ──────
   const cursorLoaded = loaded != null;
 
-  // B4 — SHOW the mode. While a thread is loaded these listeners run in
-  // CAPTURE phase and `stopPropagation` the next pointerdown ANYWHERE on
-  // screen, including over a panel: the app is modal and the user's next
-  // click is already spoken for. The only feedback was the source
-  // frame's own out-port turning magenta — an 18px square the user's
-  // hand is usually covering.
+  // B4 — SHOW the mode. While a thread is loaded the next press on the
+  // canvas is spoken for: it places or links. The only feedback was the
+  // source frame's own out-port turning magenta — an 18px square the
+  // user's hand is usually covering — so the cursor says it, and the hint
+  // over the canvas says what a press does and how to leave
+  // (`LoadedThreadHint`).
   //
   // Written on the editor's root element rather than a React style
   // (the page's <html> only for a shell without one), because the
@@ -459,12 +463,19 @@ export function ThreadingController() {
       if (e.button !== 0) return;
       const src = currentLoaded();
       if (!src) return;
-      // The ports' own pointerdown handlers stop propagation, so a
-      // pointerdown reaching the window did NOT land on a port — it is
-      // a drop target. Consume it (so the canvas doesn't also begin a
-      // marquee/select) and wait for the release: a click links or drops
-      // a default frame, a DRAG draws the new frame to its box (ED-5 —
-      // the press used to settle at once, so a drag was ignored).
+      // Direct Layout R02 — only a press on this editor's canvas is a
+      // drop. Every other press (the Pages panel, the filmstrip, a
+      // scrollbar, a control over the canvas, the host page, another
+      // editor) passes through untouched and navigates; the thread stays
+      // loaded until a drop on the canvas or an explicit cancel. It used
+      // to capture every press on screen, so reaching for a page in the
+      // Pages panel dropped a frame where the panel was.
+      if (!pressOnCanvas(root, e.target)) return;
+      // A canvas press is a drop target. Consume it (so the canvas doesn't
+      // also begin a marquee/select) and wait for the release: a click
+      // links or drops a default frame, a DRAG draws the new frame to its
+      // box (ED-5 — the press used to settle at once, so a drag was
+      // ignored).
       e.preventDefault();
       e.stopPropagation();
       const start = { clientX: e.clientX, clientY: e.clientY };
@@ -537,7 +548,7 @@ export function ThreadingController() {
     return () => {
       window.removeEventListener("pointerdown", onDown, true);
     };
-  }, [cursorLoaded, clearCursor]);
+  }, [cursorLoaded, clearCursor, root]);
 
   // The loaded cursor is a mode of the interaction coordinator (editor ADR
   // 1210, IC4): a document switch, a tool switch or unmount unloads it, with

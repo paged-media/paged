@@ -49,11 +49,14 @@
 // read as the number itself. Elsewhere "%" is a hundredth: "*110%" scales by
 // 1.1, and a relative "+=10%" adds a tenth of the value.
 //
-// DECIMALS follow the UI locale. Where it writes a decimal comma (German),
-// "12,5" is twelve and a half and "1.000,5" groups thousands; "12.5" is
-// read too. Where it writes a decimal point, "12.5" is the number, "1,000"
-// and "12,500.25" group thousands, and any other comma is a decimal comma
-// (ADR 245 read "12,5 pt" in every locale, and still does).
+// DECIMALS: there is no grouping separator (editor ADR 1248, amending ADR
+// 1216). One point or one comma is the decimal separator in every UI
+// locale, so "12,5" and "12.5" are twelve and a half, and "8.268" and
+// "8,268" are eight and a bit, never 8268: a value typed in German, pasted
+// from a German spreadsheet into an English editor, or re-read from the
+// field's own text reads the same. Two separators ("1.000,5", "12,500.25")
+// are not a number: the field refuses the text and keeps it. (ADR 245 read
+// "12,5 pt" in every locale, and still does.)
 //
 // ERRORS ARE TYPED: `syntax` (not an expression), `range` (outside the
 // field's bounds, or not finite: a division by zero), `unit` (a unit this
@@ -109,8 +112,6 @@ export interface ExpressionOptions {
    *  error (a scrub clamps; typing says so). */
   min?: number;
   max?: number;
-  /** The UI locale's decimal separator (`decimalSeparator(locale)`). */
-  decimal?: "." | ",";
 }
 
 /** Points per unit for every length suffix a typed value may carry. */
@@ -134,7 +135,8 @@ export function isLengthUnitName(unit: unknown): unit is LengthUnit {
 }
 
 /** The decimal separator `locale` writes ("," for German, "." for
- *  English); "." when the runtime cannot say. */
+ *  English); "." when the runtime cannot say. Reading does not depend on
+ *  it: either separator is a decimal one in every locale. */
 export function decimalSeparator(locale: string | undefined): "." | "," {
   try {
     const part = new Intl.NumberFormat(locale)
@@ -166,31 +168,19 @@ class ParseFailure extends Error {
 const syntax = (at: number, reason: SyntaxReason = "unexpected") =>
   new ParseFailure({ kind: "syntax", at, reason });
 
-/** A run of digits and separators read as one number, by the locale. */
-function readNumber(raw: string, at: number, decimal: "." | ","): number {
-  let text: string;
-  if (decimal === ",") {
-    // German: "1.000,5" groups thousands; one separator of either kind is
-    // the decimal one.
-    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw))
-      text = raw.replace(/\./g, "").replace(",", ".");
-    else if ((raw.match(/[.,]/g) ?? []).length <= 1)
-      text = raw.replace(",", ".");
-    else throw syntax(at, "number");
-  } else if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw)) {
-    text = raw.replace(/,/g, "");
-  } else if ((raw.match(/[.,]/g) ?? []).length <= 1) {
-    text = raw.replace(",", ".");
-  } else {
-    throw syntax(at, "number");
-  }
+/** A run of digits and separators read as one number: at most one
+ *  separator, a point or a comma, and it is the decimal one whatever the
+ *  locale (no thousands grouping, editor ADR 1248). */
+function readNumber(raw: string, at: number): number {
+  if ((raw.match(/[.,]/g) ?? []).length > 1) throw syntax(at, "number");
+  const text = raw.replace(",", ".");
   if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) throw syntax(at, "number");
   const n = Number(text);
   if (!Number.isFinite(n)) throw syntax(at, "number");
   return n;
 }
 
-function lex(src: string, decimal: "." | ","): Token[] {
+function lex(src: string): Token[] {
   const out: Token[] = [];
   let i = 0;
   const n = src.length;
@@ -209,17 +199,17 @@ function lex(src: string, decimal: "." | ","): Token[] {
       // InDesign's pica notation: 6p3 is six picas and three points.
       const pica = /^p(\d+(?:[.,]\d+)?)/i.exec(src.slice(j));
       if (pica && /^\d+$/.test(raw)) {
-        const points = readNumber(pica[1]!, j + 1, decimal);
+        const points = readNumber(pica[1]!, j + 1);
         out.push({
           t: "pica",
-          picas: readNumber(raw, at, decimal),
+          picas: readNumber(raw, at),
           points,
           at,
         });
         i = j + pica[0].length;
         continue;
       }
-      out.push({ t: "num", v: readNumber(raw, at, decimal), at });
+      out.push({ t: "num", v: readNumber(raw, at), at });
       i = j;
       continue;
     }
@@ -448,12 +438,11 @@ interface Parsed {
 }
 
 function parseText(text: string, opts: ExpressionOptions): Parsed {
-  const decimal = opts.decimal ?? ".";
   const unit = opts.unit ?? null;
   const fieldPt = isLengthUnitName(unit) ? POINTS_PER_UNIT[unit] : null;
   const ownSuffix =
     unit !== null && fieldPt === null ? unit.trim().toLowerCase() : null;
-  const tokens = lex(text, decimal);
+  const tokens = lex(text);
   const c: Ctx = {
     tokens,
     pos: 0,
@@ -534,10 +523,9 @@ export function parseNumericExpression(
 export function lengthTextToPoints(
   text: string,
   unit: LengthUnit,
-  decimal: "." | "," = ".",
 ): number | null {
   try {
-    const { v, rel } = parseText(text, { unit, decimal });
+    const { v, rel } = parseText(text, { unit });
     if (rel !== null) return null;
     const pt = v.len ? v.n : v.n * POINTS_PER_UNIT[unit];
     return Number.isFinite(pt) ? pt : null;
