@@ -193,8 +193,13 @@ async function rightClick(el: Element, clientX = 40, clientY = 50) {
 }
 
 async function closeMenu() {
+  // The menu's own Escape (Radix listens on the document as it captures):
+  // not bubbled on to the canvas, where a second Escape would clear the
+  // selection the next opening is about.
   await act(async () => {
-    fireEvent.keyDown(menu()!, { key: "Escape" });
+    menu()!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: false }),
+    );
   });
   await settle();
   expect(menu()).toBeNull();
@@ -233,12 +238,21 @@ describe("F-27 (UX audit): the canvas context menu", () => {
     await settle();
     expect(prevented).toBe(true);
     expect(menu()?.getAttribute("role")).toBe("menu");
-    // The rows are the registered commands, in order; one not registered
-    // (Arrange here) is left out rather than shown dead.
-    const items = [...menu()!.querySelectorAll('[role="menuitem"]')].map((e) =>
-      e.getAttribute("data-command"),
-    );
-    expect(items).toEqual([
+    // An empty spot of the page: the page's menu (the brief's 08.17), of
+    // the registered rows only (one not registered is left out rather than
+    // shown dead); nothing that edits objects.
+    expect(shown().rows).toEqual(["paged.edit.pasteInPlace"]);
+    await closeMenu();
+
+    // On a frame: the click selects it and the menu is the selected
+    // objects' (08.15), Delete naming the count.
+    await s.client.mutate({
+      op: "insertFrame",
+      args: { pageId: s.pageId, bounds: [0, 0, 792, 612] },
+    } as Mutation);
+    await settle();
+    await rightClick(viewport);
+    expect(shown().rows).toEqual([
       "paged.edit.cut",
       "paged.edit.copy",
       "paged.edit.paste",
@@ -246,10 +260,7 @@ describe("F-27 (UX audit): the canvas context menu", () => {
       "paged.edit.duplicate",
       "paged.object.delete",
     ]);
-    // Greyed by the command's own `when`: nothing is selected.
-    expect(
-      row("paged.edit.copy")?.getAttribute("data-disabled"),
-    ).not.toBeNull();
+    expect(row("paged.object.delete")?.textContent).toBe("Delete object");
     expect(
       row("paged.object.delete")?.getAttribute("data-disabled"),
     ).toBeNull();

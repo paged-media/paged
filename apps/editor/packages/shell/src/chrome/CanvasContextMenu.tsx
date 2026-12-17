@@ -34,8 +34,10 @@ import type { ElementId } from "@paged-media/client";
 
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -53,6 +55,7 @@ import { useOptionalPaged } from "../state/paged-editor";
 import { focusReturnOf, useFocusReturn } from "../focus/focus-return";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
+import { entryApplicability } from "../registries/types";
 import { nativeKey, prettyKey } from "./menu/accelerators";
 import { CONTEXT_MENU } from "./messages";
 import { useStrings } from "@paged-media/strings";
@@ -63,6 +66,15 @@ export interface ContextMenuEntry {
   group: string;
   /** The row's label; the command's title when absent. */
   label?: string;
+  /** What the command runs on, when the menu's target names it (the page
+   *  under the pointer for an empty page's rows: "Add page after 7…"). */
+  payload?: unknown;
+  /** The submenu the row sits in (Arrange ›, Insert ›), by its label;
+   *  consecutive rows with one submenu make one. */
+  submenu?: string;
+  /** Checked state, a check box row: the menu bar's own state for the
+   *  command (View's toggles), or "mixed". */
+  checked?: boolean | "mixed";
 }
 
 /** The context menu's name with the focus-return service. */
@@ -101,23 +113,55 @@ function holds(when: unknown, state: unknown): boolean {
   }
 }
 
-/** One object of the picker (IC6): what is under the point, topmost
- *  first, with its type in words. */
+/** One object of the picker (IC6; the brief's 07.09): what is under the
+ *  point, front to back, by its name, its layer and its type or lock
+ *  ("Headline · Type · Text frame"). */
 export interface PickableObject {
   id: ElementId;
   label: string;
+}
+
+const pickKey = (id: ElementId) =>
+  `${id.kind}:${String((id as { id?: unknown }).id)}`;
+
+/** Rows grouped into their submenus, in order: a run of rows with one
+ *  `submenu` is one item. */
+type Item<R> = { row: R } | { submenu: string; group: string; rows: R[] };
+
+export function itemsOf<R extends { submenu?: string; group: string }>(
+  rows: readonly R[],
+): Item<R>[] {
+  const items: Item<R>[] = [];
+  for (const row of rows) {
+    const last = items.at(-1);
+    if (
+      row.submenu &&
+      last &&
+      "submenu" in last &&
+      last.submenu === row.submenu
+    )
+      last.rows.push(row);
+    else if (row.submenu)
+      items.push({ submenu: row.submenu, group: row.group, rows: [row] });
+    else items.push({ row });
+  }
+  return items;
 }
 
 export function CanvasContextMenu({
   entries,
   objects = [],
   onPick,
+  onPreview,
 }: {
   entries: readonly ContextMenuEntry[];
   /** The objects under the point the menu was opened at (`UXI-HIT-006`):
-   *  Select ▸ one of them. Two or more offer the submenu. */
+   *  Select object here ▸ one of them. Two or more offer the chooser. */
   objects?: readonly PickableObject[];
   onPick?: (id: ElementId) => void;
+  /** The object the chooser's focus is on (outlined on the page), or
+   *  null as the focus leaves the chooser. */
+  onPreview?: (id: ElementId | null) => void;
 }) {
   const strings = useStrings();
   const scope = useEditorScope();
@@ -141,15 +185,75 @@ export function CanvasContextMenu({
     // Not offered (a feature): not in the menu at all.
     if (!cmd || commands.offered?.(e.command) === false) return [];
     const chord = keys.get(e.command);
+    const enabled = holds(cmd.when, paged);
+    // ADR 1218 — a row that does not apply here says why (its tooltip,
+    // and focusable so the keyboard can read it), as in the menu bar.
+    const why = enabled
+      ? null
+      : (entryApplicability(undefined, e.command, commands, () => paged)
+          .reason ?? null);
     return [
       {
         ...e,
         title: e.label ?? cmd.title,
-        enabled: holds(cmd.when, paged),
+        enabled,
+        why,
         chord: chord ? prettyKey(nativeKey(chord)) : null,
       },
     ];
   });
+  type Row = (typeof rows)[number];
+  const items = itemsOf(rows);
+  const run = (r: Row) => {
+    closeCanvasContextMenu(scope);
+    onPreview?.(null);
+    void (r.payload === undefined
+      ? registries.commands.invoke(r.command)
+      : registries.commands.invoke(r.command, r.payload));
+  };
+  // A greyed row with a reason stays focusable (aria-disabled) and runs
+  // nothing; one without is the menu's disabled.
+  const greyed = (r: Row) =>
+    r.enabled
+      ? { disabled: false }
+      : r.why
+        ? {
+            "aria-disabled": true as const,
+            "data-disabled": "",
+            "data-why": r.why,
+            title: r.why,
+            className: "data-[disabled]:pointer-events-auto",
+          }
+        : { disabled: true };
+  const choose = (r: Row) => (e: Event) => {
+    if (r.enabled) run(r);
+    else e.preventDefault();
+  };
+  const renderRow = (r: Row) =>
+    r.checked === undefined ? (
+      <DropdownMenuItem
+        key={`${r.command}:${r.title}`}
+        {...greyed(r)}
+        data-command={r.command}
+        onSelect={choose(r)}
+      >
+        {r.title}
+        {r.chord && <DropdownMenuShortcut>{r.chord}</DropdownMenuShortcut>}
+      </DropdownMenuItem>
+    ) : (
+      <DropdownMenuCheckboxItem
+        key={`${r.command}:${r.title}`}
+        {...greyed(r)}
+        data-command={r.command}
+        checked={r.checked === "mixed" ? "indeterminate" : r.checked}
+        onSelect={choose(r)}
+      >
+        {r.title}
+        {r.chord && <DropdownMenuShortcut>{r.chord}</DropdownMenuShortcut>}
+      </DropdownMenuCheckboxItem>
+    );
+  const groupOf = (item: Item<Row>) =>
+    "submenu" in item ? item.group : item.row.group;
   return (
     <DropdownMenu
       open
@@ -181,6 +285,7 @@ export function CanvasContextMenu({
         // (the canvas, the caret), not to the hidden anchor Radix picks.
         onCloseAutoFocus={(e) => {
           e.preventDefault();
+          onPreview?.(null);
           focusReturn.close(CONTEXT_MENU_SURFACE);
         }}
       >
@@ -188,44 +293,77 @@ export function CanvasContextMenu({
           <>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger data-object-picker="">
-                {strings.t(CONTEXT_MENU.selectUnder)}
+                {strings.t(CONTEXT_MENU.selectHere)}
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
+              <DropdownMenuSubContent
+                aria-label={strings.t(CONTEXT_MENU.selectHere)}
+                onPointerLeave={() => onPreview?.(null)}
+              >
+                <DropdownMenuLabel data-object-picker-heading="">
+                  {strings.t(CONTEXT_MENU.frontToBack)}
+                </DropdownMenuLabel>
                 {objects.map((o) => (
                   <DropdownMenuItem
-                    key={`${o.id.kind}:${String((o.id as { id?: unknown }).id)}`}
-                    data-object-pick={`${o.id.kind}:${String((o.id as { id?: unknown }).id)}`}
+                    key={pickKey(o.id)}
+                    data-object-pick={pickKey(o.id)}
+                    onFocus={() => onPreview?.(o.id)}
+                    onPointerEnter={() => onPreview?.(o.id)}
                     onSelect={() => {
                       closeCanvasContextMenu(scope);
+                      onPreview?.(null);
                       onPick(o.id);
                     }}
                   >
                     {o.label}
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  data-object-picker-layers=""
+                  onFocus={() => onPreview?.(null)}
+                  onSelect={() => {
+                    closeCanvasContextMenu(scope);
+                    onPreview?.(null);
+                    void registries.commands.invoke(
+                      "paged.panel.show.paged.layers",
+                    );
+                  }}
+                >
+                  {strings.t(CONTEXT_MENU.openLayers, {
+                    count: objects.length,
+                  })}
+                </DropdownMenuItem>
+                <p
+                  data-object-picker-hint=""
+                  className="pg-mono-meta"
+                  style={{ margin: 0, padding: "4px 8px", maxWidth: 260 }}
+                >
+                  {strings.t(CONTEXT_MENU.pickHint)}
+                </p>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSeparator />
           </>
         ) : null}
-        {rows.map((r, i) => (
-          <Fragment key={r.command}>
-            {i > 0 && rows[i - 1].group !== r.group && (
+        {items.map((item, i) => (
+          <Fragment
+            key={"submenu" in item ? `sub:${item.submenu}` : `row:${i}`}
+          >
+            {i > 0 && groupOf(items[i - 1]!) !== groupOf(item) && (
               <DropdownMenuSeparator />
             )}
-            <DropdownMenuItem
-              disabled={!r.enabled}
-              data-command={r.command}
-              onSelect={() => {
-                closeCanvasContextMenu(scope);
-                void registries.commands.invoke(r.command);
-              }}
-            >
-              {r.title}
-              {r.chord && (
-                <DropdownMenuShortcut>{r.chord}</DropdownMenuShortcut>
-              )}
-            </DropdownMenuItem>
+            {"submenu" in item ? (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger data-context-submenu={item.submenu}>
+                  {item.submenu}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {item.rows.map(renderRow)}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ) : (
+              renderRow(item.row)
+            )}
           </Fragment>
         ))}
       </DropdownMenuContent>

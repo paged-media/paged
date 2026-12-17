@@ -17,19 +17,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The canvas context menu's rows and doors (ADR 232, UX audit F-27).
+// The canvas context menu's doors (ADR 232, UX audit F-27; the target-typed
+// menus of the Direct Layout brief's 08.13–08.18, ./context-menus.ts).
 //
 // A right-click on the canvas opens the menu at the pointer instead of the
 // browser's page menu. As in InDesign, the click selects what it lands on
 // first when that is not already selected, so the menu acts on the item
-// under the pointer; a click on empty canvas keeps the selection. Shift+F10
-// and the context-menu key open it from the keyboard (the command
-// `paged.edit.contextMenu`), at the selection's centre or the view's.
-// Every opening, by either route, builds the menu for its own target: the
-// rows and the objects under the point never carry over from the last one.
-//
-// The rows are commands — the clipboard, Arrange, Group, Lock and Hide
-// (F-41), Delete, Select all — each greyed by its own `when`.
+// under the pointer. A click on an empty spot of a page opens that page's
+// menu and leaves the selection alone; outside the pages, the view's.
+// Shift+F10 and the context-menu key open it from the keyboard (the
+// command `paged.edit.contextMenu`): at the text range for text, else at
+// the selection's centre or the view's. Every opening, by either route,
+// builds the menu for its own target: the rows and the objects under the
+// point never carry over from the last one, and an opening overtaken by a
+// newer one shows nothing.
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -54,6 +55,7 @@ import {
   type KeybindingContribution,
   type PagedEditor,
   type PickableObject,
+  PICK_PREVIEW,
   nextAbove,
   nextBelow,
   objectsOver,
@@ -66,28 +68,11 @@ import {
   type ElementId,
 } from "@paged-media/client";
 
-import {
-  PAGED_EDIT_COPY,
-  PAGED_EDIT_CUT,
-  PAGED_EDIT_DUPLICATE,
-  PAGED_EDIT_PASTE,
-  PAGED_EDIT_PASTE_IN_PLACE,
-} from "./clipboard-commands";
-import {
-  PAGED_OBJECT_BRING_FORWARD,
-  PAGED_OBJECT_BRING_TO_FRONT,
-  PAGED_OBJECT_DELETE,
-  PAGED_OBJECT_GROUP,
-  PAGED_OBJECT_HIDE,
-  PAGED_OBJECT_LOCK,
-  PAGED_OBJECT_SEND_BACKWARD,
-  PAGED_OBJECT_SEND_TO_BACK,
-  PAGED_OBJECT_UNGROUP,
-} from "./object";
-import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
-import { PAGED_OBJECT_ADD_CONSTRAINT } from "../constraints/add-constraint";
 import { layoutPages } from "../ui/layout";
+import { contextMenuFor, contextRows, type MenuTarget } from "./context-menus";
+import { currentPageTarget } from "./insert/geometry";
+import { columnLetters } from "@paged-media/sheet-host-model";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.canvasContextMenu", {
@@ -101,6 +86,7 @@ const M = defineMessages("app.canvasContextMenu", {
   textFrame: "Text frame",
   group: "Group",
   item: "Item",
+  locked: "Locked",
 });
 
 export const PAGED_EDIT_SELECT_BELOW = "paged.edit.selectBelow";
@@ -108,29 +94,12 @@ export const PAGED_EDIT_SELECT_ABOVE = "paged.edit.selectAbove";
 
 export const PAGED_EDIT_CONTEXT_MENU = "paged.edit.contextMenu";
 
-/** The rows, InDesign's object context menu in our command set. */
-export const CANVAS_CONTEXT_MENU: readonly ContextMenuEntry[] = [
-  // Editor ADR 1242 — the verbs every object answers, first, in every
-  // context (a module's frame surface lists them too).
-  ...VERB_MENU_ROWS,
-  { command: PAGED_EDIT_CUT, group: "clipboard" },
-  { command: PAGED_EDIT_COPY, group: "clipboard" },
-  { command: PAGED_EDIT_PASTE, group: "clipboard" },
-  { command: PAGED_EDIT_PASTE_IN_PLACE, group: "clipboard" },
-  { command: PAGED_EDIT_DUPLICATE, group: "duplicate" },
-  { command: PAGED_OBJECT_BRING_TO_FRONT, group: "arrange" },
-  { command: PAGED_OBJECT_BRING_FORWARD, group: "arrange" },
-  { command: PAGED_OBJECT_SEND_BACKWARD, group: "arrange" },
-  { command: PAGED_OBJECT_SEND_TO_BACK, group: "arrange" },
-  { command: PAGED_OBJECT_GROUP, group: "group" },
-  { command: PAGED_OBJECT_UNGROUP, group: "group" },
-  { command: PAGED_OBJECT_LOCK, group: "lock" },
-  { command: PAGED_OBJECT_HIDE, group: "lock" },
-  // Editor ADR 1233 — a design constraint made from the selection.
-  { command: PAGED_OBJECT_ADD_CONSTRAINT, group: "constraints" },
-  { command: PAGED_OBJECT_DELETE, group: "delete" },
-  { command: PAGED_EDIT_SELECT_ALL, group: "select" },
-];
+/** The selected objects' rows with no count (a frame surface's verbs
+ *  and tests read it); an opening builds its own (`contextMenuFor`). */
+export const CANVAS_CONTEXT_MENU: readonly ContextMenuEntry[] = contextRows({
+  kind: "objects",
+  count: 1,
+});
 
 const VIEWPORT = "[data-paged-viewport]";
 
@@ -183,16 +152,28 @@ async function selectIds(paged: PagedEditor, ids: ElementId[]): Promise<void> {
   );
 }
 
-/** Select the page item under a client point unless it is selected —
- *  promoted to its group as a click would be (IC6). */
+/** What a right-click on a page lands on. */
+type Landing =
+  | { kind: "stale" }
+  | { kind: "empty" }
+  | { kind: "text" }
+  | { kind: "item"; selected: Selected | null };
+
+/** The selection a right-click made, before the editor's mirror of it
+ *  renders: its ids and their geometry. */
+interface Selected {
+  ids: readonly unknown[];
+  geometry: readonly unknown[];
+}
+
+/** Select the page item under a page point unless it is selected —
+ *  promoted to its group as a click would be (IC6) — and say what the
+ *  click landed on: nothing (an empty spot), the text being edited, an
+ *  item, or an answer a newer press overtook. */
 async function selectUnder(
   paged: PagedEditor,
-  viewport: Element,
-  clientX: number,
-  clientY: number,
-): Promise<void> {
-  const at = pagePointAt(paged, viewport, clientX, clientY);
-  if (!at) return;
+  at: { pageId: string; point: [number, number] },
+): Promise<Landing> {
   // IC3 — the menu's answer applies only while no newer press, document or
   // context came first (the interaction specification's UXI-OWN-008).
   const interactions = interactionCoordinatorOf(scopeOf(paged));
@@ -201,18 +182,95 @@ async function selectUnder(
     kind: "hitTest",
     payload: { pageId: at.pageId, docPoint: at.point, filter: "any" },
   });
-  if (!interactions.confirm(token)) return;
-  if (reply.kind !== "hitResult") return;
+  if (!interactions.confirm(token)) return { kind: "stale" };
+  if (reply.kind !== "hitResult") return { kind: "empty" };
   const hit = reply.payload.element;
-  if (!hit) return;
+  if (!hit) return { kind: "empty" };
+  // A right-click in the text being edited is about that text.
+  if (
+    paged.contentSelection.contentSelectionRef.current &&
+    hit.kind === "textFrame"
+  )
+    return { kind: "text" };
   const element = clickTarget(paged, hit, reply.payload.groupChain ?? []);
   const key = JSON.stringify(element);
   if (paged.selection.elementSelection.some((s) => JSON.stringify(s) === key))
-    return;
+    return { kind: "item", selected: null };
   const ids = await paged.client.setElementSelection([element], "replace");
-  if (!interactions.confirm(token)) return;
+  if (!interactions.confirm(token)) return { kind: "stale" };
+  const geometry = await paged.client.elementGeometry(ids);
   paged.selection.setElementSelection(ids);
-  paged.selection.setElementGeometry(await paged.client.elementGeometry(ids));
+  paged.selection.setElementGeometry(geometry);
+  return { kind: "item", selected: { ids, geometry } };
+}
+
+/** The target the selection gives: the text or cell being edited, a
+ *  single picture frame, the selected objects; with nothing selected, the
+ *  page in view (null off every page). */
+export function selectionTarget(
+  paged: PagedEditor,
+  selected: Selected | null = null,
+): MenuTarget | null {
+  const text = paged.contentSelection.contentSelectionRef.current as {
+    cell?: { row: number; col: number } | null;
+  } | null;
+  if (text?.cell)
+    return {
+      kind: "cell",
+      row: text.cell.row + 1,
+      column: columnLetters(text.cell.col),
+    };
+  if (text) return { kind: "text" };
+  const ids = selected?.ids ?? paged.selection.elementSelection;
+  const geometry = selected?.geometry ?? paged.selection.elementGeometry;
+  if (ids.length === 1) {
+    const first = geometry[0] as { hasImage?: boolean } | undefined;
+    if (first?.hasImage === true) return { kind: "picture" };
+  }
+  if (ids.length > 0) return { kind: "objects", count: ids.length };
+  const page = currentPageTarget(paged);
+  const handle = paged.document.handle;
+  if (!page || !handle) return null;
+  return {
+    kind: "page",
+    pageId: page.pageId,
+    page: handle.pageIds.map(String).indexOf(page.pageId) + 1,
+  };
+}
+
+/** The menu for a page spot: the page's own (the selection is ignored). */
+function pageTarget(paged: PagedEditor, pageId: string): MenuTarget {
+  const handle = paged.document.handle;
+  return {
+    kind: "page",
+    pageId,
+    page: (handle?.pageIds.map(String).indexOf(pageId) ?? -1) + 1,
+  };
+}
+
+/** Where Shift+F10 opens a text menu: below the start of the range (or
+ *  at the caret), so the menu leaves the text it is about in view. */
+function textAnchor(paged: PagedEditor): [number, number] | null {
+  const viewport = queryEditor(editorRootOf(scopeOf(paged)), VIEWPORT);
+  const r = viewport?.getBoundingClientRect();
+  const handle = paged.document.handle;
+  const { selectionRects, caret } = paged.contentSelection;
+  const first = selectionRects[0];
+  const at = first
+    ? { pageId: first.pageId, x: first.leftPt, y: first.topPt + first.heightPt }
+    : caret
+      ? { pageId: caret.pageId, x: caret.xPt, y: caret.topPt + caret.heightPt }
+      : null;
+  if (!r || !handle || !at) return null;
+  const i = handle.pageIds.map(String).indexOf(String(at.pageId));
+  if (i < 0) return null;
+  const rects = layoutPages(handle.pageSizesPt, handle.pageOriginsPt);
+  const [vx, vy] = docToViewport(
+    paged.camera.camera,
+    rects[i]!.x + at.x,
+    rects[i]!.y + at.y,
+  );
+  return [r.left + vx, r.top + vy];
 }
 
 /** Where the keyboard opens the menu: the selection's centre on screen,
@@ -378,25 +436,97 @@ function kindLabel(kind: string): string {
   }
 }
 
-/** The objects under a client point, for the picker. */
+/** The objects under a page point, front to back, for the chooser (the
+ *  brief's 07.09): each by its name, its layer and its type, or "Locked"
+ *  ("Headline · Type · Text frame"). An answer a newer press or document
+ *  change overtook is null (UXI-OWN-008). */
 async function pickablesAt(
   paged: PagedEditor,
-  viewport: Element,
-  clientX: number,
-  clientY: number,
-): Promise<PickableObject[]> {
-  const at = pagePointAt(paged, viewport, clientX, clientY);
-  if (!at) return [];
+  at: { pageId: string; point: [number, number] },
+): Promise<PickableObject[] | null> {
+  const interactions = interactionCoordinatorOf(scopeOf(paged));
+  const token = interactions.token("context-menu");
   const stack = await objectsUnder(
     paged.client,
     at.pageId,
     at.point,
     paged.selection.activeGroup ?? null,
   );
-  return stack.map((id, i) => ({
-    id,
-    label: `${kindLabel(id.kind)} ${i + 1}`,
-  }));
+  const layers = new Map<string, string>();
+  try {
+    for (const l of await paged.client.layers())
+      if (l.name) layers.set(String(l.selfId), l.name);
+  } catch {
+    // No layers to name: the rows say name and type.
+  }
+  const rows = await Promise.all(
+    stack.map(async (id, i) => {
+      const props = await paged.client.elementProperties(id).catch(() => null);
+      const item = describeItem(props?.entries ?? []);
+      return {
+        id,
+        label: pickLabel({
+          name: item.name ?? `${kindLabel(id.kind)} ${i + 1}`,
+          layer: item.layerId ? (layers.get(item.layerId) ?? null) : null,
+          kind: kindLabel(id.kind),
+          locked: item.locked,
+        }),
+      };
+    }),
+  );
+  return interactions.confirm(token) ? rows : null;
+}
+
+/** An item's name, layer and lock, from its property snapshot. */
+export function describeItem(
+  entries: ReadonlyArray<{ path: string; value?: unknown }>,
+): { name: string | null; layerId: string | null; locked: boolean } {
+  const text = (path: string) => {
+    const v = entries.find((e) => e.path === path)?.value as
+      { type?: string; value?: unknown } | undefined;
+    return v?.type === "text" && typeof v.value === "string" && v.value
+      ? v.value
+      : null;
+  };
+  const locked = entries.find((e) => e.path === "elementLocked")?.value as
+    { value?: unknown } | undefined;
+  return {
+    name: text("itemName"),
+    layerId: text("itemLayer"),
+    locked: locked?.value === true,
+  };
+}
+
+/** "Headline · Type · Text frame", "Page number · Folio · Locked". */
+export function pickLabel(item: {
+  name: string;
+  layer: string | null;
+  kind: string;
+  locked: boolean;
+}): string {
+  return [item.name, item.layer, item.locked ? t(M.locked) : item.kind]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
+}
+
+/** Select a chosen object if it is still under the point: the chooser's
+ *  id is resolved again as the user commits, so a change since the menu
+ *  opened (a delete, an undo) never selects something else. */
+async function pickAgain(
+  paged: PagedEditor,
+  at: { pageId: string; point: [number, number] } | null,
+  id: ElementId,
+): Promise<void> {
+  if (!at) return;
+  const stack = await objectsUnder(
+    paged.client,
+    at.pageId,
+    at.point,
+    paged.selection.activeGroup ?? null,
+  );
+  const key = JSON.stringify(id);
+  const live = stack.find((s) => JSON.stringify(s) === key);
+  if (live) await selectIds(paged, [live]);
 }
 
 export const CANVAS_CONTEXT_MENU_KEYBINDINGS: KeybindingContribution[] = [
@@ -447,6 +577,8 @@ export function frameSurfaceRows(paged: PagedEditor): ContextMenuEntry[] {
 interface Opening {
   entries: readonly ContextMenuEntry[];
   objects: readonly PickableObject[];
+  /** The page point the objects are under (re-resolved on a pick). */
+  at: { pageId: string; point: [number, number] } | null;
 }
 
 /** The right-click door, the keyboard's, and the menu itself. Render
@@ -457,6 +589,7 @@ export function CanvasContextMenuHost() {
   const [shown, setShown] = useState<Opening>({
     entries: CANVAS_CONTEXT_MENU,
     objects: [],
+    at: null,
   });
   // The live editor for the document listener (ADR 229: written in a
   // layout effect, read in the event).
@@ -468,9 +601,9 @@ export function CanvasContextMenuHost() {
   // the objects under the pointer) shows nothing once a newer one began.
   const openings = useRef(0);
   useEffect(() => {
-    // Every opening replaces both the rows and the picker, so nothing of
-    // the last one stays: a frame surface's rows, or the objects under an
-    // earlier pointer, offered again from Shift+F10 over another target.
+    // Every opening replaces the rows, the chooser and its point, so
+    // nothing of the last one stays: a frame surface's rows, or the objects
+    // under an earlier pointer, offered again over another target.
     const show = (opening: number, next: Opening, x: number, y: number) => {
       if (opening !== openings.current) return;
       setShown(next);
@@ -490,42 +623,99 @@ export function CanvasContextMenuHost() {
       if (target?.closest?.(`[${FRAME_SURFACE_ATTR}]`)) {
         const rows = frameSurfaceRows(editor);
         if (rows.length === 0) return;
-        show(opening, { entries: rows, objects: [] }, clientX, clientY);
+        show(
+          opening,
+          { entries: rows, objects: [], at: null },
+          clientX,
+          clientY,
+        );
         return;
       }
-      void selectUnder(editor, viewport, clientX, clientY)
-        .catch(() => undefined)
-        .then(() =>
-          pickablesAt(editor, viewport, clientX, clientY).catch(() => []),
-        )
-        .then((objects) =>
+      const at = pagePointAt(editor, viewport, clientX, clientY);
+      // Off every page: the pasteboard's menu, the view only (08.18).
+      if (!at) {
+        show(
+          opening,
+          {
+            entries: contextMenuFor(editor, { kind: "pasteboard" }),
+            objects: [],
+            at: null,
+          },
+          clientX,
+          clientY,
+        );
+        return;
+      }
+      void (async () => {
+        const landing = await selectUnder(editor, at).catch((): Landing => ({
+          kind: "empty",
+        }));
+        if (landing.kind === "stale") return;
+        // An empty spot of a page: that page's menu, whatever is selected
+        // (08.17).
+        if (landing.kind === "empty") {
           show(
             opening,
-            { entries: CANVAS_CONTEXT_MENU, objects },
+            {
+              entries: contextMenuFor(editor, pageTarget(editor, at.pageId)),
+              objects: [],
+              at: null,
+            },
             clientX,
             clientY,
-          ),
+          );
+          return;
+        }
+        const menuTarget = selectionTarget(
+          editor,
+          landing.kind === "item" ? landing.selected : null,
+        ) ?? { kind: "pasteboard" };
+        const objects =
+          menuTarget.kind === "objects" || menuTarget.kind === "picture"
+            ? await pickablesAt(editor, at).catch(() => [])
+            : [];
+        // Overtaken while the objects were read: nothing of it shows.
+        if (objects === null) return;
+        show(
+          opening,
+          { entries: contextMenuFor(editor, menuTarget), objects, at },
+          clientX,
+          clientY,
         );
+      })();
     };
     // Shift+F10 and the context-menu key: the keyboard's target is the
-    // frame surface that holds the focus, else the selection. It has no
-    // point on the canvas, so no objects under one (the stacking commands
-    // step through overlaps from the keyboard).
+    // frame surface that holds the focus, else the text range (the menu
+    // opens below it), else the selection, else the page in view. It has
+    // no point on the canvas, so no objects under one (the stacking
+    // commands step through overlaps from the keyboard).
     const fromKeyboard = () => {
       const opening = ++openings.current;
       const editor = pagedRef.current;
-      const [x, y] = keyboardPoint(editor);
       const focused = document.activeElement;
       const viewport = queryEditor(editorRootOf(scope), VIEWPORT);
       const inSurface =
         !!focused &&
         !!viewport?.contains(focused) &&
         !!focused.closest(`[${FRAME_SURFACE_ATTR}]`);
-      const entries = inSurface
-        ? frameSurfaceRows(editor)
-        : CANVAS_CONTEXT_MENU;
-      if (entries.length === 0) return;
-      show(opening, { entries, objects: [] }, x, y);
+      if (inSurface) {
+        const rows = frameSurfaceRows(editor);
+        if (rows.length === 0) return;
+        const [x, y] = keyboardPoint(editor);
+        show(opening, { entries: rows, objects: [], at: null }, x, y);
+        return;
+      }
+      const menuTarget = selectionTarget(editor) ?? { kind: "pasteboard" };
+      const [x, y] =
+        (menuTarget.kind === "text" || menuTarget.kind === "cell"
+          ? textAnchor(editor)
+          : null) ?? keyboardPoint(editor);
+      show(
+        opening,
+        { entries: contextMenuFor(editor, menuTarget), objects: [], at: null },
+        x,
+        y,
+      );
     };
     const keyboard = scope.get(KEYBOARD_OPENER);
     keyboard.open = fromKeyboard;
@@ -535,11 +725,15 @@ export function CanvasContextMenuHost() {
       if (keyboard.open === fromKeyboard) keyboard.open = null;
     };
   }, [scope]);
+  const preview = scope.get(PICK_PREVIEW);
   return (
     <CanvasContextMenu
       entries={shown.entries}
       objects={shown.objects}
-      onPick={(id) => void selectIds(pagedRef.current, [id]).catch(() => {})}
+      onPreview={(id) => preview.set(id)}
+      onPick={(id) =>
+        void pickAgain(pagedRef.current, shown.at, id).catch(() => {})
+      }
     />
   );
 }

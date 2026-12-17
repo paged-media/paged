@@ -185,7 +185,10 @@ export type { EpochSnapshot } from "./interaction/epochs";
 export type { TraceEntry } from "./interaction/trace";
 export { InteractionProvider } from "./interaction/interaction-provider";
 export { snapBypassHeld } from "./tools/snap-bypass";
-export { hoverPreselectContribution } from "./overlays/hover-preselect";
+export {
+  hoverPreselectContribution,
+  PICK_PREVIEW,
+} from "./overlays/hover-preselect";
 // Editor ADRs 1240, 1241 — what a previewed change will touch, outlined.
 export { previewTargetsContribution } from "./overlays/preview-targets";
 export {

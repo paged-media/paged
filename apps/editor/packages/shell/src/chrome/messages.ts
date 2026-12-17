@@ -374,6 +374,13 @@ export const TOOL_OPTIONS = defineMessages("shell.toolOptions", {
 export const CONTEXT_MENU = defineMessages("shell.contextMenu", {
   label: "Canvas",
   selectUnder: "Select",
+  // The chooser of the objects under the point (the brief's 07.09).
+  selectHere: "Select object here",
+  frontToBack: "Front to back",
+  pickHint:
+    "Move through the list to outline each object on the page. Enter selects it.",
+  openLayers: "Open Layers · {count, plural, one {# match} other {# matches}}",
+  locked: "Locked",
 });
 
 export const PANEL_RAIL = defineMessages("shell.panelRail", {
