@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "modules/data/packages/data-bundle/src/panels/dataset-panel.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "modules/sheet/packages/sheet-bundle/src/panels/grid-panel.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 3
