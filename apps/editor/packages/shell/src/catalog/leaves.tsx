@@ -71,7 +71,7 @@ import {
 } from "./property-search";
 import { usePreviewCommitter } from "./scrub-preview";
 import { useCollection } from "./use-collection";
-import { LIST } from "./messages";
+import { FIELD, LIST } from "./messages";
 
 // ---------------------------------------------------------------- helpers
 
@@ -817,7 +817,10 @@ function unwrapBoolValue(v: Value | null): boolean | null {
   return v.value === true;
 }
 
-/** The kit Toggle pill (30×17, knob 13). */
+/** The kit Toggle pill (30×17, knob 13). A mixed state (the targets
+ *  disagree) shows the pill off and is announced: a switch has no mixed
+ *  `aria-checked`, so "Mixed" is its accessible description (Direct Layout
+ *  DL-11.08). */
 export function TogglePill({
   checked,
   disabled,
@@ -836,12 +839,15 @@ export function TogglePill({
 }) {
   const inert = disabled || onToggle == null;
   const named = useFieldName({ "aria-label": label });
+  const strings = useStrings();
+  const mixedId = useId();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       {...named}
+      aria-describedby={mixed ? mixedId : undefined}
       disabled={inert}
       data-toggle-switch={testId}
       data-on={checked ? "true" : "false"}
@@ -857,6 +863,11 @@ export function TogglePill({
         className="absolute top-[2px] h-[13px] w-[13px] rounded-full bg-white shadow transition-[left]"
         style={{ left: checked ? 15 : 2 }}
       />
+      {mixed ? (
+        <span id={mixedId} hidden>
+          {strings.t(FIELD.mixed)}
+        </span>
+      ) : null}
     </button>
   );
 }
