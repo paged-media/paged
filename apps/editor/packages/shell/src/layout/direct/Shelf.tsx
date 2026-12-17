@@ -47,6 +47,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
+import { useNavigationHistoryState } from "../../state/camera-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { usePublicationIssues } from "../../state/publication-issues";
@@ -237,9 +238,13 @@ function PageNavigator() {
   );
 }
 
+/** The view before the last jump (the brief's ch03 laptop zoom). */
+const BACK_COMMAND = "paged.view.navigateBack";
+
 function FitMenu() {
   const strings = useStrings();
   const commands = useRegistryView(useRegistries().commands);
+  const history = useNavigationHistoryState();
   const fits = FIT_COMMANDS.filter(([, id]) => commands.get(id));
   if (fits.length === 0) return null;
   return (
@@ -262,6 +267,15 @@ function FitMenu() {
             {strings.t(label)}
           </DropdownMenuItem>
         ))}
+        {commands.get(BACK_COMMAND) && (
+          <DropdownMenuItem
+            data-dl-fit-item={BACK_COMMAND}
+            disabled={history.back === 0}
+            onSelect={() => void commands.invoke(BACK_COMMAND)}
+          >
+            {strings.t(DL.previousView)}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

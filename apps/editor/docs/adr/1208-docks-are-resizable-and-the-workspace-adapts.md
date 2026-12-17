@@ -142,3 +142,37 @@ The canvas takes edits from the `geometry` stage on, while the first page is pai
 pages are composed and pictured; nothing waits for `ready`. An edit made before `ready` is the
 user's, and an open that marks the file it opened as saved leaves it edited
 ([ADR 1203](1203-save-status-says-what-is-saved-where.md), amendment 2).
+
+## Amendment 2026-12-17 (Direct Layout, SH-2): the responsive allocator
+
+In the Direct Layout workspace ([ADR 1251](1251-direct-layout-shell.md), behind its flag) one
+pure function, `allocateWorkspace` (`packages/shell/src/layout/direct/allocator.ts`), replaces
+the three classes there; the cockpit keeps them until the flag flips ([ADR 1248](1248-direct-layout-decisions.md),
+the 1208 row). It is given what the editor root measures, never the window: its width and height
+from a `ResizeObserver` (the browser's zoom is already in them), the root's font size (large
+interface text), the density factor, the rows as drawn, and each dock's open groups with their
+pins. It hides, in this order:
+
+1. the bar's optional samples and readouts, in their order;
+2. the bar's groups, through the bar's own allocation, whole groups into More, the lowest
+   priority first (the control bar's `bar-layout.ts`; until it lands the bar hands in nothing);
+3. per dock, the bottom-most group that is not pinned, holds no focus and was not opened by the
+   user while hidden: it becomes a labelled row (its header only), until the groups' working
+   minimum (a 38 px header and 150 px of content at Standard, scaled by the density and the font)
+   fits the dock's column; a dock keeps one group open;
+4. the file switcher condenses when the document row cannot hold it (MD's);
+5. a dock becomes a drawer, the left first, while the canvas is under its working minimum (640 px
+   times the font scale); the drawer opens over the canvas, Escape closes it, and "Keep docked"
+   keeps it docked for the session.
+
+On the brief's laptop table (ch03) at Standard density and English: 1680 × 1050 hides nothing;
+1440 × 900 sends kerning and OpenType to More; 1366 × 768 adds Swatches as a labelled row;
+1280 × 720 adds Fill to More and condenses the file switcher. German labels, longer, reach each
+step at a wider window. What the allocator hides is in memory only (`autoCollapsed`), never
+stored; it returns by itself when the room does, and what the user collapsed stays collapsed. A
+group or dock the user opens while hidden is kept open until the allocator would no longer hide
+it. Opening a panel into a hidden group or dock opens it, and a closed or hidden dock becomes a
+transient drop destination while a tab is dragged. "Adapt the workspace to the window" off hides
+nothing. The Fit menu of the shelf adds "Return to previous view" beside "Fit selection in
+window"; in a manual zoom a resize keeps the document point under the canvas centre, as decided
+above.

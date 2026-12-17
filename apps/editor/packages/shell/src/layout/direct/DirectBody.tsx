@@ -37,7 +37,7 @@
 // components (CanvasColumn, ShellNotices, ShellServices): there is one
 // document model and one canvas, laid out twice until the flip.
 
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { CanvasColumn } from "../../cockpit/CanvasColumn";
 import { useFocusWorkspace } from "../../cockpit/focus-workspace";
@@ -52,6 +52,7 @@ import { useCompactLayout } from "../../state/compact";
 import { useOptionalPaged } from "../../state/paged-editor";
 import type { ShellBodyProps } from "../shell-body";
 import { ShellNotices, ShellServices } from "../ShellServices";
+import { useAllocator } from "./allocation";
 import { DirectHeader } from "./DirectHeader";
 import { Dock } from "./Dock";
 import { DocumentRow } from "./DocumentRow";
@@ -89,9 +90,13 @@ export function DirectBody({
   // its meaning here.
   const stripHidden = !chrome.has("panel-rail");
   const shelf = chrome.has("shelf") && chrome.has("mode-bar");
+  // The root the responsive allocator measures (allocation.tsx).
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  useAllocator(root);
 
   return (
     <div
+      ref={setRoot}
       style={shellStyle}
       data-shell-body="direct"
       data-focus-workspace={focus || undefined}

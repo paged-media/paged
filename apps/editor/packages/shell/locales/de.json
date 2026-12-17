@@ -1007,6 +1007,7 @@
   "shell.directLayout.noPages": "Keine Seiten",
   "shell.directLayout.fit": "Einpassen",
   "shell.directLayout.fitOptions": "Einpassoptionen",
+  "shell.directLayout.previousView": "Zur vorherigen Ansicht zurück",
   "shell.directLayout.allPanels": "Alle Bedienfelder",
   "shell.directLayout.findPanel": "Bedienfelder"
 }

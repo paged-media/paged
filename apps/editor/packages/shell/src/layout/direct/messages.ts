@@ -66,6 +66,7 @@ export const DL = defineMessages("shell.directLayout", {
   dropHere: "Drop to open {side} dock",
   movePanel: "Move {panel}…",
   movePanelCommand: "Move panel…",
+  previousView: "Return to previous view",
   movePanelTitle: "Move {panel}",
   moveTo: "Move to",
   moveGroupChoice:

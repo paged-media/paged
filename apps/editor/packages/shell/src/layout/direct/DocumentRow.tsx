@@ -54,6 +54,7 @@ import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
 import { useSelection } from "../../state/selection-context";
 import { useCurrentPage } from "../../state/use-current-page";
+import { useWorkspaceAllocation } from "./allocation";
 import { DL } from "./messages";
 
 export const DOCUMENT_UNDO = "paged.editor.undo";
@@ -61,6 +62,8 @@ export const DOCUMENT_REDO = "paged.editor.redo";
 
 export function DocumentRow({ status }: { status?: string }) {
   const strings = useStrings();
+  // The file switcher (MD's) condenses when the allocator says so.
+  const { documentTabs } = useWorkspaceAllocation();
   return (
     <div
       data-dl-region="document-row"
@@ -70,6 +73,7 @@ export function DocumentRow({ status }: { status?: string }) {
     >
       <div
         data-dl-slot="document-tabs"
+        data-dl-tabs={documentTabs}
         aria-label={strings.t(DL.documentTabs)}
         style={{ display: "contents" }}
       />

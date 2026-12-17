@@ -24,7 +24,9 @@
 // alone; a drag past the threshold previews its place with a line and a
 // label, Escape restores and a drop is one step; the separator between two
 // groups has an accessible value, steps and a minimum, and its heights are
-// stored in v2.
+// stored in v2; the responsive allocator hides a group as a labelled row
+// and a dock as a drawer, measured on the editor root, and never stores
+// either.
 //
 // happy-dom lays nothing out, so the tests give the elements the docking
 // and the allocator read a geometry of their own (`stubGeometry`).
@@ -550,5 +552,82 @@ describe("the separator between groups", () => {
       (await shell.stored()).workspaces.design.docks.right.groups[0].tabs[0]
         .height,
     ).toBeNull();
+  });
+});
+
+describe("the responsive allocator, on the editor root (ch03)", () => {
+  test("a short root makes the lowest right group a labelled row; it returns with the room, and is never stored", async () => {
+    const shell = await mount({ size: [1680, 1050] });
+    expect(
+      shell.q('[data-dl-group="right.swatches"][data-dl-collapsed]'),
+    ).toBeNull();
+    await resizeRoot(1366, 768);
+    const row = shell.q('[data-dl-group="right.swatches"]')!;
+    expect(row.getAttribute("data-dl-collapsed")).toBe("true");
+    // A labelled row: its tabs name it, its content is hidden.
+    expect(shell.tabs("right.swatches")).toEqual([
+      "paged.swatches",
+      "paged.color",
+      "paged.stroke",
+    ]);
+    expect(
+      row.querySelector<HTMLElement>("[data-dl-content]")?.parentElement?.style
+        .display,
+    ).toBe("none");
+    // Nothing the allocator did is the user's: nothing is written.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350));
+    });
+    expect(shell.storage.getItem("paged.layout.v2")).toBeNull();
+    await resizeRoot(1680, 1050);
+    expect(row.hasAttribute("data-dl-collapsed")).toBe(false);
+  });
+
+  test("restore only what was auto-hidden: a group the user collapsed stays a row", async () => {
+    const shell = await mount({ size: [1680, 1050] });
+    await act(async () => {
+      shell.q('[data-dl-collapse-group="right.styles"]')!.click();
+    });
+    await resizeRoot(1366, 768);
+    await resizeRoot(1680, 1050);
+    expect(
+      shell
+        .q('[data-dl-group="right.styles"]')
+        ?.getAttribute("data-dl-collapsed"),
+    ).toBe("true");
+    expect(
+      shell
+        .q('[data-dl-group="right.swatches"]')
+        ?.hasAttribute("data-dl-collapsed"),
+    ).toBe(false);
+    expect((await shell.stored()).collapsed).toEqual(["right.styles"]);
+  });
+
+  test("a narrow root makes the left dock a drawer; Keep docked overrides it for the session, and the right dock yields instead", async () => {
+    const shell = await mount({ size: [1100, 900] });
+    expect(shell.q('[data-dl-dock-state="drawer"]')).not.toBeNull();
+    const show = shell.q('[data-dl-show-dock="left"]')!;
+    expect(show.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => {
+      show.click();
+    });
+    expect(show.getAttribute("aria-expanded")).toBe("true");
+    expect(shell.q("[data-dl-drawer-dock]")?.style.display).toBe("flex");
+    await act(async () => {
+      shell.q('[data-dl-pin-dock="left"]')!.click();
+    });
+    await settle();
+    expect(shell.q('[data-dl-show-dock="left"]')).toBeNull();
+    expect(shell.q('[data-dl-region="left-dock"]')?.style.display).toBe("flex");
+    // The canvas still needs its working width: the right dock yields.
+    expect(shell.q('[data-dl-show-dock="right"]')).not.toBeNull();
+    // Wide again: both docked, and the keep is no longer needed.
+    await resizeRoot(1680, 1050);
+    expect(shell.q('[data-dl-dock-state="drawer"]')).toBeNull();
+    // None of it was stored: the drawer, the keep, the yield.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350));
+    });
+    expect(shell.storage.getItem("paged.layout.v2")).toBeNull();
   });
 });
