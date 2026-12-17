@@ -21,7 +21,6 @@
 // nothing changed, the remedy, the technical words behind Details, and
 // Dismiss; and useActionFeedback keeps the warning's own words for Details.
 
-import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 
