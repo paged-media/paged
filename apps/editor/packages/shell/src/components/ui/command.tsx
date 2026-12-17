@@ -46,17 +46,35 @@ const CommandDialog = ({
   children,
   contentClassName,
   filter,
+  value,
+  onValueChange,
+  onKeyDown,
+  onCloseAutoFocus,
   ...props
 }: DialogProps & {
   contentClassName?: string;
   /** cmdk's ranking (value, search, keywords) → 0 hides, higher sorts first. */
   filter?: React.ComponentPropsWithoutRef<typeof CommandPrimitive>["filter"];
+  /** The highlighted item's value, controlled (cmdk `value`). */
+  value?: string;
+  onValueChange?: (value: string) => void;
+  /** Keys on the list before cmdk reads them; a handled key is
+   *  `preventDefault`ed and cmdk leaves it alone. */
+  onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
+  /** The dialog has closed; focus has not returned yet. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) => {
   return (
     <Dialog {...props}>
-      <DialogContent className={cn("overflow-hidden p-0", contentClassName)}>
+      <DialogContent
+        className={cn("overflow-hidden p-0", contentClassName)}
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <Command
           filter={filter}
+          value={value}
+          onValueChange={onValueChange}
+          onKeyDown={onKeyDown}
           className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5"
         >
           {children}

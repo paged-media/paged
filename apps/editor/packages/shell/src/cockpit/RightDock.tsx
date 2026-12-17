@@ -209,6 +209,10 @@ export function RightDock() {
                   type="button"
                   role="tab"
                   id={tabDomId(t.id)}
+                  // The panel's title alone: the active tab's close
+                  // control would otherwise join its name ("Swatches
+                  // Close Swatches").
+                  aria-label={t.title}
                   aria-selected={a}
                   aria-controls={panelDomId(t.id)}
                   tabIndex={a ? 0 : -1}

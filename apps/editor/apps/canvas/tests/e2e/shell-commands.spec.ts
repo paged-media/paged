@@ -349,6 +349,31 @@ test.describe("chrome commands", () => {
     await invoke(page, "paged.palette.toggle");
     await expect(input).toHaveCount(0);
   });
+
+  // Direct Layout 12.30 — "Clear recent commands" forgets the palette's
+  // Recent group, and only that.
+  test("Clear recent commands empties the palette's Recent group", async ({
+    page,
+  }) => {
+    covers("command:paged.palette.clearRecents");
+    await openShell(page, { doc: true });
+    const input = page.locator("[cmdk-input]");
+    const recent = page.locator("[data-palette-recent]");
+    // A command run from the palette is a recent one.
+    await invoke(page, "paged.palette.toggle");
+    await input.fill("zoom in");
+    await page.locator('[cmdk-item][data-value="paged.view.zoomIn"]').click();
+    await expect(input).toHaveCount(0);
+    await invoke(page, "paged.palette.toggle");
+    await expect(recent).toHaveCount(1);
+    await invoke(page, "paged.palette.toggle");
+    await expect(input).toHaveCount(0);
+
+    await invoke(page, "paged.palette.clearRecents");
+    await invoke(page, "paged.palette.toggle");
+    await expect(input).toBeVisible();
+    await expect(recent).toHaveCount(0);
+  });
 });
 
 test.describe("file commands", () => {

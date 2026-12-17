@@ -18,7 +18,7 @@
  */
 
 // The command palette's rows (UX audit F-16, F-25): the right column is
-// the command's chord, never its id; the ask row says when there is no
+// the command's chord, never its id; the Ask action says when there is no
 // AI service before it is chosen.
 
 import {
@@ -116,10 +116,20 @@ describe("command palette rows", () => {
     expect(unbound.textContent).not.toContain("t.unbound");
   });
 
-  test('a prompt shows the ask row, not "No results."', async () => {
+  // Direct Layout MN-2 (the brief's 13.05): asking the assistant is its
+  // own explicit action, never what "no results" falls back to.
+  test('a prompt with no match says "No results.", and asking stays the footer\'s explicit action', async () => {
     setAiAvailability("available");
+    const asked: unknown[] = [];
     mount();
-    act(() => notifyPalette(detachedEditorScope(), "open"));
+    act(() => {
+      commands!.register({
+        id: "paged.ai.ask",
+        title: "Ask",
+        handler: (_paged, query) => void asked.push(query),
+      });
+      notifyPalette(detachedEditorScope(), "open");
+    });
     const input = await waitFor(() => {
       const el = document.body.querySelector<HTMLInputElement>("[cmdk-input]");
       if (!el) throw new Error("no input");
@@ -130,17 +140,23 @@ describe("command palette rows", () => {
         target: { value: "Make every chapter title one size larger" },
       });
     });
-    const ai = await waitFor(() => {
-      const el = document.body.querySelector<HTMLElement>("[data-palette-ai]");
-      if (!el) throw new Error("no ask row");
-      return el;
+    await waitFor(() => {
+      if (!document.body.querySelector("[cmdk-empty]"))
+        throw new Error("no empty state");
     });
-    // Its group is shown: cmdk hides a group no registered item matches.
-    expect(ai.closest("[cmdk-group]")?.hasAttribute("hidden")).toBe(false);
-    expect(document.body.querySelector("[cmdk-empty]")).toBeNull();
+    const ai = document.body.querySelector<HTMLElement>("[data-palette-ai]")!;
+    // Not a result: outside the list, so no Enter on the list reaches it.
+    expect(ai.closest("[cmdk-list]")).toBeNull();
+    expect(ai.hasAttribute("cmdk-item")).toBe(false);
+    expect(ai.getAttribute("aria-disabled")).toBe("false");
+    expect(asked).toEqual([]);
+    act(() => {
+      fireEvent.click(ai);
+    });
+    expect(asked).toEqual(["Make every chapter title one size larger"]);
   });
 
-  test("F-25: with no AI service the ask row says so and runs nothing", async () => {
+  test("F-25: with no AI service the Ask action says so and runs nothing", async () => {
     setAiAvailability("unavailable");
     let asked = 0;
     mount();
@@ -164,7 +180,7 @@ describe("command palette rows", () => {
     });
     const ai = await waitFor(() => {
       const el = document.body.querySelector<HTMLElement>("[data-palette-ai]");
-      if (!el) throw new Error("no ask row");
+      if (!el) throw new Error("no Ask action");
       return el;
     });
     expect(ai.getAttribute("aria-disabled")).toBe("true");

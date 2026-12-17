@@ -19,6 +19,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -58,10 +59,12 @@ import {
   useEditorRoot,
 } from "../../state/editor-root";
 import { acceleratorLookup, prettyKey } from "./accelerators";
+import { useMenuReveal, type MenuRevealRequest } from "./reveal";
 import {
   buildMenuTree,
   commandNamespaceIs,
   CORE_MENUS,
+  findMenuLeaf,
   someLeaf,
   type MenuLeaf,
   type MenuNode,
@@ -123,6 +126,16 @@ export function MenuBar() {
   // degrades to "everything enabled" rather than throwing.
   const paged = useOptionalPaged();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  // The open submenus, by path (`View/Editing aids`): controlled, so a
+  // reveal can open the way to a row (Direct Layout MN-2). Radix still
+  // decides when one opens or closes under the pointer and the keys.
+  const [openSubs, setOpenSubs] = useState<ReadonlySet<string>>(NO_SUBS);
+  // The submenus a reveal opened, held open until its row has focus:
+  // Radix closes a submenu when focus lands outside it, and the menu's
+  // own focus lands there first, as each level mounts.
+  const [held, setHeld] = useState<ReadonlySet<string>>(NO_SUBS);
+  // The row "Show in menu" revealed: marked and focused, never chosen.
+  const [revealed, setRevealed] = useState<RevealedRow | null>(null);
   const focusReturn = useFocusReturn();
   // How the open menu was opened and where focus was before it: read
   // and written by the event handlers below, never during render.
@@ -223,6 +236,18 @@ export function MenuBar() {
   const context = kept.filter(([label]) => !CORE_MENUS.includes(label));
 
   const ctx: RenderCtx = {
+    subOpen: (key) => openSubs.has(key),
+    setSubOpen: (key, open) => {
+      if (!open && held.has(key)) return;
+      setOpenSubs((prev) => {
+        if (prev.has(key) === open) return prev;
+        const next = new Set(prev);
+        if (open) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    },
+    revealed,
     invoke: (id) => void commands.invoke(id),
     applies: (item) =>
       entryApplies(item.when, item.command, commands, () => paged),
@@ -242,12 +267,18 @@ export function MenuBar() {
   // it closes (the canvas, a caret), so the next arrow nudges or moves
   // the caret as it did before the menu; one opened by keyboard returns
   // focus to its trigger.
-  const labels = [...core, ...context].map(([label]) => label);
+  const shown = [...core, ...context];
+  const labels = shown.map(([label]) => label);
   const neighbour = (label: string, delta: number) =>
     labels[(labels.indexOf(label) + delta + labels.length) % labels.length];
   const openAt = (label: string | null) => {
     navRef.current.open = label;
     setOpenMenu(label);
+    if (label === null) {
+      setHeld(NO_SUBS);
+      setRevealed(null);
+      setOpenSubs(NO_SUBS);
+    }
   };
   const onContentKeyDown = (
     e: ReactKeyboardEvent<HTMLDivElement>,
@@ -313,13 +344,33 @@ export function MenuBar() {
           focusReturn.close(MENU_SURFACE);
         }}
       >
-        {renderNodes(nodes, ctx)}
+        {renderNodes(nodes, ctx, [label])}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 
   return (
     <nav aria-label={strings.t(MENU_BAR.mainMenu)} style={menuBarStyle}>
+      <RevealDoor
+        shown={shown}
+        reveal={(row, returnTo) => {
+          // Back to where the user was (the field or the canvas the
+          // search was opened from) when the menu closes, as after a
+          // menu opened with the pointer.
+          navRef.current.origin = "pointer";
+          navRef.current.returnTo = returnTo;
+          const subs = new Set(
+            row.within
+              .slice(1)
+              .map((_, i) => row.within.slice(0, i + 2).join("/")),
+          );
+          setHeld(subs);
+          setOpenSubs(subs);
+          setRevealed(row);
+          openAt(row.within[0]);
+        }}
+        settled={() => setHeld(NO_SUBS)}
+      />
       <div
         role="menubar"
         aria-label={strings.t(MENU_BAR.mainMenu)}
@@ -347,7 +398,89 @@ interface MenuNavigation {
 
 // ── rendering ──────────────────────────────────────────────────────
 
+/** The row a reveal marked: its menu path and its command. */
+interface RevealedRow {
+  readonly within: readonly string[];
+  readonly command: string;
+}
+
+const NO_SUBS: ReadonlySet<string> = new Set();
+
+/**
+ * The menu bar's side of "Show in menu" (reveal.ts): finds the row among
+ * the menus on the bar and asks the bar to open the way to it, then puts
+ * focus on it once it is drawn. Nothing is chosen: the row's command does
+ * not run and its check does not change.
+ */
+function RevealDoor({
+  shown,
+  reveal,
+  settled,
+}: {
+  shown: ReadonlyArray<readonly [string, MenuNode[]]>;
+  reveal: (row: RevealedRow, returnTo: Element | null) => void;
+  /** The row has focus: the submenus on its way may close as usual. */
+  settled: () => void;
+}) {
+  const door = useMenuReveal();
+  const root = useEditorRoot();
+  const latest = useRef({ shown, reveal, settled });
+  useLayoutEffect(() => {
+    latest.current = { shown, reveal, settled };
+  });
+  const [pending, setPending] = useState<RevealedRow | null>(null);
+  useEffect(
+    () =>
+      door.register((request: MenuRevealRequest) => {
+        const place = findMenuLeaf(
+          latest.current.shown,
+          request.command,
+          request.within,
+        );
+        if (!place) return false;
+        const row: RevealedRow = {
+          within: place.path,
+          command: request.command,
+        };
+        latest.current.reveal(
+          row,
+          typeof document === "undefined" ? null : document.activeElement,
+        );
+        setPending(row);
+        return true;
+      }).dispose,
+    [door],
+  );
+  // Focus the row once its submenus are drawn (Radix focuses each menu's
+  // content as it mounts; the row's focus comes after).
+  useEffect(() => {
+    if (!pending) return;
+    let frames = 0;
+    let handle = 0;
+    const tick = () => {
+      const row = queryEditor<HTMLElement>(root, "[data-menu-revealed]");
+      if (row) {
+        row.focus();
+        setPending(null);
+        latest.current.settled();
+        return;
+      }
+      frames = frames + 1;
+      if (frames < 30) handle = requestAnimationFrame(tick);
+      else latest.current.settled();
+    };
+    handle = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(handle);
+  }, [pending, root]);
+  return null;
+}
+
 interface RenderCtx {
+  /** Whether the submenu at a path is open, and the setter Radix asks. */
+  subOpen: (key: string) => boolean;
+  setSubOpen: (key: string, open: boolean) => void;
+  /** The row a reveal marked, if any. */
+  revealed: RevealedRow | null;
   invoke: (commandId: string) => void;
   /** The entry's own `when`, its command registered, and the command's
    *  `when` (ADR 249). */
@@ -380,7 +513,11 @@ function displayLabel(item: MenuLeaf, ctx: RenderCtx): string {
   }
 }
 
-function renderNodes(nodes: MenuNode[], ctx: RenderCtx): ReactNode[] {
+function renderNodes(
+  nodes: MenuNode[],
+  ctx: RenderCtx,
+  at: readonly string[],
+): ReactNode[] {
   // An icon column only where icons are the norm (a third of the rows
   // or more): a menu with one stray glyph reads as patchy, not as
   // guided, and a plain menu keeps its text flush left.
@@ -417,17 +554,23 @@ function renderNodes(nodes: MenuNode[], ctx: RenderCtx): ReactNode[] {
     lastGroup = node.group;
     out.push(
       node.type === "submenu" ? (
-        <DropdownMenuSub key={`sub-${node.label}`}>
+        <DropdownMenuSub
+          key={`sub-${node.label}`}
+          open={ctx.subOpen([...at, node.label].join("/"))}
+          onOpenChange={(open) =>
+            ctx.setSubOpen([...at, node.label].join("/"), open)
+          }
+        >
           <DropdownMenuSubTrigger data-menu-submenu={node.label}>
             {iconColumn && <span style={iconSlotStyle} aria-hidden />}
             {menuLabel(ctx.strings, node.label)}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent style={contentStyle}>
-            {renderNodes(node.children, ctx)}
+            {renderNodes(node.children, ctx, [...at, node.label])}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       ) : (
-        renderLeaf(node, ctx, iconColumn)
+        renderLeaf(node, ctx, iconColumn, at)
       ),
     );
   });
@@ -450,7 +593,16 @@ function renderLeaf(
   item: MenuLeaf,
   ctx: RenderCtx,
   iconColumn: boolean,
+  at: readonly string[],
 ): ReactNode {
+  // The row "Show in menu" revealed: marked, and focused by RevealDoor.
+  const marked =
+    ctx.revealed !== null &&
+    ctx.revealed.command === item.command &&
+    ctx.revealed.within.join("/") === at.join("/");
+  const reveal = marked
+    ? { "data-menu-revealed": "", style: revealedStyle }
+    : {};
   const icon = iconColumn ? ctx.iconFor(item) : null;
   const iconSlot = iconColumn && (
     <span style={iconSlotStyle} aria-hidden>
@@ -545,6 +697,7 @@ function renderLeaf(
         checked={on === "mixed" ? "indeterminate" : on}
         onSelect={onSelect}
         {...why}
+        {...reveal}
       >
         {displayLabel(item, ctx)}
         {trailing}
@@ -557,6 +710,7 @@ function renderLeaf(
       disabled={radixDisabled}
       onSelect={onSelect}
       {...why}
+      {...reveal}
     >
       {iconSlot}
       {displayLabel(item, ctx)}
@@ -566,6 +720,12 @@ function renderLeaf(
     </DropdownMenuItem>
   );
 }
+
+/** A revealed row: the focus colour's ring, inside the row. */
+const revealedStyle: CSSProperties = {
+  outline: "2px solid var(--pg-focus, var(--pg-primary))",
+  outlineOffset: -2,
+};
 
 const menuBarStyle: CSSProperties = {
   display: "inline-flex",
