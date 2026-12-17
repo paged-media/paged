@@ -184,7 +184,7 @@ async function askWhere(
     purpose,
     source,
     suggestedName,
-    useForFutureSaves: purpose === "first-save",
+    futureSaves: purpose === "first-save",
   });
   if (asked) return fromAnswer(await asked);
   if (!ctx.chooseDestination) return { kind: "download", name: suggestedName };
@@ -205,7 +205,7 @@ function fromAnswer(answer: WorkingCopyAnswer): Chosen | "cancelled" {
       return {
         kind: "file",
         handle: answer.handle,
-        commit: answer.useForFutureSaves,
+        commit: answer.futureSaves,
       };
     case "library":
       return { kind: "library" };

@@ -38,7 +38,7 @@ export const WORKING_COPY = defineMessages("shell.workingCopy", {
   source: "Source",
   updateOriginal: "Update the original…",
   reviewFirst: "Review first",
-  useForFuture: "Use this copy for future saves",
+  futureSaves: "Use this copy for future saves",
   downloadOnly:
     "This browser can only download a copy. It goes to your downloads folder, and the editor cannot write to it again.",
   noLocation: "No location was chosen. Nothing was saved.",

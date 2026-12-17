@@ -75,7 +75,7 @@ export interface WorkingCopyRequest {
   readonly suggestedName: string;
   /** Whether the copy becomes the destination of later saves, as the
    *  question starts. */
-  readonly useForFutureSaves: boolean;
+  readonly futureSaves: boolean;
 }
 
 /** Where the person said the bytes go. */
@@ -83,7 +83,7 @@ export type WorkingCopyAnswer =
   | {
       readonly kind: "file";
       readonly handle: WritableFileHandle;
-      readonly useForFutureSaves: boolean;
+      readonly futureSaves: boolean;
     }
   | { readonly kind: "library" }
   /** The browser can only download: a download of `name`, which is no

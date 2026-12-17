@@ -998,7 +998,7 @@
   "shell.workingCopy.source": "Quelle",
   "shell.workingCopy.updateOriginal": "Original aktualisieren …",
   "shell.workingCopy.reviewFirst": "Zuerst prüfen",
-  "shell.workingCopy.useForFuture": "Diese Kopie für künftige Speicherungen verwenden",
+  "shell.workingCopy.futureSaves": "Diese Kopie für künftige Speicherungen verwenden",
   "shell.workingCopy.downloadOnly": "Dieser Browser kann eine Kopie nur herunterladen. Sie landet in Ihrem Download-Ordner, und der Editor kann nicht erneut in sie schreiben.",
   "shell.workingCopy.noLocation": "Es wurde kein Speicherort gewählt. Nichts wurde gespeichert.",
   "shell.workingCopy.cancel": "Abbrechen",

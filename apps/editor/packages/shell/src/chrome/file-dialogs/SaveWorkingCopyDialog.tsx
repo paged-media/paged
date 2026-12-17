@@ -87,7 +87,7 @@ function WorkingCopyQuestion({ pending }: { pending: PendingWorkingCopy }) {
   const id = useId();
   const [destination, setDestination] = useState<Destination>("file");
   const [name, setName] = useState(pending.suggestedName);
-  const [future, setFuture] = useState(pending.useForFutureSaves);
+  const [future, setFuture] = useState(pending.futureSaves);
   const [cancelledPicker, setCancelledPicker] = useState(false);
   const [busy, setBusy] = useState(false);
   const canPick = canChooseSaveLocation();
@@ -123,7 +123,7 @@ function WorkingCopyQuestion({ pending }: { pending: PendingWorkingCopy }) {
           pending.answer({
             kind: "file",
             handle: choice.handle,
-            useForFutureSaves: future,
+            futureSaves: future,
           });
         } else if (choice.kind === "cancelled") {
           // 13.11 — a cancelled picker changes nothing, and says so.
@@ -263,7 +263,7 @@ function WorkingCopyQuestion({ pending }: { pending: PendingWorkingCopy }) {
                 checked={future}
                 onChange={(e) => setFuture(e.target.checked)}
               />
-              {strings.t(WORKING_COPY.useForFuture)}
+              {strings.t(WORKING_COPY.futureSaves)}
             </label>
           )}
           {destination === "file" && !canPick && (
