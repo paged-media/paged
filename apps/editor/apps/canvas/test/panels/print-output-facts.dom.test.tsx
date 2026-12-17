@@ -37,11 +37,11 @@ import { covers } from "@paged-media/test-kit";
 import type { CanvasClient } from "@paged-media/client";
 
 import { PrepressToolbar } from "../../src/cockpit/toolbars";
-import { DocumentMapPanel } from "../../src/panels/cockpit/document-map-panel";
-import { ExportCenterPanel } from "../../src/panels/cockpit/export-center-panel";
-import { ExportInspectorPanel } from "../../src/panels/cockpit/export-views";
-import { OutputReadinessPanel } from "../../src/panels/cockpit/mode-inspectors";
-import { PublicationHealthPanel } from "../../src/panels/cockpit/publication-health-panel";
+import { DocumentMapPanel } from "../../src/panels/pages/document-map-panel";
+import { ExportCenterPanel } from "../../src/panels/output/export-center-panel";
+import { ExportInspectorPanel } from "../../src/panels/output/export-views";
+import { OutputReadinessPanel } from "../../src/panels/review/mode-inspectors";
+import { PublicationHealthPanel } from "../../src/panels/output/publication-health-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {
   activateProfile,

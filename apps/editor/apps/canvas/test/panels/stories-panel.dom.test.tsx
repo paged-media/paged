@@ -28,7 +28,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
 
-import { StoriesPanel } from "../../src/panels/cockpit/stories-panel";
+import { StoriesPanel } from "../../src/panels/structure/stories-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {
   rows,

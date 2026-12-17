@@ -4,7 +4,7 @@
     "apps/canvas/src/ml/ml-worker.ts": {
       "handle": "The ML worker's message handler: module scope in a dedicated worker is that worker's own scope, and each editor spawns its own worker (editor ADR 290), so it holds nothing shared between editors."
     },
-    "apps/canvas/src/panels/journal-panel.tsx": {
+    "apps/canvas/src/panels/review/journal-panel.tsx": {
       "view": "A memo of the page's one journal (journal-sink.ts), keyed by the journal's version: derived from page state, holds nothing of an editor."
     },
     "apps/canvas/src/panels/catalog-registry.ts": {
@@ -78,10 +78,10 @@
     "packages/shell/src/registries/presentation.ts": {
       "sessionSeq": "Numbers a presentation's BroadcastChannel and audience window, which are the page's (a channel name is shared by the whole origin): one counter per page keeps two editors' presentations on one page from opening the same channel."
     },
-    "apps/canvas/src/panels/history-panel.tsx": {
+    "apps/canvas/src/panels/review/history-panel.tsx": {
       "contextSnaps": "A WeakMap keyed by the edit context that owns the history (its owner object): one snapshot per context, so per editor by construction, and dropped with the context."
     },
-    "apps/canvas/src/panels/history-store.ts": {
+    "apps/canvas/src/panels/review/history-store.ts": {
       "stores": "A WeakMap keyed by the editor's engine client: one history store per engine, so per editor by construction, and dropped with the client."
     },
     "packages/shell/src/state/mutate-reported.ts": {

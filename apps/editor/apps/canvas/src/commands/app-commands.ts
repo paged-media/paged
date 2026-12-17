@@ -28,7 +28,7 @@ import {
   whenNeeds,
   type PagedEditor,
 } from "@paged-media/shell";
-import { openRecentDialog } from "../panels/open-recent-dialog";
+import { openRecentDialog } from "../panels/review/open-recent-dialog";
 
 // SDK Phase 4 — canvas-app-specific commands.
 //

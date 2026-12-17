@@ -34,7 +34,7 @@ import {
 import {
   BarcodeDialog,
   openBarcodeDialog,
-} from "../../src/panels/barcode-dialog";
+} from "../../src/panels/geometry/barcode-dialog";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

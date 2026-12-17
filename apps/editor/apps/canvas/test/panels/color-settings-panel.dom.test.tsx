@@ -26,7 +26,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ColorSettingsPanel } from "../../src/panels/color-settings-panel";
+import { ColorSettingsPanel } from "../../src/panels/color/color-settings-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 const originalClick = HTMLInputElement.prototype.click;

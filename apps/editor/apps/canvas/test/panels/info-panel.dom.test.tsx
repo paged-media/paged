@@ -27,7 +27,7 @@ import { covers } from "@paged-media/test-kit";
 import { CANVAS_POINTER, documentUnitStore } from "@paged-media/shell";
 import { createBindingProviderRegistry } from "@paged-media/plugin-sdk";
 
-import { InfoPanel } from "../../src/panels/info-panel";
+import { InfoPanel } from "../../src/panels/inspector/info-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { shapesScene } from "./fixtures";
 

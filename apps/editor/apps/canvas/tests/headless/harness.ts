@@ -151,7 +151,7 @@ import {
   buildReflectCommands,
   REFLECT_MENU_ITEMS,
 } from "../../src/commands/reflect-commands";
-import { openReflectOptions } from "../../src/panels/reflect-dialog";
+import { openReflectOptions } from "../../src/panels/geometry/reflect-dialog";
 import {
   buildCornerCommands,
   CORNER_DIAGNOSTIC_SOURCE,
@@ -208,15 +208,15 @@ import { invokeCoreCommand } from "../../src/commands/core-command-dialog";
 import {
   GLOBAL_LIGHT_COMMANDS,
   GLOBAL_LIGHT_MENU_ITEMS,
-} from "../../src/panels/global-light-dialog";
+} from "../../src/panels/appearance/global-light-dialog";
 import {
   buildTransformEachDialogCommands,
   TRANSFORM_EACH_MENU_ITEMS,
-} from "../../src/panels/transform-each-dialog";
+} from "../../src/panels/geometry/transform-each-dialog";
 import {
   BATCH_MENU_ITEMS,
   buildBatchCommands,
-} from "../../src/panels/batch-dialog";
+} from "../../src/panels/automation/batch-dialog";
 import { COCKPIT_MENU_SEAMS } from "../../src/commands/cockpit-menus";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
 import { editorObjectsOf } from "../../src/document/object-model";
@@ -249,7 +249,10 @@ import {
 import type { ModuleManifest } from "../../src/plugins/plugin-modules";
 import type { BundleWorkerModuleResolver } from "../../src/plugins/plugin-worker";
 import { PLUGIN_BUNDLES } from "../../src/plugins/plugin-bundle-table";
-import { problemsOf, type ProblemEntry } from "../../src/panels/problems-store";
+import {
+  problemsOf,
+  type ProblemEntry,
+} from "../../src/panels/review/problems-store";
 
 // ------------------------------------------------------------------ fonts
 

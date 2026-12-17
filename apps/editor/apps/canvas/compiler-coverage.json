@@ -10,7 +10,7 @@
       "detail": "Cannot access refs during render"
     },
     {
-      "file": "src/panels/table-panel.tsx",
+      "file": "src/panels/tables/table-panel.tsx",
       "function": "useAddressFields",
       "reason": "Hooks",
       "detail": "Hooks must always be called in a consistent order, and may not be called conditionally. See the Rules of Hooks (https://react.dev/warnings/invalid-hook-call-warning)"

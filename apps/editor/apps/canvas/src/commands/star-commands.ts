@@ -59,7 +59,7 @@ import {
   type InsertReport,
 } from "./insert-commands";
 import { layoutPages } from "../ui/layout";
-import { openStarDialog } from "../panels/star-dialog";
+import { openStarDialog } from "../panels/geometry/star-dialog";
 
 const M = defineMessages("app.starCommands", {
   title: "Insert: Star…",

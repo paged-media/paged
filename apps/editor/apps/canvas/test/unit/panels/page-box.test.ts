@@ -34,7 +34,7 @@ import {
   innerBoundsFor,
   unionBox,
   type PlacedLeaf,
-} from "../../../src/panels/page-box";
+} from "../../../src/panels/geometry/page-box";
 import {
   translationPlan,
   type TranslationClient,

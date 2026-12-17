@@ -109,7 +109,7 @@
 //     box). For a plain rectangle the two writes paint the same pixels.
 //
 //     The readouts follow it: Properties ▸ Bounds and Transform ▸ X/Y
-//     compose the transform (`panels/page-position.ts`), and a typed
+//     compose the transform (`panels/geometry/page-position.ts`), and a typed
 //     X/Y moves through `translationPlan` below — this same write.
 //
 //  8. A GROUP MOVES ONLY THROUGH `setGroupTransform`. Its members hold

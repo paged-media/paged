@@ -34,7 +34,7 @@ import { createMemoryModelFiles, ModelStore } from "../../src/ml/model-store";
 import { fixtureOf, TEST_REGISTRY } from "../unit/ml/fixtures";
 import { setMlService } from "../../src/ml/scope";
 import { MlService } from "../../src/ml/service";
-import { ModelsPanel } from "../../src/panels/models-panel";
+import { ModelsPanel } from "../../src/panels/ml/models-panel";
 import { ORIGIN, fixtureFetch, realWorker } from "../unit/ml/kit";
 import { mountPanel, unmountAll } from "./harness";
 

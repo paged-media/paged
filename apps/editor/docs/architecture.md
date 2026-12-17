@@ -110,7 +110,7 @@ The application decides what a pointer event means; the engine does the geometry
 Two dispatch paths exist side by side. A tool that carries a `gesture` factory is mounted
 by the `GestureSpine` (`packages/shell/src/tools/gesture-spine.ts`), one handler at a time.
 Selection and text clicks run through older pointer code inside `ViewportCanvas`, selected
-by a tool's `legacyKey`; Hand and Zoom are routed by `apps/canvas/src/panels/canvas-panel.tsx`.
+by a tool's `legacyKey`; Hand and Zoom are routed by `apps/canvas/src/panels/canvas/canvas-panel.tsx`.
 A handler may draw a preview on the overlay but changes the document only through
 `client.mutate` or the gesture calls ([ADR 208](adr/208-tools-are-data-plus-gesture-handler.md)).
 

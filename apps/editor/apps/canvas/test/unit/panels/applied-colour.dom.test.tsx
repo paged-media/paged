@@ -33,7 +33,7 @@ import type {
 } from "@paged-media/client";
 import { CanvasClientProvider } from "@paged-media/shell";
 
-import { AppliedColour } from "../../../src/panels/color-panel";
+import { AppliedColour } from "../../../src/panels/color/color-panel";
 
 afterEach(cleanup);
 

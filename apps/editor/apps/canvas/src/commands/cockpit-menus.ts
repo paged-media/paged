@@ -160,7 +160,7 @@ export const COCKPIT_MENU_SEAMS: MenuItemContribution[] = [
   // MenuRegistry treats a path as its dedupe key and would throw on
   // the collision anyway.
   // Object ▸ Effects: the Effects panel, and Global light… (registered
-  // with its dialog, panels/global-light-dialog.tsx).
+  // with its dialog, panels/appearance/global-light-dialog.tsx).
   panel("Object/Effects/Effects…", "paged.effects", 30, "effects"),
   // Editor ADR 309 — the Transparency and Appearance panels beside it; the
   // effect kinds themselves follow as Object ▸ Effects ▸ <group> rows

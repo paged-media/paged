@@ -32,8 +32,11 @@ import {
   gridSql,
   nextSort,
   sqlLiteral,
-} from "../../../src/panels/data-grid-model";
-import type { FilterRow, SortKey } from "../../../src/panels/data-grid-model";
+} from "../../../src/panels/data/data-grid-model";
+import type {
+  FilterRow,
+  SortKey,
+} from "../../../src/panels/data/data-grid-model";
 
 // The view cases the engine replays too (data ADR 568): a view saved from the
 // grid gives the records the grid showed.

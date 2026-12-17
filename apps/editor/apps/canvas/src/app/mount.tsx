@@ -205,12 +205,12 @@ import { FindReplaceDialog, GoToDialog } from "../find/find-ui";
 import {
   STYLE_OPTIONS_PANEL,
   targetStyleOptions,
-} from "../panels/style-options-panel";
+} from "../panels/styles/style-options-panel";
 import {
   GLOBAL_LIGHT_COMMANDS,
   GLOBAL_LIGHT_MENU_ITEMS,
   GlobalLightDialog,
-} from "../panels/global-light-dialog";
+} from "../panels/appearance/global-light-dialog";
 import {
   buildViewCommands,
   VIEW_KEYBINDINGS,
@@ -219,28 +219,28 @@ import {
 import {
   openViewPreferences,
   ViewPreferencesDialog,
-} from "../panels/view-preferences-dialog";
+} from "../panels/view/view-preferences-dialog";
 import {
   buildTransformEachDialogCommands,
   TRANSFORM_EACH_MENU_ITEMS,
   TransformEachDialog,
-} from "../panels/transform-each-dialog";
+} from "../panels/geometry/transform-each-dialog";
 import {
   BATCH_MENU_ITEMS,
   BatchDialog,
   buildBatchCommands,
-} from "../panels/batch-dialog";
+} from "../panels/automation/batch-dialog";
 import {
   OPEN_AS_TEMPLATE_COMMANDS,
   OPEN_AS_TEMPLATE_MENU_ITEMS,
   OpenAsTemplateDialog,
-} from "../panels/template/open-as-template-dialog";
-import { TemplateNotice } from "../panels/template/template-notice";
+} from "../panels/data/template/open-as-template-dialog";
+import { TemplateNotice } from "../panels/data/template/template-notice";
 import {
   CpuRenderingNotice,
   DesktopScreenNotice,
   ProfileNotice,
-} from "../panels/runtime-notices";
+} from "./runtime-notices";
 import {
   buildCoreCommandEntries,
   CORE_COMMAND_MENU_ITEMS,
@@ -353,7 +353,7 @@ import {
   buildA11yCommands,
 } from "../commands/a11y-commands";
 import { buildStarCommands, STAR_MENU_ITEMS } from "../commands/star-commands";
-import { StarDialog } from "../panels/star-dialog";
+import { StarDialog } from "../panels/geometry/star-dialog";
 import {
   buildBarcodeCommands,
   BARCODE_MENU_ITEMS,
@@ -365,8 +365,11 @@ import {
   REFERENCE_DIAGNOSTIC_SOURCE,
   REFERENCE_MENU_ITEMS,
 } from "../commands/reference-commands";
-import { BarcodeDialog } from "../panels/barcode-dialog";
-import { openReflectOptions, ReflectDialog } from "../panels/reflect-dialog";
+import { BarcodeDialog } from "../panels/geometry/barcode-dialog";
+import {
+  openReflectOptions,
+  ReflectDialog,
+} from "../panels/geometry/reflect-dialog";
 import {
   buildCornerCommands,
   CORNER_DIAGNOSTIC_SOURCE,
@@ -413,13 +416,16 @@ import {
   buildEffectMenuItems,
 } from "../commands/effect-menu";
 import { appCatalogRegistry } from "../panels/catalog-registry";
-import { CanvasPanel } from "../panels/canvas-panel";
-import { problemsOf, type ProblemsStore } from "../panels/problems-store";
+import { CanvasPanel } from "../panels/canvas/canvas-panel";
+import {
+  problemsOf,
+  type ProblemsStore,
+} from "../panels/review/problems-store";
 import {
   recordCompatReport,
   recordDocumentImport,
   watchCompatibility,
-} from "../panels/compatibility-report-store";
+} from "../panels/review/compatibility-report-store";
 import { usePublicationIssuesSource } from "../issues/publication-issues";
 import {
   ADD_CONSTRAINT_COMMAND,
@@ -440,10 +446,10 @@ import {
   useRememberLastDocument,
   useReopenLastDocument,
 } from "../document/session-continuity";
-import { OpenRecentDialog } from "../panels/open-recent-dialog";
+import { OpenRecentDialog } from "../panels/review/open-recent-dialog";
 import { BUILT_IN_PANELS } from "../panels/built-in-panels";
 import { withWindowCategories } from "../panels/window-categories";
-import { applyHistoryDepthPreference } from "../panels/history-panel";
+import { applyHistoryDepthPreference } from "../panels/review/history-panel";
 import { PlaygroundController } from "../playground/PlaygroundController";
 import { SampleLink } from "../samples/SampleLink";
 import { debugFlag } from "./debug-flags";
@@ -453,7 +459,7 @@ import { pageStep, selectionRect, spreadRect } from "../ui/fit-views";
 import {
   openScreenCalibration,
   ScreenCalibrationDialog,
-} from "../panels/screen-calibration-dialog";
+} from "../panels/view/screen-calibration-dialog";
 import { documentBounds, fitCamera, layoutPages } from "../ui/layout";
 import { usePathEditMode } from "../ui/usePathEditMode";
 import { frameHoldingCaret, useTextEditing } from "../ui/useTextEditing";

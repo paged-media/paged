@@ -25,7 +25,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { journal } from "@paged-media/client";
 
-import { JournalPanel } from "../../src/panels/journal-panel";
+import { JournalPanel } from "../../src/panels/review/journal-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 beforeEach(() => {

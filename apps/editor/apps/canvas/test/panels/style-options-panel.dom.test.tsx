@@ -27,7 +27,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { StyleOptionsPanel } from "../../src/panels/style-options-panel";
+import { StyleOptionsPanel } from "../../src/panels/styles/style-options-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { optionLabels, rowsByName } from "./support/styles";

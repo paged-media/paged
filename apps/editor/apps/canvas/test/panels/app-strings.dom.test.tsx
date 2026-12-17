@@ -35,8 +35,8 @@ import "../../src/app/strings";
 import { buildObjectCommands } from "../../src/commands/object-commands";
 import { SELECT_ALL_COMMAND } from "../../src/commands/select-all";
 import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
-import { LinksPanel } from "../../src/panels/links-panel";
-import { StrokePanel } from "../../src/panels/stroke-panel";
+import { LinksPanel } from "../../src/panels/structure/links-panel";
+import { StrokePanel } from "../../src/panels/appearance/stroke-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 

@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ComponentLibraryPanel } from "../../src/panels/cockpit/stub-panels";
+import { ComponentLibraryPanel } from "../../src/panels/dev/stub-panels";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import { comingSoonTitles, enabledControls } from "./support/cockpit";

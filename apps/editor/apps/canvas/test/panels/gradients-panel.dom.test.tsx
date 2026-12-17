@@ -29,7 +29,7 @@ import { covers } from "@paged-media/test-kit";
 import type { ComponentType } from "react";
 
 import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
-import { GradientsPanel } from "../../src/panels/gradients-panel";
+import { GradientsPanel } from "../../src/panels/color/gradients-panel";
 import {
   apply,
   richScene,

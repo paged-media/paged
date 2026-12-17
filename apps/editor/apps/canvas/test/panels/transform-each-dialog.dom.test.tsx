@@ -31,7 +31,7 @@ import {
   buildTransformEachDialogCommands,
   TRANSFORM_EACH_MENU_ITEMS,
   TransformEachDialog,
-} from "../../src/panels/transform-each-dialog";
+} from "../../src/panels/geometry/transform-each-dialog";
 import { TRANSFORM_EACH_COMMAND } from "../../src/commands/transform-each-plan";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
 import {

@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ConditionsPanel } from "../../src/panels/conditions-panel";
+import { ConditionsPanel } from "../../src/panels/type/conditions-panel";
 import { mountPanel, unmountAll } from "./harness";
 import {
   rows,

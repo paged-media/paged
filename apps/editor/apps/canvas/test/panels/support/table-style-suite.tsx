@@ -31,7 +31,7 @@ import type { CollectionName } from "@paged-media/client";
 import { cockpitActionsOf } from "@paged-media/shell";
 
 import { CoreCommandDialog } from "../../../src/commands/core-command-dialog";
-import { StyleOptionsPanel } from "../../../src/panels/style-options-panel";
+import { StyleOptionsPanel } from "../../../src/panels/styles/style-options-panel";
 import { richScene, type RichScene } from "../fixtures";
 import { mountPanel, type PanelHarness } from "../harness";
 import { applySelect, rowsByName, runCoreCommand } from "./styles";

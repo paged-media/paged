@@ -54,7 +54,7 @@ import {
   OBJECT_KEYBINDINGS,
   OBJECT_MENU_ITEMS,
 } from "../../../src/commands/object-commands";
-import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/global-light-dialog";
+import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/appearance/global-light-dialog";
 import {
   SELECT_ALL_COMMAND,
   SELECT_ALL_KEYBINDINGS,

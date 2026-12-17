@@ -36,7 +36,7 @@ import {
 import {
   openViewPreferences,
   ViewPreferencesDialog,
-} from "../../../src/panels/view-preferences-dialog";
+} from "../../../src/panels/view/view-preferences-dialog";
 import {
   buildViewCommands,
   VIEW_MENU_ITEMS,

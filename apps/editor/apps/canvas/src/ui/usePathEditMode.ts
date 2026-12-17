@@ -82,7 +82,7 @@ import {
   isPathEditKey,
 } from "@paged-media/tools";
 
-import { useProblems } from "../panels/problems-store";
+import { useProblems } from "../panels/review/problems-store";
 
 /** Diagnostics source for path-edit refusals in the Problems panel. */
 export const PATH_EDIT_DIAGNOSTIC_SOURCE = "paged.pathEdit";

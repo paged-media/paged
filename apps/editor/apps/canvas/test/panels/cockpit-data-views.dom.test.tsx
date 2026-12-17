@@ -29,7 +29,7 @@ import { covers } from "@paged-media/test-kit";
 import {
   DataGridPanel,
   DataSourcePanel,
-} from "../../src/panels/cockpit/data-views";
+} from "../../src/panels/data/data-views";
 import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
 import { mountPanel, unmountAll } from "./harness";
 import { comingSoonTitles, enabledControls } from "./support/cockpit";

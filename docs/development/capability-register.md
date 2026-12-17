@@ -367,7 +367,7 @@ Status (draw items, one line each; updated as they land):
   conversion and migration of old metadata stacks, the group bake and release, the graphic styles.
 - Reflect / Transform again: MERGED 2026-11-02. The host declares `paged.transform.reflectHorizontal`,
   `reflectVertical`, `reflectOptions` (a dialog: axis angle, optional page-space axis point, Copy)
-  and `again` (`reflect-commands.ts`, `panels/reflect-dialog.tsx`), with Object > Transform
+  and `again` (`reflect-commands.ts`, `panels/geometry/reflect-dialog.tsx`), with Object > Transform
   entries. They write through Transform Each's door (`R ∘ M` for an item, `setGroupTransform` in
   the parent frame for a group, one batch; Copy is `core.duplicateElements` first). The matrix
   algebra and the session's last-transform record are one implementation in
@@ -394,7 +394,7 @@ Status (draw items, one line each; updated as they land):
   The every-context e2e (`HPX-P2-*`) rounds, distorts, samples and inserts references in each module
   context without leaving it.
 - Star: MERGED 2026-11-02. The host declares `paged.insert.star` (`star-commands.ts`,
-  `panels/star-dialog.tsx`): bare it opens a dialog (radius 1, radius 2, points, rotation), with a
+  `panels/geometry/star-dialog.tsx`): bare it opens a dialog (radius 1, radius 2, points, rotation), with a
   payload it inserts, centred on the page. The write is one implementation in
   `platform/shared/helpers` (`star`): a live star (`frameShapeSides` + `frameShapeStarInset`) only
   when upright and radius 2 < radius 1, else a plain path. The host Polygon tool has a Star option
@@ -403,7 +403,7 @@ Status (draw items, one line each; updated as they land):
   ADR 359 amended). Not carried over: the old tool's rotate-by-drag and click-for-dialog.
   Flare: KEEP (nothing like it in the host; draw's `Insert flare` and its section stay).
 - Fill / stroke / dash: DONE 2026-11-02. The schema panels were already gone. The host Stroke panel
-  now has a dash editor (`panels/dash-editor.tsx`): the four presets, a "Dashed line" switch that
+  now has a dash editor (`panels/appearance/dash-editor.tsx`): the four presets, a "Dashed line" switch that
   keeps the typed pairs, three dash/gap pairs, and a read-back that follows the selection with a
   note when a dash has more than three pairs; beside it the generic list field takes any run
   ("6, 3"). The model (pairs of an array and back, the preset runs, the one write) is shared in

@@ -47,8 +47,8 @@ import {
   kindOf,
   stackValue,
   type StackEntry,
-} from "../panels/effect-stack";
-import { effectName } from "../panels/effect-stack-section";
+} from "../panels/appearance/effect-stack";
+import { effectName } from "../panels/appearance/effect-stack-section";
 
 const M = defineMessages("app.effectMenu", {
   apply: "Apply effect: {name}",

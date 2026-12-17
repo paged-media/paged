@@ -23,7 +23,7 @@
 import { afterEach } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { CellStylesPanel } from "../../src/panels/cell-styles-panel";
+import { CellStylesPanel } from "../../src/panels/styles/cell-styles-panel";
 import { unmountAll } from "./harness";
 import { tableStyleSuite } from "./support/table-style-suite";
 

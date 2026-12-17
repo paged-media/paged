@@ -30,11 +30,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { PublicationHealthPanel } from "../../src/panels/cockpit/publication-health-panel";
+import { PublicationHealthPanel } from "../../src/panels/output/publication-health-panel";
 import {
   beginCheck,
   recordCheck,
-} from "../../src/panels/cockpit/preflight-findings";
+} from "../../src/panels/output/preflight-findings";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { linksDocument, pill } from "./support/cockpit";

@@ -66,9 +66,9 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { usePreflightFindings } from "../panels/cockpit/preflight-findings";
-import { useCompatReports } from "../panels/compatibility-report-store";
-import { useProblems } from "../panels/problems-store";
+import { usePreflightFindings } from "../panels/output/preflight-findings";
+import { useCompatReports } from "../panels/review/compatibility-report-store";
+import { useProblems } from "../panels/review/problems-store";
 import { revealItems, revealPage } from "./reveal-targets";
 
 const M = defineMessages("app.publicationIssues", {

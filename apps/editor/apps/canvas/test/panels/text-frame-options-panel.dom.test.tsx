@@ -26,7 +26,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { TextFrameOptionsPanel } from "../../src/panels/text-frame-options-panel";
+import { TextFrameOptionsPanel } from "../../src/panels/type/text-frame-options-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import {

@@ -63,7 +63,7 @@ import type { DocumentIdentity } from "../../../apps/editor/apps/canvas/src/docu
 import type { EditorSecretStore } from "../../../apps/editor/apps/canvas/src/plugins/plugin-secret-store";
 import type { createEditorDocuments } from "../../../apps/editor/apps/canvas/src/plugins/plugin-documents";
 import type { WillSaveRegistry } from "../../../apps/editor/apps/canvas/src/plugins/plugin-will-save";
-import type { ProblemEntry } from "../../../apps/editor/apps/canvas/src/panels/problems-store";
+import type { ProblemEntry } from "../../../apps/editor/apps/canvas/src/panels/review/problems-store";
 import type { ModuleManifest } from "../../../apps/editor/apps/canvas/src/plugins/plugin-modules";
 import type { BundleWorkerModuleResolver } from "../../../apps/editor/apps/canvas/src/plugins/plugin-worker";
 

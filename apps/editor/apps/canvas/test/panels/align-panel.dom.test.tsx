@@ -32,7 +32,7 @@ import { covers } from "@paged-media/test-kit";
 import { ALIGN_SCOPE } from "@paged-media/shell";
 
 import { ALIGN_COMMAND } from "../../src/commands/align-plan";
-import { AlignPanel } from "../../src/panels/align-panel";
+import { AlignPanel } from "../../src/panels/geometry/align-panel";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
 import {
   transformBounds,

@@ -45,7 +45,7 @@ import { describe, expect, test } from "bun:test";
 
 import { buildAppCommands } from "../../../src/commands/app-commands";
 import { buildTransformCommands } from "../../../src/commands/transform-commands";
-import { buildTransformEachDialogCommands } from "../../../src/panels/transform-each-dialog";
+import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
 import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
 import { buildInsertCommands } from "../../../src/commands/insert-commands";
 import { buildObjectCommands } from "../../../src/commands/object-commands";
@@ -69,11 +69,11 @@ import {
   SELECT_BELOW_COMMAND,
 } from "../../../src/commands/canvas-context-menu";
 import { ADD_CONSTRAINT_COMMAND } from "../../../src/constraints/add-constraint";
-import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/global-light-dialog";
+import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/appearance/global-light-dialog";
 import { buildEffectMenuCommands } from "../../../src/commands/effect-menu";
 import { buildViewCommands } from "../../../src/commands/view-commands";
-import { OPEN_AS_TEMPLATE_COMMANDS } from "../../../src/panels/template/open-as-template-dialog";
-import { buildBatchCommands } from "../../../src/panels/batch-dialog";
+import { OPEN_AS_TEMPLATE_COMMANDS } from "../../../src/panels/data/template/open-as-template-dialog";
+import { buildBatchCommands } from "../../../src/panels/automation/batch-dialog";
 import { SELECT_ALL_COMMAND } from "../../../src/commands/select-all";
 import { FIND_COMMANDS } from "../../../src/find/find-commands";
 import { hostCommands } from "../../../src/app/instance";
@@ -119,9 +119,9 @@ const SITES: Record<string, number> = {
   "packages/shell/src/state/contrast.ts": 1,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/mount.tsx": 2,
-  "apps/canvas/src/panels/schema-list-demo-panel.tsx": 1,
-  "apps/canvas/src/panels/schema-tree-demo-panel.tsx": 2,
-  "apps/canvas/src/panels/layers-panel.tsx": 1,
+  "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": 1,
+  "apps/canvas/src/panels/dev/schema-tree-demo-panel.tsx": 2,
+  "apps/canvas/src/panels/structure/layers-panel.tsx": 1,
 };
 
 /** What the sites register, beyond the tables. `loader.ts` registers a
@@ -176,14 +176,14 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.contrast.high",
   ],
   "apps/canvas/src/app/mount.tsx": [AI_ASK_COMMAND],
-  "apps/canvas/src/panels/schema-list-demo-panel.tsx": [
+  "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
   ],
-  "apps/canvas/src/panels/schema-tree-demo-panel.tsx": [
+  "apps/canvas/src/panels/dev/schema-tree-demo-panel.tsx": [
     "paged.demo.renameLayer",
     "paged.demo.moveLayer",
   ],
-  "apps/canvas/src/panels/layers-panel.tsx": [
+  "apps/canvas/src/panels/structure/layers-panel.tsx": [
     "paged.layers.reorder",
     "paged.layers.assignSelection",
     "paged.layers.togglePrintable",

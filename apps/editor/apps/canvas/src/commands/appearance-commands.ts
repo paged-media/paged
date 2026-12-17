@@ -24,7 +24,7 @@
 // appearance (`frameAppearance`, ADR 1043) is the host's panel's. The panel
 // edits it by gesture only, while paged.draw carried the five commands (the
 // palette and scripting entry) and its own copy of the list functions
-// (PM-0017). The list functions are `panels/appearance-layers.ts`, the
+// (PM-0017). The list functions are `panels/appearance/appearance-layers.ts`, the
 // panel's own; these commands read the selection's `frameAppearance`, apply
 // the same function and write the whole list back.
 //
@@ -61,7 +61,7 @@ import {
   remove,
   type FrameSeed,
   type PaintLayer,
-} from "../panels/appearance-layers";
+} from "../panels/appearance/appearance-layers";
 
 const M = defineMessages("app.appearanceCommands", {
   addFill: "Appearance: Add fill",

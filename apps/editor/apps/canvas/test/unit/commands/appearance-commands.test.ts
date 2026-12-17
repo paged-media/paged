@@ -38,7 +38,7 @@ import {
   clear,
   move,
   remove,
-} from "../../../src/panels/appearance-layers";
+} from "../../../src/panels/appearance/appearance-layers";
 
 const RECT = { kind: "rectangle", id: "r" } as unknown as ElementId;
 const POLY = { kind: "polygon", id: "p" } as unknown as ElementId;

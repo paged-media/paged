@@ -79,7 +79,7 @@ can read what the font says about itself:
 | ---------------------------------------------------------- | ------------------------------------------------ |
 | Font file detection on drop, Type ▸ Add fonts…             | editor shell (`FileDrop`), app command           |
 | Face name parsing (family, style, `fsType`)                | engine wasm export (reuses the font loader)      |
-| Fonts panel _Locate…_ / _Use installed font_               | `apps/canvas/src/panels/fonts-panel.tsx`         |
+| Fonts panel _Locate…_ / _Use installed font_               | `apps/canvas/src/panels/type/fonts-panel.tsx`    |
 | `fonts/` parts in the `.paged` container, register on open | editor save/open path, engine container manifest |
 | User library (OPFS)                                        | editor app, a per-origin store                   |
 | `Document fonts/` on package open                          | editor open path                                 |

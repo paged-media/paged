@@ -37,7 +37,7 @@ import {
   setField,
   viewOrder,
   type PaintLayer,
-} from "../../src/panels/appearance-layers";
+} from "../../src/panels/appearance/appearance-layers";
 
 const kinds = (l: readonly PaintLayer[]) => l.map((x) => x.kind);
 

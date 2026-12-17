@@ -22,23 +22,26 @@
 // (test/panels) can enumerate and mount every entry without booting the
 // app; the surface gates read the literal here.
 
-import { TemplateFormPanel } from "./template/form-panel";
-import { TemplatePanel } from "./template/template-panel";
+import { TemplateFormPanel } from "./data/template/form-panel";
+import { TemplatePanel } from "./data/template/template-panel";
 import { AIAssistant, type PanelContribution } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { CharacterPanel } from "./character-panel";
-import { ArticlesPanel } from "./articles-panel";
-import { BookmarksPanel } from "./bookmarks-panel";
-import { CharacterStylesPanel } from "./character-styles-panel";
-import { ColorGroupsPanel } from "./color-groups-panel";
-import { ColorSettingsPanel } from "./color-settings-panel";
-import { StyleOptionsPanel, STYLE_OPTIONS_PANEL } from "./style-options-panel";
+import { CharacterPanel } from "./type/character-panel";
+import { ArticlesPanel } from "./structure/articles-panel";
+import { BookmarksPanel } from "./structure/bookmarks-panel";
+import { CharacterStylesPanel } from "./styles/character-styles-panel";
+import { ColorGroupsPanel } from "./color/color-groups-panel";
+import { ColorSettingsPanel } from "./color/color-settings-panel";
+import {
+  StyleOptionsPanel,
+  STYLE_OPTIONS_PANEL,
+} from "./styles/style-options-panel";
 import {
   DocumentSetupPanel,
   MarginsColumnsPanel,
-} from "./document-setup-panel";
-import { ObjectOptionsPanel } from "./object-options-panel";
+} from "./pages/document-setup-panel";
+import { ObjectOptionsPanel } from "./options/object-options-panel";
 import {
   GradientOptionsPanel,
   ColorGroupOptionsPanel,
@@ -50,59 +53,59 @@ import {
   SectionOptionsPanel,
   SwatchOptionsPanel,
   TextVariablesPanel,
-} from "./object-options-panels";
-import { InkManagerPanel } from "./ink-manager-panel";
-import { ThemePanel } from "./theme-panel";
-import { ConditionSetsPanel } from "./condition-sets-panel";
-import { ConditionsPanel } from "./conditions-panel";
-import { CrossReferencesPanel } from "./cross-references-panel";
-import { HyperlinksPanel } from "./hyperlinks-panel";
-import { IndexPanel } from "./index-panel";
-import { InfoPanel } from "./info-panel";
-import { ZoomNavigatorPanel } from "./zoom-navigator-panel";
-import { LinksPanel } from "./links-panel";
-import { AppearancePanel } from "./appearance-panel";
-import { EffectsPanel } from "./effects-panel";
-import { TransparencyPanel } from "./transparency-panel";
-import { FrameFittingPanel } from "./frame-fitting-panel";
-import { GradientsPanel } from "./gradients-panel";
-import { ObjectStylesPanel } from "./object-styles-panel";
-import { ObjectTransformPanel } from "./object-transform-panel";
-import { AlignPanel } from "./align-panel";
-import { AttributesPanel } from "./attributes-panel";
-import { PictureAdjustmentsPanel } from "./picture-adjustments-panel";
-import { ControlPanel } from "./control-panel";
-import { PropertiesPanel } from "./properties-panel";
-import { PathfinderPanel } from "./pathfinder-panel";
-import { CellStylesPanel } from "./cell-styles-panel";
-import { ColorPanel } from "./color-panel";
-import { ColorWheelPanel } from "./color-wheel-panel";
-import { FontsPanel } from "./fonts-panel";
-import { TablePanel } from "./table-panel";
-import { TabsPanel } from "./concept/tabs-panel";
-import { GlyphsPanel } from "./concept/glyphs-panel";
-import { BulletsPanel } from "./concept/bullets-panel";
-import { ExportTaggingPanel } from "./concept/export-tagging-panel";
-import { MasterPagesPanel } from "./master-pages-panel";
-import { ArtboardsPanel } from "./artboards-panel";
-import { PagesListPanel } from "./pages-list-panel";
-import { SpreadsPanel } from "./spreads-panel";
-import { TableStylesPanel } from "./table-styles-panel";
-import { SwatchesPanel } from "./swatches-panel";
-import { SchemaListDemoPanel } from "./schema-list-demo-panel";
-import { SchemaTreeDemoPanel } from "./schema-tree-demo-panel";
-import { TextFrameOptionsPanel } from "./text-frame-options-panel";
-import { TextWrapPanel } from "./text-wrap-panel";
-import { ParagraphPanel } from "./paragraph-panel";
-import { ParagraphStylesPanel } from "./paragraph-styles-panel";
-import { StrokePanel } from "./stroke-panel";
-import { InspectorPanel } from "./inspector-panel";
-import { LayersPanel } from "./layers-panel";
-import { NavigatorPanel } from "./navigator-panel";
+} from "./options/object-options-panels";
+import { InkManagerPanel } from "./color/ink-manager-panel";
+import { ThemePanel } from "./color/theme-panel";
+import { ConditionSetsPanel } from "./type/condition-sets-panel";
+import { ConditionsPanel } from "./type/conditions-panel";
+import { CrossReferencesPanel } from "./structure/cross-references-panel";
+import { HyperlinksPanel } from "./structure/hyperlinks-panel";
+import { IndexPanel } from "./type/index-panel";
+import { InfoPanel } from "./inspector/info-panel";
+import { ZoomNavigatorPanel } from "./view/zoom-navigator-panel";
+import { LinksPanel } from "./structure/links-panel";
+import { AppearancePanel } from "./appearance/appearance-panel";
+import { EffectsPanel } from "./appearance/effects-panel";
+import { TransparencyPanel } from "./appearance/transparency-panel";
+import { FrameFittingPanel } from "./geometry/frame-fitting-panel";
+import { GradientsPanel } from "./color/gradients-panel";
+import { ObjectStylesPanel } from "./styles/object-styles-panel";
+import { ObjectTransformPanel } from "./geometry/object-transform-panel";
+import { AlignPanel } from "./geometry/align-panel";
+import { AttributesPanel } from "./output/attributes-panel";
+import { PictureAdjustmentsPanel } from "./appearance/picture-adjustments-panel";
+import { ControlPanel } from "./inspector/control-panel";
+import { PropertiesPanel } from "./inspector/properties-panel";
+import { PathfinderPanel } from "./geometry/pathfinder-panel";
+import { CellStylesPanel } from "./styles/cell-styles-panel";
+import { ColorPanel } from "./color/color-panel";
+import { ColorWheelPanel } from "./color/color-wheel-panel";
+import { FontsPanel } from "./type/fonts-panel";
+import { TablePanel } from "./tables/table-panel";
+import { TabsPanel } from "./type/tabs-panel";
+import { GlyphsPanel } from "./type/glyphs-panel";
+import { BulletsPanel } from "./type/bullets-panel";
+import { ExportTaggingPanel } from "./output/export-tagging-panel";
+import { MasterPagesPanel } from "./pages/master-pages-panel";
+import { ArtboardsPanel } from "./pages/artboards-panel";
+import { PagesListPanel } from "./pages/pages-list-panel";
+import { SpreadsPanel } from "./pages/spreads-panel";
+import { TableStylesPanel } from "./styles/table-styles-panel";
+import { SwatchesPanel } from "./color/swatches-panel";
+import { SchemaListDemoPanel } from "./dev/schema-list-demo-panel";
+import { SchemaTreeDemoPanel } from "./dev/schema-tree-demo-panel";
+import { TextFrameOptionsPanel } from "./type/text-frame-options-panel";
+import { TextWrapPanel } from "./type/text-wrap-panel";
+import { ParagraphPanel } from "./type/paragraph-panel";
+import { ParagraphStylesPanel } from "./styles/paragraph-styles-panel";
+import { StrokePanel } from "./appearance/stroke-panel";
+import { InspectorPanel } from "./inspector/inspector-panel";
+import { LayersPanel } from "./structure/layers-panel";
+import { NavigatorPanel } from "./pages/navigator-panel";
 import { FIND_RESULTS_PANEL, FindResultsPanel } from "../find/find-ui";
-import { OutlinePanel } from "./outline-panel";
-import { ActionsPanel } from "./actions-panel";
-import { ReplPanel } from "./repl-panel";
+import { OutlinePanel } from "./structure/outline-panel";
+import { ActionsPanel } from "./automation/actions-panel";
+import { ReplPanel } from "./dev/repl-panel";
 // Loaded when first shown, each a chunk of its own (./lazy-panels.tsx).
 import {
   AnchoredPanel,
@@ -118,27 +121,27 @@ import {
   VariantsPanel,
   XRayPanel,
 } from "./lazy-panels";
-import { KeyboardShortcutsPanel } from "./keyboard-shortcuts-panel";
-import { ProblemsPanel } from "./problems-panel";
-import { DataPanel } from "./data-panel";
-import { HistoryPanel } from "./history-panel";
-import { ConstraintsPanel } from "./constraints-panel";
-import { TreePanel } from "./tree-panel";
-import { ExportCenterPanel } from "./cockpit/export-center-panel";
-import { PreflightPanel } from "./cockpit/preflight-panel";
-import { PublicationHealthPanel } from "./cockpit/publication-health-panel";
-import { SeparationsPanel } from "./cockpit/separations-panel";
-import { ComponentLibraryPanel } from "./cockpit/stub-panels";
-import { CommentsPanel } from "./comments-panel";
-import { StoriesPanel } from "./cockpit/stories-panel";
-import { DocumentMapPanel } from "./cockpit/document-map-panel";
-import { ExportInspectorPanel, OutputsPanel } from "./cockpit/export-views";
-import { DataGridPanel, DataSourcePanel } from "./cockpit/data-views";
+import { KeyboardShortcutsPanel } from "./automation/keyboard-shortcuts-panel";
+import { ProblemsPanel } from "./review/problems-panel";
+import { DataPanel } from "./data/data-panel";
+import { HistoryPanel } from "./review/history-panel";
+import { ConstraintsPanel } from "./output/constraints-panel";
+import { TreePanel } from "./structure/tree-panel";
+import { ExportCenterPanel } from "./output/export-center-panel";
+import { PreflightPanel } from "./output/preflight-panel";
+import { PublicationHealthPanel } from "./output/publication-health-panel";
+import { SeparationsPanel } from "./output/separations-panel";
+import { ComponentLibraryPanel } from "./dev/stub-panels";
+import { CommentsPanel } from "./review/comments-panel";
+import { StoriesPanel } from "./structure/stories-panel";
+import { DocumentMapPanel } from "./pages/document-map-panel";
+import { ExportInspectorPanel, OutputsPanel } from "./output/export-views";
+import { DataGridPanel, DataSourcePanel } from "./data/data-views";
 import {
   OutputReadinessPanel,
   ReviewInspectorPanel,
   StoryInspectorPanel,
-} from "./cockpit/mode-inspectors";
+} from "./review/mode-inspectors";
 
 // The panels' titles, read when a title is shown, so they follow the
 // editor's locale (the surface gates still read the ids statically).

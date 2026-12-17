@@ -38,7 +38,7 @@ import {
   MasterOptionsPanel,
   SectionOptionsPanel,
   TextVariablesPanel,
-} from "../../src/panels/object-options-panels";
+} from "../../src/panels/options/object-options-panels";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { conditionsIdml, fieldScene } from "./support/options";

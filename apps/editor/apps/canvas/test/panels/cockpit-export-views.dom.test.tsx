@@ -35,8 +35,8 @@ import { covers } from "@paged-media/test-kit";
 import {
   ExportInspectorPanel,
   OutputsPanel,
-} from "../../src/panels/cockpit/export-views";
-import { setSelectedExportTarget } from "../../src/panels/cockpit/export-targets";
+} from "../../src/panels/output/export-views";
+import { setSelectedExportTarget } from "../../src/panels/output/export-targets";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {
   action,

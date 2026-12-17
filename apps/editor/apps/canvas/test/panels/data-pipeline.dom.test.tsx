@@ -30,7 +30,7 @@ import type { DataService, DataTransformDef } from "@paged-media/plugin-api";
 import { createDataRegistry, fakeDataService } from "@paged-media/plugin-sdk";
 import { createEditorScope, setDataDoorSource } from "@paged-media/shell";
 
-import { DataPanel } from "../../src/panels/data-panel";
+import { DataPanel } from "../../src/panels/data/data-panel";
 import { mountPanel, unmountAll } from "./harness";
 
 afterEach(unmountAll);

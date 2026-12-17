@@ -30,7 +30,7 @@ import { PNG } from "pngjs";
 import { CanvasClient } from "@paged-media/client";
 import { storedZip } from "@paged-media/test-kit";
 
-import { runImageExport } from "../../src/panels/cockpit/export-targets";
+import { runImageExport } from "../../src/panels/output/export-targets";
 import { EngineWorker, headlessEngine } from "./engine-worker";
 
 const NS = 'xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging"';

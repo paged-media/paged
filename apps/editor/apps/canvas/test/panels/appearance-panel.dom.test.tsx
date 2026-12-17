@@ -29,8 +29,8 @@ import { covers } from "@paged-media/test-kit";
 import {
   APPEARANCE_SECTIONS,
   AppearancePanel,
-} from "../../src/panels/appearance-panel";
-import { layersOf } from "../../src/panels/appearance-layers";
+} from "../../src/panels/appearance/appearance-panel";
+import { layersOf } from "../../src/panels/appearance/appearance-layers";
 import { shapesScene, type ShapesScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr, len } from "./support/frames";
