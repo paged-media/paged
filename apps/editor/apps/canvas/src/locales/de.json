@@ -2353,7 +2353,6 @@
   "app.soloProfiles.webBlurb": "HTML-Quelltext, Fluss, Backen",
   "app.spreadsPanel.empty": "Keine Druckbögen.",
   "app.spreadsPanel.loading": "Druckbögen werden geladen…",
-  "app.spreadsPanel.pages": "{count, plural, one {# Seite} other {# Seiten}}",
   "app.spreadsPanel.pagesAndObjects": "{count, plural, one {# Seite} other {# Seiten}} · {objects, plural, one {# Objekt} other {# Objekte}}",
   "app.spreadsPanel.spread": "Druckbogen {number}",
   "app.strokeComposition.align": "Ausrichten",

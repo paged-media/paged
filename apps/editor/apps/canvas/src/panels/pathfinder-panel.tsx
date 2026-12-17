@@ -37,8 +37,8 @@
 // the scene tree — whose leaves come back in paint order, back to front
 // — and reverses it. A selection made bottom-up would otherwise invert
 // Crop's cookie cutter and Minus back's survivor silently. (Minus back
-// is Illustrator's verb since engine 0.65: the FRONT object minus what is
-// behind it, in the front object's paint; 0.64 kept the back one.)
+// is Illustrator's verb: the FRONT object minus what is behind it, in the
+// front object's paint.)
 //
 // REFUSALS ARE SHOWN. The engine caps the arrangement at 1000 inputs and
 // 100 000 faces behind a work budget (engine ADR 1019) and REFUSES past

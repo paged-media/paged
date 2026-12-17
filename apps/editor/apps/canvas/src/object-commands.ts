@@ -1349,12 +1349,6 @@ export async function selectParentGroup(
  *    into a container ("release it before removing"). A batch is
  *    atomic, so a refusal deletes nothing; the engine's sentence is
  *    surfaced verbatim.
- *
- * Up to engine 0.64 there was a third: the engine accepted a delete
- * below a group and re-seated that group's members (fact 6), so the
- * member tables were read back and a damaging delete undone. 0.65 fixed
- * the renumbering; AC-OBJ-ENGINE-1 turned red on the 0.66 pin and the
- * read-back was removed.
  */
 export async function deleteSelection(deps: ObjectCommandDeps): Promise<void> {
   if (blockedByEditContext(deps, "Delete")) return;
@@ -1389,9 +1383,6 @@ export async function deleteSelection(deps: ObjectCommandDeps): Promise<void> {
     return;
   }
 
-  // No notice for a deleted image frame any more: up to engine 0.64 undo
-  // brought the frame back without its image (engine-findings §11) and
-  // the user was told; 0.65 captures the whole node, image included.
   await deps.setSelection([]);
 }
 
