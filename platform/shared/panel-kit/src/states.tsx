@@ -46,11 +46,9 @@ export function LoadFailed(props: {
   attr?: string;
 }): React.ReactElement {
   const strings = useStrings();
+  const attr = props.attr ?? "data-panel-load-failed";
   return (
-    <div
-      {...{ [props.attr ?? "data-panel-load-failed"]: "" }}
-      style={{ padding: "4px 12px" }}
-    >
+    <div {...{ [attr]: "" }} style={{ padding: "4px 12px" }}>
       <StatusLine tone="error">
         {props.message}
         {props.detail ? (
