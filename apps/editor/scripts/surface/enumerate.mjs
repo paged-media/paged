@@ -125,7 +125,7 @@ export const DYNAMIC_SITES = new Map([
       "the user's recorded actions, made at run time; record, stop and play are listed inline.",
   ],
   [
-    "keybinding apps/editor/packages/shell/src/PagedShell.tsx",
+    "keybinding apps/editor/packages/shell/src/shell/debug.tsx",
     "not a registration: the journal's state snapshot maps registries.keybindings.list() " +
       "to { key, command } pairs, which has the shape of a binding but registers nothing.",
   ],

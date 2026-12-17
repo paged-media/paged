@@ -336,9 +336,10 @@ function SeedDocument({
 
 /**
  * What PagedShell's chrome does for the document handle (its worker-
- * message subscriber, PagedShell.tsx): after a change that may add, remove,
- * move or resize pages, re-read the page list and rebuild the handle when
- * it differs; and route the resolver's passes into the document context.
+ * message subscriber, shell/wiring/useWorkerMessages.ts): after a change
+ * that may add, remove, move or resize pages, re-read the page list and
+ * rebuild the handle when it differs; and route the resolver's passes into
+ * the document context.
  * Panels that read `handle.pageCount` / `pageSizesPt` or the resolution
  * (Outline, TOC readers) see what a test changes, as they do in the app.
  */

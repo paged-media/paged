@@ -116,9 +116,10 @@ A handler may draw a preview on the overlay but changes the document only throug
 
 ## The shell and its registries
 
-`<PagedShell>` composes the state providers, registers what the application passes in, and
-renders the chrome: header with menu bar, context toolbar, tool rail, cockpit layout, panel
-rail, mode switcher, command palette, PDF export dialog. It knows no concrete panel, tool
+`<PagedShell>` composes the state providers, registers what the application passes in
+(`packages/shell/src/shell/registration/`), and renders the chrome through its body
+(`packages/shell/src/layout/CockpitBody.tsx`): header with menu bar, context toolbar, tool
+rail, cockpit layout, panel rail, mode switcher, command palette, PDF export dialog. It knows no concrete panel, tool
 or mode; `apps/canvas` passes them as props (`panels`, `overlays`, `tools`, `modes`,
 `panelRail`, `canvasComponent`). See [ADR 203](adr/203-shell-is-a-registry-host.md).
 

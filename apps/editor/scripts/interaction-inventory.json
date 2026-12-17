@@ -3758,7 +3758,7 @@
       "eventClass": "key:Tab",
       "scope": "canvas/pointer-engaged",
       "adapter": "none",
-      "site": "apps/editor/packages/shell/src/PagedShell.tsx",
+      "site": "apps/editor/packages/shell/src/shell/registration/useChromeToggles.ts",
       "listener": "editor-root",
       "states": ["idle", "settled"],
       "permission": "Chrome only; no document change.",

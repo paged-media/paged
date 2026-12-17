@@ -106,7 +106,11 @@ const noop = new Proxy({}, { get: () => () => {} }) as never;
 /** Every `.commands.register(` call site, per file. A new site fails
  *  here: list it, and the ids it registers below. */
 const SITES: Record<string, number> = {
-  "packages/shell/src/PagedShell.tsx": 13,
+  // PagedShell's registrations (shell/registration/).
+  "packages/shell/src/shell/registration/useChromeToggles.ts": 4,
+  "packages/shell/src/shell/registration/useDerivedContributions.ts": 1,
+  "packages/shell/src/shell/registration/useFileCommands.ts": 7,
+  "packages/shell/src/shell/registration/usePaletteCommand.ts": 1,
   "packages/shell/src/state/commands/registry-derived.ts": 3,
   "packages/shell/src/chrome/FillStrokeCluster.tsx": 3,
   // Record, stop, play, and editor ADR 1240's "Run action: <name>" (one per
@@ -128,13 +132,17 @@ const SITES: Record<string, number> = {
  *  worker bundle's own ids (plugin surface); `registry-derived.ts` the
  *  families. */
 const INLINE_IDS: Record<string, string[]> = {
-  "packages/shell/src/PagedShell.tsx": [
+  "packages/shell/src/shell/registration/useChromeToggles.ts": [
     "paged.view.toggleChrome",
     "paged.chrome.togglePanels",
     "paged.preferences.tabHidesPanels",
     "paged.preferences.modifierHints",
-    // The rest of PagedShell's sites register the shell builders:
+  ],
+  // The rest of PagedShell's sites register the shell builders:
+  "packages/shell/src/shell/registration/useDerivedContributions.ts": [
     "paged.view.toggleScreenPreview",
+  ],
+  "packages/shell/src/shell/registration/useFileCommands.ts": [
     "paged.file.openIdml",
     "paged.file.new",
     "paged.file.newDialog",
@@ -142,6 +150,8 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.library.importAse",
     "paged.library.exportAse",
     "paged.file.exportPdf",
+  ],
+  "packages/shell/src/shell/registration/usePaletteCommand.ts": [
     "paged.palette.toggle",
   ],
   "packages/shell/src/state/commands/registry-derived.ts": [
@@ -277,7 +287,8 @@ describe("the host command inventory", () => {
           id === AI_ASK_COMMAND &&
           src.includes("id: AI_ASK_COMMAND");
         const viaBuilder =
-          file.endsWith("PagedShell.tsx") && !id.startsWith("paged.chrome.");
+          file.startsWith("packages/shell/src/shell/registration/") &&
+          !id.startsWith("paged.chrome.");
         expect({
           file,
           id,

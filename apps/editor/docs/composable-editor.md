@@ -185,8 +185,8 @@ Its limits:
 - It is compiled in. A host cannot pass one.
 - It filters what is _registered_. It cannot remove a region of the chrome: the header, menu
   bar, context toolbar, tool rail, panel rail and mode bar are always rendered by `PagedShell`
-  (`apps/editor/packages/shell/src/PagedShell.tsx`). Only Tab and Shift+Tab and the screen
-  modes hide parts of it.
+  (its body, `apps/editor/packages/shell/src/layout/CockpitBody.tsx`). Only Tab and Shift+Tab
+  and the screen modes hide parts of it.
 - It holds exactly one bundle and one mode.
 
 ### 5.2 Regions
