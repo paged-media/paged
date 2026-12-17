@@ -73,22 +73,45 @@ async function findCell(page: Page): Promise<Cell> {
     ).__canvas;
     const pageId = c.handle.pageIds[0];
     const [w, h] = c.handle.pageSizesPt[0];
+    const cellAt = async (x: number, y: number) => {
+      const r = await c.client.send({
+        kind: "hitTest",
+        payload: { pageId, docPoint: [x, y], filter: "any" },
+      });
+      const p = r.payload;
+      return p?.tableContext && p.storyId
+        ? { storyId: p.storyId, ...p.tableContext }
+        : null;
+    };
+    // A mouse event lands on a whole screen pixel, about 2.5 pt at the
+    // fit zoom: the point counts only when the cell holds it with 5 pt
+    // to spare on every side, so the pixel the double-click lands on is
+    // still in the cell.
+    const SPARE = 5;
     for (let gy = 0.04; gy < 0.97; gy += 0.03) {
       for (let gx = 0.04; gx < 0.97; gx += 0.03) {
-        const r = await c.client.send({
-          kind: "hitTest",
-          payload: { pageId, docPoint: [w * gx, h * gy], filter: "any" },
-        });
-        const p = r.payload;
+        const [x, y] = [w * gx, h * gy];
+        const hit = await cellAt(x, y);
         // Row 1+ — a body cell, away from a header's edge cases.
-        if (p?.tableContext && p.storyId && p.tableContext.row >= 1) {
-          return {
-            storyId: p.storyId,
-            ...p.tableContext,
-            x: w * gx,
-            y: h * gy,
-          };
+        if (!hit || hit.row < 1) continue;
+        let inside = true;
+        for (const [dx, dy] of [
+          [-SPARE, 0],
+          [SPARE, 0],
+          [0, -SPARE],
+          [0, SPARE],
+        ] as const) {
+          const near = await cellAt(x + dx, y + dy);
+          if (
+            near?.tableId !== hit.tableId ||
+            near.row !== hit.row ||
+            near.col !== hit.col
+          ) {
+            inside = false;
+            break;
+          }
         }
+        if (inside) return { ...hit, x, y };
       }
     }
     return null;
