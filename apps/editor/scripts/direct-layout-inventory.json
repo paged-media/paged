@@ -1763,7 +1763,7 @@
       "source": "apps/editor/packages/shell/src/catalog/leaves.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "LayoutSectionLeaf, LayoutClusterLeaf (fixed `repeat(count)` grid)",
       "delta": "Stack a pair when a value would clip (container query). Adaptive digits."
     },
@@ -2023,7 +2023,7 @@
       "source": "apps/editor/packages/shell/src/catalog/property-field.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "missing",
+      "status": "done",
       "observed": "PropertyField, Badges (bound/inferred only)",
       "delta": "Only font family shows an inherited value (`character-panel.tsx:280`). Style override \"+\" is a seam (`paragraph-styles-panel.tsx:26`)."
     },
@@ -2140,7 +2140,7 @@
       "source": "apps/editor/packages/shell/src/catalog/leaves.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "ListLeaf (`slice(0, shown)`), schema-tree",
       "delta": "Not virtualized (leaves.tsx:1231). Orphans are roots, not a recoverable group. No treeitem semantics."
     },
@@ -2166,7 +2166,7 @@
       "source": "platform/shared/panel-kit/src/feedback.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "StatusLine (`role=status`), FeedbackToasts (ADR 1219)",
       "delta": "No source-revision field in OperationReport."
     },
