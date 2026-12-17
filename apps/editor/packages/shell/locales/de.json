@@ -1072,5 +1072,7 @@
   "shell.engineFailure.reportError": "Fehler: {message}",
   "shell.engineFailure.reportRecovery": "Wiederherstellung: {point}",
   "shell.engineFailure.reportAgent": "Browser: {agent}",
-  "shell.engineFailure.changes": "{count, plural, one {eine Änderung} other {# Änderungen}}"
+  "shell.engineFailure.changes": "{count, plural, one {eine Änderung} other {# Änderungen}}",
+  "shell.newDocumentDialog.columnFits": "Spalten {column} breit · {available} zwischen den Rändern",
+  "shell.newDocumentDialog.columnNeeds": "Die Spaltenabstände brauchen {needed} · {available} zwischen den Rändern"
 }
