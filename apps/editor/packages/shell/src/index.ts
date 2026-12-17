@@ -212,6 +212,20 @@ export {
   locationText,
   type LocationCamera,
 } from "./state/location-trail";
+// The page selection: the pages picked in the Pages panel, apart from the
+// viewed spread and the object selection.
+export {
+  clearPageSelection,
+  getPageSelection,
+  pageRange,
+  pageSelectionIn,
+  pagesPhrase,
+  pickPage,
+  setPageSelection,
+  subscribePageSelection,
+  usePageSelection,
+  type PagePick,
+} from "./state/page-selection";
 export {
   currentPageIndex,
   pageAtDocumentPoint,

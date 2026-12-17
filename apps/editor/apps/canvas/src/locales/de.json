@@ -3978,5 +3978,14 @@
   "app.variantsPanel.planNothing": "Nichts zu ändern.",
   "app.variantsPanel.apply": "Auf Varianten anwenden",
   "app.variantsPanel.applying": "Wird angewendet …",
-  "app.builtInPanels.variants": "Layoutvarianten"
+  "app.builtInPanels.variants": "Layoutvarianten",
+  "app.deletePages.open": "Seiten löschen …",
+  "app.deletePages.openFirst": "Seiten löschen (zuerst Seiten auswählen)",
+  "app.deletePages.title": "{count, plural, one {Seite {range} löschen?} other {Seiten {range} löschen?}}",
+  "app.deletePages.body": "{count, plural, one {Die Seite und alles darauf werden entfernt.} other {Die # Seiten und alles darauf werden entfernt.}} Widerrufen stellt sie in einem Schritt wieder her.",
+  "app.deletePages.delete": "Löschen",
+  "app.deletePages.cancel": "Abbrechen",
+  "app.deletePages.changed": "Die Seiten haben sich geändert, seit dieser Dialog geöffnet wurde. Es wurde nichts gelöscht.",
+  "app.deletePages.keepOne": "Ein Dokument behält mindestens eine Seite.",
+  "app.deletePages.refused": "Nicht gelöscht: {reason}"
 }

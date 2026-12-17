@@ -1106,5 +1106,14 @@
   "shell.directLayout.locations.forwardTo": "Vorwärts zu",
   "shell.directLayout.locations.none": "Noch keine Orte. Ein Sprung zu einer Seite, ein Einpassen oder ein Suchtreffer hinterlässt hier einen.",
   "shell.directLayout.locations.hint": "Kehren Sie zum Objekt, zur Auswahl und zur Ansicht zurück, die Sie verlassen haben.",
-  "shell.directLayout.locations.backToPlace": "Zurück zu {place}"
+  "shell.directLayout.locations.backToPlace": "Zurück zu {place}",
+  "shell.pageSelection.viewed": "Angezeigter Druckbogen: {pages}",
+  "shell.pageSelection.viewedShort": "Angezeigter Druckbogen",
+  "shell.pageSelection.selected": "Ausgewählte Seiten: {pages}",
+  "shell.pageSelection.selectedShort": "Ausgewählte Seiten",
+  "shell.pageSelection.objects": "Ausgewählte Objekte",
+  "shell.pageSelection.page": "Seite {range}",
+  "shell.pageSelection.pages": "Seiten {range}",
+  "shell.pageSelection.pageTitle": "Seite {range}",
+  "shell.pageSelection.pagesTitle": "Seiten {range}"
 }

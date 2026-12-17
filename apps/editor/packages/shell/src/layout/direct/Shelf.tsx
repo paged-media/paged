@@ -58,7 +58,15 @@ import {
   usePublicationIssues,
 } from "../../state/publication-issues";
 import { useRegistries } from "../../state/registries-context";
+import { useOptionalDocument } from "../../state/document-context";
+import {
+  PAGE_SELECTION,
+  pageRange,
+  pagesPhrase,
+  usePageSelection,
+} from "../../state/page-selection";
 import { useCurrentPage } from "../../state/use-current-page";
+import { useViewedSpread } from "../../state/viewed-spread";
 import { checkStatusOf, STATUS } from "./check-status";
 import { SHELF_DRAWERS, type ShelfDrawerId } from "./composition";
 import { LocationsButton } from "./LocationsPopover";
@@ -278,6 +286,11 @@ function PageNavigator() {
   const commands = useRegistryView(useRegistries().commands);
   const page = useCurrentPage();
   const known = page.count > 0 && page.index >= 0;
+  // The three concepts: the viewed spread (an eye) and the page selection
+  // (a page) stand apart here; the object selection is the breadcrumb's.
+  const viewed = useViewedSpread();
+  const picked = usePageSelection();
+  const order = (useOptionalDocument()?.handle?.pageIds ?? []).map(String);
   const step = (id: string, icon: string, disabled: boolean) => {
     const command = commands.get(id);
     if (!command) return null;
@@ -305,8 +318,24 @@ function PageNavigator() {
       <span
         className="pg-value"
         aria-live="polite"
-        style={{ minWidth: 56, textAlign: "center" }}
+        data-dl-viewed={known ? viewed.pageIds.join(" ") : undefined}
+        style={{
+          minWidth: 56,
+          textAlign: "center",
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+        }}
       >
+        {known && (
+          <Icon
+            name="ui-eye"
+            size={12}
+            title={strings.t(PAGE_SELECTION.viewed, {
+              pages: pagesPhrase(viewed.pageIds, order),
+            })}
+          />
+        )}
         {known
           ? strings.t(DL.pageOf, {
               current: page.index + 1,
@@ -318,6 +347,22 @@ function PageNavigator() {
         "paged.view.nextPage",
         "ui-chevron-right",
         !known || page.index >= page.count - 1,
+      )}
+      {picked.length > 0 && (
+        <span
+          data-dl-page-selection={picked.join(" ")}
+          className="pg-value"
+          style={pickedStyle}
+        >
+          <Icon
+            name="ui-page"
+            size={12}
+            title={strings.t(PAGE_SELECTION.selected, {
+              pages: pagesPhrase(picked, order),
+            })}
+          />
+          {pageRange(picked, order)}
+        </span>
       )}
     </div>
   );
@@ -457,6 +502,20 @@ const iconButtonStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   cursor: "pointer",
+};
+
+// The page selection's mark: the picked pages' range beside the viewed
+// spread, in the selection's reference colour.
+const pickedStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 4,
+  padding: "0 6px",
+  marginLeft: 4,
+  height: 20,
+  borderRadius: "var(--density-field-radius)",
+  boxShadow: "inset 0 0 0 1px var(--pg-selected-ref)",
+  color: "var(--pg-text-primary)",
 };
 
 const dividerStyle: CSSProperties = {
