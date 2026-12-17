@@ -42,7 +42,12 @@ export {
 export {
   About,
   Disclosure,
+  SectionValue,
+  SectionValues,
+  SectionValuesScope,
   useDisclosure,
+  useSectionSummary,
+  useSectionValues,
   type DisclosureProps,
   type DisclosureState,
 } from "./disclosure";
@@ -92,6 +97,7 @@ export {
   LabelledBy,
   NamedAs,
   useFieldName,
+  useFieldWords,
   useRowLabelId,
   type FieldName,
 } from "./labels";

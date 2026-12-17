@@ -47,12 +47,14 @@ import {
   IconButton,
   LabelledBy,
   NamedAs,
+  SectionValue,
 } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
+import { formatLength, isLengthUnit, useDocumentUnit } from "@paged-media/ui";
 
 import { Input } from "../components/ui/input";
 import { useCollectionNames } from "./use-collection";
-import { LIST } from "./messages";
+import { LIST, SECTION } from "./messages";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
   BoundsLeaf,
@@ -88,8 +90,10 @@ import {
   parseInput,
   subFieldsOf,
   widgetFor,
+  type FieldOption,
   type FieldPresentation,
   type FieldState,
+  type FieldWidget,
   type ListPresentation,
   type SubFieldPresentation,
 } from "./property-field-model";
@@ -779,22 +783,22 @@ export function PropertyField(props: PropertyFieldProps) {
     chrome.valueType = type.kind === "color" ? "colorRef" : "text";
   }
 
+  // Unset (a definite null) on a row with a default shows the default —
+  // an untouched frame's opacity is 100 % (the length leaf drew the null
+  // as "0 %"), an unset arrowhead is "None". An enum core reports unset as
+  // "" (no member) reads the same.
+  const shown =
+    state.state === "value" &&
+    (state.value === null || (state.value === "" && type.kind === "enum")) &&
+    row?.default !== undefined &&
+    row.default !== null
+      ? row.default
+      : state.state === "value"
+        ? state.value
+        : null;
   const value =
     state.state === "value"
-      ? leafValue(
-          type,
-          widget,
-          // Unset (a definite null) on a row with a default shows the
-          // default — an untouched frame's opacity is 100 % (the length
-          // leaf drew the null as "0 %"), an unset arrowhead is "None".
-          // An enum core reports unset as "" (no member) reads the same.
-          (state.value === null ||
-            (state.value === "" && type.kind === "enum")) &&
-            row?.default !== undefined &&
-            row.default !== null
-            ? row.default
-            : state.value,
-        )
+      ? leafValue(type, widget, shown)
       : // `absent` stays the em-dash: core answers it both for "never set"
         // and for "this kind carries no such entry" (a text frame has no
         // end cap), and a default would claim a cap the frame lacks.
@@ -892,6 +896,16 @@ export function PropertyField(props: PropertyFieldProps) {
       bindScope={props.bindScope}
       badges={!label}
     >
+      <SummaryValue
+        widget={widget}
+        type={type}
+        mixed={state.state === "mixed"}
+        value={state.state === "value" ? shown : null}
+        unit={chrome.unit}
+        suffix={chrome.suffix}
+        options={options}
+        words={label}
+      />
       {label ? (
         control
       ) : (
@@ -903,6 +917,43 @@ export function PropertyField(props: PropertyFieldProps) {
       )}
     </ObjectFieldFrame>
   );
+}
+
+/** DL-11.02 — the field's value as it shows it ("12 pt", "On", the
+ *  option's label), for a closed section's summary. Nothing for a value
+ *  a word cannot say (a colour, bounds, a list). */
+function SummaryValue(props: {
+  widget: FieldWidget;
+  type: ShellValueType;
+  mixed: boolean;
+  value: unknown;
+  unit: unknown;
+  suffix: unknown;
+  options: FieldOption[];
+  words?: string;
+}) {
+  const strings = useStrings();
+  const docUnit = useDocumentUnit();
+  const { widget, value } = props;
+  let text: string | null = null;
+  if (props.mixed) text = strings.t(SECTION.mixed);
+  else if (value === null || value === undefined) text = null;
+  else if (widget === "length" && typeof value === "number")
+    text = formatLength(value, isLengthUnit(props.unit) ? props.unit : docUnit);
+  else if (widget === "number" && typeof value === "number")
+    text =
+      formatValue(props.type, value) +
+      (typeof props.suffix === "string" && props.suffix
+        ? ` ${props.suffix}`
+        : "");
+  else if (widget === "toggle")
+    text = strings.t(value ? SECTION.on : SECTION.off);
+  else if (widget === "select" || widget === "segments") {
+    const option = props.options.find((o) => o.value === String(value));
+    text = option?.label ?? String(value);
+  } else if (widget === "text" && typeof value === "string")
+    text = value.split("\n")[0]!.slice(0, 40) || null;
+  return <SectionValue words={props.words} text={text} />;
 }
 
 function LabelledRow({

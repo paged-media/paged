@@ -25,12 +25,118 @@
 //     content stays mounted while closed (a field keeps its draft).
 //   · `About` is a `Disclosure` with the kit's note look.
 //   · `useDisclosure` is for a header the panel draws itself (a button
-//     with a chevron) whose content unmounts while closed: it gives the
-//     button `aria-expanded` and `aria-controls`.
+//     with a chevron): it gives the button `aria-expanded` and
+//     `aria-controls`.
+//   · A closed section says what it holds (Direct Layout DL-11.02): each
+//     field inside reports its label and its shown value
+//     (`SectionValue`), and the heading of a closed section lists them,
+//     "Space before 0 pt · Space after 12 pt", as its description. The
+//     content stays mounted while closed, so the list is the current
+//     one, and reopening finds every value (and a draft) as it was.
 
 import * as React from "react";
 
+import { useFieldWords } from "./labels";
 import { color, font } from "./tokens";
+
+// ------------------------------------------------------------ values
+
+type Reported = { words: string; text: string } | null;
+
+/** The values the fields of one section report, in the order they first
+ *  did. */
+export class SectionValues {
+  private readonly entries = new Map<string, Reported>();
+  private readonly listeners = new Set<() => void>();
+  private text = "";
+
+  set(key: string, entry: Reported): void {
+    const was = this.entries.get(key);
+    if (
+      this.entries.has(key) &&
+      was?.words === entry?.words &&
+      was?.text === entry?.text
+    )
+      return;
+    this.entries.set(key, entry);
+    this.changed();
+  }
+
+  delete(key: string): void {
+    if (this.entries.delete(key)) this.changed();
+  }
+
+  /** "Space before 0 pt · Space after 12 pt" (empty when nothing is
+   *  reported). */
+  summary = (): string => this.text;
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private changed(): void {
+    const parts: string[] = [];
+    for (const e of this.entries.values())
+      if (e) parts.push(`${e.words} ${e.text}`);
+    this.text = parts.join(" · ");
+    for (const l of [...this.listeners]) l();
+  }
+}
+
+const SectionValuesContext = React.createContext<SectionValues | null>(null);
+
+/** One section's values (a section that draws its own heading). */
+export function useSectionValues(): SectionValues {
+  const [values] = React.useState(() => new SectionValues());
+  return values;
+}
+
+/** The fields inside report to `values`. */
+export function SectionValuesScope(props: {
+  values: SectionValues;
+  children?: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <SectionValuesContext value={props.values}>
+      {props.children}
+    </SectionValuesContext>
+  );
+}
+
+/** The summary of `values`, as a view (ADR 229). */
+export function useSectionSummary(values: SectionValues): string {
+  return React.useSyncExternalStore(
+    values.subscribe,
+    values.summary,
+    values.summary,
+  );
+}
+
+/** Report a field's shown value ("12 pt") to the section it is in, named
+ *  by `words` or else by the label that names the field. Nothing for
+ *  `text` null (no value to tell). Renders nothing. */
+export function SectionValue(props: {
+  text: string | null;
+  words?: string;
+}): null {
+  const values = React.useContext(SectionValuesContext);
+  const own = useFieldWords();
+  const words = props.words ?? own;
+  const key = React.useId();
+  // The slot is the field's from its first report until it unmounts: an
+  // update keeps its place in the list.
+  React.useEffect(() => {
+    if (!values) return;
+    return () => values.delete(key);
+  }, [values, key]);
+  React.useEffect(() => {
+    values?.set(key, words && props.text ? { words, text: props.text } : null);
+  }, [values, key, words, props.text]);
+  return null;
+}
 
 export type DisclosureProps = {
   /** The always-visible line. */
@@ -46,7 +152,14 @@ export type DisclosureProps = {
   [data: `data-${string}`]: string | boolean | undefined;
 };
 
-/** A section the user opens and closes. */
+const valuesStyle: React.CSSProperties = {
+  marginLeft: 8,
+  font: `11px ${font.sans}`,
+  color: color.mutedFg,
+};
+
+/** A section the user opens and closes. Closed, it lists the values its
+ *  fields report after the summary line. */
 export function Disclosure(props: DisclosureProps): React.ReactElement {
   const {
     summary,
@@ -58,22 +171,40 @@ export function Disclosure(props: DisclosureProps): React.ReactElement {
     children,
     ...data
   } = props;
+  const [open, setOpen] = React.useState(defaultOpen);
+  const values = useSectionValues();
+  const listed = useSectionSummary(values);
+  const valuesId = React.useId();
+  const told = !open && listed !== "";
   return (
     <details
       {...data}
       open={defaultOpen}
       style={style}
       className={className}
-      onToggle={
-        onToggle
-          ? (e) => onToggle((e.currentTarget as HTMLDetailsElement).open)
-          : undefined
-      }
+      onToggle={(e) => {
+        const now = (e.currentTarget as HTMLDetailsElement).open;
+        setOpen(now);
+        onToggle?.(now);
+      }}
     >
-      <summary style={{ cursor: "pointer", ...summaryStyle }}>
+      <summary
+        style={{ cursor: "pointer", ...summaryStyle }}
+        aria-describedby={told ? valuesId : undefined}
+      >
         {summary}
+        {told ? (
+          <span
+            id={valuesId}
+            aria-hidden
+            data-disclosure-values=""
+            style={valuesStyle}
+          >
+            {listed}
+          </span>
+        ) : null}
       </summary>
-      {children}
+      <SectionValuesScope values={values}>{children}</SectionValuesScope>
     </details>
   );
 }
@@ -123,7 +254,7 @@ export interface DisclosureState {
     "aria-controls": string | undefined;
     onClick: () => void;
   };
-  /** Spread on the content (rendered only while open). */
+  /** Spread on the content. */
   region: { id: string };
 }
 

@@ -252,9 +252,12 @@ describe("Paragraph panel: every control writes the paragraph", () => {
     covers("panel:paged.paragraph");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
-    expect(h.hasField("paragraphKeepWithNext")).toBe(false);
+    // A closed section keeps its fields mounted, hidden (DL-11.02).
+    const hidden = () =>
+      h.field("paragraphKeepWithNext").closest("[hidden]") !== null;
+    expect(hidden()).toBe(true);
     await h.click(h.view.getByRole("button", { name: "Keep options" }));
-    expect(h.hasField("paragraphKeepWithNext")).toBe(true);
+    expect(hidden()).toBe(false);
     const from = h.mark();
     await h.typeInto("paragraphKeepWithNext", "2");
     expectOneSet(

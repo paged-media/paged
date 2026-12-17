@@ -40,8 +40,13 @@
 
 import * as React from "react";
 
-type Naming =
-  { id: string; scopeId?: string } | { name: string; scopeName?: string };
+type Naming = (
+  { id: string; scopeId?: string } | { name: string; scopeName?: string }
+) & {
+  /** The label's words, where the row says them (a closed section's
+   *  summary names a value by them). */
+  words?: string;
+};
 const FieldNaming = React.createContext<Naming | undefined>(undefined);
 
 // ------------------------------------------------------------ scopes
@@ -155,6 +160,7 @@ export function LabelledBy(props: {
       value={{
         id: props.id,
         scopeId: repeated && scope ? scope.id : undefined,
+        words: props.text,
       }}
     >
       {props.children}
@@ -216,6 +222,7 @@ export function NamedAs(props: {
       value={{
         name: props.name,
         scopeName: repeated && scope ? scope.name : undefined,
+        words: props.name,
       }}
     >
       {props.children}
@@ -250,6 +257,12 @@ export function useFieldName(own?: FieldName): FieldName {
       ? `${naming.name}, ${naming.scopeName}`
       : naming.name,
   };
+}
+
+/** The words of the label naming the controls here ("Space after"), where
+ *  the row says them. */
+export function useFieldWords(): string | undefined {
+  return React.useContext(FieldNaming)?.words;
 }
 
 /** The id of the row label naming the controls here, if a `LabelledBy`

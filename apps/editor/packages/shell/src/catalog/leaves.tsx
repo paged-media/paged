@@ -45,10 +45,13 @@ import type { CollectionName, Value } from "@paged-media/client";
 import {
   FieldLabel,
   LabelledBy,
+  SectionValuesScope,
   Segment,
   useDisclosure,
   useFieldName,
   useRowLabelId,
+  useSectionSummary,
+  useSectionValues,
 } from "@paged-media/panel-kit";
 import {
   applyRelative,
@@ -411,6 +414,15 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
     matchesQuery(query, [title ?? "", ...childNodeTerms(props.childNodes)]);
   const open = disclosure.open || searchHit;
   const { toggle, region } = disclosure;
+  // DL-11.02: a closed section lists the values its fields report
+  // ("Space before 0 pt · Space after 12 pt") as its heading's
+  // description. Its fields stay mounted while closed, so the list is
+  // current, and reopening finds every value (and a draft) as it was.
+  const values = useSectionValues();
+  const summary = useSectionSummary(values);
+  const titleId = useId();
+  const summaryId = useId();
+  const told = !open && summary !== "";
   if (!heading) {
     return (
       <div className="flex flex-col gap-[9px]" data-section={title}>
@@ -427,29 +439,49 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
       >
         <button
           type="button"
-          className="flex w-full cursor-pointer items-center justify-between border-0 bg-transparent py-[9px] text-left"
+          className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent py-[9px] text-left"
           data-section-toggle
           {...toggle}
           aria-expanded={open}
-          aria-controls={open ? region.id : undefined}
+          aria-controls={region.id}
+          aria-labelledby={titleId}
+          aria-describedby={told ? summaryId : undefined}
         >
           <span
+            id={titleId}
             className="whitespace-nowrap text-[12.5px] font-semibold"
             style={{ color: "var(--pg-fg)", fontFamily: "var(--font-sans)" }}
           >
             {title}
           </span>
+          <span
+            id={summaryId}
+            hidden={!told}
+            data-section-summary=""
+            className="min-w-0 flex-1 truncate text-right text-[11px]"
+            style={{
+              color: "var(--pg-muted-fg)",
+              fontFamily: "var(--font-sans)",
+            }}
+          >
+            {told ? summary : null}
+          </span>
           <Icon
             name={open ? "ui-chevron-down" : "ui-chevron-right"}
             size={14}
+            className="ml-auto shrink-0"
             style={{ color: "var(--pg-muted-fg)" }}
           />
         </button>
-        {open && (
-          <div {...region} className="flex flex-col gap-[9px] pb-3">
+        <div
+          {...region}
+          hidden={!open}
+          className={open ? "flex flex-col gap-[9px] pb-3" : undefined}
+        >
+          <SectionValuesScope values={values}>
             {(props.children as React.ReactNode) ?? null}
-          </div>
-        )}
+          </SectionValuesScope>
+        </div>
       </div>
     );
   }

@@ -173,7 +173,10 @@ describe("disclosures", () => {
     // The content stays mounted while closed.
     expect(closed!.querySelector("p")).not.toBeNull();
     expect(open!.open).toBe(true);
-    open!.open = false;
+    // The element's own toggle event updates the summary's state.
+    act(() => {
+      open!.open = false;
+    });
     fireEvent(open!, new Event("toggle"));
     expect(onToggle).toHaveBeenCalledWith(false);
   });
