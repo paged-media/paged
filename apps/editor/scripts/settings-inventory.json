@@ -159,12 +159,13 @@
       "storage": "localStorage",
       "key": "paged.palette.recents.v1",
       "default": [],
-      "effect": "the command palette's Recent group (at most five ids, newest first)",
-      "source": "apps/editor/packages/shell/src/chrome/CommandPalette.tsx",
+      "effect": "the command palette's Recent group (at most five ids, newest first); Clear recents removes it",
+      "source": "apps/editor/packages/shell/src/chrome/palette-recents.ts",
       "marker": "\"paged.palette.recents.v1\"",
       "sites": [
         ["getItem", "RECENTS_KEY"],
-        ["setItem", "RECENTS_KEY"]
+        ["setItem", "RECENTS_KEY"],
+        ["removeItem", "RECENTS_KEY"]
       ]
     },
     {
