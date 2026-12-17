@@ -682,6 +682,16 @@ export {
   type FrameLevelId,
 } from "./state/frame-content";
 export { FrameLevelControl } from "./chrome/FrameLevelControl";
+// Editor ADR 1252 — the control bar's pure allocator.
+export {
+  allocateBar,
+  barFrozen,
+  type BarCollapse,
+  type BarEntry,
+  type BarLayout,
+  type BarLayoutInput,
+  type BarMode,
+} from "./chrome/control-bar/bar-layout";
 // Extensions ADR 1111 — what the document's pages are called.
 export {
   capitalise,
