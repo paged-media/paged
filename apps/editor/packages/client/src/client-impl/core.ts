@@ -101,6 +101,13 @@ export class ClientCore {
   readonly fontRegistry: RegistryFace[] = [];
   /** The open document's id (the last `documentLoaded`), or null. */
   openDocId: string | null = null;
+  /** v91 (engine ADR 1389) — the open document's revision as the engine
+   *  last said it: the load's, then the highest a change's reply carried
+   *  for that document. Null with no document. */
+  revision: { docId: string; revision: number } | null = null;
+  /** v91 — the newest {@link CanvasClient.styleImpact} request; an older
+   *  one's answer is dropped (the engine cannot stop a dry run it began). */
+  styleImpactTicket = 0;
   /** The load in flight, if any. */
   loading: Promise<unknown> | null = null;
   /** WP4.11 — the open undo group, if any (see {@link beginUndoGroup}). */
@@ -316,15 +323,31 @@ export class ClientCore {
         this.savedAtEdit = null;
         this.lastSelection = null;
         this.openDocId = msg.payload.docId;
+        this.revision = {
+          docId: msg.payload.docId,
+          revision: msg.payload.revision ?? 0,
+        };
         return;
       case "mutationApplied":
       case "undoApplied":
       case "redoApplied":
       case "gestureCommitted":
       case "scriptResult":
+        this.editCount += 1;
+        this.noteRevision(msg.payload.docId, msg.payload.revision);
+        return;
       case "pagedPartWritten":
       case "pagedPartDeleted":
         this.editCount += 1;
+        return;
+      case "loadCancelled":
+        // v91 (engine ADR 1389) — the composing document was closed.
+        if (msg.payload.cancelled && msg.payload.docId === this.openDocId) {
+          this.openDocId = null;
+          this.revision = null;
+          this.lastSelection = null;
+          this.settleComposition(null);
+        }
         return;
       case "colorProfileRegistered":
         if (!this.colorProfiles.includes(msg.payload.name))
@@ -333,6 +356,19 @@ export class ClientCore {
       default:
         return;
     }
+  }
+
+  /** v91 (engine ADR 1389) — a change's reply moves the open document's
+   *  revision forward; one for another document, or an older one, does not. */
+  noteRevision(
+    docId: string | null | undefined,
+    revision: number | null | undefined,
+  ): void {
+    if (docId == null || revision == null) return;
+    if (docId !== this.openDocId) return;
+    if (this.revision?.docId === docId && this.revision.revision >= revision)
+      return;
+    this.revision = { docId, revision };
   }
 
   /** v66 — post one binary-door request and await its envelope reply.
@@ -722,6 +758,14 @@ export class ClientCore {
       return;
     }
     const msg = event.data as WorkerToMain;
+    // v91 (engine ADR 1389) — a composition step of a document no longer
+    // open (a load cancelled or replaced, its step late) is dropped.
+    if (
+      msg.kind === "compositionProgress" &&
+      msg.payload.docId &&
+      msg.payload.docId !== this.openDocId
+    )
+      return;
     // Settle callers a lifecycle warning strands; the warning still fans
     // out below (the shell journals it).
     if (msg.kind === "warning") this.settleFromWarning(msg);

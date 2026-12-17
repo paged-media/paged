@@ -9198,6 +9198,15 @@ fn emit_paragraph_lines(
                 if !em.current_story_id.is_empty() {
                     d = d.with_story(em.current_story_id.clone());
                 }
+                // Engine ADR 1389 — the frame the text overflows: what a
+                // preflight finding selects.
+                if let Some(id) = em
+                    .chain
+                    .get(em.frame_idx)
+                    .and_then(|f| f.self_id.as_deref())
+                {
+                    d = d.with_frame(id);
+                }
                 em.diagnostics.push(d);
             }
             em.record_line(None);

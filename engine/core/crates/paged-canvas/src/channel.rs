@@ -982,7 +982,28 @@ export type WorkerToMain = WorkerToMainKind & {
 //   (engine ADRs 1357, 1358): paths an older worker cannot apply, hence the bump.
 // v90 — `documentPageWidth`, `documentPageHeight` (engine ADR 1378) and the PDF export's
 //   `colorDestination`, `iccProfiles`, `effectCompression`, `richBlack` (1377), all new.
-pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(90);
+// v91 — revisions, provenance and dry-run reads (engine ADR 1389; Direct Layout EN-1):
+//   - The document revision (engine ADR 1301's) with the document's id, `docId` and
+//     `revision`, on `MutationApplied`, `UndoApplied`, `RedoApplied`, `GestureCommitted`,
+//     `ScriptResult`, `ExportPdfBegun` and `PdfExported`, and the loaded one on
+//     `DocumentHandle.revision`; `ExportPdfBegin` takes a `job` (`CheckJob`: what a check
+//     checked) that `PdfExported` echoes.
+//   - `PreflightFinding.item`: the page item a finding is about.
+//   - The mutation `clearProperty { address, path }`: a local value removed, the
+//     inherited one back, one undo step.
+//   - `RequestProvenance { items }` answers `Provenance`: where each asked property's
+//     value comes from (`PropertyFact.path`, per run of a mixed range `TextFacts.runs`).
+//   - `RequestStyleImpact` answers `StyleImpact`: a style's uses and the uses that
+//     override it, and the pages a change of it moves, from a dry run;
+//     `PreviewReport.changedPages` and `pageCountDelta`.
+//   - `FlowFacts.oversetLines` and `oversetPreview`.
+//   - `FontSummary.faces`: each face the text asks of a family and the face that sets it.
+//   - The mutation `setTextDefaults` and `DocumentMeta.textDefaults`, stored in the
+//     document, undoable.
+//   - `CancelLoad` answers `LoadCancelled`; `DocumentHandle.fontAlerts`, and
+//     `CompositionProgress.docId` and `fontAlerts`.
+//   New message kinds and mutations an older worker cannot answer, hence the bump.
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(91);
 
 mod idml_losses;
 use idml_losses::read_idml_losses;
@@ -1186,6 +1207,48 @@ pub struct PreflightFinding {
     pub message: String,
     #[serde(default)]
     pub page_index: Option<u32>,
+    /// v91 (engine ADR 1389) — the page item the finding is about (the
+    /// frame of an overset story, of a missing or undecodable picture),
+    /// so a host can select it and go to it. Absent when the finding is
+    /// about no one item.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub item: Option<crate::element_selection::ElementId>,
+}
+
+/// v91 (engine ADR 1389) — what a check checked: the job a preflight or an
+/// export ran, sent with `ExportPdfBegin` and echoed on `PdfExported`, so a
+/// host keeps a result with the job it answers and drops a late one whose
+/// job is not the one it asked for. The engine reads none of it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckJob {
+    /// `pdf`, `layout`, `file`, … — the kind of check.
+    pub kind: String,
+    /// The output format or standard (`pdf17`, `pdfx4`, …).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub standard: Option<String>,
+    /// The named profile, when one was used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub profile: Option<String>,
+    /// The first and last page checked (1-based, inclusive); absent: all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub page_from: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub page_to: Option<u32>,
+    /// The data set (or record) the check ran with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub dataset: Option<String>,
+    /// The host's summary of the links' state when it ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub link_state: Option<String>,
 }
 
 /// v44 (C-6 / I-06) — one pyramid tile on the wire. `rgba` is tightly
@@ -2055,7 +2118,14 @@ pub enum MainToWorkerKind {
     /// scene build one-shot (glyph side-channel on, splice caches
     /// off) and parks the writer state under a session id. Reply:
     /// `ExportPdfBegun` (or `ExportPdfFailed`).
-    ExportPdfBegin { options: ExportPdfWireOptions },
+    ExportPdfBegin {
+        options: ExportPdfWireOptions,
+        /// v91 (engine ADR 1389) — the check this export runs for, echoed
+        /// on `PdfExported`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        job: Option<CheckJob>,
+    },
     /// Concept 3 — export ONE page of the session. The main thread
     /// drives this loop, which is what makes progress + cancellation
     /// real on a synchronous worker. Reply: `ExportPdfProgress`.
@@ -2301,6 +2371,23 @@ pub enum MainToWorkerKind {
         #[serde(default)]
         priority: Vec<u32>,
     },
+    /// v91 (engine ADR 1389) — where the values of properties come from,
+    /// for many objects at once: per `(address, paths)` the facts X-Ray
+    /// reads (the winning level and the levels it shadows), keyed by the
+    /// object-model path, and for a text range that mixes runs the facts
+    /// of each run. A read. Reply: `Provenance`.
+    RequestProvenance(crate::provenance::ProvenanceQuery),
+    /// v91 (engine ADR 1389) — what a style reaches and what a change of it
+    /// would move: its uses, the uses that override what it sets, and,
+    /// with a `change`, the pages a dry run of the change lays out
+    /// differently and how the page count moves. A read. Reply:
+    /// `StyleImpact`.
+    RequestStyleImpact(crate::provenance::StyleImpactQuery),
+    /// v91 (engine ADR 1389) — cancel a progressive load (`LoadDocument`
+    /// with `firstPages`) while it composes: the provisional document is
+    /// closed and a later `ComposeNext` has nothing to compose. A load that
+    /// finished, or no load, is left alone. Reply: `LoadCancelled`.
+    CancelLoad,
 }
 
 /// Which runtime budget a script exhausted (B-09 / W-08). The typed
@@ -2580,6 +2667,15 @@ pub enum WorkerToMainKind {
         /// notification.
         #[serde(default)]
         reflow: Option<FrameReflowInfo>,
+        /// v91 (engine ADR 1389) — the document (`DocumentHandle.docId`) and
+        /// its revision after the write: it moves with every change, so a
+        /// result kept under it is current while it stands.
+        #[serde(default)]
+        #[tsify(optional)]
+        doc_id: String,
+        #[serde(default)]
+        #[tsify(optional)]
+        revision: u64,
     },
     /// Phase 3 Item 4 — rect-per-line geometry for a selection range.
     SelectionGeometry { rects: Vec<crate::SelectionRect> },
@@ -2644,6 +2740,15 @@ pub enum WorkerToMainKind {
         applied_seq: u64,
         page_ids: Vec<PageId>,
         cache_stats: LayoutCacheStats,
+        /// v91 (engine ADR 1389) — the document (`DocumentHandle.docId`) and
+        /// its revision after the write: it moves with every change, so a
+        /// result kept under it is current while it stands.
+        #[serde(default)]
+        #[tsify(optional)]
+        doc_id: String,
+        #[serde(default)]
+        #[tsify(optional)]
+        revision: u64,
         /// v77 (engine ADR 1030) — how many steps an `UndoTo` undid
         /// (`undoneSeq` is the last, `pageIds` the union). Absent for `Undo`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2691,6 +2796,15 @@ pub enum WorkerToMainKind {
         applied_seq: u64,
         page_ids: Vec<PageId>,
         cache_stats: LayoutCacheStats,
+        /// v91 (engine ADR 1389) — the document (`DocumentHandle.docId`) and
+        /// its revision after the write: it moves with every change, so a
+        /// result kept under it is current while it stands.
+        #[serde(default)]
+        #[tsify(optional)]
+        doc_id: String,
+        #[serde(default)]
+        #[tsify(optional)]
+        revision: u64,
         /// v77 (engine ADR 1030) — how many steps a `RedoTo` redid. Absent
         /// for `Redo`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2995,7 +3109,18 @@ pub enum WorkerToMainKind {
         ase_bytes: ByteBuf,
     },
     /// Concept 3 — `ExportPdfBegin` reply.
-    ExportPdfBegun { session: u32, page_count: u32 },
+    ExportPdfBegun {
+        session: u32,
+        page_count: u32,
+        /// v91 (engine ADR 1389) — the document and the revision the export
+        /// was built from.
+        #[serde(default)]
+        #[tsify(optional)]
+        doc_id: String,
+        #[serde(default)]
+        #[tsify(optional)]
+        revision: u64,
+    },
     /// Concept 3 — `ExportPdfPage` reply (one page exported).
     ExportPdfProgress { session: u32, done: u32, total: u32 },
     /// Concept 3 — `ExportPdfFinish` reply. `diagnostics` carries the
@@ -3009,6 +3134,19 @@ pub enum WorkerToMainKind {
         diagnostics: Vec<String>,
         #[serde(default)]
         findings: Vec<PreflightFinding>,
+        /// v91 (engine ADR 1389) — the document and the revision the
+        /// export (and its findings) hold for: the revision at
+        /// `ExportPdfBegin`, whatever moved after it.
+        #[serde(default)]
+        #[tsify(optional)]
+        doc_id: String,
+        #[serde(default)]
+        #[tsify(optional)]
+        revision: u64,
+        /// v91 — the `job` `ExportPdfBegin` named, echoed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        job: Option<CheckJob>,
     },
     /// Concept 3 — `ExportPdfCancel` reply.
     ExportPdfCancelled { session: u32 },
@@ -3132,6 +3270,15 @@ pub enum WorkerToMainKind {
         /// foreign edit split, and from older workers.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         applied_seq: Option<u64>,
+        /// v91 (engine ADR 1389) — the document and its revision after the
+        /// run (a script's writes arrive with no other reply). Absent with
+        /// no document.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        doc_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        revision: Option<u64>,
     },
     /// v71 — the `ExecuteScript` (or `HostObjectsResult`) reply when the
     /// script SUSPENDED on the host's object registry: it named a
@@ -3181,6 +3328,15 @@ pub enum WorkerToMainKind {
         /// reflow as a mutation either). Older workers omit it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reflow: Option<FrameReflowInfo>,
+        /// v91 (engine ADR 1389) — the document (`DocumentHandle.docId`) and
+        /// its revision after the write: it moves with every change, so a
+        /// result kept under it is current while it stands.
+        #[serde(default)]
+        #[tsify(optional)]
+        doc_id: String,
+        #[serde(default)]
+        #[tsify(optional)]
+        revision: u64,
     },
     /// Phase B — `CancelGesture` complete; scene was restored from the
     /// snapshot. `page_ids` covers the restored pages.
@@ -3284,6 +3440,17 @@ pub enum WorkerToMainKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]
         page_origins_pt: Option<Vec<(f32, f32)>>,
+        /// v91 (engine ADR 1389) — the document the step composed, so a
+        /// host drops the progress of a load it cancelled or replaced.
+        #[serde(default)]
+        #[tsify(optional)]
+        doc_id: String,
+        /// v91 — the faces the text asks for that no face serves, with the
+        /// face that sets them instead: what the load's alerts say. Sent
+        /// with the last step (`done`); the load's own are on its handle.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[tsify(optional)]
+        font_alerts: Vec<FontAlert>,
     },
     /// v81 (engine ADR 1306) — `RequestHiddenCharacters` reply: one entry
     /// per known page asked for, in order.
@@ -3304,6 +3471,16 @@ pub enum WorkerToMainKind {
     LineEvidence(crate::line_evidence::LineEvidenceReport),
     /// v82 (engine ADR 1310) — `RequestPreview` reply.
     Previewed(crate::preview::PreviewReport),
+    /// v91 (engine ADR 1389) — `RequestProvenance` reply.
+    Provenance(crate::provenance::ProvenanceReport),
+    /// v91 (engine ADR 1389) — `RequestStyleImpact` reply.
+    StyleImpact(Box<crate::provenance::StyleImpactReport>),
+    /// v91 (engine ADR 1389) — `CancelLoad` reply: whether a composing
+    /// load was cancelled, and which.
+    LoadCancelled {
+        cancelled: bool,
+        doc_id: Option<String>,
+    },
 }
 
 impl From<crate::hit::HitTestResult> for HitResult {
@@ -3951,7 +4128,16 @@ pub struct DocumentMeta {
     /// engine has no document labels".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plugin_metadata: Option<Vec<PluginMetadataEntry>>,
+    /// v91 (engine ADR 1389) — the document's text defaults
+    /// (`setTextDefaults`): what new text frames are set in.
+    #[serde(default)]
+    #[tsify(optional)]
+    pub text_defaults: TextDefaults,
 }
+
+/// v91 (engine ADR 1389) — the document's text defaults, kept in the
+/// document (`paged_mutate::text_defaults`).
+pub use paged_mutate::text_defaults::TextDefaults;
 
 /// SDK Phase 3 — one swatch's identity + display name + kind.
 /// Surfaced by `CanvasModel::swatches()` and the `paged.swatches()`
@@ -4466,6 +4652,45 @@ pub struct FontSummary {
     /// the field reads an empty list.
     #[serde(default)]
     pub styles: Vec<String>,
+    /// v91 (engine ADR 1389) — each face the text asks of the family (its
+    /// style, `None` for unstyled runs) and the face that sets it: the
+    /// family's own, or, for a missing family, the fallback face's family
+    /// and style.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[tsify(optional)]
+    pub faces: Vec<FontFaceResolution>,
+}
+
+/// v91 (engine ADR 1389) — a face the text asks for and the face that sets
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct FontFaceResolution {
+    /// The style the runs ask for (`Bold`, `Italic`, …); `None` unstyled.
+    pub requested_style: Option<String>,
+    /// The family and style of the face that sets them; `None` when no
+    /// face does (no fallback face either) or its name cannot be read.
+    pub resolved_family: Option<String>,
+    pub resolved_style: Option<String>,
+    /// The face is not the family's own: a substitute sets the text.
+    pub substituted: bool,
+    /// Runs set in this face.
+    pub runs: u32,
+}
+
+/// v91 (engine ADR 1389) — a missing face, as a load reports it: the family
+/// and style the text asks for, the face that sets it instead, and how
+/// many runs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct FontAlert {
+    pub family: String,
+    pub requested_style: Option<String>,
+    pub resolved_family: Option<String>,
+    pub resolved_style: Option<String>,
+    pub runs: u32,
 }
 
 /// SDK Phase 5 (v1 sweep) — resolved colour readout for a single

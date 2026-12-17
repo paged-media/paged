@@ -36,6 +36,28 @@ impl CanvasModel {
                     caller: caller.clone(),
                 })
             }
+            // Engine ADR 1389 — the text defaults are a document label: one
+            // undoable write, saved with the document.
+            Mutation::SetTextDefaults {
+                paragraph_style,
+                character_style,
+                font_family,
+                font_style,
+                point_size,
+            } => {
+                let defaults = paged_mutate::text_defaults::TextDefaults {
+                    paragraph_style: paragraph_style.clone().filter(|s| !s.is_empty()),
+                    character_style: character_style.clone().filter(|s| !s.is_empty()),
+                    font_family: font_family.clone().filter(|s| !s.is_empty()),
+                    font_style: font_style.clone().filter(|s| !s.is_empty()),
+                    point_size: *point_size,
+                };
+                Some(Operation::SetDocumentMetadata {
+                    key: paged_mutate::text_defaults::TEXT_DEFAULTS_KEY.to_string(),
+                    value: defaults.envelope(),
+                    caller: None,
+                })
+            }
             Mutation::CreateTextVariable {
                 name,
                 contents,

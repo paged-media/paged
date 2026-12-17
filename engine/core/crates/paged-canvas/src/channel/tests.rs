@@ -84,6 +84,8 @@ fn document_handle_serialises_with_camel_case_fields() {
         losses: Vec::new(),
         provisional: false,
         composed_pages: Vec::new(),
+        font_alerts: Vec::new(),
+        revision: 1,
     };
     let json = serde_json::to_string(&h).unwrap();
     for needle in [
@@ -1034,6 +1036,7 @@ fn w123_font_summary_styles_field_round_trips_and_defaults() {
         reference_count: 3,
         is_missing: false,
         styles: vec!["Bold".into(), "Regular".into()],
+        faces: Vec::new(),
     };
     let json = serde_json::to_string(&fs).unwrap();
     assert!(json.contains("\"styles\":[\"Bold\",\"Regular\"]"), "{json}");
@@ -1833,6 +1836,8 @@ fn script_result_budget_kind_round_trips() {
             writes: None,
             page_ids: None,
             applied_seq: None,
+            doc_id: None,
+            revision: None,
         },
     };
     let json = serde_json::to_string(&env).unwrap();
@@ -1874,6 +1879,8 @@ fn script_result_omits_budget_kind_and_decodes_legacy() {
             writes: None,
             page_ids: None,
             applied_seq: None,
+            doc_id: None,
+            revision: None,
         },
     };
     let json = serde_json::to_string(&env).unwrap();

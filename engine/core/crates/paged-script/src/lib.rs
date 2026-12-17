@@ -97,6 +97,7 @@ mod labels;
 mod text_ops;
 use text_ops::{paged_delete_range, paged_find, paged_find_replace, paged_insert_text};
 mod path_ops;
+mod provenance;
 use paged_canvas::{CanvasModel, PageId};
 /// The set planner at the value level (engine ADR 1319; `paged_merge::set_plan`).
 pub use paged_merge::set_plan as plan;
@@ -1279,6 +1280,24 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         )
         .function(guarded(documents::read), js_string!("read"), 1)
         .function(guarded(documents::digest), js_string!("digest"), 0)
+        // Engine ADR 1389 — the direct editor's reads and writes.
+        .function(guarded(provenance::provenance), js_string!("provenance"), 1)
+        .function(
+            guarded(provenance::style_impact),
+            js_string!("styleImpact"),
+            2,
+        )
+        .function(guarded(provenance::explain), js_string!("explain"), 2)
+        .function(
+            guarded(provenance::clear_property),
+            js_string!("clearProperty"),
+            2,
+        )
+        .function(
+            guarded(provenance::set_text_defaults),
+            js_string!("setTextDefaults"),
+            1,
+        )
         .function(
             guarded(documents::template_fields),
             js_string!("templateFields"),
