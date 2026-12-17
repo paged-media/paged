@@ -514,9 +514,9 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   action: "export {file}",
   notAPdf: "the engine answered with something that is not a PDF",
   exportedTo:
-    "Exported {file} · {count, plural, one {# page} other {# pages}} · in your downloads",
+    "Download started: {file} · {count, plural, one {# page} other {# pages}}",
   exportedFindings:
-    "Exported {file} · {count, plural, one {# page} other {# pages}} · in your downloads · {findings, plural, one {# finding} other {# findings}}",
+    "Download started: {file} · {count, plural, one {# page} other {# pages}} · {findings, plural, one {# finding} other {# findings}}",
   showFindings: "Show findings",
   stepOutput: "1 · Output",
   stepReadiness: "2 · Readiness",

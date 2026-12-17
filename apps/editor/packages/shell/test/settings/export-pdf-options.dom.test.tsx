@@ -388,7 +388,7 @@ describe("Export PDF dialog: after the export", () => {
     const toast = result();
     expect(toast?.report.outcome).toBe("success");
     expect(toast?.text.headline).toBe(
-      "Exported brochure.pdf · 2 pages · in your downloads",
+      "Download started: brochure.pdf · 2 pages",
     );
   });
 

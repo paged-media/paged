@@ -82,11 +82,10 @@ const M = defineMessages("app.cockpitExportTargets", {
   exportAction: "export {name}",
   exportImagesAction: "export the page images",
   nothingToExport: "the module had nothing to export for this document",
-  exportedFile: "Exported {file} · in your downloads",
-  exportedPng:
-    "Exported {count, plural, one {# PNG} other {# PNGs}} · in your downloads",
+  exportedFile: "Download started: {file}",
+  exportedPng: "Download started: {count, plural, one {# PNG} other {# PNGs}}",
   exportedJpeg:
-    "Exported {count, plural, one {# JPEG} other {# JPEGs}} · in your downloads",
+    "Download started: {count, plural, one {# JPEG} other {# JPEGs}}",
   rangeNamesNoPage: `"{range}" names no page in this {count}-page document`,
 });
 
