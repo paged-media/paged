@@ -58,6 +58,7 @@ export {
   statusLineStyle,
   useActionFeedback,
 } from "./feedback";
+export { LoadFailed } from "./states";
 export {
   ChoiceGroup,
   ChoiceRow,

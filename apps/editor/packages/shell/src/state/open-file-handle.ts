@@ -39,14 +39,31 @@
 // lifetime) does for free. Per editor (plan task E1): each editor saves
 // back to the file IT opened.
 //
-// Cleared on New, because a blank document is not the file you opened,
-// and on a picker that yields no handle (the `<input type=file>`
-// fallback), because a stale handle would write the NEW document over
-// the OLD file — silently, and with no undo. That failure is worse than
-// no feature, so absence is the safe default everywhere it is unclear.
+// BOUND WHEN THE LOAD LANDS, NOT WHEN THE FILE IS PICKED (Direct Layout
+// R01, editor ADR 1248). The picker hands the handle over WITH the file
+// (`pendWriteBackHandle`, a WeakMap keyed by the `File`, as the document
+// source is), and the loader commits it beside the document's source once
+// the engine took the bytes (`commitOpenedFile`). Until then the open
+// document keeps its own destination: a picker that was cancelled, a
+// replace question answered Cancel, a load that failed or that another
+// one superseded change nothing, and the question's Save writes the open
+// document to ITS file, never into the one picked to replace it. Every
+// landed load commits, so a document that came from no handle (New, a
+// drop, the `<input type=file>` fallback, the library, a recovered copy)
+// has none: a stale handle would write the NEW document over the OLD
+// file, silently and with no undo. That failure is worse than no feature,
+// so absence is the safe default everywhere it is unclear.
+//
+// AN IMPORTED SOURCE IS NEVER A DESTINATION (ADR 1248, A5). Save writes
+// `.paged` bytes, so only a `.paged` keeps its handle (`writesBackTo`). A
+// document opened from anything else (an IDML package, a PDF, a Word
+// file) is an imported source: its first save asks for a `.paged`
+// destination (`pickPagedDestination`), and the imported file stays as it
+// was.
 
 import { noteFileWritten } from "./document-source";
 import { scoped, type EditorScope } from "./editor-scope";
+import { writesBackTo } from "./picker-types";
 
 /** The subset of FileSystemFileHandle this uses. Declared rather than
  *  relying on lib.dom, whose typings for the File System Access API vary
@@ -65,14 +82,115 @@ export interface WritableFileHandle {
 
 const HANDLE = scoped("openFileHandle", () => ({
   current: null as WritableFileHandle | null,
+  /** The name of the imported source the open document came from, while
+   *  it has no `.paged` destination yet; null for every other document. */
+  imported: null as string | null,
 }));
 
-/** Remember the file `scope`'s document was opened from. `null` clears it. */
+/** Remember the file `scope`'s document saves to. `null` clears it. Either
+ *  way the document no longer waits for a first destination: it has one,
+ *  or it is closed. */
 export function setOpenFileHandle(
   scope: EditorScope,
   handle: WritableFileHandle | null,
 ): void {
-  scope.get(HANDLE).current = handle;
+  const state = scope.get(HANDLE);
+  state.current = handle;
+  state.imported = null;
+}
+
+/** The handles picked files were read through, until their load lands. */
+const pending = new WeakMap<File, WritableFileHandle>();
+
+/** `file` was picked through `handle` (File ▸ Open…, Open recent). Save
+ *  writes back to it once the file's load lands (`commitOpenedFile`), and
+ *  only when it is a `.paged`; until then the open document keeps its own
+ *  destination. Returns `file`. */
+export function pendWriteBackHandle(
+  file: File,
+  handle: WritableFileHandle,
+): File {
+  if (writesBackTo(file.name)) pending.set(file, handle);
+  return file;
+}
+
+/** What a landed load opened: the file the engine read (`null`: no file,
+ *  a blank document), and whether it is the library's own document. */
+export interface OpenedFile {
+  file: File | null;
+  /** A document of the local library: its saves commit there, and it is
+   *  no imported source. */
+  library?: boolean;
+}
+
+/**
+ * A load landed in `scope`: its document saves to the handle its file was
+ * picked through (`pendWriteBackHandle`), else to no file. A file that is
+ * no `.paged` makes the document an imported source, whose first save
+ * asks for a `.paged` destination. The loader calls it beside
+ * `declareDocumentSource`, and nothing earlier moves the destination.
+ */
+export function commitOpenedFile(scope: EditorScope, opened: OpenedFile): void {
+  const state = scope.get(HANDLE);
+  const file = opened.file;
+  state.current = file && !opened.library ? (pending.get(file) ?? null) : null;
+  state.imported =
+    file && !opened.library && !writesBackTo(file.name) ? file.name : null;
+}
+
+/** The imported source `scope`'s document came from while it has no
+ *  `.paged` destination (its first save asks for one); null otherwise. */
+export function importedSourceName(scope: EditorScope): string | null {
+  const state = scope.get(HANDLE);
+  return state.current ? null : state.imported;
+}
+
+/** Where a save of an imported source may go: the `.paged` file the user
+ *  chose, no answer (the user cancelled: nothing is saved), or no way to
+ *  ask (the platform has no save picker: the save downloads). */
+export type DestinationChoice =
+  | { readonly kind: "picked"; readonly handle: WritableFileHandle }
+  | { readonly kind: "cancelled" }
+  | { readonly kind: "unavailable" };
+
+/**
+ * Ask the user where a `.paged` goes (`showSaveFilePicker`). Called from
+ * the save gesture, before any other await of note, while the platform
+ * still counts the press as the user's. Not under automation, where a
+ * native dialog cannot be answered (the open picker's reason, PagedShell).
+ * A destination that is no `.paged` is never written: it reads as no way
+ * to ask, and the save downloads.
+ */
+export async function pickPagedDestination(
+  suggestedName: string,
+  description: string,
+): Promise<DestinationChoice> {
+  const picker = (
+    globalThis as {
+      showSaveFilePicker?: (o: unknown) => Promise<WritableFileHandle>;
+    }
+  ).showSaveFilePicker;
+  const underAutomation =
+    typeof navigator !== "undefined" &&
+    (navigator as unknown as { webdriver?: boolean }).webdriver === true;
+  if (typeof picker !== "function" || underAutomation)
+    return { kind: "unavailable" };
+  return picker({
+    suggestedName,
+    excludeAcceptAllOption: true,
+    types: [{ description, accept: { "application/x-paged+zip": [".paged"] } }],
+  }).then(
+    (handle): DestinationChoice =>
+      writesBackTo(handle.name)
+        ? { kind: "picked", handle }
+        : { kind: "unavailable" },
+    (err: unknown): DestinationChoice =>
+      (err as { name?: unknown } | null)?.name === "AbortError"
+        ? { kind: "cancelled" }
+        : // A picker that cannot run here (a sandboxed frame, no user
+          // activation left): the save downloads, as it did before.
+          { kind: "unavailable" },
+  );
 }
 
 /** The handle to save back into, or null when the document did not come

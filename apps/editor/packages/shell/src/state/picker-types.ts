@@ -88,9 +88,10 @@ export function pickerTypes(
 }
 
 /** May Save write `.paged` bytes back over the picked file? Only over a
- *  `.paged` or an `.idml` (a container is a valid IDML package); over a
- *  Word or Excel file it would destroy the original, so such a file keeps
- *  no write-back handle and its first save makes a new file. */
+ *  `.paged`. Over anything else it would replace the imported source with
+ *  another format (a `.paged` is a valid IDML package, but not the IDML
+ *  the user opened), so such a file keeps no write-back handle and its
+ *  first save asks for a `.paged` destination (editor ADR 1248, A5). */
 export function writesBackTo(fileName: string): boolean {
-  return /\.(paged|idml)$/i.test(fileName);
+  return /\.paged$/i.test(fileName);
 }

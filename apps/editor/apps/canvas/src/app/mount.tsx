@@ -136,7 +136,7 @@ import {
 import CanvasRenderWorker from "../worker/worker.ts?worker";
 import LibraryWorker from "../library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
-import { savePagedFile } from "./save-paged";
+import { chooseSaveDestination, savePagedFile } from "./save-paged";
 import { startRecovery } from "./recovery-start";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { loadBundle, mlObjectModel } from "@paged-media/plugin-sdk";
@@ -1446,6 +1446,9 @@ function CanvasAppIntegration() {
           willSave: instance.services.willSave,
           ...(instance.actions.save ? { hostSave: instance.actions.save } : {}),
           sourceName,
+          // Editor ADR 1248 — an imported source's first save asks where
+          // its `.paged` goes.
+          chooseDestination: chooseSaveDestination,
         }).catch((err: unknown) => {
           // A failed save that reaches only the devtools console is a
           // failed save the user believes succeeded — and with no

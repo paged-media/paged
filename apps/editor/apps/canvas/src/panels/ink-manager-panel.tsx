@@ -28,8 +28,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useCanvasClient } from "@paged-media/shell";
-import type { InkSummary } from "@paged-media/client";
+import type { InkSummary, Mutation } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
+import { LoadFailed, Refusal, refusalText } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.inkManagerPanel", {
@@ -46,6 +47,9 @@ const M = defineMessages("app.inkManagerPanel", {
   empty: "No spot inks in this document.",
   footnote:
     "Output-time settings — the swatches themselves are never modified. Consumed by PDF separations at export.",
+  loadFailed: "The document's inks could not be read.",
+  inkSetting: "The output setting of {name}",
+  writeFailed: "{what} was not changed: {reason}",
 });
 
 /** The process plates, with their words. */
@@ -61,17 +65,25 @@ export function InkManagerPanel() {
   const client = useCanvasClient();
   const [inks, setInks] = useState<InkSummary[]>([]);
   const [standardLab, setStandardLab] = useState(false);
+  // Why the inks could not be read: never "no spot inks" (Direct Layout,
+  // PP). And why the last write did not land, until the next one.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [writeError, setWriteError] = useState<string | null>(null);
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const refresh = useCallback(() => {
-    void client
-      .collection<InkSummary>("inks")
-      .then((i) => setInks([...i]))
-      .catch(() => setInks([]));
-    void client
-      .documentMeta()
-      .then((m) => setStandardLab(m.useStandardLabForSpots ?? false))
-      .catch(() => {});
+    void Promise.all([
+      client.collection<InkSummary>("inks"),
+      client.documentMeta(),
+    ]).then(
+      ([i, m]) => {
+        setInks([...i]);
+        setStandardLab(m.useStandardLabForSpots ?? false);
+        setLoadError(null);
+      },
+      (err: unknown) =>
+        setLoadError(err instanceof Error ? err.message : String(err)),
+    );
   }, [client]);
 
   useEffect(() => {
@@ -80,9 +92,26 @@ export function InkManagerPanel() {
     return off;
   }, [client, refresh]);
 
+  // A write the engine refused, or that never reached it, changes nothing
+  // on screen (`revert` puts back what was shown first) and says so.
+  const write = (mutation: Mutation, what: string, revert?: () => void) => {
+    setWriteError(null);
+    const failed = (reason: unknown) => {
+      revert?.();
+      setWriteError(
+        strings.t(M.writeFailed, { what, reason: refusalText(reason) }),
+      );
+    };
+    void client.mutate(mutation).then((reply) => {
+      if (reply.kind === "mutationFailed") failed(reply.payload.error);
+    }, failed);
+  };
+
+  // The rows show the engine's values: a refused write leaves them as
+  // they were, and the next read after a landed one shows the change.
   const setInk = (ink: InkSummary, patch: Partial<InkSummary>) => {
-    void client
-      .mutate({
+    write(
+      {
         op: "setInkSetting",
         args: {
           spotId: ink.spotId,
@@ -90,16 +119,31 @@ export function InkManagerPanel() {
           aliasTo:
             patch.aliasTo !== undefined ? patch.aliasTo : (ink.aliasTo ?? null),
         },
-      })
-      .catch(() => {});
+      } as Mutation,
+      strings.t(M.inkSetting, { name: ink.name }),
+    );
   };
 
   const toggleStandardLab = (enabled: boolean) => {
-    setStandardLab(enabled); // optimistic
-    void client
-      .mutate({ op: "setUseStandardLabForSpots", args: { enabled } })
-      .catch(() => {});
+    setStandardLab(enabled); // optimistic, put back if the write fails
+    write(
+      { op: "setUseStandardLabForSpots", args: { enabled } } as Mutation,
+      strings.t(M.standardLab),
+      () => setStandardLab(!enabled),
+    );
   };
+
+  if (loadError !== null) {
+    return (
+      <div className="p-3 text-sm" data-ink-manager="failed">
+        <LoadFailed
+          message={strings.t(M.loadFailed)}
+          detail={loadError}
+          onRetry={refresh}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="p-3 text-sm flex flex-col gap-2" data-ink-manager="ready">
@@ -190,6 +234,7 @@ export function InkManagerPanel() {
           </li>
         )}
       </ul>
+      <Refusal text={writeError} attr="data-ink-write-error" />
       <div className="text-[10px] text-muted-foreground">
         {strings.t(M.footnote)}
       </div>

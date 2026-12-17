@@ -181,6 +181,8 @@ const M = defineMessages("app.layersPanel", {
   deleteLayer: "Delete layer",
   deleteConfirm:
     "Delete “{name}” and the {count, plural, one {# object} other {# objects}} on it? Undo brings them back.",
+  deleteConfirmUnknown:
+    "Delete “{name}” and any objects on it? Their number could not be read. Undo brings them back.",
   cancel: "Cancel",
   newLayer: "New layer",
   defaultName: "Layer",
@@ -319,11 +321,12 @@ const layersSchema = (strings: Strings): ShellPanelSchema => ({
  *  is exactly what lets one renderer draw both. */
 type LayerRow = LayerSummary;
 
-/** A delete that waits for the user: the layer and its objects. */
+/** A delete that waits for the user: the layer and its objects (`null`:
+ *  how many could not be read). */
 interface PendingRemoval {
   id: string;
   name: string;
-  count: number;
+  count: number | null;
 }
 
 /** The writes a panel command goes through (`run` below). */
@@ -345,16 +348,17 @@ function removeLayer(run: RunWrite, id: string): Promise<void> {
 
 /** How many page items are on layer `id`, on the pages and the masters,
  *  as the engine's selector answers it. A group is not counted: its
- *  members are. 0 when there is no object model or the query fails, so
- *  the delete then goes ahead unasked (undo still brings it back). */
+ *  members are. `null` when the count cannot be read (no object model,
+ *  the query failed): the layer may hold objects, so the delete asks
+ *  (Direct Layout, PP). */
 function objectsOnLayer(
   model: ShellObjectModelHost | null,
   id: string,
-): Promise<number> {
-  if (!model) return Promise.resolve(0);
+): Promise<number | null> {
+  if (!model) return Promise.resolve(null);
   return model.objects.query(`${layerAddress(id)} > frame`).then(
     (found) => found.filter((a) => !/(^|> )group:/.test(a)).length,
-    () => 0,
+    () => null,
   );
 }
 
@@ -623,12 +627,13 @@ export function LayersPanel(_: PanelProps) {
         run: async (payload?: unknown) => {
           if (typeof payload !== "string") return;
           // The engine deletes a layer's objects with it, so a layer that
-          // holds any asks first, as InDesign does. A provider's rows are
-          // its own realm: it answers for what deleting one takes.
+          // holds any asks first, as InDesign does, and so does one whose
+          // count could not be read. A provider's rows are its own realm:
+          // it answers for what deleting one takes.
           const count = providerRef.current
             ? 0
             : await objectsOnLayer(objectModel, payload);
-          if (count > 0) {
+          if (count === null || count > 0) {
             setPendingRemoval({
               id: payload,
               name: rowById(payload)?.name || payload,
@@ -723,10 +728,12 @@ export function LayersPanel(_: PanelProps) {
           className="flex flex-col gap-1.5 border-b border-input p-2"
         >
           <span>
-            {strings.t(M.deleteConfirm, {
-              name: pendingRemoval.name,
-              count: pendingRemoval.count,
-            })}
+            {pendingRemoval.count === null
+              ? strings.t(M.deleteConfirmUnknown, { name: pendingRemoval.name })
+              : strings.t(M.deleteConfirm, {
+                  name: pendingRemoval.name,
+                  count: pendingRemoval.count,
+                })}
           </span>
           <div className="flex gap-1.5">
             <button

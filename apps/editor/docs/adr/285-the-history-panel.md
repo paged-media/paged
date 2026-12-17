@@ -53,3 +53,13 @@ expect a History panel: the steps by name, a click to go back to one, and snapsh
 - The opened-document row is disabled once the depth has evicted a step (`UndoLog.evicted`).
 - The Edit menu still names only an edit context's steps; naming the document's steps there
   is a later use of the same log.
+
+## Amendment (2026-12-17): the depth is stored once the engine took it
+
+Amended 2026-12-17 by Direct Layout track PP, see [ADR 1248](1248-direct-layout-decisions.md). The
+depth preference was written before the engine was asked, so a depth the engine refused or never
+received was stored and shown all the same, and applied at the next start. Now the panel asks the
+engine first (`setHistoryDepth`) and stores and shows the depth the engine applied; a refusal or a
+failure leaves the stored value and the field on the old depth and says why under the field
+(`data-history-depth-error`). Where the depth setting lives is unchanged here (ADR 1248 moves it to
+Settings in track PN). Test: `apps/canvas/test/panels/history-panel.dom.test.tsx`.

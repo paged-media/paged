@@ -286,6 +286,37 @@ describe("Layers panel: every action, through its control", () => {
     expect(await h.get(addr(h.scene.rect), "itemLayer")).toEqual(text(id));
   });
 
+  test("Delete a layer whose objects cannot be counted: the panel asks, never deletes unasked", async () => {
+    covers("panel:paged.layers", "command:paged.layers.remove");
+    const h = await mount();
+    const id = h.scene.layer;
+    await putOn(h, h.scene.rect, id);
+    // The count's query fails: the layer may hold objects.
+    const objects = h.objects.model.objects as {
+      query(selector: string): Promise<string[]>;
+    };
+    objects.query = () =>
+      Promise.reject(new Error("the engine is not answering"));
+    const from = h.mark();
+    await h.click(labelled(h, id, "Delete")!);
+    expect(h.mutations(from)).toEqual([]);
+    const ask = h.root.querySelector("[data-layer-remove-confirm]");
+    expect(ask?.getAttribute("data-layer-remove-confirm")).toBe(id);
+    expect(ask?.textContent).toContain(
+      "Delete “Artwork” and any objects on it? Their number could not be read.",
+    );
+    await h.click(ask!.querySelector("[data-layer-remove-cancel]")!);
+    expect(h.mutations(from)).toEqual([]);
+    expect((await layer(h, id))?.name).toBe("Artwork");
+    expect(await sceneIds(h)).toContain(addr(h.scene.rect));
+    // Confirmed, it goes with its objects.
+    await h.click(labelled(h, id, "Delete")!);
+    await h.click(h.root.querySelector("[data-layer-remove-go]")!);
+    expect(h.mutations(from)).toEqual([
+      { op: "layerRemove", args: { layerId: id } },
+    ] as never);
+  });
+
   test("Move selection here: the selected frame's itemLayer becomes the layer", async () => {
     covers("panel:paged.layers", "command:paged.layers.assignSelection");
     const h = await mount();

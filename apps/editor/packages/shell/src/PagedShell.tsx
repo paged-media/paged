@@ -82,7 +82,7 @@ import {
 } from "./state/content-selection-context";
 import { useDocumentMeta } from "./catalog/use-collection";
 import {
-  setOpenFileHandle,
+  pendWriteBackHandle,
   type WritableFileHandle,
 } from "./state/open-file-handle";
 import { attachFileSource } from "./state/document-source";
@@ -136,7 +136,7 @@ import { DemoOverlay, DemoSpotlight } from "./demo/overlay";
 import { runDemoScriptWithHandle } from "./demo/runner";
 import { ReplaceDocumentPrompt } from "./chrome/ReplaceDocumentPrompt";
 import { SaveStateController } from "./state/save-state-controller";
-import { pickerTypes, writesBackTo } from "./state/picker-types";
+import { pickerTypes } from "./state/picker-types";
 import { DropIntentOverlay } from "./overlays/drop-intent-overlay";
 import type { DropIntent } from "./state/drop-intent";
 import { RecoveryController } from "./state/recovery-controller";
@@ -1094,22 +1094,24 @@ function ShellChrome({
                     const file = await (
                       picked as unknown as { getFile(): Promise<File> }
                     ).getFile();
-                    // Save writes `.paged` bytes back only over a `.paged`
-                    // or an `.idml`; a Word or Excel file keeps no
-                    // write-back handle, so its first save never
-                    // overwrites the original.
-                    keepWriteBackHandle(scope, file.name, picked);
                     handled = true;
                     // Editor ADR 264 — the handle rides with the file, so
                     // the document it loads into can be recognised when
-                    // the same file is opened again.
-                    resolve(attachFileSource(file, picked));
+                    // the same file is opened again. Save writes back to
+                    // it only once that load lands, and only to a
+                    // `.paged` (Direct Layout R01, ADR 1248): until then
+                    // the open document keeps its own file.
+                    resolve(
+                      pendWriteBackHandle(
+                        attachFileSource(file, picked),
+                        picked,
+                      ),
+                    );
                     return;
                   }
                   // No handle and no throw: the platform answered with
                   // nothing. Treat it as a cancel rather than falling
                   // through to a second dialog.
-                  setOpenFileHandle(scope, null);
                   handled = true;
                   resolve(null);
                   return;
@@ -1129,9 +1131,10 @@ function ShellChrome({
                   // Open silently did nothing: no dialog, no error, no
                   // fallback. CI caught it as a 300s timeout waiting for
                   // a filechooser that was never going to arrive.
+                  // Neither touches the open document's file: nothing
+                  // was opened (R01).
                   const aborted =
                     err instanceof Error && err.name === "AbortError";
-                  setOpenFileHandle(scope, null);
                   if (aborted) {
                     resolve(null);
                     return;
@@ -1167,11 +1170,10 @@ function ShellChrome({
                   resolve(null); // cancelled — as the handle path answers it
                   return;
                 }
-                // The input fallback yields no handle. CLEAR any previous
-                // one: keeping it would make the next Save write this new
-                // document over the file the LAST one came from, silently
-                // and with no undo.
-                setOpenFileHandle(scope, null);
+                // The input fallback yields no handle: the document it
+                // loads saves to no file, which the loader settles once
+                // the load lands (R01). Until then the open document
+                // keeps its own.
                 resolve(files[0] ?? null);
               });
             })();
@@ -1753,17 +1755,6 @@ interface DebugContextSnapshot {
    *  it here means the panel and the tests read the same source rather
    *  than two hand-kept lists that drift. */
   keybindings: { key: string; command: string }[];
-}
-
-/** The picked file's handle is kept for Save to write back to only when
- *  Save may (`writesBackTo`): a module function, since the compiler does
- *  not lower a conditional inside the picker's `try` (ADR 229). */
-function keepWriteBackHandle(
-  scope: EditorScope,
-  fileName: string,
-  handle: WritableFileHandle,
-): void {
-  setOpenFileHandle(scope, writesBackTo(fileName) ? handle : null);
 }
 
 /** Renderless: warn before the tab closes on an edited document.

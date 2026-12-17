@@ -39,7 +39,11 @@ import {
   setChromeStorageScope,
 } from "../../src/state/chrome-storage-scope";
 import {
+  commitOpenedFile,
   getOpenFileHandle,
+  importedSourceName,
+  pendWriteBackHandle,
+  pickPagedDestination,
   setOpenFileHandle,
   supportsFileHandles,
   writeToOpenFile,
@@ -185,6 +189,117 @@ describe("open file handle (Save writes back to the opened file)", () => {
     expect(supportsFileHandles()).toBe(false);
     stubGlobal("showOpenFilePicker", () => Promise.resolve([]));
     expect(supportsFileHandles()).toBe(true);
+  });
+});
+
+describe("the save destination is bound when the load lands (R01, ADR 1248)", () => {
+  const handle = (name: string): WritableFileHandle => ({
+    name,
+    createWritable: async () => {
+      throw new Error("not written in these tests");
+    },
+  });
+
+  test("a picked file's handle waits with the file; only its landed load makes it the destination", () => {
+    const a = handle("A.paged");
+    const fileA = pendWriteBackHandle(new File(["a"], "A.paged"), a);
+    commitOpenedFile(scope, { file: fileA });
+    expect(getOpenFileHandle(scope)).toBe(a);
+    // B is picked: nothing moves until its load lands.
+    const b = handle("B.paged");
+    const fileB = pendWriteBackHandle(new File(["b"], "B.paged"), b);
+    expect(getOpenFileHandle(scope)).toBe(a);
+    commitOpenedFile(scope, { file: fileB });
+    expect(getOpenFileHandle(scope)).toBe(b);
+  });
+
+  test("a landed load with no handle (a drop, the input fallback, New, the library) saves to no file", () => {
+    const a = handle("A.paged");
+    commitOpenedFile(scope, {
+      file: pendWriteBackHandle(new File(["a"], "A.paged"), a),
+    });
+    commitOpenedFile(scope, { file: new File(["c"], "C.paged") });
+    expect(getOpenFileHandle(scope)).toBeNull();
+    expect(importedSourceName(scope)).toBeNull();
+    commitOpenedFile(scope, {
+      file: pendWriteBackHandle(new File(["a"], "A.paged"), a),
+    });
+    commitOpenedFile(scope, { file: null });
+    expect(getOpenFileHandle(scope)).toBeNull();
+    // The library's own document is no imported source, whatever its name.
+    commitOpenedFile(scope, {
+      file: new File(["l"], "Annual.idml"),
+      library: true,
+    });
+    expect([getOpenFileHandle(scope), importedSourceName(scope)]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  test("an imported source keeps no handle and waits for a .paged destination", () => {
+    const idml = handle("Annual.idml");
+    const file = pendWriteBackHandle(new File(["i"], "Annual.idml"), idml);
+    commitOpenedFile(scope, { file });
+    expect(getOpenFileHandle(scope)).toBeNull();
+    expect(importedSourceName(scope)).toBe("Annual.idml");
+    // Given a destination, it no longer waits for one.
+    const chosen = handle("Annual.paged");
+    setOpenFileHandle(scope, chosen);
+    expect(importedSourceName(scope)).toBeNull();
+    expect(getOpenFileHandle(scope)).toBe(chosen);
+  });
+});
+
+describe("pickPagedDestination", () => {
+  const description = "Paged document";
+
+  test("no save picker: no way to ask", async () => {
+    stubGlobal("showSaveFilePicker", undefined);
+    expect(await pickPagedDestination("A.paged", description)).toEqual({
+      kind: "unavailable",
+    });
+  });
+
+  test("asks for a .paged under the suggested name; the chosen file is the answer", async () => {
+    const chosen = { name: "Annual.paged" } as WritableFileHandle;
+    const asked: unknown[] = [];
+    stubGlobal("showSaveFilePicker", async (o: unknown) => {
+      asked.push(o);
+      return chosen;
+    });
+    expect(await pickPagedDestination("Annual.paged", description)).toEqual({
+      kind: "picked",
+      handle: chosen,
+    });
+    expect(asked).toEqual([
+      {
+        suggestedName: "Annual.paged",
+        excludeAcceptAllOption: true,
+        types: [
+          { description, accept: { "application/x-paged+zip": [".paged"] } },
+        ],
+      },
+    ]);
+  });
+
+  test("a cancel is a cancel; a file that is no .paged and a picker that cannot run are no way to ask", async () => {
+    stubGlobal("showSaveFilePicker", async () => {
+      throw new DOMException("aborted", "AbortError");
+    });
+    expect((await pickPagedDestination("A.paged", description)).kind).toBe(
+      "cancelled",
+    );
+    stubGlobal("showSaveFilePicker", async () => ({ name: "Annual.idml" }));
+    expect((await pickPagedDestination("A.paged", description)).kind).toBe(
+      "unavailable",
+    );
+    stubGlobal("showSaveFilePicker", async () => {
+      throw new DOMException("no activation", "SecurityError");
+    });
+    expect((await pickPagedDestination("A.paged", description)).kind).toBe(
+      "unavailable",
+    );
   });
 });
 
