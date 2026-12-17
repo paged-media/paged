@@ -153,7 +153,8 @@ and `redoApplied`: `useCollection<T>(name)` and `useDocumentMeta()` for document
 and the binding hook (`packages/shell/src/catalog/binding-hook.ts`) for properties of the
 selection, written back as `setElementProperty` mutations.
 
-`BUILT_IN_PANELS` (`apps/canvas/src/panels/built-in-panels.tsx`) registers 89 panels. Thirteen `*.composition.ts` files
+`BUILT_IN_PANELS` (`apps/canvas/src/panels/built-in-panels.tsx`) lists the built-in panels in
+registration order; each panel folder files its own entries in its `contributions.ts`. Thirteen `*.composition.ts` files
 describe panel content as data: a tree of catalogue nodes with bindings, walked by one
 renderer over thirteen primitive leaves (`packages/shell/src/catalog/built-in.ts`). A
 binding is a literal or one property path of the selection; anything richer is a React

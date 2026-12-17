@@ -52,7 +52,7 @@ export const NOTICE = defineMessages("templateNotice", {
   hide: "Hide",
 });
 
-/** The Template panel's id (built-in-panels.tsx). */
+/** The Template panel's id (../contributions.ts). */
 export const TEMPLATE_PANEL = "paged.template";
 
 export function TemplateNotice(): ReactElement | null {
