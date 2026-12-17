@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "bun:test";
 
 import { loadBundle } from "@paged-media/plugin-sdk";
+import { covers } from "@paged-media/test-kit";
 
 import { imageBundle, PANEL_ID } from "../src";
 import {
@@ -39,7 +40,12 @@ import {
 
 function load(
   fake: ReturnType<typeof makeFakeEditor>,
-  shell: ReturnType<typeof shellStub> = shellStub(),
+  shell: ReturnType<typeof shellStub> & {
+    exitEditContext?: (
+      type: string,
+      opts: { commit: boolean },
+    ) => Promise<boolean>;
+  } = shellStub(),
 ) {
   return loadBundle(() => fake.editor, imageBundle, {
     console: silentConsole,
@@ -264,6 +270,8 @@ describe("imageBundle.activate", () => {
       "media.paged.image.command.newAdjustmentDevelop",
       // Commit the image's layers into the document.
       "media.paged.image.command.commitImage",
+      // Back to frame: leave the image for its frame (editor ADR 1248).
+      "media.paged.image.command.backToFrame",
       // Built long before anything reached them: smart objects, pattern
       // fill (with Define pattern), shape blur.
       "media.paged.image.command.convertLayerToSmart",
@@ -492,6 +500,20 @@ describe("imageBundle.activate", () => {
     ) as unknown as { handler: () => void };
     cmd.handler();
     expect(openPanel).toHaveBeenCalledWith(PANEL_ID);
+  });
+
+  it("Back to frame leaves the image's context, committing its pixels", async () => {
+    covers("command:media.paged.image.command.backToFrame");
+    const fake = makeFakeEditor();
+    const exitEditContext = vi.fn(async () => true);
+    load(fake, { ...shellStub(), exitEditContext });
+    const cmd = fake.commands.get(
+      "media.paged.image.command.backToFrame",
+    ) as unknown as { handler: () => Promise<boolean> };
+    expect(await cmd.handler()).toBe(true);
+    expect(exitEditContext).toHaveBeenCalledWith("rasterImage", {
+      commit: true,
+    });
   });
 
   it("the adjust command raises the panel before ingesting", () => {
