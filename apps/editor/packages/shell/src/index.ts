@@ -1023,7 +1023,14 @@ export {
 } from "./registries/command-reasons";
 export { entryApplicability } from "./registries/types";
 export { MenuBar } from "./chrome/menu/MenuBar";
-export { CONTEXT_MENU_ROOT, CORE_MENUS } from "./chrome/menu/tree";
+export {
+  CONTEXT_MENU_ROOT,
+  CORE_MENUS,
+  buildMenuTree,
+  type MenuLeaf,
+  type MenuNode,
+  type MenuSubmenu,
+} from "./chrome/menu/tree";
 export { nativeKey, prettyKey } from "./chrome/menu/accelerators";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────
