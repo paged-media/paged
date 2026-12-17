@@ -189,3 +189,42 @@ pub(crate) fn set_text_defaults(
         point_size: defaults.point_size,
     }))
 }
+
+type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
+
+/// Engine ADR 1389 — install the direct editor's reads and writes on the
+/// `paged` namespace, each `on_document` (they need an open document), as
+/// the namespace's other functions are defined: writable, not enumerable,
+/// configurable.
+pub(crate) fn install(
+    paged: &boa_engine::JsObject,
+    on_document: fn(Native) -> boa_engine::NativeFunction,
+    ctx: &mut Context,
+) -> JsResult<()> {
+    use boa_engine::object::FunctionObjectBuilder;
+    use boa_engine::property::PropertyDescriptor;
+    let functions: [(&str, boa_engine::NativeFunction, usize); 5] = [
+        ("provenance", on_document(provenance), 1),
+        ("styleImpact", on_document(style_impact), 2),
+        ("explain", on_document(explain), 2),
+        ("clearProperty", on_document(clear_property), 2),
+        ("setTextDefaults", on_document(set_text_defaults), 1),
+    ];
+    for (name, native, length) in functions {
+        let f = FunctionObjectBuilder::new(ctx.realm(), native)
+            .name(js_string!(name))
+            .length(length)
+            .constructor(false)
+            .build();
+        paged.define_property_or_throw(
+            js_string!(name),
+            PropertyDescriptor::builder()
+                .value(f)
+                .writable(true)
+                .enumerable(false)
+                .configurable(true),
+            ctx,
+        )?;
+    }
+    Ok(())
+}
