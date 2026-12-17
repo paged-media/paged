@@ -208,6 +208,8 @@ export {
 } from "./state/target-identity";
 // What a style reaches and what a change of it moves (16.05, 16.06, 09.20,
 // 13.15): the one impact model of every shared-definition edit.
+// "Edit style…" as a review and its faces (16.05, 16.06, 09.20).
+export * from "./style-review";
 export {
   createStyleImpactCheck,
   describesNow,

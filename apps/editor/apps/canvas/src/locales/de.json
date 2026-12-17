@@ -4085,5 +4085,9 @@
   "app.layoutCheck.overset": "Übersatztext",
   "app.layoutCheck.missingLink": "Fehlende Verknüpfung: {name}",
   "app.layoutCheck.lowRes": "Niedrig aufgelöstes Bild: {name} ({ppi} ppi)",
-  "app.layoutCheck.missingFont": "Fehlende Schriftart: {family}"
+  "app.layoutCheck.missingFont": "Fehlende Schriftart: {family}",
+  "app.editStyle.editStyle": "Format bearbeiten…",
+  "app.editStyle.editStyleTitle": "Die gemeinsame Definition ändern: Verwendungen und betroffene Seiten prüfen, bevor etwas geschrieben wird",
+  "app.editStyle.size": "Größe",
+  "app.editStyle.leading": "Zeilenabstand"
 }
