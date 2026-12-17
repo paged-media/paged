@@ -225,7 +225,7 @@ export function watchExports(
     last = log.at(-1);
     for (const r of fresh) {
       if (r.source !== "paged.export" || r.outcome !== "success") continue;
-      // "Exported annual.pdf · 4 pages · in your downloads": its first part.
+      // "Download started: annual.pdf · 4 pages": its first part.
       const name = r.title
         ? r.title.split(" · ")[0]!
         : t(M.exported, { what: r.action });

@@ -33,6 +33,9 @@ import {
 } from "@paged-media/shell";
 import { defineMessages } from "@paged-media/strings";
 
+import { PAGED_FILE_PRINT } from "../app/print-pdf";
+import { CREATE_GUIDES_COMMAND } from "../panels/pages/create-guides-dialog";
+
 // The words of this file's menu rows; the shell's menu bar shows each
 // path segment through them (`menu.<segment>`).
 defineMessages("menu", {
@@ -65,11 +68,6 @@ defineMessages("menu", {
   "Generate image…": "Generate image…",
 });
 
-/** A seam: a row of the kit's menu skeleton whose backing has not landed.
- *  The placement table marks it `disabled` (greyed, "soon"); its command
- *  is the seam's id, registered by nobody. */
-const soon = (command: string): RouteContribution => placed(command);
-
 /** A row that raises a registered panel (the registry derives a
  *  `paged.panel.show.<id>` command for every panel). */
 const panel = (id: string): RouteContribution =>
@@ -85,17 +83,20 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   //    commands/insert/), which took the same slots.
   placed(PAGED_FILE_NEW_DIALOG),
   placed(PAGED_FILE_NEW_FROM_BRIEF),
-  soon("paged.soon.file-package-"),
-  soon("paged.soon.file-print-"),
+  // File ▸ Package… is no row at all until collection and verification
+  //    work end to end (Direct Layout 13.22, ADR 1248 DL-D5); the
+  //    migration table keeps its route reserved. File ▸ Print… was a seam
+  //    until it printed (app/print-pdf.ts).
+  placed(PAGED_FILE_PRINT),
   // ── Layout ── (pages are real, from commands/insert). UX audit F-15
   //    (editor ADR 1221): three of these were "soon" seams while Window ▸
   //    Structure had working panels for them; they raise those panels
   //    now, as the Type menu's rows do. Create guides… (rows and columns
-  //    of guides in one step) has no capability behind it yet and stays
-  //    an honest seam.
+  //    of guides in one step) was a seam until its dialog landed
+  //    (panels/pages/create-guides-dialog.tsx, Direct Layout DG).
   panel("paged.margins-columns"),
   panel("paged.guides"),
-  soon("paged.soon.layout-create-guides-"),
+  placed(CREATE_GUIDES_COMMAND),
   panel("paged.section-options"),
   // ── Type ── all four were `soon` seams while the panels they name
   //    were registered and working; a whole top-level menu of dead

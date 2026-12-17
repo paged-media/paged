@@ -75,6 +75,9 @@ export function reachableOrigin(origin: string): boolean {
  *  calls `decide` exactly once; a second call is a no-op (already settled). */
 export interface PendingConsent {
   readonly id: number;
+  /** The plugin that asks ("" when the door did not say): the prompt names
+   *  it (Direct Layout 13.24). */
+  readonly requester: string;
   /** The origins (`scheme://host[:port]`) the bundle is asking to reach — already
    *  filtered by the SDK door to its declared allow-list, minus remembered grants. */
   readonly origins: readonly string[];
@@ -205,6 +208,7 @@ export function createEditorConsentBackend(
         const id = ++seq;
         const pending: PendingConsent = {
           id,
+          requester: pluginId,
           origins: requested,
           purpose,
           rememberable: k.stable,

@@ -87,23 +87,24 @@ const M = defineMessages("app.batchDialog", {
   formatPaged: "Paged document (.paged)",
   formatIdml: "InDesign markup (.idml)",
   formatPdf: "PDF (.pdf)",
-  note: "Each result downloads under its file's name; the picked files are not changed. Stops in the action are passed by and logged.",
-  run: "Run",
+  note: "The picked files stay unchanged; each result requests its own download under its file's name. Stops in the action are passed by and logged.",
+  run: "Run {count, plural, one {# file} other {# files}}",
   cancel: "Cancel",
   close: "Close",
   progress: "{done} of {total}",
-  current: "Processing {name}…",
+  current: "{name}: {stage}…",
   ok: "{file} → {output}",
   failedAt: "{file}: {stage} failed — {error}",
   stepsFailed:
     "{count, plural, one {# step} other {# steps}} of the action failed",
   passedStop: "stop passed: {message}",
-  summary: "{ok} saved, {failed} failed",
+  summary:
+    "{ok, plural, one {# download requested} other {# downloads requested}} · {failed} failed",
   cancelled: "Cancelled after {count, plural, one {# file} other {# files}}.",
   stageOpen: "open",
-  stagePlay: "play",
+  stagePlay: "action",
   stageExport: "export",
-  stageDeliver: "save",
+  stageDeliver: "download",
   noDocument: "the file did not open as a document",
   opening: "Running a batch",
 });
@@ -199,6 +200,8 @@ export function BatchDialog() {
   return open ? <BatchForm close={() => store.set(false)} /> : null;
 }
 
+/** A stage as the log and the progress line name it: a failed open, the
+ *  action, the export or the download request (Direct Layout 13.23). */
 function stageWord(stage: BatchLogEntry["stage"]): string {
   switch (stage) {
     case "open":
@@ -393,7 +396,10 @@ function BatchForm({ close }: { close: () => void }) {
             total: progress.total,
           })}
           {progress.current
-            ? ` · ${strings.t(M.current, { name: progress.current })}`
+            ? ` · ${strings.t(M.current, {
+                name: progress.current,
+                stage: stageWord(progress.stage),
+              })}`
             : ""}
         </div>
       )}
@@ -462,7 +468,7 @@ function BatchForm({ close }: { close: () => void }) {
           onClick={() => void run()}
           style={{ ...buttonStyle, opacity: canRun ? 1 : 0.5 }}
         >
-          {strings.t(M.run)}
+          {strings.t(M.run, { count: files.length })}
         </button>
       </div>
     </ModalDialog>

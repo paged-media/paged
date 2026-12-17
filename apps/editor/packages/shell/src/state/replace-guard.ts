@@ -47,7 +47,8 @@ import { t } from "@paged-media/strings";
 import { REPLACE } from "./messages";
 import { cancelPendingPlacement } from "./pending-placement";
 import { scoped, type EditorScope } from "./editor-scope";
-import { documentNeedsSave } from "./save-status";
+import { saveTargetOf, type SaveTarget } from "./save-dialogs";
+import { documentNeedsSave, saveStateOf } from "./save-status";
 
 /** The user's answer to the replace question. */
 export type ReplaceAnswer = "save" | "discard" | "cancel";
@@ -62,6 +63,9 @@ export interface ReplaceRequest {
   /** The document that would open in place of this one, when it has a
    *  name. */
   documentName?: string | null;
+  /** Where the request came from ("Open recent", "File ▸ Open…"), when
+   *  the caller says (Direct Layout 13.14). */
+  from?: string | null;
 }
 
 /** A question waiting for its answer, as the prompt renders it. */
@@ -70,8 +74,18 @@ export interface PendingReplace {
   readonly action: string;
   readonly requester: string | null;
   readonly documentName: string | null;
+  readonly from: string | null;
   /** True when a save is registered: the prompt offers Save. */
   readonly canSave: boolean;
+  /** The edits the open document would lose (null: not counted). */
+  readonly edits: number | null;
+  /** Where Save writes (13.14). */
+  readonly saveTo: SaveTarget;
+  /** The last save of this session, if any. */
+  readonly lastSaved: {
+    readonly at: number;
+    readonly revision: number | null;
+  } | null;
   /** Settle the question; the first answer wins. */
   answer(answer: ReplaceAnswer): void;
 }
@@ -79,6 +93,9 @@ export interface PendingReplace {
 /** Where the open document's dirty flag is read. */
 export interface DirtySource {
   documentMeta(): Promise<{ dirty: boolean }>;
+  /** Edits since the last save, when the source counts them (the engine
+   *  client does): the question names them. */
+  readonly unsavedEdits?: number;
 }
 
 /** One editor's question queue, prompt surfaces and save (plan task E1:
@@ -220,7 +237,13 @@ export function documentSaver(
   return scope.get(GUARD).saver;
 }
 
-function ask(g: GuardState, request: ReplaceRequest): Promise<ReplaceAnswer> {
+function ask(
+  scope: EditorScope,
+  g: GuardState,
+  request: ReplaceRequest,
+  edits: number | null,
+): Promise<ReplaceAnswer> {
+  const saved = saveStateOf(scope).get().saved;
   return new Promise<ReplaceAnswer>((resolve) => {
     const id = ++g.seq;
     g.queue.push({
@@ -228,7 +251,11 @@ function ask(g: GuardState, request: ReplaceRequest): Promise<ReplaceAnswer> {
       action: request.action,
       requester: request.requester ?? null,
       documentName: request.documentName ?? null,
+      from: request.from ?? null,
       canSave: g.saver !== null,
+      edits,
+      saveTo: saveTargetOf(scope),
+      lastSaved: saved ? { at: saved.at, revision: saved.revision } : null,
       answer(answer) {
         const idx = g.queue.findIndex((p) => p.id === id);
         if (idx === -1) return; // already settled
@@ -299,7 +326,9 @@ export async function confirmReplace(
   if (!dirty) return true;
   await runBeforeReplace(g);
   if (g.surfaces === 0) return globalThis.confirm(replaceConfirmText(request));
-  const answer = await ask(g, request);
+  const edits =
+    typeof client.unsavedEdits === "number" ? client.unsavedEdits : null;
+  const answer = await ask(scope, g, request, edits);
   if (answer === "discard") return true;
   if (answer === "cancel") return false;
   const save = g.saver;

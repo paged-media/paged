@@ -78,6 +78,23 @@ not read it again can ask for a move instead of a copy with
 empty (`byteLength` 0) after the call, as is every other view on that buffer. What the framed
 editor answers is always moved to your page, never copied twice.
 
+## Jobs, proofs and the basket
+
+A shop's order is a job (editor ADR 1253). `handle.load({ bytes, jobId, values, product })`
+returns a token, and every event and every reply of the frame bridge carries
+`job: { jobId, revision }`: drop anything tagged with an older job or revision. Values the
+template refuses reject with `invalidValues` and the problems, before the editor says ready.
+`verify()` answers which job is active and whether it can be submitted now. Give the editor your
+price with `setQuote(...)`; the customer's Add to basket sends your `submit` action
+`{ jobId, requestId, proofId, quoteId, idempotencyKey, revision }`, once per request: a second
+press returns the same request, and an unanswered one is looked up through your `submitStatus`
+action before it is sent again with the same key. Answer with `acknowledge({ requestId, ... })`
+or from `submit` itself; the receipt shows only for the request it names. Each of your actions
+has a deadline (`hostTimeoutMs`, 30 s) and fails with `hostTimeout`. `onDiagnostic` and
+`diagnose()` report what the integration got wrong: a malformed message, a handler a profile
+names but you did not give, an unknown permission. `permissions: { export, open, place }`
+withholds those everywhere: menus, shortcuts, search, the context menu, drops and the API.
+
 ## Phones and tablets
 
 The `template-fill` and `form` presets work on phones and tablets (editor ADR 294). Below 720 px

@@ -139,10 +139,49 @@ describe("the recovery prompt", () => {
     );
   });
 
-  test("Discard forgets the copy", async () => {
+  test("Discard takes two explicit steps naming the change count; Cancel keeps the copy", async () => {
     const { fs, liveness } = await mount();
+    expect(button("recovery-ended").textContent).toContain(
+      "The last session ended with 7 unsaved changes.",
+    );
+    expect(button("recovery-restore-name").textContent).toBe(
+      "Annual (recovered)",
+    );
+    expect(button("recovery-discard").textContent).toBe(
+      "Discard recovered copy… · 7 changes",
+    );
+    // The first step only asks, with the safe choice focused.
     await act(async () => {
       fireEvent.click(button("recovery-discard"));
+    });
+    const confirm = dialog()!.querySelector<HTMLElement>(
+      "[data-confirm-dialog]",
+    );
+    expect(confirm?.textContent).toContain(
+      "Its 7 unsaved changes are lost for good.",
+    );
+    expect(document.activeElement?.hasAttribute("data-confirm-cancel")).toBe(
+      true,
+    );
+    await act(async () => {
+      fireEvent.click(
+        confirm!.querySelector<HTMLElement>("[data-confirm-cancel]")!,
+      );
+    });
+    expect(dialog()).not.toBeNull();
+    expect(await new RecoveryJournal(fs, { liveness }).orphans()).toHaveLength(
+      1,
+    );
+    // The second, explicit step discards.
+    await act(async () => {
+      fireEvent.click(button("recovery-discard"));
+    });
+    const action = dialog()!.querySelector<HTMLElement>(
+      "[data-confirm-action]",
+    )!;
+    expect(action.textContent).toBe("Discard 7 changes");
+    await act(async () => {
+      fireEvent.click(action);
     });
     await waitFor(() => {
       if (dialog()) throw new Error("still open");
@@ -152,7 +191,7 @@ describe("the recovery prompt", () => {
     );
   });
 
-  test("Not now keeps the copy for the next start", async () => {
+  test("Later keeps the copy for the next start", async () => {
     const { fs, liveness } = await mount();
     act(() => {
       fireEvent.click(button("recovery-later"));
