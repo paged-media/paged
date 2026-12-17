@@ -319,11 +319,15 @@ export interface PlannedFile {
   asset: Asset;
   setting: ExportSetting;
   fileName: string;
+  /** The name it would have had, taken by an earlier file: the clash the
+   *  panel flags before the export runs (ADR 288, amended 2026-12-17). */
+  clashesWith?: string;
 }
 
 /** The files `assets` × `settings` make, each name unique (a clash gets
- *  ` 2`, ` 3` … before its suffix). A vector format ignores the scale, so
- *  two rows that differ only in scale make one vector file. */
+ *  ` 2`, ` 3` … before its suffix, and says what it clashed with). A
+ *  vector format ignores the scale, so two rows that differ only in scale
+ *  make one vector file. */
 export function planFiles(
   assets: readonly Asset[],
   settings: readonly ExportSetting[],
@@ -340,12 +344,17 @@ export function planFiles(
       }
       const stem = fileStem(asset.name);
       const ext = EXTENSION[setting.format];
-      let name = `${stem}${setting.suffix}.${ext}`;
+      const wanted = `${stem}${setting.suffix}.${ext}`;
+      let name = wanted;
       for (let n = 2; taken.has(name.toLowerCase()); n++) {
         name = `${stem} ${n}${setting.suffix}.${ext}`;
       }
       taken.add(name.toLowerCase());
-      out.push({ asset, setting, fileName: name });
+      out.push(
+        name === wanted
+          ? { asset, setting, fileName: name }
+          : { asset, setting, fileName: name, clashesWith: wanted },
+      );
     }
   }
   return out;
