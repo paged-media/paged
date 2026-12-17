@@ -210,7 +210,14 @@ paged read planar-regions doc.paged oval:u2 oval:u3 [--point X Y]
 paged read color-compute doc.paged CMYK --value 0 --value 100 --value 100 --value 0
 paged read font-face doc.paged Inter -o face.ttf --fonts corpus/fonts
 paged read swatch-library doc.paged -o swatches.ase
+paged read provenance doc.paged 'storyRange:Story/u0@0..5' --path characterFontSize
+paged read style-impact doc.paged 'style:paragraph/Body' --path characterFontSize --value 11
+paged read explain doc.paged textFrame:u12 --aspect overset
 ```
+
+The last three are the direct editor's reads (engine ADR 1389): where a
+value comes from, what a style change would move (a dry run, nothing
+written), and an item's X-Ray with the lines its overset text would set.
 
 `--compact` gives one JSON line for a pipe. Element arguments take the
 `kind:id` address `paged.set` takes — the grammar is `paged-wire`'s, so

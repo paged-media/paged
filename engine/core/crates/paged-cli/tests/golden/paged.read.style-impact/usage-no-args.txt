@@ -1,0 +1,12 @@
+$ paged read style-impact
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <DOC>
+  <STYLE>
+
+Usage: paged read style-impact <DOC> <STYLE>
+
+For more information, try '--help'.
