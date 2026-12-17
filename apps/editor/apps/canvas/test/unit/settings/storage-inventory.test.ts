@@ -58,6 +58,11 @@ interface Entry {
   sites: Site[];
   reason?: string;
   default?: unknown;
+  scope?: string;
+  section?: string | null;
+  label?: string;
+  resetGroup?: string | null;
+  protected?: boolean;
 }
 
 interface Inventory {
@@ -231,6 +236,67 @@ describe("the settings inventory", () => {
     for (const e of inventory.excluded) {
       expect((e.reason ?? "").length).toBeGreaterThan(40);
     }
+  });
+
+  test("every setting has its directory fields: scope, section, label, reset group, protection", () => {
+    // The Settings directory (packages/shell/src/settings/) is generated
+    // from these, and the reset contract (the brief's ch34) reads them.
+    const SCOPES = new Set([
+      "app",
+      "workspace",
+      "publication",
+      "session",
+      "host",
+    ]);
+    for (const s of inventory.settings) {
+      expect({
+        id: s.id,
+        scope: SCOPES.has(s.scope ?? ""),
+        section: s.section === null || typeof s.section === "string",
+        label: typeof s.label === "string" && s.label.length > 0,
+        resetGroup: s.resetGroup === null || typeof s.resetGroup === "string",
+        protected: typeof s.protected === "boolean",
+      }).toEqual({
+        id: s.id,
+        scope: true,
+        section: true,
+        label: true,
+        resetGroup: true,
+        protected: true,
+      });
+      // Protected data is never reset, and host values never by a local
+      // reset: neither has a reset group.
+      if (s.protected || s.scope === "host")
+        expect({ id: s.id, resetGroup: s.resetGroup }).toEqual({
+          id: s.id,
+          resetGroup: null,
+        });
+    }
+    // The five kinds of user data the reset contract protects.
+    expect(
+      inventory.settings
+        .filter((s) => s.protected)
+        .map((s) => s.id)
+        .sort(),
+    ).toEqual([
+      "paged.actions.v1",
+      "paged.exportPdf.presets.v1",
+      "paged.library",
+      "paged.ml.settings",
+      "paged.recovery",
+    ]);
+  });
+
+  test("the Settings directory is generated from it", async () => {
+    // packages/shell/src/settings/directory.json: regenerate with
+    // `bun scripts/settings-directory.mjs --write`.
+    const { buildDirectory, readDirectory } = (await import(
+      join(EDITOR, "scripts/settings-directory.mjs")
+    )) as {
+      buildDirectory(inv: Inventory): unknown;
+      readDirectory(): unknown;
+    };
+    expect(readDirectory()).toEqual(buildDirectory(inventory));
   });
 
   test("every entry's source still holds its marker", () => {
