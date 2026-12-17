@@ -26,5 +26,9 @@ declare module "dom-accessibility-api" {
     root: Element,
     options?: Record<string, unknown>,
   ): string;
+  export function computeAccessibleDescription(
+    root: Element,
+    options?: Record<string, unknown>,
+  ): string;
   export function getRole(element: Element): string | null;
 }

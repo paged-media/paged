@@ -27,13 +27,17 @@
 import { useState, type ComponentType, type InputHTMLAttributes } from "react";
 import type { ColorPickerProps } from "@paged-media/plugin-api";
 
-let hostPicker: ComponentType<ColorPickerProps> | null = null;
+// Named as a component: the React Compiler copies `const Picker =
+// HostPicker` into the JSX tag, and a lower-case name there is an HTML
+// element (`<hostPicker>`: the host's picker never showed in the compiled
+// editor; Direct Layout DL-11.25).
+let HostPicker: ComponentType<ColorPickerProps> | null = null;
 
 /** The host's colour picker, or null for the browser's input. */
 export function setHostColorPicker(
   picker: ComponentType<ColorPickerProps> | null,
 ): void {
-  hostPicker = picker;
+  HostPicker = picker;
 }
 
 type Extra = Pick<
@@ -68,7 +72,7 @@ export function ColorInput({
   ...extra
 }: ColorInputProps & Extra) {
   const [open, setOpen] = useState(false);
-  const Picker = hostPicker;
+  const Picker = HostPicker;
   if (Picker) {
     const {
       id: _id,

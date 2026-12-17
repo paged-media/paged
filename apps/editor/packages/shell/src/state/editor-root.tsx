@@ -213,6 +213,43 @@ export function useEditorEscapeGuard(
   };
 }
 
+/** Whether `event`'s target lies inside an editor on the page other than the
+ *  one whose root is `root`. */
+function inAnotherEditor(root: HTMLElement | null, event: Event): boolean {
+  const target = event.target;
+  const node =
+    target && typeof (target as Node).nodeType === "number"
+      ? (target as Node)
+      : null;
+  if (!root || !node || root.contains(node)) return false;
+  for (const other of roots.keys()) {
+    if (other !== root && other.contains(node)) return true;
+  }
+  return false;
+}
+
+/**
+ * A layer's outside press or focus for this editor only (Direct Layout
+ * DL-11.35). Radix dismisses a popover on any press or focus outside it on
+ * the page, so working in another editor on the page closed this one's: the
+ * returned handler, given as the content's `onInteractOutside`, refuses an
+ * interaction inside another editor and hands every other on to
+ * `onInteractOutside`. A press on the host page outside every editor still
+ * dismisses.
+ */
+export function useEditorOutsideGuard<E extends Event>(
+  onInteractOutside?: (event: E) => void,
+): (event: E) => void {
+  const root = useEditorRoot();
+  return (event) => {
+    if (inAnotherEditor(root, event)) {
+      event.preventDefault();
+      return;
+    }
+    onInteractOutside?.(event);
+  };
+}
+
 /** Where the editor's popovers, menus, dialogs and tooltips portal to: a
  *  container inside its root, so they carry its theme and tokens and stay
  *  the editor's. Undefined outside an editor (the page's body, Radix's

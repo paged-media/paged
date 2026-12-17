@@ -153,15 +153,50 @@ const OPEN_LAYER_SELECTOR = [
   "[data-radix-popper-content-wrapper]",
 ].join(",");
 
-function openLayerIn(scope: EditorScope): boolean {
-  if (typeof document === "undefined") return false;
+/** The element a popper-placed layer portals as (Radix's wrapper). */
+const POPPER_WRAPPER = "[data-radix-popper-content-wrapper]";
+
+/** `scope`'s editor's open layers, in document order. */
+function* openLayers(scope: EditorScope): Generator<Element> {
+  if (typeof document === "undefined") return;
   const root = editorRootOf(scope) ?? document.body;
   for (const el of root.querySelectorAll(OPEN_LAYER_SELECTOR)) {
     if (el.querySelector('[role="tooltip"]')) continue;
     if (el.getAttribute("role") === "tooltip") continue;
-    return true;
+    yield el;
   }
-  return false;
+}
+
+function openLayerIn(scope: EditorScope): boolean {
+  return !openLayers(scope).next().done;
+}
+
+/**
+ * The uppermost open layer of `scope`'s editor, as the element it portals
+ * as (a popper-placed layer's wrapper): the last one its root shows, since
+ * a layer opened later portals after the ones open before it. Null when
+ * none is open.
+ */
+export function uppermostLayerIn(scope: EditorScope): Element | null {
+  let top: Element | null = null;
+  for (const el of openLayers(scope)) top = el.closest(POPPER_WRAPPER) ?? el;
+  return top;
+}
+
+/** The element `el`, an open layer's content, portals as. */
+export function layerOf(el: Element): Element {
+  return el.closest(POPPER_WRAPPER) ?? el;
+}
+
+/** Whether `target` lies in an open dialog (the palette, a modal), not in
+ *  a popper-placed layer: a press typed there is the dialog's, whatever
+ *  popover shows over it. */
+export function inDialogLayer(target: EventTarget | null): boolean {
+  const el = target instanceof Element ? target : null;
+  const dialog = el?.closest(
+    '[role="dialog"][data-state="open"], [role="alertdialog"], [aria-modal="true"]',
+  );
+  return !!dialog && !dialog.closest(POPPER_WRAPPER);
 }
 
 function createArbiter(scope: EditorScope): EscapeArbiter {
