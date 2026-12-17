@@ -130,21 +130,6 @@
       "count": 1
     }
   },
-  "apps/editor/packages/ui/src/color/ColorWheel.tsx": {
-    "react-hooks/refs": {
-      "count": 8
-    }
-  },
-  "apps/editor/packages/ui/src/color/use-color-compute.ts": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "apps/editor/packages/ui/src/inputs/SmartDialMicro.tsx": {
-    "react-hooks/refs": {
-      "count": 4
-    }
-  },
   "modules/data/packages/data-bundle/src/panels/dataset-panel.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
