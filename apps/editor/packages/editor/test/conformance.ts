@@ -78,6 +78,13 @@ ok<Assignable<Impl.Diagnostic, Public.Diagnostic>>();
 ok<Assignable<Impl.DiagnosticCode, Public.DiagnosticCode>>();
 ok<Assignable<Public.DiagnosticCode, Impl.DiagnosticCode>>();
 ok<Assignable<Impl.IntegrationReport, Public.IntegrationReport>>();
+// The host's permissions, both ways.
+ok<Assignable<Public.EditorPermissions, Impl.EditorPermissions>>();
+ok<Assignable<Impl.EditorPermissions, Public.EditorPermissions>>();
+ok<Assignable<Public.MountOptions, Impl.MountOptions>>();
+// The host's settings (the brief's 12.31), both ways.
+ok<Assignable<Public.HostSettings, Impl.HostSettings>>();
+ok<Assignable<Impl.HostSettings, Public.HostSettings>>();
 
 // The functions the build's virtual modules stand for (src/virtual.d.ts).
 type Runtime = typeof import("virtual:paged-editor/runtime");

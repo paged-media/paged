@@ -363,7 +363,8 @@ export async function dropFile(
     handle &&
     handle.pageCount > 0 &&
     dropPlaces(file) &&
-    editor.registries.commands.get(PLACE_DROPPED_COMMAND)
+    editor.registries.commands.get(PLACE_DROPPED_COMMAND) &&
+    (editor.registries.commands.offered?.(PLACE_DROPPED_COMMAND) ?? true)
   ) {
     const payload: PlaceDropPayload = {
       file: {
@@ -374,6 +375,12 @@ export async function dropFile(
       at,
     };
     await editor.registries.commands.invoke(PLACE_DROPPED_COMMAND, payload);
+    return;
+  }
+  // The one permission check (editor ADR 1252): a dropped file is opened
+  // only where File ▸ Open is offered.
+  if (!opensFiles(editor)) {
+    sinks.pushWarning(t(DROP.notPermitted));
     return;
   }
   await openFile(editor, file, sinks);
@@ -438,9 +445,19 @@ export async function dropFileAs(
     case "import":
     case "open":
     case "replace-document":
+      if (!opensFiles(editor)) {
+        sinks.pushWarning(t(DROP.notPermitted));
+        return;
+      }
       await openFile(editor, file, sinks);
       return;
   }
+}
+
+/** Whether the editor offers File ▸ Open: what a dropped file that opens
+ *  or imports asks, as the menus, shortcuts and search do. */
+function opensFiles(editor: PagedEditor): boolean {
+  return editor.registries.commands.offered?.(PAGED_FILE_OPEN_IDML) ?? true;
 }
 
 /** Is a document with pages open? */

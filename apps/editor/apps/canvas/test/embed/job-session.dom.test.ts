@@ -25,7 +25,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { CanvasClient } from "@paged-media/client";
+import type { CanvasClient } from "@paged-media/client";
 
 import {
   createJobSession,
@@ -37,81 +37,27 @@ import type {
   SubmitRequest,
   SubmitStatus,
 } from "../../src/embed/submission";
-import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import { permissionDenials } from "../../src/embed/permissions";
+import {
+  disposeClients,
+  engineClient,
+  template,
+  templateBytes,
+} from "./template-fixture";
 
-const clients: CanvasClient[] = [];
 const sessions: JobSession[] = [];
 afterEach(() => {
   for (const s of sessions.splice(0)) s.dispose();
-  for (const c of clients.splice(0)) c.dispose();
+  disposeClients();
 });
-
-async function engineClient(): Promise<CanvasClient> {
-  const { worker } = await headlessEngine();
-  const engine = new EngineWorker(worker);
-  const client = new CanvasClient({
-    workerFactory: () => engine as unknown as Worker,
-  });
-  clients.push(client);
-  return client;
-}
-
-interface FieldSpec {
-  name: string;
-  maxLength?: number;
-  required?: boolean;
-}
-
-/** A one-page template, authored in its own engine: a text field per
- *  spec and a logo that is no field (a filler cannot move it). */
-export async function templateBytes(
-  fields: readonly FieldSpec[],
-): Promise<Uint8Array> {
-  const author = await engineClient();
-  const handle = await author.newBlankDocument(612, 792);
-  await author.setSessionPolicy({ role: "author", overrides: [] });
-  const pageId = handle.pageIds[0]!;
-  let top = 60;
-  for (const f of fields) {
-    const reply = await author.mutate({
-      op: "insertTextFrame",
-      args: { pageId, bounds: [top, 40, top + 40, 400] },
-    } as never);
-    top += 60;
-    const id = (reply as { payload: { createdId: unknown } }).payload.createdId;
-    await author.mutate({
-      op: "setPluginMetadata",
-      args: {
-        elementId: id,
-        key: "x-paged:template",
-        value: JSON.stringify({
-          v: 1,
-          data: {
-            field: {
-              name: f.name,
-              kind: "text",
-              label: f.name,
-              ...(f.required ? { required: true } : {}),
-              constraints: f.maxLength ? { maxLength: f.maxLength } : {},
-            },
-          },
-        }),
-      },
-    } as never);
-  }
-  await author.mutate({
-    op: "insertFrame",
-    args: { pageId, bounds: [600, 40, 700, 140] },
-  } as never);
-  return author.exportPaged();
-}
 
 interface HostAdapter {
   /** Basket lines, one per idempotency key, as a careful host keeps them. */
   lines: Map<string, SubmitRequest>;
   requests: SubmitRequest[];
-  /** What the next submit does with its reply. */
-  reply: "ack" | "drop" | "later";
+  /** What the next submit does with its reply: answer, keep the line and
+   *  never answer, answer later, or lose the request on the way. */
+  reply: "ack" | "drop" | "later" | "lost";
   submit(request: SubmitRequest): Promise<SubmitAck | void>;
   status(requestId: string): SubmitStatus;
 }
@@ -123,6 +69,7 @@ function hostAdapter(): HostAdapter {
     reply: "ack",
     async submit(request) {
       host.requests.push(request);
+      if (host.reply === "lost") return new Promise<never>(() => {});
       host.lines.set(request.idempotencyKey, request);
       if (host.reply === "ack")
         return {
@@ -168,6 +115,9 @@ async function editor(
       try {
         const handle = await client.loadDocument(file.bytes.slice());
         pages = handle.pageIds;
+        // The editor's worker keeps the session's policy across loads
+        // (session-role.tsx); the in-process engine is told again.
+        await client.setSessionPolicy({ role: "filler", overrides: [] });
         return true;
       } catch {
         return false;
@@ -302,6 +252,128 @@ describe("embedded jobs over the engine", () => {
     });
     expect((await second).jobId).toBe("B");
     expect(session.verification().active?.jobId).toBe("B");
+  });
+
+  test("DL-R07 — a customer proof for A, a switch to B, one rejected field, then A's late proof and host reply: B never inherits A's approval, unknown permissions enlarge nothing, and a retry makes one basket line", async () => {
+    const { bytes: a } = await template(CARD);
+    const { bytes: b, logoId } = await template(CARD);
+    const host = hostAdapter();
+    const { client, session } = await editor(host, { timeoutMs: 60 });
+    // A's customer proof: checked, priced, approved, submitted; the shop's
+    // answer is still on its way, and a second proof check of A's is too.
+    await session.load({ bytes: a, jobId: "A", values: { name: "Ada" } });
+    expect((await session.checkProof()).ok).toBe(true);
+    session.setQuote({
+      quoteId: "qA",
+      quantity: 250,
+      total: "€39.00",
+      currency: "EUR",
+    });
+    session.approve();
+    host.reply = "later";
+    const sentA = session.submit();
+    expect(sentA.ok).toBe(true);
+    const requestA = (sentA as { request: SubmitRequest }).request;
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const read = client.templateFields.bind(client);
+    let hold = true;
+    client.templateFields = async () => {
+      const rows = await read();
+      if (hold) {
+        hold = false;
+        await held;
+      }
+      return rows;
+    };
+    const lateProofA = session.checkProof();
+
+    // The host switches to B; then one of B's fields is rejected.
+    await session.load({ bytes: b, jobId: "B", values: { name: "Bea" } });
+    client.templateFields = read;
+    const rejected = await client.setTemplateFields([
+      { name: "name", value: { kind: "text", text: "Beatrice Bartholomew" } },
+    ]);
+    expect(rejected.ok).toBe(false);
+    expect(await valueOf(client, "name")).toEqual({
+      kind: "text",
+      text: "Bea",
+    });
+
+    // A's late proof and A's late host reply arrive.
+    release();
+    expect(await lateProofA).toEqual({ ok: false, reason: "stale" });
+    expect(
+      session.acknowledge({
+        requestId: requestA.requestId,
+        accepted: true,
+        quantity: 250,
+      }),
+    ).toBe(false);
+    // B inherits nothing of A's: no proof, no quote, no approval, no
+    // request; it cannot be submitted.
+    expect(session.review()).toEqual({
+      proofId: null,
+      quote: null,
+      approved: null,
+      changed: null,
+    });
+    expect(session.submission()).toEqual({ state: "idle" });
+    expect(session.submit()).toEqual({ ok: false, reason: "notReady" });
+
+    // Permissions the editor does not know enlarge nothing: the filler
+    // still may not move B's locked frame.
+    const { denials, diagnostics } = permissionDenials({
+      "item.move": true,
+      "template.author": true,
+    });
+    expect(denials).toEqual([]);
+    expect(diagnostics.map((d) => d.code)).toEqual([
+      "unknownPermission",
+      "unknownPermission",
+    ]);
+    const move = await client.mutate({
+      op: "moveFrame",
+      args: { frameId: logoId, transform: [1, 0, 0, 1, 20, 20] },
+    } as never);
+    expect(move).toMatchObject({
+      kind: "mutationFailed",
+      payload: { error: { kind: "notPermitted" } },
+    });
+
+    // B's own proof, approved and submitted; the request is lost on the
+    // way. A second press sends nothing; the deadline passes; the editor
+    // asks before it retries; the retry carries the same key.
+    expect((await session.checkProof()).ok).toBe(true);
+    session.approve();
+    host.reply = "lost";
+    const sentB = session.submit();
+    expect(sentB.ok).toBe(true);
+    expect(session.submit()).toEqual(sentB);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(session.submission()).toMatchObject({
+      state: "unconfirmed",
+      reason: "timeout",
+      retryable: false,
+    });
+    expect(await session.checkStatus()).toMatchObject({
+      state: "unconfirmed",
+      retryable: true,
+    });
+    host.reply = "ack";
+    const retried = session.retry();
+    expect(retried?.idempotencyKey).toBe(
+      (sentB as { request: SubmitRequest }).request.idempotencyKey,
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(session.submission()).toMatchObject({ state: "confirmed" });
+    // Pressed again once confirmed: nothing more is sent.
+    session.submit();
+    await new Promise((r) => setTimeout(r, 0));
+    const linesOfB = [...host.lines.values()].filter((r) => r.jobId === "B");
+    expect(linesOfB).toHaveLength(1);
+    expect(host.requests.filter((r) => r.jobId === "B")).toHaveLength(2);
   });
 
   test("without a second engine, a refused job puts the previous document back", async () => {

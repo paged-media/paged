@@ -53,6 +53,17 @@ import type { HostActions, ShellAccess } from "../app/instance";
 import { openSideDocument } from "../compare/side-engine";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
 import {
+  hostSettingsPolicy,
+  setHostSettingsPolicy,
+  type HostSettings,
+} from "./host-settings";
+import {
+  EXPORT_PDF_COMMAND,
+  assertPermitted,
+  permissionDenials,
+  type EditorPermissions,
+} from "./permissions";
+import {
   assertEmbeddable,
   isEditorError,
   unknownSample,
@@ -142,6 +153,16 @@ export interface EditorConfig {
   /** How long a host action (save, submit, its status) may take before it
    *  counts as unanswered, in ms (default 30 s): a `hostTimeout`. */
   hostTimeoutMs?: number;
+  /** What the customer may do beyond filling the document (editor ADR
+   *  1252): `export`, `open`, `place`, each allowed unless set to false. A
+   *  permission withheld is refused at every door: menus, the context
+   *  menu, shortcuts, command search, pins, drops, scripts and this API
+   *  (`exportPdf` refuses with `notPermitted`). Only false changes
+   *  anything; an unknown name is ignored and reported as a diagnostic. */
+  permissions?: EditorPermissions;
+  /** Settings the host provides (the brief's 12.31): shown as the host's
+   *  in the Settings directory and kept through a local reset. */
+  settings?: HostSettings;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -377,6 +398,7 @@ export async function createEditor(
   // when it runs.
   let session: JobSession | null = null;
   let emitLater: ((event: EditorEvent) => void) | null = null;
+  const storage = storageOf(config.storage);
   const mounted = mountEditor(element, {
     profile,
     actions: timedActions(
@@ -394,10 +416,22 @@ export async function createEditor(
     ),
     library: false,
     strings,
+    ...(config.permissions ? { permissions: config.permissions } : {}),
     onShell: (shell) => resolveShell(shell),
     ...(config.engineWasm ? { engineWasm: config.engineWasm } : {}),
-    storage: storageOf(config.storage),
+    storage,
   });
+  // The Settings directory's view of the host (the brief's 12.31): set
+  // before the shell first renders.
+  setHostSettingsPolicy(
+    mounted.instance.scope,
+    hostSettingsPolicy({
+      storage,
+      storageKind: storageKind(config.storage),
+      ...(config.settings ? { settings: config.settings } : {}),
+      hostSaves: typeof config.actions?.save === "function",
+    }),
+  );
   const shell = await shellReady;
   await mounted.instance.services.boot.settled();
   const { client, paged, registries } = shell;
@@ -497,6 +531,7 @@ export async function createEditor(
         restart: has("restart"),
       },
       diagnostics: [
+        ...permissionDenials(config.permissions).diagnostics,
         ...missingHandlers(
           resolved.regions,
           actions as Record<string, unknown>,
@@ -567,6 +602,10 @@ export async function createEditor(
     },
     save: () => client.exportPaged(),
     async exportPdf(options = {}) {
+      // The one permission check (editor ADR 1252): the API asks what
+      // File ▸ Export asks. The engine does not refuse an export yet
+      // (Direct Layout EN-3); this is the editor's refusal.
+      assertPermitted(registries.commands, EXPORT_PDF_COMMAND, "exportPdf");
       const r = await client.exportPdf(options);
       return r.bytes;
     },
@@ -638,6 +677,7 @@ export async function createEditor(
       offAliases();
       jobs.dispose();
       setJobSession(mounted.instance.scope, null);
+      setHostSettingsPolicy(mounted.instance.scope, null);
       listeners.clear();
       for (const name of themed) shell.root.style.removeProperty(name);
       mounted.dispose();

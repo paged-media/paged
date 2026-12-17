@@ -30,6 +30,7 @@ import type { CanvasClient, Role } from "@paged-media/client";
 import type {
   CommandContribution,
   DirectLayoutRequest,
+  FeatureId,
   IdAliases,
   PagedEditor,
   PanelContribution,
@@ -329,6 +330,9 @@ export interface EditorInstance {
   readonly profile: ResolvedProfile;
   readonly surfaces: EditorSurfaces;
   readonly actions: HostActions;
+  /** The features the host's permissions withhold (editor ADR 1252): set
+   *  as denials before the first paint, a ceiling no rule lifts. */
+  readonly denials: readonly FeatureId[];
   readonly problems: readonly ProfileProblem[];
   /** Called once the editor's client exists. */
   readonly onClient?: (client: CanvasClient) => void;

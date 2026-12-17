@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { setDocumentSaver, setEngineRestart } from "@paged-media/shell";
 import { PAGED_FILE_SAVE_PAGED } from "../../commands/app";
 import { hostCommands, type EditorInstance } from "../instance";
@@ -29,6 +29,12 @@ export function useHostWiring(
   instance: EditorInstance,
   registries: Registries,
 ): void {
+  // Editor ADR 1252 — the host's permissions, as denials, before the first
+  // paint: what the host withheld is never drawn, offered or run.
+  useLayoutEffect(() => {
+    if (instance.denials.length > 0)
+      registries.features.deny?.(instance.denials);
+  }, [instance, registries]);
   // Host actions as commands (docs/composable-editor.md §8.3): registered
   // only when the host supplies them, so a profile can place them in a
   // region (the actions bar, the header) and a feature can switch them off.

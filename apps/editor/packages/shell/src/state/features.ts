@@ -25,9 +25,15 @@
 // the order they were set, so the newest wins and a predicate may defer to
 // the older answer. Everything is on until a rule says otherwise.
 //
-// Features shape the UI. They are not security: a disabled command is still
-// reachable from a script or a plugin. What must not happen to a document is
-// a permission, checked by the engine.
+// Features shape the UI. They are not security: what must not happen to a
+// document is a permission, checked by the engine.
+//
+// A denial (`deny`) is the host's permission as the editor models it
+// (editor ADR 1252): a ceiling no rule lifts, set when the editor mounts.
+// Every door asks `allows` — the menus, the context menu, shortcuts, command
+// search, pinned items, a script's or a plugin's `invoke`, drops and the
+// embedding API — so one denial closes them all. It is still the editor's
+// refusal, not the engine's: a gap the engine's own permissions close.
 
 import { globMatches } from "../profile/adjust";
 import type { Disposable } from "../registries/types";
@@ -87,12 +93,19 @@ export interface FeatureStore {
   rules(): readonly { pattern: FeatureId; rule: FeatureRule }[];
   /** Fires after any rule changes. */
   onChange(handler: () => void): Disposable;
+  /** Withhold a feature for good: no rule set before or after enables it
+   *  (the host's permissions, editor ADR 1252). Optional for a store that
+   *  predates it. */
+  deny?(pattern: FeatureId | readonly FeatureId[]): void;
+  /** The denials, oldest first. */
+  denials?(): readonly FeatureId[];
 }
 
 export function createFeatureStore(
   getState: () => unknown = () => undefined,
 ): FeatureStore {
   let rules: { pattern: FeatureId; rule: FeatureRule }[] = [];
+  let denied: FeatureId[] = [];
   const listeners = new Set<() => void>();
   const changed = () => {
     for (const listener of [...listeners]) {
@@ -119,6 +132,7 @@ export function createFeatureStore(
       if (rules.length !== before) changed();
     },
     isEnabled(id) {
+      if (denied.some((pattern) => globMatches(pattern, id))) return false;
       let answer = true;
       for (const { pattern, rule } of rules) {
         if (!globMatches(pattern, id)) continue;
@@ -137,6 +151,13 @@ export function createFeatureStore(
     },
     allows: (kind, id) => store.isEnabled(`${kind}:${id}`),
     rules: () => rules,
+    deny(pattern) {
+      const add = asList(pattern).filter((p) => !denied.includes(p));
+      if (add.length === 0) return;
+      denied = [...denied, ...add];
+      changed();
+    },
+    denials: () => denied,
     onChange(handler) {
       listeners.add(handler);
       return { dispose: () => listeners.delete(handler) };

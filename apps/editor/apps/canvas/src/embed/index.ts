@@ -63,6 +63,12 @@ export type {
   SubmitRequest,
   SubmitStatus,
 } from "./submission";
+export type { EditorPermissions } from "./permissions";
+export type {
+  HostSettings,
+  HostSettingsPolicy,
+  SettingValue,
+} from "./host-settings";
 export type {
   Diagnostic,
   DiagnosticCode,

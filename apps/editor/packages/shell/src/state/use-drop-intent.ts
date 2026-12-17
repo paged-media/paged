@@ -29,7 +29,10 @@ import {
   dropIntentDrag,
   type DropIntentDrag,
 } from "../overlays/drop-intent-overlay";
-import { PLACE_DROPPED_COMMAND } from "./commands/file-commands";
+import {
+  PAGED_FILE_OPEN_IDML,
+  PLACE_DROPPED_COMMAND,
+} from "./commands/file-commands";
 import {
   resolveDropIntent,
   revalidateDrop,
@@ -125,7 +128,13 @@ export function useDropIntent(
       target,
       needsSave: documentNeedsSave(scope),
       role,
-      canPlace: Boolean(editor?.registries.commands.get(PLACE_DROPPED_COMMAND)),
+      // The one permission check (editor ADR 1252): a drop asks what the
+      // menus, shortcuts and search ask, whether the command is offered.
+      canPlace:
+        Boolean(editor?.registries.commands.get(PLACE_DROPPED_COMMAND)) &&
+        (editor?.registries.commands.offered?.(PLACE_DROPPED_COMMAND) ?? true),
+      canOpen:
+        editor?.registries.commands.offered?.(PAGED_FILE_OPEN_IDML) ?? true,
       importer: (f) => {
         const imp = importers?.resolve(f.name ?? "", f.type || undefined);
         return imp ? { title: imp.title } : null;

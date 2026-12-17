@@ -199,6 +199,34 @@ export interface FeatureStore {
   rules(): readonly { pattern: FeatureId; rule: FeatureRule }[];
   /** Fires after any rule changes. */
   onChange(handler: () => void): { dispose(): void };
+  /** The features the host's permissions withhold: no rule lifts them. */
+  denials?(): readonly FeatureId[];
+}
+
+/** A setting's value as a host gives it. */
+export type SettingValue = string | number | boolean;
+
+/** Settings the host provides (`EditorConfig.settings`). */
+export interface HostSettings {
+  /** Values the host fixes, by setting id (`units.geometry`,
+   *  `grid.interval`, `interface.language`). */
+  readonly values?: Readonly<Record<string, SettingValue>>;
+}
+
+/** What the customer may do beyond filling the document, each allowed
+ *  unless set to false. A withheld permission is refused at every door:
+ *  the menus, the context menu, shortcuts, command search, pinned items,
+ *  drops, scripts and the API (`exportPdf` refuses with `notPermitted`).
+ *  Only false changes anything; a name the editor does not know is
+ *  ignored and reported as a `diagnostic`. The engine does not refuse an
+ *  export itself yet: the refusal is the editor's. */
+export interface EditorPermissions {
+  /** Export or download the document (PDF, IDML, SVG, assets). */
+  readonly export?: boolean;
+  /** Open or import another file, from a menu or a drop. */
+  readonly open?: boolean;
+  /** Place a file into the document. */
+  readonly place?: boolean;
 }
 
 // ── The host ────────────────────────────────────────────────────────────
@@ -281,6 +309,11 @@ export interface EditorConfig {
   /** How long a host action (save, submit, its status) may take before it
    *  counts as unanswered, in ms (default 30 s). */
   hostTimeoutMs?: number;
+  /** What the customer may do beyond filling the document. */
+  permissions?: EditorPermissions;
+  /** Settings the host provides: the editor's Settings show them as the
+   *  host's, and a local reset never changes them. */
+  settings?: HostSettings;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -692,6 +725,8 @@ export interface MountOptions {
   /** Where the editor keeps its settings; default memory, for this
    *  editor's lifetime (as `EditorConfig.storage`). */
   storage?: EditorStorage;
+  /** As `EditorConfig.permissions`. */
+  permissions?: EditorPermissions;
 }
 
 /** A mounted editor without the handle: only its disposal. */
