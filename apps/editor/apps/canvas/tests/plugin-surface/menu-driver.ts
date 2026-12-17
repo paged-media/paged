@@ -21,7 +21,7 @@
 // the real menu bar, the way a user does, and record what clicking it did.
 //
 // WHERE AN ENTRY LIVES ON THE BAR. A bundle names a path; the bar
-// (packages/shell/src/chrome/menu/MenuBar.tsx) decides where it shows:
+// (packages/shell/src/chrome/menu/tree.ts) decides where it shows:
 //
 //   · a path under a CORE menu stays there (`Edit/Select same/Fill` →
 //     Edit ▸ Select same ▸ Fill), except a two-segment `Insert …` verb,
@@ -54,7 +54,7 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** The bar's fixed menus (MenuBar.tsx `CORE_MENUS`). */
+/** The bar's fixed menus (chrome/menu/tree.ts `CORE_MENUS`). */
 const CORE_MENUS = [
   "File",
   "Edit",

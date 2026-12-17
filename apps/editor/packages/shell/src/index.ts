@@ -1010,13 +1010,9 @@ export {
   type CommandNeed,
 } from "./registries/command-reasons";
 export { entryApplicability } from "./registries/types";
-export {
-  MenuBar,
-  CONTEXT_MENU_ROOT,
-  CORE_MENUS,
-  nativeKey,
-  prettyKey,
-} from "./chrome/menu/MenuBar";
+export { MenuBar } from "./chrome/menu/MenuBar";
+export { CONTEXT_MENU_ROOT, CORE_MENUS } from "./chrome/menu/tree";
+export { nativeKey, prettyKey } from "./chrome/menu/accelerators";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────
 export {

@@ -31,7 +31,7 @@ import {
 } from "../components/ui/command";
 import { AI_ASK_COMMAND } from "../ai/editor-ai";
 import { aiUnavailableText, useAiAvailability } from "../ai/availability";
-import { acceleratorLookup } from "./menu/MenuBar";
+import { acceleratorLookup } from "./menu/accelerators";
 import { PoweredByClaude } from "../ai/powered-by-claude";
 import { Icon } from "../icons";
 import { paletteScore } from "./palette-score";

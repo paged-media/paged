@@ -37,7 +37,7 @@ import {
   type EditContextFrame,
 } from "../state/edit-context-stack";
 import { CONTEXT_TOOLBAR } from "./messages";
-import { prettyKey } from "./menu/MenuBar";
+import { prettyKey } from "./menu/accelerators";
 import {
   FOCUS_WORKSPACE_COMMAND,
   FOCUS_WORKSPACE_KEYS,

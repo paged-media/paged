@@ -53,7 +53,7 @@ import { useOptionalPaged } from "../state/paged-editor";
 import { focusReturnOf, useFocusReturn } from "../focus/focus-return";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
-import { nativeKey, prettyKey } from "./menu/MenuBar";
+import { nativeKey, prettyKey } from "./menu/accelerators";
 import { CONTEXT_MENU } from "./messages";
 import { useStrings } from "@paged-media/strings";
 
