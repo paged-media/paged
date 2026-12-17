@@ -414,9 +414,10 @@ describe("the Direct Layout body (SH-1)", () => {
       ...shell.root.querySelectorAll("[data-dl-shelf-drawer]"),
     ].map((el) => el.getAttribute("data-dl-shelf-drawer"));
     expect(drawers).toEqual(["preflight", "links"]);
+    // No layout check has run in this editor: it says so (07.11).
     expect(
       shell.q("[data-dl-preflight]")?.getAttribute("data-dl-preflight"),
-    ).toBe("clear");
+    ).toBe("unchecked");
     await act(async () => {
       shell.q('[data-dl-shelf-drawer="links"]')!.click();
     });

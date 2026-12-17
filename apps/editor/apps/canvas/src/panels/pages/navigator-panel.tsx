@@ -24,15 +24,26 @@
 
 import {
   PanelToolbar,
+  pickPage,
   ToolbarBtn,
   useCamera,
   useCanvasClient,
   useDocument,
+  useEditorScope,
+  usePageSelection,
   type PanelProps,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { useState } from "react";
+
 import { Navigator as PageNavigator } from "../../ui/Navigator";
 import { useAnimatedCamera } from "../../ui/useAnimatedCamera";
+import {
+  DELETE_PAGES,
+  DeletePagesDialog,
+  pinPages,
+  type PagesPin,
+} from "./delete-pages-dialog";
 
 const M = defineMessages("app.navigatorPanel", {
   noDocument: "No document loaded.",
@@ -45,6 +56,11 @@ export function NavigatorPanel(_props: PanelProps) {
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
   const client = useCanvasClient();
+  // The page selection (the shell's store): the tiles pick it, Delete
+  // pages pins it.
+  const scope = useEditorScope();
+  const picked = usePageSelection();
+  const [pin, setPin] = useState<PagesPin | null>(null);
 
   if (!handle || handle.pageCount === 0) {
     return (
@@ -63,6 +79,8 @@ export function NavigatorPanel(_props: PanelProps) {
   // row selection to speak of (clicking a thumbnail navigates), so
   // there is no "current page" here that is not just "where the camera
   // is". The list panel keeps the after-the-selection behaviour.
+  const order = handle.pageIds.map(String);
+
   const onNew = () => {
     const last = handle.pageIds[handle.pageIds.length - 1] ?? null;
     void client
@@ -78,6 +96,15 @@ export function NavigatorPanel(_props: PanelProps) {
           label={strings.t(M.addPage)}
           onClick={onNew}
         />
+        <ToolbarBtn
+          icon="ui-trash"
+          testId="delete-pages"
+          label={strings.t(
+            picked.length > 0 ? DELETE_PAGES.open : DELETE_PAGES.openFirst,
+          )}
+          disabled={picked.length === 0}
+          onClick={() => setPin(pinPages(picked, order))}
+        />
       </PanelToolbar>
       <PageNavigator
         pageIds={handle.pageIds}
@@ -86,7 +113,10 @@ export function NavigatorPanel(_props: PanelProps) {
         snapshots={snapshots}
         viewportSize={viewportSize}
         onCameraChange={animateCamera}
+        selected={picked}
+        onPick={(pageId, how) => pickPage(scope, pageId, how, order)}
       />
+      {pin && <DeletePagesDialog pin={pin} onClose={() => setPin(null)} />}
     </>
   );
 }

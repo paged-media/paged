@@ -58,6 +58,7 @@ import {
   focusWorkspaceStrings,
   setFocusWorkspace,
   useFocusWorkspace,
+  useFocusWorkspaceKey,
 } from "./focus-workspace";
 import { COCKPIT } from "./messages";
 import { ModuleViewHost } from "./ModuleViewHost";
@@ -133,6 +134,8 @@ export function CanvasColumn({
       ? "ready"
       : undefined;
   const focusWords = focusWorkspaceStrings();
+  // The brief's 07.12: the exit names the shortcut this platform runs.
+  const focusKey = useFocusWorkspaceKey();
 
   return (
     <main
@@ -212,6 +215,11 @@ export function CanvasColumn({
           >
             <Icon name="ui-x" size={14} />
             {focusWords.exit}
+            {focusKey !== null && (
+              <kbd data-focus-exit-key style={focusKeyStyle}>
+                {focusKey}
+              </kbd>
+            )}
           </button>
         )}
       </CanvasDropZone>
@@ -249,6 +257,12 @@ export function CanvasColumn({
     </main>
   );
 }
+
+const focusKeyStyle: CSSProperties = {
+  fontFamily: "var(--font-sans)",
+  fontSize: 11,
+  color: "var(--pg-text-secondary)",
+};
 
 const focusExitStyle: CSSProperties = {
   position: "absolute",

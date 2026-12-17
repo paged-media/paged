@@ -104,7 +104,7 @@
       "source": "apps/editor/packages/shell/src/chrome/PanelRail.tsx",
       "track": "SH",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "Window menu by category (`PagedShell.tsx` `windowMenuGroup` L549). \"Show X\" commands (`state/commands/registry-derived.ts` L111). PanelRail. `PanelContribution.source` gives the owner. `features.allows` filters.",
       "delta": "`chrome/PanelPicker.tsx`: one picker from Window ▸ All panels, group +, and the shelf. Show owner and current location from the layout model. Rank profile-filtered title + aliases + related. Reopening an open tab focuses it (Activity already keeps its state)."
     },
@@ -117,7 +117,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/RightDock.tsx",
       "track": "SH",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "None (ADR 002).",
       "delta": "Layout model + drag preview + Move… dialog. A workspace undo stack separate from engine history. Focus the moved tab."
     },
@@ -130,7 +130,7 @@
       "source": "apps/editor/apps/canvas/src/panels/properties-panel.tsx",
       "track": "SH",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "Left-dock pin only. Properties \"steer\" pinned to a selection key (`canvas/src/panels/properties-panel.tsx` L270).",
       "delta": "Separate per-panel `keepOpen` and `lockedTarget`. Draft held against the locked target. Apply/Discard gate before following selection again. Target removed state with \"copy value\"."
     },
@@ -143,7 +143,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "track": "SH",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "Per-mode blobs only.",
       "delta": "`paged.workspaces.v1` {name, schemaVersion, include flags}. Rename/Replace with a diff preview. Never store auto-collapse. Storage-failure notice. Session copy."
     },
@@ -221,7 +221,7 @@
       "source": "apps/editor/packages/shell/src/state/navigation-history.ts",
       "track": "SH",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "Camera stack (`navigation-history.ts`).",
       "delta": "`Location{docId, pageId, zoomStrategy, anchor, scope, selection, query, label}`. Coalesce camera drags into one return point. Popover with recent + saved views. Fall back to the nearest surviving page with a notice."
     },
@@ -247,7 +247,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/focus-workspace.ts",
       "track": "SH",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`cockpit/focus-workspace.ts` is a single flag. Exit button (`CockpitLayout` L410). W and proof already independent.",
       "delta": "Per-region \"visible while focused\" preferences. Shortcut shown on exit. Restore the focus owner (`focus/focus-return.ts`)."
     },

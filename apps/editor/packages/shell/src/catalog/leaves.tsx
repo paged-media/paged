@@ -327,6 +327,13 @@ function useLeafDraft(props: Record<string, unknown>): {
   return key === null ? {} : { draft: draft?.text ?? null, onDraft: setText };
 }
 
+/** The leaf's draft key, on its element: a surface around the field (a
+ *  panel locked to an object, Direct Layout 07.03) finds the draft it
+ *  holds there. */
+function draftKeyOf(props: Record<string, unknown>): string | undefined {
+  return typeof props.draftKey === "string" ? props.draftKey : undefined;
+}
+
 /** The value is data-bound (`props.bound`, PropertyField's verdict). */
 function boundOf(props: Record<string, unknown>): boolean | string | undefined {
   return props.bound === true || typeof props.bound === "string"
@@ -349,7 +356,11 @@ export function LengthLeaf({ value, onCommit, props }: LeafProps) {
   const draft = useLeafDraft(props);
   return (
     <LeafRow {...rowProps(props)}>
-      <span data-seam={seam ? "true" : undefined} className="contents">
+      <span
+        data-seam={seam ? "true" : undefined}
+        data-draft-key={draftKeyOf(props)}
+        className="contents"
+      >
         <LengthInput
           {...numericChromeOf(props)}
           {...draft}
@@ -388,7 +399,11 @@ export function NumericScrubLeaf({ value, onCommit, props }: LeafProps) {
   const draft = useLeafDraft(props);
   return (
     <LeafRow {...rowProps(props)}>
-      <span data-seam={seam ? "true" : undefined} className="contents">
+      <span
+        data-seam={seam ? "true" : undefined}
+        data-draft-key={draftKeyOf(props)}
+        className="contents"
+      >
         <NumberInput
           {...numericChromeOf(props)}
           {...draft}

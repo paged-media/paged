@@ -60,6 +60,13 @@ export function usePageNavigator({
       const [vw, vh] = viewportSize;
       navigateCamera(
         fitCamera(vw, vh, target, 40, cameraDestination().rotation ?? 0),
+        {
+          strategy: "fitPage",
+          pageIds: pageIndices
+            .map((i) => handle?.pageIds[i])
+            .filter((id): id is NonNullable<typeof id> => id != null)
+            .map(String),
+        },
       );
     });
     return () => setCockpitPageNavigator(instance.scope, null);
