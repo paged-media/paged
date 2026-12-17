@@ -53,6 +53,7 @@ const M = defineMessages("shell.containedError", {
   replacePrompt: "the unsaved changes prompt",
   recoveryPrompt: "the recovery prompt",
   commandPalette: "the command palette",
+  saveDialog: "the save dialog",
 });
 
 /** The names of the shell's own dialogs, for `DialogErrorBoundary`. */
@@ -62,6 +63,7 @@ export const DIALOG_NAMES = {
   replacePrompt: M.replacePrompt,
   recoveryPrompt: M.recoveryPrompt,
   commandPalette: M.commandPalette,
+  saveDialog: M.saveDialog,
 } as const;
 
 interface BoundaryProps {

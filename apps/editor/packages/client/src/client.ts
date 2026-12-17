@@ -852,6 +852,25 @@ export class CanvasClient {
   }
 
   /**
+   * The open document's revision as the editor counts it: the replies
+   * that may have changed it since it was opened (see {@link markSaved}
+   * for what counts). The save dialogs name the revision a library
+   * version and a file hold, and the edits between them (Direct Layout
+   * 13.12).
+   */
+  get editsSinceOpen(): number {
+    return this.core.editCount - this.core.openedAtEdit;
+  }
+
+  /** Edits since the last save, or since the document was opened when it
+   *  was never saved (the replace question names them, 13.14). */
+  get unsavedEdits(): number {
+    return (
+      this.core.editCount - (this.core.savedAtEdit ?? this.core.openedAtEdit)
+    );
+  }
+
+  /**
    * Record a save: from now until the next edit, `documentMeta()`
    * answers `dirty: false`.
    *

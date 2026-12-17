@@ -27,47 +27,89 @@
 //   4. otherwise a commit in the local library (ADR 180) — alongside,
 //      never instead of, the file: a library failure is noted and the file
 //      write goes on;
-//   5. a write BACK to the file the document was opened from (A5), when
-//      there is one;
-//   6. otherwise — no file, or the file did not take them — a download.
+//   5. a write to the document's file: the one it was opened from (A5) or
+//      the one just chosen (Save a working copy, Direct Layout 13.11);
+//   6. otherwise — no file — a download, named as one, unless the library
+//      is the document's chosen destination.
 //
 // Before all of them, the first save of an imported source (an IDML
 // package, a PDF, a Word file) asks where its `.paged` goes (editor ADR
-// 1248): the imported file is never written, and the file chosen is where
-// every later save goes. A cancelled question saves nothing.
+// 1248; the Save a working copy dialog, 13.11): the imported file is never
+// written. The file chosen becomes the destination of every later save only
+// once the write landed; a cancelled question saves nothing and says so.
+//
+// A FAILED FILE WRITE IS A CONFLICT, NOT A DOWNLOAD (13.12). When the file
+// does not take the bytes (permission refused, the file moved, or changed
+// on disk since this editor read or wrote it), nothing is downloaded behind
+// the person's back and the document stays edited: the header reads "Saved
+// locally · Not synced" when the library holds the bytes, and Couldn't
+// update file says where the work is and offers Retry access and Save a
+// copy.
 //
 // Each step reports into the editor's save state, so the header says what
 // happened: "Saved" only when the document's own target (the file, the
-// host) holds the bytes, "Saved locally · Not synced" when the library or
-// the download holds them and the file did not take them (D-10), "Couldn't
-// save" when nothing does. A save that throws still throws: the caller
-// reports it in Problems.
+// host) holds the bytes, "Saved locally · Not synced" when the library
+// holds them and the file did not take them (D-10), "Couldn't save" when
+// nothing does. A save that throws still throws: the caller reports it in
+// Problems.
 
 import type { SaveStateStore } from "@paged-media/repository";
 import {
+  askWorkingCopy,
   commitSave,
   getOpenFileHandle,
   importedSourceName,
+  noteDownloadRequested,
+  openFileConflict,
+  operationFeedbackOf,
   pickPagedDestination,
   saveStateOf,
-  setOpenFileHandle,
+  savesToLibraryOnly,
+  setLibraryDestination,
   writeBackToOpenFile,
+  writeToChosenFile,
   type DestinationChoice,
   type EditorScope,
+  type WorkingCopyAnswer,
+  type WorkingCopyPurpose,
+  type WritableFileHandle,
+  type WriteBackResult,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.savePaged", {
   pagedDocument: "Paged document",
+  save: "save",
+  saveCopy: "save a copy",
+  noLocation: "no location was chosen",
+  copySaved: "Saved a copy as {name}",
+  copyDownload: "Download started: {name}",
+  updateFile: "update {name}",
+  notWritten:
+    "the file did not take the save; this browser's library and the document still hold the work",
+  review: "Review…",
 });
 
 /** What the save needs of the engine client. */
 export interface SaveClient {
   exportPaged(): Promise<Uint8Array>;
   readonly editMark: number;
+  /** The document's revision (edits since it was opened), when the client
+   *  counts it: the save records which revision each copy holds. */
+  readonly editsSinceOpen?: number;
   markSaved(mark?: number): void;
   documentMeta(): Promise<{ documentName?: string | null }>;
 }
+
+/** How this save goes about the document's file (Couldn't update file's
+ *  answers, 13.12). */
+export type SaveMode =
+  /** A save: the file as it is. */
+  | "save"
+  /** Retry access: ask the file for access again first. */
+  | "retry"
+  /** Replace file: write over a file that changed on disk. */
+  | "overwrite";
 
 export interface SavePagedContext {
   scope: EditorScope;
@@ -84,10 +126,11 @@ export interface SavePagedContext {
   /** Hands the bytes to the browser as a download (a DOM `<a download>`
    *  in the app). */
   download?: (bytes: Uint8Array, fileName: string) => void;
-  /** Asks where the first save of an imported source goes (the app:
-   *  `chooseSaveDestination`). Absent: no way to ask, and that save
-   *  downloads. */
+  /** Asks where the first save of an imported source goes when no Save a
+   *  working copy dialog is mounted (the app: `chooseSaveDestination`).
+   *  Absent: no way to ask, and that save downloads. */
   chooseDestination?: (suggestedName: string) => Promise<DestinationChoice>;
+  mode?: SaveMode;
   now?: () => number;
 }
 
@@ -101,6 +144,10 @@ export function chooseSaveDestination(
 /** The `.paged` file name a document saves under. */
 const pagedName = (baseName: string): string =>
   `${baseName.replace(/\.(paged|idml)$/i, "")}.paged`;
+
+/** The name Save a copy suggests: `Annual-copy.paged`. */
+export const copyName = (fileName: string): string =>
+  `${fileName.replace(/\.paged$/i, "")}-copy.paged`;
 
 const MIME = "application/x-paged+zip";
 
@@ -117,35 +164,206 @@ function browserDownload(bytes: Uint8Array, fileName: string): void {
 const detailOf = (err: unknown): string | null =>
   err instanceof Error ? err.message : err == null ? null : String(err);
 
-/**
- * Editor ADR 1248 (A5) — the first save of an imported source asks for a
- * `.paged` destination, which every later save writes to. False: the user
- * cancelled, and nothing is saved. An embedding host stores the document
- * itself and is never asked about.
- */
-async function destinationChosen(ctx: SavePagedContext): Promise<boolean> {
-  const imported = importedSourceName(ctx.scope);
-  if (ctx.hostSave || imported === null || !ctx.chooseDestination) return true;
-  const base = ctx.sourceName || imported.replace(/\.[^.]+$/, "") || "document";
-  const choice = await ctx.chooseDestination(pagedName(base));
-  if (choice.kind === "cancelled") return false;
+/** Where this save writes, when it is not the document's own destination:
+ *  a file just chosen (committed as the destination only once written),
+ *  the library, or a named download. */
+type Chosen =
+  | { kind: "file"; handle: WritableFileHandle; commit: boolean }
+  | { kind: "library" }
+  | { kind: "download"; name: string };
+
+/** Ask where the bytes go: the Save a working copy dialog when one is
+ *  mounted, else the platform's picker (`chooseDestination`). */
+async function askWhere(
+  ctx: SavePagedContext,
+  purpose: WorkingCopyPurpose,
+  source: string | null,
+  suggestedName: string,
+): Promise<Chosen | "cancelled"> {
+  const asked = askWorkingCopy(ctx.scope, {
+    purpose,
+    source,
+    suggestedName,
+    useForFutureSaves: purpose === "first-save",
+  });
+  if (asked) return fromAnswer(await asked);
+  if (!ctx.chooseDestination) return { kind: "download", name: suggestedName };
+  const choice = await ctx.chooseDestination(suggestedName);
+  if (choice.kind === "cancelled") return "cancelled";
   // Unavailable: no way to ask here; the save downloads, as one with no
   // destination does, and the imported file is still not written.
-  if (choice.kind === "picked") setOpenFileHandle(ctx.scope, choice.handle);
-  return true;
+  return choice.kind === "picked"
+    ? { kind: "file", handle: choice.handle, commit: true }
+    : { kind: "download", name: suggestedName };
+}
+
+function fromAnswer(answer: WorkingCopyAnswer): Chosen | "cancelled" {
+  switch (answer.kind) {
+    case "cancelled":
+      return "cancelled";
+    case "file":
+      return {
+        kind: "file",
+        handle: answer.handle,
+        commit: answer.useForFutureSaves,
+      };
+    case "library":
+      return { kind: "library" };
+    case "download":
+      return { kind: "download", name: answer.name };
+  }
+}
+
+/** The Activity entry of a file that did not take a save (13.12). */
+const CONFLICT_KEY = "paged.save|file-conflict";
+
+/** Open Couldn't update file and keep the failure in Activity, with the
+ *  dialog as its remedy. */
+function reportFileConflict(
+  scope: EditorScope,
+  name: string,
+  revision: number | null,
+): void {
+  openFileConflict(scope, revision);
+  operationFeedbackOf(scope).report({
+    action: t(M.updateFile, { name }),
+    outcome: "conflict",
+    reason: t(M.notWritten),
+    document: "unchanged",
+    source: "paged.save",
+    key: CONFLICT_KEY,
+    channel: "problem",
+    persistent: true,
+    remedy: {
+      label: t(M.review),
+      run: () => openFileConflict(scope, revision),
+    },
+  });
+}
+
+/** A save reached the file: the Activity entry is resolved. */
+function resolveFileConflict(scope: EditorScope): void {
+  operationFeedbackOf(scope).resolve(CONFLICT_KEY);
+}
+
+/** A save the person called off: said once, the document unchanged (the
+ *  open follow-up of A5: a cancelled question used to report nothing). */
+function reportCancelled(scope: EditorScope, action: string): void {
+  operationFeedbackOf(scope).report({
+    action,
+    outcome: "canceled",
+    reason: t(M.noLocation),
+    document: "unchanged",
+    source: "paged.save",
+    prominent: true,
+  });
+}
+
+/** The base name the document saves under. */
+async function baseNameOf(ctx: SavePagedContext): Promise<string> {
+  const fallback = ctx.sourceName || "document";
+  return ctx.client.documentMeta().then(
+    (meta) => meta.documentName || fallback,
+    // meta unavailable — keep the fallback name
+    () => fallback,
+  );
 }
 
 /** Save the open document; resolves once every step has reported. A save
- *  of an imported source whose destination question was cancelled does
- *  nothing and reports nothing. */
+ *  of an imported source whose destination question was cancelled stores
+ *  nothing and says so. */
 export async function savePagedFile(ctx: SavePagedContext): Promise<void> {
   const { scope } = ctx;
-  if (!(await destinationChosen(ctx))) return;
+  // Editor ADR 1248 (A5) — the first save of an imported source asks for a
+  // `.paged` destination, which every later save writes to. An embedding
+  // host stores the document itself and is never asked about.
+  const imported = importedSourceName(scope);
+  let chosen: Chosen | null = null;
+  if (!ctx.hostSave && imported !== null) {
+    const base =
+      ctx.sourceName || imported.replace(/\.[^.]+$/, "") || "document";
+    const where = await askWhere(ctx, "first-save", imported, pagedName(base));
+    if (where === "cancelled") {
+      reportCancelled(scope, t(M.save));
+      return;
+    }
+    chosen = where;
+  }
+  await runReported(ctx, chosen);
+}
+
+/**
+ * File ▸ Save a copy… and Couldn't update file's Save a copy (13.11,
+ * 13.12): ask where, then write the copy. A copy made the destination of
+ * later saves is a save (the state says so); one that is not changes no
+ * state and says where it went. The original file is never written.
+ */
+export async function savePagedCopy(ctx: SavePagedContext): Promise<void> {
+  const { scope } = ctx;
+  const handle = getOpenFileHandle(scope);
+  const base = await baseNameOf(ctx);
+  const suggested = copyName(handle?.name ?? pagedName(base));
+  const where = await askWhere(
+    ctx,
+    "copy",
+    importedSourceName(scope),
+    suggested,
+  );
+  if (where === "cancelled") {
+    reportCancelled(scope, t(M.saveCopy));
+    return;
+  }
+  if (where.kind === "library" || (where.kind === "file" && where.commit)) {
+    await runReported(ctx, where);
+    return;
+  }
+  // A copy beside the document: its bytes, written or downloaded, and the
+  // document's destination and state as they were.
+  const bytes = await ctx.client.exportPaged();
+  const feedback = operationFeedbackOf(scope);
+  if (where.kind === "download") {
+    (ctx.download ?? browserDownload)(bytes, where.name);
+    noteDownloadRequested(scope, where.name, (ctx.now ?? Date.now)());
+    feedback.report({
+      action: t(M.saveCopy),
+      outcome: "success",
+      title: t(M.copyDownload, { name: where.name }),
+      source: "paged.save",
+      prominent: true,
+    });
+    return;
+  }
+  const written = await writeToChosenFile(scope, where.handle, bytes, MIME, {
+    commit: false,
+  });
+  if (written.kind === "written") {
+    feedback.report({
+      action: t(M.saveCopy),
+      outcome: "success",
+      title: t(M.copySaved, { name: written.name }),
+      source: "paged.save",
+      prominent: true,
+    });
+    return;
+  }
+  throw new Error(
+    `${written.kind === "failed" ? written.code : "no-target"}: the copy was not written`,
+  );
+}
+
+async function runReported(
+  ctx: SavePagedContext,
+  chosen: Chosen | null,
+): Promise<void> {
   const now = ctx.now ?? Date.now;
-  const report = saveStateOf(scope);
-  report.dispatch({ type: "save-started", at: now() });
+  const report = saveStateOf(ctx.scope);
+  report.dispatch({
+    type: "save-started",
+    at: now(),
+    revision: ctx.client.editsSinceOpen ?? null,
+  });
   try {
-    await runSave(ctx, report, now);
+    await runSave(ctx, report, now, chosen);
   } catch (err) {
     // Closes the running save: nothing stored reads as failed, something
     // stored as saved locally and not synced.
@@ -163,6 +381,7 @@ async function runSave(
   ctx: SavePagedContext,
   report: SaveStateStore,
   now: () => number,
+  chosen: Chosen | null,
 ): Promise<void> {
   const { scope, client } = ctx;
   // v66 — plugins with an edit session outside the document commit it
@@ -184,13 +403,8 @@ async function runSave(
   // What the bytes hold: an edit landing while they are written out is
   // not part of this save.
   const savedMark = client.editMark;
-  let baseName = ctx.sourceName || "document";
-  try {
-    const meta = await client.documentMeta();
-    if (meta.documentName) baseName = meta.documentName;
-  } catch {
-    /* meta unavailable — keep the fallback name */
-  }
+  const revision = client.editsSinceOpen ?? null;
+  const baseName = await baseNameOf(ctx);
   const fileName = pagedName(baseName);
   /** The document is saved as of `savedMark`: clean unless an edit landed
    *  since (the client's own flag follows once the meta is read again). */
@@ -198,6 +412,7 @@ async function runSave(
     client.markSaved(savedMark);
     report.dispatch({ type: "dirty", dirty: client.editMark !== savedMark });
   };
+  const finished = () => report.dispatch({ type: "save-finished", at: now() });
 
   // An embedding host stores the document itself (concept §8.3): the
   // bytes go to its `save` action, not to the library, a file or a
@@ -214,21 +429,24 @@ async function runSave(
         detail: detailOf(err),
         at: now(),
       });
-      report.dispatch({ type: "save-finished", at: now() });
+      finished();
       throw err;
     }
     report.dispatch({ type: "stored", destination: { kind: "host" } });
     saved();
-    report.dispatch({ type: "save-finished", at: now() });
+    finished();
     return;
   }
 
   // ADR 180 — the save is a commit in the local library, alongside (never
   // instead of) the file write below. A library failure is noted and the
   // file still gets written.
+  let inLibrary = false;
   try {
-    if (await commitSave(scope, bytes.slice(), baseName))
+    if (await commitSave(scope, bytes.slice(), baseName)) {
+      inLibrary = true;
       report.dispatch({ type: "stored", destination: { kind: "library" } });
+    }
   } catch (err) {
     console.warn("Save (.paged): the library did not take this save:", err);
     report.dispatch({
@@ -237,44 +455,81 @@ async function runSave(
     });
   }
 
-  // A5 — write BACK to the file the document was opened from, when there
-  // is one. A save that did not reach the file must not look like one
-  // that did: the result says which, and why.
-  const handle = getOpenFileHandle(scope);
-  if (handle)
-    report.dispatch({
-      type: "sync-started",
-      target: { kind: "file", name: handle.name },
-    });
-  const written = await writeBackToOpenFile(scope, bytes, MIME);
-  if (written.kind === "written") {
-    report.dispatch({
-      type: "stored",
-      destination: { kind: "file", name: written.name },
-    });
-    saved();
-    report.dispatch({ type: "save-finished", at: now() });
+  // 13.11 — the library chosen as the destination: no file, no download.
+  if (chosen?.kind === "library" || (!chosen && savesToLibraryOnly(scope))) {
+    if (inLibrary) {
+      if (chosen) setLibraryDestination(scope);
+      saved();
+    }
+    finished();
     return;
   }
-  if (written.kind === "failed") {
+
+  // The document's file: the one just chosen (13.11), committed as the
+  // destination only once it took the bytes, or the one it saves to (A5).
+  // A save that did not reach the file must not look like one that did:
+  // the result says which, and why.
+  const target =
+    chosen?.kind === "file" ? chosen.handle : getOpenFileHandle(scope);
+  if (target && chosen?.kind !== "download") {
     report.dispatch({
-      type: "sync-failed",
-      target: { kind: "file", name: written.name },
-      code: written.code,
-      detail: written.detail,
-      at: now(),
+      type: "sync-started",
+      target: { kind: "file", name: target.name },
     });
+    const mode = ctx.mode ?? "save";
+    const options = {
+      revision,
+      ask: mode === "retry",
+      overwrite: mode === "overwrite",
+      now,
+    };
+    const written: WriteBackResult =
+      chosen?.kind === "file"
+        ? await writeToChosenFile(scope, chosen.handle, bytes, MIME, {
+            ...options,
+            commit: chosen.commit,
+          })
+        : await writeBackToOpenFile(scope, bytes, MIME, options);
+    if (written.kind === "written") {
+      report.dispatch({
+        type: "stored",
+        destination: { kind: "file", name: written.name },
+      });
+      saved();
+      finished();
+      resolveFileConflict(scope);
+      return;
+    }
+    if (written.kind === "failed") {
+      report.dispatch({
+        type: "sync-failed",
+        target: { kind: "file", name: written.name },
+        code: written.code,
+        detail: written.detail,
+        at: now(),
+      });
+      // 13.12 — no download behind the person's back, and the document
+      // stays edited: the file does not hold this revision. Couldn't
+      // update file says where the work is, and the failure stays in
+      // Activity until a save reaches the file.
+      finished();
+      reportFileConflict(scope, written.name, revision);
+      return;
+    }
   }
-  // No file, or the file did not take the bytes: a download, so the
-  // work is on this device either way.
-  (ctx.download ?? browserDownload)(bytes, fileName);
+
+  // No file: a download, so the work is on this device either way. It is
+  // a request to the browser, never a file written (ADR 1221, amended).
+  const downloadName = chosen?.kind === "download" ? chosen.name : fileName;
+  (ctx.download ?? browserDownload)(bytes, downloadName);
+  noteDownloadRequested(scope, downloadName, now());
   report.dispatch({
     type: "stored",
-    destination: { kind: "download", name: fileName },
+    destination: { kind: "download", name: downloadName },
   });
   // ED-4 — the document is saved (in the library, a download), so the
-  // edited flag clears until the next edit; the state still says the file
-  // was not written.
+  // edited flag clears until the next edit; the state still says no file
+  // was written.
   saved();
-  report.dispatch({ type: "save-finished", at: now() });
+  finished();
 }

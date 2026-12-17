@@ -82,6 +82,14 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
     group: "save",
   },
   {
+    // Direct Layout 13.11 — a copy where the person chooses.
+    command: "paged.file.saveCopy",
+    path: "File",
+    label: "Save a copy…",
+    order: 32,
+    group: "save",
+  },
+  {
     command: "paged.file.saveAsIdml",
     path: "File",
     label: "Save As IDML…",

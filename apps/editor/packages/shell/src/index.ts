@@ -1584,20 +1584,49 @@ export { ObjectModelError, buildObjectAutomation } from "./demo";
 export * from "./actions";
 
 export {
+  canChooseSaveLocation,
   commitOpenedFile,
+  fileRevisionOf,
   getOpenFileHandle,
   importedSourceName,
   pendWriteBackHandle,
   pickPagedDestination,
+  savesToLibraryOnly,
+  setLibraryDestination,
   setOpenFileHandle,
   supportsFileHandles,
   writeBackToOpenFile,
+  writeToChosenFile,
   writeToOpenFile,
   type DestinationChoice,
+  type FileRevision,
   type OpenedFile,
   type WritableFileHandle,
+  type WriteBackOptions,
   type WriteBackResult,
+  type WriteFailureCode,
 } from "./state/open-file-handle";
+// Direct Layout 13.11 and 13.12 — Save a working copy and Couldn't update
+// file: the questions the save asks and the doors the app answers with.
+export {
+  askWorkingCopy,
+  closeFileConflict,
+  fileConflictOf,
+  currentFileConflict,
+  lastDownloadRequest,
+  noteDownloadRequested,
+  openFileConflict,
+  saveDoorsOf,
+  setSaveDoors,
+  type FileConflict,
+  type PendingWorkingCopy,
+  type SaveDoors,
+  type WorkingCopyAnswer,
+  type WorkingCopyPurpose,
+  type WorkingCopyRequest,
+} from "./state/save-dialogs";
+export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
+export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
 
 export {
   attachFileSource,

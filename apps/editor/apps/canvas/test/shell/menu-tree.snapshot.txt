@@ -12,6 +12,7 @@
   ---
   Close  {paged.file.close, order 30, group save}
   Save (.paged)  {paged.file.savePaged, order 31, group save}
+  Save a copy…  {paged.file.saveCopy, order 32, group save}
   Save As IDML…  {paged.file.saveAsIdml, order 33, group save}
   ---
   Place…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
@@ -471,6 +472,7 @@
   ---
   Schließen  {paged.file.close, order 30, group save}
   Speichern (.paged)  {paged.file.savePaged, order 31, group save}
+  Kopie speichern…  {paged.file.saveCopy, order 32, group save}
   Als IDML speichern…  {paged.file.saveAsIdml, order 33, group save}
   ---
   Platzieren…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}

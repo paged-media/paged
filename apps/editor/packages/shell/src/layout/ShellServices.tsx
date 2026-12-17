@@ -36,6 +36,8 @@ import { EditContextBreadcrumb } from "../chrome/EditContextBreadcrumb";
 import { EngineFailureNotice } from "../chrome/EngineFailureNotice";
 import { ExportPdfDialog } from "../chrome/export-pdf/ExportPdfDialog";
 import { FeedbackToasts } from "../chrome/FeedbackToasts";
+import { FileConflictDialog } from "../chrome/file-dialogs/FileConflictDialog";
+import { SaveWorkingCopyDialog } from "../chrome/file-dialogs/SaveWorkingCopyDialog";
 import { NewDocumentDialog } from "../chrome/NewDocumentDialog";
 import { RecoveryPrompt } from "../chrome/RecoveryPrompt";
 import { ReplaceDocumentPrompt } from "../chrome/ReplaceDocumentPrompt";
@@ -107,6 +109,16 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
         name={strings.t(DIALOG_NAMES.replacePrompt)}
       >
         <ReplaceDocumentPrompt />
+      </DialogErrorBoundary>
+      {/* Direct Layout 13.11 and 13.12 — where a save goes when the
+       *   document has no file of its own, and what happened when its file
+       *   did not take the bytes. */}
+      <DialogErrorBoundary
+        id="save-dialogs"
+        name={strings.t(DIALOG_NAMES.saveDialog)}
+      >
+        <SaveWorkingCopyDialog />
+        <FileConflictDialog />
       </DialogErrorBoundary>
       {/* Editor ADR 1205 — what a dragged file will do, at the pointer. */}
       <DropIntentOverlay />

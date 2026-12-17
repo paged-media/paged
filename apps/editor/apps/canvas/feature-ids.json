@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 994,
+    "command": 995,
     "keybinding": 217,
-    "menu": 716,
+    "menu": 717,
     "panel": 153,
     "tool": 123
   },
@@ -4046,6 +4046,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.file.saveCopy",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.file.savePaged",
       "kind": "command",
       "owner": "editor"
@@ -6907,6 +6912,11 @@
     },
     {
       "id": "menu:File/Save As IDML…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:File/Save a copy…",
       "kind": "menu",
       "owner": "editor"
     },

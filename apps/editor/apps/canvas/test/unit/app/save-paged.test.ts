@@ -25,6 +25,7 @@ import { describe, expect, test } from "bun:test";
 import type { DocumentEntry, LibraryClient } from "@paged-media/repository";
 import {
   createEditorScope,
+  currentFileConflict,
   saveStateOf,
   setLibrary,
   setOpenFileHandle,
@@ -128,7 +129,7 @@ describe("savePagedFile reports what each step did", () => {
     expect(c.savedAt).toBe(3);
   });
 
-  test("UXI-T67: the file write fails after the local commit: not synced, never synced, and a download keeps the work", async () => {
+  test("UXI-T67: the file write fails after the local commit: not synced, never synced, and nothing is downloaded behind the person's back", async () => {
     const { scope, store, kinds, downloads, download } = setup();
     setLibrary(scope, library());
     setOpenFileHandle(
@@ -137,9 +138,10 @@ describe("savePagedFile reports what each step did", () => {
         throw new DOMException("The file was moved", "NotFoundError");
       }),
     );
+    const c = client();
     await savePagedFile({
       scope,
-      client: client(),
+      client: c,
       willSave: noPlugins,
       sourceName: "Annual",
       download,
@@ -149,8 +151,13 @@ describe("savePagedFile reports what each step did", () => {
     expect(s.kind).toBe("not-synced");
     expect(s.missed?.code).toBe("file-missing");
     expect(s.missed?.target).toEqual({ kind: "file", name: "Annual.paged" });
-    expect(s.saved?.where.map((d) => d.kind)).toEqual(["library", "download"]);
-    expect(downloads).toEqual(["Annual.paged"]);
+    // Direct Layout 13.12 — the library holds the work, the file does not,
+    // and the document stays edited: no silent download, no clean flag.
+    expect(s.saved?.where.map((d) => d.kind)).toEqual(["library"]);
+    expect(downloads).toEqual([]);
+    expect(s.dirty).toBe(true);
+    expect(c.savedAt).toBeNull();
+    expect(currentFileConflict(scope)?.code).toBe("file-missing");
   });
 
   test("a declined permission is not synced too", async () => {
