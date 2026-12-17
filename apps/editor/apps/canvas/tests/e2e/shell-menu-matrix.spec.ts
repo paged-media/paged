@@ -127,6 +127,10 @@ const HOST_MENU = [
   "Edit/Settings/Interface density/Comfortable",
   "Edit/Settings/Interface density/Professional",
   "Edit/Settings/Interface density/Compact",
+  // Editor ADR 1248 DL-D4 — the theme preference.
+  "Edit/Settings/Appearance/As the system",
+  "Edit/Settings/Appearance/Light",
+  "Edit/Settings/Appearance/Dark",
   // Editor ADR 1231 — the contrast preference.
   "Edit/Settings/Contrast/As the system",
   "Edit/Settings/Contrast/Standard",

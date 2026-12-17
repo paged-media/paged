@@ -22,6 +22,7 @@
 // and bundle panels registered later resolve the same way — the
 // registry stays the single source of truth.
 
+import { FieldScope } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { COCKPIT } from "./messages";
 import { PanelErrorBoundary } from "../chrome/ContainedError";
@@ -84,7 +85,11 @@ export function PanelHost({ id }: { id: string }) {
             Save keep working. Keyed by the panel, so the next panel in
             this slot does not inherit the failure. */}
         <PanelErrorBoundary key={id} id={id} name={contribution.title || id}>
-          <Component paged={paged} api={{ id }} />
+          {/* DL-11.03: a field whose label another open panel repeats
+              is named with this panel's title too. */}
+          <FieldScope name={contribution.title || id}>
+            <Component paged={paged} api={{ id }} />
+          </FieldScope>
         </PanelErrorBoundary>
       </PanelBindingScope>
     </div>

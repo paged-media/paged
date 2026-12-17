@@ -63,6 +63,7 @@ import { useReportBindingSurface } from "./panel-binding-surface";
 import type {
   ShellObjectModelHost,
   ShellObjectOp,
+  ShellObjectValue,
   ShellObjectWriteResult,
   ShellPropertySchema,
   ShellValueEdit,
@@ -115,11 +116,28 @@ export interface ObjectPropertyRequest {
   /** Which kind's schema to read when nothing is targeted, so the field
    *  still knows its type (`frame` / `story` by scope otherwise). */
   schemaKind?: string;
+  /** Read each target's name and lock too (`targets` of the result), for
+   *  a field that previews an entry per object (Direct Layout 11.15). */
+  targetRows?: boolean;
+}
+
+/** One target of a field: its address, its own value, and (asked with
+ *  `targetRows`) its name and whether it is locked. */
+export interface ObjectTarget {
+  address: string;
+  value: ShellObjectValue;
+  /** The object's name; null when it has none (or was not asked). */
+  name: string | null;
+  /** The object is locked: an edit skips it, by name. */
+  locked: boolean;
 }
 
 export interface ObjectProperty {
   row: ShellPropertySchema | null;
   state: FieldState;
+  /** Each target's own read, in `addresses` order (names and locks only
+   *  when the request asked for `targetRows`). */
+  targets: readonly ObjectTarget[];
   /** The addresses a commit writes. */
   addresses: readonly string[];
   /** Address → the selection element it came from (for label reads). */
@@ -145,7 +163,7 @@ export interface ObjectProperty {
    *  an edit context answers. */
   commitEach:
     | ((
-        next: (current: unknown) => unknown | undefined,
+        next: (current: unknown, address: string) => unknown | undefined,
       ) => Promise<ShellObjectWriteResult>)
     | null;
   /** The last refused commit, cleared by the next successful one. */
@@ -159,6 +177,7 @@ export interface ObjectProperty {
 }
 
 const NONE: FieldState = { state: "none" };
+const NO_TARGETS: readonly ObjectTarget[] = [];
 const NO_COLLECTIONS: readonly never[] = [];
 const NO_PATHS: readonly PropertyPath[] = [];
 
@@ -254,26 +273,60 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
 
   // --------------------------------------------------------- values
   const [state, setState] = useState<FieldState>(NONE);
+  const [targets, setTargets] = useState<readonly ObjectTarget[]>(NO_TARGETS);
+  const targetRows = req.targetRows === true;
   useEffect(() => {
     const list = JSON.parse(addressesKey) as string[];
     if (!model || list.length === 0) {
       setState(NONE);
+      setTargets(NO_TARGETS);
       return;
     }
     let cancelled = false;
-    void Promise.all(list.map((a) => model.objects.get(a, req.path))).then(
-      (values) => {
-        if (!cancelled) setState(reduceValues(values));
+    // A name or lock that cannot be read is no name and no lock: the field
+    // still works, its preview names the object by its place.
+    const rowOf = async (address: string) => {
+      if (!targetRows || list.length < 2) return { name: null, locked: false };
+      const [name, locked] = await Promise.all([
+        model.objects.get(address, "itemName").catch(() => null),
+        model.objects.get(address, "elementLocked").catch(() => null),
+      ]);
+      return {
+        name:
+          name?.kind === "value" &&
+          typeof name.value === "string" &&
+          name.value !== ""
+            ? name.value
+            : null,
+        locked: locked?.kind === "value" && locked.value === true,
+      };
+    };
+    void Promise.all([
+      Promise.all(list.map((a) => model.objects.get(a, req.path))),
+      Promise.all(list.map(rowOf)),
+    ]).then(
+      ([values, rows]) => {
+        if (cancelled) return;
+        setState(reduceValues(values));
+        setTargets(
+          list.map((address, i) => ({
+            address,
+            value: values[i]!,
+            name: rows[i]!.name,
+            locked: rows[i]!.locked,
+          })),
+        );
       },
       (err: unknown) => {
-        if (!cancelled)
-          setState({ state: "refused", code: "failed", reason: String(err) });
+        if (cancelled) return;
+        setState({ state: "refused", code: "failed", reason: String(err) });
+        setTargets(NO_TARGETS);
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [model, addressesKey, req.path, tick]);
+  }, [model, addressesKey, req.path, tick, targetRows]);
 
   // ------------------------------------- ADR 023 provider claim
   const wire = model?.wireOf?.(req.path) ?? null;
@@ -396,7 +449,7 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
   const commitEach =
     commit && !claimed && model
       ? async (
-          next: (current: unknown) => unknown | undefined,
+          next: (current: unknown, address: string) => unknown | undefined,
         ): Promise<ShellObjectWriteResult> => {
           const values = await Promise.all(
             addresses.map((a) => model.objects.get(a, req.path)),
@@ -404,7 +457,7 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
           const ops: ShellObjectOp[] = [];
           addresses.forEach((address, i) => {
             const v = values[i];
-            const out = next(v?.kind === "value" ? v.value : null);
+            const out = next(v?.kind === "value" ? v.value : null, address);
             if (out !== undefined)
               ops.push(...setOps([address], req.path, out));
           });
@@ -480,6 +533,7 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
   return {
     row,
     state: shown,
+    targets: claimed ? NO_TARGETS : targets,
     addresses,
     elementOf,
     commit,

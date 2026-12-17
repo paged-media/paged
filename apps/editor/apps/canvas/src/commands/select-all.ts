@@ -31,9 +31,10 @@
 import type {
   CommandContribution,
   KeybindingContribution,
-  MenuItemContribution,
   PagedEditor,
+  RouteContribution,
 } from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
 import type { ElementId, SceneTreeNode } from "@paged-media/client";
 
 import { currentPageTarget } from "./insert";
@@ -159,13 +160,10 @@ export const SELECT_ALL_COMMAND: CommandContribution = {
   handler: (paged) => selectAll(paged as PagedEditor),
 };
 
-export const SELECT_ALL_MENU_ITEM: MenuItemContribution = {
-  path: "Edit/Select all",
-  command: PAGED_EDIT_SELECT_ALL,
-  order: 10,
-  group: "select",
-  when: selectAllApplies,
-};
+export const SELECT_ALL_MENU_ITEM: RouteContribution = placed(
+  PAGED_EDIT_SELECT_ALL,
+  { when: selectAllApplies },
+);
 
 export const SELECT_ALL_KEYBINDINGS: KeybindingContribution[] = [
   { key: "cmd+a", command: PAGED_EDIT_SELECT_ALL, when: selectAllKeyApplies },

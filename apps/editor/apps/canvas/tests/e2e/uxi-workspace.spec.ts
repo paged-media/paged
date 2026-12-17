@@ -521,7 +521,9 @@ test.describe("UXI workspace and camera", () => {
       page.evaluate(
         () => document.querySelector("header")!.getBoundingClientRect().height,
       );
-    expect(await headerHeight()).toBe(46);
+    // Standard (stored as professional): the Direct Layout reference
+    // density, a 48 px header (editor ADR 1248 DL-D3).
+    expect(await headerHeight()).toBe(48);
     const before = await viewState(page);
     const sizes = () =>
       page.evaluate(
@@ -532,9 +534,9 @@ test.describe("UXI workspace and camera", () => {
     const pages = await sizes();
 
     for (const [label, density, header] of [
-      ["Compact", "compact", 40],
-      ["Comfortable", "comfortable", 52],
-      ["Professional", "professional", 46],
+      ["Compact", "compact", 42],
+      ["Comfortable", "comfortable", 54],
+      ["Standard", "professional", 48],
     ] as const) {
       await clickMenuRow(page, `Edit/Settings/Interface density/${label}`);
       await expect(root).toHaveAttribute("data-density", density);

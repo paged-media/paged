@@ -64,8 +64,8 @@ import {
 import type {
   CommandContribution,
   KeybindingContribution,
-  MenuItemContribution,
   PagedEditor,
+  RouteContribution,
 } from "@paged-media/shell";
 import type {
   ElementId,
@@ -74,7 +74,7 @@ import type {
   WorkerToMain,
 } from "@paged-media/client";
 import { viewportToDoc } from "@paged-media/client";
-import { scoped, scopeOf } from "@paged-media/shell";
+import { placed, scoped, scopeOf } from "@paged-media/shell";
 
 import { objectVerbApplies, refusalOf } from "./object";
 import { currentPageTarget, TEXT_FRAME_SIZE_PT } from "./insert";
@@ -808,42 +808,12 @@ export function buildClipboardCommands(
 
 /** Edit menu rows, after Undo / Redo and before Select all (InDesign's
  *  order: the clipboard group, then Duplicate). */
-export const CLIPBOARD_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Edit/Cut",
-    command: PAGED_EDIT_CUT,
-    order: 0,
-    group: "clipboard",
-    when: clipboardSelectionApplies,
-  },
-  {
-    path: "Edit/Copy",
-    command: PAGED_EDIT_COPY,
-    order: 1,
-    group: "clipboard",
-    when: clipboardSelectionApplies,
-  },
-  {
-    path: "Edit/Paste",
-    command: PAGED_EDIT_PASTE,
-    order: 2,
-    group: "clipboard",
-    when: pasteApplies,
-  },
-  {
-    path: "Edit/Paste in place",
-    command: PAGED_EDIT_PASTE_IN_PLACE,
-    order: 3,
-    group: "clipboard",
-    when: pasteApplies,
-  },
-  {
-    path: "Edit/Duplicate",
-    command: PAGED_EDIT_DUPLICATE,
-    order: 5,
-    group: "duplicate",
-    when: clipboardSelectionApplies,
-  },
+export const CLIPBOARD_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_EDIT_CUT, { when: clipboardSelectionApplies }),
+  placed(PAGED_EDIT_COPY, { when: clipboardSelectionApplies }),
+  placed(PAGED_EDIT_PASTE, { when: pasteApplies }),
+  placed(PAGED_EDIT_PASTE_IN_PLACE, { when: pasteApplies }),
+  placed(PAGED_EDIT_DUPLICATE, { when: clipboardSelectionApplies }),
 ];
 
 /** The platform keys (InDesign's defaults), cmd and ctrl twins. Guarded:

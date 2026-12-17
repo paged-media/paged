@@ -31,6 +31,7 @@ import {
   getViewToggle,
   isEnabled,
   viewModeOf,
+  routeAddress,
 } from "@paged-media/shell";
 
 import { APP_KEYBINDINGS } from "../../../src/commands/app";
@@ -141,14 +142,16 @@ describe("View ▸ screen modes, grids and snapping", () => {
         checkable: "function",
       });
     }
-    expect(
-      byCommand.get("paged.view.smartGuides")?.checked?.(paged as never),
-    ).toBe(true);
-    expect(byCommand.get("paged.view.outline")?.checked?.(paged as never)).toBe(
-      false,
-    );
+    const tick = (id: string) => {
+      const checked = byCommand.get(id)?.checked;
+      return typeof checked === "function" ? checked(paged as never) : checked;
+    };
+    expect(tick("paged.view.smartGuides")).toBe(true);
+    expect(tick("paged.view.outline")).toBe(false);
     // "Outline" alone is paged.draw's (menu keys are global).
-    expect(byCommand.get("paged.view.outline")?.path).toBe("View/Outline view");
+    expect(routeAddress(byCommand.get("paged.view.outline")!)).toBe(
+      "View/Outline view",
+    );
   });
 
   test("Illustrator's chords, none of them taken by the app", () => {
@@ -205,10 +208,8 @@ describe('View ▸ Editing aids (editor ADR "Editing aids and Proof view")', () 
       expect(getViewToggle(scope, toggle)).toBe(before);
     }
     // The submenu's rows, every one enabled and ticked from its toggle.
-    const rows = VIEW_MENU_ITEMS.filter((m) =>
-      m.path.startsWith("View/Editing aids/"),
-    );
-    expect(rows.map((r) => r.path.split("/")[2])).toEqual([
+    const rows = VIEW_MENU_ITEMS.filter((m) => m.path === "View/Editing aids");
+    expect(rows.map((r) => r.label)).toEqual([
       "Frame edges",
       "Margins and columns",
       "Ruler guides",
@@ -222,9 +223,9 @@ describe('View ▸ Editing aids (editor ADR "Editing aids and Proof view")', () 
     ]);
     for (const r of rows)
       expect({
-        row: r.path,
+        row: r.label,
         disabled: r.disabled === true,
         ticked: typeof r.checked,
-      }).toEqual({ row: r.path, disabled: false, ticked: "function" });
+      }).toEqual({ row: r.label, disabled: false, ticked: "function" });
   });
 });

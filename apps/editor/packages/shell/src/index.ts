@@ -484,8 +484,23 @@ export {
   type KeybindingContribution,
   type KeybindingRegistry,
   type MenuItemContribution,
+  type MenuRegistrable,
   type MenuRegistry,
   type MenuRegistryEvent,
+  type RouteChecked,
+  type RouteContribution,
+  type ContextTarget,
+  CONTEXT_ROUTE,
+  CONTEXT_TARGETS,
+  MENU_ROUTE,
+  isRouteContribution,
+  itemOfRoute,
+  reservedContextTarget,
+  routeAddress,
+  routeName,
+  routeOfItem,
+  type RouteBehaviour,
+  type RoutePlacement,
   type OverlayContribution,
   type OverlayPageRect,
   type OverlayProps,
@@ -793,6 +808,12 @@ export {
   ModalDialogTitle,
   type ModalDialogProps,
 } from "./components/ui/modal-dialog";
+export {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "./components/ui/popover";
 // Editor ADR 1223 — the publication's issues on the page.
 export {
   activateIssue,
@@ -898,10 +919,19 @@ export { ModeSwitcher } from "./chrome/ModeSwitcher";
 export { PanelRail, type PanelRailItem } from "./chrome/PanelRail";
 export { ThemeToggle } from "./chrome/Header";
 export {
+  DEFAULT_THEME,
+  THEME_COMMANDS,
+  THEME_PREFERENCES,
   ThemeProvider,
+  effectiveTheme,
+  getThemePreference,
+  setThemePreference,
+  useEffectiveTheme,
   useTheme,
   useOptionalTheme,
+  useThemePreference,
   type EditorTheme,
+  type ThemePreference,
 } from "./state/theme-context";
 export {
   buildExportPdfCommand,
@@ -954,6 +984,27 @@ export {
 
 // ── Shell root ─────────────────────────────────────────────────
 export { PagedShell, type PagedShellProps } from "./PagedShell";
+
+// ── Direct Layout workspace (editor ADR 1251; the preview until the flip)
+export {
+  DIRECT_LAYOUT_COMMAND,
+  DIRECT_LAYOUT_FEATURE,
+  DIRECT_LAYOUT_PARAM,
+  DIRECT_LAYOUT_VALUE,
+  directLayoutChosen,
+  directLayoutRequest,
+  directLayoutSetting,
+  isDirectLayout,
+  profileDirectLayout,
+  setDirectLayoutSetting,
+  urlAsksForDirectLayout,
+  type DirectLayoutInputs,
+  type DirectLayoutRequest,
+} from "./layout/direct/flag";
+export {
+  WORKSPACE_REDO_COMMAND,
+  WORKSPACE_UNDO_COMMAND,
+} from "./layout/direct/direct-layout-state";
 
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {
@@ -1011,7 +1062,21 @@ export {
 } from "./registries/command-reasons";
 export { entryApplicability } from "./registries/types";
 export { MenuBar } from "./chrome/menu/MenuBar";
-export { CONTEXT_MENU_ROOT, CORE_MENUS } from "./chrome/menu/tree";
+export {
+  MENU_PLACEMENT,
+  isPlaced,
+  menuPlacements,
+  placed,
+  placementOf,
+} from "./chrome/menu/placement";
+export {
+  CONTEXT_MENU_ROOT,
+  CORE_MENUS,
+  buildMenuTree,
+  type MenuLeaf,
+  type MenuNode,
+  type MenuSubmenu,
+} from "./chrome/menu/tree";
 export { nativeKey, prettyKey } from "./chrome/menu/accelerators";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────
@@ -1022,6 +1087,8 @@ export {
   TOOL_GLYPHS,
   PANEL_GLYPHS,
   UI_GLYPHS,
+  CATALOGUE_ICONS,
+  catalogueIcon,
 } from "./icons";
 
 // ── Hooks ──────────────────────────────────────────────────────
@@ -1377,6 +1444,7 @@ export {
   useObjectProperty,
   type ObjectProperty,
   type ObjectPropertyRequest,
+  type ObjectTarget,
 } from "./catalog/object-model";
 export {
   PropertyField,
@@ -1413,10 +1481,30 @@ export {
   reduceValues,
   resolveBindTarget,
   widgetFor,
+  fieldValueOf,
+  fieldValueStateOf,
+  hasFieldValue,
+  readStateOf,
   type FieldPresentation,
   type FieldState,
   type FieldWidget,
+  type ValuedFieldState,
 } from "./catalog/property-field-model";
+export {
+  createFieldDraftStore,
+  fieldDraftKey,
+  fieldDraftsOf,
+  useFieldDraft,
+  type FieldDraft,
+  type FieldDraftStore,
+} from "./catalog/field-draft";
+export {
+  EXPLAIN_PROPERTY,
+  provenanceOf,
+  usePropertyProvenance,
+  withProvenance,
+  type PropertyProvenance,
+} from "./catalog/property-provenance";
 export type {
   ShellObjectModelHost,
   ShellObjectsSurface,
@@ -1605,8 +1693,10 @@ export {
   panelRenames,
   deprecationWarning,
   migrateProfileIds,
+  type DeprecatedId,
   type IdAliases,
   type IdDeprecation,
+  type RegionDeprecationId,
   applyRegionEdit,
   excludedBy,
   globMatches,

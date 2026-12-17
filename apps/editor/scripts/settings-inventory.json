@@ -23,9 +23,9 @@
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.theme",
-      "default": "dark",
-      "values": ["dark", "light"],
-      "effect": "the `dark` class on the editor's root element ([data-paged-editor])",
+      "default": "system",
+      "values": ["system", "light", "dark"],
+      "effect": "the `dark` class on the editor's root element ([data-paged-editor]); System follows `prefers-color-scheme` as it changes and is not written until a choice is made (Edit ▸ Settings ▸ Theme, the header's toggle; editor ADR 1248 DL-D4)",
       "source": "apps/editor/packages/shell/src/state/theme-context.tsx",
       "marker": "\"paged.theme\"",
       "sites": [
@@ -40,7 +40,7 @@
       "key": "paged.density",
       "default": "professional",
       "values": ["comfortable", "professional", "compact"],
-      "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding, section spacing, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\")",
+      "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding and gaps, radii, the dock gutter, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\"). `professional` is labelled Standard, the Direct Layout reference density (editor ADR 1248 DL-D3)",
       "source": "apps/editor/packages/shell/src/state/density.ts",
       "marker": "\"paged.density\"",
       "sites": [
@@ -122,6 +122,45 @@
       "sites": [
         ["getItem", "DOCKS_KEY(scope)"],
         ["setItem", "DOCKS_KEY(scope)"]
+      ]
+    },
+    {
+      "id": "paged.layout.v2",
+      "kind": "persisted-ui-state",
+      "storage": "localStorage",
+      "key": "paged.layout.v2",
+      "scoped": true,
+      "scope": "workspace",
+      "default": {
+        "schemaVersion": 2,
+        "workspaces": {},
+        "barPins": {},
+        "toolPins": {},
+        "collapsed": [],
+        "autoCollapsed": []
+      },
+      "effect": "the Direct Layout workspace's arrangement (layout model v2, editor ADR 1251): per workspace (the workflow mode's id until named workspaces) its docks' widths and groups, each group's tabs with their order, height, pin and whether they were opened on demand; where a closed panel returns; the control bar's and tool rail's pins; the groups the user closed. Auto-collapse is never stored. An editor without one migrates paged.cockpit.v1 and paged.cockpit.docks.v1 by panel id on a copy; unknown ids and fields are kept",
+      "source": "apps/editor/packages/shell/src/layout/direct/layout-store.ts",
+      "marker": "\"paged.layout.v2\"",
+      "sites": [
+        ["getItem", "LAYOUT_KEY(scope)"],
+        ["setItem", "LAYOUT_KEY(scope)"]
+      ]
+    },
+    {
+      "id": "paged.workspace.directLayout",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.workspace.directLayout",
+      "scope": "workspace",
+      "default": "off (absent)",
+      "values": ["on", "off"],
+      "effect": "Edit ▸ Settings ▸ Direct Layout workspace (preview): \"on\" starts the Direct Layout workspace instead of the cockpit at the next start, in a development or test build only (editor ADR 1251; a production build ignores it and does not offer the toggle); read through the editor's storage adapter",
+      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
+      "marker": "\"paged.workspace.directLayout\"",
+      "sites": [
+        ["getItem", "SETTING_KEY"],
+        ["setItem", "SETTING_KEY"]
       ]
     },
     {
@@ -657,6 +696,19 @@
       "effect": "boots a single-plugin application; its chrome storage keys are scoped `.solo.<profile>`",
       "source": "apps/editor/apps/canvas/src/profiles/from-url.ts",
       "marker": "get(\"solo\")",
+      "sites": []
+    },
+    {
+      "id": "url.workspace",
+      "kind": "url-flag",
+      "storage": "url",
+      "key": "?workspace=direct",
+      "scope": "workspace",
+      "default": "absent: the cockpit",
+      "values": ["direct"],
+      "effect": "starts the Direct Layout workspace instead of the cockpit, in a development or test build and when no host profile is given (editor ADR 1251); a production build ignores it, and a host's profile decides through chrome:workspace.directLayout",
+      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
+      "marker": "get(DIRECT_LAYOUT_PARAM)",
       "sites": []
     },
     {

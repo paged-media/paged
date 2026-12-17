@@ -134,7 +134,7 @@ describe("Tabs: states", () => {
     ).toBe("RightAlign");
     expect(
       (
-        h.view.getByRole("textbox", {
+        h.view.getByRole("spinbutton", {
           name: "stop 1 position",
         }) as HTMLInputElement
       ).value,
@@ -181,7 +181,7 @@ describe("Tabs: every control commits the whole list", () => {
     await add(h);
     const from = h.mark();
     await h.typeInto(
-      h.view.getByRole("textbox", { name: "stop 0 position" }),
+      h.view.getByRole("spinbutton", { name: "stop 0 position" }),
       "50",
     );
     expect(h.mutations(from)).toEqual([write(h, [stop(50)])] as never);

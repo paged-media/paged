@@ -240,7 +240,7 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(root.textContent).not.toContain("book.xlsx");
     });
 
-    it("Workbook: New blank workbook asks a second click before it replaces the open one", async () => {
+    it("Workbook: New blank workbook asks before it replaces the open one", async () => {
       covers("panel:media.paged.sheet.panel.workbook");
       await openBook(env);
       const root = mount(env, WORKBOOK);
@@ -248,10 +248,16 @@ describe.skipIf(!ENGINE_BUILT)(
       const neu = q(root, "[data-sheet-new]");
       fireEvent.click(neu);
       expect(neu.hasAttribute("data-armed")).toBe(true);
-      expect(neu.textContent).toBe("Confirm replace");
+      const dialog = q(root, "[data-confirm-dialog]");
+      expect(q(dialog, "[data-confirm-action]").textContent).toBe(
+        "Confirm replace",
+      );
       expect(await cell(env, "A2")).toBe("Apples"); // not replaced yet
+      // A second click on the button is no confirmation.
+      fireEvent.click(neu);
+      expect(await cell(env, "A2")).toBe("Apples");
       await act(async () => {
-        fireEvent.click(neu);
+        fireEvent.click(q(dialog, "[data-confirm-action]"));
       });
       await settle(env);
       expect(

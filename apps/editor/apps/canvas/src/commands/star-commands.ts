@@ -37,10 +37,11 @@
 
 import {
   commandNeeds,
+  placed,
   scopeOf,
   type CommandContribution,
-  type MenuItemContribution,
   type PagedEditor,
+  type RouteContribution,
 } from "@paged-media/shell";
 import type { Mutation } from "@paged-media/client";
 import { starMutationFor, starParamsFrom } from "@paged-media/vector-geometry";
@@ -155,13 +156,6 @@ export function buildStarCommands(
 }
 
 /** Object > Insert star…, beside the other inserts. */
-export const STAR_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Object/Insert star…",
-    command: PAGED_INSERT_STAR,
-    icon: "tool-polygon",
-    order: 5.5,
-    group: "insert",
-    when: insertApplies,
-  },
+export const STAR_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_INSERT_STAR, { when: insertApplies }),
 ];

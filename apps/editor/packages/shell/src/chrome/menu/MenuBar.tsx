@@ -44,6 +44,7 @@ import { useOptionalEditContextStack } from "../../state/edit-context-stack";
 import { useSelectionEditContext } from "../../state/use-selection-object-type";
 import { useWorkflowMode } from "../../state/workflow-mode-context";
 import { entryApplicability, entryApplies } from "../../registries/types";
+import type { RouteChecked } from "../../registries/menu";
 import type { CommandApplicability } from "../applicability";
 import { Icon, hasIcon } from "../../icons";
 import { useRovingFocus } from "../../focus/roving-focus";
@@ -433,6 +434,18 @@ function renderNodes(nodes: MenuNode[], ctx: RenderCtx): ReactNode[] {
   return out;
 }
 
+/** A toggle's state as the row shows it. A state that cannot be read
+ *  shows unchecked; the row still runs its command. */
+function checkedState(item: MenuLeaf, state: unknown): RouteChecked {
+  const { checked } = item;
+  if (typeof checked !== "function") return checked ?? false;
+  try {
+    return checked(state);
+  } catch {
+    return false;
+  }
+}
+
 function renderLeaf(
   item: MenuLeaf,
   ctx: RenderCtx,
@@ -519,23 +532,17 @@ function renderLeaf(
       </span>
     )
   );
-  if (item.checked) {
+  if (item.checked !== undefined) {
     // A toggle says whether it is on (SH-4): a menuitemcheckbox with
     // aria-checked and a tick in the leading column, as InDesign's
-    // View ▸ Extras items carry a check mark.
-    let on = false;
-    try {
-      on = item.checked(ctx.state);
-    } catch {
-      // A toggle whose state cannot be read shows unchecked; the item still
-      // runs its command.
-      on = false;
-    }
+    // View ▸ Extras items carry a check mark; "mixed" (editor ADR 1248)
+    // is aria-checked="mixed" with a dash.
+    const on = checkedState(item, ctx.state);
     return (
       <DropdownMenuCheckboxItem
         key={item.command}
         disabled={radixDisabled}
-        checked={on}
+        checked={on === "mixed" ? "indeterminate" : on}
         onSelect={onSelect}
         {...why}
       >

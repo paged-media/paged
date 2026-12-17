@@ -370,6 +370,12 @@ export type {
   NumericFieldProps,
   NumericFieldCommit,
   NumericRelativeEdit,
+  FieldValueState,
+  CheckboxProps,
+  CheckboxDifference,
+  SelectProps,
+  SelectOption,
+  SliderProps,
 } from "./widgets.js";
 
 // ADR-023 phase A — BINDING PROVIDERS: one host-owned panel, and while

@@ -32,6 +32,12 @@
 // sends, and a preview that planned slower than the release must not land
 // after it); previews are throttled to one per frame, the last value of a
 // frame winning.
+//
+// The arrow steps of one burst (the field's `source: "step"`, one key per
+// burst) are writes under one key too (Direct Layout 11.13: one undo step
+// per burst). Each is sent as it comes, and none ends the run: the engine
+// ends it at the next write without that key, an undo or a gesture (engine
+// ADR 1304), so a burst needs no release.
 
 import type { CanvasClient } from "@paged-media/client";
 import { useState } from "react";
@@ -51,6 +57,9 @@ export interface PreviewCommitter {
   commit(key: string | null, write: PreviewWrite): void;
   /** The scrub ended without a new value: put the document back. */
   cancel(key: string): void;
+  /** An arrow step of the burst `key`: sent at once, in order, joining the
+   *  burst's run without ending it. */
+  step(key: string, write: PreviewWrite): void;
 }
 
 const nextFrame = (fn: () => void): (() => void) => {
@@ -65,7 +74,12 @@ const nextFrame = (fn: () => void): (() => void) => {
 export function createPreviewCommitter(
   client: CoalesceClient,
 ): PreviewCommitter {
-  let pending: { key: string | null; write: PreviewWrite } | null = null;
+  let pending: {
+    key: string | null;
+    write: PreviewWrite;
+    /** A step: its run is not tracked for a cancel. */
+    step?: true;
+  } | null = null;
   let busy = false;
   let waiters: Array<() => void> = [];
   let cancelFrame: (() => void) | null = null;
@@ -83,10 +97,10 @@ export function createPreviewCommitter(
       settle();
       return;
     }
-    const { key, write } = pending;
+    const { key, write, step } = pending;
     pending = null;
     busy = true;
-    if (key !== null) wrote.add(key);
+    if (key !== null && !step) wrote.add(key);
     void Promise.resolve()
       .then(() => write(key))
       .catch(() => {})
@@ -128,6 +142,13 @@ export function createPreviewCommitter(
         wrote.delete(key);
         void endRun(key);
       }
+    },
+    step(key, write) {
+      dropFrame();
+      // A step that lands while a write runs replaces any step still
+      // waiting: each is the whole new value.
+      pending = { key, write, step: true };
+      pump();
     },
     cancel(key) {
       dropFrame();

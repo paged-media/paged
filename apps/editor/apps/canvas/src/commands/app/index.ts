@@ -41,7 +41,7 @@
 import type {
   CommandContribution,
   KeybindingContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
 import type { AppCommandHandlers } from "./handlers";
 import { EDIT_MENU_ITEMS, editCommands } from "./edit";
@@ -71,7 +71,7 @@ export function buildAppCommands(
  *  `paged.file.openIdml`) and `View/Toggle command palette`, so
  *  this projection covers only the items unique to the canvas app:
  *  Edit > Undo/Redo and View > Zoom*. */
-export const APP_MENU_ITEMS: MenuItemContribution[] = [
+export const APP_MENU_ITEMS: RouteContribution[] = [
   ...HELP_MENU_ITEMS,
   ...FILE_MENU_ITEMS,
   ...EDIT_MENU_ITEMS,

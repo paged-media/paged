@@ -20,39 +20,32 @@
 // Help menu: the documentation links, the help topics and About.
 
 import { ENGINE_VERSION } from "@paged-media/client";
-import type {
-  CommandContribution,
-  MenuItemContribution,
+import {
+  placed,
+  type CommandContribution,
+  type RouteContribution,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import type { AppCommandHandlers } from "./handlers";
 
-/** Help — the places the app sends you to learn it. */
+/** Help — the places the app sends you to learn it. Their rows sit where
+ *  the Help placement table puts them (shell `chrome/menu/placement`). */
 const HELP_LINKS = [
   {
     id: "paged.help.docs",
-    title: "Documentation",
     label: M.docs,
     url: "https://docs.paged.media/",
-    icon: "ui-doc",
-    order: 10,
   },
   {
     id: "paged.help.idmlReference",
-    title: "IDML format reference",
     label: M.idmlReference,
     url: "https://idml.paged.media/",
-    icon: "ui-component",
-    order: 11,
   },
   {
     id: "paged.help.reportIssue",
-    title: "Report an issue…",
     label: M.reportIssue,
     url: "https://github.com/paged-media/paged/issues/new",
-    icon: "ui-warn",
-    order: 30,
   },
 ] as const;
 
@@ -112,20 +105,9 @@ export function helpCommands(
   ];
 }
 
-export const HELP_MENU_ITEMS: MenuItemContribution[] = [
-  ...HELP_LINKS.map((l) => ({
-    path: `Help/${l.title}`,
-    command: l.id,
-    order: l.order,
-    group: l.order < 20 ? "learn" : "feedback",
-    icon: l.icon,
-  })),
-  {
-    path: "Help/About",
-    command: "paged.help.version",
-    order: 90,
-    group: "about",
-    kind: "label",
+export const HELP_MENU_ITEMS: RouteContribution[] = [
+  ...HELP_LINKS.map((l) => placed(l.id)),
+  placed("paged.help.version", {
     labelFor: () => t(M.about, { version: ENGINE_VERSION }),
-  },
+  }),
 ];

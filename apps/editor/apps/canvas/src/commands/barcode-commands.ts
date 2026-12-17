@@ -41,10 +41,11 @@
 
 import {
   commandNeeds,
+  placed,
   scopeOf,
   type CommandContribution,
-  type MenuItemContribution,
   type PagedEditor,
+  type RouteContribution,
 } from "@paged-media/shell";
 import type { Mutation } from "@paged-media/client";
 import { mutateAndSelect } from "@paged-media/tools";
@@ -330,12 +331,6 @@ export function buildBarcodeCommands(
 /** Object > Insert barcode…, beside the other inserts. The gate is the
  *  inserts' own (a document at its root), so the row is there in every
  *  kind of document: doc and slide included. */
-export const BARCODE_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Object/Insert barcode…",
-    command: PAGED_INSERT_BARCODE,
-    order: 5.6,
-    group: "insert",
-    when: insertApplies,
-  },
+export const BARCODE_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_INSERT_BARCODE, { when: insertApplies }),
 ];

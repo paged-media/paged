@@ -25,13 +25,14 @@
 // these command ids rather than owning a find of their own.
 
 import {
-  commandNeeds,
   cockpitActionsOf,
+  commandNeeds,
+  placed,
   scopeOf,
   type CommandContribution,
   type KeybindingContribution,
-  type MenuItemContribution,
   type PagedEditor,
+  type RouteContribution,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -143,32 +144,12 @@ export const FIND_COMMANDS: CommandContribution[] = [
   },
 ];
 
-export const FIND_MENU_ITEMS: MenuItemContribution[] = [
-  { path: "Edit/Find…", command: PAGED_EDIT_FIND, order: 20, group: "find" },
-  {
-    path: "Edit/Find and replace…",
-    command: PAGED_EDIT_REPLACE,
-    order: 21,
-    group: "find",
-  },
-  {
-    path: "Edit/Find next",
-    command: PAGED_EDIT_FIND_NEXT,
-    order: 22,
-    group: "find",
-  },
-  {
-    path: "Edit/Find previous",
-    command: PAGED_EDIT_FIND_PREVIOUS,
-    order: 23,
-    group: "find",
-  },
-  {
-    path: "Edit/Go to page…",
-    command: PAGED_EDIT_GO_TO,
-    order: 24,
-    group: "find",
-  },
+export const FIND_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_EDIT_FIND),
+  placed(PAGED_EDIT_REPLACE),
+  placed(PAGED_EDIT_FIND_NEXT),
+  placed(PAGED_EDIT_FIND_PREVIOUS),
+  placed(PAGED_EDIT_GO_TO),
 ];
 
 /** The host's keys: Cmd+F find, Cmd+Alt+F (InDesign's Find/Change) and

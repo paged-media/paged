@@ -221,6 +221,14 @@ Two new region kinds are needed by the template shapes:
 - **`actions-bar`.** A short bar of host actions: "Back", "Save", "Add to cart". It is
   rendered where the host says, top or bottom, and runs the host's actions (§8.3).
 
+The Direct Layout workspace ([ADR 1251](adr/1251-direct-layout-shell.md), behind
+`chrome:workspace.directLayout`) adds two more, which the cockpit ignores:
+
+- **`shelf`.** The bottom shelf: drawers (Preflight, Links, Data, Find results), page
+  navigation, fit and zoom, full screen and All panels. `mode-bar` set to null hides it too.
+- **`document-row`.** The row above the canvas: document tabs, the breadcrumb, the save
+  status, Undo and Redo, and Proof. `panel-rail` set to null hides the dock groups' tab strips.
+
 ### 5.3 The `EditorProfile`
 
 `EditorProfile` is the runtime, data-only successor of `SoloProfile`. A sketch:
@@ -954,7 +962,11 @@ Taken on 2026-10-21, with the implementation plan
    tool ids. An id leaves it only after a deprecation window, with an alias that keeps an old
    profile or feature set working, and the change is in the release notes. Built:
    `deprecated-ids.json`, aliases in profile resolution and `handle.features`, the `idDeprecated`
-   event, and the guard in `feature-ids.mjs` (PM-0013, amendment 2).
+   event, and the guard in `feature-ids.mjs` (PM-0013, amendment 2). A menu row that moves keeps
+   its old `menu:` id as a deprecation filed from its route's `formerPaths`
+   (`feature-ids.mjs --deprecate-moved`), and a renamed profile region takes the same road as
+   `region:<id>`: an old `regions` key or `adjust` edit is read as the new region (editor
+   ADR 1248).
 3. **Touch and small screens.** The `template-fill` and `form` presets are made usable on phones
    and tablets: touch-sized targets, pinch zoom, a form-first layout below a breakpoint, and
    image upload from the camera. The full and focused editors stay desktop editors.

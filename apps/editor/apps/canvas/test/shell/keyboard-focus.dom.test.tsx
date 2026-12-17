@@ -648,4 +648,50 @@ describe("the menu bar's toggles", () => {
     await openView();
     expect(item()?.getAttribute("aria-checked")).toBe("false");
   });
+
+  // Editor ADR 1248 (the route model): a route's state may be "mixed", and
+  // a static state makes a toggle as a function does.
+  test("a route's mixed state is aria-checked=mixed; a static state is a toggle too", async () => {
+    const s = await mountShell();
+    let state: boolean | "mixed" = "mixed";
+    for (const id of ["test.type.bold", "test.type.fixed"])
+      s.registries.commands.register({ id, title: id, handler: () => {} });
+    s.registries.menus.register({
+      command: "test.type.bold",
+      path: "Type/Format",
+      label: "Bold",
+      checked: () => state,
+    });
+    s.registries.menus.register({
+      command: "test.type.fixed",
+      path: "Type/Format",
+      label: "Fixed",
+      checked: false,
+    });
+    await s.settle();
+    const trigger = s.root.querySelector<HTMLElement>(
+      '[data-menu-trigger="Type"]',
+    )!;
+    const openFormat = async () => {
+      await act(async () => trigger.focus());
+      await s.key({ key: "Enter" }, trigger);
+      const sub = document.querySelector<HTMLElement>(
+        '[data-menu-submenu="Format"]',
+      )!;
+      await act(async () => sub.focus());
+      await s.key({ key: "ArrowRight" }, sub);
+    };
+    const row = (name: string) =>
+      [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((el) =>
+        el.textContent?.includes(name),
+      );
+    await openFormat();
+    expect(row("Bold")?.getAttribute("aria-checked")).toBe("mixed");
+    expect(row("Fixed")?.getAttribute("aria-checked")).toBe("false");
+    await s.key({ key: "Escape" }, row("Bold") ?? document.body);
+    await s.key({ key: "Escape" }, document.activeElement as HTMLElement);
+    state = true;
+    await openFormat();
+    expect(row("Bold")?.getAttribute("aria-checked")).toBe("true");
+  });
 });

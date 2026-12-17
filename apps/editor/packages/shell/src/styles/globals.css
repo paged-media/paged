@@ -27,7 +27,8 @@
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
 @import "@fontsource/ibm-plex-sans/700.css";
-/* IBM Plex Mono — values, XML, paths (tabular numerals everywhere). */
+/* IBM Plex Mono — code: scripts, the REPL, the journal, XML, paths. Values
+ * are set in Plex Sans with tabular figures (--font-value). */
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 @import "@fontsource/ibm-plex-mono/600.css";
@@ -36,6 +37,24 @@
 
 @import "./theme.css";
 @import "./view-transitions.css";
+
+/* IBM Plex Sans's fallback: Arial (or its metric twin Liberation Sans)
+ * scaled to Plex Sans's average Latin width and given its vertical
+ * metrics, so text set before the face loads, or in a glyph it lacks,
+ * takes the same room (the brief, §04: "a localized fallback with
+ * matching metrics"). The values come from the two fonts' tables: Plex
+ * Sans 400 (1000 units; ascent 1025, descent 275, no line gap) against
+ * Arial's advance widths, weighted by English letter frequency. A locale
+ * in a script Plex Sans does not cover adds its own face here, measured
+ * the same way, ahead of Arial in --font-sans. */
+@font-face {
+  font-family: "IBM Plex Sans Fallback";
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 101.23%;
+  ascent-override: 101.25%;
+  descent-override: 27.17%;
+  line-gap-override: 0%;
+}
 
 @tailwind base;
 @tailwind components;
@@ -148,11 +167,23 @@
     font-weight: 700;
     color: var(--pg-muted-fg);
   }
-  /* mono tabular values — `11 pt`, `06 / 07`, `240 dpi` */
+  /* tabular values — `11 pt`, `06 / 07`, `240 dpi`: the interface face
+     with tabular figures (editor ADR 1248 DL-D3) */
   .pg-value {
-    font-family: var(--font-mono);
+    font-family: var(--font-value);
     font-size: 12px;
     line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  /* The numeric field and the smart dial (packages/ui inputs) draw their
+     value inline in var(--font-mono): inside them that token names the
+     value face, with tabular figures, until they read --font-value. */
+  [data-numeric-field],
+  [data-smart-dial] {
+    --font-mono: var(--font-value);
+    font-variant-numeric: tabular-nums;
+  }
+  :is([data-numeric-field], [data-smart-dial]) input {
     font-variant-numeric: tabular-nums;
   }
   .pg-mono-meta {

@@ -56,3 +56,52 @@ preset.
   (`apps/canvas/tests/e2e/uxi-workspace.spec.ts`).
 - A new bar or kit control takes its height and spacing from these tokens.
 - Panels outside the kit keep their own spacing until they move onto it.
+
+## Amendment (2026-12-17): Standard is the Direct Layout reference density
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(DL-D3, and the rows "ADR 1209, 1212, 1219" and "ADR 1209, editor `CLAUDE.md` mono rule").
+
+1. **Professional is Standard.** The default preset is labelled Standard. Its stored value
+   (`professional`), its command (`paged.view.density.professional`) and its menu id
+   (`menu:Edit/Settings/Interface density/Professional`) keep the old name, so a saved choice, a
+   host's profile and a shortcut survive; the row shows Standard through its computed label and
+   the command's title is "Density: standard".
+2. **Standard takes the brief's geometry** (§04; [`tokens.css`](../design/direct-layout/tokens.css)):
+   header 48, bar 76, control 32, panel header 38, field radius 4, panel radius 5, dock gutter 6,
+   inset 12, gap 8, pair gap 10. Seven tokens are new: `--density-bar-h`,
+   `--density-panel-header-h`, `--density-field-radius`, `--density-panel-radius`,
+   `--density-dock-gutter`, `--density-gap` and `--density-pair-gap`. The brief's header is
+   `--chrome-header-h`, its control `--density-control-h` and its inset `--density-pad`; the right
+   dock's tab strip, the current shell's panel header, follows the panel header to 38.
+3. **The current cockpit's bar keeps its height.** Its context toolbar is one row, so
+   `--chrome-toolbar-h` stays 44 in Standard. The 76 px two-row bar is the Direct Layout shell's
+   (`--density-bar-h`, built by track CB). The row height, icon size, section gap, title bar and
+   mode bar have no value in the brief and keep theirs.
+4. **Compact and Comfortable are derived.** Every length is Standard's times 7/8 (Compact) or 9/8
+   (Comfortable), rounded to the nearest pixel, a half up:
+
+| Token                      | Comfortable | Standard (default) | Compact |
+| -------------------------- | ----------: | -----------------: | ------: |
+| `--density-control-h`      |       36 px |              32 px |   28 px |
+| `--density-row-h`          |       32 px |              28 px |   25 px |
+| `--density-icon`           |       20 px |              18 px |   16 px |
+| `--density-pad`            |       14 px |              12 px |   11 px |
+| `--density-section-gap`    |       14 px |              12 px |   11 px |
+| `--density-bar-h`          |       86 px |              76 px |   67 px |
+| `--density-panel-header-h` |       43 px |              38 px |   33 px |
+| `--density-field-radius`   |        5 px |               4 px |    4 px |
+| `--density-panel-radius`   |        6 px |               5 px |    4 px |
+| `--density-dock-gutter`    |        7 px |               6 px |    5 px |
+| `--density-gap`            |        9 px |               8 px |    7 px |
+| `--density-pair-gap`       |       11 px |              10 px |    9 px |
+| `--chrome-header-h`        |       54 px |              48 px |   42 px |
+| `--chrome-toolbar-h`       |       50 px |              44 px |   39 px |
+| `--chrome-tabstrip-h`      |       43 px |              38 px |   33 px |
+| `--chrome-titlebar-h`      |       38 px |              34 px |   30 px |
+| `--chrome-modebar-h`       |       54 px |              48 px |   42 px |
+
+5. **Tests.** `packages/shell/test/settings/density.dom.test.tsx` holds Standard to the brief's
+   values, every preset to the derivation and the relabelled row and command;
+   `apps/canvas/tests/e2e/uxi-workspace.spec.ts` asserts the header's 42, 54 and 48 px.
+   `docs/theme-tokens.json` gains the seven tokens with their values per preset.

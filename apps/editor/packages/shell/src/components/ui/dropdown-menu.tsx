@@ -139,7 +139,11 @@ function DropdownMenuCheckboxItem({
     >
       <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <Icon name="ui-check" className="h-4 w-4" />
+          {/* A mixed state is a dash, not a tick (editor ADR 1248). */}
+          <Icon
+            name={checked === "indeterminate" ? "ui-minus" : "ui-check"}
+            className="h-4 w-4"
+          />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

@@ -43,11 +43,21 @@ import { useId, useState } from "react";
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
 import {
+  Checkbox,
+  CollectionFilter,
+  FieldGrid,
+  FieldLabel,
+  groupPathOfSelf,
   LabelledBy,
+  SectionValuesScope,
+  type CheckboxDifference,
   Segment,
+  useCollectionWords,
   useDisclosure,
   useFieldName,
   useRowLabelId,
+  useSectionSummary,
+  useSectionValues,
 } from "@paged-media/panel-kit";
 import {
   applyRelative,
@@ -57,6 +67,8 @@ import {
   LengthInput,
   ColorPicker,
   NumberInput,
+  SliderField,
+  type NumberInputProps,
   type NumericCommitMeta,
   type RelativeEdit,
 } from "@paged-media/ui";
@@ -69,9 +81,10 @@ import {
   matchesQuery,
   usePropertySearchQuery,
 } from "./property-search";
+import { useFieldDraft } from "./field-draft";
 import { usePreviewCommitter } from "./scrub-preview";
 import { useCollection } from "./use-collection";
-import { LIST } from "./messages";
+import { FIELD, LIST } from "./messages";
 
 // ---------------------------------------------------------------- helpers
 
@@ -166,30 +179,35 @@ function LeafRow({
   if (stack) {
     return (
       <div className="mb-px">
-        <div
+        <FieldLabel
+          as="div"
           id={labelId}
           className="text-[11.5px] mb-[5px]"
           style={{ color: "var(--pg-muted-fg)" }}
         >
           {label}
           {adornment}
-        </div>
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        </FieldLabel>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     );
   }
   return (
     <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span
+      <FieldLabel
         id={labelId}
         className="text-xs"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {label}
         {adornment}
-      </span>
+      </FieldLabel>
       <div className="min-w-0">
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     </div>
   );
@@ -229,7 +247,17 @@ function useNumericLeafWrites(
       : null;
   return {
     onCommit: (n: number, meta?: NumericCommitMeta) => {
-      if (committer) committer.commit(meta?.coalesceKey ?? null, write(n));
+      // A value typed over several objects of which some are locked goes
+      // to the others only (the field's preview named the skipped ones).
+      if (meta?.skipped?.length && commitEach) {
+        commitEach(() => ({ type: "length", value: n }) as Value);
+        return;
+      }
+      // The arrow steps of one burst join one undo step (Direct Layout
+      // 11.13); a typed commit or a scrub's release ends its run.
+      if (committer && meta?.source === "step" && meta.coalesceKey)
+        committer.step(meta.coalesceKey, write(n));
+      else if (committer) committer.commit(meta?.coalesceKey ?? null, write(n));
       else write(n)(null);
     },
     onPreview: previewable
@@ -256,6 +284,49 @@ function useNumericLeafWrites(
   };
 }
 
+/** The one numeric field's presentation a leaf takes from its props: the
+ *  step and precision, the bar or inline variant (one property shown in
+ *  the bar, the inspector and an inline editor reads and steps alike,
+ *  Direct Layout 11.13), the targets an entry is previewed over, and the
+ *  field's state beside its value (Direct Layout §3). */
+function numericChromeOf(props: Record<string, unknown>) {
+  const num = (key: string) =>
+    typeof props[key] === "number" ? (props[key] as number) : undefined;
+  const variant =
+    props.variant === "bar" || props.variant === "inline"
+      ? (props.variant as "bar" | "inline")
+      : undefined;
+  return {
+    step: num("step"),
+    precision: num("precision"),
+    variant,
+    targets: Array.isArray(props.targets)
+      ? (props.targets as NonNullable<NumberInputProps["targets"]>)
+      : undefined,
+    state:
+      props.fieldState && typeof props.fieldState === "object"
+        ? (props.fieldState as NumberInputProps["state"])
+        : undefined,
+    onReset:
+      typeof props.onReset === "function"
+        ? (props.onReset as () => void)
+        : undefined,
+  };
+}
+
+/** The shared draft of the leaf's property over its targets
+ *  (`props.draftKey`, PropertyField's): one draft across the views that
+ *  show the property (catalog/field-draft.ts). */
+function useLeafDraft(props: Record<string, unknown>): {
+  draft?: string | null;
+  onDraft?: (text: string | null) => void;
+} {
+  const key = typeof props.draftKey === "string" ? props.draftKey : null;
+  const view = typeof props.variant === "string" ? props.variant : "panel";
+  const { draft, setText } = useFieldDraft(key, view);
+  return key === null ? {} : { draft: draft?.text ?? null, onDraft: setText };
+}
+
 /** The value is data-bound (`props.bound`, PropertyField's verdict). */
 function boundOf(props: Record<string, unknown>): boolean | string | undefined {
   return props.bound === true || typeof props.bound === "string"
@@ -264,7 +335,7 @@ function boundOf(props: Record<string, unknown>): boolean | string | undefined {
 }
 
 /** Numeric metric bound to a `Value::Length` — the kit `Num`: h28,
- *  mono value with the unit INSIDE ("16 pt"), optional glyph chip
+ *  tabular value with the unit INSIDE ("16 pt"), optional glyph chip
  *  (the scrub handle) and in-field `prefix`. A mixed selection reads
  *  "Mixed", no selection the em-dash; seams show `placeholder` text.
  *  The one numeric field: expressions, a live scrub preview (one undo
@@ -275,10 +346,13 @@ export function LengthLeaf({ value, onCommit, props }: LeafProps) {
   const unsetText = unsetTextOf(value, props);
   const pointValue = unsetText ? null : unwrapLength(value, props);
   const writes = useNumericLeafWrites(onCommit, props);
+  const draft = useLeafDraft(props);
   return (
     <LeafRow {...rowProps(props)}>
       <span data-seam={seam ? "true" : undefined} className="contents">
         <LengthInput
+          {...numericChromeOf(props)}
+          {...draft}
           valuePt={seam ? null : pointValue}
           mixed={!seam && props.mixed === true}
           bound={seam ? undefined : boundOf(props)}
@@ -311,10 +385,13 @@ export function NumericScrubLeaf({ value, onCommit, props }: LeafProps) {
   const unsetText = unsetTextOf(value, props);
   const pointValue = unsetText ? null : unwrapLength(value, props);
   const writes = useNumericLeafWrites(onCommit, props);
+  const draft = useLeafDraft(props);
   return (
     <LeafRow {...rowProps(props)}>
       <span data-seam={seam ? "true" : undefined} className="contents">
         <NumberInput
+          {...numericChromeOf(props)}
+          {...draft}
           value={seam ? null : pointValue}
           mixed={!seam && props.mixed === true}
           bound={seam ? undefined : boundOf(props)}
@@ -335,6 +412,35 @@ export function NumericScrubLeaf({ value, onCommit, props }: LeafProps) {
           onCommitRelative={writes.onCommitRelative}
         />
       </span>
+    </LeafRow>
+  );
+}
+
+/** A slider beside its number, bound to a number (Direct Layout 11.20):
+ *  one draft, a drag previewed under one coalesce key and committed once
+ *  on release, a typed value committed once. `min` and `max` from the
+ *  props (default 0 to 100, a percentage). */
+export function SliderLeaf({ value, onCommit, props }: LeafProps) {
+  const seam = isSeam(props);
+  const writes = useNumericLeafWrites(onCommit, props);
+  const num = (key: string, fallback: number) =>
+    typeof props[key] === "number" ? (props[key] as number) : fallback;
+  return (
+    <LeafRow {...rowProps(props)}>
+      <SliderField
+        label={labelFromProps(props) ?? ""}
+        value={seam ? null : unwrapLength(value, props)}
+        min={num("min", 0)}
+        max={num("max", 100)}
+        step={num("step", 1)}
+        precision={num("precision", 0)}
+        suffix={strFromProps(props, "suffix")}
+        mixed={!seam && props.mixed === true}
+        disabled={seam || onCommit == null}
+        onCommit={writes.onCommit}
+        onPreview={writes.onPreview}
+        onCancelPreview={writes.onCancelPreview}
+      />
     </LeafRow>
   );
 }
@@ -405,6 +511,15 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
     matchesQuery(query, [title ?? "", ...childNodeTerms(props.childNodes)]);
   const open = disclosure.open || searchHit;
   const { toggle, region } = disclosure;
+  // DL-11.02: a closed section lists the values its fields report
+  // ("Space before 0 pt · Space after 12 pt") as its heading's
+  // description. Its fields stay mounted while closed, so the list is
+  // current, and reopening finds every value (and a draft) as it was.
+  const values = useSectionValues();
+  const summary = useSectionSummary(values);
+  const titleId = useId();
+  const summaryId = useId();
+  const told = !open && summary !== "";
   if (!heading) {
     return (
       <div className="flex flex-col gap-[9px]" data-section={title}>
@@ -421,29 +536,49 @@ export function LayoutSectionLeaf({ props }: LeafProps) {
       >
         <button
           type="button"
-          className="flex w-full cursor-pointer items-center justify-between border-0 bg-transparent py-[9px] text-left"
+          className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent py-[9px] text-left"
           data-section-toggle
           {...toggle}
           aria-expanded={open}
-          aria-controls={open ? region.id : undefined}
+          aria-controls={region.id}
+          aria-labelledby={titleId}
+          aria-describedby={told ? summaryId : undefined}
         >
           <span
+            id={titleId}
             className="whitespace-nowrap text-[12.5px] font-semibold"
             style={{ color: "var(--pg-fg)", fontFamily: "var(--font-sans)" }}
           >
             {title}
           </span>
+          <span
+            id={summaryId}
+            hidden={!told}
+            data-section-summary=""
+            className="min-w-0 flex-1 truncate text-right text-[11px]"
+            style={{
+              color: "var(--pg-muted-fg)",
+              fontFamily: "var(--font-sans)",
+            }}
+          >
+            {told ? summary : null}
+          </span>
           <Icon
             name={open ? "ui-chevron-down" : "ui-chevron-right"}
             size={14}
+            className="ml-auto shrink-0"
             style={{ color: "var(--pg-muted-fg)" }}
           />
         </button>
-        {open && (
-          <div {...region} className="flex flex-col gap-[9px] pb-3">
+        <div
+          {...region}
+          hidden={!open}
+          className={open ? "flex flex-col gap-[9px] pb-3" : undefined}
+        >
+          <SectionValuesScope values={values}>
             {(props.children as React.ReactNode) ?? null}
-          </div>
-        )}
+          </SectionValuesScope>
+        </div>
       </div>
     );
   }
@@ -471,16 +606,19 @@ function ClusterCell(props: {
   const row = useRowLabelId();
   return (
     <div className="flex min-w-0 flex-col gap-[3px]">
-      <LabelledBy id={row ? `${row} ${props.id}` : props.id}>
+      <LabelledBy
+        id={row ? `${row} ${props.id}` : props.id}
+        text={props.sublabel}
+      >
         {props.children}
       </LabelledBy>
-      <span
+      <FieldLabel
         id={props.id}
         className="select-none text-center text-[8.5px]"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {props.sublabel}
-      </span>
+      </FieldLabel>
     </div>
   );
 }
@@ -502,25 +640,38 @@ export function LayoutClusterLeaf({ props }: LeafProps) {
     : [(props.children as React.ReactNode) ?? null];
 
   const cellId = useId();
-  const grid = (
-    <div
-      className="grid min-w-0 flex-1 gap-2"
-      style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
-      data-cluster={labelFromProps(props)}
-    >
-      {sublabels
-        ? cells.map((cell, i) => (
-            <ClusterCell
-              key={i}
-              id={`${cellId}-${i}`}
-              sublabel={sublabels[i] ?? ""}
-            >
-              {cell}
-            </ClusterCell>
-          ))
-        : cells}
-    </div>
-  );
+  const items = sublabels
+    ? cells.map((cell, i) => (
+        <ClusterCell
+          key={i}
+          id={`${cellId}-${i}`}
+          sublabel={sublabels[i] ?? ""}
+        >
+          {cell}
+        </ClusterCell>
+      ))
+    : cells;
+  // DL-11.01: a pair stacks when either value would clip in a narrow
+  // dock (the panel kit's FieldGrid, sized by the values its fields
+  // report); the cells keep their order, in the DOM and for Tab.
+  const grid =
+    count === 2 ? (
+      <FieldGrid
+        columns={2}
+        className="min-w-0 flex-1"
+        data-cluster={labelFromProps(props)}
+      >
+        {items}
+      </FieldGrid>
+    ) : (
+      <div
+        className="grid min-w-0 flex-1 gap-2"
+        style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}
+        data-cluster={labelFromProps(props)}
+      >
+        {items}
+      </div>
+    );
 
   const content = caption ? (
     <div className="flex items-center gap-2">
@@ -616,6 +767,9 @@ export function BoundsLeaf({ value, onCommit, props }: LeafProps) {
         valuePt={bounds}
         labels={labels}
         layout={layout}
+        linkable={
+          typeof props.linkable === "boolean" ? props.linkable : undefined
+        }
         disabled={onCommit == null}
         onChangePt={() => {
           /* live updates ignored; commit on Enter / blur */
@@ -660,13 +814,21 @@ function unwrapIdValue(v: Value | null): {
   return { resolved: false, id: "", source: "text" };
 }
 
+/** A long collection gets a filter above its select. */
+const COLLECTION_FILTER_MIN = 9;
+
 /**
  * SDK Phase 5 (D7) — apply-an-entity selector over a named document
  * collection (kit Select chrome). On change →
  * `onCommit({ type: <valueType>, value: selfId })`; `valueType`
  * defaults to `"text"` (applied styles); Swatches/Gradients pass
- * `"colorRef"`. Mixed / no-selection keeps the select rendered with
- * the em-dash sentinel selected.
+ * `"colorRef"`. A mixed selection reads "Mixed".
+ *
+ * A linked collection (Direct Layout 11.06): the value is the entry's id,
+ * so a renamed entry stays chosen and its label follows; entries that
+ * share a name read with their group path; a long collection gets a
+ * filter, and the current entry stays pinned first while the filter
+ * hides it (the panel kit's `collectionChoices`).
  */
 export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
   const strings = useStrings();
@@ -681,6 +843,9 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
   const items = useCollection<CollectionRow>(
     (collectionName ?? "swatches") as CollectionName,
   );
+  const words = useCollectionWords();
+  const [query, setQuery] = useState("");
+  const selectId = useId();
   if (collectionName === null) {
     return (
       <LeafRow {...rowProps(props)}>
@@ -701,9 +866,29 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
     );
   }
   const showMixed = !resolved && value === null;
+  const entries = items.map((row) => ({
+    id: row.selfId,
+    name: displayName(row.name ?? row.label ?? row.selfId),
+    group: groupPathOfSelf(row.selfId),
+  }));
+  const { pinned, choices } = words.choices(
+    entries,
+    resolved ? id : null,
+    query,
+  );
+  const filterable = entries.length >= COLLECTION_FILTER_MIN;
   return (
     <LeafRow {...rowProps(props)}>
+      {filterable && (
+        <CollectionFilter
+          value={query}
+          onChange={setQuery}
+          controls={selectId}
+          disabled={onCommit == null}
+        />
+      )}
       <KitSelect
+        id={selectId}
         value={resolved ? id : "__mixed__"}
         soft={showMixed}
         disabled={onCommit == null}
@@ -726,13 +911,20 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
       >
         {showMixed && (
           <option value="__mixed__" disabled>
-            —
+            {words.mixed}
           </option>
         )}
         <option value="">{strings.t(LIST.none)}</option>
-        {items.map((row) => (
-          <option key={row.selfId} value={row.selfId}>
-            {displayName(row.name ?? row.label ?? row.selfId)}
+        {pinned && (
+          <optgroup label={words.current} data-collection-pinned="">
+            <option value={pinned.id} title={pinned.title}>
+              {pinned.label}
+            </option>
+          </optgroup>
+        )}
+        {choices.map((choice) => (
+          <option key={choice.id} value={choice.id} title={choice.title}>
+            {choice.label}
           </option>
         ))}
       </KitSelect>
@@ -817,7 +1009,10 @@ function unwrapBoolValue(v: Value | null): boolean | null {
   return v.value === true;
 }
 
-/** The kit Toggle pill (30×17, knob 13). */
+/** The kit Toggle pill (30×17, knob 13). A mixed state (the targets
+ *  disagree) shows the pill off and is announced: a switch has no mixed
+ *  `aria-checked`, so "Mixed" is its accessible description (Direct Layout
+ *  DL-11.08). */
 export function TogglePill({
   checked,
   disabled,
@@ -836,12 +1031,15 @@ export function TogglePill({
 }) {
   const inert = disabled || onToggle == null;
   const named = useFieldName({ "aria-label": label });
+  const strings = useStrings();
+  const mixedId = useId();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       {...named}
+      aria-describedby={mixed ? mixedId : undefined}
       disabled={inert}
       data-toggle-switch={testId}
       data-on={checked ? "true" : "false"}
@@ -857,6 +1055,11 @@ export function TogglePill({
         className="absolute top-[2px] h-[13px] w-[13px] rounded-full bg-white shadow transition-[left]"
         style={{ left: checked ? 15 : 2 }}
       />
+      {mixed ? (
+        <span id={mixedId} hidden>
+          {strings.t(FIELD.mixed)}
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -871,6 +1074,38 @@ export function TogglePill({
  * mixed: pill off, `data-mixed`; toggling write-replaces when a
  * commit path exists.
  */
+/** A checkbox bound to a `Value::Bool` (Direct Layout 11.07): Mixed where
+ *  the targets differ, one press sets them all on, and "Show differences"
+ *  lists each target's own value (`props.differences`, PropertyField's). */
+export function CheckboxLeaf({ value, onCommit, props }: LeafProps) {
+  const label = labelFromProps(props) ?? "";
+  const seam = isSeam(props);
+  const on = unwrapBoolValue(value);
+  const mixed = !seam && props.mixed === true;
+  return (
+    <div data-check-row={label} data-seam={seam ? "true" : undefined}>
+      <Checkbox
+        label={
+          <>
+            {label}
+            {props.labelAdornment as React.ReactNode}
+          </>
+        }
+        checked={mixed ? "mixed" : !seam && on === true}
+        disabled={seam || onCommit == null}
+        differences={
+          Array.isArray(props.differences)
+            ? (props.differences as CheckboxDifference[])
+            : undefined
+        }
+        onChange={(next) => {
+          onCommit?.({ type: "bool", value: next } as Value);
+        }}
+      />
+    </div>
+  );
+}
+
 export function ToggleSwitchLeaf({ value, onCommit, props }: LeafProps) {
   const label = labelFromProps(props) ?? "";
   const labelId = useId();
@@ -945,7 +1180,7 @@ function formatReadoutValue(v: Value): string {
   }
 }
 
-/** Read-only mono value row. `text` renders a literal when no
+/** Read-only tabular value row. `text` renders a literal when no
  *  binding is wired. No write surface by design. */
 export function ReadoutLeaf({ value, props }: LeafProps) {
   const literal = typeof props.text === "string" ? props.text : null;
@@ -1490,7 +1725,8 @@ export function ListLeaf({ props }: LeafProps) {
                     <span
                       className="block truncate text-[10.5px]"
                       style={{
-                        fontFamily: "var(--font-mono)",
+                        fontFamily: "var(--font-value)",
+                        fontVariantNumeric: "tabular-nums",
                         color: "var(--pg-muted-fg)",
                       }}
                       data-list-secondary

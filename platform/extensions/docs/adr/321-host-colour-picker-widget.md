@@ -1,6 +1,7 @@
 # ADR 321 — The host lends its colour picker as a widget; it never writes the document
 
-- **Status:** Accepted, 2026-10-04.
+- **Status:** Accepted, 2026-10-04. Amended 2026-12-17: the same terms for a checkbox, a
+  select and a slider, and the field states of the numeric field (below), see editor ADR 1248.
 - **Scope:** `WidgetSurface.ColorPicker`, `ColorPickerProps`, the `<input type="color">`
   fallback in `packages/plugin-sdk/src/widgets-fallback.tsx`, the `widgets` option of
   `createBundleHost`, and the `widgets.colorPicker@1` flag.
@@ -33,6 +34,26 @@ Swatches and Color panels, where every pick would create or change a document sw
   and on an older host.
 - `widgets.codeEditor@1` used to be true whenever any widget catalog was passed; it now
   means the code editor itself was passed.
+
+## Amendment 2026-12-17: Checkbox, Select and Slider; the numeric field's states
+
+Direct Layout's shared controls reach plugins on the same terms as the picker (editor ADR
+1248; plugin-sdk and plugin-api 0.74.3-canary.156, API 0.2.600):
+
+- `WidgetSurface` gains `Checkbox` (on, off or `"mixed"`, Mixed said in words, one press from
+  Mixed sends `true`, "Show differences" over `differences`), `Select` (readable labels, the
+  identifier in each option's details, "Mixed" shown but never offered, a value none of the
+  options kept and shown until another is chosen) and `Slider` (a range paired with the one
+  numeric field: one draft, a drag previewed under one coalesce key and committed once).
+  Each edits a value the bundle owns and holds no document state.
+- Each is always present: without an injected one the SDK renders the native control (a
+  checkbox with the indeterminate mark, a select, a range that commits when let go), and
+  `widgets.checkbox@1`, `widgets.select@1` and `widgets.slider@1` are true only when the host
+  injected that member.
+- `NumericFieldProps` gains `state` (`FieldValueState`: inherited, local, bound, unavailable,
+  locked, mixed with a count) and `onReset`. The host says the state beside the value;
+  `locked` and `unavailable` make the field read-only, in the fallback too. Both are
+  optional, so a bundle that passes neither is unchanged.
 
 ## Related
 

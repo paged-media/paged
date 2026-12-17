@@ -46,10 +46,11 @@
 
 import {
   commandNeeds,
+  placed,
   scopeOf,
   TRANSFORM_MEMORY,
   type CommandContribution,
-  type MenuItemContribution,
+  type RouteContribution,
   type ShellObjectOp,
   type ShellObjectWriteResult,
 } from "@paged-media/shell";
@@ -398,22 +399,15 @@ export function buildReflectCommands(
 /** Object > Transform > Reflect horizontally, Reflect vertically, Reflect…,
  *  Transform again and the rotate and scale steps (beside Transform each…,
  *  order 10). */
-export const REFLECT_MENU_ITEMS: MenuItemContribution[] = [
-  [PAGED_TRANSFORM_REFLECT_HORIZONTAL, "Reflect horizontally", 11],
-  [PAGED_TRANSFORM_REFLECT_VERTICAL, "Reflect vertically", 12],
-  [PAGED_TRANSFORM_REFLECT_OPTIONS, "Reflect…", 13],
-  [PAGED_TRANSFORM_AGAIN, "Transform again", 14],
-  [PAGED_TRANSFORM_ROTATE_90_CW, "Rotate 90° clockwise", 15],
-  [PAGED_TRANSFORM_ROTATE_90_CCW, "Rotate 90° counterclockwise", 16],
-  [PAGED_TRANSFORM_ROTATE_STEP_CW, "Rotate 15° clockwise", 17],
-  [PAGED_TRANSFORM_ROTATE_STEP_CCW, "Rotate 15° counterclockwise", 18],
-  [PAGED_TRANSFORM_SCALE_UP, "Scale up 10%", 19],
-  [PAGED_TRANSFORM_SCALE_DOWN, "Scale down 10%", 19.5],
-].map(([command, label, order]) => ({
-  path: `Object/Transform/${label as string}`,
-  command: command as string,
-  order: order as number,
-  group: "transform",
-  when: objectVerbApplies,
-  applicability: commandNeeds("outsideContext", "noText", "noPathEdit"),
-}));
+export const REFLECT_MENU_ITEMS: RouteContribution[] = [
+  PAGED_TRANSFORM_REFLECT_HORIZONTAL,
+  PAGED_TRANSFORM_REFLECT_VERTICAL,
+  PAGED_TRANSFORM_REFLECT_OPTIONS,
+  PAGED_TRANSFORM_AGAIN,
+  PAGED_TRANSFORM_ROTATE_90_CW,
+  PAGED_TRANSFORM_ROTATE_90_CCW,
+  PAGED_TRANSFORM_ROTATE_STEP_CW,
+  PAGED_TRANSFORM_ROTATE_STEP_CCW,
+  PAGED_TRANSFORM_SCALE_UP,
+  PAGED_TRANSFORM_SCALE_DOWN,
+].map((command) => placed(command, { when: objectVerbApplies }));

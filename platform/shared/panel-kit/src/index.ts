@@ -32,17 +32,29 @@ export {
   type Tone,
 } from "./tokens";
 export {
-  ARMED_TITLE,
-  CONFIRM_MS,
+  Checkbox,
+  CHECKBOX,
+  type CheckboxDifference,
+  type CheckboxProps,
+} from "./checkbox";
+export {
+  CONFIRM,
   ConfirmButton,
+  ConfirmDialog,
   useConfirm,
   type Confirm,
   type ConfirmButtonProps,
+  type ConfirmRequest,
 } from "./confirm";
 export {
   About,
   Disclosure,
+  SectionValue,
+  SectionValues,
+  SectionValuesScope,
   useDisclosure,
+  useSectionSummary,
+  useSectionValues,
   type DisclosureProps,
   type DisclosureState,
 } from "./disclosure";
@@ -60,6 +72,42 @@ export {
 } from "./feedback";
 export { LoadFailed } from "./states";
 export {
+  FIELD_STATE,
+  fieldStateText,
+  isFieldStateReadOnly,
+  type FieldValueState,
+} from "./field-state";
+export {
+  CollectionFilter,
+  collectionChoices,
+  groupPathOfSelf,
+  useCollectionWords,
+  type CollectionChoice,
+  type CollectionChoices,
+  type CollectionEntry,
+} from "./collection";
+export {
+  buildTreeRows,
+  ORPHAN_GROUP_ID,
+  VirtualTree,
+  visibleTreeRows,
+  type TreeNode,
+  type TreeRow,
+  type VirtualTreeProps,
+} from "./tree";
+export {
+  cellWidthFor,
+  FieldGrid,
+  fieldColumns,
+  useContainerWidth,
+  type FieldGridProps,
+} from "./field-grid";
+export {
+  DraftTextarea,
+  type DraftCommitResult,
+  type DraftTextareaProps,
+} from "./draft-textarea";
+export {
   ChoiceGroup,
   ChoiceRow,
   IconButton,
@@ -72,12 +120,22 @@ export {
   type TabProps,
 } from "./controls";
 export {
+  TabList,
+  TabPanel,
+  type TabListProps,
+  type TabPanelProps,
+} from "./tabs";
+export {
   FieldInput,
+  FieldLabel,
+  FieldScope,
   FieldSelect,
   FieldTextarea,
+  focusLabelled,
   LabelledBy,
   NamedAs,
   useFieldName,
+  useFieldWords,
   useRowLabelId,
   type FieldName,
 } from "./labels";

@@ -40,7 +40,9 @@ export {
   panelRenames,
   deprecationWarning,
   migrateProfileIds,
+  type DeprecatedId,
   type IdAliases,
   type IdDeprecation,
+  type RegionDeprecationId,
 } from "./deprecations";
 export { BUNDLES_ENTRY, filterByRegion, railOffersTool } from "./region-filter";

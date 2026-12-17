@@ -201,7 +201,52 @@ export function useEditorEscapeGuard(
       event.preventDefault();
       return;
     }
+    // Escape in a field holding a draft restores the draft; it does not
+    // also close the popover or dialog around the field (Direct Layout
+    // 11.16). The next Escape, with the draft gone, closes it.
+    const target = event.target as Element | null;
+    if (target?.closest?.("[data-field-draft]")) {
+      event.preventDefault();
+      return;
+    }
     onEscapeKeyDown?.(event);
+  };
+}
+
+/** Whether `event`'s target lies inside an editor on the page other than the
+ *  one whose root is `root`. */
+function inAnotherEditor(root: HTMLElement | null, event: Event): boolean {
+  const target = event.target;
+  const node =
+    target && typeof (target as Node).nodeType === "number"
+      ? (target as Node)
+      : null;
+  if (!root || !node || root.contains(node)) return false;
+  for (const other of roots.keys()) {
+    if (other !== root && other.contains(node)) return true;
+  }
+  return false;
+}
+
+/**
+ * A layer's outside press or focus for this editor only (Direct Layout
+ * DL-11.35). Radix dismisses a popover on any press or focus outside it on
+ * the page, so working in another editor on the page closed this one's: the
+ * returned handler, given as the content's `onInteractOutside`, refuses an
+ * interaction inside another editor and hands every other on to
+ * `onInteractOutside`. A press on the host page outside every editor still
+ * dismisses.
+ */
+export function useEditorOutsideGuard<E extends Event>(
+  onInteractOutside?: (event: E) => void,
+): (event: E) => void {
+  const root = useEditorRoot();
+  return (event) => {
+    if (inAnotherEditor(root, event)) {
+      event.preventDefault();
+      return;
+    }
+    onInteractOutside?.(event);
   };
 }
 

@@ -36,12 +36,13 @@ import {
   editorRootOf,
   focusCanvasViewport,
   focusReturnOf,
+  placed,
   queryEditor,
   scopeOf,
   type CommandContribution,
   type KeybindingContribution,
-  type MenuItemContribution,
   type PagedEditor,
+  type RouteContribution,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -130,28 +131,10 @@ export function buildA11yCommands(
   ];
 }
 
-export const A11Y_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "View/Go to object tree",
-    command: A11Y_TREE_COMMAND,
-    order: 52,
-    group: "objects",
-    when: hasDocument,
-  },
-  {
-    path: "Object/Select next object below",
-    command: SELECT_NEXT_BELOW_COMMAND,
-    order: 22.1,
-    group: "group",
-    when: cycleApplies,
-  },
-  {
-    path: "Object/Select next object above",
-    command: SELECT_NEXT_ABOVE_COMMAND,
-    order: 22.2,
-    group: "group",
-    when: cycleApplies,
-  },
+export const A11Y_MENU_ITEMS: RouteContribution[] = [
+  placed(A11Y_TREE_COMMAND, { when: hasDocument }),
+  placed(SELECT_NEXT_BELOW_COMMAND, { when: cycleApplies }),
+  placed(SELECT_NEXT_ABOVE_COMMAND, { when: cycleApplies }),
 ];
 
 /** Alt+Shift+O matches by the physical key (Option changes `key` on a

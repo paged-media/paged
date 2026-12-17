@@ -117,6 +117,10 @@ export function windowMenuItem(
   return {
     path,
     command: `paged.panel.show.${p.id}`,
+    // Editor ADR 1248 — the panel's own route into the Window menu (or its
+    // plugin's), beside any row a placement table gives the same command
+    // (Edit ▸ History). A family, derived here, not a table's row.
+    route: plugin ? "plugins" : "window",
     group: section,
     // E4 — the heading the user sees above each section.
     groupLabel: plugin ? "Panels" : section,

@@ -192,10 +192,11 @@ describe("UXI-PNL-005 — the one numeric field commits by input type @uxi:UXI-P
     await user.clear(input(container));
     await user.type(input(container), "10 mm + 2 pt{Enter}");
     expect(onCommit).toHaveBeenCalledTimes(1);
-    // 10 mm + 2 pt is 10.7056 mm, committed as shown: to the unit's digits.
+    // 10 mm + 2 pt is 10.7056 mm, committed at full precision: the shown
+    // digits never become the value (ADR 1216, amended by ADR 1248).
     expect(onCommit.mock.calls[0]![0]).toBeCloseTo(
-      10.71 * POINTS_PER_UNIT.mm,
-      6,
+      10 * POINTS_PER_UNIT.mm + 2,
+      9,
     );
     expect(onCommit.mock.calls[0]![1].source).toBe("type");
     rerender(

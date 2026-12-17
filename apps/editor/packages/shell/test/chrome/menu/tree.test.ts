@@ -303,6 +303,7 @@ describe("the menu model (buildMenuTree)", () => {
       }),
       item("Edit/Soon", "paged.soon", { disabled: true }),
       item("Edit/Version", "paged.help.version", { kind: "label" }),
+      item("Edit/Mixed", "paged.mixed", { checked: "mixed" }),
     ]);
     const undo = nodes.find(
       (n): n is MenuLeaf => n.type === "leaf" && n.label === "Undo",
@@ -320,6 +321,9 @@ describe("the menu model (buildMenuTree)", () => {
     expect(soon.disabled).toBe(true);
     const version = nodes.find((n) => n.label === "Version") as MenuLeaf;
     expect(version.kind).toBe("label");
+    // Editor ADR 1248 — a route's tri-state toggle reaches the leaf.
+    const mixed = nodes.find((n) => n.label === "Mixed") as MenuLeaf;
+    expect(mixed.checked).toBe("mixed");
   });
 });
 

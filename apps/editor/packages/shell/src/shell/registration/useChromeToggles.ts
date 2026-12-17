@@ -20,6 +20,7 @@
 import { t } from "@paged-media/strings";
 import { useEffect, useEffectEvent, useState } from "react";
 import { MODIFIER_HINTS } from "../../chrome/messages";
+import { placed } from "../../chrome/menu/placement";
 import { canvasHasPointerFocus } from "../../focus/canvas-surface";
 import {
   TAB_HIDES_PANELS_COMMAND,
@@ -113,13 +114,11 @@ export function useChromeToggles(): ChromeHide {
           setTabHidesPanels(at, !tabHidesPanels(at));
         },
       }),
-      registries.menus.register({
-        path: "Edit/Settings/Tab hides panels (InDesign)",
-        command: TAB_HIDES_PANELS_COMMAND,
-        group: "settings",
-        order: 80,
-        checked: (paged) => tabHidesPanels(scopeOf(paged)),
-      }),
+      registries.menus.register(
+        placed(TAB_HIDES_PANELS_COMMAND, {
+          checked: (paged) => tabHidesPanels(scopeOf(paged)),
+        }),
+      ),
       // IC10 — the modifier hints stay past a tool's first uses.
       registries.commands.register({
         id: MODIFIER_HINTS_COMMAND,
@@ -130,13 +129,11 @@ export function useChromeToggles(): ChromeHide {
           setModifierHintsAlways(at, !modifierHintsAlways(at));
         },
       }),
-      registries.menus.register({
-        path: "Edit/Settings/Keep modifier hints visible",
-        command: MODIFIER_HINTS_COMMAND,
-        group: "settings",
-        order: 81,
-        checked: (paged) => modifierHintsAlways(scopeOf(paged)),
-      }),
+      registries.menus.register(
+        placed(MODIFIER_HINTS_COMMAND, {
+          checked: (paged) => modifierHintsAlways(scopeOf(paged)),
+        }),
+      ),
       registries.keybindings.register({
         key: "tab",
         command: TOGGLE_CHROME_COMMAND,

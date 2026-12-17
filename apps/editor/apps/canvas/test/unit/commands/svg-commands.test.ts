@@ -23,6 +23,7 @@
 // made; the exports hand the engine's SVG to the download door; the rows
 // apply only with a document (and a selection).
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
@@ -165,7 +166,7 @@ describe("File ▸ Import ▸ SVG / Export ▸ SVG [editor-shell.import-svg-pdf-
     expect(
       svgSelectionApplies({ ...doc, selection: { elementSelection: [GROUP] } }),
     ).toBe(true);
-    expect(SVG_MENU_ITEMS.map((m) => m.path)).toEqual([
+    expect(SVG_MENU_ITEMS.map((m) => routeAddress(m))).toEqual([
       "File/Import/SVG…",
       "File/Export/SVG (page)…",
       "File/Export/SVG (selection)…",

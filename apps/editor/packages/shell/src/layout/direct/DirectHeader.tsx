@@ -1,0 +1,364 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The Direct Layout header (brief ch03, 48 px at Standard density,
+// `--chrome-header-h`):
+//
+//   brand · menus | search | workspace ▾ · Export ▾ · theme
+//
+// The menus are the editor's one MenuBar (chrome/menu); the search entry
+// opens the command palette; the workspace selector chooses among the
+// registered workflow modes (a placeholder mode is not offered, as in the
+// mode switcher); Export runs the PDF export and lists the other export
+// commands the File ▸ Export menu holds. A profile that lists the
+// header's items replaces the right-hand cluster with them, as in the
+// cockpit's header.
+
+import { useStrings } from "@paged-media/strings";
+import type { CSSProperties, ReactNode } from "react";
+
+import { notifyPalette } from "../../chrome/CommandPalette";
+import { FileDrop } from "../../chrome/FileDrop";
+import { Brand, ThemeToggle } from "../../chrome/Header";
+import { prettyKey } from "../../chrome/menu/accelerators";
+import { MenuBar } from "../../chrome/menu/MenuBar";
+import { menuLabel } from "../../chrome/messages";
+import { RegionItems } from "../../chrome/RegionItems";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { Icon } from "../../icons";
+import { entryApplies } from "../../registries/types";
+import { useChromeRegions } from "../../state/chrome-regions";
+import { useEditorScope } from "../../state/editor-scope";
+import { useRegistryView } from "../../state/live";
+import { useOptionalPaged } from "../../state/paged-editor";
+import { useRegistries } from "../../state/registries-context";
+import { useWorkflowMode } from "../../state/workflow-mode-context";
+import { DL } from "./messages";
+
+/** The export the split button's face runs. */
+export const PRIMARY_EXPORT = "paged.file.exportPdf";
+
+export function DirectHeader({
+  onFile,
+  headerExtras,
+}: {
+  onFile: (file: File) => void;
+  headerExtras?: ReactNode;
+}) {
+  const chrome = useChromeRegions();
+  const headerRegion = chrome.region("header");
+  return (
+    <header data-dl-region="header" style={headerStyle}>
+      <div style={leftStyle}>
+        <Brand />
+        {chrome.has("menubar") && (
+          <>
+            <span style={dividerStyle} aria-hidden />
+            <div data-menubar-scroll style={menuScrollStyle}>
+              <MenuBar />
+            </div>
+          </>
+        )}
+      </div>
+      <div style={centreStyle}>{chrome.has("palette") && <SearchEntry />}</div>
+      <div style={rightStyle}>
+        <FileDrop onFile={onFile} hidden />
+        {headerRegion?.kind === "list" ? (
+          <RegionItems items={headerRegion.items} />
+        ) : (
+          <>
+            {headerExtras != null && (
+              <div style={extrasStyle}>{headerExtras}</div>
+            )}
+            <WorkspaceSelector />
+            <ExportSplitButton />
+            <ThemeToggle />
+            {headerRegion && headerRegion.append.length > 0 && (
+              <RegionItems items={headerRegion.append} />
+            )}
+          </>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/** A field-styled entry that opens the command palette (⌘K). */
+function SearchEntry() {
+  const strings = useStrings();
+  const scope = useEditorScope();
+  return (
+    <button
+      type="button"
+      data-dl-search
+      aria-keyshortcuts="Meta+K Control+K"
+      onClick={() => notifyPalette(scope, "open")}
+      style={searchStyle}
+    >
+      <Icon name="ui-search" size={15} style={{ flexShrink: 0 }} />
+      <span style={searchTextStyle}>{strings.t(DL.search)}</span>
+      <kbd style={kbdStyle}>{prettyKey("cmd+k")}</kbd>
+    </button>
+  );
+}
+
+/** The workflow modes, as workspaces (named workspaces arrive in SH-2). */
+function WorkspaceSelector() {
+  const strings = useStrings();
+  const modes = useRegistryView(useRegistries().modes);
+  const { mode, setMode } = useWorkflowMode();
+  const list = modes.list().filter((m) => !m.placeholder || m.id === mode);
+  if (list.length < 2) return null;
+  const current = modes.get(mode)?.title ?? mode;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-dl-workspace={mode}
+        aria-label={strings.t(DL.workspace, { name: current })}
+        style={selectorStyle}
+      >
+        <Icon name="ui-workspace" size={15} />
+        <span>{current}</span>
+        <Icon name="ui-chevron-down" size={12} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={4}>
+        <DropdownMenuRadioGroup
+          value={mode}
+          onValueChange={(id) => setMode(id)}
+          aria-label={strings.t(DL.workspaces)}
+        >
+          {list.map((m) => (
+            <DropdownMenuRadioItem
+              key={m.id}
+              value={m.id}
+              data-dl-workspace-option={m.id}
+            >
+              {m.title}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Export: the face runs the PDF export; the menu lists every export the
+ *  File ▸ Export menu holds. */
+function ExportSplitButton() {
+  const strings = useStrings();
+  const registries = useRegistries();
+  const commands = useRegistryView(registries.commands);
+  const menus = useRegistryView(registries.menus);
+  const paged = useOptionalPaged();
+  const primary = commands.get(PRIMARY_EXPORT);
+  const applies = (id: string) =>
+    entryApplies(undefined, id, commands, () => paged);
+  const more = menus
+    .list()
+    .filter(
+      (m) =>
+        m.path.startsWith("File/Export/") &&
+        m.command !== undefined &&
+        commands.get(m.command) !== undefined &&
+        commands.offered?.(m.command) !== false,
+    )
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (!primary && more.length === 0) return null;
+  return (
+    <div data-dl-export role="group" style={splitStyle}>
+      {primary && commands.offered?.(PRIMARY_EXPORT) !== false && (
+        <button
+          type="button"
+          data-dl-export-primary
+          disabled={!applies(PRIMARY_EXPORT)}
+          onClick={() => void commands.invoke(PRIMARY_EXPORT)}
+          style={primaryStyle}
+        >
+          <Icon name="ui-export" size={15} />
+          {primary.title}
+        </button>
+      )}
+      {more.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            data-dl-export-more
+            aria-label={strings.t(DL.exportMore)}
+            title={strings.t(DL.exportMore)}
+            style={primary ? caretStyle : primaryStyle}
+          >
+            <Icon name="ui-chevron-down" size={13} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={4}>
+            {more.map((m) => (
+              <DropdownMenuItem
+                key={m.path}
+                data-dl-export-item={m.command}
+                disabled={!applies(m.command!)}
+                onSelect={() => void commands.invoke(m.command!)}
+              >
+                {menuLabel(strings, m.path.split("/").pop() ?? m.path)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
+// ── visuals: theme roles and density variables only ──────────────────
+
+const headerStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 12,
+  flexShrink: 0,
+  height: "var(--chrome-header-h)",
+  padding: "0 12px",
+  background: "var(--pg-bar)",
+  color: "var(--pg-text-primary)",
+  borderBottom: "1px solid var(--pg-group-perimeter)",
+};
+
+const leftStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 12,
+  minWidth: 0,
+};
+
+const centreStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 36,
+  display: "flex",
+  justifyContent: "center",
+};
+
+const rightStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  flexShrink: 0,
+};
+
+const dividerStyle: CSSProperties = {
+  width: 1,
+  height: 20,
+  background: "var(--pg-group-perimeter)",
+};
+
+const menuScrollStyle: CSSProperties = {
+  minWidth: 0,
+  overflowX: "auto",
+  overflowY: "hidden",
+  scrollbarWidth: "none",
+};
+
+const extrasStyle: CSSProperties = {
+  display: "flex",
+  maxWidth: 200,
+  minWidth: 0,
+  overflow: "hidden",
+};
+
+const searchStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  width: "min(420px, 100%)",
+  height: "var(--density-control-h)",
+  padding: "0 10px",
+  borderRadius: "var(--density-field-radius)",
+  background: "var(--pg-field)",
+  border: "1px solid var(--pg-field-outline)",
+  color: "var(--pg-text-secondary)",
+  cursor: "text",
+};
+
+const searchTextStyle: CSSProperties = {
+  flex: 1,
+  textAlign: "left",
+  fontSize: 13,
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
+
+const kbdStyle: CSSProperties = {
+  fontFamily: "var(--font-sans)",
+  fontSize: 11,
+  color: "var(--pg-text-secondary)",
+};
+
+const selectorStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  height: "var(--density-control-h)",
+  padding: "0 10px",
+  borderRadius: "var(--density-field-radius)",
+  background: "transparent",
+  border: "1px solid var(--pg-field-outline)",
+  color: "var(--pg-text-primary)",
+  fontFamily: "var(--font-sans)",
+  fontSize: 13,
+  cursor: "pointer",
+};
+
+const splitStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "stretch",
+  height: "var(--density-control-h)",
+};
+
+// The primary action: the interface blue (ADR 1248 DL-D1).
+const primaryStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  padding: "0 12px",
+  border: "none",
+  borderRadius: "var(--density-field-radius) 0 0 var(--density-field-radius)",
+  background: "var(--pg-tool-active)",
+  color: "var(--pg-tool-active-fg)",
+  fontFamily: "var(--font-sans)",
+  fontSize: 13,
+  fontWeight: 600,
+  cursor: "pointer",
+};
+
+const caretStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 26,
+  border: "none",
+  borderLeft: "1px solid var(--pg-panel)",
+  borderRadius: "0 var(--density-field-radius) var(--density-field-radius) 0",
+  background: "var(--pg-tool-active)",
+  color: "var(--pg-tool-active-fg)",
+  cursor: "pointer",
+};

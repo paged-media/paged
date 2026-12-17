@@ -89,4 +89,21 @@ export const INPUT = defineMessages("ui.input", {
   boundToData: "Bound to data",
   boundTo: "Bound to {source}",
   scrubbing: "Scrubbing: {value}",
+  divideByZero: "Cannot divide by zero.",
+  divideByZeroRange:
+    "Cannot divide by zero. Enter a value from {min} to {max}.",
+  restore: "Restore {value}",
+  relativeEntry: "Relative entry",
+  relativeEntryOn:
+    "Relative entry: a typed number changes each value by that amount",
+  previewChange:
+    "{count, plural, one {# object changes} other {# objects change}}",
+  previewNone: "No object changes",
+  previewSkipped: "Skipped, locked: {names}",
+  previewInvalid:
+    "{name} would be {value}, outside the allowed range. Nothing changes.",
+  signedHint: "Sets {value}. To change it by an amount, type {example}.",
+  unavailable: "Unavailable",
+  notAnOption: "{value}, not one of the options: it stays until you choose one",
+  optionDetails: "{label} ({value})",
 });

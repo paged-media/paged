@@ -18,7 +18,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 
 | ADR | Title | Status |
 |---|---|---|
-| [002](002-cockpit-over-dockview.md) | Shell substrate: custom Cockpit, replacing Dockview | Accepted (amended 2026-10-02; 2026-11-13 by 1208) |
+| [002](002-cockpit-over-dockview.md) | Shell substrate: custom Cockpit, replacing Dockview | Accepted (amended 2026-10-02; 2026-11-13 by 1208); superseded in part 2026-12-17 by 1248 and 1251 (grouped docks) |
 | [023](023-shared-panels-binding-providers.md) | Shared panels: the host owns the panel, plugins provide the values | Accepted (amended 2026-10-02) |
 | [024](024-context-sensitivity-is-a-core-concept.md) | Context-sensitivity is a core concept of paged | Accepted (amended 2026-10-02) |
 | [200](200-engine-as-npm-wasm-packages.md) | The engine is consumed as published npm wasm packages | Accepted, recorded retroactively 2026-10-02 |
@@ -31,7 +31,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [207](207-honest-seams.md) | Unbacked UI ships as a visible, inert seam | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1208) |
 | [208](208-tools-are-data-plus-gesture-handler.md) | Tools are data plus a gesture handler | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-18) |
 | [209](209-command-is-the-action-primitive.md) | The command is the single action primitive | Accepted, recorded retroactively 2026-10-02 |
-| [210](210-design-token-bridge.md) | One token file bridges the brand system to the UI substrate | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1209) |
+| [210](210-design-token-bridge.md) | One token file bridges the brand system to the UI substrate | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1209; 2026-12-17 by 1248: blue interface accent, Direct Layout roles, System theme) |
 | [211](211-no-backend.md) | The editor has no backend: documents are local files | Accepted, recorded retroactively 2026-10-02 |
 | [212](212-one-automation-surface.md) | One automation surface for tests, demos and the playground | Accepted, recorded retroactively 2026-10-02 |
 | [213](213-solo-mode.md) | Solo mode is a filter over the same app | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-22) |
@@ -80,16 +80,16 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [262](262-a-file-opened-with-nothing-open-becomes-a-document.md) | A file opened with nothing open becomes a document | Accepted 2026-10-20 |
 | [263](263-ruler-labels-thin-as-you-zoom-out.md) | Ruler labels thin as you zoom out | Accepted 2026-10-20 (amended 2026-11-13 by 1213) |
 | [264](264-a-remembered-grant-is-the-documents-own.md) | A remembered grant is the document's own, keyed by what the host opened | Accepted 2026-10-20 |
-| [265](265-dock-tabs-fit-the-dock.md) | The dock's tabs fit the dock | Accepted 2026-10-20 |
+| [265](265-dock-tabs-fit-the-dock.md) | The dock's tabs fit the dock | Accepted 2026-10-20; superseded in part 2026-12-17 by 1248 and 1251 (grouped docks) |
 | [266](266-one-source-for-the-print-output-facts.md) | One source for the print-output facts | Accepted 2026-10-20 |
 | [267](267-margins-and-columns-on-the-page.md) | Margins and columns are drawn on the page | Accepted 2026-10-20 |
 | [268](268-owned-native-text-keeps-the-click.md) | Owned native text keeps the Type-tool click | Accepted 2026-10-20 |
 | [269](269-the-demo-guide-floats-over-the-editor.md) | The demo guide floats over the editor, and the script waits behind a disclosure | Accepted 2026-10-20 |
 | [270](270-the-file-chooser-holds-its-input.md) | The file chooser holds its input until it answers | Accepted 2026-10-20 |
-| [271](271-a-rail-button-shows-its-panel.md) | A rail button shows its panel | Accepted 2026-10-20 |
+| [271](271-a-rail-button-shows-its-panel.md) | A rail button shows its panel | Accepted 2026-10-20; superseded in part 2026-12-17 by 1248 and 1251 (grouped docks) |
 | [272](272-a-finished-export-closes-its-dialog.md) | A finished export closes its dialog | Accepted 2026-10-20 |
 | [273](273-trusted-types-are-enforced.md) | Trusted Types are enforced | Accepted 2026-10-21 |
-| [274](274-the-editor-profile-is-runtime-data.md) | The editor profile is runtime data | Accepted 2026-10-22 |
+| [274](274-the-editor-profile-is-runtime-data.md) | The editor profile is runtime data | Accepted 2026-10-22 (amended 2026-12-17 by 1251: the `shelf` and `document-row` regions) |
 | [275](275-features-gate-what-is-offered.md) | Features gate what is offered, over surface ids | Accepted 2026-10-22 |
 | [276](276-filling-a-template.md) | Filling a template | Accepted 2026-10-22 |
 | [277](277-the-editor-mounts-as-an-instance.md) | The editor mounts as an instance | Accepted 2026-10-23 |
@@ -133,7 +133,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1206](1206-focus-returns-to-the-opener.md) | Focus returns to the opener, else to the canvas: one focus-return service for dialogs, the palette, menus and the context menu | Accepted 2026-11-13 |
 | [1207](1207-one-escape.md) | One Escape: an arbiter per editor resolves each press once, in the specification's §12.1 order; handlers by tier, the gestures still to join defer; ratchets `escape-listener` and `raw-window-key-listener` | Accepted 2026-11-13 (amended 2026-11-13 by 1214); amends 250 |
 | [1208](1208-docks-are-resizable-and-the-workspace-adapts.md) | Docks are resizable and the workspace adapts: dividers and per-mode widths, wide / laptop / narrow by the width the cockpit is given, the camera keeps the centre on a resize, the Focus workspace, progressive loading stages, the header and the Window menu | Accepted 2026-11-13; amends 002, 207, 237 |
-| [1209](1209-density-presets.md) | Density presets: Comfortable, Professional and Compact through `[data-density]` tokens; density never sizes the document | Accepted 2026-11-13; amends 210 |
+| [1209](1209-density-presets.md) | Density presets: Comfortable, Standard (stored as `professional`; the Direct Layout reference, amendment 2026-12-17) and Compact through `[data-density]` tokens; density never sizes the document | Accepted 2026-11-13; amends 210 |
 | [1210](1210-the-interaction-coordinator.md) | The interaction coordinator: one per editor, with sessions (owners ranked by §3.4, legal phase edges, ended exactly once), epochs and guarded tokens for late answers, and a trace with no user text; the terminal events (blur, a hidden page, a lost capture, a document or tool switch, a failed worker, unmount) end every session; no refused begin and no Escape turns a drag into a pan; behind the `coordinator` flag first | Accepted 2026-11-13 |
 | [1211](1211-navigation-history-and-one-current-page.md) | Navigation history and one current page: one rule for the current page (rotation included), Back and Forward through explicit navigations, every zoom route in the one range, an editable zoom field, Actual size and a calibrated size, reduced motion and tweens that yield | Accepted 2026-11-13; amends 246, 257 |
 | [1212](1212-editing-aids-and-proof-view.md) | Editing aids and Proof view: eight aids each remembered on its own (two disabled until the engine supports them), one overlay rule in the host, hidden guides do not snap, Proof view masks the pasteboard at the trim or the bleed and keeps the selection | Accepted 2026-11-13; amends 287 |
@@ -172,6 +172,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1248](1248-direct-layout-decisions.md) | Direct Layout decisions: blue interaction roles, several open documents, the brief's geometry as the default preset, a System theme, the "Soon" items built, unsupported surfaces omitted; and the resolution of each conflict with an accepted record | Accepted 2026-12-17 |
 | [1249](1249-direct-layout-coverage.md) | Direct Layout coverage is counted from test titles: one inventory of the brief's 486 ids, synced from the brief; DL claims in titles and Rust fn names, never from an image comparison; the status field is a two-way ratchet; phases are gated as they close; one title-claim reader shared with the UXI report | Accepted 2026-12-17 |
 | [1250](1250-multi-document-editing.md) | Several open documents share one worker and one engine instance: the engine holds a table of documents and every message names its document (protocol 93); the editor keeps a `DocumentSession` and a `DocumentClient` per document; a result belongs to the document that asked; faces are shared per session or owned by one document; R01's handle, the recovery journal and Open recent key by document; the embedding API stays single-document unless `workspace.multipleDocuments` is on | Accepted 2026-12-17; supersedes 219's exclusion, amends 231 |
+| [1251](1251-direct-layout-shell.md) | The Direct Layout shell: one flag read at mount (a host profile's `chrome:workspace.directLayout` in every build; `?workspace=direct` and a Settings toggle in development and test builds); `DirectBody` beside `CockpitBody` with the same props and one canvas column; the regions header, document row, bar, docks, shelf (`shelf` and `document-row` region ids; `mode-bar` and `panel-rail` aliases); grouped docks; layout model v2 (`paged.layout.v2`) migrated from the cockpit's blobs on a copy; a workspace undo stack apart from the document's | Accepted 2026-12-17; supersedes in part 002, 265, 271; amends 274 |
 
 Decisions made in other repositories that this editor's code rests on are listed in
 [`../README.md`](../README.md). Comments in the source also cite ADR 025 (the journal) and

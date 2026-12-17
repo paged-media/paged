@@ -20,7 +20,7 @@
 // Design system — the zoom field and its menu, in the bottom bar beside
 // the slider (kit chrome.jsx "50% ▾").
 //
-// The field is the kit's mono value (`pg-value`), as the readout was before
+// The field is the kit's tabular value (`pg-value`), as the readout was before
 // it. It is editable (interaction contract §13.2, UXI-CAM-007; editor
 // ADR "Navigation history and one current page"): type a percentage
 // ("150", "150 %") and Enter zooms about the viewport's centre, held inside

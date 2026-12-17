@@ -26,10 +26,10 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
 
-import { scopeOf } from "@paged-media/shell";
+import { isPlaced, placed, placementOf, scopeOf } from "@paged-media/shell";
 import { openCoreCommand } from "./core-command-dialog";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -114,10 +114,11 @@ export interface CoreCommandEntry {
   /** The core op (the typed command is `core.<op>`). */
   op: string;
   title: string;
-  /** Menu path; absent = palette only. */
-  menu?: string;
+  /** The kind of door (`path`, `clip`, `duplicate`, …): the Pathfinder
+   *  panel shows the path doors. Where an entry's menu row sits is the
+   *  placement tables' (shell `chrome/menu/placement`); an entry they do
+   *  not place is a palette door only. */
   group?: string;
-  order?: number;
   /** Defaults beyond what the selection / caret prefill. */
   prefill?: Record<string, unknown>;
 }
@@ -132,9 +133,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.insertField);
     },
-    menu: "Object/Insert field…",
     group: "insert-text",
-    order: 20,
     prefill: { field: "pageNumber" },
   },
   {
@@ -142,9 +141,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.insertHyperlink);
     },
-    menu: "Object/Insert hyperlink…",
     group: "insert-text",
-    order: 21,
     prefill: { url: "https://" },
   },
   {
@@ -152,9 +149,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.insertAnchoredFrame);
     },
-    menu: "Object/Insert anchored frame…",
     group: "insert-text",
-    order: 22,
     prefill: { width: 72, height: 72 },
   },
   {
@@ -162,9 +157,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.setFieldValue);
     },
-    menu: "Type/Set field value…",
     group: "insert",
-    order: 32,
   },
   // Path (Object menu): point edits, construction, masks, type on a path.
   {
@@ -172,9 +165,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.pathPointInsert);
     },
-    menu: "Object/Path/Insert point…",
     group: "path",
-    order: 60,
     prefill: {
       index: 1,
       anchor: { anchor: [0, 0], left: [0, 0], right: [0, 0] },
@@ -185,9 +176,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.pathPointRemove);
     },
-    menu: "Object/Path/Remove point…",
     group: "path",
-    order: 61,
     prefill: { index: 0 },
   },
   {
@@ -195,9 +184,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.pathPointSet);
     },
-    menu: "Object/Path/Move point…",
     group: "path",
-    order: 62,
     prefill: { index: 0, role: "anchor" },
   },
   {
@@ -205,27 +192,21 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.closePath);
     },
-    menu: "Object/Path/Close path",
     group: "path",
-    order: 63,
   },
   {
     op: "joinPaths",
     get title() {
       return t(M.joinPaths);
     },
-    menu: "Object/Path/Join paths",
     group: "path",
-    order: 64,
   },
   {
     op: "outlineStroke",
     get title() {
       return t(M.outlineStroke);
     },
-    menu: "Object/Path/Outline stroke…",
     group: "path",
-    order: 65,
     prefill: { width: 1, cap: "butt", join: "miter", miterLimit: 4 },
   },
   {
@@ -233,9 +214,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.offsetPath);
     },
-    menu: "Object/Path/Offset path…",
     group: "path",
-    order: 66,
     prefill: { delta: 6, join: "miter", miterLimit: 4 },
   },
   {
@@ -243,9 +222,7 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.pathfinderFaces);
     },
-    menu: "Object/Pathfinder/Keep or remove faces…",
     group: "path",
-    order: 67,
     prefill: { mode: "keep", faces: [] },
   },
   {
@@ -253,45 +230,35 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.attachTextToPath);
     },
-    menu: "Object/Type on a path/Attach…",
     group: "path",
-    order: 68,
   },
   {
     op: "detachTextFromPath",
     get title() {
       return t(M.detachTextFromPath);
     },
-    menu: "Object/Type on a path/Detach",
     group: "path",
-    order: 69,
   },
   {
     op: "applyOpacityMask",
     get title() {
       return t(M.applyOpacityMask);
     },
-    menu: "Object/Opacity mask/Make…",
     group: "clip",
-    order: 70,
   },
   {
     op: "releaseOpacityMask",
     get title() {
       return t(M.releaseOpacityMask);
     },
-    menu: "Object/Opacity mask/Release",
     group: "clip",
-    order: 71,
   },
   {
     op: "duplicateElements",
     get title() {
       return t(M.duplicateElements);
     },
-    menu: "Object/Step and repeat…",
     group: "duplicate",
-    order: 72,
     prefill: { offset: [12, 12] },
   },
   // Layout: pages, masters, sections.
@@ -300,39 +267,32 @@ export const CORE_COMMAND_ENTRIES: readonly CoreCommandEntry[] = [
     get title() {
       return t(M.movePage);
     },
-    menu: "Layout/Move page…",
     group: "pages",
-    order: 7,
   },
   {
     op: "createMaster",
     get title() {
       return t(M.createMaster);
     },
-    menu: "Layout/New master…",
     group: "masters",
-    order: 10,
   },
   {
     op: "renameMaster",
     get title() {
       return t(M.renameMaster);
     },
-    order: 9,
   },
   {
     op: "deleteMaster",
     get title() {
       return t(M.deleteMaster);
     },
-    order: 10,
   },
   {
     op: "deleteSection",
     get title() {
       return t(M.deleteSection);
     },
-    order: 11,
   },
   // Named document objects (their panels carry the in-place buttons).
   {
@@ -420,7 +380,8 @@ export function buildCoreCommandEntries(): CommandContribution[] {
     ...CORE_COMMAND_ENTRIES.map((e) => ({
       id: entryCommandId(e.op),
       title: e.title,
-      category: e.menu?.split("/")[0] ?? "Document",
+      category:
+        placementOf(entryCommandId(e.op))?.path.split("/")[0] ?? "Document",
       handler: (paged: unknown) =>
         openCoreCommand(scopeOf(paged), e.op, e.prefill ?? {}, {
           title: e.title,
@@ -429,17 +390,9 @@ export function buildCoreCommandEntries(): CommandContribution[] {
   ];
 }
 
-export const CORE_COMMAND_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Edit/Run command…",
-    command: RUN_CORE_COMMAND,
-    order: 90,
-    group: "commands",
-  },
-  ...CORE_COMMAND_ENTRIES.filter((e) => e.menu).map((e) => ({
-    path: e.menu!,
-    command: entryCommandId(e.op),
-    order: e.order ?? 100,
-    group: e.group,
-  })),
+export const CORE_COMMAND_MENU_ITEMS: RouteContribution[] = [
+  placed(RUN_CORE_COMMAND),
+  ...CORE_COMMAND_ENTRIES.map((e) => entryCommandId(e.op))
+    .filter((command) => isPlaced(command))
+    .map((command) => placed(command)),
 ];

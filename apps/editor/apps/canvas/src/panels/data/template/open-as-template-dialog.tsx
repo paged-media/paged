@@ -37,18 +37,19 @@ import {
   createValueStore,
   ModalDialog,
   ModalDialogTitle,
+  placed,
   scoped,
   scopeOf,
-  useScoped,
-  type EditorScope,
+  useEscapeHandler,
   useOptionalCanvasClient,
+  useScoped,
   useSessionRole,
   useSetSessionRole,
-  useEscapeHandler,
+  type EditorScope,
 } from "@paged-media/shell";
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
 import { StatusLine, color, radius, refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
@@ -105,13 +106,8 @@ export const OPEN_AS_TEMPLATE_COMMANDS: CommandContribution[] = [
   },
 ];
 
-export const OPEN_AS_TEMPLATE_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "File/Open as template…",
-    command: OPEN_AS_TEMPLATE_COMMAND,
-    order: 14,
-    group: "open",
-  },
+export const OPEN_AS_TEMPLATE_MENU_ITEMS: RouteContribution[] = [
+  placed(OPEN_AS_TEMPLATE_COMMAND),
 ];
 
 const KIND_NAMES: Record<string, string> = {

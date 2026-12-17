@@ -32,8 +32,8 @@ export {
   useOptionalCanvasClient,
 } from "./canvas-client-context";
 
-// The icon resolver and the three glyph registries (the shell re-exports
-// them).
+// The icon resolver, the three glyph registries and the Direct Layout
+// catalogue's icon map (the shell re-exports them).
 export {
   Icon,
   hasIcon,
@@ -41,6 +41,8 @@ export {
   TOOL_GLYPHS,
   PANEL_GLYPHS,
   UI_GLYPHS,
+  CATALOGUE_ICONS,
+  catalogueIcon,
 } from "./icons";
 
 // Drag-to-scrub, and the seam through which the shell's Escape arbiter
@@ -59,11 +61,19 @@ export {
 } from "./gestures/gesture-escape";
 
 export {
+  adaptiveDigits,
+  asRelativeEntry,
+  formatNumber,
   NumericField,
   numericErrorText,
+  previewTargets,
+  STEP_BURST_MS,
   type NumericCommitMeta,
   type NumericFieldProps,
+  type NumericTarget,
+  type TargetPreview,
 } from "./inputs/NumericField";
+export { SliderField, type SliderFieldProps } from "./inputs/SliderField";
 export {
   applyRelative,
   decimalSeparator,
@@ -78,6 +88,11 @@ export { LengthInput, type LengthInputProps } from "./inputs/LengthInput";
 export { BoundsInput, type BoundsInputProps } from "./inputs/BoundsInput";
 export { ColorPicker, type ColorPickerProps } from "./inputs/ColorPicker";
 export { KitSelect, type KitSelectProps } from "./inputs/KitSelect";
+export {
+  ChoiceSelect,
+  type ChoiceOption,
+  type ChoiceSelectProps,
+} from "./inputs/ChoiceSelect";
 export { KitCheckbox, type KitCheckboxProps } from "./inputs/KitCheckbox";
 export {
   SmartDialMicro,

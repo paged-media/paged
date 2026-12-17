@@ -37,9 +37,9 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
-import { commandNeeds } from "@paged-media/shell";
+import { commandNeeds, placed } from "@paged-media/shell";
 import type { CanvasClient, ElementId, Mutation } from "@paged-media/client";
 import { refusalText } from "@paged-media/panel-kit";
 import {
@@ -84,7 +84,6 @@ export const DEFAULT_CORNER_RADIUS_PT = 12;
 interface Preset {
   id: string;
   title: string;
-  menu: string;
   style: CornerStyleToken;
   radius: number;
 }
@@ -93,35 +92,30 @@ const PRESETS: readonly Preset[] = [
   {
     id: PAGED_CORNERS_ROUNDED,
     title: M.rounded,
-    menu: "Rounded",
     style: "RoundedCorner",
     radius: DEFAULT_CORNER_RADIUS_PT,
   },
   {
     id: PAGED_CORNERS_INVERSE_ROUNDED,
     title: M.inverseRounded,
-    menu: "Inverse rounded",
     style: "InverseRoundedCorner",
     radius: DEFAULT_CORNER_RADIUS_PT,
   },
   {
     id: PAGED_CORNERS_BEVEL,
     title: M.bevel,
-    menu: "Bevel",
     style: "BeveledCorner",
     radius: DEFAULT_CORNER_RADIUS_PT,
   },
   {
     id: PAGED_CORNERS_FANCY,
     title: M.fancy,
-    menu: "Fancy",
     style: "FancyCorner",
     radius: DEFAULT_CORNER_RADIUS_PT,
   },
   {
     id: PAGED_CORNERS_NONE,
     title: M.none,
-    menu: "None",
     style: "None",
     radius: 0,
   },
@@ -177,13 +171,6 @@ export function buildCornerCommands(
 }
 
 /** Object > Corners > <preset>. */
-export const CORNER_MENU_ITEMS: MenuItemContribution[] = PRESETS.map(
-  (p, i) => ({
-    path: `Object/Corners/${p.menu}`,
-    command: p.id,
-    order: 69 + (i + 1) / 100,
-    group: "corners",
-    when: objectVerbApplies,
-    applicability: commandNeeds("outsideContext", "noText", "noPathEdit"),
-  }),
+export const CORNER_MENU_ITEMS: RouteContribution[] = PRESETS.map((p) =>
+  placed(p.id, { when: objectVerbApplies }),
 );

@@ -23,6 +23,7 @@
 import {
   closeDocument,
   commandNeeds,
+  placed,
   scopeOf,
   whenNeeds,
   type PagedEditor,
@@ -31,7 +32,7 @@ import { openRecentDialog } from "../../panels/review/open-recent-dialog";
 import type {
   CommandContribution,
   KeybindingContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
@@ -87,15 +88,10 @@ export function fileCommands(
   ];
 }
 
-export const FILE_MENU_ITEMS: MenuItemContribution[] = [
+export const FILE_MENU_ITEMS: RouteContribution[] = [
   // File menu — "Open PDF…" sits right after the shell's "Open IDML…"
   // (order 10, group "open"), the plugin-format sibling of the native open.
-  {
-    path: "File/Open PDF…",
-    command: PAGED_FILE_OPEN_PDF,
-    order: 15,
-    group: "open",
-  },
+  placed(PAGED_FILE_OPEN_PDF),
   // File menu — real "Save As IDML…" (W3.B2). Sits in the "save"
   // group just below the disabled "Save as…" kit seam.
   // File menu — the native container save. It takes slot 31, which
@@ -103,30 +99,10 @@ export const FILE_MENU_ITEMS: MenuItemContribution[] = [
   // engine's protocol-51 export door got a caller; the MenuRegistry
   // dedupes by path and would throw on a collision, so the seam is
   // gone rather than shadowed.
-  {
-    path: "File/Open recent…",
-    command: PAGED_FILE_OPEN_RECENT,
-    order: 12,
-    group: "open",
-  },
-  {
-    path: "File/Close",
-    command: PAGED_FILE_CLOSE,
-    order: 30,
-    group: "save",
-  },
-  {
-    path: "File/Save (.paged)",
-    command: PAGED_FILE_SAVE_PAGED,
-    order: 31,
-    group: "save",
-  },
-  {
-    path: "File/Save As IDML…",
-    command: PAGED_FILE_SAVE_AS_IDML,
-    order: 33,
-    group: "save",
-  },
+  placed(PAGED_FILE_OPEN_RECENT),
+  placed(PAGED_FILE_CLOSE),
+  placed(PAGED_FILE_SAVE_PAGED),
+  placed(PAGED_FILE_SAVE_AS_IDML),
 ];
 
 export const FILE_KEYBINDINGS: KeybindingContribution[] = [

@@ -25,7 +25,7 @@
 // applying writes the other as the template's field in one undo step.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { createCommandRegistry } from "@paged-media/shell";
+import { createCommandRegistry, routeAddress } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -58,9 +58,9 @@ async function until(
 describe("paged.template.openAsTemplate", () => {
   test("the File menu item opens the dialog", async () => {
     covers("command:paged.template.openAsTemplate");
-    expect(OPEN_AS_TEMPLATE_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual(
-      [["File/Open as template…", "paged.template.openAsTemplate"]],
-    );
+    expect(
+      OPEN_AS_TEMPLATE_MENU_ITEMS.map((m) => [routeAddress(m), m.command]),
+    ).toEqual([["File/Open as template…", "paged.template.openAsTemplate"]]);
     const h = await mountPanel(OpenAsTemplateDialog, {
       id: "paged.template.openAsTemplate",
       document: "blank",

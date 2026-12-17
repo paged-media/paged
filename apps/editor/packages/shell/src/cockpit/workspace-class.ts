@@ -50,6 +50,7 @@ import {
 } from "../state/editor-scope";
 import { editorStorage } from "../state/storage";
 import { useRegistries } from "../state/registries-context";
+import { placed } from "../chrome/menu/placement";
 import { CANVAS_MIN_WORKING_PX, DOCK_DEFAULT_PX } from "./dock-sizing";
 
 export type WorkspaceClass = "wide" | "laptop" | "narrow";
@@ -178,13 +179,11 @@ export function useAdaptiveWorkspaceCommand(): void {
           setAdaptiveWorkspace(scope, !isAdaptiveWorkspace(scope));
         },
       }),
-      registries.menus.register({
-        path: "Edit/Settings/Adapt the workspace to the window",
-        command: ADAPTIVE_WORKSPACE_COMMAND,
-        checked: (paged) => isAdaptiveWorkspace(scopeOf(paged)),
-        order: 84,
-        group: "settings",
-      }),
+      registries.menus.register(
+        placed(ADAPTIVE_WORKSPACE_COMMAND, {
+          checked: (paged) => isAdaptiveWorkspace(scopeOf(paged)),
+        }),
+      ),
     ];
     return () => {
       for (const d of disposables) d.dispose();

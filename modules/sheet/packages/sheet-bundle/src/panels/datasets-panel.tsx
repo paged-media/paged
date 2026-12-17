@@ -156,8 +156,8 @@ export function makeDatasetsPanel(
       void session.sourceFromDataset(id);
     };
     // Using a dataset starts a fresh workbook: with another workbook open
-    // that replaces it, so the button asks for a second click first.
-    const { armed, confirm } = useConfirm();
+    // that replaces it, so the button asks first (a confirmation beside it).
+    const { armed, confirm, dialogFor } = useConfirm();
     const workbookOpen = live.sheets().length > 0;
 
     // PM-0015 step 7: the document's data tables (`data@1`), to edit here.
@@ -219,7 +219,10 @@ export function makeDatasetsPanel(
                   onClick={() => {
                     const go = () => void session.sourceFromDataTable(tb.name);
                     if (workbookOpen && editing !== tb.name)
-                      confirm(`table:${tb.name}`, go);
+                      confirm(`table:${tb.name}`, go, {
+                        question: t(DATASETS.replaceTitle),
+                        action: t(DATASETS.confirmReplace),
+                      });
                     else go();
                   }}
                   title={
@@ -227,12 +230,9 @@ export function makeDatasetsPanel(
                   }
                   style={sourceButton}
                 >
-                  {armed === `table:${tb.name}`
-                    ? t(DATASETS.confirmReplace)
-                    : tb.writable
-                      ? t(DATASETS.edit)
-                      : t(DATASETS.view)}
+                  {tb.writable ? t(DATASETS.edit) : t(DATASETS.view)}
                 </button>
+                {dialogFor(`table:${tb.name}`)}
               </div>
             ))}
           </div>
@@ -290,7 +290,10 @@ export function makeDatasetsPanel(
                     data-armed={armed === d.id ? "" : undefined}
                     onClick={() => {
                       if (workbookOpen && !sourced)
-                        confirm(d.id, () => onSource(d.id));
+                        confirm(d.id, () => onSource(d.id), {
+                          question: t(DATASETS.replaceTitle),
+                          action: t(DATASETS.confirmReplace),
+                        });
                       else onSource(d.id);
                     }}
                     title={
@@ -302,12 +305,9 @@ export function makeDatasetsPanel(
                     }
                     style={sourceButton}
                   >
-                    {armed === d.id
-                      ? t(DATASETS.confirmReplace)
-                      : stale
-                        ? t(DATASETS.update)
-                        : t(DATASETS.use)}
+                    {stale ? t(DATASETS.update) : t(DATASETS.use)}
                   </button>
+                  {dialogFor(d.id)}
                 </div>
               );
             })}

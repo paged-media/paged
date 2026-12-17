@@ -1,6 +1,7 @@
 # ADR 334 — A frame surface: a bundle's live DOM editing surface over its frame
 
-- **Status:** Accepted 2026-10-22.
+- **Status:** Accepted 2026-10-22. Amended 2026-12-17: `Context/<target>/…` menu paths are
+  reserved (editor ADR 1248).
 - **Scope:** `packages/plugin-api/src/editor.ts` (`FrameSurfaceContribution`,
   `FrameSurfaceProps`, `FrameSurfaceRegistry`, `ShellRegistries.frameSurfaces`),
   `packages/plugin-api/src/host.ts` (`contribute.frameSurface`, `shell.exitEditContext`),
@@ -57,3 +58,13 @@ mounts as DOM exactly over the frame's content box while that context is active 
   writes when the context ends (the sheet plugin uses the document's own font bytes and one
   track computation for both, sheet ADR 510).
 - The scene layer stays for content that must render through the engine while not edited.
+
+## Amendment (2026-12-17): `Context/<target>/…` is reserved
+
+A bundle's right-click rows for its frame surface are menu rows under `Context/`. The Direct
+Layout menus (editor ADR 1248, track MN of the editor's `direct-layout-plan.md`) give the
+editor's canvas context menus one menu per target: `text`, `picture`, `objects`, `cell`,
+`page` and `pasteboard`. `Context/<target>/…` paths for those six names are reserved for them
+(`MenuContribution.path` in `packages/plugin-api/src/host.ts` says so); the frame-surface
+context menu skips such rows, and a bundle's own rows keep any other `Context/…` path. The
+fields a row of a target menu carries arrive with editor track MN-3.

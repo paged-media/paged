@@ -137,6 +137,10 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     viewport: { width: 1600, height: 1000 },
+    // A new user's theme follows the platform (editor ADR 1248 DL-D4);
+    // the suite runs as a dark platform, the theme its specs were written
+    // against. A spec that needs light chooses it or emulates it.
+    colorScheme: "dark",
   },
   webServer:
     E2E_SERVER === "preview"

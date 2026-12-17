@@ -42,7 +42,7 @@ import {
 } from "react";
 
 import { useGestureEscape } from "./gesture-escape";
-import { writeCursor } from "../cursor-write";
+import { holdCursor } from "../cursor-write";
 
 export interface ScrubGestureOptions {
   /** Current value when the scrub begins. */
@@ -148,6 +148,10 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
 
   useEffect(() => {
     if (!element) return;
+    // The drag's cursor, held over the element's own until the drag ends
+    // however it ends: the release puts back the cursor that was there
+    // (the label's scrub cursor, Direct Layout DL-11.17).
+    let releaseCursor: (() => void) | null = null;
 
     const computeValue = (dx: number, shift: boolean, alt: boolean): number => {
       const o = optionsRef.current;
@@ -180,7 +184,8 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
         // we proceed without it (the move/up listeners on the
         // element still fire for as long as the element exists).
       }
-      writeCursor(element, "ew-resize");
+      releaseCursor?.();
+      releaseCursor = holdCursor(element, "ew-resize");
       setIsScrubbing(true);
       const next = computeValue(0, event.shiftKey, event.altKey);
       latestValueRef.current = next;
@@ -205,7 +210,8 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
       } catch {
         // Already released.
       }
-      writeCursor(element, null);
+      releaseCursor?.();
+      releaseCursor = null;
       dragRef.current = null;
       setIsScrubbing(false);
       const o = optionsRef.current;
@@ -248,6 +254,7 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
       element.removeEventListener("pointerup", onPointerUp);
       element.removeEventListener("pointercancel", onPointerCancel);
       offEscape();
+      releaseCursor?.();
     };
   }, [element, escape]);
 

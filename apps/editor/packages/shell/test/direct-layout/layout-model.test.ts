@@ -1,0 +1,448 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The Direct Layout workspace's layout model v2 (layout/direct/
+// layout-model.ts, editor ADR 1251): the migration of the cockpit's v1
+// blobs by panel id, unknown ids and fields kept, the round trip, auto-
+// collapse never stored, the tab operations, and the workspace's own undo
+// stack.
+
+import { describe, expect, test } from "bun:test";
+
+import { covers } from "@paged-media/test-kit";
+
+import {
+  DEFAULT_GROUPS,
+  DEFAULT_DOCK_WIDTH,
+} from "../../src/layout/direct/composition";
+import {
+  addTab,
+  closeTab,
+  createWorkspaceHistory,
+  defaultLayout,
+  defaultWorkspace,
+  dockWidth,
+  locate,
+  migrateFromV1,
+  moveTab,
+  openTab,
+  parseLayout,
+  resolveLayout,
+  RESTORED_GROUP,
+  serializeLayout,
+  setPinned,
+  updateWorkspace,
+  workspaceOf,
+  type CockpitV1Mode,
+  type DocksV1Mode,
+  type LayoutV2,
+  type WorkspaceLayout,
+} from "../../src/layout/direct/layout-model";
+
+/** Every tab id of a workspace's dock, group by group. */
+const tabsOf = (ws: WorkspaceLayout, dock: string) =>
+  (ws.docks[dock]?.groups ?? []).map((g) => [g.id, g.tabs.map((t) => t.id)]);
+const activeOf = (ws: WorkspaceLayout, group: string) =>
+  Object.values(ws.docks)
+    .flatMap((d) => d.groups)
+    .find((g) => g.id === group)?.active;
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object") {
+    for (const v of Object.values(value)) deepFreeze(v);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+describe("the default arrangement (brief ch07)", () => {
+  test("left: Pages and Masters over Layers and Stories; right: three groups", () => {
+    const ws = defaultWorkspace();
+    expect(tabsOf(ws, "left")).toEqual([
+      ["left.pages", ["paged.pages", "paged.master-pages"]],
+      ["left.layers", ["paged.layers", "paged.stories"]],
+    ]);
+    expect(tabsOf(ws, "right")).toEqual([
+      ["right.styles", ["paged.paragraph-styles", "paged.library"]],
+      ["right.paragraph", ["paged.paragraph", "paged.text-wrap"]],
+      ["right.swatches", ["paged.swatches", "paged.color", "paged.stroke"]],
+    ]);
+    expect(activeOf(ws, "right.swatches")).toBe("paged.swatches");
+    expect(dockWidth(ws, "left")).toBe(DEFAULT_DOCK_WIDTH.left);
+    expect(dockWidth(ws, "right")).toBe(DEFAULT_DOCK_WIDTH.right);
+    expect(DEFAULT_GROUPS.left.length + DEFAULT_GROUPS.right.length).toBe(5);
+  });
+
+  test("a workspace that was never saved reads as the default", () => {
+    expect(workspaceOf(defaultLayout(), "design")).toEqual(defaultWorkspace());
+  });
+});
+
+describe("migration of paged.cockpit.v1 and paged.cockpit.docks.v1", () => {
+  type Row = {
+    name: string;
+    cockpit: Record<string, CockpitV1Mode>;
+    docks: Record<string, DocksV1Mode>;
+    check: (layout: LayoutV2 | null) => void;
+  };
+  const rows: Row[] = [
+    {
+      name: "nothing stored → nothing to migrate (the default stands)",
+      cockpit: {},
+      docks: {},
+      check: (layout) => expect(layout).toBeNull(),
+    },
+    {
+      name: "tabs that have a default home stay there; the active one is raised",
+      cockpit: {
+        design: {
+          rightTabs: ["paged.paragraph", "paged.color"],
+          activeTab: "paged.color",
+        },
+      },
+      docks: {},
+      check: (layout) => {
+        const ws = layout!.workspaces.design!;
+        expect(tabsOf(ws, "right")).toEqual(
+          tabsOf(defaultWorkspace(), "right"),
+        );
+        expect(activeOf(ws, "right.swatches")).toBe("paged.color");
+      },
+    },
+    {
+      name: "tabs without a home join one restored group, in order, unknown ids kept",
+      cockpit: {
+        prepress: {
+          rightTabs: [
+            "paged.properties",
+            "media.example.missing-plugin",
+            "paged.properties",
+            "paged.swatches",
+          ],
+          activeTab: "media.example.missing-plugin",
+        },
+      },
+      docks: {},
+      check: (layout) => {
+        const ws = layout!.workspaces.prepress!;
+        const restored = ws.docks.right!.groups.at(-1)!;
+        expect(restored.id).toBe(RESTORED_GROUP);
+        expect(restored.tabs.map((t) => t.id)).toEqual([
+          "paged.properties",
+          "media.example.missing-plugin",
+        ]);
+        expect(restored.active).toBe("media.example.missing-plugin");
+        expect(restored.tabs.map((t) => t.order)).toEqual([0, 1]);
+      },
+    },
+    {
+      name: "an active tab of the left dock is raised there",
+      cockpit: { content: { rightTabs: [], activeTab: "paged.stories" } },
+      docks: {},
+      check: (layout) => {
+        const ws = layout!.workspaces.content!;
+        expect(activeOf(ws, "left.layers")).toBe("paged.stories");
+        expect(ws.docks.right!.groups.map((g) => g.id)).not.toContain(
+          RESTORED_GROUP,
+        );
+      },
+    },
+    {
+      name: "widths, the left pin and the form column's width are kept",
+      cockpit: {},
+      docks: { data: { left: 300, right: 400, form: 360, leftPinned: true } },
+      check: (layout) => {
+        const ws = layout!.workspaces.data!;
+        expect(ws.docks.left!.width).toBe(300);
+        expect(ws.docks.right!.width).toBe(400);
+        expect(ws.docks.left!.pinned).toBe(true);
+        expect(ws.docks.form).toEqual({ width: 360, groups: [] });
+        // The groups are the default's.
+        expect(tabsOf(ws, "left")).toEqual(tabsOf(defaultWorkspace(), "left"));
+      },
+    },
+    {
+      name: "each mode becomes a workspace of its name",
+      cockpit: {
+        design: { rightTabs: ["paged.swatches"], activeTab: "paged.swatches" },
+      },
+      docks: { export: { right: 280 } },
+      check: (layout) => {
+        expect(Object.keys(layout!.workspaces).sort()).toEqual([
+          "design",
+          "export",
+        ]);
+        expect(layout!.workspaces.export!.docks.right!.width).toBe(280);
+        expect(layout!.autoCollapsed).toEqual([]);
+        expect(layout!.schemaVersion).toBe(2);
+      },
+    },
+  ];
+  for (const row of rows) {
+    test(row.name, () => {
+      covers("setting:paged.layout.v2");
+      // On a copy: the v1 values are never changed.
+      const cockpit = deepFreeze(structuredClone(row.cockpit));
+      const docks = deepFreeze(structuredClone(row.docks));
+      row.check(migrateFromV1(cockpit, docks));
+      expect(cockpit).toEqual(row.cockpit);
+      expect(docks).toEqual(row.docks);
+    });
+  }
+
+  test("resolve order: a usable v2 wins; else v1 migrated; else the default", () => {
+    covers("setting:paged.layout.v2");
+    let v1Read = 0;
+    const v1 = () => {
+      v1Read += 1;
+      return {
+        cockpit: { design: { rightTabs: ["paged.color"], activeTab: null } },
+        docks: {},
+      };
+    };
+    const stored = serializeLayout(defaultLayout());
+    expect(resolveLayout(JSON.parse(stored), v1).source).toBe("stored");
+    expect(v1Read).toBe(0);
+    expect(resolveLayout({ schemaVersion: 3 }, v1).source).toBe("migrated");
+    expect(resolveLayout("garbage", v1).source).toBe("migrated");
+    expect(resolveLayout(null, () => ({ cockpit: {}, docks: {} })).source).toBe(
+      "default",
+    );
+  });
+});
+
+describe("unknown ids and fields are kept", () => {
+  const stored = {
+    schemaVersion: 2,
+    futureRootField: { kept: true },
+    barPins: { "paged.text": ["font", "size"] },
+    toolPins: { rail: ["tool.pen"] },
+    collapsed: ["right.styles", 7],
+    autoCollapsed: ["left.pages"],
+    workspaces: {
+      design: {
+        futureWorkspaceField: "kept",
+        lastGroup: { "paged.layers": "left.layers", bad: 3 },
+        docks: {
+          left: {
+            width: 280,
+            futureDockField: 1,
+            groups: [
+              {
+                id: "left.pages",
+                active: "media.example.unregistered",
+                futureGroupField: [1, 2],
+                tabs: [
+                  {
+                    id: "media.example.unregistered",
+                    order: 1,
+                    height: 220,
+                    pinned: true,
+                    temporary: false,
+                    futureTabField: "kept",
+                  },
+                  { id: "paged.pages", order: 0 },
+                ],
+              },
+            ],
+          },
+          bottom: { width: null, groups: [] },
+        },
+      },
+    },
+  };
+
+  test("a panel this editor does not know stays in the layout, with its fields", () => {
+    covers("setting:paged.layout.v2");
+    const layout = parseLayout(structuredClone(stored))!;
+    const ws = layout.workspaces.design!;
+    const group = ws.docks.left!.groups[0]!;
+    // Sorted by their order; the unregistered panel keeps its place.
+    expect(group.tabs.map((t) => t.id)).toEqual([
+      "paged.pages",
+      "media.example.unregistered",
+    ]);
+    expect(group.active).toBe("media.example.unregistered");
+    expect(group.tabs[1]).toMatchObject({
+      height: 220,
+      pinned: true,
+      futureTabField: "kept",
+    });
+    expect(group.futureGroupField).toEqual([1, 2]);
+    expect(ws.docks.left!.futureDockField).toBe(1);
+    expect(ws.docks.bottom).toEqual({ width: null, groups: [] });
+    expect(ws.futureWorkspaceField).toBe("kept");
+    expect(ws.lastGroup).toEqual({ "paged.layers": "left.layers" });
+    expect(layout.futureRootField).toEqual({ kept: true });
+    expect(layout.barPins).toEqual({ "paged.text": ["font", "size"] });
+    expect(layout.toolPins).toEqual({ rail: ["tool.pen"] });
+    expect(layout.collapsed).toEqual(["right.styles"]);
+  });
+
+  test("they survive the round trip", () => {
+    covers("setting:paged.layout.v2");
+    const once = parseLayout(structuredClone(stored))!;
+    const twice = parseLayout(JSON.parse(serializeLayout(once)))!;
+    expect(twice).toEqual(once);
+    expect(
+      twice.workspaces.design!.docks.left!.groups[0]!.tabs[1]!.futureTabField,
+    ).toBe("kept");
+  });
+
+  test("auto-collapse is never read back and never stored", () => {
+    covers("setting:paged.layout.v2");
+    const layout = parseLayout(structuredClone(stored))!;
+    expect(layout.autoCollapsed).toEqual([]);
+    const live: LayoutV2 = { ...layout, autoCollapsed: ["right.swatches"] };
+    expect(JSON.parse(serializeLayout(live)).autoCollapsed).toEqual([]);
+    // The user's own closure is stored.
+    expect(JSON.parse(serializeLayout(live)).collapsed).toEqual([
+      "right.styles",
+    ]);
+  });
+
+  test("a panel named twice lives in the first group that names it", () => {
+    const layout = parseLayout({
+      schemaVersion: 2,
+      workspaces: {
+        w: {
+          docks: {
+            right: {
+              groups: [
+                { id: "a", tabs: [{ id: "p" }, { id: "q" }] },
+                { id: "b", tabs: [{ id: "p" }, { id: "r" }] },
+                { id: "a", tabs: [{ id: "s" }] },
+              ],
+            },
+          },
+        },
+      },
+    })!;
+    expect(tabsOf(layout.workspaces.w!, "right")).toEqual([
+      ["a", ["p", "q"]],
+      ["b", ["r"]],
+    ]);
+  });
+
+  test("what is not a v2 layout is refused, never half-read", () => {
+    for (const raw of [null, 3, "x", [], {}, { schemaVersion: 1 }])
+      expect(parseLayout(raw)).toBeNull();
+  });
+});
+
+describe("tab operations", () => {
+  test("a closed panel returns to the group it was closed from", () => {
+    let ws = defaultWorkspace();
+    ws = closeTab(ws, "paged.text-wrap");
+    expect(locate(ws, "paged.text-wrap")).toBeNull();
+    expect(ws.lastGroup["paged.text-wrap"]).toBe("right.paragraph");
+    ws = openTab(ws, "paged.text-wrap", "left");
+    const at = locate(ws, "paged.text-wrap")!;
+    expect(at.group.id).toBe("right.paragraph");
+    expect(at.group.active).toBe("paged.text-wrap");
+    expect(at.group.tabs[at.index]!.temporary).toBe(true);
+    expect(ws.lastGroup["paged.text-wrap"]).toBeUndefined();
+  });
+
+  test("closing the shown tab shows its neighbour; orders are renumbered", () => {
+    let ws = defaultWorkspace();
+    ws = closeTab(ws, "paged.swatches");
+    const group = locate(ws, "paged.color")!.group;
+    expect(group.active).toBe("paged.color");
+    expect(group.tabs.map((t) => [t.id, t.order])).toEqual([
+      ["paged.color", 0],
+      ["paged.stroke", 1],
+    ]);
+  });
+
+  test("a panel opened anywhere is one tab: adding it again shows it", () => {
+    const ws = addTab(defaultWorkspace(), "left.pages", "paged.color");
+    expect(locate(ws, "paged.color")!.group.id).toBe("right.swatches");
+    expect(locate(ws, "paged.color")!.group.active).toBe("paged.color");
+  });
+
+  test("a panel with no home opens as a temporary tab on its side", () => {
+    const ws = openTab(defaultWorkspace(), "paged.properties", "right");
+    const at = locate(ws, "paged.properties")!;
+    expect(at.group.id).toBe("right.styles");
+    expect(at.group.tabs[at.index]).toMatchObject({ temporary: true });
+  });
+
+  test("moving a tab places it at the index and shows it", () => {
+    const ws = moveTab(defaultWorkspace(), "paged.stroke", "left.pages", 1);
+    expect(locate(ws, "paged.stroke")!.group.tabs.map((t) => t.id)).toEqual([
+      "paged.pages",
+      "paged.stroke",
+      "paged.master-pages",
+    ]);
+    expect(
+      locate(ws, "paged.swatches")!.group.tabs.map((t) => t.order),
+    ).toEqual([0, 1]);
+  });
+
+  test("pinning keeps a tab and makes it the user's", () => {
+    let ws = openTab(defaultWorkspace(), "paged.properties", "right");
+    ws = setPinned(ws, "paged.properties", true);
+    const at = locate(ws, "paged.properties")!;
+    expect(at.group.tabs[at.index]).toMatchObject({
+      pinned: true,
+      temporary: false,
+    });
+  });
+
+  test("a change to one workspace leaves the others", () => {
+    const layout = updateWorkspace(defaultLayout(), "design", (ws) =>
+      closeTab(ws, "paged.library"),
+    );
+    expect(Object.keys(layout.workspaces)).toEqual(["design"]);
+    expect(
+      locate(workspaceOf(layout, "content"), "paged.library"),
+    ).not.toBeNull();
+    // No change, no new layout.
+    const same = updateWorkspace(layout, "design", (ws) => ws);
+    expect(same).toBe(layout);
+  });
+});
+
+describe("the workspace's own undo stack", () => {
+  test("undo and redo step through workspace changes only", () => {
+    const history = createWorkspaceHistory(2);
+    const a = defaultLayout();
+    const b = updateWorkspace(a, "design", (ws) => closeTab(ws, "paged.color"));
+    history.record(a, "Close Color");
+    expect(history.undoLabel()).toBe("Close Color");
+    expect(history.undo(b)).toBe(a);
+    expect(history.redoLabel()).toBe("Close Color");
+    expect(history.redo(a)).toBe(b);
+    expect(history.redo(b)).toBeNull();
+  });
+
+  test("a new change clears redo; the depth is bounded", () => {
+    const history = createWorkspaceHistory(2);
+    const l = defaultLayout();
+    history.record(l, "one");
+    history.record(l, "two");
+    history.record(l, "three");
+    expect(history.undo(l)).toBe(l);
+    expect(history.undo(l)).toBe(l);
+    expect(history.undo(l)).toBeNull();
+    history.record(l, "four");
+    expect(history.redoLabel()).toBeNull();
+  });
+});

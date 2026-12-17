@@ -19,7 +19,8 @@
 
 // The Object menu's rows of the object layer.
 
-import type { MenuItemContribution } from "@paged-media/shell";
+import type { RouteContribution } from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
 import {
   PAGED_OBJECT_BRING_FORWARD,
   PAGED_OBJECT_BRING_TO_FRONT,
@@ -65,154 +66,29 @@ import { notInsideAnEditContext, objectVerbApplies } from "./when";
  *  standing. The second is exactly the fact a user inside a vector
  *  graphic needs told about Group and Send to back.
  */
-export const OBJECT_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Object/Bring to front",
-    command: PAGED_OBJECT_BRING_TO_FRONT,
-    order: 11,
-    group: "arrange",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Bring forward",
-    command: PAGED_OBJECT_BRING_FORWARD,
-    order: 12,
-    group: "arrange",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Send backward",
-    command: PAGED_OBJECT_SEND_BACKWARD,
-    order: 13,
-    group: "arrange",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Send to back",
-    command: PAGED_OBJECT_SEND_TO_BACK,
-    order: 14,
-    group: "arrange",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Group",
-    command: PAGED_OBJECT_GROUP,
-    order: 20,
-    group: "group",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Ungroup",
-    command: PAGED_OBJECT_UNGROUP,
-    order: 21,
-    group: "group",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Select parent group",
-    command: PAGED_OBJECT_SELECT_PARENT_GROUP,
-    order: 22,
-    group: "group",
-    when: notInsideAnEditContext,
-  },
+export const OBJECT_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_OBJECT_BRING_TO_FRONT, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_BRING_FORWARD, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_SEND_BACKWARD, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_SEND_TO_BACK, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_GROUP, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_UNGROUP, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_SELECT_PARENT_GROUP, { when: notInsideAnEditContext }),
   // The four single-step nudges. The ×10 four are reachable by key and
   // palette only ("Nudge left ×10") — eight rows of arrows would bury
   // the rest of the menu.
-  //
-  // ORDERS 23–27, and not the round 30/40 that would have been the
-  // obvious next band: the menu is sorted by `order` alone, and 30–33
-  // are already taken on this menu (the plugin-insert fallbacks, the
-  // `Effects…` seam, paged.draw's rows on the tens). Sharing a number
-  // with them shuffled these rows between "Insert web frame…" and
-  // "Insert spreadsheet…".
-  {
-    path: "Object/Nudge left",
-    command: PAGED_OBJECT_NUDGE_LEFT,
-    order: 23,
-    group: "nudge",
-    when: objectVerbApplies,
-  },
-  {
-    path: "Object/Nudge right",
-    command: PAGED_OBJECT_NUDGE_RIGHT,
-    order: 24,
-    group: "nudge",
-    when: objectVerbApplies,
-  },
-  {
-    path: "Object/Nudge up",
-    command: PAGED_OBJECT_NUDGE_UP,
-    order: 25,
-    group: "nudge",
-    when: objectVerbApplies,
-  },
-  {
-    path: "Object/Nudge down",
-    command: PAGED_OBJECT_NUDGE_DOWN,
-    order: 26,
-    group: "nudge",
-    when: objectVerbApplies,
-  },
-  // In a group of its own: the one destructive row should not sit a
-  // pixel away from its neighbours.
-  {
-    path: "Object/Delete",
-    command: PAGED_OBJECT_DELETE,
-    order: 27,
-    group: "delete",
-    when: objectVerbApplies,
-  },
-  // 28–29: the last free pair below the 30s (see the nudge note above).
+  placed(PAGED_OBJECT_NUDGE_LEFT, { when: objectVerbApplies }),
+  placed(PAGED_OBJECT_NUDGE_RIGHT, { when: objectVerbApplies }),
+  placed(PAGED_OBJECT_NUDGE_UP, { when: objectVerbApplies }),
+  placed(PAGED_OBJECT_NUDGE_DOWN, { when: objectVerbApplies }),
+  placed(PAGED_OBJECT_DELETE, { when: objectVerbApplies }),
   // Illustrator's Object ▸ Clipping Mask submenu (engine ADR 1010).
-  {
-    path: "Object/Clipping mask/Make",
-    command: PAGED_OBJECT_MAKE_CLIPPING_MASK,
-    order: 28,
-    group: "clip",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Clipping mask/Release",
-    command: PAGED_OBJECT_RELEASE_CLIPPING_MASK,
-    order: 28.1,
-    group: "clip",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Clipping mask/Edit contents",
-    command: PAGED_OBJECT_EDIT_CLIPPING_CONTENTS,
-    order: 28.2,
-    group: "clip",
-    when: notInsideAnEditContext,
-  },
-  // F-41 — InDesign's lock and hide band. Fractional orders: every whole
-  // number from 11 to 33 is taken on this menu (see the nudge note).
-  {
-    path: "Object/Lock",
-    command: PAGED_OBJECT_LOCK,
-    order: 29.1,
-    group: "lock",
-    when: objectVerbApplies,
-  },
-  {
-    path: "Object/Unlock all on spread",
-    command: PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD,
-    order: 29.2,
-    group: "lock",
-    when: notInsideAnEditContext,
-  },
-  {
-    path: "Object/Hide",
-    command: PAGED_OBJECT_HIDE,
-    order: 29.3,
-    group: "lock",
-    when: objectVerbApplies,
-  },
-  {
-    path: "Object/Show all on spread",
-    command: PAGED_OBJECT_SHOW_ALL_ON_SPREAD,
-    order: 29.4,
-    group: "lock",
-    when: notInsideAnEditContext,
-  },
+  placed(PAGED_OBJECT_MAKE_CLIPPING_MASK, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_RELEASE_CLIPPING_MASK, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_EDIT_CLIPPING_CONTENTS, { when: notInsideAnEditContext }),
+  // F-41 — InDesign's lock and hide band.
+  placed(PAGED_OBJECT_LOCK, { when: objectVerbApplies }),
+  placed(PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD, { when: notInsideAnEditContext }),
+  placed(PAGED_OBJECT_HIDE, { when: objectVerbApplies }),
+  placed(PAGED_OBJECT_SHOW_ALL_ON_SPREAD, { when: notInsideAnEditContext }),
 ];

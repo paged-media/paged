@@ -184,6 +184,40 @@ export function SwatchRow({
     };
   }, [client, swatch.selfId]);
 
+  /** Read the swatch as the document has it now. The row reads it once
+   *  (a blanket re-read on every edit is one read per row); an edit made
+   *  here, or one undone since, would leave the chip and the editor's seed
+   *  at the old channels (Direct Layout DL-11.27). */
+  const reread = () =>
+    client.colorPreview(swatch.selfId).then(
+      (p) => {
+        if (p !== null) setPreview(p);
+        return p;
+      },
+      () => null,
+    );
+  /** The swatch's authored tint in percent (100: none). The preview carries
+   *  the raw channels but not the tint, so the editor read it as 100 and a
+   *  commit from it dropped the tint. */
+  const readTint = () =>
+    client
+      .send({
+        kind: "requestGet",
+        payload: { address: `swatch:${swatch.selfId}`, path: "color" },
+      })
+      .then(
+        (reply) => {
+          const r = reply as {
+            kind: string;
+            payload?: { value?: { value?: { tint?: unknown } } | null };
+          };
+          const tint =
+            r.kind === "propertyValue" ? r.payload?.value?.value?.tint : null;
+          return typeof tint === "number" ? tint : 100;
+        },
+        () => 100,
+      );
+
   const openEditor = () => {
     if (reserved || pattern || !canEdit) return;
     // Seed the mixer from the RAW authored channels (lossless — a
@@ -195,6 +229,11 @@ export function SwatchRow({
     setEditorAt(
       rect ? { left: rect.right + 8, top: rect.top } : { left: 200, top: 200 },
     );
+    // Then from a fresh read with the authored tint, unless the user has
+    // edited already.
+    void Promise.all([reread(), readTint()]).then(([p, tint]) => {
+      if (p !== null) setMix((m) => (m === seed ? rawSeed(p, tint) : m));
+    });
   };
 
   const commitEdit = (v: MixerValue) => {
@@ -217,7 +256,7 @@ export function SwatchRow({
         },
       } as Mutation,
       "editSwatch",
-    );
+    ).then(reread);
   };
 
   const rename = (name: string) => {
@@ -429,14 +468,16 @@ const hexChannels = (hex: string): number[] => hexToRgb(hex) ?? [128, 128, 128];
 /** Seed mixer state from the RAW authored channels carried on the
  *  preview (protocol 25's lossless read); falls back to display-
  *  derived channels for older replies. */
-function rawSeed(preview: ColorPreview | null): MixerValue {
+function rawSeed(preview: ColorPreview | null, tint = 100): MixerValue {
   const space = preview?.space;
   const value = preview?.value;
   if (
     value &&
     (space === "CMYK" || space === "RGB" || space === "LAB" || space === "Gray")
   ) {
-    return { space, value: [...value], tint: 100 };
+    // The authored tint applies to the raw channels; the fallbacks below
+    // are already tinted.
+    return { space, value: [...value], tint };
   }
   if (preview?.cmyk)
     return { space: "CMYK", value: [...preview.cmyk], tint: 100 };

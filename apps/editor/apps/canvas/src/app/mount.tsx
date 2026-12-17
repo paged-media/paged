@@ -35,6 +35,7 @@ import {
   setActiveStrings,
   type Strings,
 } from "@paged-media/strings";
+import "@paged-media/shell/styles/globals.css";
 import { CanvasClient } from "@paged-media/client";
 import LibraryWorker from "../document/library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
@@ -59,9 +60,11 @@ import {
   memoryStorage,
   editorStorage,
   setEditorStorage,
+  directLayoutRequest,
   type EditorScope,
   type StorageAdapter,
 } from "@paged-media/shell";
+import { DIRECT_LAYOUT_PREVIEW } from "./build-flags";
 import { assertCrossOriginIsolated } from "../boot/cross-origin-isolation-check";
 import { COCKPIT_MODES, PANEL_RAIL } from "./cockpit-modes";
 import { markStartDecided } from "../document/session-continuity";
@@ -209,6 +212,15 @@ export function createEditorInstance(
     services: createEditorServices(scope),
     idAliases,
     ...(options.engineWasm ? { engineWasm: options.engineWasm } : {}),
+    // Editor ADR 1251 — the Direct Layout workspace's preview: offered in
+    // a development or test build; the page asks with `?workspace=direct`
+    // when no host profile is given. A host's profile decides through its
+    // own `chrome:workspace.directLayout`.
+    directLayout: directLayoutRequest({
+      preview: DIRECT_LAYOUT_PREVIEW,
+      search: options.search,
+      hostProfile: options.profile !== undefined,
+    }),
   };
 }
 

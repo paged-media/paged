@@ -42,7 +42,7 @@ import type {
   ShellValueEdit,
   ShellValueType,
 } from "./object-model-types";
-import { enumMemberLabel } from "@paged-media/panel-kit";
+import { enumMemberLabel, type FieldValueState } from "@paged-media/panel-kit";
 import { t as tr } from "@paged-media/strings";
 
 import { LIST, PARSE } from "./messages";
@@ -51,6 +51,8 @@ import { LIST, PARSE } from "./messages";
 
 export type FieldWidget =
   | "toggle"
+  | "checkbox"
+  | "slider"
   | "number"
   | "length"
   | "color"
@@ -82,7 +84,7 @@ export interface FieldPresentation {
    *  `collection` — a select over a document collection (swatches,
    *  gradients) named by `collection`; the row's type still decides
    *  what is written (`color` → a swatch ref). */
-  style?: "select" | "segments" | "collection";
+  style?: "select" | "segments" | "collection" | "checkbox" | "slider";
   collection?: string;
   /** A STRUCT row: the fields to show, in order (plugin-api
    *  `PanelSchemaPropertyRow.fields`). Absent = every declared field. */
@@ -130,9 +132,13 @@ export function widgetFor(
     return presentation?.style === "segments" ? "segments" : "select";
   switch (type.kind) {
     case "bool":
-      return "toggle";
+      // A checkbox where the panel asks for one (an option among options,
+      // Direct Layout 11.07); a switch otherwise (a setting that acts).
+      return presentation?.style === "checkbox" ? "checkbox" : "toggle";
     case "number":
-      return "number";
+      // A slider beside its number where the panel asks for one (a
+      // bounded amount: an opacity, Direct Layout 11.20).
+      return presentation?.style === "slider" ? "slider" : "number";
     case "length":
       return "length";
     case "color":
@@ -410,21 +416,97 @@ export function formatValue(type: ShellValueType, value: unknown): string {
 
 // ------------------------------------------------ selection reduction
 
-/** What one field shows for its whole target set. */
+/** What one field shows for its whole target set.
+ *
+ *  The read side answers the first five: no target, one value, values that
+ *  differ (`count` of distinct ones), no such entry, or a refusal. The
+ *  value's STANDING (Direct Layout §3, "Field semantics") lifts a `value`
+ *  into one of the next four when it is known (`withProvenance`, from the
+ *  engine's explain read): inherited from a source, a local override of an
+ *  inherited value, bound to data, or locked by an owner; `unavailable`
+ *  says why there is no value at all (not the same as mixed, nor as
+ *  locked). The standing states carry the value: `fieldValueOf` reads it
+ *  from any of them. */
 export type FieldState =
   | { state: "none" }
   | { state: "value"; value: unknown }
-  | { state: "mixed" }
+  | { state: "mixed"; count?: number }
   | { state: "absent" }
-  | { state: "refused"; code: string; reason: string };
+  | { state: "refused"; code: string; reason: string }
+  | { state: "inherited"; value: unknown; source: string }
+  | { state: "local"; value: unknown; inherited: unknown; source?: string }
+  | { state: "bound"; value: unknown; source: string; record?: string }
+  | { state: "locked"; value: unknown; owner: string }
+  | { state: "unavailable"; reason: string };
+
+/** The states that show a value. */
+export type ValuedFieldState = Extract<FieldState, { value: unknown }>;
+
+/** The state shows a value (plain, or with its standing). */
+export function hasFieldValue(s: FieldState): s is ValuedFieldState {
+  return "value" in s;
+}
+
+/** The value a state shows; undefined where it shows none. */
+export function fieldValueOf(s: FieldState): unknown {
+  return hasFieldValue(s) ? s.value : undefined;
+}
+
+/** The read side's verdict of a state: a standing state reads as `value`,
+ *  `unavailable` as `absent` (the four-state verdict of the composition
+ *  renderer's hooks, and of a write's planning). */
+export function readStateOf(
+  s: FieldState,
+): "none" | "value" | "mixed" | "absent" | "refused" {
+  if (hasFieldValue(s)) return "value";
+  if (s.state === "unavailable") return "absent";
+  return s.state;
+}
+
+/** A field state as the kit's field-state vocabulary (panel-kit
+ *  `FieldValueState`): what a widget shows beside its value. `format`
+ *  writes an inherited value as text ("112 pt"). Null for the states the
+ *  widget shows by itself (a value, none, absent, refused). */
+export function fieldValueStateOf(
+  s: FieldState,
+  format: (value: unknown) => string = (v) => String(v),
+): FieldValueState | null {
+  switch (s.state) {
+    case "inherited":
+      return { state: "inherited", source: s.source };
+    case "local":
+      return {
+        state: "local",
+        inherited: s.inherited == null ? undefined : format(s.inherited),
+        ...(s.source !== undefined ? { source: s.source } : {}),
+      };
+    case "bound":
+      return {
+        state: "bound",
+        source: s.source,
+        ...(s.record !== undefined ? { record: s.record } : {}),
+      };
+    case "locked":
+      return { state: "locked", owner: s.owner };
+    case "unavailable":
+      return { state: "unavailable", reason: s.reason };
+    case "mixed":
+      return {
+        state: "mixed",
+        ...(s.count !== undefined ? { count: s.count } : {}),
+      };
+    default:
+      return null;
+  }
+}
 
 const same = (a: unknown, b: unknown): boolean =>
   a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /** Collapse one read per selected object into one state. Disagreement is
- *  `mixed` — never a picked winner; an object the path does not apply to
- *  beside one it does is also `mixed`; a refusal anywhere wins (the field
- *  must say WHY it cannot work). */
+ *  `mixed` (with how many distinct values) — never a picked winner; an
+ *  object the path does not apply to beside one it does is also `mixed`; a
+ *  refusal anywhere wins (the field must say WHY it cannot work). */
 export function reduceValues(values: readonly ShellObjectValue[]): FieldState {
   if (values.length === 0) return { state: "none" };
   const refusal = values.find((v) => v.kind === "refused");
@@ -433,10 +515,12 @@ export function reduceValues(values: readonly ShellObjectValue[]): FieldState {
   }
   if (values.every((v) => v.kind === "absent")) return { state: "absent" };
   if (values.some((v) => v.kind !== "value")) return { state: "mixed" };
-  const first = (values[0] as { value: unknown }).value;
-  return values.every((v) => same((v as { value: unknown }).value, first))
-    ? { state: "value", value: first }
-    : { state: "mixed" };
+  const distinct: unknown[] = [];
+  for (const v of values as readonly { value: unknown }[])
+    if (!distinct.some((d) => same(d, v.value))) distinct.push(v.value);
+  return distinct.length === 1
+    ? { state: "value", value: distinct[0] }
+    : { state: "mixed", count: distinct.length };
 }
 
 /** One commit over the selection = ONE batch = one undo step. */

@@ -28,6 +28,7 @@ import {
   deprecationWarning,
   migrateProfileIds,
   panelRenames,
+  type EditorProfile,
   type IdDeprecation,
 } from "../../src/profile";
 
@@ -128,6 +129,70 @@ describe("deprecated ids", () => {
       },
     ]);
     expect(aliases.used()).toHaveLength(3);
+  });
+
+  test("a renamed region keeps a profile's spec and edits; a gone one drops; a named new one wins (editor ADR 1248)", () => {
+    const aliases = createIdAliases([
+      ...LIST,
+      {
+        id: "region:old-rail",
+        replacement: "region:panel-rail",
+        deprecatedIn: "0.76.0",
+        removeIn: "0.78.0",
+      },
+      {
+        id: "region:old-bar",
+        replacement: "region:mode-bar",
+        deprecatedIn: "0.76.0",
+        removeIn: "0.78.0",
+      },
+      {
+        id: "region:old-gone",
+        replacement: null,
+        deprecatedIn: "0.76.0",
+        removeIn: "0.78.0",
+      },
+    ]);
+    expect(aliases.region("old-rail")).toBe("panel-rail");
+    expect(aliases.region("old-gone")).toBeNull();
+    expect(aliases.region("header")).toBe("header");
+    const regions = {
+      "old-rail": { items: ["paged.old-layers"] },
+      "old-bar": { items: ["design"] },
+      "mode-bar": { items: ["review"] },
+      "old-gone": { items: "all" },
+    } as unknown as NonNullable<EditorProfile["regions"]>;
+    const out = migrateProfileIds(
+      {
+        extends: "full",
+        regions,
+        adjust: [
+          { region: "old-rail" as never, op: "remove", match: "paged.pages" },
+        ],
+      },
+      aliases,
+    );
+    expect(out.regions).toEqual({
+      "panel-rail": { items: ["paged.layers"] },
+      "mode-bar": { items: ["review"] },
+    });
+    expect(out.adjust).toEqual([
+      { region: "panel-rail", op: "remove", match: "paged.pages" },
+    ]);
+    expect(aliases.used().map((d) => d.id)).toEqual([
+      "region:old-rail",
+      "region:old-gone",
+      "panel:paged.old-layers",
+      "region:old-bar",
+    ]);
+    expect(
+      deprecationWarning({
+        id: "region:old-rail",
+        replacement: "region:panel-rail",
+        deprecatedIn: "0.76.0",
+        removeIn: "0.78.0",
+      }),
+    ).toContain('read as "region:panel-rail"');
   });
 
   test("the panels among them are what a stored layout's tabs read as; other kinds stay out", () => {

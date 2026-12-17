@@ -306,6 +306,8 @@ export function makeTemplatesPanel(
                     <ConfirmButton
                       label={t(M.delete)}
                       confirmLabel={t(M.confirmDelete)}
+                      question={tm.id}
+                      target={tm.id}
                       data-data-tmpl-delete
                       disabled={entry.usedBy.length > 0}
                       title={

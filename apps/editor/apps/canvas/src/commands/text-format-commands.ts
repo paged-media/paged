@@ -38,8 +38,9 @@
 import type {
   CommandContribution,
   KeybindingContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
 import type { CanvasClient } from "@paged-media/client";
 import {
   TEXT_VERBS,
@@ -120,48 +121,43 @@ export const textCommandId = (verb: TextVerb): string => `paged.text.${verb}`;
 interface Entry {
   verb: TextVerb;
   title: string;
-  menu: string;
 }
 
 const ENTRIES: readonly Entry[] = [
-  { verb: "bold", title: M.bold, menu: "Bold" },
-  { verb: "italic", title: M.italic, menu: "Italic" },
-  { verb: "underline", title: M.underline, menu: "Underline" },
-  { verb: "strikethrough", title: M.strikethrough, menu: "Strikethrough" },
-  { verb: "subscript", title: M.subscript, menu: "Subscript" },
-  { verb: "superscript", title: M.superscript, menu: "Superscript" },
-  { verb: "allCaps", title: M.allCaps, menu: "All caps" },
-  { verb: "smallCaps", title: M.smallCaps, menu: "Small caps" },
-  { verb: "growFont", title: M.growFont, menu: "Increase font size" },
-  { verb: "shrinkFont", title: M.shrinkFont, menu: "Decrease font size" },
-  { verb: "alignLeft", title: M.alignLeft, menu: "Align left" },
-  { verb: "alignCenter", title: M.alignCenter, menu: "Align center" },
-  { verb: "alignRight", title: M.alignRight, menu: "Align right" },
-  { verb: "justify", title: M.justify, menu: "Justify" },
-  { verb: "increaseIndent", title: M.increaseIndent, menu: "Increase indent" },
-  { verb: "decreaseIndent", title: M.decreaseIndent, menu: "Decrease indent" },
-  { verb: "lineSpacing1", title: M.lineSpacing1, menu: "Line spacing 1" },
-  { verb: "lineSpacing15", title: M.lineSpacing15, menu: "Line spacing 1.5" },
-  { verb: "lineSpacing2", title: M.lineSpacing2, menu: "Line spacing 2" },
+  { verb: "bold", title: M.bold },
+  { verb: "italic", title: M.italic },
+  { verb: "underline", title: M.underline },
+  { verb: "strikethrough", title: M.strikethrough },
+  { verb: "subscript", title: M.subscript },
+  { verb: "superscript", title: M.superscript },
+  { verb: "allCaps", title: M.allCaps },
+  { verb: "smallCaps", title: M.smallCaps },
+  { verb: "growFont", title: M.growFont },
+  { verb: "shrinkFont", title: M.shrinkFont },
+  { verb: "alignLeft", title: M.alignLeft },
+  { verb: "alignCenter", title: M.alignCenter },
+  { verb: "alignRight", title: M.alignRight },
+  { verb: "justify", title: M.justify },
+  { verb: "increaseIndent", title: M.increaseIndent },
+  { verb: "decreaseIndent", title: M.decreaseIndent },
+  { verb: "lineSpacing1", title: M.lineSpacing1 },
+  { verb: "lineSpacing15", title: M.lineSpacing15 },
+  { verb: "lineSpacing2", title: M.lineSpacing2 },
   {
     verb: "increaseLeading",
     title: M.increaseLeading,
-    menu: "Increase leading",
   },
   {
     verb: "decreaseLeading",
     title: M.decreaseLeading,
-    menu: "Decrease leading",
   },
   {
     verb: "increaseTracking",
     title: M.increaseTracking,
-    menu: "Increase tracking",
   },
   {
     verb: "decreaseTracking",
     title: M.decreaseTracking,
-    menu: "Decrease tracking",
   },
 ];
 
@@ -361,13 +357,8 @@ export function buildTextFormatCommands(
 }
 
 /** Type > Format > <verb>. */
-export const TEXT_FORMAT_MENU_ITEMS: MenuItemContribution[] = ENTRIES.map(
-  (e, i) => ({
-    path: `Type/Format/${e.menu}`,
-    command: textCommandId(e.verb),
-    order: 40 + (i + 1) / 100,
-    group: "textFormat",
-  }),
+export const TEXT_FORMAT_MENU_ITEMS: RouteContribution[] = ENTRIES.map((e) =>
+  placed(textCommandId(e.verb)),
 );
 
 /** The verbs, for tests. */

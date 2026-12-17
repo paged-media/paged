@@ -25,3 +25,11 @@ tabs as the dock narrows and keep every tab reachable.
 - F-20 closes (`apps/canvas/test/panels/right-dock.dom.test.tsx`).
 - The overflow menu is a Radix dropdown, like the zoom menu, so it has the arrow keys and
   Escape.
+
+## Amendment 2026-12-17
+
+Superseded in part 2026-12-17 by [ADR 1248](1248-direct-layout-decisions.md), Direct Layout
+grouped docks; the cockpit remains until the flip. The Direct Layout workspace
+([ADR 1251](1251-direct-layout-shell.md)) arranges panels in groups with their own tabs, behind
+the profile feature `workspace.directLayout`; this record still describes the cockpit, the
+default until then.
