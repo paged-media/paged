@@ -3219,6 +3219,18 @@ stands in for. Four doors, shipped together:
   (`setTextSelection`) and reports the document context (`documentContext()`, dropped on load);
   `shell` passes a shell backend through (to record `openPanel` and its target).
 - **Isolate.** The groups and status items are React in the host realm, like panels (§6).
+- **Amendment 2 (2026-12-17), Direct Layout C1: controls and groups that yield.**
+  `contribute.control({ id, label, icon?, contexts[], group, property | command, type,
+unitPolicy?, availability?, minWidth?, priority?, expandedSurface?, aliases?, render? })` and
+  `contribute.controlGroup({ id, label, contexts[], order?, priority?, collapse?, detail?,
+compact? })`. The host allocates them in a stable order, draws groups compact first, then
+  moves whole groups into More by priority, and keeps per-context pins and order (editor ADR
+  1252). Contexts are the host's `paged.layout.*` or the bundle's own edit contexts. A C1 group
+  takes the same layout fields and is laid out as one `custom` control (the adapter), its
+  component told `compact`. `ToolOptionField.when / readout / preset`, `ToolContribution.family /
+subsection / hint` and `GestureHandler.hints(state)` ride in the same batch. Probes
+  `contribute.control@1`, `contribute.controlGroup@1`, `controlBar.controls@1`; the harness
+  records `controlsContributed()` and `controlGroupsContributed()`.
 
 ## 27. Presentations, module views and page layers (ADRs 345, 346 — `shell.present@1`, `shell.views@1`, `render.layers@1`)
 

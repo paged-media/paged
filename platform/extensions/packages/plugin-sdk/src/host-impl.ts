@@ -103,6 +103,8 @@ import type {
   SubContextProviderContribution,
   SubContextState,
   ControlBarGroupContribution,
+  ControlContribution,
+  ControlGroupContribution,
   StatusItemContribution,
   MarginBandContribution,
   ElementId,
@@ -341,6 +343,47 @@ export function contextScopeActive(state: unknown, type: string): boolean {
   return st?.documentContext === type;
 }
 
+/** Extensions ADR 348 amendment 2 — the prefix of the host's layout
+ *  contexts (`paged.layout.text`, `paged.layout.tool:<id>`, …), which any
+ *  bundle's control may name. */
+export const HOST_LAYOUT_CONTEXT = "paged.layout.";
+
+const CONTROL_TYPES: ReadonlySet<string> = new Set([
+  "number",
+  "length",
+  "angle",
+  "percent",
+  "toggle",
+  "select",
+  "swatch",
+  "action",
+  "readout",
+  "custom",
+]);
+
+/** What is wrong with a control's shape, or null: one canonical door
+ *  (`property` or `command`) or its own `render`; `custom` draws itself. */
+export function controlShapeProblem(c: ControlContribution): string | null {
+  if (typeof c.label !== "string" || c.label.trim() === "")
+    return "a control needs a label";
+  if (!CONTROL_TYPES.has(c.type)) return `unknown type "${String(c.type)}"`;
+  if (typeof c.group !== "string" || c.group === "")
+    return "a control needs a group";
+  if (c.property !== undefined && c.command !== undefined)
+    return "name property or command, not both";
+  if (c.type === "custom" && typeof c.render !== "function")
+    return "a custom control needs render";
+  if (
+    c.property === undefined &&
+    c.command === undefined &&
+    typeof c.render !== "function"
+  )
+    return "a control needs property, command or render";
+  if (c.type === "action" && c.command === undefined && !c.render)
+    return "an action needs a command";
+  return null;
+}
+
 /** The implemented feature set — `host.supports()` answers from this,
  *  so docs/tests can't drift from code. Form: `"area.member@major"`. */
 export const HOST_FEATURES: readonly string[] = [
@@ -379,6 +422,11 @@ export const HOST_FEATURES: readonly string[] = [
   // when the host's registry reads it).
   "contribute.controlBarGroup@1",
   "contribute.statusItem@1",
+  // Extensions ADR 348 amendment 2 (Direct Layout C1) — the control and
+  // control-group DOORS (static); a host that allocates them is the
+  // dynamic `controlBar.controls@1`.
+  "contribute.control@1",
+  "contribute.controlGroup@1",
   // Extensions ADR 349 amendment 1 (C5) — the margin-band DOOR (static);
   // a host that shows bands is the dynamic `shell.marginBand@1`. The
   // character-to-content conversion is the SDK's own.
@@ -2315,6 +2363,27 @@ export function createBundleHost(
     }
   };
 
+  /** A control's contexts: at least one, each a host layout context or
+   *  an edit context this bundle registered. */
+  const requireControlContexts = (
+    contexts: readonly string[] | undefined,
+    door: string,
+  ): void => {
+    if (!Array.isArray(contexts) || contexts.length === 0) {
+      throw new Error(
+        `plugin-api: ${door} — contexts[] needs at least one context`,
+      );
+    }
+    for (const context of contexts) {
+      if (
+        typeof context === "string" &&
+        context.startsWith(HOST_LAYOUT_CONTEXT)
+      )
+        continue;
+      requireOwnContext(context, door);
+    }
+  };
+
   // -------------------------------------------------------------------
   // Which lanes must be implemented for which declaration. Declaring a
   // lane in `provides` without its callback is an authoring bug (the
@@ -2797,6 +2866,46 @@ export function createBundleHost(
         log.warn(
           `contribute.controlBarGroup("${c.id}") registered nothing — the host ` +
             `wired no control-bar registry (probe supports("controlBar.groups@1"))`,
+        );
+        return store.add(toDisposable(() => {}));
+      }
+      return store.add(reg.register(c));
+    },
+    // Extensions ADR 348 amendment 2 (Direct Layout C1) — a control or a
+    // control group applies in the host's layout contexts or in the
+    // bundle's own edit contexts (borrowing their declaration).
+    control(c: ControlContribution) {
+      assertNamespaced(c.id, "control");
+      requireControlContexts(c.contexts, "contribute.control");
+      const problem = controlShapeProblem(c);
+      if (problem) {
+        throw new Error(
+          `plugin-api: contribute.control("${c.id}") — ${problem}`,
+        );
+      }
+      const reg = getEditor()?.registries?.controls;
+      if (!reg) {
+        log.warn(
+          `contribute.control("${c.id}") registered nothing — the host ` +
+            `wired no control registry (probe supports("controlBar.controls@1"))`,
+        );
+        return store.add(toDisposable(() => {}));
+      }
+      return store.add(reg.register(c));
+    },
+    controlGroup(c: ControlGroupContribution) {
+      assertNamespaced(c.id, "controlGroup");
+      requireControlContexts(c.contexts, "contribute.controlGroup");
+      if (typeof c.label !== "string" || c.label.trim() === "") {
+        throw new Error(
+          `plugin-api: contribute.controlGroup("${c.id}") — a group needs a label`,
+        );
+      }
+      const reg = getEditor()?.registries?.controlGroups;
+      if (!reg) {
+        log.warn(
+          `contribute.controlGroup("${c.id}") registered nothing — the host ` +
+            `wired no control registry (probe supports("controlBar.controls@1"))`,
         );
         return store.add(toDisposable(() => {}));
       }
@@ -6554,6 +6663,9 @@ export function createBundleHost(
   }
   if (getEditor()?.registries?.statusItems) {
     featureSet.add("statusBar.items@1");
+  }
+  if (getEditor()?.registries?.controls) {
+    featureSet.add("controlBar.controls@1");
   }
   if (getEditor()?.registries?.presentations) {
     featureSet.add("shell.present@1");

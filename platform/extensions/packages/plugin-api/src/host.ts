@@ -60,6 +60,8 @@ import type {
   CanvasPointerEvent,
   CommandContribution,
   ControlBarGroupContribution,
+  ControlContribution,
+  ControlGroupContribution,
   StatusItemContribution,
   MarginBandContribution,
   CursorSpec,
@@ -743,6 +745,27 @@ export interface ContributionSurface {
    * it (without one the door warns and registers nothing).
    */
   controlBarGroup(contribution: ControlBarGroupContribution): Disposable;
+  /**
+   * Register a CONTROL of the host's control bar (extensions ADR 348,
+   * amendment 2; Direct Layout C1): a field, toggle or action the host
+   * allocates, moves into More, lets the user pin and reorder, and finds
+   * by search. See {@link ControlContribution}. The id is namespaced. Each
+   * of its `contexts` is one of the host's layout contexts
+   * (`paged.layout.*`) or an edit context this bundle registered (it
+   * borrows the context's declaration, as {@link controlBarGroup} does).
+   * It needs `property`, `command` or `render`, and not both `property`
+   * and `command`; `custom` needs `render`. Probe
+   * `supports("contribute.control@1")` for the door and
+   * `supports("controlBar.controls@1")` for a host that draws it (without
+   * one the door warns and registers nothing).
+   */
+  control(contribution: ControlContribution): Disposable;
+  /**
+   * Register a labelled GROUP of controls (extensions ADR 348, amendment
+   * 2): its label, ↗ detail, priority and how it collapses. Same gates as
+   * {@link control}.
+   */
+  controlGroup(contribution: ControlGroupContribution): Disposable;
   /**
    * Register a STATUS-BAR ITEM (extensions ADR 348, C3), shown while the
    * edit context `scope` names is active. Same gates as

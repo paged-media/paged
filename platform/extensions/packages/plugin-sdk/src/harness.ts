@@ -89,6 +89,8 @@ import type {
   ElementGeometryItem,
   ExporterContribution,
   ControlBarGroupContribution,
+  ControlContribution,
+  ControlGroupContribution,
   StatusItemContribution,
   MarginBandContribution,
   TextSelection,
@@ -188,6 +190,8 @@ export interface RecordedContribution {
     | "importer"
     | "exporter"
     | "controlBarGroup"
+    | "control"
+    | "controlGroup"
     | "statusItem"
     | "marginBand"
     | "presentation"
@@ -205,6 +209,8 @@ export interface RecordedContribution {
     | ImporterContribution
     | ExporterContribution
     | ControlBarGroupContribution
+    | ControlContribution
+    | ControlGroupContribution
     | StatusItemContribution
     | MarginBandContribution
     | PresentationContribution
@@ -457,6 +463,12 @@ export interface HeadlessHost {
    *  (extensions ADR 348), recorded verbatim. The harness wires the
    *  registry, so `supports("controlBar.groups@1")` is true headlessly. */
   controlBarGroupsContributed(): ControlBarGroupContribution[];
+  /** Controls and control groups registered through `contribute.control`
+   *  and `contribute.controlGroup` (extensions ADR 348 amendment 2),
+   *  recorded verbatim; `supports("controlBar.controls@1")` is true
+   *  headlessly. */
+  controlsContributed(): ControlContribution[];
+  controlGroupsContributed(): ControlGroupContribution[];
   /** Status-bar items registered through `contribute.statusItem`. */
   statusItemsContributed(): StatusItemContribution[];
   /** Margin bands registered through `contribute.marginBand` (extensions
@@ -933,6 +945,11 @@ function makeEngineEditor(
         ControlBarGroupContribution,
         "controlBarGroup"
       >("controlBarGroup"),
+      controls: recordingRegistry<ControlContribution, "control">("control"),
+      controlGroups: recordingRegistry<
+        ControlGroupContribution,
+        "controlGroup"
+      >("controlGroup"),
       statusItems: recordingRegistry<StatusItemContribution, "statusItem">(
         "statusItem",
       ),
@@ -1484,6 +1501,16 @@ export async function createHeadlessHost(
       return contributions
         .filter((c) => c.kind === "controlBarGroup")
         .map((c) => c.value as ControlBarGroupContribution);
+    },
+    controlsContributed() {
+      return contributions
+        .filter((c) => c.kind === "control")
+        .map((c) => c.value as ControlContribution);
+    },
+    controlGroupsContributed() {
+      return contributions
+        .filter((c) => c.kind === "controlGroup")
+        .map((c) => c.value as ControlGroupContribution);
     },
     statusItemsContributed() {
       return contributions
