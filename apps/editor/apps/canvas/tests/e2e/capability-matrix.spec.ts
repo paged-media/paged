@@ -2595,6 +2595,29 @@ const GEOMETRY_PROBES: Probe[] = [
         : null,
   },
   {
+    op: "clearProperty",
+    // Protocol 91 (engine ADR 1389): removes a local value, returning the
+    // range to what its style gives; the bar and inspector reset it.
+    build: async ({ fx }) =>
+      fx.firstStory
+        ? {
+            op: "clearProperty",
+            args: {
+              address: `storyRange:${fx.firstStory.selfId}@0..1`,
+              path: "paragraphSpaceBefore",
+            },
+          }
+        : null,
+  },
+  {
+    op: "setTextDefaults",
+    // Protocol 91 (engine ADR 1389): what the next new story is set in.
+    build: async () => ({
+      op: "setTextDefaults",
+      args: { pointSize: 11 },
+    }),
+  },
+  {
     op: "createTextVariable",
     // A custom text variable (the Text Variables panel's New…).
     build: async () => ({
