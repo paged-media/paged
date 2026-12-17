@@ -57,7 +57,7 @@
 // fields are migrated `PropertyField`s (character.composition.ts); the two
 // bespoke surfaces keep their widgets (a family select over the `fonts`
 // collection; chips that toggle one tag inside the `characterOtfFeatures`
-// string) but read/write through `host.objects` (`useObjectBindings`)
+// string) but read/write through `host.objects` (`useObjectBinding`)
 // inside an `ObjectFieldFrame` ("Bind to data…" + badges). The ADR 023
 // provider claim still answers first, inside `useObjectProperty`.
 
@@ -68,7 +68,7 @@ import {
   DEFAULT_FONT_FAMILY,
   ObjectFieldFrame,
   useCollection,
-  useObjectBindings,
+  useObjectBinding,
   useOptionalCanvasClient,
 } from "@paged-media/shell";
 import { KitSelect } from "@paged-media/ui";
@@ -109,7 +109,7 @@ function parseTags(v: Value | null): Set<string> {
  *  `characterOtfFeatures` string, preserving the other tags (W2.4). */
 function OpenTypeChips() {
   const strings = useStrings();
-  const { otf } = useObjectBindings(OTF_BINDING);
+  const otf = useObjectBinding(OTF_BINDING.otf);
   const active = parseTags(otf.value);
   const disabled = otf.onCommit == null;
   const absent = otf.bindingState === "absent";
@@ -273,8 +273,9 @@ function unwrapText(v: Value | null): string | null {
 function FamilySelect() {
   const strings = useStrings();
   const fonts = useCollection<FontSummary>("fonts");
-  const { family, characterStyle, paragraphStyle } =
-    useObjectBindings(FAMILY_BINDING);
+  const family = useObjectBinding(FAMILY_BINDING.family);
+  const characterStyle = useObjectBinding(FAMILY_BINDING.characterStyle);
+  const paragraphStyle = useObjectBinding(FAMILY_BINDING.paragraphStyle);
   const own = unwrapText(family.value);
   // A run with no family of its own shows the one it inherits, softened
   // (choosing it writes the override, as in InDesign).

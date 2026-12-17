@@ -34,11 +34,10 @@
 //   · the same DOM verdict hooks (`data-control`, `data-binding-source`,
 //     `data-binding-state`) the composition renderer stamps.
 //
-// `useObjectBindings` is the drop-in for `useBindings` over
-// `selectionProperty` maps: the same `{ value, onCommit, state,
-// provider }` shape, so a bespoke panel swaps one hook and wraps its
-// controls in frames. Its map must be a module-level constant (one hook
-// per key, in key order).
+// `useObjectBinding` is the drop-in for one entry of a `useBindings`
+// `selectionProperty` map: the same `{ value, onCommit, state, provider }`
+// shape, so a bespoke panel calls it once per entry and wraps its
+// controls in frames.
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
@@ -165,23 +164,15 @@ type ObjectBindingSpec = {
   schemaKind?: string;
 };
 
-/** `useBindings` over a `selectionProperty` map, routed through
- *  `host.objects`. `map` MUST be a module-level constant. */
-export function useObjectBindings<K extends string>(
-  map: Readonly<Record<K, ObjectBindingSpec>>,
-): Record<K, ObjectField> {
-  const out = {} as Record<K, ObjectField>;
-  for (const key of Object.keys(map) as K[]) {
-    const spec = map[key];
-    // A hook in a loop is sound here: the key set is fixed per call site.
-    out[key] = useObjectField({
-      path: spec.path,
-      scope: spec.scope,
-      targets: spec.targets,
-      schemaKind: spec.schemaKind,
-    });
-  }
-  return out;
+/** One `useBindings` entry over a `selectionProperty`, routed through
+ *  `host.objects`. */
+export function useObjectBinding(spec: ObjectBindingSpec): ObjectField {
+  return useObjectField({
+    path: spec.path,
+    scope: spec.scope,
+    targets: spec.targets,
+    schemaKind: spec.schemaKind,
+  });
 }
 
 export function Badges({

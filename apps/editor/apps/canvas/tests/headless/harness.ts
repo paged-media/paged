@@ -222,6 +222,9 @@ import {
   buildBatchCommands,
 } from "../../src/panels/automation/batch-dialog";
 import { COCKPIT_MENU_SEAMS } from "../../src/commands/cockpit-menus";
+import { buildCreateGuidesCommands } from "../../src/panels/pages/create-guides-dialog";
+import { buildPrintCommands } from "../../src/app/print-pdf";
+import { PAGED_FILE_SAVE_COPY } from "../../src/commands/app/ids";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
 import { editorObjectsOf } from "../../src/document/object-model";
 import type { ObjectRegistry } from "@paged-media/plugin-sdk";
@@ -1209,6 +1212,25 @@ export async function createHeadlessEditor(
       ),
       ...reflectCommands,
       ...buildBatchCommands(),
+      // Direct Layout DG — Layout ▸ Create guides… opens its dialog; File ▸
+      // Print… hands the PDF to a print frame (recorded here); File ▸ Save a
+      // copy… asks for a destination with the browser's picker (recorded).
+      ...buildCreateGuidesCommands(),
+      ...buildPrintCommands({
+        sourceName: () => null,
+        print: async (bytes) => {
+          opened.push({ kind: "print", detail: bytes });
+          return "opened";
+        },
+      }),
+      {
+        id: PAGED_FILE_SAVE_COPY,
+        title: "Save a copy…",
+        category: "File",
+        handler: () => {
+          opened.push({ kind: "filePicker", detail: "saveCopy" });
+        },
+      },
       SELECT_ALL_COMMAND,
       ...FIND_COMMANDS,
       ...buildCoreCommandEntries(),

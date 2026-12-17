@@ -177,6 +177,7 @@ export interface ObjectProperty {
 }
 
 const NONE: FieldState = { state: "none" };
+const CORE_CLAIM: SelectionResolution = { source: "core" };
 const NO_TARGETS: readonly ObjectTarget[] = [];
 const NO_COLLECTIONS: readonly never[] = [];
 const NO_PATHS: readonly PropertyPath[] = [];
@@ -252,11 +253,12 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
   const schemaKey =
     addresses[0] ?? req.schemaKind ?? (scope === "content" ? "story" : "frame");
   const [row, setRow] = useState<ShellPropertySchema | null>(null);
+  // No model: no row. What only an absent model or target makes so is
+  // set while rendering (React's "storing information from previous
+  // renders"), here and below; the reads stay in the effects.
+  if (!model && row !== null) setRow(null);
   useEffect(() => {
-    if (!model) {
-      setRow(null);
-      return;
-    }
+    if (!model) return;
     let cancelled = false;
     void model.objects
       .schema(schemaKey)
@@ -275,13 +277,13 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
   const [state, setState] = useState<FieldState>(NONE);
   const [targets, setTargets] = useState<readonly ObjectTarget[]>(NO_TARGETS);
   const targetRows = req.targetRows === true;
+  // Nothing to read: no value, no target, not bound.
+  const nothingToRead = !model || addresses.length === 0;
+  if (nothingToRead && state !== NONE) setState(NONE);
+  if (nothingToRead && targets !== NO_TARGETS) setTargets(NO_TARGETS);
   useEffect(() => {
     const list = JSON.parse(addressesKey) as string[];
-    if (!model || list.length === 0) {
-      setState(NONE);
-      setTargets(NO_TARGETS);
-      return;
-    }
+    if (!model || list.length === 0) return;
     let cancelled = false;
     // A name or lock that cannot be read is no name and no lock: the field
     // still works, its preview names the object by its place.
@@ -330,12 +332,12 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
 
   // ------------------------------------- ADR 023 provider claim
   const wire = model?.wireOf?.(req.path) ?? null;
-  const [claim, setClaim] = useState<SelectionResolution>({ source: "core" });
+  const [claim, setClaim] = useState<SelectionResolution>(CORE_CLAIM);
+  // No provider lane: core answers.
+  const noClaimLane = !providerHost || !wire || !!req.targets;
+  if (noClaimLane && claim.source !== "core") setClaim(CORE_CLAIM);
   useEffect(() => {
-    if (!providerHost || !wire || req.targets) {
-      setClaim((prev) => (prev.source === "core" ? prev : { source: "core" }));
-      return;
-    }
+    if (!providerHost || !wire || req.targets) return;
     let cancelled = false;
     void resolveSelectionProperty(
       providerHost,
@@ -361,12 +363,10 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
   // ---------------------------------------------------------- bound
   const dataService = useDataService();
   const [bound, setBound] = useState(false);
+  if (nothingToRead && bound) setBound(false);
   useEffect(() => {
     const list = JSON.parse(addressesKey) as string[];
-    if (!model || list.length === 0) {
-      setBound(false);
-      return;
-    }
+    if (!model || list.length === 0) return;
     let cancelled = false;
     void probeBound(dataService, model.objects, list, req.path).then((hit) => {
       if (!cancelled) setBound(hit);
@@ -378,7 +378,14 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
 
   // --------------------------------------------------------- commit
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setError(null), [addressesKey, req.path]);
+  // A refusal is about the targets and the path it was made on: other
+  // targets, or another path, start without one.
+  const errorFor = `${addressesKey} ${req.path}`;
+  const [errorAt, setErrorAt] = useState(errorFor);
+  if (errorAt !== errorFor) {
+    setErrorAt(errorFor);
+    setError(null);
+  }
 
   const claimed = claim.source === "provider" ? claim : null;
   const readOnly = row?.access === "readOnly" || row?.access === "derived";

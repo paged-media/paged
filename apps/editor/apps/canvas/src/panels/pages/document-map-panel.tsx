@@ -210,15 +210,7 @@ function useMissingLinksByPage(
   // it runs when the missing hosts or the page order change, not when the
   // collections hand back new arrays with the same contents.
   const resolve = useEffectEvent((isCancelled: () => boolean) => {
-    if (!links) {
-      setByPage(null);
-      return;
-    }
-    const missing = links.filter((l) => l.status === "missing");
-    if (missing.length === 0) {
-      setByPage(new Map());
-      return;
-    }
+    const missing = (links ?? []).filter((l) => l.status === "missing");
     // Build the id→hostKey index so we can bucket each resolved
     // geometry back to its page.
     const ids: ElementId[] = [];
@@ -250,7 +242,14 @@ function useMissingLinksByPage(
         setByPage(new Map());
       });
   });
+  // Without links nothing is known yet, and without a missing link no
+  // page has one: both answer while rendering; only missing hosts are
+  // resolved.
+  if (missingKey === null && byPage !== null) setByPage(null);
+  if (missingKey === "" && (byPage === null || byPage.size > 0))
+    setByPage(new Map());
   useEffect(() => {
+    if (!missingKey) return;
     let cancelled = false;
     resolve(() => cancelled);
     return () => {

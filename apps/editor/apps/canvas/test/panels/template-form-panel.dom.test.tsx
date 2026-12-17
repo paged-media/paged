@@ -24,10 +24,15 @@
 // toggles its item.
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
+
+import { fireEvent } from "@testing-library/react";
 
 import { TemplateFormPanel } from "../../src/panels/data/template/form-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { STRUCTURE, structureIdml } from "./support/structure";
 
 afterEach(unmountAll);
 
@@ -81,7 +86,9 @@ describe("Template form", () => {
     await h.client.setSessionPolicy({ role: "filler", overrides: [] });
     await h.settle();
     const text = (sel: string) => h.root.querySelector(sel)?.textContent ?? "";
-    expect(text("[data-form-progress-text]")).toBe("0 of 2 fields filled");
+    expect(text("[data-form-progress-text]")).toBe(
+      "0 of 1 required fields filled",
+    );
     expect(text("[data-form-required-left]")).toBe("1 required field is empty");
     expect(text('[data-template-field="headline"] [data-field-required]')).toBe(
       "Required",
@@ -114,7 +121,9 @@ describe("Template form", () => {
       await h.user.type(input, "Ada{Enter}");
     });
     await h.settle();
-    expect(text("[data-form-progress-text]")).toBe("1 of 2 fields filled");
+    expect(text("[data-form-progress-text]")).toBe(
+      "1 of 1 required fields filled",
+    );
     await h.act(async () => {
       await h.user.click(h.root.querySelector("[data-form-finish]")!);
     });
@@ -124,6 +133,62 @@ describe("Template form", () => {
       (r) => r.field.name === "headline",
     );
     expect(row!.value).toEqual({ kind: "text", text: "Ada" });
+  });
+
+  test("the brief's 14.05 for one target: a name that does not fit keeps every letter, holds Finish back and shows where on the page", async () => {
+    covers("panel:paged.template.form");
+    // A text frame set in a face the engine holds, so its text lays out
+    // and can overflow.
+    const h = await mountPanel(TemplateFormPanel, {
+      id: "paged.template.form",
+      document: structureIdml({ font: "Inter" }),
+    });
+    const inter = new Uint8Array(
+      readFileSync(join(import.meta.dir, "../../public/fonts/Inter.ttf")),
+    );
+    await h.act(() => h.client.registerFont("Inter", inter));
+    await h.client.setSessionPolicy({ role: "author", overrides: [] });
+    await h.mutate({
+      op: "setPluginMetadata",
+      args: {
+        elementId: STRUCTURE.textFrame,
+        key: "x-paged:template",
+        value: JSON.stringify({
+          v: 1,
+          data: { field: { name: "name", kind: "text", required: true } },
+        }),
+      },
+    } as never);
+    await h.client.setSessionPolicy({ role: "filler", overrides: [] });
+    await h.settle();
+    const fitted = h.spyCommand("paged.view.fitSelection");
+    const long = "Ada Lovelace, Countess of Lovelace ".repeat(160).trim();
+    const input = h.root.querySelector<HTMLInputElement>(
+      '[data-field-input="name"]',
+    )!;
+    await h.act(async () => {
+      input.focus();
+      fireEvent.change(input, { target: { value: long } });
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    await h.settle();
+    const rows = await h.client.templateFields();
+    const row = rows.find((r) => r.field.name === "name")!;
+    // Every letter is kept, even where the frame shows fewer.
+    expect(row.value).toEqual({ kind: "text", text: long });
+    expect(row.overset).toBe(true);
+    expect(
+      h.root.querySelector('[data-template-field="name"] [data-field-overset]'),
+    ).not.toBeNull();
+    await h.click(h.root.querySelector("[data-form-finish]")!);
+    expect(h.root.querySelector("[data-form-ready]")).toBeNull();
+    expect(h.root.querySelector("[data-form-blocked]")?.textContent).toBe(
+      "1 field's text does not fit its frame.",
+    );
+    // Show on page: the frame is selected and brought into view.
+    await h.click(h.root.querySelector('[data-field-show="name"]')!);
+    expect(fitted).toHaveLength(1);
+    expect(row.elementId).toMatchObject({ id: STRUCTURE.textFrame.id });
   });
 
   test("a document without fields says so", async () => {

@@ -39,6 +39,7 @@ import {
   openAssistant,
   setAssistantOpener,
   operationFeedbackOf,
+  saveTargetOf,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import {
@@ -46,7 +47,13 @@ import {
   rotateCameraAbout,
   type ElementId,
 } from "@paged-media/client";
-import { chooseSaveDestination, savePagedFile } from "./save-paged";
+import { savePagedFile } from "./save-paged";
+import {
+  registerSaveDoors,
+  saveCopyCommands,
+  savePagedContext,
+  type SaveDoorsContext,
+} from "./save-doors";
 import { generateImageHandler } from "../ml/generate-image";
 import { mlServiceOf } from "../ml/scope";
 import { buildTransformCommands } from "../commands/transform-commands";
@@ -55,6 +62,9 @@ import { GLOBAL_LIGHT_COMMANDS } from "../panels/appearance/global-light-dialog"
 import { buildViewCommands, VIEW_KEYBINDINGS } from "../commands/view-commands";
 import { openViewPreferences } from "../panels/view/view-preferences-dialog";
 import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
+import { buildCreateGuidesCommands } from "../panels/pages/create-guides-dialog";
+import { buildPrintCommands } from "./print-pdf";
+import { exportIdmlCopy, workingFileOf } from "./idml-copy";
 import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
 import { buildCoreCommandEntries } from "../commands/core-command-entries";
@@ -244,6 +254,14 @@ export function registerCanvasCommands({
 }: CanvasCommandContext): () => void {
   const pageSizes = handle?.pageSizesPt ?? [];
   const rects = layoutPages(pageSizes, handle?.pageOriginsPt);
+  // Direct Layout 13.11 and 13.12 — the save's doors: Save a copy… and
+  // Couldn't update file's answers, over the one save.
+  const saveDoors: SaveDoorsContext = {
+    instance,
+    client,
+    sourceName,
+    failed: (what, err) => reportFileFailure(problemsSink, what, err),
+  };
   const commands = buildAppCommands({
     undo: () => {
       const owner = currentEditContext().activeContribution;
@@ -289,44 +307,27 @@ export function registerCanvasCommands({
         })
         .finally(() => setPendingImportSource(instance.scope, null));
     },
-    // W3.B2 — Save As IDML: serialise the loaded document to an
-    // `.idml` package and trigger a browser download (mirrors the
-    // PDF export's Blob → object-URL → anchor-click pattern). The
-    // filename comes from the document meta; bail quietly when no
-    // document is open.
+    // W3.B2 — Save As IDML: an interchange copy of the loaded document.
+    // Direct Layout 13.21: the copy is prepared, its converted and left-out
+    // items are reviewed when there are any, and only then is the browser
+    // asked to download it; the working file and its destination stay.
     saveAsIdml: async () => {
       if (!handle || handle.pageCount === 0) return;
       // U14 — same identity preference as the doc title bar:
-      // meta.documentName, else the loaded file's name. Decided outside
-      // the `try`: the compiler does not lower a conditional inside one
-      // (ADR 229).
+      // meta.documentName, else the loaded file's name.
       const fallbackName = sourceName || "document";
       try {
-        const { bytes, lost } = await client.exportIdml();
-        const baseName = await client.documentMeta().then(
+        const documentName = await client.documentMeta().then(
           (meta) => meta.documentName || fallbackName,
           // meta unavailable — keep the fallback name
           () => fallbackName,
         );
-        // Editor ADR 1222 — what InDesign will not get is said, never
-        // dropped (protocol 80, engine ADR 1305).
-        recordCompatReport(instance.scope, {
-          id: "paged.document|export.idml",
-          direction: "export",
-          format: "idml",
-          name: `${baseName.replace(/\.idml$/i, "")}.idml`,
-          losses: lost,
-          source: "paged.document",
+        await exportIdmlCopy({
+          scope: instance.scope,
+          client,
+          documentName,
+          working: workingFileOf(saveTargetOf(instance.scope)),
         });
-        const blob = new Blob([bytes.slice()], {
-          type: "application/vnd.adobe.indesign-idml-package",
-        });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${baseName.replace(/\.idml$/i, "")}.idml`;
-        a.click();
-        URL.revokeObjectURL(url);
       } catch (err) {
         reportFileFailure(problemsSink, t(M.saveAsIdml), err);
       }
@@ -340,16 +341,7 @@ export function registerCanvasCommands({
     // original OPC — none of which an IDML export can carry.
     savePaged: async () => {
       if (!handle || handle.pageCount === 0) return;
-      await savePagedFile({
-        scope: instance.scope,
-        client,
-        willSave: instance.services.willSave,
-        ...(instance.actions.save ? { hostSave: instance.actions.save } : {}),
-        sourceName,
-        // Editor ADR 1248 — an imported source's first save asks where
-        // its `.paged` goes.
-        chooseDestination: chooseSaveDestination,
-      }).catch((err: unknown) => {
+      await savePagedFile(savePagedContext(saveDoors)).catch((err: unknown) => {
         // A failed save that reaches only the devtools console is a
         // failed save the user believes succeeded — and with no
         // autosave behind it, believing wrongly is how work is lost.
@@ -746,6 +738,13 @@ export function registerCanvasCommands({
   // (transform-commands.ts): declared args, one batch = one undo.
   // WP4.4 — Object ▸ Transform ▸ Transform each… opens its dialog over
   // the selection's addresses.
+  // Layout ▸ Create guides…, File ▸ Print… and File ▸ Save a copy…
+  // (Direct Layout DG).
+  const createGuidesCommands = buildCreateGuidesCommands();
+  const printCommands = buildPrintCommands({
+    sourceName: () => sourceName ?? null,
+  });
+  const saveCopy = saveCopyCommands(saveDoors);
   const transformEachDialogCommands = buildTransformEachDialogCommands(
     (paged) =>
       ((paged as PagedEditor | null)?.selection.elementSelection ?? []).map(
@@ -946,6 +945,8 @@ export function registerCanvasCommands({
     // Editor ADR 309 — Object ▸ Effects ▸ <group> ▸ <effect>.
     ...buildEffectMenuCommands(),
     ...transformEachDialogCommands,
+    ...createGuidesCommands,
+    ...printCommands,
     ...reflectCommands,
     ...buildBatchCommands(),
     ...viewCommands,
@@ -961,7 +962,9 @@ export function registerCanvasCommands({
     // ADR 323 §4 — the typed core commands' menu / palette doors.
     ...buildCoreCommandEntries(),
     ...targetCommands,
+    ...saveCopy,
   ].map((c) => registries.commands.register(c));
+  const unregisterSaveDoors = registerSaveDoors(saveDoors, registries);
   const menuDisposables = hostMenuRows()
     // The profile keeps only the host menus its menu bar names. Whole-
     // menu removal falls out of this for free: MenuBar builds a top-level
@@ -987,5 +990,6 @@ export function registerCanvasCommands({
     for (const d of cmdDisposables) d.dispose();
     for (const d of menuDisposables) d.dispose();
     for (const d of keyDisposables) d.dispose();
+    unregisterSaveDoors();
   };
 }

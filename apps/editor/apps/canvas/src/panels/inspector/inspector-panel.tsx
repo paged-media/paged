@@ -91,11 +91,12 @@ export function InspectorPanel(_: PanelProps) {
   const [schemaPaths, setSchemaPaths] = useState<ReadonlySet<string>>(
     new Set(),
   );
+  // No model or no target, no schema rows and no values (set while
+  // rendering, not from the effects that read them).
+  if ((!model || !target) && schemaPaths.size > 0) setSchemaPaths(new Set());
+  if (!target && props !== null) setProps(null);
   useEffect(() => {
-    if (!model || !target) {
-      setSchemaPaths(new Set());
-      return;
-    }
+    if (!model || !target) return;
     let cancelled = false;
     void model.objects
       .schema(model.addressOf(target))
@@ -115,10 +116,7 @@ export function InspectorPanel(_: PanelProps) {
   // undoApplied / redoApplied after any committed mutation; either
   // edge invalidates our cached snapshot.
   useEffect(() => {
-    if (!target) {
-      setProps(null);
-      return;
-    }
+    if (!target) return;
     let cancelled = false;
     const fetch = () => {
       void client

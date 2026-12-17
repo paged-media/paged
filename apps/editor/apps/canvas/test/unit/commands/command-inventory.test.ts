@@ -46,6 +46,9 @@ import { describe, expect, test } from "bun:test";
 import { buildAppCommands } from "../../../src/commands/app";
 import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
+import { buildCreateGuidesCommands } from "../../../src/panels/pages/create-guides-dialog";
+import { buildPrintCommands } from "../../../src/app/print-pdf";
+import { saveCopyCommands } from "../../../src/app/save-doors";
 import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
 import { buildInsertCommands } from "../../../src/commands/insert";
 import { buildObjectCommands } from "../../../src/commands/object";
@@ -275,6 +278,9 @@ function tableIds(): string[] {
     ...GLOBAL_LIGHT_COMMANDS,
     ...buildEffectMenuCommands(),
     ...buildTransformEachDialogCommands(() => []),
+    ...buildCreateGuidesCommands(),
+    ...buildPrintCommands({ sourceName: () => null }),
+    ...saveCopyCommands({ instance: { actions: {} } } as never),
     ...buildReflectCommands({
       objects: { batch: noop as never },
       selectionOf: () => [],
@@ -382,6 +388,8 @@ describe("the host command inventory", () => {
       "GLOBAL_LIGHT_COMMANDS",
       "buildEffectMenuCommands()",
       "transformEachDialogCommands",
+      "createGuidesCommands",
+      "printCommands",
       "reflectCommands",
       "buildBatchCommands()",
       "viewCommands",
@@ -390,6 +398,7 @@ describe("the host command inventory", () => {
       "FIND_COMMANDS",
       "buildCoreCommandEntries()",
       "targetCommands",
+      "saveCopy",
     ]);
   });
 

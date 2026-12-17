@@ -24,6 +24,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   PagedShell,
   caretContribution,
+  createValueStore,
   contentGrabberContribution,
   hitMarkerContribution,
   hoverPreselectContribution,
@@ -80,6 +81,8 @@ import { FindReplaceDialog, GoToDialog } from "../find/find-ui";
 import { GlobalLightDialog } from "../panels/appearance/global-light-dialog";
 import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
+import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
+import { IdmlCopyDialog } from "./idml-copy";
 import { BatchDialog } from "../panels/automation/batch-dialog";
 import { OpenAsTemplateDialog } from "../panels/data/template/open-as-template-dialog";
 import { TemplateNotice } from "../panels/data/template/template-notice";
@@ -274,7 +277,17 @@ export function CanvasAppRoot() {
     instance.role.get,
     instance.role.get,
   );
-  const [client, setClient] = useState<CanvasClient | null>(null);
+  // The engine client is the effect's own: it starts a worker, so it is
+  // made after the commit and disposed with the instance, and the render
+  // reads it through a store the effect publishes to.
+  const [clientStore] = useState(() =>
+    createValueStore<CanvasClient | null>(null),
+  );
+  const client = useSyncExternalStore(
+    clientStore.subscribe,
+    clientStore.get,
+    clientStore.get,
+  );
 
   useEffect(() => {
     // SDK Phase 1 — `@paged-media/client` is framework-agnostic, so the
@@ -317,7 +330,7 @@ export function CanvasAppRoot() {
       // every load, so Inter Italic runs set in a slanted face.
       defaultFontFaces: fetchDefaultFontFaces,
     });
-    setClient(c);
+    clientStore.set(c);
     instance.onClient?.(c);
     // Editor ADRs 1234 and 1235 — a second engine on the same worker build
     // and default fonts, for reading a checkpoint's or a variant's state
@@ -339,9 +352,9 @@ export function CanvasAppRoot() {
     return () => {
       setSideEngineFactory(instance.scope, null);
       c.dispose();
-      setClient(null);
+      clientStore.set(null);
     };
-  }, [instance]);
+  }, [instance, clientStore]);
 
   if (!client) {
     return (
@@ -412,6 +425,8 @@ export function CanvasAppRoot() {
       <CompareDialog />
       <ScreenCalibrationDialog />
       <TransformEachDialog />
+      <CreateGuidesDialog />
+      <IdmlCopyDialog />
       <ReflectDialog />
       <StarDialog />
       <BarcodeDialog />

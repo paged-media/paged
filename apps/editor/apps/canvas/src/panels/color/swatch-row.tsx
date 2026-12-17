@@ -146,10 +146,16 @@ export function SwatchRow({
   // tile glyph, and the colour editor and rename (colour specs) are off.
   const pattern = swatch.kind === "pattern";
 
+  // A row read for another swatch (or client) is unresolved again until
+  // its own read lands (set while rendering, not from the effect).
+  const [readFor, setReadFor] = useState({ client, id: swatch.selfId });
+  if (readFor.client !== client || readFor.id !== swatch.selfId) {
+    setReadFor({ client, id: swatch.selfId });
+    setPreviewResolved(null);
+  }
   useEffect(() => {
     let cancelled = false;
     let resolvedOnce = false;
-    setPreviewResolved(null);
     const read = () => {
       void client
         .colorPreview(swatch.selfId)

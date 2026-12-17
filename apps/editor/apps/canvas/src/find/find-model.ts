@@ -244,3 +244,91 @@ export function pageIndexOf(input: string, pageCount: number): number | null {
   if (!Number.isInteger(n) || n < 1 || n > pageCount) return null;
   return n - 1;
 }
+
+// --------------------------------------------------------- go to a page
+
+/** A page as Go to page reads it (`collection("pages")`). */
+export interface GoToPageRow {
+  selfId: string;
+  /** 1-based position in the document. */
+  index: number;
+  /** The printed label (folio): "iv", "A-2", "3". */
+  name?: string;
+}
+
+/** A numbering section as Go to page reads it (`collection("sections")`). */
+export interface GoToSectionRow {
+  prefix: string;
+  labelStyle: string;
+  startPageIndex?: number | null;
+}
+
+/** One page Go to page can go to. */
+export interface GoToMatch {
+  pageId: string;
+  /** 1-based position in the document. */
+  position: number;
+  /** The printed label; the position when the page has none. */
+  label: string;
+  /** The page's section and its place (1-based) among the sections, the
+   *  document's start counted as the first when no named section starts
+   *  there; null when the document names no sections. */
+  section: { order: number; prefix: string; labelStyle: string } | null;
+}
+
+/**
+ * The pages `input` names (Direct Layout 13.06). A printed label is read
+ * first and may name several pages, one per section that numbers from the
+ * same start; "+N" (InDesign's absolute number) and a number no page is
+ * labelled with name the page at that position. Nothing when the input
+ * names no page.
+ */
+export function goToMatches(
+  input: string,
+  pages: readonly GoToPageRow[],
+  sections: readonly GoToSectionRow[],
+): GoToMatch[] {
+  const token = input.trim();
+  if (token === "") return [];
+  // The pages before the first section the document names are numbered
+  // by the document's own start: the first section, when there are any.
+  const placed = sections
+    .filter((s) => typeof s.startPageIndex === "number")
+    .sort((a, b) => a.startPageIndex! - b.startPageIndex!);
+  const implicit =
+    placed.length > 0 && placed[0]!.startPageIndex! > 0
+      ? [{ prefix: "", labelStyle: "arabic", startPageIndex: 0 }]
+      : [];
+  const starts = [...implicit, ...placed].map((s, i) => ({
+    ...s,
+    order: i + 1,
+  }));
+  const sectionOf = (position: number): GoToMatch["section"] => {
+    let found: (typeof starts)[number] | null = null;
+    for (const s of starts) if (s.startPageIndex! <= position - 1) found = s;
+    return found
+      ? {
+          order: found.order,
+          prefix: found.prefix,
+          labelStyle: found.labelStyle,
+        }
+      : null;
+  };
+  const match = (p: GoToPageRow): GoToMatch => ({
+    pageId: p.selfId,
+    position: p.index,
+    label: p.name ?? String(p.index),
+    section: sectionOf(p.index),
+  });
+  const absolute = /^\+\d+$/.test(token);
+  if (!absolute) {
+    const exact = pages.filter((p) => p.name === token);
+    const named = exact.length
+      ? exact
+      : pages.filter((p) => p.name?.toLowerCase() === token.toLowerCase());
+    if (named.length) return named.map(match);
+  }
+  const at = pageIndexOf(token.replace(/^\+/, ""), pages.length);
+  const page = at === null ? undefined : pages.find((p) => p.index === at + 1);
+  return page ? [match(page)] : [];
+}

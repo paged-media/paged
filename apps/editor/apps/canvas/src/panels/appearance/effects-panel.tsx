@@ -47,7 +47,7 @@
 // ADR 323 — every control is an object-model field: the per-field
 // compositions are migrated `PropertyField`s (effects.composition.ts);
 // the bespoke opacity metric, blend select and enable pills keep their
-// widgets but read/write through `host.objects` (`useObjectBindings`) and
+// widgets but read/write through `host.objects` (`useObjectBinding`) and
 // sit in an `ObjectFieldFrame` ("Bind to data…" + badges).
 //
 // Transparency targets (engine 0.71.8, core ADR 135) — InDesign gives a
@@ -75,7 +75,7 @@ import {
   Icon,
   ObjectFieldFrame,
   TogglePill,
-  useObjectBindings,
+  useObjectBinding,
   useSelection,
   type ObjectField,
 } from "@paged-media/shell";
@@ -226,7 +226,7 @@ function EffectDisclosure({
   enable: { enabled: { path: string; scope: "element" } };
   fields: CompositionNode | null;
 }) {
-  const resolved = useObjectBindings(enable);
+  const resolved = { enabled: useObjectBinding(enable.enabled) };
   const checked = unwrapBool(resolved.enabled.value);
   const on = checked === true;
   return (
@@ -353,8 +353,20 @@ function GroupOption({
 
 export function EffectsPanel() {
   const strings = useStrings();
-  const fields = useObjectBindings(TARGET_BINDINGS);
-  const group = useObjectBindings(GROUP_BINDINGS);
+  const fields = {
+    objectOpacity: useObjectBinding(TARGET_BINDINGS.objectOpacity),
+    objectBlend: useObjectBinding(TARGET_BINDINGS.objectBlend),
+    strokeOpacity: useObjectBinding(TARGET_BINDINGS.strokeOpacity),
+    strokeBlend: useObjectBinding(TARGET_BINDINGS.strokeBlend),
+    fillOpacity: useObjectBinding(TARGET_BINDINGS.fillOpacity),
+    fillBlend: useObjectBinding(TARGET_BINDINGS.fillBlend),
+    contentOpacity: useObjectBinding(TARGET_BINDINGS.contentOpacity),
+    contentBlend: useObjectBinding(TARGET_BINDINGS.contentBlend),
+  };
+  const group = {
+    isolate: useObjectBinding(GROUP_BINDINGS.isolate),
+    knockout: useObjectBinding(GROUP_BINDINGS.knockout),
+  };
   const { elementSelection } = useSelection();
   const [picked, setPicked] = useState<TargetId>("object");
 

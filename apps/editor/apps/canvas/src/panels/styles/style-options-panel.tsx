@@ -36,7 +36,6 @@
 // The style panels open it on their applied style ("Style Options…").
 
 import {
-  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -597,7 +596,13 @@ export function StyleOptionsPanel() {
   // Default to the first editable style of the family (the `[None]` /
   // `[No … style]` roots are not editable in InDesign either).
   const [picked, setPicked] = useState<string | null>(current.selfId);
-  useEffect(() => setPicked(current.selfId), [current]);
+  // A new target picks its style (set while rendering, when the target
+  // changes).
+  const [pickedFor, setPickedFor] = useState(current);
+  if (pickedFor !== current) {
+    setPickedFor(current);
+    setPicked(current.selfId);
+  }
   // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
   const selfId = useMemo(() => {
     if (!styles) return null;
