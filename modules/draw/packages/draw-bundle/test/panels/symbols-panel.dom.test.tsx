@@ -250,10 +250,18 @@ describe("Symbols panel — rendered against the engine", () => {
         (r) => !had.has(r.id),
       )!;
       const del = `[data-draw-symbol-row="${made.id}"] [data-draw-symbol-delete]`;
-      // The first click only arms the button.
+      // The click asks first: a confirmation beside the button, naming the
+      // symbol, with focus on Cancel; its own Delete runs it.
       await panel.click(del);
-      expect(panel.get(del).textContent).toBe("Confirm delete");
-      await panel.click(del);
+      const dialog = `[data-draw-symbol-row="${made.id}"] [data-confirm-dialog]`;
+      expect(panel.get(dialog).textContent).toContain(made.name);
+      expect(document.activeElement?.hasAttribute("data-confirm-cancel")).toBe(
+        true,
+      );
+      expect(
+        (await readEngineSymbols(h.host)).some((r) => r.id === made.id),
+      ).toBe(true);
+      await panel.click(`${dialog} [data-confirm-action]`);
       expect(
         (await readEngineSymbols(h.host)).some((r) => r.id === made.id),
       ).toBe(false);

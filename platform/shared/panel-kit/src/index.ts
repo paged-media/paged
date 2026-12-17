@@ -32,12 +32,13 @@ export {
   type Tone,
 } from "./tokens";
 export {
-  ARMED_TITLE,
-  CONFIRM_MS,
+  CONFIRM,
   ConfirmButton,
+  ConfirmDialog,
   useConfirm,
   type Confirm,
   type ConfirmButtonProps,
+  type ConfirmRequest,
 } from "./confirm";
 export {
   About,

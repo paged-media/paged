@@ -199,13 +199,15 @@ describe.skipIf(!gate.ready && !gate.required)(
         ).disabled,
       ).toBe(true);
 
-      // An unused one goes on the confirming second click.
+      // An unused one goes from its confirmation, which names it.
       const unused = q(root, `[data-data-tmpl="${flowTemplate}"]`);
       const del = q(unused, "[data-data-tmpl-delete]");
       fireEvent.click(del);
       expect(del.getAttribute("data-armed")).toBe("true");
+      const dialog = q(unused, "[data-confirm-dialog]");
+      expect(dialog.textContent).toContain(flowTemplate);
       await act(async () => {
-        fireEvent.click(del);
+        fireEvent.click(q(dialog, "[data-confirm-action]"));
       });
       await settle(env);
       expect(

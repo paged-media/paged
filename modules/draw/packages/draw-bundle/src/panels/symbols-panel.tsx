@@ -424,6 +424,10 @@ export function makeSymbolsPanel(host: BundleHost): {
                   style={iconBtn}
                   label={s.t(M.delete)}
                   title={s.t(M.deleteHint)}
+                  question={symbol.name}
+                  details={s.t(M.deleteHint)}
+                  confirmLabel={s.t(M.delete)}
+                  target={symbol.id}
                   data-draw-symbol-delete
                   onConfirm={() =>
                     void run(() => applyDeleteSymbol(host, symbol.id))

@@ -16,10 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The panel kit's controls, rendered in happy-dom: the confirm step, the
+// The panel kit's controls, rendered in happy-dom: the confirmation, the
 // disclosures, the refusal line and the action feedback, and the named
 // icon button and pressed segment.
 
+import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 
@@ -27,7 +28,6 @@ import type { BundleHost } from "@paged-media/plugin-api";
 
 import {
   About,
-  CONFIRM_MS,
   ConfirmButton,
   Disclosure,
   IconButton,
@@ -53,103 +53,225 @@ afterEach(() => {
 });
 
 describe("ConfirmButton", () => {
-  it("the first click arms it, the second runs the action", () => {
+  it("the first click asks, with focus on Cancel; only the confirmation's own button runs the action", () => {
     const onConfirm = vi.fn();
-    const view = render(<ConfirmButton label="Delete" onConfirm={onConfirm} />);
-    const button = view.getByRole("button");
-    expect(button.textContent).toBe("Delete");
-    expect(button.getAttribute("data-armed")).toBe("false");
-    fireEvent.click(button);
-    expect(onConfirm).not.toHaveBeenCalled();
-    expect(button.textContent).toBe("Confirm delete");
-    expect(button.getAttribute("data-armed")).toBe("true");
-    expect(button.style.color).toBe(status.error);
-    fireEvent.click(button);
-    expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(button.textContent).toBe("Delete");
-  });
-
-  it("an armed button reverts after a few seconds", () => {
-    vi.useFakeTimers();
-    const onConfirm = vi.fn();
-    const view = render(<ConfirmButton label="Delete" onConfirm={onConfirm} />);
-    const button = view.getByRole("button");
-    fireEvent.click(button);
-    act(() => {
-      vi.advanceTimersByTime(CONFIRM_MS + 1);
-    });
-    expect(button.textContent).toBe("Delete");
-    fireEvent.click(button);
-    expect(onConfirm).not.toHaveBeenCalled();
-  });
-
-  it("says the caller's words while armed and keeps its own title until then", () => {
     const view = render(
       <ConfirmButton
-        label="New workbook"
-        confirmLabel="Confirm replace"
-        title="Replace the open workbook"
-        onConfirm={() => {}}
+        label="Delete"
+        question="Delete the symbol Arrow?"
+        details="Its 3 instances become plain artwork."
+        onConfirm={onConfirm}
       />,
     );
-    const button = view.getByRole("button");
-    expect(button.title).toBe("Replace the open workbook");
+    const button = view.getByRole("button", { name: "Delete" });
+    expect(button.getAttribute("data-armed")).toBe("false");
     fireEvent.click(button);
-    expect(button.textContent).toBe("Confirm replace");
-    expect(button.title).toMatch(/cannot be undone/);
+    const dialog = view.getByRole("alertdialog");
+    expect(dialog.textContent).toContain("Delete the symbol Arrow?");
+    expect(dialog.getAttribute("aria-describedby")).not.toBeNull();
+    expect(document.activeElement?.hasAttribute("data-confirm-cancel")).toBe(
+      true,
+    );
+    expect(button.getAttribute("data-armed")).toBe("true");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.style.color).toBe(status.error);
+    // A second click on the button is no confirmation.
+    fireEvent.click(button);
+    expect(onConfirm).not.toHaveBeenCalled();
+    fireEvent.click(dialog.querySelector("[data-confirm-action]")!);
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(view.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("Tab stays on the two choices; Cancel changes nothing", () => {
+    const onConfirm = vi.fn();
+    const view = render(
+      <ConfirmButton
+        label="Remove"
+        confirmLabel="Remove"
+        onConfirm={onConfirm}
+      />,
+    );
+    fireEvent.click(view.getByRole("button", { name: "Remove" }));
+    const dialog = view.getByRole("alertdialog");
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(document.activeElement?.hasAttribute("data-confirm-action")).toBe(
+      true,
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(document.activeElement?.hasAttribute("data-confirm-cancel")).toBe(
+      true,
+    );
+    fireEvent.click(dialog.querySelector("[data-confirm-cancel]")!);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(view.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("a re-check that no longer holds keeps the action from running and says why", () => {
+    const onConfirm = vi.fn();
+    let count = 3;
+    const view = render(
+      <ConfirmButton
+        label="Delete"
+        recheck={() => (count === 3 ? null : `Now ${count} items, not 3.`)}
+        onConfirm={onConfirm}
+      />,
+    );
+    fireEvent.click(view.getByRole("button", { name: "Delete" }));
+    count = 4;
+    fireEvent.click(
+      view.getByRole("alertdialog").querySelector("[data-confirm-action]")!,
+    );
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(view.getByRole("alert").textContent).toBe("Now 4 items, not 3.");
+  });
+});
+
+describe("DL-11.34 — Destructive confirmation", () => {
+  /** A list of shows, one selected, and the button that deletes it. */
+  function Shows(props: { onDelete?: (show: string) => void }) {
+    const [shows, setShows] = React.useState(["Spring", "Autumn"]);
+    const [selected, setSelected] = React.useState("Spring");
+    return (
+      <div>
+        <select
+          aria-label="Show"
+          value={selected}
+          onChange={(e) => setSelected(e.target.value)}
+        >
+          {shows.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+        <ul>
+          {shows.map((s) => (
+            <li key={s} data-show={s}>
+              {s}
+            </li>
+          ))}
+        </ul>
+        <ConfirmButton
+          label="Delete show"
+          question={`Delete the show ${selected}?`}
+          details="Its slides stay in the document."
+          target={selected}
+          onConfirm={() => {
+            props.onDelete?.(selected);
+            setShows((all) => all.filter((s) => s !== selected));
+          }}
+        />
+      </div>
+    );
+  }
+
+  it("DL-11.34 — open, wait past four seconds, Escape: the show remains; a new selected show never inherits the pending confirmation", () => {
+    vi.useFakeTimers();
+    const onDelete = vi.fn();
+    const view = render(<Shows onDelete={onDelete} />);
+    const button = view.getByRole("button", { name: "Delete show" });
+    fireEvent.click(button);
+    expect(view.getByRole("alertdialog").textContent).toContain(
+      "Delete the show Spring?",
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    // Stable: still open, still on the safe choice.
+    expect(view.getByRole("alertdialog")).not.toBeNull();
+    expect(document.activeElement?.hasAttribute("data-confirm-cancel")).toBe(
+      true,
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(view.queryByRole("alertdialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+    expect(
+      [...view.container.querySelectorAll("[data-show]")].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual(["Spring", "Autumn"]);
+
+    // Asked about Spring, then Autumn is selected: the confirmation is
+    // gone, and does not come back for either.
+    fireEvent.click(button);
+    expect(view.getByRole("alertdialog")).not.toBeNull();
+    fireEvent.change(view.getByRole("combobox", { name: "Show" }), {
+      target: { value: "Autumn" },
+    });
+    expect(view.queryByRole("alertdialog")).toBeNull();
+    expect(button.getAttribute("data-armed")).toBe("false");
+    fireEvent.change(view.getByRole("combobox", { name: "Show" }), {
+      target: { value: "Spring" },
+    });
+    expect(view.queryByRole("alertdialog")).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    // Asked again about Autumn, it deletes Autumn only.
+    fireEvent.change(view.getByRole("combobox", { name: "Show" }), {
+      target: { value: "Autumn" },
+    });
+    fireEvent.click(button);
+    expect(view.getByRole("alertdialog").textContent).toContain(
+      "Delete the show Autumn?",
+    );
+    fireEvent.click(
+      view.getByRole("alertdialog").querySelector("[data-confirm-action]")!,
+    );
+    expect(onDelete.mock.calls).toEqual([["Autumn"]]);
+    expect(
+      [...view.container.querySelectorAll("[data-show]")].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual(["Spring"]);
   });
 });
 
 describe("useConfirm", () => {
   function Two(props: { onA: () => void; onB: () => void }) {
-    const { armed, confirm } = useConfirm();
+    const { armed, confirm, dialogFor } = useConfirm();
     return (
       <div>
-        <button type="button" onClick={() => confirm("a", props.onA)}>
-          {armed === "a" ? "Confirm a" : "A"}
+        <button
+          type="button"
+          onClick={(e) => confirm("a", props.onA, {}, e.currentTarget)}
+        >
+          A
         </button>
-        <button type="button" onClick={() => confirm("b", props.onB)}>
-          {armed === "b" ? "Confirm b" : "B"}
+        {dialogFor("a")}
+        <button
+          type="button"
+          onClick={(e) => confirm("b", props.onB, {}, e.currentTarget)}
+        >
+          B
         </button>
+        {dialogFor("b")}
+        <span data-armed-key>{armed ?? ""}</span>
       </div>
     );
   }
 
-  it("arms one key at a time; arming another replaces the arm", () => {
+  it("one confirmation at a time, beside its own button; asking for another replaces it", () => {
     const onA = vi.fn();
     const onB = vi.fn();
     const view = render(<Two onA={onA} onB={onB} />);
-    const [a, b] = view.getAllByRole("button");
-    fireEvent.click(a!);
-    expect(a!.textContent).toBe("Confirm a");
-    fireEvent.click(b!);
-    expect(a!.textContent).toBe("A");
-    expect(b!.textContent).toBe("Confirm b");
-    fireEvent.click(a!);
+    const a = view.getByRole("button", { name: "A" });
+    const b = view.getByRole("button", { name: "B" });
+    fireEvent.click(a);
+    expect(view.container.querySelector("[data-armed-key]")!.textContent).toBe(
+      "a",
+    );
+    expect(a.nextElementSibling?.getAttribute("role")).toBe("alertdialog");
+    fireEvent.click(b);
+    expect(view.getAllByRole("alertdialog")).toHaveLength(1);
+    expect(b.nextElementSibling?.getAttribute("role")).toBe("alertdialog");
+    fireEvent.click(
+      view.getByRole("alertdialog").querySelector("[data-confirm-action]")!,
+    );
+    expect(onB).toHaveBeenCalledTimes(1);
     expect(onA).not.toHaveBeenCalled();
-    fireEvent.click(a!);
-    expect(onA).toHaveBeenCalledTimes(1);
-    expect(onB).not.toHaveBeenCalled();
-  });
-
-  it("the arm lapses after CONFIRM_MS, restarted by a new arm", () => {
-    vi.useFakeTimers();
-    const onA = vi.fn();
-    const view = render(<Two onA={onA} onB={() => {}} />);
-    const [a, b] = view.getAllByRole("button");
-    fireEvent.click(a!);
-    act(() => {
-      vi.advanceTimersByTime(CONFIRM_MS - 100);
-    });
-    fireEvent.click(b!);
-    act(() => {
-      vi.advanceTimersByTime(CONFIRM_MS - 100);
-    });
-    expect(b!.textContent).toBe("Confirm b");
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-    expect(b!.textContent).toBe("B");
+    expect(document.activeElement).toBe(b);
   });
 });
 

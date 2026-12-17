@@ -204,7 +204,11 @@ export function makeWorkbookPanel(
     // on that one object would never see a field change (a second import's
     // file name stayed the first one's); the view is new after each change.
     const st = { ...live.state() };
-    const { armed, confirm } = useConfirm();
+    // A confirmation belongs to the sheet and range it was asked about: a
+    // new active sheet or selection closes it (Direct Layout 11.34).
+    const { armed, confirm, dialogFor } = useConfirm({
+      target: `${st.activeSheet ?? 0}:${st.selectedRange ?? ""}`,
+    });
 
     const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -370,8 +374,6 @@ export function makeWorkbookPanel(
     // exist), never a literal list here.
     const chartKinds = live.chartKinds();
     const hasRange = !!st.selectedRange;
-    const deleteLabel = (key: string, label: string) =>
-      armed === key ? t(M.confirmDelete) : label;
 
     return (
       <div
@@ -414,13 +416,18 @@ export function makeWorkbookPanel(
             title={sheets.length > 0 ? t(M.replacesWorkbook) : undefined}
             onClick={() => {
               const run = () => void session.newWorkbook();
-              if (sheets.length > 0) confirm("new", run);
+              if (sheets.length > 0)
+                confirm("new", run, {
+                  question: t(M.replacesWorkbook),
+                  action: t(M.confirmReplace),
+                });
               else run();
             }}
             style={secondaryButton}
           >
-            {armed === "new" ? t(M.confirmReplace) : t(M.newWorkbook)}
+            {t(M.newWorkbook)}
           </button>
+          {dialogFor("new")}
         </div>
 
         {/* S-10: engine-boot failure (the wasm isn't built) — say so. */}
@@ -518,16 +525,23 @@ export function makeWorkbookPanel(
                     : t(M.deleteSheetTitle)
                 }
                 onClick={() =>
-                  confirm("sheet", () =>
-                    reportSheet(
-                      session.deleteSheet(st.activeSheet ?? 0),
-                      t(M.sheetDeleted),
-                    ),
+                  confirm(
+                    "sheet",
+                    () =>
+                      reportSheet(
+                        session.deleteSheet(st.activeSheet ?? 0),
+                        t(M.sheetDeleted),
+                      ),
+                    {
+                      question: t(M.deleteSheetTitle),
+                      action: t(M.confirmDelete),
+                    },
                   )
                 }
               >
-                {deleteLabel("sheet", t(M.deleteSheet))}
+                {t(M.deleteSheet)}
               </button>
+              {dialogFor("sheet")}
             </div>
             {sheetMsg && (
               <div
@@ -646,16 +660,23 @@ export function makeWorkbookPanel(
                   data-armed={armed === "rows" ? "" : undefined}
                   title={t(M.deleteRowsTitle)}
                   onClick={() =>
-                    confirm("rows", () =>
-                      report(
-                        session.structuralEdit("deleteRows"),
-                        t(M.rowsDeleted),
-                      ),
+                    confirm(
+                      "rows",
+                      () =>
+                        report(
+                          session.structuralEdit("deleteRows"),
+                          t(M.rowsDeleted),
+                        ),
+                      {
+                        question: t(M.deleteRowsTitle),
+                        action: t(M.confirmDelete),
+                      },
                     )
                   }
                 >
-                  {deleteLabel("rows", t(M.deleteRows))}
+                  {t(M.deleteRows)}
                 </button>
+                {dialogFor("rows")}
                 <button
                   type="button"
                   data-sheet-insert-cols
@@ -676,16 +697,23 @@ export function makeWorkbookPanel(
                   data-armed={armed === "cols" ? "" : undefined}
                   title={t(M.deleteColsTitle)}
                   onClick={() =>
-                    confirm("cols", () =>
-                      report(
-                        session.structuralEdit("deleteCols"),
-                        t(M.colsDeleted),
-                      ),
+                    confirm(
+                      "cols",
+                      () =>
+                        report(
+                          session.structuralEdit("deleteCols"),
+                          t(M.colsDeleted),
+                        ),
+                      {
+                        question: t(M.deleteColsTitle),
+                        action: t(M.confirmDelete),
+                      },
                     )
                   }
                 >
-                  {deleteLabel("cols", t(M.deleteCols))}
+                  {t(M.deleteCols)}
                 </button>
+                {dialogFor("cols")}
               </div>
               {structMsg && (
                 <div
