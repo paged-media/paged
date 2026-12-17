@@ -331,6 +331,9 @@ export interface OperationFeedback {
   releaseToast(id: number): void;
   /** Take an entry out of Problems (resolved or dismissed). */
   resolve(key: string): void;
+  /** The operation keyed `key` went through after all (a retry): its
+   *  failure toast and its Problems entry go, and nothing is said. */
+  clear(key: string): void;
   snapshot(): FeedbackSnapshot;
   subscribe(listener: () => void): () => void;
   /** Runs a remedy or an action: the editor wires its command registry. */
@@ -457,6 +460,17 @@ export function createOperationFeedback(
       const next = problems.filter((p) => p.key !== key);
       if (next.length === problems.length) return;
       problems = next;
+      emit();
+    },
+    clear(key) {
+      const failed = toasts.filter(
+        (x) => x.key === key && isFailure(x.report.outcome),
+      );
+      const open = problems.filter((p) => p.key === key);
+      if (failed.length === 0 && open.length === 0) return;
+      toasts = toasts.filter((x) => !failed.includes(x));
+      for (const x of failed) heldRemaining.delete(x.id);
+      problems = problems.filter((p) => p.key !== key);
       emit();
     },
     snapshot: () => snap,

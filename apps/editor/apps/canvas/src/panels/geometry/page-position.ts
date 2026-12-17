@@ -50,9 +50,21 @@
 // verso read L −476 on a 540 pt page — ED-9).
 
 import { useCallback, useEffect, useState } from "react";
-import type { ElementId, Mutation } from "@paged-media/client";
+import type {
+  CanvasClient,
+  ElementId,
+  Mutation,
+  WorkerToMain,
+} from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
-import { useCanvasClient, useSelection } from "@paged-media/shell";
+import {
+  lockRefusalOf,
+  refusedMutationReport,
+  useCanvasClient,
+  useOperationFeedback,
+  useSelection,
+  type OperationReport,
+} from "@paged-media/shell";
 
 import {
   asOneMutation,
@@ -75,7 +87,46 @@ import { defineMessages, t } from "@paged-media/strings";
 const M = defineMessages("app.pagePosition", {
   moveRefused: "Move refused: {reason}",
   resizeRefused: "Resize refused: {reason}",
+  moveAction: "move the selection",
+  resizeAction: "resize the frame",
 });
+
+/** The feedback keys of a refused move and resize: a retry that goes
+ *  through clears its refusal (Direct Layout 11.33). */
+const FEEDBACK_KEY = {
+  [M.moveRefused]: "paged.object|move",
+  [M.resizeRefused]: "paged.object|resize",
+} as Record<string, string>;
+
+/** A refused write as this editor's feedback says it (Direct Layout
+ *  11.33): what was refused, why (a lock says whose, and its remedy),
+ *  that nothing changed, and the engine's words behind Details. */
+async function refusalReport(
+  client: CanvasClient,
+  reply: Extract<WorkerToMain, { kind: "mutationFailed" }>,
+  mutation: Mutation,
+  refused: string,
+  first: ElementId | undefined,
+): Promise<OperationReport> {
+  const action = t(refused === M.resizeRefused ? M.resizeAction : M.moveAction);
+  const base = refusedMutationReport(
+    mutation,
+    reply.payload.error,
+    true,
+    action,
+  );
+  const lock =
+    reply.payload.error.kind === "locked" && first
+      ? await lockRefusalOf(client, first)
+      : null;
+  return {
+    ...base,
+    ...(lock ? { reason: lock.reason } : {}),
+    ...(lock?.remedy ? { remedy: lock.remedy } : {}),
+    key: FEEDBACK_KEY[refused] ?? base.key,
+    source: OBJECT_DIAGNOSTIC_SOURCE,
+  };
+}
 
 export type { PageBox, PlacedLeaf } from "./page-box";
 
@@ -148,6 +199,7 @@ async function readFootprint(
  */
 export function usePagePosition(): PagePosition {
   const problemsSink = useProblems();
+  const feedback = useOperationFeedback();
   const client = useCanvasClient();
   const { elementSelection, elementGeometry, setElementGeometry } =
     useSelection();
@@ -184,11 +236,27 @@ export function usePagePosition(): PagePosition {
   const send = useCallback(
     async (refused: string, ops: Mutation[]) => {
       if (ops.length === 0) return;
-      const refusal = refusalOf(await client.mutate(asOneMutation(ops)));
+      const mutation = asOneMutation(ops);
+      const reply = await client.mutate(mutation);
+      const refusal = refusalOf(reply);
       if (refusal) {
         report(problemsSink, t(refused, { reason: refusal }));
+        // This editor's feedback, and only this one's: the refusal is of
+        // the write this editor sent.
+        if (reply.kind === "mutationFailed")
+          feedback.report(
+            await refusalReport(
+              client,
+              reply,
+              mutation,
+              refused,
+              elementSelection[0],
+            ),
+          );
         return;
       }
+      const key = FEEDBACK_KEY[refused];
+      if (key) feedback.clear(key);
       const shown = elementGeometry.map((g) => g.id);
       const ids: ElementId[] = shown.length > 0 ? shown : elementSelection;
       if (ids.length === 0) return;
@@ -200,6 +268,7 @@ export function usePagePosition(): PagePosition {
     },
     [
       problemsSink,
+      feedback,
       client,
       elementGeometry,
       elementSelection,

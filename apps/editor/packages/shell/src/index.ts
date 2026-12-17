@@ -903,11 +903,14 @@ export {
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";
+export { useFeedbackWiring } from "./shell/wiring/useFeedbackWiring";
 export { setEngineRestart } from "./chrome/EngineFailureNotice";
 export {
+  lockRefusalOf,
   mutateReported,
   refusedMutationReport,
   setMutationReportSink,
+  type LockRefusal,
 } from "./state/mutate-reported";
 export {
   DialogErrorBoundary,

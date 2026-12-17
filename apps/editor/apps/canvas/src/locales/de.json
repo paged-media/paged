@@ -2036,6 +2036,8 @@
   "app.pageBoundsLeaf.yLabel": "y",
   "app.pagePosition.moveRefused": "Verschieben abgelehnt: {reason}",
   "app.pagePosition.resizeRefused": "Größenänderung abgelehnt: {reason}",
+  "app.pagePosition.moveAction": "die Auswahl verschieben",
+  "app.pagePosition.resizeAction": "die Größe des Rahmens ändern",
   "app.pagesListPanel.deletePage": "Seite löschen",
   "app.pagesListPanel.deletePageFirst": "Seite löschen (zuerst eine auswählen)",
   "app.pagesListPanel.duplicatePage": "Seite duplizieren",
