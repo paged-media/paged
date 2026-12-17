@@ -36,9 +36,9 @@
 // grow. A subscription that the store itself notifies cannot drift that
 // way.
 
-import { isRecord, parseStored } from "../lib/stored-settings";
+import { isRecord } from "../lib/stored-settings";
 import { scoped, type EditorScope } from "./editor-scope";
-import { editorStorage } from "./storage";
+import { storedSetting } from "./stored-setting";
 
 export type ViewToggle =
   | "textThreads"
@@ -169,31 +169,31 @@ const DEFAULTS: Readonly<Record<ViewToggle, boolean>> = {
 /** Where the editing aids are remembered (an editor preference). */
 const AIDS_STORAGE_KEY = "paged.view.editingAids";
 
+/** The stored aids, a record read aid by aid (`loadAids`). */
+export const EDITING_AIDS_SETTING = storedSetting<Record<string, unknown>>(
+  AIDS_STORAGE_KEY,
+  {},
+  isRecord,
+);
+
 /** The stored aids, field by field: a value that is not a boolean, or an
- *  aid that is not known, is ignored (ADR 247). */
+ *  aid that is not known, is ignored (ADR 247). Storage unavailable: the
+ *  defaults. */
 function loadAids(scope: EditorScope): Partial<Record<ViewToggle, boolean>> {
   const out: Partial<Record<ViewToggle, boolean>> = {};
-  try {
-    const stored = parseStored(editorStorage(scope).getItem(AIDS_STORAGE_KEY));
-    if (!isRecord(stored)) return out;
-    for (const aid of EDITING_AID_TOGGLES) {
-      const v = stored[aid];
-      if (typeof v === "boolean") out[aid] = v;
-    }
-  } catch {
-    /* storage unavailable: the defaults */
+  const stored = EDITING_AIDS_SETTING.read(scope);
+  for (const aid of EDITING_AID_TOGGLES) {
+    const v = stored[aid];
+    if (typeof v === "boolean") out[aid] = v;
   }
   return out;
 }
 
+/** Remember the aids (persistence is a convenience only). */
 function saveAids(scope: EditorScope, state: Record<ViewToggle, boolean>) {
   const aids: Partial<Record<EditingAidToggle, boolean>> = {};
   for (const aid of EDITING_AID_TOGGLES) aids[aid] = state[aid];
-  try {
-    editorStorage(scope).setItem(AIDS_STORAGE_KEY, JSON.stringify(aids));
-  } catch {
-    /* persistence is a convenience only */
-  }
+  EDITING_AIDS_SETTING.write(scope, aids);
 }
 
 /** The pairs that exclude each other: turning one on turns the other off. */
@@ -273,9 +273,5 @@ export function resetViewToggles(scope: EditorScope): void {
     }
   }
   if (changed) notify(scope);
-  try {
-    editorStorage(scope).removeItem(AIDS_STORAGE_KEY);
-  } catch {
-    /* nothing stored */
-  }
+  EDITING_AIDS_SETTING.clear(scope);
 }

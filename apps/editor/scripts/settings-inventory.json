@@ -18,10 +18,7 @@
       "effect": "Settings ▸ Models (editor ADR 290): the quantisation chosen per model and the licences acknowledged, by licence id (a changed licence asks again); read field by field (ADR 247)",
       "source": "apps/editor/apps/canvas/src/ml/service.ts",
       "marker": "\"paged.ml.settings\"",
-      "sites": [
-        ["getItem", "ML_SETTINGS_KEY"],
-        ["setItem", "ML_SETTINGS_KEY"]
-      ]
+      "sites": [["storedSetting", "ML_SETTINGS_KEY"]]
     },
     {
       "id": "paged.theme",
@@ -55,10 +52,7 @@
       "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding and gaps, radii, the dock gutter, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\"). `professional` is labelled Standard, the Direct Layout reference density (editor ADR 1248 DL-D3)",
       "source": "apps/editor/packages/shell/src/state/density.ts",
       "marker": "\"paged.density\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.contrast",
@@ -75,10 +69,7 @@
       "effect": "high contrast: `data-contrast` on the editor's root element (\"more\" for High, or for System while the operating system asks for more contrast), which re-points the theme's tokens to their high-contrast variant and draws the canvas overlays with a two-tone halo; never the document (Edit ▸ Settings ▸ Contrast; editor ADR \"High contrast and AA\")",
       "source": "apps/editor/packages/shell/src/state/contrast.ts",
       "marker": "\"paged.contrast\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.units",
@@ -93,12 +84,9 @@
       "default": "pt",
       "values": ["pt", "pc", "in", "mm", "cm", "px"],
       "effect": "the unit every geometry length is shown and read in (editor ADR 245); a typed unit converts",
-      "source": "apps/editor/packages/ui/src/inputs/document-unit.ts",
+      "source": "apps/editor/packages/shell/src/state/document-unit.tsx",
       "marker": "\"paged.units\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "\"paged.units\""]]
     },
     {
       "id": "paged.workflowMode",
@@ -116,10 +104,7 @@
       "effect": "the active workflow mode (cockpit slots, context toolbar, panel sets); any id an editor profile registers, else the first registered mode",
       "source": "apps/editor/packages/shell/src/state/workflow-mode-context.tsx",
       "marker": "\"paged.workflowMode\"",
-      "sites": [
-        ["getItem", "storageKey(scope)"],
-        ["setItem", "storageKey(scope)"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY_BASE"]]
     },
     {
       "id": "paged.cockpit.v1",
@@ -136,10 +121,7 @@
       "effect": "per mode: the right dock's open tabs and the active tab",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.v1\"",
-      "sites": [
-        ["getItem", "KEY(scope)"],
-        ["setItem", "KEY(scope)"]
-      ]
+      "sites": [["storedSetting", "KEY_BASE"]]
     },
     {
       "id": "paged.cockpit.docks.v1",
@@ -156,10 +138,7 @@
       "effect": "per workflow mode: the widths the left dock, the right dock and the form column were dragged to (240–480 px; a missing one is its default, 262 / 320 / 340) and whether the left dock stays pinned open on a laptop-width workspace (editor ADR \"Docks are resizable and the workspace adapts\")",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.docks.v1\"",
-      "sites": [
-        ["getItem", "DOCKS_KEY(scope)"],
-        ["setItem", "DOCKS_KEY(scope)"]
-      ]
+      "sites": [["storedSetting", "DOCKS_KEY_BASE"]]
     },
     {
       "id": "paged.layout.v2",
@@ -223,10 +202,7 @@
       "effect": "whether the cockpit adapts to the width it is given (wide, laptop, narrow: the left dock a rail with a flyout, the docks overlays) or keeps its docks docked at every width (Edit ▸ Settings ▸ Adapt the workspace to the window; editor ADR \"Docks are resizable and the workspace adapts\")",
       "source": "apps/editor/packages/shell/src/cockpit/workspace-class.ts",
       "marker": "\"paged.adaptiveWorkspace\"",
-      "sites": [
-        ["getItem", "ADAPTIVE_KEY"],
-        ["setItem", "ADAPTIVE_KEY"]
-      ]
+      "sites": [["storedSetting", "ADAPTIVE_KEY"]]
     },
     {
       "id": "paged.toolRail.lastUsed",
@@ -242,10 +218,7 @@
       "effect": "per tool group: the tool its rail slot shows",
       "source": "apps/editor/packages/shell/src/chrome/rail/model.ts",
       "marker": "\"paged.toolRail.lastUsed\"",
-      "sites": [
-        ["getItem", "LAST_USED_STORAGE_KEY"],
-        ["setItem", "LAST_USED_STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "LAST_USED_STORAGE_KEY"]]
     },
     {
       "id": "paged.palette.recents.v1",
@@ -280,10 +253,7 @@
       "effect": "Properties' sections opened or collapsed by the user, per inspector kind (text, image, frame, page); a section not listed is open when common and collapsed when advanced (editor ADR 1217); read with a shape check (ADR 247)",
       "source": "apps/editor/apps/canvas/src/panels/inspector/inspector-disclosure.ts",
       "marker": "\"paged.inspector.disclosure.v1\"",
-      "sites": [
-        ["getItem", "DISCLOSURE_KEY"],
-        ["setItem", "DISCLOSURE_KEY"]
-      ]
+      "sites": [["storedSetting", "DISCLOSURE_KEY"]]
     },
     {
       "id": "paged.demoGuide.v1",
@@ -303,10 +273,7 @@
       "effect": "the live-demo guide: collapsed to its pill or open, the bottom corner it docks to, and whether its script shows",
       "source": "apps/editor/apps/canvas/src/playground/guide-prefs.ts",
       "marker": "\"paged.demoGuide.v1\"",
-      "sites": [
-        ["getItem", "GUIDE_PREFS_KEY"],
-        ["setItem", "GUIDE_PREFS_KEY"]
-      ]
+      "sites": [["storedSetting", "GUIDE_PREFS_KEY"]]
     },
     {
       "id": "paged.exportPdf.options.v1",
@@ -339,10 +306,7 @@
       "effect": "the Export PDF dialog's form, and the options the export sends (a form stored with allPages: false reads as a range; editor ADR 1221)",
       "source": "apps/editor/packages/shell/src/chrome/export-pdf/options.ts",
       "marker": "\"paged.exportPdf.options.v1\"",
-      "sites": [
-        ["getItem", "OPTIONS_KEY"],
-        ["setItem", "OPTIONS_KEY"]
-      ]
+      "sites": [["storedSetting", "OPTIONS_KEY"]]
     },
     {
       "id": "paged.exportPdf.presets.v1",
@@ -358,10 +322,7 @@
       "effect": "the Export PDF dialog's named presets (editor ADR 1221): up to 20 entries of a name and the options a preset sets (not the pages or the profile), read entry by entry with the form's shape check (ADR 247)",
       "source": "apps/editor/packages/shell/src/chrome/export-pdf/presets.ts",
       "marker": "\"paged.exportPdf.presets.v1\"",
-      "sites": [
-        ["getItem", "PRESETS_KEY"],
-        ["setItem", "PRESETS_KEY"]
-      ]
+      "sites": [["storedSetting", "PRESETS_KEY"]]
     },
     {
       "id": "paged.newDocument.v1",
@@ -377,10 +338,7 @@
       "effect": "File ▸ New document… opens with the setup last created (preset, size, pages, unit, bleed, margins, columns, gutter), read field by field (editor ADR 1220, ADR 247); with none stored, one page of the locale's paper",
       "source": "apps/editor/packages/shell/src/chrome/NewDocumentDialog.tsx",
       "marker": "\"paged.newDocument.v1\"",
-      "sites": [
-        ["getItem", "NEW_DOCUMENT_KEY"],
-        ["setItem", "NEW_DOCUMENT_KEY"]
-      ]
+      "sites": [["storedSetting", "NEW_DOCUMENT_KEY"]]
     },
     {
       "id": "paged.session.lastDocument.v1",
@@ -396,11 +354,7 @@
       "effect": "the library document open last ({ id }), reopened at the next start when the recovery journal offers nothing and nothing else opened a document; forgotten when the document is closed (UX audit F-06, editor ADR 1224; read with a shape check, ADR 247)",
       "source": "apps/editor/apps/canvas/src/document/session-continuity.ts",
       "marker": "\"paged.session.lastDocument.v1\"",
-      "sites": [
-        ["getItem", "LAST_DOCUMENT_KEY"],
-        ["setItem", "LAST_DOCUMENT_KEY"],
-        ["removeItem", "LAST_DOCUMENT_KEY"]
-      ]
+      "sites": [["storedSetting", "LAST_DOCUMENT_KEY"]]
     },
     {
       "id": "paged.export.image.v1",
@@ -422,10 +376,7 @@
       "effect": "the image output's resolution, page scope, format and quality",
       "source": "apps/editor/apps/canvas/src/panels/output/export-targets.ts",
       "marker": "\"paged.export.image.v1\"",
-      "sites": [
-        ["getItem", "IMAGE_KEY"],
-        ["setItem", "IMAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "IMAGE_KEY"]]
     },
     {
       "id": "paged.history.depth",
@@ -442,10 +393,7 @@
       "effect": "how many undo steps the engine keeps (engine ADR 1030, editor ADR 285); set from the History panel, kept by the worker across loads",
       "source": "apps/editor/apps/canvas/src/panels/review/history-panel.tsx",
       "marker": "\"paged.history.depth\"",
-      "sites": [
-        ["getItem", "HISTORY_DEPTH_KEY"],
-        ["setItem", "HISTORY_DEPTH_KEY"]
-      ]
+      "sites": [["storedSetting", "HISTORY_DEPTH_KEY"]]
     },
     {
       "id": "paged.keyboard.tabHidesPanels",
@@ -462,11 +410,7 @@
       "effect": "Edit ▸ Settings ▸ Tab hides panels (InDesign) (ADR 1201, D-03): Tab and Shift+Tab on a canvas the user clicked into toggle the panels and the tool rail instead of moving focus; stored as \"true\" while on, removed when off",
       "source": "apps/editor/packages/shell/src/focus/tab-hides-panels.ts",
       "marker": "\"paged.keyboard.tabHidesPanels\"",
-      "sites": [
-        ["getItem", "TAB_HIDES_PANELS_KEY"],
-        ["setItem", "TAB_HIDES_PANELS_KEY"],
-        ["removeItem", "TAB_HIDES_PANELS_KEY"]
-      ]
+      "sites": [["storedSetting", "TAB_HIDES_PANELS_KEY"]]
     },
     {
       "id": "paged.modifierHints.always",
@@ -483,11 +427,7 @@
       "effect": "Edit ▸ Settings ▸ Keep modifier hints visible (IC10): the canvas's modifier hint strip stays past a tool's first uses; stored as \"true\" while on, removed when off",
       "source": "apps/editor/packages/shell/src/overlays/modifier-hints.tsx",
       "marker": "\"paged.modifierHints.always\"",
-      "sites": [
-        ["getItem", "MODIFIER_HINTS_ALWAYS_KEY"],
-        ["setItem", "MODIFIER_HINTS_ALWAYS_KEY"],
-        ["removeItem", "MODIFIER_HINTS_ALWAYS_KEY"]
-      ]
+      "sites": [["storedSetting", "MODIFIER_HINTS_ALWAYS_KEY"]]
     },
     {
       "id": "paged.modifierHints.uses",
@@ -503,10 +443,7 @@
       "effect": "how many times each tool was taken up (IC10): the modifier hint strip shows for a tool's first five uses, then recedes; read field by field (ADR 247)",
       "source": "apps/editor/packages/shell/src/overlays/modifier-hints.tsx",
       "marker": "\"paged.modifierHints.uses\"",
-      "sites": [
-        ["getItem", "MODIFIER_HINTS_USES_KEY"],
-        ["setItem", "MODIFIER_HINTS_USES_KEY"]
-      ]
+      "sites": [["storedSetting", "MODIFIER_HINTS_USES_KEY"]]
     },
     {
       "id": "paged.actions.v1",
@@ -526,10 +463,7 @@
       "migration": "a library of another schema version is dropped, not repaired; invalid actions are filtered out",
       "source": "apps/editor/packages/shell/src/actions/store.ts",
       "marker": "\"paged.actions.v1\"",
-      "sites": [
-        ["getItem", "ACTIONS_STORAGE_KEY"],
-        ["setItem", "ACTIONS_STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "ACTIONS_STORAGE_KEY"]]
     },
     {
       "id": "paged.library",
@@ -546,7 +480,7 @@
       "effect": "\"off\" keeps the local document library (origin-private file system) from starting",
       "source": "apps/editor/apps/canvas/src/app/mount.tsx",
       "marker": "\"paged.library\"",
-      "sites": [["getItem", "\"paged.library\""]]
+      "sites": [["storedSetting", "\"paged.library\""]]
     },
     {
       "id": "paged.locale",
@@ -562,7 +496,7 @@
       "effect": "the language the editor's page starts in when the URL names none (`?locale=`): a language tag; absent, the first of the browser's languages the editor ships a catalogue for, else English",
       "source": "apps/editor/apps/canvas/src/app/locale.ts",
       "marker": "\"paged.locale\"",
-      "sites": [["getItem", "LOCALE_KEY"]]
+      "sites": [["storedSetting", "LOCALE_KEY"]]
     },
     {
       "id": "paged.recovery",
@@ -579,7 +513,7 @@
       "effect": "\"off\" keeps the recovery journal (editor ADR 1204: checkpoints of unsaved work in the origin-private file system, and the prompt that offers a crashed session's work back) from starting; read through the editor's storage adapter",
       "source": "apps/editor/apps/canvas/src/app/recovery-start.ts",
       "marker": "\"paged.recovery\"",
-      "sites": [["getItem", "RECOVERY_FLAG"]]
+      "sites": [["storedSetting", "RECOVERY_FLAG"]]
     },
     {
       "id": "view.textThreads",
@@ -1059,11 +993,7 @@
       "effect": "View ▸ Calibrated size: this screen's density in device pixels per inch, measured in View ▸ Calibrate screen size… (a bar stretched to 10 cm or 4 in against a ruler); divided by the device pixel ratio it is the camera scale at which an inch of the document is an inch on the screen (ADR 1201 D-12, editor ADR \"Navigation history and one current page\"); read with a shape check (ADR 247)",
       "source": "apps/editor/packages/shell/src/state/zoom-calibration.ts",
       "marker": "\"paged.view.calibration\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["removeItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.view.editingAids",
@@ -1079,11 +1009,7 @@
       "effect": "the editing aids' toggles, each remembered on its own (View > Editing aids and the bottom bar's control; editor ADR \"Editing aids and Proof view\"); read field by field, a value that is not a boolean ignored (ADR 247)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
       "marker": "\"paged.view.editingAids\"",
-      "sites": [
-        ["getItem", "AIDS_STORAGE_KEY"],
-        ["setItem", "AIDS_STORAGE_KEY"],
-        ["removeItem", "AIDS_STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "AIDS_STORAGE_KEY"]]
     },
     {
       "id": "paged.viewPreferences",
@@ -1099,10 +1025,7 @@
       "effect": "Guides & grid preferences: the grid's spacing, subdivisions, colour and stacking, the snap tolerance and the smart guides' options (editor ADR 287)",
       "source": "apps/editor/packages/shell/src/state/view-preferences.ts",
       "marker": "\"paged.viewPreferences\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     }
   ],
   "excluded": [
@@ -1159,10 +1082,7 @@
       "reason": "network grants the user remembered for a document (editor ADR 264), keyed by the identity the editor minted for it: a consent decision about one document, not configuration a user sets; asserted by test/unit/document-identity.test.ts and the bundle-host contract.",
       "source": "apps/editor/apps/canvas/src/plugins/plugin-consent.ts",
       "marker": "\"paged.consent.grants.v1\"",
-      "sites": [
-        ["getItem", "REMEMBERED_GRANTS_KEY"],
-        ["setItem", "REMEMBERED_GRANTS_KEY"]
-      ]
+      "sites": [["storedSetting", "REMEMBERED_GRANTS_KEY"]]
     },
     {
       "key": "IndexedDB paged.documentIdentity",
@@ -1203,10 +1123,7 @@
       "reason": "the name the Comments panel comments as (engine ADR 1055), remembered per browser so a reviewer does not retype it: an identity convenience for new comments, not configuration (the comment itself carries the name once written).",
       "source": "apps/editor/apps/canvas/src/panels/review/comments-panel.tsx",
       "marker": "\"paged.comments.author\"",
-      "sites": [
-        ["getItem", "AUTHOR_KEY"],
-        ["setItem", "AUTHOR_KEY"]
-      ]
+      "sites": [["storedSetting", "AUTHOR_KEY"]]
     }
   ]
 }

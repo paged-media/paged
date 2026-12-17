@@ -29,7 +29,7 @@
 // spring-loaded tool the rail leaves out) is not one the user is learning
 // (editor ADR 274, amendment of 2026-11-18).
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import type { ModifierHint } from "@paged-media/plugin-api";
@@ -40,15 +40,14 @@ import {
   useModifierState,
   type ModifierState,
 } from "../hooks/useModifierState";
+import { useEditorScope, type EditorScope } from "../state/editor-scope";
+import { isRecord, parseStored } from "../lib/stored-settings";
 import {
-  createValueStore,
-  scoped,
-  useEditorScope,
-  useScoped,
-  type EditorScope,
-  type ValueStore,
-} from "../state/editor-scope";
-import { editorStorage } from "../state/storage";
+  flagCodec,
+  liveSetting,
+  storedSetting,
+  type SettingCodec,
+} from "../state/stored-setting";
 
 /** The storage keys (scripts/settings-inventory.json). */
 export const MODIFIER_HINTS_ALWAYS_KEY = "paged.modifierHints.always";
@@ -60,66 +59,51 @@ export const MODIFIER_HINTS_COMMAND = "paged.preferences.modifierHints";
 /** How many times a tool is taken up before its hints recede. */
 export const MODIFIER_HINT_USES = 5;
 
-function storedAlways(scope: EditorScope): boolean {
-  try {
-    return editorStorage(scope).getItem(MODIFIER_HINTS_ALWAYS_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
+/** Keep the hints visible: stored as "true"; off removes the key. */
+export const MODIFIER_HINTS_ALWAYS_SETTING = liveSetting(
+  storedSetting<boolean>(MODIFIER_HINTS_ALWAYS_KEY, false, undefined, {
+    codec: flagCodec("true", null),
+  }),
+);
 
-/** The uses per tool, read field by field (ADR 247): a record of counts. */
-function storedUses(scope: EditorScope): Record<string, number> {
-  try {
-    const raw = editorStorage(scope).getItem(MODIFIER_HINTS_USES_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : {};
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-      return {};
+/** The uses per tool, read field by field (ADR 247): a record of counts,
+ *  where a count that is not a finite, non-negative number is dropped. */
+const USES_CODEC: SettingCodec<Record<string, number>> = {
+  decode(raw) {
+    const parsed = parseStored(raw);
+    if (!isRecord(parsed)) return undefined;
     const out: Record<string, number> = {};
-    for (const [k, v] of Object.entries(parsed as Record<string, unknown>))
+    for (const [k, v] of Object.entries(parsed))
       if (typeof v === "number" && Number.isFinite(v) && v >= 0) out[k] = v;
     return out;
-  } catch {
-    return {};
-  }
-}
+  },
+  encode: (value) => JSON.stringify(value),
+};
 
-const ALWAYS = scoped("modifierHintsAlways", (scope): ValueStore<boolean> =>
-  createValueStore(storedAlways(scope)),
-);
-const USES = scoped(
-  "modifierHintsUses",
-  (scope): ValueStore<Record<string, number>> =>
-    createValueStore(storedUses(scope)),
+export const MODIFIER_HINT_USES_SETTING = liveSetting(
+  storedSetting<Record<string, number>>(MODIFIER_HINTS_USES_KEY, {}, isRecord, {
+    codec: USES_CODEC,
+  }),
 );
 
 /** Are the hints kept visible past a tool's first uses? */
 export function modifierHintsAlways(scope: EditorScope): boolean {
-  return scope.get(ALWAYS).get();
+  return MODIFIER_HINTS_ALWAYS_SETTING.get(scope);
 }
 
-/** Keep the hints visible (or let them recede again), remembered. */
+/** Keep the hints visible (or let them recede again), remembered; a host
+ *  that refuses storage keeps the choice for this session. */
 export function setModifierHintsAlways(scope: EditorScope, on: boolean): void {
-  scope.get(ALWAYS).set(on);
-  try {
-    const storage = editorStorage(scope);
-    if (on) storage.setItem(MODIFIER_HINTS_ALWAYS_KEY, "true");
-    else storage.removeItem(MODIFIER_HINTS_ALWAYS_KEY);
-  } catch {
-    // A host that refuses storage keeps the choice for this session.
-  }
+  MODIFIER_HINTS_ALWAYS_SETTING.set(scope, on);
 }
 
 /** Count one more use of `toolId` (it was taken up). */
 function noteUse(scope: EditorScope, toolId: string): void {
-  const store = scope.get(USES);
-  const next = { ...store.get(), [toolId]: (store.get()[toolId] ?? 0) + 1 };
-  store.set(next);
-  try {
-    editorStorage(scope).setItem(MODIFIER_HINTS_USES_KEY, JSON.stringify(next));
-  } catch {
-    // Counted for this session.
-  }
+  const uses = MODIFIER_HINT_USES_SETTING.get(scope);
+  MODIFIER_HINT_USES_SETTING.set(scope, {
+    ...uses,
+    [toolId]: (uses[toolId] ?? 0) + 1,
+  });
 }
 
 type Messages = typeof MODIFIER_HINTS;
@@ -202,18 +186,8 @@ export function ModifierHints({ toolId, hints }: ModifierHintsProps) {
   const strings = useStrings();
   const scope = useEditorScope();
   const offered = useChromeRegions().offersTool(toolId);
-  const alwaysStore = useScoped(ALWAYS);
-  const always = useSyncExternalStore(
-    alwaysStore.subscribe,
-    alwaysStore.get,
-    alwaysStore.get,
-  );
-  const usesStore = useScoped(USES);
-  const uses = useSyncExternalStore(
-    usesStore.subscribe,
-    usesStore.get,
-    usesStore.get,
-  );
+  const always = MODIFIER_HINTS_ALWAYS_SETTING.use();
+  const uses = MODIFIER_HINT_USES_SETTING.use();
   const mods = useModifierState();
   // Taking a tool up counts one use of it; a tool the rail does not offer
   // is not taken up.

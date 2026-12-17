@@ -114,7 +114,7 @@ export {
   useDocumentUnit,
   useDocumentUnitStore,
   type DocumentUnitStore,
-  type UnitStorage,
+  type UnitPersistence,
 } from "./inputs/document-unit";
 
 // Concept 2 — the colour mixer + its helpers.

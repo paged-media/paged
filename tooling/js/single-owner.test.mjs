@@ -22,8 +22,9 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 const MARK = ["TABLE", "OF", "THE", "OWNER"].join("_");
 let trees = 0;
 
-/** A git tree with one rule, an owner, and the given other files. */
-function tree(files, baseline = []) {
+/** A git tree with one rule (`rule` added to it), an owner, and the given
+ *  other files. */
+function tree(files, baseline = [], rule = {}) {
   const root = join(scratch, `tree-${trees++}`);
   const write = (path, text) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -40,6 +41,7 @@ function tree(files, baseline = []) {
           patterns: [MARK],
           extensions: [".rs"],
           baseline,
+          ...rule,
         },
       ],
     }),
@@ -103,4 +105,25 @@ test("a file of another extension, or under a skipped directory, is no copy", ()
   expect(
     run(tree({ "other/lib.ts": copy, "other/fixtures/a.rs": copy })).code,
   ).toBe(0);
+});
+
+test("with paths, a file outside the named directories is no copy; one inside is", () => {
+  const copy = `const ${MARK}: u8 = 1;\n`;
+  const paths = { paths: ["owner/", "app/*/src/"] };
+  expect(
+    run(
+      tree(
+        {
+          "app/one/test/lib.rs": copy,
+          "app/one/tools/src/lib.rs": copy,
+          "other/lib.rs": copy,
+        },
+        [],
+        paths,
+      ),
+    ).code,
+  ).toBe(0);
+  const r = run(tree({ "app/one/src/deep/lib.rs": copy }, [], paths));
+  expect(r.code).toBe(1);
+  expect(r.out).toContain("the-table: a new copy in app/one/src/deep/lib.rs");
 });

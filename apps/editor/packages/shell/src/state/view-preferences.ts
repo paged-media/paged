@@ -30,9 +30,9 @@
 
 import { useSyncExternalStore } from "react";
 
-import { parseStored, readStoredShape } from "../lib/stored-settings";
+import { readStoredShape } from "../lib/stored-settings";
 import { scoped, useScoped, type EditorScope } from "./editor-scope";
-import { editorStorage, type StorageAdapter } from "./storage";
+import { storedSetting } from "./stored-setting";
 
 export interface ViewPreferences {
   /** "Gridline every", pt. */
@@ -90,29 +90,22 @@ const CHECKS = {
   tolerancePx: isPositive,
 };
 
-function stored(storage: StorageAdapter): ViewPreferences {
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(STORAGE_KEY);
-  } catch {
-    raw = null;
-  }
-  return readStoredShape(
-    parseStored(raw),
-    { ...DEFAULT_VIEW_PREFERENCES },
-    CHECKS,
-  );
-}
+/** The stored preferences, field by field. */
+export const VIEW_PREFERENCES_SETTING = storedSetting<ViewPreferences>(
+  STORAGE_KEY,
+  DEFAULT_VIEW_PREFERENCES,
+  CHECKS,
+);
 
 /** One editor's preferences, read from its storage on first use. */
 class ViewPreferencesStore {
   private current: ViewPreferences | null = null;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly storage: () => StorageAdapter) {}
+  constructor(private readonly scope: EditorScope) {}
 
   readonly get = (): ViewPreferences => {
-    this.current ??= stored(this.storage());
+    this.current ??= { ...VIEW_PREFERENCES_SETTING.read(this.scope) };
     return this.current;
   };
 
@@ -127,11 +120,8 @@ class ViewPreferencesStore {
       return;
     }
     this.current = next;
-    try {
-      this.storage().setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Storage unavailable (private window): the change lasts this session.
-    }
+    // Storage unavailable (private window): the change lasts this session.
+    VIEW_PREFERENCES_SETTING.write(this.scope, next);
     this.notify();
   }
 
@@ -154,7 +144,7 @@ class ViewPreferencesStore {
 
 const VIEW_PREFERENCES = scoped(
   "viewPreferences",
-  (scope) => new ViewPreferencesStore(() => editorStorage(scope)),
+  (scope) => new ViewPreferencesStore(scope),
 );
 
 /** The preferences in force in `scope`'s editor (the defaults until the

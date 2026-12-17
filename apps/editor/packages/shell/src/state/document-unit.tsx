@@ -18,22 +18,39 @@
  */
 
 // The document unit is each editor's own (editor ADR 245): a store in the
-// editor's scope over its storage (`paged.units`), handed to the fields
-// through @paged-media/ui's provider, which cannot reach the shell itself.
+// editor's scope over its stored setting (`paged.units`), handed to the
+// fields through @paged-media/ui's provider, which cannot reach the shell
+// itself.
 
 import type { ReactNode } from "react";
 
 import {
   createDocumentUnitStore,
   DocumentUnitProvider,
+  isLengthUnit,
   type DocumentUnitStore,
+  type LengthUnit,
 } from "@paged-media/ui";
 
 import { scoped, useScoped, type EditorScope } from "./editor-scope";
-import { editorStorage } from "./storage";
+import { storedSetting, TEXT_CODEC } from "./stored-setting";
+
+/** The unit lengths are shown in, kept as its text (`mm`); a text that is
+ *  not a unit reads as points. */
+export const DOCUMENT_UNIT_SETTING = storedSetting<LengthUnit>(
+  "paged.units",
+  "pt",
+  isLengthUnit,
+  { codec: TEXT_CODEC },
+);
 
 const DOCUMENT_UNIT = scoped("documentUnit", (scope) =>
-  createDocumentUnitStore(() => editorStorage(scope)),
+  createDocumentUnitStore({
+    read: () => DOCUMENT_UNIT_SETTING.peek(scope),
+    write: (unit) => {
+      DOCUMENT_UNIT_SETTING.write(scope, unit);
+    },
+  }),
 );
 
 /** `scope`'s document-unit store (for a command or a test). */

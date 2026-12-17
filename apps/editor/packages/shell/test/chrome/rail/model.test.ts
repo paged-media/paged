@@ -40,7 +40,19 @@ import type {
   ToolContribution,
   ToolSectionId,
 } from "../../../src/registries/tool";
-import { memoryStorage } from "../../../src/state/storage";
+import { createEditorScope } from "../../../src/state/editor-scope";
+import {
+  memoryStorage,
+  setEditorStorage,
+  type StorageAdapter,
+} from "../../../src/state/storage";
+
+/** An editor keeping its settings in `storage`. */
+const editorOver = (storage: StorageAdapter) => {
+  const scope = createEditorScope();
+  setEditorStorage(scope, storage);
+  return scope;
+};
 
 function tool(
   id: string,
@@ -191,9 +203,10 @@ describe("the slot's words", () => {
 describe("the stored faces", () => {
   test("what writeLastUsed stores, readLastUsed reads", () => {
     const storage = memoryStorage();
-    writeLastUsed(storage, { shape: "ellipse" });
+    const scope = editorOver(storage);
+    writeLastUsed(scope, { shape: "ellipse" });
     expect(storage.getItem(LAST_USED_STORAGE_KEY)).toBe('{"shape":"ellipse"}');
-    expect(readLastUsed(storage)).toEqual({ shape: "ellipse" });
+    expect(readLastUsed(scope)).toEqual({ shape: "ellipse" });
   });
 
   test("reads the stored faces", () => {
@@ -202,20 +215,23 @@ describe("the stored faces", () => {
       LAST_USED_STORAGE_KEY,
       JSON.stringify({ shape: "ellipse", pen: "pencil" }),
     );
-    expect(readLastUsed(storage)).toEqual({ shape: "ellipse", pen: "pencil" });
+    expect(readLastUsed(editorOver(storage))).toEqual({
+      shape: "ellipse",
+      pen: "pencil",
+    });
   });
 
   test("a value that is not an object, or a face that is not an id, reads as unset", () => {
     const storage = memoryStorage();
     for (const raw of ["null", "42", "not json", "[1]"]) {
       storage.setItem(LAST_USED_STORAGE_KEY, raw);
-      expect(readLastUsed(storage)).toEqual({});
+      expect(readLastUsed(editorOver(storage))).toEqual({});
     }
     storage.setItem(
       LAST_USED_STORAGE_KEY,
       JSON.stringify({ shape: 7, pen: "pencil" }),
     );
-    expect(readLastUsed(storage)).toEqual({ pen: "pencil" });
+    expect(readLastUsed(editorOver(storage))).toEqual({ pen: "pencil" });
   });
 
   test("storage that throws reads as unset and is not written", () => {
@@ -228,7 +244,8 @@ describe("the stored faces", () => {
       },
       removeItem: () => {},
     };
-    expect(readLastUsed(storage)).toEqual({});
-    expect(() => writeLastUsed(storage, { shape: "ellipse" })).not.toThrow();
+    const scope = editorOver(storage);
+    expect(readLastUsed(scope)).toEqual({});
+    expect(() => writeLastUsed(scope, { shape: "ellipse" })).not.toThrow();
   });
 });
