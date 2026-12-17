@@ -898,7 +898,12 @@ export interface OverlayRegistry {
  *  the declarative `scope` into the `when` predicate the host already
  *  uses for "does this apply where you are standing". Keeping the
  *  translation in the SDK is what lets the plugin-facing shape stay
- *  declarative while the host keeps one vocabulary for visibility. */
+ *  declarative while the host keeps one vocabulary for visibility.
+ *
+ *  `path` is the row's address, its last segment the label. The route
+ *  fields (`groupLabel`, `checked`, `labelFor`, `aliases`,
+ *  `formerPaths`) are `MenuContribution`'s, with the state the host
+ *  reads its predicates against passed in. */
 export interface MenuRegistry {
   register(item: {
     path: string;
@@ -906,6 +911,11 @@ export interface MenuRegistry {
     order?: number;
     group?: string;
     when?: (state: unknown) => boolean;
+    groupLabel?: string;
+    checked?: boolean | "mixed" | ((state: unknown) => boolean | "mixed");
+    labelFor?: (state: unknown) => string | null;
+    aliases?: readonly string[];
+    formerPaths?: readonly string[];
   }): Disposable;
 }
 

@@ -141,12 +141,12 @@ describe("View ▸ screen modes, grids and snapping", () => {
         checkable: "function",
       });
     }
-    expect(
-      byCommand.get("paged.view.smartGuides")?.checked?.(paged as never),
-    ).toBe(true);
-    expect(byCommand.get("paged.view.outline")?.checked?.(paged as never)).toBe(
-      false,
-    );
+    const tick = (id: string) => {
+      const checked = byCommand.get(id)?.checked;
+      return typeof checked === "function" ? checked(paged as never) : checked;
+    };
+    expect(tick("paged.view.smartGuides")).toBe(true);
+    expect(tick("paged.view.outline")).toBe(false);
     // "Outline" alone is paged.draw's (menu keys are global).
     expect(byCommand.get("paged.view.outline")?.path).toBe("View/Outline view");
   });

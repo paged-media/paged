@@ -151,7 +151,9 @@ describe("setting paged.density", () => {
       const ticked = r.menus
         .list()
         .filter((m) => m.path.startsWith("Edit/Settings/Interface density/"))
-        .filter((m) => m.checked?.(paged))
+        .filter((m) =>
+          typeof m.checked === "function" ? m.checked(paged) : m.checked,
+        )
         .map((m) => m.path);
       expect(ticked).toEqual([
         `Edit/Settings/Interface density/${density[0]!.toUpperCase()}${density.slice(1)}`,
