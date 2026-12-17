@@ -1,0 +1,169 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The Export PDF dialog's presets: the built-in three and the user's named
+// ones as stored (`paged.exportPdf.presets.v1`).
+
+import { EXPORT_PDF } from "../messages";
+import {
+  isRecord,
+  parseStored,
+  readStoredShape,
+} from "../../lib/stored-settings";
+import type { StorageAdapter } from "../../state/storage";
+import { FORM_CHECKS, PDF_FORM_DEFAULTS, type PdfFormState } from "./options";
+
+/** The user's named presets (ADR 247 shape check, entry by entry). */
+const PRESETS_KEY = "paged.exportPdf.presets.v1";
+
+/** The fields a preset sets: everything but the pages and the profile,
+ *  which belong to the document at hand. */
+export type PresetFields = Omit<
+  PdfFormState,
+  "pageScope" | "pageFrom" | "pageTo" | "outputIntentProfile"
+>;
+const PRESET_FIELDS = Object.keys(PDF_FORM_DEFAULTS).filter(
+  (k) =>
+    !["pageScope", "pageFrom", "pageTo", "outputIntentProfile"].includes(k),
+) as (keyof PresetFields)[];
+
+/** A user's preset as stored. */
+export interface StoredPreset {
+  name: string;
+  fields: Partial<PresetFields>;
+}
+
+/** A preset the dialog offers: a built-in one or a user's. */
+export interface Preset extends StoredPreset {
+  id: string;
+}
+
+/** The built-in presets: press, office print, screen. */
+function builtInPresets(t: (key: string) => string): Preset[] {
+  return [
+    {
+      id: "builtin:press",
+      name: t(EXPORT_PDF.presetPress),
+      fields: {
+        standard: "pdfx4",
+        colorPolicy: "preserveNumbers",
+        useDocumentBleed: true,
+        cropMarks: true,
+        registrationMarks: true,
+        colorBars: false,
+        downsample: "off",
+      },
+    },
+    {
+      id: "builtin:print",
+      name: t(EXPORT_PDF.presetPrint),
+      fields: {
+        standard: "pdf17",
+        colorPolicy: "preserveNumbers",
+        useDocumentBleed: true,
+        cropMarks: false,
+        registrationMarks: false,
+        colorBars: false,
+        downsample: "300",
+      },
+    },
+    {
+      id: "builtin:screen",
+      name: t(EXPORT_PDF.presetScreen),
+      fields: {
+        standard: "pdf17",
+        colorPolicy: "preserveNumbers",
+        useDocumentBleed: false,
+        bleedPt: "0",
+        cropMarks: false,
+        registrationMarks: false,
+        colorBars: false,
+        downsample: "150",
+        bookmarks: true,
+        tagged: true,
+      },
+    },
+  ];
+}
+
+/** Every preset the dialog offers: the built-in ones, then the user's
+ *  (`user:<name>`). */
+export function presetChoices(
+  t: (key: string) => string,
+  presets: readonly StoredPreset[],
+): Preset[] {
+  return [
+    ...builtInPresets(t),
+    ...presets.map((p) => ({ id: `user:${p.name}`, ...p })),
+  ];
+}
+
+/** The user's presets as stored: an entry without a name, or with a field
+ *  the dialog does not offer, keeps only what it may (ADR 247). */
+export function loadPdfPresets(storage: StorageAdapter): StoredPreset[] {
+  let raw: string | null = null;
+  try {
+    raw = storage.getItem(PRESETS_KEY);
+  } catch {
+    return [];
+  }
+  const stored = parseStored(raw);
+  if (!Array.isArray(stored)) return [];
+  const out: StoredPreset[] = [];
+  for (const entry of stored.slice(0, MAX_PRESETS)) {
+    if (!isRecord(entry) || typeof entry.name !== "string") continue;
+    const name = entry.name.trim();
+    if (!name) continue;
+    const full = readStoredShape(entry.fields, PDF_FORM_DEFAULTS, FORM_CHECKS);
+    const fields: Partial<PresetFields> = {};
+    for (const k of PRESET_FIELDS)
+      (fields as Record<string, unknown>)[k] = full[k];
+    out.push({ name, fields });
+  }
+  return out;
+}
+
+/** `presets` with `form`'s preset fields saved as `name`: a preset of the
+ *  same name is replaced, and the oldest go past the most kept. */
+export function withSavedPreset(
+  presets: readonly StoredPreset[],
+  name: string,
+  form: PdfFormState,
+): StoredPreset[] {
+  const fields: Partial<PresetFields> = {};
+  for (const k of PRESET_FIELDS)
+    (fields as Record<string, unknown>)[k] = form[k];
+  return [...presets.filter((p) => p.name !== name), { name, fields }].slice(
+    -MAX_PRESETS,
+  );
+}
+
+/** Store the user's presets. */
+export function storePdfPresets(
+  storage: StorageAdapter,
+  presets: readonly StoredPreset[],
+) {
+  try {
+    storage.setItem(PRESETS_KEY, JSON.stringify(presets));
+  } catch {
+    /* quota — a preset is a convenience only */
+  }
+}
+
+const MAX_PRESETS = 20;
