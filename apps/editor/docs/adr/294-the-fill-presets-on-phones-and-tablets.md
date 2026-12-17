@@ -89,3 +89,23 @@ preset itself now uses the form region. The full and focused editors, and any pr
 
 - [ADR 274](274-the-editor-profile-is-runtime-data.md) — the profile and its presets
 - [ADR 276](276-filling-a-template.md) — filling a template
+
+## Amendment — 2026-12-17: four width bands
+
+[ADR 1248](1248-direct-layout-decisions.md) (its row for ADRs 274, 276, 1225 and 294) replaces
+the one breakpoint with the customer's four width bands, measured on the editor's root as
+before (`widthBand`, `useWidthBand`, `WIDTH_BAND_MIN_PX` in `packages/shell/src/state/compact.ts`;
+[ADR 1252](1252-embedded-jobs.md)):
+
+| Band | Width (CSS px) | Layout |
+| --- | --- | --- |
+| wide | 960 and over | the proof beside a 320–360 px form |
+| medium | 720–959 | the active task first; proof and form side by side where the labels fit |
+| narrow | 480–719 | one surface at a time, Show preview, the review and a way back to the field |
+| phone | under 480 | form first; the proof opens at fit |
+
+`narrow` and `phone` are the compact layout, so `COMPACT_MAX_WIDTH_PX` (720) keeps its meaning
+and the decisions above stand for both. The form marks its band (`data-width-band`). A field's
+draft, its caret and its focus outlive the form being mounted anew when the editor crosses a
+band (`templateForm.drafts`, per editor). Evidence:
+`apps/canvas/test/panels/fill-touch-layout.dom.test.tsx` ("the four width bands", "DL-14.03").

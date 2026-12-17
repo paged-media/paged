@@ -197,3 +197,17 @@ null hides the shelf as well, and `panel-rail` set to null hides the groups' tab
 group then showing its panel without tabs, so a profile written for the cockpit keeps its meaning
 ([ADR 1248](1248-direct-layout-decisions.md), the conflict row of ADRs 259, 274, 283, 284 and
 213). Evidence: `apps/canvas/test/shell/direct-layout.dom.test.tsx` ("aliases").
+
+## Amendment — 2026-12-17: an unknown profile is an error, and permissions are a ceiling
+
+[ADR 1248](1248-direct-layout-decisions.md) (its row for ADRs 274, 276, 1225 and 294) makes an
+unknown profile a restricted error: an embedding host's misspelt preset mounts nothing and
+rejects with `unknownProfile` and the closest preset, as the amendment above already does for
+`createEditor` and the frame bridge, before anything mounts. Lenient resolution stays for
+development URLs, which show the full editor with the notice. The brief's 14.10 holds it:
+`apps/canvas/test/embed/permissions.dom.test.tsx` ("DL-14.10").
+
+A host's `permissions` (`export`, `open`, `place`) are feature DENIALS
+([ADR 1252](1252-embedded-jobs.md)): the profile's feature rules still decide what is offered,
+newest first, but a denied feature stays off whatever a later rule or an `enable` says. Every
+door reads the same check, the command registry's `offered`.

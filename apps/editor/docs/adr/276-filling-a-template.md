@@ -85,3 +85,19 @@ panel edits a text field's allowed styles and breaks and makes an alternates fie
 more selected items (unnamed items are named after the field, the first stays shown). Evidence:
 `apps/canvas/test/panels/template-form-panel.dom.test.tsx`,
 `apps/canvas/test/panels/template-panel.dom.test.tsx`, `apps/canvas/tests/journey/focused/template-styled.journey.spec.ts`.
+
+## Amendment — 2026-12-17: jobs, and the preview on a copy
+
+[ADR 1248](1248-direct-layout-decisions.md) (its row for ADRs 274, 276, 1225 and 294) moves the
+author's preview onto a disposable copy: "Preview as customer" runs the customer's profile and
+permissions in a second editor instance on a copy of the document, with a host test adapter
+that captures completion and places no order, and restores the author's field and zoom on
+exit. The Template panel's Preview as filler, which switches the live session's role, stays
+until that preview is built; it is not built yet (the brief's 14.02).
+
+A filled template reaches a shop as a job ([ADR 1252](1252-embedded-jobs.md)): `load` returns
+a job token, every reply carries `{jobId, revision}`, values the engine refuses fail the
+`values` gate before the editor reports ready, and the submission carries the proof and the
+quote it was approved with. The engine's role policy stays the authority on what a filler may
+write; the editor's permissions (export, open, place) restrict what it offers, and export is
+not yet held by the engine (the plan's EN-3).
