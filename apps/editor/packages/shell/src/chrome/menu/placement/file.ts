@@ -149,12 +149,11 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
     disabled: true,
   },
   {
-    command: "paged.soon.file-print-",
+    command: "paged.file.print",
     path: "File",
     label: "Print…",
     order: 61,
     group: "produce",
-    disabled: true,
   },
   {
     command: "paged.actions.batch",

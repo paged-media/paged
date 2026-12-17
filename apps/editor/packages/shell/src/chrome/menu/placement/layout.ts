@@ -112,12 +112,11 @@ export const LAYOUT_ROUTES: readonly RoutePlacement[] = [
     group: "guides",
   },
   {
-    command: "paged.soon.layout-create-guides-",
+    command: "paged.layout.createGuides",
     path: "Layout",
     label: "Create guides…",
     order: 31,
     group: "guides",
-    disabled: true,
   },
   {
     command: "paged.panel.show.paged.section-options",

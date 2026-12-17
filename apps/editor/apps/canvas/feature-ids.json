@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 995,
+    "command": 997,
     "keybinding": 217,
     "menu": 717,
     "panel": 153,
@@ -4041,6 +4041,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.file.print",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.file.saveAsIdml",
       "kind": "command",
       "owner": "editor"
@@ -4242,6 +4247,11 @@
     },
     {
       "id": "command:paged.layers.toggleVisible",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.layout.createGuides",
       "kind": "command",
       "owner": "editor"
     },

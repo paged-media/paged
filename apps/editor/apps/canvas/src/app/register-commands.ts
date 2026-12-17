@@ -59,6 +59,8 @@ import { GLOBAL_LIGHT_COMMANDS } from "../panels/appearance/global-light-dialog"
 import { buildViewCommands, VIEW_KEYBINDINGS } from "../commands/view-commands";
 import { openViewPreferences } from "../panels/view/view-preferences-dialog";
 import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
+import { buildCreateGuidesCommands } from "../panels/pages/create-guides-dialog";
+import { buildPrintCommands } from "./print-pdf";
 import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
 import { buildCoreCommandEntries } from "../commands/core-command-entries";
@@ -855,6 +857,8 @@ export function registerCanvasCommands({
     // Editor ADR 309 — Object ▸ Effects ▸ <group> ▸ <effect>.
     ...buildEffectMenuCommands(),
     ...transformEachDialogCommands,
+    ...buildCreateGuidesCommands(),
+    ...buildPrintCommands({ sourceName: () => sourceName ?? null }),
     ...reflectCommands,
     ...buildBatchCommands(),
     ...viewCommands,

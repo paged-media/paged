@@ -140,9 +140,7 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "File/Package for handoff…",
     { reserved: true },
   ),
-  row("File/Print…", "paged.soon.file-print-", "File/Print…", {
-    reserved: true,
-  }),
+  row("File/Print…", "paged.file.print", "File/Print…"),
   row(
     "File/Save as template…",
     "media.paged.slide.command.saveAsTemplate",
@@ -516,9 +514,8 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
   ),
   row(
     "Layout/Create guides…",
-    "paged.soon.layout-create-guides-",
+    "paged.layout.createGuides",
     "Layout/Create guides…",
-    { reserved: true },
   ),
   row(
     "Layout/Numbering and section options…",
