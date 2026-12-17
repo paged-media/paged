@@ -107,8 +107,8 @@ async function enterRasterContext(page: Page): Promise<void> {
   await page.locator("body").focus();
 }
 
-/** Click a context-scoped row: View rows sit in the host's View menu, the
- *  Image rows wherever the bar shows the bundle's Image menu. */
+/** Click a context-scoped row: the Image rows wherever the bar shows the
+ *  bundle's Image menu (Plugins ▸ Image, or the context's own). */
 async function run(page: Page, path: string, command: string) {
   let route: MenuRoute = routeOf(path);
   try {
@@ -396,6 +396,18 @@ test.describe.serial(
         rows.locator('[data-info-row="Image RGB"] [data-info-value]'),
       ).toHaveText("32 80 208");
       expect(await contextType(page)).toBe("rasterImage");
+    });
+
+    // Last: it leaves the context every row above runs in.
+    test("Image/Back to frame — leaves the image for its frame", async () => {
+      covers(
+        "menu:Image/Back to frame",
+        "command:media.paged.image.command.backToFrame",
+      );
+      await run(page, "Image/Back to frame", `${C}.backToFrame`);
+      await expect
+        .poll(() => contextType(page), { timeout: 20_000 })
+        .not.toBe("rasterImage");
     });
   },
 );
