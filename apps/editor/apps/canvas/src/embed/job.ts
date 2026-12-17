@@ -35,6 +35,7 @@
 // Pure: the editor's doors are in job-session.ts.
 
 import type { TemplateFieldProblem } from "@paged-media/client";
+import { fnv1a32Hex } from "@paged-media/helpers";
 
 /** Which job, at which revision, a message is about. */
 export interface JobTag {
@@ -356,13 +357,7 @@ export function createJobModel(reads: JobReads): JobModel {
 /** A short, stable hash of a JSON value (FNV-1a over its canonical form,
  *  object keys sorted): equal values give equal hashes on every side. */
 export function stableHash(value: unknown): string {
-  const text = canonical(value);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
+  return fnv1a32Hex(canonical(value));
 }
 
 function canonical(value: unknown): string {
