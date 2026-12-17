@@ -127,6 +127,8 @@ const SITES: Record<string, number> = {
   // own undo stack.
   "packages/shell/src/layout/direct/flag.ts": 1,
   "packages/shell/src/layout/direct/direct-layout-state.tsx": 2,
+  // Editor ADR 1252 — the Settings window.
+  "packages/shell/src/settings/SettingsDialog.tsx": 1,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -205,6 +207,7 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.workspace.undo",
     "paged.workspace.redo",
   ],
+  "packages/shell/src/settings/SettingsDialog.tsx": ["paged.settings.open"],
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",

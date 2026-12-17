@@ -60,8 +60,15 @@ and keeps what the host decided.
    is the one channel an embedding host uses to provide a value, lock it (the row says "Provided
    by the host" and offers no control) and say what it manages. A StorageAdapter with
    `persistent: false` (memory, none) makes the window say once that changes last only for this
-   session.
-8. **Pages belong to their owners.** The directory names the pages and their order. A page's body
+   session. The header's Share shows only when the policy says the host provides a collaboration
+   service (`collaboration: true`); without one, Settings ▸ Collaboration explains that and
+   offers Export PDF and Save a copy.
+8. **Fields check in place.** A page's numeric field reads a length in any unit with the
+   editor's decimal separator and commits on Enter or blur. An invalid entry stays in the field
+   with its reason (`role="alert"`) and changes nothing. The shortcut lookup records a chord
+   without running it: the first Escape stops the capture (the arbiter's menu tier), the second
+   leaves the window.
+9. **Pages belong to their owners.** The directory names the pages and their order. A page's body
    is registered by the owner of its settings (`registerSettingsPage`): the shell for most, the
    app for the interface language. A page with no registered body lists its settings with their
    values.

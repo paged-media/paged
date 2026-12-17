@@ -30,6 +30,7 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import { setActiveStrings } from "@paged-media/strings";
+import { covers } from "@paged-media/test-kit";
 
 import { createEditorScope } from "../../src/state/editor-scope";
 import { memoryStorage, setEditorStorage } from "../../src/state/storage";
@@ -57,6 +58,11 @@ installSettingsHarness();
 
 describe("the Settings directory", () => {
   test("DL-12.01 — opened by keyboard in German, Appearance previews a change and Escape puts it back with the focus", async () => {
+    covers(
+      "command:paged.settings.open",
+      "keybinding:cmd+,→paged.settings.open",
+      "keybinding:ctrl+,→paged.settings.open",
+    );
     setActiveStrings(german());
     mount();
     const opener = need("[data-opener]");
@@ -99,7 +105,12 @@ describe("the Settings directory", () => {
   });
 
   test("Edit ▸ Settings… is a menu row, and Done keeps a change", async () => {
+    covers("menu:Edit/Settings…", "command:paged.settings.open");
     const scope = mount();
+    const row = H.registries!.menus.list().find(
+      (m) => m.path === "Edit/Settings…",
+    );
+    expect(row?.command).toBe(SETTINGS_COMMAND);
     await open(scope, { page: "density" });
     act(() =>
       need(

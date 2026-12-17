@@ -24,6 +24,7 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { describe, expect, test } from "bun:test";
 import { setActiveStrings } from "@paged-media/strings";
+import { covers } from "@paged-media/test-kit";
 
 import { ShareButton } from "../../src/chrome/CollabCluster";
 import { paletteRecentsOf } from "../../src/chrome/palette-recents";
@@ -259,10 +260,18 @@ describe("Settings pages", () => {
   });
 
   test("DL-C-view.headingAnchors — Hide all inspection overlays hides heading anchors and issue markers and leaves the remembered aids", async () => {
+    covers(
+      "setting:view.headingAnchors",
+      "setting:view.issueMarkers",
+      "setting:view.xray",
+      "setting:view.typography",
+    );
     const scope = mount();
     act(() => {
       setViewToggle(scope, "headingAnchors", true);
       setViewToggle(scope, "issueMarkers", true);
+      setViewToggle(scope, "xray", true);
+      setViewToggle(scope, "typography", true);
       setViewToggle(scope, "guides", false);
     });
     await open(scope, { page: "inspect" });
@@ -273,6 +282,8 @@ describe("Settings pages", () => {
     act(() => need("[data-inspect-hide-all]").click());
     expect(getViewToggle(scope, "headingAnchors")).toBe(false);
     expect(getViewToggle(scope, "issueMarkers")).toBe(false);
+    expect(getViewToggle(scope, "xray")).toBe(false);
+    expect(getViewToggle(scope, "typography")).toBe(false);
     // The editing aids are another group: ruler guides stay hidden as
     // chosen, overset markers stay shown.
     expect(getViewToggle(scope, "guides")).toBe(false);
@@ -369,6 +380,11 @@ describe("Settings pages", () => {
   });
 
   test("DL-C-paged.density — the saved density preset shows as chosen, and contrast follows the system until a choice is made @dl:DL-C-paged.contrast", async () => {
+    covers(
+      "setting:paged.density",
+      "setting:paged.contrast",
+      "setting:paged.textSize",
+    );
     localStorage.setItem("paged.density", "compact");
     window.matchMedia = ((query: string) => ({
       matches: query === "(prefers-contrast: more)",
