@@ -36,9 +36,12 @@
 // one somehow does it gets a named seam rather than a crash.
 
 import type {
+  CheckboxProps,
   CodeEditorProps,
   ColorPickerProps,
   NumericFieldProps,
+  SelectProps,
+  SliderProps,
   WidgetSurface,
 } from "@paged-media/plugin-api";
 
@@ -118,7 +121,11 @@ function PlainNumericField(
       "but React is not installed. Install react, or inject a widget catalog " +
       "via createBundleHost({ widgets }).",
   );
+  // A locked or unavailable value shows and takes no edit.
+  const readOnly =
+    props.state?.state === "locked" || props.state?.state === "unavailable";
   const commit = (raw: string) => {
+    if (readOnly) return;
     const n = Number(raw.trim().replace(",", "."));
     if (raw.trim() === "" || !Number.isFinite(n) || n === props.value) return;
     if (props.min !== undefined && n < props.min) return;
@@ -132,8 +139,10 @@ function PlainNumericField(
     defaultValue: props.value === null ? "" : String(props.value),
     placeholder: props.mixed ? "—" : props.placeholder,
     disabled: props.disabled,
+    readOnly,
     "aria-label": props.ariaLabel,
     "data-numeric-field-fallback": "plain",
+    "data-field-state": props.state?.state,
     onBlur: (e: { currentTarget: { value: string } }) =>
       commit(e.currentTarget.value),
     onKeyDown: (e: { key: string; currentTarget: { value: string } }) => {
@@ -152,12 +161,141 @@ function PlainNumericField(
   });
 }
 
+/** The native checkbox: Mixed is the indeterminate mark and
+ *  `aria-checked="mixed"`, a press from Mixed sends `true`. No "Show
+ *  differences": that is the host's (`widgets.checkbox@1`). */
+function NativeCheckbox(props: CheckboxProps): ReturnType<CreateElement> {
+  const createElement = requireCreateElement(
+    "plugin-sdk: host.widgets.Checkbox fell back to a native checkbox, " +
+      "but React is not installed. Install react, or inject a widget catalog " +
+      "via createBundleHost({ widgets }).",
+  );
+  const mixed = props.checked === "mixed";
+  return createElement(
+    "label",
+    { "data-checkbox-fallback": "native", style: { display: "flex", gap: 6 } },
+    createElement("input", {
+      type: "checkbox",
+      checked: props.checked === true,
+      disabled: props.disabled,
+      "aria-checked": mixed ? "mixed" : undefined,
+      ref: (el: { indeterminate: boolean } | null) => {
+        if (el) el.indeterminate = mixed;
+      },
+      onChange: (e: { currentTarget: { checked: boolean } }) =>
+        props.onChange?.(mixed ? true : e.currentTarget.checked),
+    }),
+    props.label,
+  );
+}
+
+const MIXED_CHOICE = "\u0000mixed";
+const NO_CHOICE = "\u0000none";
+
+/** The native select: "—" for Mixed or no choice (neither is offered as
+ *  a choice), and a value none of the options shown as itself, kept until
+ *  another is chosen. Labels are the host's to translate
+ *  (`widgets.select@1`). */
+function NativeSelect(props: SelectProps): ReturnType<CreateElement> {
+  const createElement = requireCreateElement(
+    "plugin-sdk: host.widgets.Select fell back to a native select, " +
+      "but React is not installed. Install react, or inject a widget catalog " +
+      "via createBundleHost({ widgets }).",
+  );
+  const current = props.mixed
+    ? MIXED_CHOICE
+    : props.value === null
+      ? NO_CHOICE
+      : props.value;
+  const unknown =
+    !props.mixed &&
+    props.value !== null &&
+    !props.options.some((o) => o.value === props.value);
+  const options = [
+    current === MIXED_CHOICE || current === NO_CHOICE
+      ? createElement(
+          "option",
+          { key: current, value: current, disabled: true },
+          "—",
+        )
+      : null,
+    ...props.options.map((o) =>
+      createElement(
+        "option",
+        {
+          key: o.value,
+          value: o.value,
+          disabled: o.disabled,
+          title: o.description ? `${o.description} (${o.value})` : o.value,
+        },
+        o.label,
+      ),
+    ),
+    unknown
+      ? createElement(
+          "option",
+          { key: "unknown", value: props.value },
+          props.value,
+        )
+      : null,
+  ];
+  return createElement(
+    "select",
+    {
+      value: current,
+      disabled: props.disabled,
+      "aria-label": props.ariaLabel,
+      "data-select-fallback": "native",
+      onChange: (e: { currentTarget: { value: string } }) => {
+        const next = e.currentTarget.value;
+        if (next !== MIXED_CHOICE && next !== NO_CHOICE) props.onChange?.(next);
+      },
+    },
+    ...options,
+  );
+}
+
+/** A plain range input: commits the value it is let go at (pointer up, a
+ *  key released, blur), uncontrolled and keyed by the value. No number
+ *  beside it and no preview: those are the host's (`widgets.slider@1`). */
+function NativeSlider(props: SliderProps): ReturnType<CreateElement> {
+  const createElement = requireCreateElement(
+    "plugin-sdk: host.widgets.Slider fell back to a native range input, " +
+      "but React is not installed. Install react, or inject a widget catalog " +
+      "via createBundleHost({ widgets }).",
+  );
+  const commit = (raw: string) => {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n === props.value) return;
+    props.onCommit?.(n, { source: "type", coalesceKey: null, relative: null });
+  };
+  const settle = (e: { currentTarget: { value: string } }) =>
+    commit(e.currentTarget.value);
+  return createElement("input", {
+    key: String(props.value),
+    type: "range",
+    min: props.min,
+    max: props.max,
+    step: props.step ?? 1,
+    defaultValue: props.value ?? props.min,
+    disabled: props.disabled,
+    "aria-label": props.label,
+    "data-slider-fallback": "native",
+    onPointerUp: settle,
+    onKeyUp: settle,
+    onBlur: settle,
+  });
+}
+
 /** The default widget catalog: a textarea CodeEditor, a native colour
- *  input and a plain decimal field. Each member is replaced by the one the
- *  host app injects through `createBundleHost({ widgets })`; members it
- *  omits keep the fallback. */
+ *  input, a plain decimal field, a native checkbox, select and range. Each
+ *  member is replaced by the one the host app injects through
+ *  `createBundleHost({ widgets })`; members it omits keep the fallback. */
 export const FALLBACK_WIDGETS: WidgetSurface = {
   CodeEditor: TextareaCodeEditor,
   ColorPicker: NativeColorPicker,
   NumericField: PlainNumericField,
+  Checkbox: NativeCheckbox,
+  Select: NativeSelect,
+  Slider: NativeSlider,
 };

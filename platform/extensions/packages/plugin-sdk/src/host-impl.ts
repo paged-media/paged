@@ -1748,10 +1748,11 @@ export interface CreateBundleHostOptions {
    *  not adopted yet are OPTIONAL here and each answers its own honest
    *  no-backend value through the wrapper. */
   shell?: ShellBackend;
-  /** Host-provided panel widgets (W-04): the real code editor lives in
-   *  the editor's UI package and is injected here. When absent,
-   *  `host.widgets` is the plain-textarea fallback and
-   *  `supports("widgets.codeEditor@1")` answers false. */
+  /** Host-provided panel widgets (W-04): the real code editor, colour
+   *  picker, numeric field, checkbox, select and slider live in the
+   *  editor's UI packages and are injected here. A member left out keeps
+   *  its plain fallback and its `supports("widgets.<name>@1")` answers
+   *  false. */
   widgets?: Partial<WidgetSurface>;
   /** §12.8 — the host's `PropertyField` (and its schema-panel property
    *  rows) render LIST and STRUCT values with `items` / `fields`, editing
@@ -6505,6 +6506,13 @@ export function createBundleHost(
     // decimal text field.
     featureSet.add("widgets.numericField@1");
   }
+  // Direct Layout's shared controls: the host's checkbox (Mixed, "Show
+  // differences"), select (an unknown value kept) and slider (one draft
+  // with its number, one undo step per drag); without them the native
+  // controls.
+  if (options?.widgets?.Checkbox) featureSet.add("widgets.checkbox@1");
+  if (options?.widgets?.Select) featureSet.add("widgets.select@1");
+  if (options?.widgets?.Slider) featureSet.add("widgets.slider@1");
   // ADR 323 — the host's schema-driven property field (and its frame)
   // for React panels; optional members, so the probe is their presence.
   if (options?.widgets?.PropertyField) {

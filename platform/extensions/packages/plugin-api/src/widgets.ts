@@ -120,6 +120,27 @@ export interface WidgetSurface {
    *  decimal text field stands in when the host injects none (probe
    *  `host.supports("widgets.numericField@1")`). */
   readonly NumericField: ComponentType<NumericFieldProps>;
+  /** The host's checkbox (Direct Layout 11.07): on, off or Mixed, said in
+   *  words; one press from Mixed sets on; the whole label is the hit
+   *  target; "Show differences" lists each target's own value. It edits a
+   *  value the BUNDLE owns. Always present: a native checkbox stands in
+   *  when the host injects none (probe `host.supports("widgets.checkbox@1")`). */
+  readonly Checkbox: ComponentType<CheckboxProps>;
+  /** The host's choice of one from a short list (Direct Layout 11.05): a
+   *  native select with readable labels, the identifier kept in each
+   *  option's details, "Mixed" where the targets disagree, and a value
+   *  that is none of the options shown as itself until another is chosen
+   *  (never snapped to the first option). Always present: a plain native
+   *  select stands in when the host injects none (probe
+   *  `host.supports("widgets.select@1")`). */
+  readonly Select: ComponentType<SelectProps>;
+  /** The host's slider paired with its number (Direct Layout 11.20): one
+   *  draft both show, a drag previewed under one coalesce key and
+   *  committed once on release, a typed number committed once, Escape
+   *  during a drag puts the value back. Always present: a plain range
+   *  input that commits when it is let go stands in when the host injects
+   *  none (probe `host.supports("widgets.slider@1")`). */
+  readonly Slider: ComponentType<SliderProps>;
   /** ADR 323 — the field CHROME without a widget, around a control the
    *  bundle keeps on purpose (a curve editor, a gradient strip): the
    *  host's verdict hooks, "Bind to data…" on right-click and the badges.
@@ -189,6 +210,21 @@ export interface NumericFieldCommit {
   relative: NumericRelativeEdit | null;
 }
 
+/** How a field's value stands beside the value (Direct Layout §3, field
+ *  semantics): `inherited` from `source` (a style, a default), a `local`
+ *  override (of `inherited` from `source`, when known), `bound` to data
+ *  (`source`, the current `record`), `unavailable` and why (not the same as
+ *  mixed or locked), `locked` and by what (`owner`), or `mixed` over
+ *  `count` targets. The host says it in words beside the value; `locked`
+ *  and `unavailable` take no edit. */
+export type FieldValueState =
+  | { state: "inherited"; source: string }
+  | { state: "local"; inherited?: string; source?: string }
+  | { state: "bound"; source: string; record?: string }
+  | { state: "unavailable"; reason: string }
+  | { state: "locked"; owner: string }
+  | { state: "mixed"; count?: number };
+
 /** Props of {@link WidgetSurface.NumericField}. */
 export interface NumericFieldProps {
   /** The value: in points for a `length` field, else in the field's own
@@ -218,6 +254,14 @@ export interface NumericFieldProps {
   disabled?: boolean;
   /** The value comes from data: `true`, or the source's name. */
   bound?: boolean | string;
+  /** The value's standing, said beside it (inherited, a local override,
+   *  bound, unavailable, locked, mixed). `locked` and `unavailable` make
+   *  the field read-only. */
+  state?: FieldValueState;
+  /** Reset a `local` override: the field offers it beside the state. The
+   *  bundle removes the override (it does not write a copy of the
+   *  inherited value). */
+  onReset?(): void;
   /** A committed value: Enter, blur, a scrub's release, an arrow step. */
   onCommit?(value: number, commit: NumericFieldCommit): void;
   /** A live value while scrubbing (the commit that follows closes it). */
@@ -231,6 +275,81 @@ export interface NumericFieldProps {
     commit: NumericFieldCommit,
   ): void;
   ariaLabel?: string;
+}
+
+/** One target's own value in {@link CheckboxProps.differences}. */
+export interface CheckboxDifference {
+  /** The target's name ("Lead", "Object 2"). */
+  name: string;
+  checked: boolean;
+}
+
+/** Props of {@link WidgetSurface.Checkbox}. */
+export interface CheckboxProps {
+  /** On, off, or `"mixed"`: the targets disagree. */
+  checked: boolean | "mixed";
+  /** The new value: from Mixed, `true`. */
+  onChange?(next: boolean): void;
+  /** The words beside the box; pressing them presses the box. */
+  label: string;
+  /** A line under the label. */
+  description?: string;
+  disabled?: boolean;
+  /** Each target's own value, listed by "Show differences" while mixed. */
+  differences?: readonly CheckboxDifference[];
+}
+
+/** One choice of {@link SelectProps.options}. */
+export interface SelectOption {
+  /** The identifier written ("FillProportionally"). */
+  value: string;
+  /** The words shown ("Fill frame proportionally"). */
+  label: string;
+  /** More about it, in the option's details. */
+  description?: string;
+  disabled?: boolean;
+}
+
+/** Props of {@link WidgetSurface.Select}. */
+export interface SelectProps {
+  /** The chosen identifier; null: none. A value that is none of the
+   *  `options` (an imported setting this list does not know) is shown as
+   *  itself and kept until another is chosen. */
+  value: string | null;
+  options: readonly SelectOption[];
+  /** The targets disagree: the select reads "Mixed". */
+  mixed?: boolean;
+  /** A choice made; never called for "Mixed", nor when the list is only
+   *  looked at and dismissed. */
+  onChange?(next: string): void;
+  disabled?: boolean;
+  ariaLabel?: string;
+}
+
+/** Props of {@link WidgetSurface.Slider}. */
+export interface SliderProps {
+  /** The property's name: the slider's and its number's ("Shadow
+   *  opacity"). */
+  label: string;
+  /** Null where there is none (Mixed). */
+  value: number | null;
+  min: number;
+  max: number;
+  /** Default 1. */
+  step?: number;
+  /** The unit after the number and in the slider's value text ("%"). */
+  suffix?: string;
+  /** Decimal places the number shows. Default 0. */
+  precision?: number;
+  mixed?: boolean;
+  disabled?: boolean;
+  /** Once per drag (on release) and once per typed value. */
+  onCommit?(value: number, commit: NumericFieldCommit): void;
+  /** Every position of a drag, under the drag's one coalesce key. */
+  onPreview?(value: number, commit: NumericFieldCommit): void;
+  /** A drag that previewed ended without a change (Escape, or let go
+   *  where it started): put back what was there. */
+  onCancelPreview?(commit: NumericFieldCommit): void;
 }
 
 /** Props of {@link WidgetSurface.ColorPicker}. Colours are sRGB hex. */
