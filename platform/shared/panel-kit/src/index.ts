@@ -60,6 +60,11 @@ export {
 } from "./feedback";
 export { LoadFailed } from "./states";
 export {
+  DraftTextarea,
+  type DraftCommitResult,
+  type DraftTextareaProps,
+} from "./draft-textarea";
+export {
   ChoiceGroup,
   ChoiceRow,
   IconButton,

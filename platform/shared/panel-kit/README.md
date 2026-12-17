@@ -14,6 +14,7 @@ the built-in modules shares, one implementation each (docs/adr/PM-0002).
 | `refusalText`, `humanize`                    | A refusal (log line, Error, engine error, its JSON) as one sentence; a token as words.          |
 | `IconButton`, `Segment`                      | A glyph button named in words; a toggle segment with `aria-pressed`.                            |
 | `LabelledBy`, `NamedAs`, `useFieldName`      | A row's label names its controls; `FieldLabel` focuses the control it names on a click.         |
+| `DraftTextarea`                              | A multi-line field that keeps its draft through composition and a failed save, with a retry.    |
 | `FieldScope`                                 | Names a panel's fields' group; a label repeated in another open panel adds it to the name.      |
 | `Tab`, `TabList`, `TabPanel`                 | A tab row with one tab stop, arrows, Home and End; views that keep their state while hidden.    |
 

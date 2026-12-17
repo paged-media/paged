@@ -79,5 +79,7 @@
   "templateForm.ready": "Alle Pflichtfelder sind ausgefüllt. Die Seite zeigt, was veröffentlicht wird.",
   "templateForm.exportPdf": "PDF exportieren",
   "templateForm.save": "Sichern",
-  "templateForm.backToForm": "Zurück zum Formular"
+  "templateForm.backToForm": "Zurück zum Formular",
+  "panelDraft.notSaved": "Nicht gespeichert. Ihr Text bleibt erhalten: Versuchen Sie es erneut, oder drücken Sie Escape.",
+  "panelDraft.retry": "Erneut versuchen"
 }

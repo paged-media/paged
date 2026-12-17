@@ -42,6 +42,7 @@ import { useEffect, useId, useState } from "react";
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
 import {
+  DraftTextarea,
   FieldLabel,
   IconButton,
   LabelledBy,
@@ -247,6 +248,15 @@ function leafValue(
   }
 }
 
+/** A write's answer as a draft field's: true when it was applied (or said
+ *  nothing), else the engine's reason, or false. */
+function writeRefusal(result: unknown): string | boolean {
+  if (!result || typeof result !== "object") return true;
+  const r = result as { applied?: boolean; reason?: string };
+  if (r.applied !== false) return true;
+  return r.reason ? r.reason : false;
+}
+
 /** The typed text field for the types no catalog leaf renders. */
 function TypedTextField({
   type,
@@ -259,7 +269,9 @@ function TypedTextField({
   type: ShellValueType;
   row: ShellPropertySchema | null;
   state: FieldState;
-  onCommit: ((value: unknown) => void) | null;
+  /** Writes the value; what it answers (the write's result) tells a
+   *  multi-line field whether its draft was saved. */
+  onCommit: ((value: unknown) => unknown) | null;
   disabled: boolean;
   placeholder?: string;
 }) {
@@ -281,26 +293,28 @@ function TypedTextField({
     onCommit(r.value);
   };
   if (type.kind === "text" && type.multiline) {
-    // A multi-line text row (HTML / CSS source, notes): a textarea that
-    // commits on blur or Cmd/Ctrl+Enter, Escape reverts.
+    // A multi-line text row (HTML / CSS source, notes, a description): the
+    // kit's draft field. It saves on blur or Cmd/Ctrl+Enter, Escape
+    // reverts, Enter breaks the line, an input method's composition is
+    // its own, and a save the engine refuses keeps the draft with a retry
+    // (DL-11.04).
     return (
-      <textarea
-        value={draft}
+      <DraftTextarea
+        value={shown}
         disabled={disabled}
         rows={4}
         placeholder={state.state === "mixed" ? "—" : (placeholder ?? "")}
         data-mixed={
           state.state === "mixed" || state.state === "none" ? "" : undefined
         }
-        data-invalid={invalid ? "" : undefined}
-        aria-invalid={invalid ? true : undefined}
-        title={invalid ?? undefined}
         className="w-full resize-y rounded-[6px] border border-input bg-transparent px-2 py-1 font-mono text-xs"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commit();
-          if (e.key === "Escape") setDraft(shown);
+        onCommit={(text) => {
+          if (!onCommit) return false;
+          const r = parseInput(type, text, row ?? undefined);
+          if (!r.ok) return r.reason;
+          return Promise.resolve(onCommit(r.value)).then((result) =>
+            writeRefusal(result),
+          );
         }}
       />
     );
@@ -859,7 +873,7 @@ export function PropertyField(props: PropertyFieldProps) {
             type={type}
             row={row}
             state={state}
-            onCommit={write ? (v) => void write(v) : null}
+            onCommit={write ? (v) => write(v) : null}
             disabled={!write}
             placeholder={
               typeof props.chrome?.placeholder === "string"
