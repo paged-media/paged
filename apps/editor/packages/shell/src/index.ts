@@ -47,6 +47,40 @@ export {
 } from "./state/editor-scope";
 export { TRANSFORM_MEMORY } from "./state/transform-memory";
 export {
+  boxReadout,
+  decomposeTransform,
+  DEFAULT_ORIGIN,
+  DEFAULT_TRANSFORM_REFERENCE,
+  isReferenceOrigin,
+  keepsOwnBox,
+  leafReadout,
+  linkedSize,
+  localFractions,
+  moveDelta,
+  ORIGIN_KEYS,
+  originFractions,
+  originKey,
+  originOfKey,
+  originUv,
+  pageBoxOf,
+  REFERENCE_ORIGINS,
+  REFERENCE_POINT,
+  referencePointOf,
+  resizedBounds,
+  resizedBox,
+  setLinkedProportions,
+  setReferenceOrigin,
+  useReferencePoint,
+  type ItemTransform,
+  type OriginKey,
+  type ReferenceBox,
+  type ReferenceLeaf,
+  type ReferenceOrigin,
+  type ReferenceReadout,
+  type TransformParts,
+  type TransformReference,
+} from "./state/reference-point";
+export {
   editorStorage,
   memoryStorage,
   noStorage,
@@ -1417,7 +1451,11 @@ export {
   type ApplyStyleItem,
   type ApplyStyleGroup,
 } from "./components/cockpit/apply-list";
-export { ReferencePointGrid } from "./components/cockpit/reference-point-grid";
+export {
+  ReferencePointGrid,
+  SharedReferencePointGrid,
+  useOriginName,
+} from "./components/cockpit/reference-point-grid";
 export {
   registerBuiltInCatalogEntries,
   PAGED_INPUT_LENGTH,

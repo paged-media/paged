@@ -125,13 +125,18 @@ describe("Object/Transform panel: states", () => {
     expect(anchor(h)).toBe("0");
   });
 
-  test("two frames of different sizes: W, H, rotation and scale read mixed", async () => {
+  // Editor ADR 1252: several objects read the box around them all, as the
+  // bar does; resizing several goes through Transform, so W / H are
+  // read-only there.
+  test("two frames of different sizes: W and H read the box around both, read-only", async () => {
     covers("panel:paged.object-transform");
     const h = await mount();
     await h.select([h.scene.rect, h.scene.oval]);
     expect(state(h, "frameBounds")).toBe("mixed");
-    expect(byLabel(h, "width").value).toBe("—");
-    expect(byLabel(h, "height").value).toBe("—");
+    expect(byLabel(h, "width").value).not.toBe("—");
+    expect(byLabel(h, "width").disabled).toBe(true);
+    expect(byLabel(h, "height").disabled).toBe(true);
+    expect(byLabel(h, "x").disabled).toBe(false);
   });
 
   test("a group: the group's own transform field appears, on the group", async () => {
@@ -159,16 +164,25 @@ describe("Object/Transform panel: states", () => {
     expect(h.root.querySelector('[data-smart-dial="Rotation"]')).not.toBeNull();
   });
 
-  // Flip V left the seams when it was wired (PN-251).
-  test("the seam is disabled and sends nothing: lock aspect", async () => {
+  // Editor ADR 1252: the link is the editor's, shared with the bar; it was
+  // a disabled seam until the reference point became one.
+  test("link width and height: the toggle sends nothing, then W scales H too", async () => {
     covers("panel:paged.object-transform");
     const h = await mount();
     await h.select([h.scene.rect]);
-    const lock = h.root.querySelector<HTMLButtonElement>("[data-lock-aspect]")!;
-    expect(lock.disabled).toBe(true);
+    const link = h.root.querySelector<HTMLButtonElement>(
+      '[data-control-field="link"]',
+    )!;
+    expect(link.getAttribute("aria-pressed")).toBe("false");
     const from = h.mark();
-    await h.click(lock);
+    await h.click(link);
+    expect(link.getAttribute("aria-pressed")).toBe("true");
     expect(h.mutations(from)).toEqual([]);
+    await h.typeInto(byLabel(h, "width"), "256");
+    // 128 × 100 at the top left, twice as wide: twice as high.
+    expect(h.mutations(from)).toEqual([
+      set(addr(h.scene.rect), "frameBounds", bounds([400, 72, 600, 328])),
+    ] as never);
   });
 });
 
@@ -237,7 +251,8 @@ describe("Object/Transform panel: every control writes the selection", () => {
     await h.click(cells[4]);
     expect(anchor(h)).toBe("4");
     expect(cells[4].getAttribute("aria-checked")).toBe("true");
-    // The grid is panel state: choosing a cell sends nothing.
+    // The grid is the editor's (ADR 1252), not the model's: choosing a
+    // cell sends nothing.
     const from = h.mark();
     await h.typeInto(byLabel(h, "width"), "200");
     // Centre x = 72 + 64 = 136; a 200 pt box around it starts at 36.

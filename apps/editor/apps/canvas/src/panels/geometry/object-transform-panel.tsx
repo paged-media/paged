@@ -52,13 +52,13 @@
 // was a seam until then, PN-251). All six apply to every path kind +
 // Group.
 //
-// W2.4 (2026-06-07) — the 3×3 reference-point grid is now LIVE. The
-// anchor is UI state, NOT model state (InDesign keeps it as a panel
-// affordance too): the chosen 9-point anchor selects which corner /
-// edge / centre of the frame stays FIXED when the user edits W/H (or
-// scale). The math is pure client-side over the existing `frameBounds`
-// path — no new op, no new PropertyPath.
-//
+// W2.4 (2026-06-07), editor ADR 1252 (2026-12-17) — the 3×3 grid is the
+// editor's ONE reference point (`state/reference-point.ts`), shared with
+// the control bar, the inspector's Transform section and the Free
+// Transform tool: X / Y read where the point is, W / H the size in the
+// object's own axes, and typing either keeps the point where it is,
+// turned or mirrored, with W and H linked when the link is on.
+
 // ADR 323 — CUSTOM WIDGETS KEPT (the schema cannot express a derived
 // projection or a reference-point resize), but every model read/write
 // goes through `host.objects` (`useObjectBindings`): W/H write
@@ -71,7 +71,8 @@ import {
   Icon,
   ObjectFieldFrame,
   PropertyField,
-  ReferencePointGrid,
+  SharedReferencePointGrid,
+  useReferencePoint,
   useObjectBindings,
   useSelection,
 } from "@paged-media/shell";
@@ -81,6 +82,7 @@ import type { Value } from "@paged-media/client";
 
 import { ObjectShapeSection } from "./object-shape-section";
 import { usePagePosition } from "./page-position";
+import { axisValue, commitAxis, LinkControl } from "../../control-bar/geometry";
 import { useAddressOfElement } from "../../document/object-model";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -90,7 +92,6 @@ const M = defineMessages("app.objectTransformPanel", {
   height: "height",
   widthPrefix: "W",
   heightPrefix: "H",
-  lockAspect: "Lock aspect — awaiting engine support",
   opacity: "Opacity",
   opacityLabel: "opacity",
   rotateScale: "Rotate & scale",
@@ -114,13 +115,6 @@ const BINDINGS = {
   flipV: { scope: "element" as const, path: "frameFlipV" },
 };
 
-function unwrapBounds(
-  v: Value | null,
-): [number, number, number, number] | null {
-  if (!v || v.type !== "bounds") return null;
-  return v.value as [number, number, number, number];
-}
-
 /** A length, or null (mixed / absent). An UNSET length reads as the
  *  property's schema default (an untouched frame's opacity is 100 %, its
  *  scale 100 %), and 0 only where the schema names none (R3, ADR 249). */
@@ -139,25 +133,15 @@ function unwrapBool(v: Value | null): boolean | null {
   return v.value === true;
 }
 
-// W2.4 — the 9-point anchor as (col, row), col/row ∈ {0,1,2}. Index 0
-// = top-left, 4 = centre, 8 = bottom-right (row-major, matching
-// ReferencePointGrid + the IDML 9-point vocabulary).
-function anchorFractions(index: number): { fx: number; fy: number } {
-  const col = index % 3;
-  const row = Math.floor(index / 3);
-  return { fx: col / 2, fy: row / 2 };
-}
-
 export function ObjectTransformPanel() {
   const strings = useStrings();
   const resolved = useObjectBindings(BINDINGS);
   const position = usePagePosition();
-  const bounds = unwrapBounds(resolved.bounds.value);
   const opacity = unwrapLength(resolved.opacity.value, resolved.opacity);
-  const canWrite = resolved.bounds.onCommit != null;
   const [rsOpen, setRsOpen] = useState(true);
-  // W2.4 — reference-point anchor (UI state). Default top-left (0).
-  const [anchorIdx, setAnchorIdx] = useState(0);
+  // Editor ADR 1252 — the editor's one reference point and link.
+  const reference = useReferencePoint();
+  const readout = position.readout(reference.origin);
 
   // W2.3 transform-decompose reads (deg / multiplier / bool).
   const rotation = unwrapLength(resolved.rotation.value, resolved.rotation);
@@ -172,40 +156,15 @@ export function ObjectTransformPanel() {
   const canFlipH = resolved.flipH.onCommit != null;
   const canFlipV = resolved.flipV.onCommit != null;
 
-  // X / Y: the selection's footprint on the page (see the header).
-  const x = position.box ? position.box.left : null;
-  const y = position.box ? position.box.top : null;
-  const canMove = position.box != null;
-  // W / H and the reference-point resize: the INNER box, which is what
-  // `frameBounds` writes. IDML bounds are [top, left, bottom, right].
-  const innerX = bounds ? bounds[1] : null;
-  const innerY = bounds ? bounds[0] : null;
-  const w = bounds ? bounds[3] - bounds[1] : null;
-  const h = bounds ? bounds[2] - bounds[0] : null;
-
-  const commitBounds = (next: [number, number, number, number]) => {
-    resolved.bounds.onCommit?.({ type: "bounds", value: next } as Value);
-  };
-
-  // W2.4 — resize keeping the chosen anchor point fixed. `nw`/`nh` are
-  // the new width / height; the anchor's absolute position (a fraction
-  // of the old box) is preserved by shifting the opposite edges. With
-  // anchor = top-left (default) this collapses to the legacy
-  // grow-right / grow-down behaviour.
-  const commitWidth = (nw: number) => {
-    if (innerX === null || innerY === null || w === null || h === null) return;
-    const { fx } = anchorFractions(anchorIdx);
-    const anchorX = innerX + fx * w;
-    const left = anchorX - fx * nw;
-    commitBounds([innerY, left, innerY + h, left + nw]);
-  };
-  const commitHeight = (nh: number) => {
-    if (innerX === null || innerY === null || w === null || h === null) return;
-    const { fy } = anchorFractions(anchorIdx);
-    const anchorY = innerY + fy * h;
-    const top = anchorY - fy * nh;
-    commitBounds([top, innerX, top + nh, innerX + w]);
-  };
+  // X / Y / W / H about the reference point (see the header).
+  const x = axisValue(readout, "x");
+  const y = axisValue(readout, "y");
+  const canMove = readout != null;
+  const w = axisValue(readout, "w");
+  const h = axisValue(readout, "h");
+  const canResize = position.resizable;
+  const commit = (axis: "x" | "y" | "w" | "h", value: number) =>
+    void commitAxis(position, axis, value, reference.origin, reference.linked);
 
   return (
     <div
@@ -213,19 +172,13 @@ export function ObjectTransformPanel() {
       data-object-transform-panel="ready"
     >
       <div className="flex flex-col gap-[9px]" data-section="Object">
-        {/* W2.4 — reference point (UI state). Selects which 9-point
-            anchor of the frame stays fixed when W/H is edited. Pure
-            client-side math over frameBounds — no engine convention
-            needed (InDesign also keeps this as a panel affordance). */}
+        {/* Editor ADR 1252 — the editor's one reference point: which
+            point X / Y read and W / H keep where it is. */}
         <div
           className="mb-[3px] flex items-center gap-[14px]"
-          data-reference-point-anchor={anchorIdx}
+          data-reference-point-anchor={reference.origin}
         >
-          <ReferencePointGrid
-            value={anchorIdx}
-            disabled={!canWrite}
-            onChange={(i) => setAnchorIdx(i)}
-          />
+          <SharedReferencePointGrid disabled={!canMove} />
           <span
             className="text-[10.5px]"
             style={{ color: "var(--pg-muted-fg)" }}
@@ -239,10 +192,7 @@ export function ObjectTransformPanel() {
             valuePt={x}
             disabled={!canMove}
             onChangePt={() => {}}
-            onCommitPt={(nx) => {
-              if (x === null) return;
-              void position.moveBy(nx - x, 0);
-            }}
+            onCommitPt={(nx) => commit("x", nx)}
             aria-label="x"
           />
           <LengthInput
@@ -250,10 +200,7 @@ export function ObjectTransformPanel() {
             valuePt={y}
             disabled={!canMove}
             onChangePt={() => {}}
-            onCommitPt={(ny) => {
-              if (y === null) return;
-              void position.moveBy(0, ny - y);
-            }}
+            onCommitPt={(ny) => commit("y", ny)}
             aria-label="y"
           />
         </div>
@@ -267,37 +214,22 @@ export function ObjectTransformPanel() {
               prefix={strings.t(M.widthPrefix)}
               valuePt={w}
               min={0}
-              disabled={!canWrite}
+              disabled={!canResize}
               onChangePt={() => {}}
-              onCommitPt={(nw) => commitWidth(nw)}
+              onCommitPt={(nw) => commit("w", nw)}
               aria-label={strings.t(M.width)}
             />
             <LengthInput
               prefix={strings.t(M.heightPrefix)}
               valuePt={h}
               min={0}
-              disabled={!canWrite}
+              disabled={!canResize}
               onChangePt={() => {}}
-              onCommitPt={(nh) => commitHeight(nh)}
+              onCommitPt={(nh) => commit("h", nh)}
               aria-label={strings.t(M.height)}
             />
           </div>
-          {/* Lock aspect — awaiting a constrain convention. */}
-          <button
-            type="button"
-            disabled
-            data-seam
-            data-lock-aspect
-            title={strings.t(M.lockAspect)}
-            className="h-[28px] w-[28px] shrink-0 rounded-[6px] border border-input bg-background opacity-55"
-          >
-            <Icon
-              name="ui-component"
-              size={14}
-              className="mx-auto"
-              style={{ color: "var(--pg-muted-fg)" }}
-            />
-          </button>
+          <LinkControl />
         </ObjectFieldFrame>
         <ObjectFieldFrame
           field={resolved.opacity}

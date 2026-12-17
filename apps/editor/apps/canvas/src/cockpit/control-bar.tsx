@@ -44,18 +44,7 @@
 // and the page-footprint hook behind the Object panel's Bounds row — so
 // the bar and the panels cannot disagree.
 
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import {
-  onDocumentChange,
-  type ElementId,
-  type FontSummary,
-} from "@paged-media/client";
+import { type ElementId, type FontSummary } from "@paged-media/client";
 import {
   ContributedControlBarGroups,
   currentPageIndex,
@@ -77,6 +66,7 @@ import {
   useObjectModel,
   useObjectProperty,
   useRegistries,
+  useReferencePoint,
   useScreenMode,
   useSelection,
   useSelectionObjectType,
@@ -88,19 +78,30 @@ import {
   FREE_TRANSFORM_TOOL_ID,
   REFERENCE_KEYS,
   freeTransformBoxOf,
-  referencePointOf,
+  originOfReferenceKey,
+  originPointOf,
   shearSelectionBy,
   type ReferenceKey,
 } from "@paged-media/tools";
-import {
-  formatLengthPair,
-  NumericField,
-  useDocumentUnit,
-} from "@paged-media/ui";
+import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
+import { useSyncExternalStore } from "react";
 
 import { ALIGN_COMMAND, type AlignKind } from "../commands/align-plan";
 import { focusInspectorField, INSPECTOR_TARGET } from "./inspector-focus";
-import { usePagePosition } from "../panels/geometry/page-position";
+import {
+  Label,
+  NumField,
+  PropertyNum,
+  PropertySelect,
+  cleanStyleName,
+  useStyleRows,
+  valueText,
+} from "../control-bar/fields";
+import {
+  GeometryField,
+  LinkControl,
+  OriginControl,
+} from "../control-bar/geometry";
 import { layoutPages } from "../ui/layout";
 import { Chip, Sep, ToolPill } from "./toolbars";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
@@ -128,14 +129,6 @@ const M = defineMessages("app.cockpitControlBar", {
   // The name of what the bar edits, read first (the brief's "Target").
   target: "Target",
   objects: "{count, plural, one {# object} other {# objects}}",
-  resizeHint:
-    "Rotated, sheared, grouped or multiple objects resize through Transform",
-  leftEdge: "Left edge (pt)",
-  topEdge: "Top edge (pt)",
-  widthLabel: "W",
-  width: "Width (pt)",
-  heightLabel: "H",
-  height: "Height (pt)",
   rotation: "Rotation (degrees)",
   strokeLabel: "Stroke",
   strokeWeight: "Stroke weight (pt)",
@@ -367,7 +360,7 @@ function kindLabel(strings: Strings, ids: readonly ElementId[]): string {
 
 function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
   const strings = useStrings();
-  const { box, edgeLeaf, moveBy, setEdges } = usePagePosition();
+
   const rotation = useObjectProperty({ path: "frameRotationAngle" });
   const stroke = useObjectProperty({ path: "frameStrokeWeight" });
   const opacity = useObjectProperty({ path: "frameOpacity" });
@@ -395,7 +388,6 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
     });
   };
   const preview = (on: boolean) => previewAlignReference(alignStore, on);
-  const resizeHint = strings.t(M.resizeHint);
   return (
     <>
       <span
@@ -414,54 +406,14 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
         {(!multi && owned) || kindLabel(strings, ids)}
       </span>
       <Sep />
-      <NumField
-        label="X"
-        title={strings.t(M.leftEdge)}
-        value={box?.left ?? null}
-        unit="pt"
-        onCommit={box ? (x) => moveBy(x - box.left, 0) : null}
-        onStep={(d) => moveBy(d, 0)}
-        testId="x"
-        length
-      />
-      <NumField
-        label="Y"
-        title={strings.t(M.topEdge)}
-        value={box?.top ?? null}
-        unit="pt"
-        onCommit={box ? (y) => moveBy(0, y - box.top) : null}
-        onStep={(d) => moveBy(0, d)}
-        testId="y"
-        length
-      />
-      <NumField
-        label={strings.t(M.widthLabel)}
-        title={edgeLeaf ? strings.t(M.width) : resizeHint}
-        value={box ? box.right - box.left : null}
-        unit="pt"
-        min={0.1}
-        onCommit={
-          box && edgeLeaf
-            ? (w) => setEdges({ ...box, right: box.left + w })
-            : null
-        }
-        testId="w"
-        length
-      />
-      <NumField
-        label={strings.t(M.heightLabel)}
-        title={edgeLeaf ? strings.t(M.height) : resizeHint}
-        value={box ? box.bottom - box.top : null}
-        unit="pt"
-        min={0.1}
-        onCommit={
-          box && edgeLeaf
-            ? (h) => setEdges({ ...box, bottom: box.top + h })
-            : null
-        }
-        testId="h"
-        length
-      />
+      {/* Editor ADR 1252 — X / Y / W / H about the editor's one
+          reference point, the fields the Direct Layout bar draws too. */}
+      <OriginControl />
+      <GeometryField axis="x" />
+      <GeometryField axis="y" />
+      <GeometryField axis="w" />
+      <GeometryField axis="h" />
+      <LinkControl />
       <Sep />
       <PropertyNum
         label="∠"
@@ -604,7 +556,9 @@ function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
   const settings = useToolSettings();
   const client = useCanvasClient();
   const { placedGeometry } = useSelection();
-  const reference = useFreeTransformSetting("reference", "c") as ReferenceKey;
+  // Editor ADR 1252 — the grid is the editor's one reference point.
+  const shared = useReferencePoint();
+  const reference: ReferenceKey = REFERENCE_KEYS[shared.origin] ?? "nw";
   const mode = useFreeTransformSetting("mode", "freeTransform");
   if (effectiveTool !== FREE_TRANSFORM_TOOL_ID || ids.length === 0) return null;
   const box = freeTransformBoxOf(placedGeometry);
@@ -636,7 +590,7 @@ function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
               title={strings.t(M.referenceAt, {
                 point: strings.t(REF_LABEL[k]),
               })}
-              onClick={() => set("reference", k)}
+              onClick={() => shared.setOrigin(originOfReferenceKey(k))}
               style={{
                 width: 8,
                 height: 8,
@@ -674,7 +628,7 @@ function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
                   void shearSelectionBy(
                     client,
                     box,
-                    referencePointOf(box.quad, reference),
+                    originPointOf(box, shared.origin),
                     deg,
                   ).catch(() => {})
               : null
@@ -788,227 +742,3 @@ function TextControls() {
     </>
   );
 }
-
-interface StyleRow {
-  selfId: string;
-  name: string;
-}
-
-/** A style collection, re-read whenever the document changes. */
-function useStyleRows(
-  collection: "paragraphStyles" | "characterStyles",
-): StyleRow[] {
-  const client = useCanvasClient();
-  const [rows, setRows] = useState<StyleRow[]>([]);
-  useEffect(() => {
-    let live = true;
-    const refresh = () =>
-      void client
-        .collection<StyleRow>(collection)
-        .then((r) => live && setRows([...r]))
-        .catch(() => live && setRows([]));
-    refresh();
-    const off = onDocumentChange(client, refresh);
-    return () => {
-      live = false;
-      off();
-    };
-  }, [client, collection]);
-  return rows;
-}
-
-/** `$ID/[No paragraph style]` → `[No paragraph style]`; `Body/Lead` keeps its group. */
-function cleanStyleName(name: string): string {
-  return name.replace(/^\$ID\//, "");
-}
-
-// ── fields ─────────────────────────────────────────────────────────
-
-type Prop = ReturnType<typeof useObjectProperty>;
-
-function readNumber(field: Prop): number | null | "mixed" {
-  const s = field.state;
-  if (s.state === "mixed") return "mixed";
-  // Unset on a writable target reads as the schema's default (an
-  // untouched frame's opacity is 100, not blank).
-  if (
-    s.state === "absent" &&
-    field.commit &&
-    typeof field.row?.default === "number"
-  ) {
-    return field.row.default;
-  }
-  if (s.state !== "value") return null;
-  const v = s.value as unknown;
-  // Inherited (the run sets nothing): the schema default when it has one.
-  if (v === null && typeof field.row?.default === "number")
-    return field.row.default;
-  if (typeof v === "number") return v;
-  if (
-    v &&
-    typeof v === "object" &&
-    typeof (v as { value?: unknown }).value === "number"
-  )
-    return (v as { value: number }).value;
-  return null;
-}
-
-function PropertyNum(p: {
-  label: string;
-  title: string;
-  field: Prop;
-  unit: string;
-  min?: number;
-  max?: number;
-  step?: number;
-  digits?: number;
-  testId: string;
-  /** Shown when the value is inherited and has no default ("Auto"). */
-  placeholder?: string;
-}) {
-  const commit = p.field.commit;
-  return (
-    <NumField
-      label={p.label}
-      title={p.field.error ? `${p.title} — ${p.field.error}` : p.title}
-      value={readNumber(p.field)}
-      unit={p.unit}
-      min={p.min}
-      max={p.max}
-      step={p.step}
-      digits={p.digits}
-      onCommit={commit ? (n) => void commit(n) : null}
-      testId={p.testId}
-      fieldState={p.field.state.state}
-      placeholder={p.placeholder}
-    />
-  );
-}
-
-/** A compact numeric field: label · value · unit on one line — the one
- *  numeric field's `bar` variant: expressions and units ("10mm + 2pt",
- *  "+=5"), Enter or blur commits, Escape reverts, ↑/↓ steps (⇧ ×10), the
- *  label scrubs (one commit on release), a mixed selection reads "Mixed".
- *  Read-only (no commit) renders muted. */
-function NumField(p: {
-  label: string;
-  title: string;
-  value: number | null | "mixed";
-  unit: string;
-  onCommit: ((n: number) => void) | null;
-  min?: number;
-  max?: number;
-  step?: number;
-  digits?: number;
-  testId: string;
-  /** The object-model read verdict, stamped for scripts and specs. */
-  fieldState?: string;
-  placeholder?: string;
-  /** Relative write for a step (a move by `delta`), where an absolute
-   *  commit would be computed against a position not yet re-read. */
-  onStep?: (delta: number) => void;
-  /** A geometry length: shown and stepped in the document unit (ADR 245);
-   *  `value`, `min` and the commits stay in points. */
-  length?: boolean;
-}) {
-  const docUnit = useDocumentUnit();
-  const title = p.length ? p.title.replace("(pt)", `(${docUnit})`) : p.title;
-  const commit = p.onCommit;
-  return (
-    <NumericField
-      variant="bar"
-      label={p.label}
-      title={title}
-      aria-label={title}
-      value={p.value === "mixed" ? null : p.value}
-      mixed={p.value === "mixed"}
-      length={p.length}
-      suffix={p.length ? undefined : p.unit}
-      precision={p.length ? undefined : (p.digits ?? 1)}
-      min={p.min}
-      max={p.max}
-      step={p.step ?? 1}
-      placeholder={p.placeholder}
-      readOnly={!commit || (p.value === null && !p.placeholder)}
-      onCommit={commit ? (n) => commit(n) : undefined}
-      onStep={p.onStep}
-      dataAttributes={{
-        "data-control-field": p.testId,
-        ...(p.fieldState ? { "data-field-state": p.fieldState } : {}),
-      }}
-    />
-  );
-}
-
-function PropertySelect(p: {
-  title: string;
-  field: Prop;
-  options: ReadonlyArray<readonly [string, string]>;
-  width: number;
-  testId: string;
-}) {
-  const strings = useStrings();
-  const s = p.field.state;
-  const value = s.state === "value" ? String(s.value ?? "") : "";
-  const known = p.options.some(([v]) => v === value);
-  return (
-    <select
-      title={p.field.error ? `${p.title} — ${p.field.error}` : p.title}
-      aria-label={p.title}
-      data-control-field={p.testId}
-      value={s.state === "value" ? value : "__none__"}
-      disabled={!p.field.commit}
-      onChange={(e) => {
-        if (e.target.value !== "__none__")
-          void p.field.commit?.(e.target.value);
-      }}
-      onKeyDown={(e) => e.stopPropagation()}
-      style={{ ...selectBox, width: p.width }}
-    >
-      {s.state !== "value" && (
-        <option value="__none__" disabled>
-          {s.state === "mixed" ? strings.t(M.mixed) : p.title}
-        </option>
-      )}
-      {p.options.map(([v, label]) => (
-        <option key={v} value={v}>
-          {label}
-        </option>
-      ))}
-      {s.state === "value" && !known && value !== "" && (
-        <option value={value}>{cleanStyleName(value)}</option>
-      )}
-    </select>
-  );
-}
-
-function Label({ children }: { children: ReactNode }) {
-  return (
-    <span
-      className="pg-ui-xs"
-      style={{ color: "var(--pg-muted-fg)", paddingLeft: 4 }}
-    >
-      {children}
-    </span>
-  );
-}
-
-const valueText: CSSProperties = {
-  fontFamily: "var(--font-mono)",
-  fontVariantNumeric: "tabular-nums",
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-};
-
-const selectBox: CSSProperties = {
-  height: 28,
-  padding: "0 6px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--chrome-divider)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-  flexShrink: 0,
-};

@@ -22,6 +22,8 @@
 // Kept apart from the hook so it runs in Node (the hook needs the shell).
 // See `page-position.ts` for the why.
 
+import { keepsOwnBox } from "@paged-media/shell";
+
 import type { PageItemId } from "../../commands/object";
 
 /** An axis-aligned box, `top < bottom`, `left < right`, in points. */
@@ -104,4 +106,12 @@ export function innerBoundsFor(
   const tx = leaf.transform?.[4] ?? 0;
   const ty = leaf.transform?.[5] ?? 0;
   return [box.top - ty, box.left - tx, box.bottom - ty, box.right - tx];
+}
+
+/** Can this leaf be RESIZED about a reference point (editor ADR 1252)? A
+ *  box kind that keeps a box in its own axes: turned or mirrored, but not
+ *  sheared. Its inner box is written, its transform kept, so the chosen
+ *  point stays where it is on the page. */
+export function resizableLeaf(leaf: PlacedLeaf | null): leaf is PlacedLeaf {
+  return !!leaf && BOX_KINDS.has(leaf.id.kind) && keepsOwnBox(leaf.transform);
 }
