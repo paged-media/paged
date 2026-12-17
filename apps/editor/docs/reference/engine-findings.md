@@ -313,7 +313,7 @@ pathfinder verbs remove their inputs through the same path.
 removed item's own ref from any group that holds it (capturing the
 group + slot in the inverse, as `z_slot` is captured).
 
-**What the editor does meanwhile** (`apps/canvas/src/commands/object-commands.ts`):
+**What the editor does meanwhile** (`apps/canvas/src/commands/object/`):
 a selected item inside a group that is staying is refused before the
 wire; for everything else the member tables of the surviving groups are
 read back after the delete and, on a difference, the delete is undone

@@ -23,7 +23,7 @@
 // Both used to project `frameBounds`, and `frameBounds` is the item's
 // INNER box: the last step onto the page is its `ItemTransform`. So
 // the numbers stood still while the object moved — after a nudge (which
-// writes the transform, `object-commands.ts` fact 7), after a rotation,
+// writes the transform, `commands/object/index.ts` fact 7), after a rotation,
 // after a drag of a rotated frame — and on a document authored by
 // InDesign, where frames routinely carry a translation, they never
 // described the page at all. And typing into them wrote `frameBounds`
@@ -60,7 +60,7 @@ import {
   OBJECT_DIAGNOSTIC_SOURCE,
   refusalOf,
   translationPlan,
-} from "../../commands/object-commands";
+} from "../../commands/object";
 import {
   composedBox,
   edgesWritable,

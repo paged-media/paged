@@ -130,7 +130,7 @@ import {
   OBJECT_KEYBINDINGS,
   OBJECT_MENU_ITEMS,
   type ObjectCommandDeps,
-} from "../../src/commands/object-commands";
+} from "../../src/commands/object";
 import {
   buildStrokeDashCommands,
   STROKE_DASH_DIAGNOSTIC_SOURCE,

@@ -45,7 +45,7 @@ import type {
 } from "@paged-media/client";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { objectVerbApplies } from "./object-commands";
+import { objectVerbApplies } from "./object";
 import { currentPageTarget } from "./insert-commands";
 import { downloadBytes } from "../document/shell-file-saver";
 

@@ -45,7 +45,7 @@ import { refusalText } from "@paged-media/panel-kit";
 import { DASH_PRESET_LENGTHS, dashArrayOp } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { isPageItem, objectVerbApplies } from "./object-commands";
+import { isPageItem, objectVerbApplies } from "./object";
 
 const M = defineMessages("app.strokeDashCommands", {
   solid: "Stroke: Solid",

@@ -30,7 +30,7 @@ import {
   buildAppCommands,
   PAGED_VIEW_GO_TO_PAGE,
 } from "../../../src/commands/app-commands";
-import { buildObjectCommands } from "../../../src/commands/object-commands";
+import { buildObjectCommands } from "../../../src/commands/object";
 
 const STATES: Record<string, unknown> = {
   noDocument: {},

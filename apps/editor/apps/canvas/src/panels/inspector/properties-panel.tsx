@@ -86,7 +86,7 @@ import {
   useOptionalThreading,
 } from "@paged-media/shell";
 
-import { groupMembersOf } from "../../commands/object-commands";
+import { groupMembersOf } from "../../commands/object";
 import { appCatalogRegistry } from "../catalog-registry";
 import { characterComposition } from "../type/character.composition";
 import { frameFittingComposition } from "../geometry/frame-fitting.composition";

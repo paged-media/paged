@@ -318,7 +318,7 @@ import {
   ungroupSelection,
   unlockAllOnSpread,
   type ObjectCommandDeps,
-} from "../commands/object-commands";
+} from "../commands/object";
 import {
   CANVAS_CONTEXT_MENU_COMMAND,
   CANVAS_CONTEXT_MENU_KEYBINDINGS,

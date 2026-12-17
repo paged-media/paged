@@ -27,7 +27,7 @@
       "documentShapeProvider": "The page's journal reports the shape of the document of the editor that registered last; an editor's unregister clears only its own.",
       "loadedPlugins": "The page's journal roster of the bundles loaded on the page (the same bundles in every editor of a build)."
     },
-    "apps/canvas/src/commands/object-commands.ts": {
+    "apps/canvas/src/commands/object/run/nudge.ts": {
       "NUDGE_QUEUES": "A WeakMap keyed by the editor's engine client: one queue per engine, so per editor by construction, and dropped with the client."
     },
     "apps/canvas/src/commands/clipboard-commands.ts": {

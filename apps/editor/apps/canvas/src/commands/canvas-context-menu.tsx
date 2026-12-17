@@ -82,7 +82,7 @@ import {
   PAGED_OBJECT_SEND_BACKWARD,
   PAGED_OBJECT_SEND_TO_BACK,
   PAGED_OBJECT_UNGROUP,
-} from "./object-commands";
+} from "./object";
 import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
 import { PAGED_OBJECT_ADD_CONSTRAINT } from "../constraints/add-constraint";

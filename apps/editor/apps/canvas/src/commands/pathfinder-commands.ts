@@ -62,7 +62,7 @@ import type {
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { objectVerbApplies } from "./object-commands";
+import { objectVerbApplies } from "./object";
 
 /** The six region verbs' wire op names: the `Mutation` variants that take a
  *  bare `{ elementIds }`. */

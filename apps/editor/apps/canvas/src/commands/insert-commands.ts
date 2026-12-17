@@ -102,7 +102,7 @@ import {
 import { layoutPages, type PageRect } from "../ui/layout";
 import { pickFiles } from "../document/shell-file-picker";
 import type { PlaceDropPayload } from "@paged-media/shell";
-import { refusalOf } from "./object-commands";
+import { refusalOf } from "./object";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.insertCommands", {

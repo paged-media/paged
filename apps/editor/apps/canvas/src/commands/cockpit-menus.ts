@@ -154,7 +154,7 @@ export const COCKPIT_MENU_SEAMS: MenuItemContribution[] = [
   //
   // `Arrange` and `Group` were seams here until the `paged.object.*`
   // command layer landed; they are now REAL entries registered from
-  // `object-commands.ts` (Bring to front / Bring forward / Send
+  // `commands/object/` (Bring to front / Bring forward / Send
   // backward / Send to back, and Group / Ungroup / Select parent
   // group), so the stubs are gone rather than duplicated — the
   // MenuRegistry treats a path as its dedupe key and would throw on

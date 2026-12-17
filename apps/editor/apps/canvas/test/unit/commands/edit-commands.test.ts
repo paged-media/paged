@@ -53,7 +53,7 @@ import {
   buildObjectCommands,
   OBJECT_KEYBINDINGS,
   OBJECT_MENU_ITEMS,
-} from "../../../src/commands/object-commands";
+} from "../../../src/commands/object";
 import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/appearance/global-light-dialog";
 import {
   SELECT_ALL_COMMAND,

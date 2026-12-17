@@ -48,7 +48,7 @@ import { buildTransformCommands } from "../../../src/commands/transform-commands
 import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
 import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
 import { buildInsertCommands } from "../../../src/commands/insert-commands";
-import { buildObjectCommands } from "../../../src/commands/object-commands";
+import { buildObjectCommands } from "../../../src/commands/object";
 import { buildStrokeDashCommands } from "../../../src/commands/stroke-dash-commands";
 import { buildAppearanceCommands } from "../../../src/commands/appearance-commands";
 import { buildStarCommands } from "../../../src/commands/star-commands";

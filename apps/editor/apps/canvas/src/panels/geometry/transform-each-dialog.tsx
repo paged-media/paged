@@ -60,7 +60,7 @@ import { LengthInput, NumberInput } from "@paged-media/ui";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
-import { objectVerbApplies } from "../../commands/object-commands";
+import { objectVerbApplies } from "../../commands/object";
 import {
   REFERENCE_POINTS,
   TRANSFORM_EACH_COMMAND,

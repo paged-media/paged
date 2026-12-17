@@ -49,7 +49,7 @@ import {
   PAGED_EDIT_SELECT_ABOVE,
   PAGED_EDIT_SELECT_BELOW,
 } from "./canvas-context-menu";
-import { objectVerbApplies } from "./object-commands";
+import { objectVerbApplies } from "./object";
 import { OBJECT_TREE_SURFACE } from "../ui/A11yObjectTree";
 
 const M = defineMessages("app.a11yCommands", {

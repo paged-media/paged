@@ -48,7 +48,7 @@ import type { CanvasClient, ElementId, Mutation } from "@paged-media/client";
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { isPageItem, objectVerbApplies } from "./object-commands";
+import { isPageItem, objectVerbApplies } from "./object";
 import {
   addFill,
   addStroke,

@@ -49,7 +49,7 @@ import {
 } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { objectVerbApplies } from "./object-commands";
+import { objectVerbApplies } from "./object";
 
 const M = defineMessages("app.cornerCommands", {
   rounded: "Corners: Rounded",

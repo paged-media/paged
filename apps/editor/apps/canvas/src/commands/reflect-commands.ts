@@ -61,7 +61,7 @@ import {
 } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { objectVerbApplies } from "./object-commands";
+import { objectVerbApplies } from "./object";
 import { readSpreadTargets, type SpreadReadClient } from "./spread-targets";
 import { transformOpFor, type SpreadTarget } from "./transform-targets";
 import type { ElementId } from "@paged-media/client";
