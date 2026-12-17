@@ -910,6 +910,8 @@
   "shell.feedback.dismiss": "Verwerfen",
   "shell.feedback.close": "Schließen",
   "shell.feedback.repeated": "{count}×",
+  "shell.feedback.revision": "Revision {revision}",
+  "shell.feedback.revisionStale": "Das Dokument hat sich nach Revision {revision} geändert. Dieses Ergebnis bleibt, wie es war.",
   "shell.feedback.region": "Benachrichtigungen",
   "shell.feedbackActions.shell": "Vorgang",
   "shell.feedbackActions.engine": "Letzter Schritt",

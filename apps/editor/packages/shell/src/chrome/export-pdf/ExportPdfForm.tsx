@@ -234,7 +234,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
             total,
           }),
       })
-      .then(({ bytes, diagnostics: reported, findings: found0 }) => {
+      .then(({ bytes, diagnostics: reported, findings: found0, revision }) => {
         const diagnostics = reported ?? [];
         const findings = found0 ?? [];
         // UXI-FIL-005: what the engine answered must BE a PDF before it is
@@ -299,6 +299,8 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
             : {}),
           key: PDF_EXPORT_FEEDBACK_KEY,
           source: "paged.export",
+          // The revision the pages were written from (11.32).
+          ...(revision ? { revision } : {}),
         });
       })
       .catch((err: unknown) => {

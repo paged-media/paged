@@ -945,6 +945,7 @@ export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
+export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
 export {
   nextPdfRun,
   notifyExportPdfDialog,

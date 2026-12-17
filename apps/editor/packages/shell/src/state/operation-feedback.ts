@@ -121,6 +121,11 @@ export interface OperationReport {
   /** Keep a failure in Problems until it is resolved or dismissed (an
    *  unresolved document issue), besides its toast. */
   persistent?: boolean;
+  /** The document and revision the result is of (Direct Layout 11.32):
+   *  an export's, as the engine's reply stamps it (protocol 91). The
+   *  feedback shows it, and once the document moves on says the result
+   *  still describes that revision; it never takes a later one's. */
+  revision?: { docId: string; revision: number };
 }
 
 /** A report on the toast channel. */
@@ -203,6 +208,9 @@ const M = defineMessages("shell.feedback", {
   dismiss: "Dismiss",
   close: "Close",
   repeated: "{count}×",
+  revision: "Revision {revision}",
+  revisionStale:
+    "The document changed after revision {revision}. This result stays as it was.",
   region: "Notifications",
 });
 
