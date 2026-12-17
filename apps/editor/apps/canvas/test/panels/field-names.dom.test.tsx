@@ -92,19 +92,23 @@ describe("Field labels", () => {
     // A screen reader hears which inspector each field is in.
     for (const [label, inParagraph, inStyle] of pairs) {
       expect(
-        paragraph.getByRole("textbox", { name: `${label} Paragraph` }),
+        paragraph.getByRole("spinbutton", { name: `${label} Paragraph` }),
       ).toBe(input(PARAGRAPH, inParagraph));
       expect(
         styleOptions
-          .getAllByRole("textbox", { name: `${label} Style options` })
+          .getAllByRole("spinbutton", { name: `${label} Style options` })
           .includes(input(STYLE_OPTIONS, inStyle)),
       ).toBe(true);
       // Neither panel's field takes the other's name.
       expect(
-        paragraph.queryAllByRole("textbox", { name: `${label} Style options` }),
+        paragraph.queryAllByRole("spinbutton", {
+          name: `${label} Style options`,
+        }),
       ).toEqual([]);
       expect(
-        styleOptions.queryAllByRole("textbox", { name: `${label} Paragraph` }),
+        styleOptions.queryAllByRole("spinbutton", {
+          name: `${label} Paragraph`,
+        }),
       ).toEqual([]);
     }
     // The visible label focuses the style name input, and nothing else.

@@ -82,7 +82,7 @@ describe("Inspector layout", () => {
       )!;
     // A negative X: 35 pt left of the page.
     await h.typeInto(field("x"), "-12.35");
-    expect(field("x").value).toBe("-12.35 mm");
+    expect(field("x").value).toBe("\u221212.35 mm");
     const grid = field("x").closest<HTMLElement>("[data-field-grid]")!;
     const resize = (width: number) =>
       h.act(() => observed.get(grid)?.([{ contentRect: { width } }]));
@@ -92,12 +92,12 @@ describe("Inspector layout", () => {
     expect(grid.hasAttribute("data-stacked")).toBe(false);
     expect(grid.style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
 
-    // 240 px: a cell would be narrower than "X -12.35 mm"; stacked.
+    // 240 px: a cell would be narrower than "X −12.35 mm"; stacked.
     await resize(gridIn(240));
     expect(grid.hasAttribute("data-stacked")).toBe(true);
     expect(grid.style.gridTemplateColumns).toBe("repeat(1, minmax(0, 1fr))");
     // The values are whole: the minus sign, the decimals, the unit.
-    expect(field("x").value).toBe("-12.35 mm");
+    expect(field("x").value).toBe("\u221212.35 mm");
     expect(field("y").value).toBe("141.11 mm");
     expect(field("width").value).toBe("45.16 mm");
     expect(field("height").value).toBe("35.28 mm");

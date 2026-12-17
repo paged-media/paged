@@ -89,11 +89,14 @@ function PopoverContent({
     tier: "menu",
     enabled: close !== null,
     // The uppermost layer of its editor, for a press not typed in a dialog
-    // (the palette's own Escape stays the palette's, UXI-T23).
+    // (the palette's own Escape stays the palette's, UXI-T23), nor in a
+    // field holding a draft: that Escape restores the draft and leaves the
+    // popover open (Direct Layout 11.16).
     isActive: (event) =>
       content.current !== null &&
       uppermostLayerIn(scope) === layerOf(content.current) &&
-      !inDialogLayer(event.target),
+      !inDialogLayer(event.target) &&
+      !(event.target as Element | null)?.closest?.("[data-field-draft]"),
     resolve: () => close?.(),
   });
   return (
