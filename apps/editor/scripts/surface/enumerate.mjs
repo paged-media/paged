@@ -322,6 +322,14 @@ function formerPathsOf(node) {
   return paths.length > 0 ? paths : undefined;
 }
 
+/** An evaluated `formerPaths` value: its known strings, else undefined. */
+function stringList(value) {
+  const list = plain(value);
+  if (!Array.isArray(list)) return undefined;
+  const paths = list.filter((p) => typeof p === "string");
+  return paths.length > 0 ? paths : undefined;
+}
+
 // ── host (the editor itself) ─────────────────────────────────────────
 
 const HOST_ROOTS = ["apps/editor/apps/canvas/src", "apps/editor/packages"];
@@ -559,9 +567,18 @@ function pluginScan(ev, root, bundle) {
           out.unresolved.push({ kind: "menu", at, file: f });
           return;
         }
-        for (const [path, command] of valuesOf(
+        // A table-driven bundle names each row's former paths in its table
+        // (`for (const [path, suffix, group, formerPaths] of ENTRIES)`):
+        // they are evaluated with the path, per binding context, where a
+        // literal list in the call is read as it stands.
+        const former = v("formerPaths");
+        const literal = formerPathsOf(former);
+        const evaluated = former !== null && literal === undefined;
+        for (const [path, command, formerPaths] of valuesOf(
           ev,
-          [v("path"), v("command")],
+          evaluated
+            ? [v("path"), v("command"), former]
+            : [v("path"), v("command")],
           arg,
         )) {
           if (typeof path !== "string" || typeof command !== "string")
@@ -572,7 +589,7 @@ function pluginScan(ev, root, bundle) {
               command,
               at,
               file: f,
-              formerPaths: formerPathsOf(v("formerPaths")),
+              formerPaths: evaluated ? stringList(formerPaths) : literal,
             });
         }
       } else {
