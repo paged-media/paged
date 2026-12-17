@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 996,
+    "command": 997,
     "keybinding": 217,
-    "menu": 719,
+    "menu": 720,
     "panel": 153,
     "tool": 123
   },
@@ -5001,6 +5001,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.workspace.allPanels",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.workspace.movePanel",
       "kind": "command",
       "owner": "editor"
@@ -9677,6 +9682,11 @@
     },
     {
       "id": "menu:Window/*",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/All panels…",
       "kind": "menu",
       "owner": "editor"
     },

@@ -58,6 +58,7 @@ import type { ShellBodyProps } from "../shell-body";
 import { ShellNotices, ShellServices } from "../ShellServices";
 import { useAllocator } from "./allocation";
 import { DirectHeader } from "./DirectHeader";
+import { DirectPanelPicker } from "./DirectPanelPicker";
 import { Dock } from "./Dock";
 import { DocumentRow } from "./DocumentRow";
 import { MovePanelDialog } from "./MovePanelDialog";
@@ -179,6 +180,7 @@ export function DirectBody({
 
       <ShellServices sinks={sinks} />
       <MovePanelDialog />
+      <DirectPanelPicker />
       <FocusOptionsDialog />
 
       {/* The canvas app's integration hooks; renders nothing. */}

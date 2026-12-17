@@ -103,6 +103,7 @@ import {
 } from "./layout-model";
 import { loadLayout, saveLayout } from "./layout-store";
 import { NOTHING_HIDDEN, sameAllocation, type Allocation } from "./allocator";
+import { openPanelPicker } from "../../chrome/PanelPicker";
 import { DL } from "./messages";
 
 defineMessages("menu", {
@@ -114,6 +115,8 @@ export const WORKSPACE_UNDO_COMMAND = "paged.workspace.undo";
 export const WORKSPACE_REDO_COMMAND = "paged.workspace.redo";
 /** "Move panel…" for the panel shown last (DL-07.02). */
 export const MOVE_PANEL_COMMAND = "paged.workspace.movePanel";
+/** "All panels…": the panel picker (DL-07.01). */
+export const ALL_PANELS_COMMAND = "paged.workspace.allPanels";
 
 export interface DirectLayoutState {
   /** The key of the workspace on show: the workflow mode's id, or the name
@@ -568,8 +571,8 @@ function useLatest<T>(value: T): { current: T } {
 }
 
 /** The workspace's history, for Window ▸ Undo / Redo workspace change,
- *  and Window ▸ Move panel… (the Direct body's own rows: the cockpit's
- *  menu tree never shows them). */
+ *  Window ▸ Move panel… and Window ▸ All panels… (the Direct body's own
+ *  rows: the cockpit's menu tree never shows them). */
 function useWorkspaceHistoryCommands(): void {
   const registries = useRegistries();
   useEffect(() => {
@@ -596,6 +599,18 @@ function useWorkspaceHistoryCommands(): void {
         handler: (paged) => {
           controllerOf(paged).movePanel?.();
         },
+      }),
+      registries.commands.register({
+        id: ALL_PANELS_COMMAND,
+        title: t(DL.allPanelsCommand),
+        category: "Window",
+        handler: (paged) => openPanelPicker(scopeOf(paged), null),
+      }),
+      registries.menus.register({
+        path: "Window/All panels…",
+        command: ALL_PANELS_COMMAND,
+        order: 1,
+        group: "workspace",
       }),
       registries.menus.register({
         path: "Window/Undo workspace change",

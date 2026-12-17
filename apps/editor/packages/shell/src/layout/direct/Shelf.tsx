@@ -37,7 +37,6 @@ import { useEffect, useId, useState, type CSSProperties } from "react";
 
 import { onDocumentChange } from "@paged-media/client";
 
-import { cockpitActionsOf } from "../../cockpit/cockpit-state-context";
 import { FOCUS_WORKSPACE_COMMAND } from "../../cockpit/focus-workspace";
 import { PanelHost } from "../../cockpit/PanelHost";
 import { ZOOM } from "../../chrome/messages";
@@ -48,6 +47,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { openPanelPicker } from "../../chrome/PanelPicker";
 import { Icon } from "../../icons";
 import { useNavigationHistoryState } from "../../state/camera-context";
 import { useCanvasClient } from "../../state/canvas-client-context";
@@ -383,45 +383,22 @@ function FullScreenButton() {
   );
 }
 
-/** Every panel the editor offers; choosing one opens it. */
+/** Every panel the editor offers, in the All panels picker (07.01). */
 function AllPanels() {
   const strings = useStrings();
   const scope = useEditorScope();
-  const registries = useRegistries();
-  const panels = useRegistryView(registries.panels);
-  const features = useRegistryView(registries.features);
-  const list = panels
-    .list()
-    .filter((p) => !p.devOnly && features.allows("panel", p.id))
-    .sort((a, b) => a.title.localeCompare(b.title));
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        data-dl-all-panels
-        aria-label={strings.t(DL.allPanels)}
-        style={shelfButtonStyle(false)}
-      >
-        <Icon name="ui-grid" size={14} />
-        {strings.t(DL.allPanels)}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        side="top"
-        sideOffset={4}
-        aria-label={strings.t(DL.findPanel)}
-        style={{ maxHeight: 420, overflowY: "auto" }}
-      >
-        {list.map((p) => (
-          <DropdownMenuItem
-            key={p.id}
-            data-dl-all-panels-item={p.id}
-            onSelect={() => cockpitActionsOf(scope).openPanel?.(p.id)}
-          >
-            {p.title}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      type="button"
+      data-dl-all-panels
+      aria-haspopup="dialog"
+      aria-label={strings.t(DL.allPanels)}
+      onClick={() => openPanelPicker(scope, null)}
+      style={shelfButtonStyle(false)}
+    >
+      <Icon name="ui-grid" size={14} />
+      {strings.t(DL.allPanels)}
+    </button>
   );
 }
 

@@ -67,12 +67,12 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { openPanelPicker } from "../../chrome/PanelPicker";
 import { Icon } from "../../icons";
-import type { PanelContribution } from "../../registries/panel";
+import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import { groupMinHeight } from "./allocator";
@@ -83,7 +83,6 @@ import {
   dockCollapseId,
   dockWidth,
   groupHeight,
-  locate,
   type LayoutGroup,
 } from "./layout-model";
 import { DL } from "./messages";
@@ -98,15 +97,6 @@ function usePanelsShown() {
     panels,
     shows: (id: string) =>
       panels.get(id) !== undefined && features.allows("panel", id),
-    /** Panels a user may add: offered, not developer-only, not already
-     *  in the workspace. */
-    addable: (open: (id: string) => boolean): PanelContribution[] =>
-      panels
-        .list()
-        .filter(
-          (p) => !p.devOnly && features.allows("panel", p.id) && !open(p.id),
-        )
-        .sort((a, b) => a.title.localeCompare(b.title)),
   };
 }
 
@@ -174,17 +164,20 @@ export function Dock({ side, stripHidden = false, hidden = false }: DockProps) {
   );
   const region = side === "left" ? "left-dock" : "right-dock";
 
-  if (closed || drawer) {
-    // A strip with the dock's button; the dock's panels stay mounted,
-    // hidden. A drawer opens over the canvas; a closed dock opens again.
-    // While a tab is dragged a closed dock's strip is a destination (a
-    // new group at its end).
-    const open = drawer && (drawerOpen || dragging);
-    return (
-      <div
-        style={{ ...stripHolderStyle, display: hidden ? "none" : "flex" }}
-        data-dl-dock-state={closed ? "closed" : "drawer"}
-      >
+  // One tree whatever the dock's state, so its panels stay mounted (and
+  // keep their own state) while it is closed or a drawer: a strip with the
+  // dock's button when it is not docked, then the dock itself, docked,
+  // over the canvas as an open drawer, or hidden. While a tab is dragged a
+  // closed dock's strip is a destination (a new group at its end).
+  const away = closed || drawer;
+  const open = drawer && (drawerOpen || dragging);
+  const docked = !away;
+  return (
+    <div
+      style={{ ...stripHolderStyle, display: hidden ? "none" : "flex" }}
+      data-dl-dock-state={closed ? "closed" : drawer ? "drawer" : undefined}
+    >
+      {away && (
         <div
           data-dl-dock={closed && dragging ? side : undefined}
           style={collapsedStripStyle(closed && dragging)}
@@ -214,59 +207,45 @@ export function Dock({ side, stripHidden = false, hidden = false }: DockProps) {
             </span>
           )}
         </div>
-        <aside
-          id={domId}
-          aria-label={label}
-          data-dl-region={region}
-          data-dl-dock={open ? side : undefined}
-          data-dl-drawer-dock={drawer ? "" : undefined}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && open) {
-              e.stopPropagation();
-              setDrawerOpen(false);
-            }
-          }}
-          style={{
-            ...dockStyle,
-            width,
-            display: open ? "flex" : "none",
-            ...(open ? drawerStyle(side) : {}),
-          }}
-        >
-          {column}
-          {drawer && (
-            <button
-              type="button"
-              data-dl-pin-dock={side}
-              onClick={() => {
-                keepOpen(id);
-                setDrawerOpen(false);
-              }}
-              style={pinDockStyle}
-            >
-              <Icon name="ui-pin" size={14} />
-              {strings.t(DL.keepDocked)}
-            </button>
-          )}
-        </aside>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      {side === "right" && !hidden && splitter}
+      )}
+      {side === "right" && docked && splitter}
       <aside
         id={domId}
         aria-label={label}
         data-dl-region={region}
-        data-dl-dock={side}
-        style={{ ...dockStyle, width, display: hidden ? "none" : "flex" }}
+        data-dl-dock={docked || open ? side : undefined}
+        data-dl-drawer-dock={drawer ? "" : undefined}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            e.stopPropagation();
+            setDrawerOpen(false);
+          }
+        }}
+        style={{
+          ...dockStyle,
+          width,
+          display: !hidden && (docked || open) ? "flex" : "none",
+          ...(open ? drawerStyle(side) : {}),
+        }}
       >
         {column}
+        {drawer && (
+          <button
+            type="button"
+            data-dl-pin-dock={side}
+            onClick={() => {
+              keepOpen(id);
+              setDrawerOpen(false);
+            }}
+            style={pinDockStyle}
+          >
+            <Icon name="ui-pin" size={14} />
+            {strings.t(DL.keepDocked)}
+          </button>
+        )}
       </aside>
-      {side === "left" && !hidden && splitter}
-    </>
+      {side === "left" && docked && splitter}
+    </div>
   );
 }
 
@@ -494,7 +473,8 @@ export function GroupHeader({
   const strings = useStrings();
   const layout = useDirectLayout();
   const docking = useDocking();
-  const { panels, addable } = usePanelsShown();
+  const { panels } = usePanelsShown();
+  const scope = useEditorScope();
   const [stripEl, setStripEl] = useState<HTMLDivElement | null>(null);
   const title = (id: string) => panels.get(id)?.title ?? id;
   const activeTab = group.tabs.find((t) => t.id === active);
@@ -541,7 +521,6 @@ export function GroupHeader({
     e.preventDefault();
     focusTab(next);
   };
-  const candidates = addable((id) => locate(layout.workspace, id) !== null);
   const groupName = title(tabs[0] ?? "");
   const dockSide =
     (Object.entries(layout.workspace.docks).find(([, d]) =>
@@ -606,40 +585,17 @@ export function GroupHeader({
         })}
       </div>
       <div style={toolsStyle}>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            data-dl-add-panel
-            aria-label={strings.t(DL.addPanel)}
-            title={strings.t(DL.addPanel)}
-            style={iconButtonStyle}
-          >
-            <Icon name="ui-plus" size={14} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            sideOffset={4}
-            style={{ maxHeight: 360, overflowY: "auto" }}
-          >
-            <DropdownMenuLabel>
-              {strings.t(DL.addPanelHeading)}
-            </DropdownMenuLabel>
-            {candidates.length === 0 ? (
-              <DropdownMenuItem disabled>
-                {strings.t(DL.noPanelToAdd)}
-              </DropdownMenuItem>
-            ) : (
-              candidates.map((p) => (
-                <DropdownMenuItem
-                  key={p.id}
-                  data-dl-add={p.id}
-                  onSelect={() => layout.add(group.id, p.id)}
-                >
-                  {p.title}
-                </DropdownMenuItem>
-              ))
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <button
+          type="button"
+          data-dl-add-panel
+          aria-haspopup="dialog"
+          aria-label={strings.t(DL.addPanel)}
+          title={strings.t(DL.addPanel)}
+          onClick={() => openPanelPicker(scope, group.id)}
+          style={iconButtonStyle}
+        >
+          <Icon name="ui-plus" size={14} />
+        </button>
         {active !== null && (
           <button
             type="button"

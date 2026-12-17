@@ -67,6 +67,11 @@ export const DL = defineMessages("shell.directLayout", {
   movePanel: "Move {panel}…",
   movePanelCommand: "Move panel…",
   previousView: "Return to previous view",
+  allPanelsCommand: "All panels…",
+  locationLeft: "Left dock · {group} group",
+  locationRight: "Right dock · {group} group",
+  locationLeftHidden: "Left dock · {group} group · hidden",
+  locationRightHidden: "Right dock · {group} group · hidden",
   movePanelTitle: "Move {panel}",
   moveTo: "Move to",
   moveGroupChoice:

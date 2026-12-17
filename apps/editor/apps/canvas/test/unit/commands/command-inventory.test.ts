@@ -126,7 +126,7 @@ const SITES: Record<string, number> = {
   // Editor ADR 1251 — the Direct Layout workspace's preview toggle and its
   // own undo stack.
   "packages/shell/src/layout/direct/flag.ts": 1,
-  "packages/shell/src/layout/direct/direct-layout-state.tsx": 3,
+  "packages/shell/src/layout/direct/direct-layout-state.tsx": 4,
   // The Direct Layout body's Focus workspace options (the brief's 07.12).
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": 1,
   // The app tables, and the host actions as commands (hostCommands).
@@ -207,6 +207,7 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.workspace.undo",
     "paged.workspace.redo",
     "paged.workspace.movePanel",
+    "paged.workspace.allPanels",
   ],
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": [
     "paged.view.focusWorkspaceOptions",
