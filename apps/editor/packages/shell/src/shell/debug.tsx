@@ -86,15 +86,25 @@ export function DebugContextProbe({
           }
         : null,
       inspectorContext: cockpit?.inspectorContext ?? null,
+      // The registries are read when asked, not copied here: bundles and
+      // chrome register tools, commands and keys after the shell mounts,
+      // and nothing re-renders this probe when they do, so a copy went
+      // stale (537 of 1346 commands once the plug-ins had loaded).
       tools: {
         base: tool?.toolState.base ?? null,
         effective: tool?.effectiveTool ?? null,
-        registered: registries.tools.list().map((t) => t.id),
+        get registered() {
+          return registries.tools.list().map((t) => t.id);
+        },
       },
-      commands: registries.commands.list().map((c) => c.id),
-      keybindings: registries.keybindings
-        .list()
-        .map((k) => ({ key: k.key, command: k.command })),
+      get commands() {
+        return registries.commands.list().map((c) => c.id);
+      },
+      get keybindings() {
+        return registries.keybindings
+          .list()
+          .map((k) => ({ key: k.key, command: k.command }));
+      },
     };
   });
   return null;
