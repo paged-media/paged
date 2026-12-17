@@ -71,6 +71,7 @@ import {
   loadPdfPresets,
   presetChoices,
   storePdfPresets,
+  withPreset,
   withSavedPreset,
 } from "./presets";
 import {
@@ -101,7 +102,12 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   const [presets, setPresets] = useState(() => loadPdfPresets(scope));
   const [presetId, setPresetId] = useState("");
   const [naming, setNaming] = useState<string | null>(null);
-  const [profiles, setProfiles] = useState<string[]>([]);
+  // The profiles the engine holds already (a host's, or one loaded in
+  // Color settings before the dialog opened), and those registered while
+  // it is open.
+  const [profiles, setProfiles] = useState<string[]>(() => [
+    ...client.colorProfileNames(),
+  ]);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const abortRef = useRef<AbortController | null>(null);
   const [standardSeeded, setStandardSeeded] = useState(false);
@@ -165,7 +171,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     const preset = allPresets.find((p) => p.id === id);
     if (!preset) return;
     setForm((f) => {
-      const next = { ...f, ...preset.fields };
+      const next = withPreset(f, preset.fields, print, profiles);
       storePdfForm(scope, next);
       return next;
     });
