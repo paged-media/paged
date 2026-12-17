@@ -188,12 +188,7 @@ export function GradientEditor() {
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const loadDetail = useCallback(
-    (id: string | null) => {
-      if (!id) {
-        setDetail(null);
-        setStops([]);
-        return;
-      }
+    (id: string) => {
       void client
         .gradientDetail(id)
         .then((d) => {
@@ -232,7 +227,15 @@ export function GradientEditor() {
     return off;
   }, [client, refreshLists, loadDetail]);
 
-  useEffect(() => loadDetail(activeId), [activeId, loadDetail]);
+  // No active gradient, no detail (set while rendering, not from the
+  // effect); an active one is read when it changes.
+  if (!activeId && (detail !== null || stops.length > 0)) {
+    setDetail(null);
+    setStops([]);
+  }
+  useEffect(() => {
+    if (activeId) loadDetail(activeId);
+  }, [activeId, loadDetail]);
 
   // Commit the locally edited stop table as ONE editGradient.
   const commit = (nextStops: RampStop[], nextKind: string) => {

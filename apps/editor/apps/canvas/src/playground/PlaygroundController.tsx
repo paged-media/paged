@@ -44,9 +44,11 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   DemoSession,
+  createValueStore,
   demoSetGuideSide,
   type CanvasHandleLike,
   type SessionState,
@@ -108,6 +110,8 @@ function initialPrefs(storage: StorageAdapter, embed: boolean): GuidePrefs {
   };
 }
 
+const NO_STATEMENTS: Statement[] = [];
+
 const SPEEDS = [
   { label: "0.5×", name: "Half speed", ms: 500 },
   { label: "1×", name: "Normal speed", ms: 250 },
@@ -144,9 +148,20 @@ export function PlaygroundController(): React.ReactElement | null {
     error: null,
   });
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [statements, setStatements] = useState<Statement[]>([]);
-  const [chapters, setChapters] = useState<Statement[]>([]);
   const sessionRef = useRef<DemoSession | null>(null);
+  // The statements and chapters of the last session made: the session is
+  // the effect's own (it drives the live canvas), so the effect publishes
+  // it to a store the render reads.
+  const [shownSession] = useState(() =>
+    createValueStore<DemoSession | null>(null),
+  );
+  const shown = useSyncExternalStore(
+    shownSession.subscribe,
+    shownSession.get,
+    shownSession.get,
+  );
+  const statements = shown?.statements ?? NO_STATEMENTS;
+  const chapters = shown?.chapters ?? NO_STATEMENTS;
   const pillRef = useRef<HTMLButtonElement | null>(null);
   const collapseRef = useRef<HTMLButtonElement | null>(null);
   const moveFocus = useRef(false);
@@ -213,14 +228,13 @@ export function PlaygroundController(): React.ReactElement | null {
       speedMs,
     });
     sessionRef.current = session;
-    setStatements(session.statements);
-    setChapters(session.chapters);
+    shownSession.set(session);
     if (autoplay) session.play();
     return () => {
       session.restart(); // abort any in-flight run
       sessionRef.current = null;
     };
-  }, [current]);
+  }, [current, shownSession]);
 
   useEffect(() => {
     sessionRef.current?.setSpeed(speedMs);

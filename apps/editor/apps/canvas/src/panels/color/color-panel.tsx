@@ -406,12 +406,11 @@ function DocumentColourPanel() {
 export function AppliedColour({ swatchId }: { swatchId: string | null }) {
   const client = useCanvasClient();
   const [preview, setPreview] = useState<ColorPreview | null>(null);
+  // No swatch, no readout (set while rendering, not from the effect).
+  if (!swatchId && preview !== null) setPreview(null);
   useEffect(() => {
+    if (!swatchId) return;
     let cancelled = false;
-    if (!swatchId) {
-      setPreview(null);
-      return;
-    }
     const read = () =>
       void client.colorPreview(swatchId).then((p) => {
         if (!cancelled) setPreview(p);

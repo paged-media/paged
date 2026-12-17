@@ -233,18 +233,32 @@ function useAnchored(): AnchoredSnapshot {
   const single = elementSelection.length === 1 ? elementSelection[0] : null;
   const [props, setProps] = useState<ElementProperties | null>(null);
   const [loading, setLoading] = useState(false);
+  // The element by value, so an equal id in a new object does not refetch.
+  const singleKey = single ? JSON.stringify(single) : null;
 
-  useEffect(() => {
-    if (!single) {
+  // A new element (or client) starts loading, and no element shows
+  // nothing: set while rendering, when what the read follows changes.
+  const [readFor, setReadFor] = useState<{
+    client: typeof client;
+    key: string | null;
+  } | null>(null);
+  if (readFor?.client !== client || readFor.key !== singleKey) {
+    setReadFor({ client, key: singleKey });
+    if (singleKey === null) {
       setProps(null);
       setLoading(false);
-      return;
+    } else {
+      setLoading(true);
     }
+  }
+
+  useEffect(() => {
+    if (singleKey === null) return;
+    const id = JSON.parse(singleKey) as ElementId;
     let cancelled = false;
-    setLoading(true);
     const refetch = () => {
       client
-        .elementProperties(single)
+        .elementProperties(id)
         .then((p) => {
           if (!cancelled) {
             setProps(p);
@@ -264,7 +278,7 @@ function useAnchored(): AnchoredSnapshot {
       cancelled = true;
       off();
     };
-  }, [client, single ? JSON.stringify(single) : null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [client, singleKey]);
 
   const values: Partial<Record<PropertyPath, Value>> = {};
   let anchored = false;

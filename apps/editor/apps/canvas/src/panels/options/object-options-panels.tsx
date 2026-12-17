@@ -168,11 +168,10 @@ function useQuery(selector: string): {
     const d = model.objects.onDidChange(() => setTick((n) => n + 1));
     return () => d.dispose();
   }, [model]);
+  // No model, no objects (set while rendering, not from the effect).
+  if (!model && list?.length !== 0) setList([]);
   useEffect(() => {
-    if (!model) {
-      setList([]);
-      return;
-    }
+    if (!model) return;
     let cancelled = false;
     void model.objects
       .query(selector)
@@ -211,12 +210,12 @@ function useObjectNames(
     const d = model.objects.onDidChange(() => setTick((n) => n + 1));
     return () => d.dispose();
   }, [model]);
+  // No model or no addresses, no names (set while rendering, not from the
+  // effect).
+  if ((!model || key === "[]") && names.size > 0) setNames(new Map());
   useEffect(() => {
     const addresses = JSON.parse(key) as string[];
-    if (!model || addresses.length === 0) {
-      setNames(new Map());
-      return;
-    }
+    if (!model || addresses.length === 0) return;
     let cancelled = false;
     void Promise.all(addresses.map((a) => objectName(model, a, namePath))).then(
       (pairs) => {
@@ -339,14 +338,20 @@ function SwatchColorEditor({ address }: { address: string }) {
       : null;
   const [space, setSpace] = useState<string>("CMYK");
   const [text, setText] = useState("");
-  useEffect(() => {
+  // The draft follows the colour the document has: a new space or new
+  // channels replace it (set while rendering, React's "storing
+  // information from previous renders").
+  const shownKey = JSON.stringify([current?.space, current?.value]);
+  const [draftOf, setDraftOf] = useState<string | null>(null);
+  if (draftOf !== shownKey) {
+    setDraftOf(shownKey);
     setSpace(current?.space ?? "CMYK");
     setText(
       (current?.value ?? [])
         .map((n) => String(Math.round(n * 1000) / 1000))
         .join(", "),
     );
-  }, [current?.space, JSON.stringify(current?.value)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }
   const parts = text
     .split(/[\s,]+/)
     .filter(Boolean)
@@ -661,7 +666,7 @@ export function GradientOptionsPanel() {
             op="createGradient"
             label={strings.t(M.new)}
             testId="gradient-new"
-            prefill={{
+            prefill={() => ({
               spec: {
                 selfId: `Gradient/u${Date.now().toString(36)}`,
                 name: strings.t(M.newGradient),
@@ -671,7 +676,7 @@ export function GradientOptionsPanel() {
                   { stopColor: "Color/Black", locationPct: 100 },
                 ],
               },
-            }}
+            })}
           />
           <CoreCommandButton
             op="deleteGradient"
