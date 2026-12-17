@@ -56,11 +56,11 @@
     },
     "--chrome-header-h": {
       "group": "density",
-      "light": "46px",
-      "dark": "46px",
+      "light": "48px",
+      "dark": "48px",
       "densities": {
-        "comfortable": "52px",
-        "compact": "40px"
+        "comfortable": "54px",
+        "compact": "42px"
       }
     },
     "--chrome-icon": {
@@ -105,7 +105,7 @@
       "dark": "48px",
       "densities": {
         "comfortable": "54px",
-        "compact": "40px"
+        "compact": "42px"
       }
     },
     "--chrome-panel-bg": {
@@ -137,11 +137,11 @@
     },
     "--chrome-tabstrip-h": {
       "group": "density",
-      "light": "36px",
-      "dark": "36px",
+      "light": "38px",
+      "dark": "38px",
       "densities": {
-        "comfortable": "40px",
-        "compact": "30px"
+        "comfortable": "43px",
+        "compact": "33px"
       }
     },
     "--chrome-titlebar-h": {
@@ -150,7 +150,7 @@
       "dark": "34px",
       "densities": {
         "comfortable": "38px",
-        "compact": "28px"
+        "compact": "30px"
       }
     },
     "--chrome-toolbar-h": {
@@ -159,16 +159,52 @@
       "dark": "44px",
       "densities": {
         "comfortable": "50px",
-        "compact": "36px"
+        "compact": "39px"
+      }
+    },
+    "--density-bar-h": {
+      "group": "density",
+      "light": "76px",
+      "dark": "76px",
+      "densities": {
+        "comfortable": "86px",
+        "compact": "67px"
       }
     },
     "--density-control-h": {
       "group": "density",
-      "light": "30px",
-      "dark": "30px",
+      "light": "32px",
+      "dark": "32px",
       "densities": {
         "comfortable": "36px",
-        "compact": "26px"
+        "compact": "28px"
+      }
+    },
+    "--density-dock-gutter": {
+      "group": "density",
+      "light": "6px",
+      "dark": "6px",
+      "densities": {
+        "comfortable": "7px",
+        "compact": "5px"
+      }
+    },
+    "--density-field-radius": {
+      "group": "density",
+      "light": "4px",
+      "dark": "4px",
+      "densities": {
+        "comfortable": "5px",
+        "compact": "4px"
+      }
+    },
+    "--density-gap": {
+      "group": "density",
+      "light": "8px",
+      "dark": "8px",
+      "densities": {
+        "comfortable": "9px",
+        "compact": "7px"
       }
     },
     "--density-icon": {
@@ -182,11 +218,38 @@
     },
     "--density-pad": {
       "group": "density",
-      "light": "14px",
-      "dark": "14px",
+      "light": "12px",
+      "dark": "12px",
       "densities": {
-        "comfortable": "18px",
-        "compact": "10px"
+        "comfortable": "14px",
+        "compact": "11px"
+      }
+    },
+    "--density-pair-gap": {
+      "group": "density",
+      "light": "10px",
+      "dark": "10px",
+      "densities": {
+        "comfortable": "11px",
+        "compact": "9px"
+      }
+    },
+    "--density-panel-header-h": {
+      "group": "density",
+      "light": "38px",
+      "dark": "38px",
+      "densities": {
+        "comfortable": "43px",
+        "compact": "33px"
+      }
+    },
+    "--density-panel-radius": {
+      "group": "density",
+      "light": "5px",
+      "dark": "5px",
+      "densities": {
+        "comfortable": "6px",
+        "compact": "4px"
       }
     },
     "--density-row-h": {
@@ -194,8 +257,8 @@
       "light": "28px",
       "dark": "28px",
       "densities": {
-        "comfortable": "34px",
-        "compact": "24px"
+        "comfortable": "32px",
+        "compact": "25px"
       }
     },
     "--density-section-gap": {
@@ -203,8 +266,8 @@
       "light": "12px",
       "dark": "12px",
       "densities": {
-        "comfortable": "18px",
-        "compact": "8px"
+        "comfortable": "14px",
+        "compact": "11px"
       }
     },
     "--destructive": {

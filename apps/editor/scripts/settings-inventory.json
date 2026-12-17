@@ -40,7 +40,7 @@
       "key": "paged.density",
       "default": "professional",
       "values": ["comfortable", "professional", "compact"],
-      "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding, section spacing, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\")",
+      "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding and gaps, radii, the dock gutter, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\"). `professional` is labelled Standard, the Direct Layout reference density (editor ADR 1248 DL-D3)",
       "source": "apps/editor/packages/shell/src/state/density.ts",
       "marker": "\"paged.density\"",
       "sites": [

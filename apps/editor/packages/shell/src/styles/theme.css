@@ -249,47 +249,77 @@
   --dur-base: 200ms;
   --dur-slow: 320ms;
 
-  /* ── density (Professional, the default) ───────────────────── */
-  /* Editor ADR "Density presets": the interface's sizing, re-pointed by
-     [data-density] on the editor's root (state/density.ts). The canvas,
-     the document and its overlays never read these. */
-  --density-control-h: 30px; /* a chrome button or pill */
+  /* ── density (Standard, the default) ──────────────────────── */
+  /* Editor ADR "Density presets" (amended by ADR 1248 DL-D3): the
+     interface's sizing, re-pointed by [data-density] on the editor's root
+     (state/density.ts). The canvas, the document and its overlays never
+     read these. Standard (stored as `professional`) is the Direct Layout
+     brief's reference density (§04; docs/design/direct-layout/tokens.css):
+     header 48, bar 76, control 32, panel header 38, field radius 4, panel
+     radius 5, dock gutter 6, inset 12 (--density-pad), gap 8, pair gap 10.
+     The current cockpit's one-row toolbar keeps its own 44 px
+     (--chrome-toolbar-h); the 76 px two-row bar is the new shell's. */
+  --density-control-h: 32px; /* a control: a chrome button or pill */
   --density-row-h: 28px; /* an input row, a small button */
   --density-icon: 18px; /* a chrome glyph */
-  --density-pad: 14px; /* a panel's side padding */
+  --density-pad: 12px; /* a panel's side padding: the brief's panel inset */
   --density-section-gap: 12px; /* the space under a panel section */
-  --chrome-header-h: 46px; /* the header */
-  --chrome-toolbar-h: 44px; /* the context toolbar */
-  --chrome-tabstrip-h: 36px; /* the right dock's tab strip */
+  --density-bar-h: 76px; /* the Direct Layout control bar, two rows */
+  --density-panel-header-h: 38px; /* a dock group's header and tab row */
+  --density-field-radius: 4px; /* a field's corner */
+  --density-panel-radius: 5px; /* a panel's corner */
+  --density-dock-gutter: 6px; /* the gutter between dock groups */
+  --density-gap: 8px; /* the vertical gap between controls */
+  --density-pair-gap: 10px; /* the gap between paired fields */
+  --chrome-header-h: 48px; /* the header */
+  --chrome-toolbar-h: 44px; /* the current cockpit's one-row context toolbar */
+  --chrome-tabstrip-h: 38px; /* the right dock's tab strip: a panel header */
   --chrome-titlebar-h: 34px; /* the canvas's document title bar */
   --chrome-modebar-h: 48px; /* the mode bar */
 }
 
-/* ── density presets — Comfortable and Compact over the default ──── */
+/* ── density presets — Comfortable and Compact, derived from Standard ──
+ * Every length is Standard's times 9/8 (Comfortable) or 7/8 (Compact),
+ * rounded to the nearest pixel (a half up): one eighth either side of
+ * the reference. test/settings/density.dom.test.tsx holds them to it. */
 [data-paged-editor][data-density="comfortable"] {
   --density-control-h: 36px;
-  --density-row-h: 34px;
+  --density-row-h: 32px;
   --density-icon: 20px;
-  --density-pad: 18px;
-  --density-section-gap: 18px;
-  --chrome-header-h: 52px;
+  --density-pad: 14px;
+  --density-section-gap: 14px;
+  --density-bar-h: 86px;
+  --density-panel-header-h: 43px;
+  --density-field-radius: 5px;
+  --density-panel-radius: 6px;
+  --density-dock-gutter: 7px;
+  --density-gap: 9px;
+  --density-pair-gap: 11px;
+  --chrome-header-h: 54px;
   --chrome-toolbar-h: 50px;
-  --chrome-tabstrip-h: 40px;
+  --chrome-tabstrip-h: 43px;
   --chrome-titlebar-h: 38px;
   --chrome-modebar-h: 54px;
 }
 
 [data-paged-editor][data-density="compact"] {
-  --density-control-h: 26px;
-  --density-row-h: 24px;
+  --density-control-h: 28px;
+  --density-row-h: 25px;
   --density-icon: 16px;
-  --density-pad: 10px;
-  --density-section-gap: 8px;
-  --chrome-header-h: 40px;
-  --chrome-toolbar-h: 36px;
-  --chrome-tabstrip-h: 30px;
-  --chrome-titlebar-h: 28px;
-  --chrome-modebar-h: 40px;
+  --density-pad: 11px;
+  --density-section-gap: 11px;
+  --density-bar-h: 67px;
+  --density-panel-header-h: 33px;
+  --density-field-radius: 4px;
+  --density-panel-radius: 4px;
+  --density-dock-gutter: 5px;
+  --density-gap: 7px;
+  --density-pair-gap: 9px;
+  --chrome-header-h: 42px;
+  --chrome-toolbar-h: 39px;
+  --chrome-tabstrip-h: 33px;
+  --chrome-titlebar-h: 30px;
+  --chrome-modebar-h: 42px;
 }
 
 /* ── DARK — deep zinc, the lifted blue accent, a near-black canvas
