@@ -27,6 +27,7 @@ import {
   createCommandRegistry,
   createEditorScope,
   TRANSFORM_MEMORY,
+  routeAddress,
 } from "@paged-media/shell";
 import { compose, reflectMatrix, type Affine } from "@paged-media/helpers";
 import { covers } from "@paged-media/test-kit";
@@ -386,27 +387,35 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     covers("menu:Object/Transform/Reflect vertically");
     covers("menu:Object/Transform/Reflect…");
     covers("menu:Object/Transform/Transform again");
-    expect(REFLECT_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
+    expect(REFLECT_MENU_ITEMS.map((m) => [routeAddress(m), m.command])).toEqual(
       [
-        "Object/Transform/Reflect horizontally",
-        PAGED_TRANSFORM_REFLECT_HORIZONTAL,
+        [
+          "Object/Transform/Reflect horizontally",
+          PAGED_TRANSFORM_REFLECT_HORIZONTAL,
+        ],
+        [
+          "Object/Transform/Reflect vertically",
+          PAGED_TRANSFORM_REFLECT_VERTICAL,
+        ],
+        ["Object/Transform/Reflect…", PAGED_TRANSFORM_REFLECT_OPTIONS],
+        ["Object/Transform/Transform again", PAGED_TRANSFORM_AGAIN],
+        ["Object/Transform/Rotate 90° clockwise", PAGED_TRANSFORM_ROTATE_90_CW],
+        [
+          "Object/Transform/Rotate 90° counterclockwise",
+          PAGED_TRANSFORM_ROTATE_90_CCW,
+        ],
+        [
+          "Object/Transform/Rotate 15° clockwise",
+          PAGED_TRANSFORM_ROTATE_STEP_CW,
+        ],
+        [
+          "Object/Transform/Rotate 15° counterclockwise",
+          PAGED_TRANSFORM_ROTATE_STEP_CCW,
+        ],
+        ["Object/Transform/Scale up 10%", PAGED_TRANSFORM_SCALE_UP],
+        ["Object/Transform/Scale down 10%", PAGED_TRANSFORM_SCALE_DOWN],
       ],
-      ["Object/Transform/Reflect vertically", PAGED_TRANSFORM_REFLECT_VERTICAL],
-      ["Object/Transform/Reflect…", PAGED_TRANSFORM_REFLECT_OPTIONS],
-      ["Object/Transform/Transform again", PAGED_TRANSFORM_AGAIN],
-      ["Object/Transform/Rotate 90° clockwise", PAGED_TRANSFORM_ROTATE_90_CW],
-      [
-        "Object/Transform/Rotate 90° counterclockwise",
-        PAGED_TRANSFORM_ROTATE_90_CCW,
-      ],
-      ["Object/Transform/Rotate 15° clockwise", PAGED_TRANSFORM_ROTATE_STEP_CW],
-      [
-        "Object/Transform/Rotate 15° counterclockwise",
-        PAGED_TRANSFORM_ROTATE_STEP_CCW,
-      ],
-      ["Object/Transform/Scale up 10%", PAGED_TRANSFORM_SCALE_UP],
-      ["Object/Transform/Scale down 10%", PAGED_TRANSFORM_SCALE_DOWN],
-    ]);
+    );
   });
 
   // Editor ADR "An accessible object tree" (UXI-A11Y-006): the keyboard's

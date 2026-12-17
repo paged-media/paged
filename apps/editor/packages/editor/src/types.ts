@@ -295,11 +295,12 @@ export interface EditorStorage {
 /**
  * A deprecated id the editor met in the host's profile or feature set: it is
  * read as `replacement` (null: nothing replaces it, and it is ignored) until
- * `removeIn`. The list is `feature-ids.json`'s `deprecated`.
+ * `removeIn`. The list is `feature-ids.json`'s `deprecated`. A renamed
+ * region of the profile is named the same way (`region:panel-rail`).
  */
 export interface IdDeprecation {
-  readonly id: FeatureId;
-  readonly replacement: FeatureId | null;
+  readonly id: FeatureId | `region:${string}`;
+  readonly replacement: FeatureId | `region:${string}` | null;
   /** The release that deprecated the id. */
   readonly deprecatedIn: string;
   /** The first release without the alias. */

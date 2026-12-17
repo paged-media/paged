@@ -46,6 +46,7 @@ import {
 } from "./editor-scope";
 import { editorStorage } from "./storage";
 import { useRegistries } from "./registries-context";
+import { placed } from "../chrome/menu/placement";
 
 export type Density = "comfortable" | "professional" | "compact";
 
@@ -152,31 +153,16 @@ export function useDensityCommands(): void {
         handler: to("compact"),
       },
     ];
-    const menus = [
-      {
-        path: "Edit/Settings/Interface density/Comfortable",
-        command: DENSITY_COMMANDS.comfortable,
-        checked: is("comfortable"),
-        order: 80,
-        group: "settings",
-      },
-      {
-        path: "Edit/Settings/Interface density/Professional",
-        command: DENSITY_COMMANDS.professional,
-        // ADR 1248 DL-D3: the preset is labelled Standard; its id stays.
-        labelFor: () => t(MENU.Standard),
-        checked: is("professional"),
-        order: 81,
-        group: "settings",
-      },
-      {
-        path: "Edit/Settings/Interface density/Compact",
-        command: DENSITY_COMMANDS.compact,
-        checked: is("compact"),
-        order: 82,
-        group: "settings",
-      },
-    ];
+    const menus = (["comfortable", "professional", "compact"] as const).map(
+      (density) =>
+        placed(DENSITY_COMMANDS[density], {
+          checked: is(density),
+          // ADR 1248 DL-D3: the preset is labelled Standard; its id stays.
+          ...(density === "professional"
+            ? { labelFor: () => t(MENU.Standard) }
+            : {}),
+        }),
+    );
     const disposables = [
       ...commands.map((c) => registries.commands.register(c)),
       ...menus.map((m) => registries.menus.register(m)),

@@ -1,5 +1,5 @@
 {
-  "$comment": "Feature ids that left feature-ids.json, each with its replacement (null: none) and its window: the release that deprecated it and the first release without the alias (docs/adr/PM-0013-editor-package.md, amendment 2). An editor reads an old id in a host's profile or feature set as its replacement and reports it once. Edited by hand; apps/editor/scripts/feature-ids.mjs checks it and mirrors it into feature-ids.json.",
+  "$comment": "Feature ids that left feature-ids.json, each with its replacement (null: none) and its window: the release that deprecated it and the first release without the alias (docs/adr/PM-0013-editor-package.md, amendment 2). An editor reads an old id in a host's profile or feature set as its replacement and reports it once. A renamed region of the profile is named `region:<id>` and replaced by a region. Edited by hand, except a moved menu row's old id, which `bun scripts/feature-ids.mjs --deprecate-moved` files from its route's formerPaths (editor ADR 1248); apps/editor/scripts/feature-ids.mjs checks it and mirrors it into feature-ids.json.",
   "deprecated": [
     {
       "id": "menu:Data/Bindings…",

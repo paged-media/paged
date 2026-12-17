@@ -37,9 +37,9 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
-import { commandNeeds } from "@paged-media/shell";
+import { commandNeeds, placed } from "@paged-media/shell";
 import type { CanvasClient, ElementId, Mutation } from "@paged-media/client";
 import { refusalText } from "@paged-media/panel-kit";
 import { DASH_PRESET_LENGTHS, dashArrayOp } from "@paged-media/helpers";
@@ -135,11 +135,6 @@ export function buildStrokeDashCommands(
 
 /** Object > Stroke > Dashes… raises the Stroke panel, whose dash editor is
  *  the entry draw's `Dashes…` row opened its own panel for. */
-export const STROKE_DASH_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Object/Stroke/Dashes…",
-    command: "paged.panel.show.paged.stroke",
-    order: 66.5,
-    group: "stroke",
-  },
+export const STROKE_DASH_MENU_ITEMS: RouteContribution[] = [
+  placed("paged.panel.show.paged.stroke"),
 ];

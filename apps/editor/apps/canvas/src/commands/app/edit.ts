@@ -21,8 +21,9 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import { PAGED_EDITOR_REDO, PAGED_EDITOR_UNDO } from "./ids";
@@ -91,37 +92,18 @@ export function editCommands(
   ];
 }
 
-export const EDIT_MENU_ITEMS: MenuItemContribution[] = [
+export const EDIT_MENU_ITEMS: RouteContribution[] = [
   // Edit menu
-  {
-    path: "Edit/Undo",
-    command: PAGED_EDITOR_UNDO,
-    // First in Edit whatever a bundle contributes there (paged.image's
-    // selection conversions ranked above it at their own low orders).
-    order: -20,
-    group: "undo",
+  placed(PAGED_EDITOR_UNDO, {
     when: (state) => undoOwnerAllows(state, "undo"),
     labelFor: (state) => undoOwnerLabel(state, "undo"),
-    // Bound by useTextEditing, not the registry (see APP_KEYBINDINGS),
-    // so the accelerator column needs telling.
-    accelerator: "cmd+z",
-  },
-  {
-    path: "Edit/Redo",
-    command: PAGED_EDITOR_REDO,
-    order: -10,
-    group: "undo",
+  }),
+  placed(PAGED_EDITOR_REDO, {
     when: (state) => undoOwnerAllows(state, "redo"),
     labelFor: (state) => undoOwnerLabel(state, "redo"),
-    accelerator: "cmd+shift+z",
-  },
+  }),
   // Editor ADR 285 — the History panel: every step by name, click to go
   // back to one. The registry derives `paged.panel.show.<id>` for every
   // panel, which is also the palette's entry.
-  {
-    path: "Edit/History",
-    command: "paged.panel.show.paged.history",
-    order: -5,
-    group: "undo",
-  },
+  placed("paged.panel.show.paged.history"),
 ];

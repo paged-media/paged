@@ -30,6 +30,13 @@
  *   bun scripts/feature-ids.mjs --check            # gate
  *   bun scripts/feature-ids.mjs --release-notes    # the deprecations, as Markdown
  *   bun scripts/feature-ids.mjs --check --release <version>   # at a tag
+ *   bun scripts/feature-ids.mjs --deprecate-moved  # file moved menu rows
+ *
+ * A menu row that moves (editor ADR 1248) records the address it had in
+ * its route's `formerPaths`. `--deprecate-moved` files a deprecation for
+ * each old `menu:` id a live route claims that way, its window starting at
+ * the release the tree builds (scripts/surface/menu-moves.mjs), then
+ * writes as usual: a moved id is never deleted by hand.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -37,8 +44,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { BUILT_IN_TOOLS } from "../packages/tools/src/built-in-tools.ts";
+import { REGION_IDS } from "../packages/shell/src/profile/types.ts";
 import { CHROME_FEATURES } from "../packages/shell/src/state/features.ts";
 import { enumerateSurface } from "./surface/enumerate.mjs";
+import { movedMenuDeprecations } from "./surface/menu-moves.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "../../..");
@@ -104,16 +113,51 @@ function fail(message) {
 }
 
 const releaseArg = process.argv.indexOf("--release");
-const building = release(
+const buildingVersion =
   releaseArg > 0
     ? process.argv[releaseArg + 1]
-    : JSON.parse(readFileSync(PACKAGE, "utf8")).version,
+    : JSON.parse(readFileSync(PACKAGE, "utf8")).version;
+const building = release(
+  buildingVersion,
   releaseArg > 0 ? "--release" : "packages/editor/package.json",
 );
 
 const source = JSON.parse(readFileSync(DEPRECATED, "utf8"));
 if (!Array.isArray(source.deprecated))
   fail("deprecated-ids.json: `deprecated` is not a list");
+
+// Moved menu rows (editor ADR 1248): file each old id a live route claims
+// among its `formerPaths`, before the entries are checked.
+if (process.argv.includes("--deprecate-moved")) {
+  let promised = [];
+  try {
+    promised = JSON.parse(readFileSync(TARGET, "utf8")).features ?? [];
+  } catch {
+    /* missing: nothing promised yet */
+  }
+  const filed = new Set(source.deprecated.map((d) => d?.id));
+  const gone = promised
+    .map((f) => f.id)
+    .filter((id) => !byId.has(id) && !filed.has(id));
+  const { entries } = movedMenuDeprecations(
+    gone,
+    surface.items,
+    buildingVersion,
+  );
+  if (entries.length > 0) {
+    source.deprecated.push(...entries);
+    writeFileSync(DEPRECATED, `${JSON.stringify(source, null, 2)}\n`);
+  }
+  console.log(
+    `feature-ids: ${entries.length} moved menu id(s) filed in apps/canvas/deprecated-ids.json`,
+  );
+}
+// A region id (`region:panel-rail`, editor ADR 1248) is not a feature: it
+// is live when the profile's regions name it (REGION_IDS).
+const isLive = (id) =>
+  id.startsWith("region:")
+    ? REGION_IDS.includes(id.slice("region:".length))
+    : byId.has(id);
 const deprecated = source.deprecated
   .map((d, i) => {
     const where = `deprecated-ids.json [${i}] ${d?.id ?? ""}`;
@@ -127,10 +171,17 @@ const deprecated = source.deprecated
       fail(
         `${where}: the window ${d.deprecatedIn} → ${d.removeIn} is shorter than two minor releases`,
       );
-    if (byId.has(d.id))
+    if (isLive(d.id))
       fail(`${where}: the id is still the editor's; it is not deprecated`);
-    if (d.replacement !== null && !byId.has(d.replacement))
+    if (d.replacement !== null && !isLive(d.replacement))
       fail(`${where}: the replacement ${d.replacement} is not a feature id`);
+    if (
+      d.replacement !== null &&
+      d.id.startsWith("region:") !== d.replacement.startsWith("region:")
+    )
+      fail(
+        `${where}: a region is replaced by a region, a feature by a feature`,
+      );
     if (compare(building, until) >= 0)
       fail(
         `${where}: its window ended (removeIn ${d.removeIn}, the tree builds ${building.join(".")}); remove the alias`,

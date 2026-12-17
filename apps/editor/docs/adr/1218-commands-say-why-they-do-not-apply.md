@@ -1,6 +1,7 @@
 # ADR 1218 — Commands say why they do not apply
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Amended 2026-12-17: §5, one command with several named
+  routes ([ADR 1248](1248-direct-layout-decisions.md)).
 - **Scope:** `packages/shell/src/registries/command.ts` (`applicability`, on the contribution
   and the registry), `registries/command-reasons.ts` (new: `commandNeeds`, `whenNeeds`),
   `registries/types.ts` (`entryApplicability`), `chrome/applicability.ts` (`CommandState`,
@@ -65,3 +66,37 @@ named states for surfaces but not for commands. The palette could not navigate (
   (the palette's reasons, "Go to page", the menu's tooltip), the canvas command families'
   reasons in `apps/canvas/test/unit/commands/command-reasons.test.ts`, and
   `tests/e2e/uxi-commands.spec.ts` in the running editor.
+
+## Amendment (2026-12-17): §5, one command with several named routes
+
+[ADR 1248](1248-direct-layout-decisions.md) amends "one home per command" (Direct Layout track
+MN-1 of [`direct-layout-plan.md`](../direct-layout-plan.md)). A menu row is a command's
+**route**: the command, a route name and an address, the path the row sits at and its label
+(`RouteContribution`, `packages/shell/src/registries/menu.ts`). A route's identity is its
+command and its name (`menu` for the menu bar, `context` under `Context/`, a family's own:
+`window`, `plugins`), so one command may have several named routes, the menu bar's and a
+context menu's, while a command has one route of a name and an address is one route's. The
+address stays the public `menu:` id ([ADR 275](275-features-gate-what-is-offered.md)). What §5
+removed stays removed: one command filed twice in the same menu under two names is two routes
+of one name, which the registry refuses. A row registered the old way (`path` ending in its
+label) is named by its address, so a plug-in that offers one command at two paths still
+registers both.
+
+The editor's own rows sit in one placement table per menu root
+(`packages/shell/src/chrome/menu/placement/`, data only); a module asks for its row by command
+and adds its behaviour (`placed(command, { when, checked, labelFor })`). A route may carry a
+heading for its group (`groupLabel`), a tri-state check (`checked`: true, false or `"mixed"`,
+shown as `aria-checked="mixed"`), a computed label (`labelFor`), search aliases (`aliases`) and
+the addresses it had (`formerPaths`); the extension contract carries the same fields (C2 of ADR
+1248, plugin-sdk `0.74.3-canary.156`). `Context/<target>/…` addresses for the targets `text`,
+`picture`, `objects`, `cell`, `page` and `pasteboard` are reserved for the target-typed context
+menus of MN-3; the frame-surface context menu skips them.
+
+Where each row goes in Direct Layout is the migration table
+`apps/canvas/src/commands/menu-migration.ts`, seeded from the brief's chapter 33. A row that
+moves records its old address in `formerPaths`, and `scripts/feature-ids.mjs --deprecate-moved`
+files the old id as a deprecation (PM-0013, amendment 2). Tests:
+`packages/shell/test/registries/menu.test.ts`, `packages/shell/test/chrome/menu/placement.test.ts`,
+`apps/canvas/test/shell/menu-tree.dom.test.tsx` (the rendered menu tree, unchanged by the move
+into the tables), `apps/canvas/test/unit/commands/menu-migration.test.ts` and
+`scripts/menu-moves.test.mjs`.

@@ -2538,12 +2538,29 @@ export function createBundleHost(
         // older host, with the contribution simply absent.
         return { dispose() {} };
       }
+      // The route fields (editor ADR 1248, contract batch C2) pass through.
+      // A bundle reads its own state, so its predicates take none; the
+      // host's take the editor state, which a bundle's ignore.
+      const checked = c.checked;
+      const labelFor = c.labelFor;
       return store.add(
         menus.register({
           path: c.path,
           command: c.command,
           order: c.order,
           group: c.group,
+          ...(c.groupLabel !== undefined ? { groupLabel: c.groupLabel } : {}),
+          ...(checked !== undefined
+            ? {
+                checked:
+                  typeof checked === "function" ? () => checked() : checked,
+              }
+            : {}),
+          ...(labelFor !== undefined ? { labelFor: () => labelFor() } : {}),
+          ...(c.aliases !== undefined ? { aliases: [...c.aliases] } : {}),
+          ...(c.formerPaths !== undefined
+            ? { formerPaths: [...c.formerPaths] }
+            : {}),
           // The scope becomes a `when` predicate, which is the host's
           // existing vocabulary for "does this apply where you are
           // standing" — the same field the Insert items and the Window

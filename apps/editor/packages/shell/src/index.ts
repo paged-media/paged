@@ -484,8 +484,23 @@ export {
   type KeybindingContribution,
   type KeybindingRegistry,
   type MenuItemContribution,
+  type MenuRegistrable,
   type MenuRegistry,
   type MenuRegistryEvent,
+  type RouteChecked,
+  type RouteContribution,
+  type ContextTarget,
+  CONTEXT_ROUTE,
+  CONTEXT_TARGETS,
+  MENU_ROUTE,
+  isRouteContribution,
+  itemOfRoute,
+  reservedContextTarget,
+  routeAddress,
+  routeName,
+  routeOfItem,
+  type RouteBehaviour,
+  type RoutePlacement,
   type OverlayContribution,
   type OverlayPageRect,
   type OverlayProps,
@@ -1026,7 +1041,21 @@ export {
 } from "./registries/command-reasons";
 export { entryApplicability } from "./registries/types";
 export { MenuBar } from "./chrome/menu/MenuBar";
-export { CONTEXT_MENU_ROOT, CORE_MENUS } from "./chrome/menu/tree";
+export {
+  MENU_PLACEMENT,
+  isPlaced,
+  menuPlacements,
+  placed,
+  placementOf,
+} from "./chrome/menu/placement";
+export {
+  CONTEXT_MENU_ROOT,
+  CORE_MENUS,
+  buildMenuTree,
+  type MenuLeaf,
+  type MenuNode,
+  type MenuSubmenu,
+} from "./chrome/menu/tree";
 export { nativeKey, prettyKey } from "./chrome/menu/accelerators";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────
@@ -1643,8 +1672,10 @@ export {
   panelRenames,
   deprecationWarning,
   migrateProfileIds,
+  type DeprecatedId,
   type IdAliases,
   type IdDeprecation,
+  type RegionDeprecationId,
   applyRegionEdit,
   excludedBy,
   globMatches,

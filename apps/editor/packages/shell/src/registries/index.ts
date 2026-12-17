@@ -53,10 +53,25 @@ export {
 } from "./keybinding";
 
 export {
+  CONTEXT_ROUTE,
+  CONTEXT_TARGETS,
+  MENU_ROUTE,
   createMenuRegistry,
+  isRouteContribution,
+  itemOfRoute,
+  reservedContextTarget,
+  routeAddress,
+  routeName,
+  routeOfItem,
+  type ContextTarget,
   type MenuItemContribution,
+  type MenuRegistrable,
   type MenuRegistry,
   type MenuRegistryEvent,
+  type RouteBehaviour,
+  type RouteChecked,
+  type RouteContribution,
+  type RoutePlacement,
 } from "./menu";
 
 export {

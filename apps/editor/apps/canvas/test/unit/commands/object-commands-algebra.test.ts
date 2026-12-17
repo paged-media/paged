@@ -33,6 +33,7 @@
 // verb semantics ever change, the e2e tier catches it and this tier's
 // model has to follow — the model is a convenience, never the source.
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import type {
@@ -1652,7 +1653,7 @@ describe("paged.object — clipping masks, against a recorded client", () => {
     }
     expect(
       OBJECT_MENU_ITEMS.filter((m) => m.group === "clip").map((m) => [
-        m.path,
+        routeAddress(m),
         m.order,
       ]),
     ).toEqual([

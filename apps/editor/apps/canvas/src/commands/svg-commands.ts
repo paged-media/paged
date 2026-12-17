@@ -33,10 +33,10 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
   PagedEditor,
+  RouteContribution,
 } from "@paged-media/shell";
-import { chooseFiles } from "@paged-media/shell";
+import { chooseFiles, placed } from "@paged-media/shell";
 import type {
   ElementId,
   PageId,
@@ -337,26 +337,8 @@ export function buildSvgCommands(deps: SvgCommandDeps): CommandContribution[] {
 }
 
 /** File ▸ Import ▸ SVG… beside Place, File ▸ Export ▸ SVG beside Export PDF. */
-export const SVG_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "File/Import/SVG…",
-    command: PAGED_FILE_IMPORT_SVG,
-    order: 41,
-    group: "place",
-    when: svgDocumentApplies,
-  },
-  {
-    path: "File/Export/SVG (page)…",
-    command: PAGED_FILE_EXPORT_SVG_PAGE,
-    order: 59,
-    group: "produce",
-    when: svgDocumentApplies,
-  },
-  {
-    path: "File/Export/SVG (selection)…",
-    command: PAGED_FILE_EXPORT_SVG_SELECTION,
-    order: 60,
-    group: "produce",
-    when: svgSelectionApplies,
-  },
+export const SVG_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_FILE_IMPORT_SVG, { when: svgDocumentApplies }),
+  placed(PAGED_FILE_EXPORT_SVG_PAGE, { when: svgDocumentApplies }),
+  placed(PAGED_FILE_EXPORT_SVG_SELECTION, { when: svgSelectionApplies }),
 ];

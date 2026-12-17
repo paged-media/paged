@@ -42,22 +42,14 @@ export function pluginInsert(command: string) {
 /** The host's own entries that raise a PLUGIN's panels. Every in-tree
  *  bundle files its creation verbs through `contribute.menu()` itself (the
  *  host's courtesy `Object ▸ Insert …` entries for four of them, kept for a
- *  bundle on a host without the door, went in B3b), so what remains are
- *  the three `Data/…` rows: they raise PANELS through the registry-derived
- *  panel-show commands, which no plugin command supersedes. */
-export const PLUGIN_INSERT_ENTRIES: {
-  path: string;
-  command: string;
-  order: number;
-  icon?: string;
-}[] = [
+ *  bundle on a host without the door, went in B3b), so what remains is the
+ *  `Data/…` row: it raises a PANEL through the registry-derived panel-show
+ *  command, which no plugin command supersedes. Where it sits is the Data
+ *  placement table's (shell `chrome/menu/placement`). */
+export const PLUGIN_INSERT_COMMANDS: readonly string[] = [
   // The Data menu's host row shows the data workspace (editor ADR 1245),
   // the one panel the data panels folded into; paged.data files its own
   // rows for the steps (Data sources…, Data query…, Insert data binding…
   // and its verbs), so no row is filed twice.
-  {
-    path: "Data/Data workspace…",
-    command: "paged.panel.show.media.paged.data.panel.workspace",
-    order: 10,
-  },
+  "paged.panel.show.media.paged.data.panel.workspace",
 ];

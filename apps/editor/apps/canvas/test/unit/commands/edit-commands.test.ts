@@ -26,7 +26,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
-import { createCommandRegistry } from "@paged-media/shell";
+import { createCommandRegistry, routeAddress } from "@paged-media/shell";
 import { covers, expectNoCommit } from "@paged-media/test-kit";
 
 import {
@@ -244,7 +244,7 @@ describe("SH-201 (UX audit F-28): Cut, Copy, Paste and Duplicate for page items"
       ...CORE_COMMAND_MENU_ITEMS,
       SELECT_ALL_MENU_ITEM,
     ]
-      .map((m) => m.path)
+      .map((m) => routeAddress(m))
       .filter((p) => p.startsWith("Edit/"));
 
   test("the host registers Cut, Copy, Paste, Paste in place and Duplicate", () => {

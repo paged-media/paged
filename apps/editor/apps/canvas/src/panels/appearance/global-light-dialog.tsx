@@ -31,16 +31,17 @@ import {
   createValueStore,
   ModalDialog,
   ModalDialogTitle,
+  placed,
   PropertyField,
   scoped,
   scopeOf,
+  useEscapeHandler,
   useScoped,
   type EditorScope,
-  useEscapeHandler,
 } from "@paged-media/shell";
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
@@ -83,13 +84,8 @@ export const GLOBAL_LIGHT_COMMANDS: CommandContribution[] = [
   },
 ];
 
-export const GLOBAL_LIGHT_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Object/Effects/Global light…",
-    command: GLOBAL_LIGHT_COMMAND,
-    order: 39,
-    group: "effects",
-  },
+export const GLOBAL_LIGHT_MENU_ITEMS: RouteContribution[] = [
+  placed(GLOBAL_LIGHT_COMMAND),
 ];
 
 export function GlobalLightDialog() {

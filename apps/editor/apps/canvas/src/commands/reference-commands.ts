@@ -33,8 +33,9 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
 import type { CanvasClient } from "@paged-media/client";
 import {
   insertReference,
@@ -162,18 +163,16 @@ const PANEL_OF: Partial<Record<ReferenceInsert["kind"], string>> = {
 /** The commands, their ids spelled out for the static surface inventory
  *  (they are `REFERENCE_INSERT_COMMANDS`, which a spec holds them to). */
 export const REFERENCE_ENTRIES = [
-  { kind: "footnote", id: "paged.insert.footnote", menu: "Insert footnote" },
-  { kind: "endnote", id: "paged.insert.endnote", menu: "Insert endnote" },
-  { kind: "bookmark", id: "paged.insert.bookmark", menu: "Insert bookmark…" },
+  { kind: "footnote", id: "paged.insert.footnote" },
+  { kind: "endnote", id: "paged.insert.endnote" },
+  { kind: "bookmark", id: "paged.insert.bookmark" },
   {
     kind: "crossReference",
     id: "paged.insert.crossReference",
-    menu: "Insert cross-reference…",
   },
   {
     kind: "indexEntry",
     id: "paged.insert.indexEntry",
-    menu: "New index entry…",
   },
 ] as const;
 
@@ -205,10 +204,6 @@ export function buildReferenceCommands(
 
 /** Type > Insert footnote / endnote / bookmark… / cross-reference… / New
  *  index entry…. */
-export const REFERENCE_MENU_ITEMS: MenuItemContribution[] =
-  REFERENCE_ENTRIES.map((e, i) => ({
-    path: `Type/${e.menu}`,
-    command: e.id,
-    order: 60 + i / 10,
-    group: "references",
-  }));
+export const REFERENCE_MENU_ITEMS: RouteContribution[] = REFERENCE_ENTRIES.map(
+  (e) => placed(e.id),
+);

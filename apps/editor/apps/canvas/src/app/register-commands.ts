@@ -48,44 +48,17 @@ import { chooseSaveDestination, savePagedFile } from "./save-paged";
 import { generateImageHandler } from "../ml/generate-image";
 import { mlServiceOf } from "../ml/scope";
 import { buildTransformCommands } from "../commands/transform-commands";
-import {
-  FIND_COMMANDS,
-  FIND_KEYBINDINGS,
-  FIND_MENU_ITEMS,
-} from "../find/find-commands";
-import {
-  GLOBAL_LIGHT_COMMANDS,
-  GLOBAL_LIGHT_MENU_ITEMS,
-} from "../panels/appearance/global-light-dialog";
-import {
-  buildViewCommands,
-  VIEW_KEYBINDINGS,
-  VIEW_MENU_ITEMS,
-} from "../commands/view-commands";
+import { FIND_COMMANDS, FIND_KEYBINDINGS } from "../find/find-commands";
+import { GLOBAL_LIGHT_COMMANDS } from "../panels/appearance/global-light-dialog";
+import { buildViewCommands, VIEW_KEYBINDINGS } from "../commands/view-commands";
 import { openViewPreferences } from "../panels/view/view-preferences-dialog";
-import {
-  buildTransformEachDialogCommands,
-  TRANSFORM_EACH_MENU_ITEMS,
-} from "../panels/geometry/transform-each-dialog";
-import {
-  BATCH_MENU_ITEMS,
-  buildBatchCommands,
-} from "../panels/automation/batch-dialog";
-import {
-  OPEN_AS_TEMPLATE_COMMANDS,
-  OPEN_AS_TEMPLATE_MENU_ITEMS,
-} from "../panels/data/template/open-as-template-dialog";
-import {
-  buildCoreCommandEntries,
-  CORE_COMMAND_MENU_ITEMS,
-} from "../commands/core-command-entries";
+import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
+import { buildBatchCommands } from "../panels/automation/batch-dialog";
+import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
+import { buildCoreCommandEntries } from "../commands/core-command-entries";
 import { pickFiles } from "../document/shell-file-picker";
 import { cockpitActionsOf } from "@paged-media/shell";
-import {
-  APP_KEYBINDINGS,
-  APP_MENU_ITEMS,
-  buildAppCommands,
-} from "../commands/app";
+import { APP_KEYBINDINGS, buildAppCommands } from "../commands/app";
 import {
   arrangeSelection,
   buildObjectCommands,
@@ -97,7 +70,6 @@ import {
   nudgeSelection,
   OBJECT_DIAGNOSTIC_SOURCE,
   OBJECT_KEYBINDINGS,
-  OBJECT_MENU_ITEMS,
   releaseClippingMask,
   editClippingContents,
   selectParentGroup,
@@ -117,66 +89,45 @@ import {
   buildClipboardCommands,
   CLIPBOARD_DIAGNOSTIC_SOURCE,
   CLIPBOARD_KEYBINDINGS,
-  CLIPBOARD_MENU_ITEMS,
 } from "../commands/clipboard-commands";
 import {
   buildStrokeDashCommands,
   STROKE_DASH_DIAGNOSTIC_SOURCE,
-  STROKE_DASH_MENU_ITEMS,
 } from "../commands/stroke-dash-commands";
 import {
   APPEARANCE_DIAGNOSTIC_SOURCE,
-  APPEARANCE_MENU_ITEMS,
   buildAppearanceCommands,
 } from "../commands/appearance-commands";
-import {
-  buildReflectCommands,
-  REFLECT_MENU_ITEMS,
-} from "../commands/reflect-commands";
-import {
-  A11Y_KEYBINDINGS,
-  A11Y_MENU_ITEMS,
-  buildA11yCommands,
-} from "../commands/a11y-commands";
-import { buildStarCommands, STAR_MENU_ITEMS } from "../commands/star-commands";
-import {
-  buildBarcodeCommands,
-  BARCODE_MENU_ITEMS,
-} from "../commands/barcode-commands";
+import { buildReflectCommands } from "../commands/reflect-commands";
+import { A11Y_KEYBINDINGS, buildA11yCommands } from "../commands/a11y-commands";
+import { buildStarCommands } from "../commands/star-commands";
+import { buildBarcodeCommands } from "../commands/barcode-commands";
 import {
   buildReferenceCommands,
   REFERENCE_DIAGNOSTIC_SOURCE,
-  REFERENCE_MENU_ITEMS,
 } from "../commands/reference-commands";
 import { openReflectOptions } from "../panels/geometry/reflect-dialog";
 import {
   buildCornerCommands,
   CORNER_DIAGNOSTIC_SOURCE,
-  CORNER_MENU_ITEMS,
 } from "../commands/corner-commands";
 import {
   TEXT_FORMAT_DIAGNOSTIC_SOURCE,
-  TEXT_FORMAT_MENU_ITEMS,
   TEXT_FORMAT_KEYBINDINGS,
   buildTextFormatCommands,
 } from "../commands/text-format-commands";
 import {
   buildPathfinderCommands,
   PATHFINDER_DIAGNOSTIC_SOURCE,
-  PATHFINDER_MENU_ITEMS,
 } from "../commands/pathfinder-commands";
-import { buildSvgCommands, SVG_MENU_ITEMS } from "../commands/svg-commands";
-import {
-  ASSET_EXPORT_MENU_ITEMS,
-  buildAssetExportCommands,
-} from "../asset-export/commands";
+import { buildSvgCommands } from "../commands/svg-commands";
+import { buildAssetExportCommands } from "../asset-export/commands";
 import { buildVerbCommands } from "../commands/verb-commands";
 import {
   addPage,
   buildInsertCommands,
   INSERT_DIAGNOSTIC_SOURCE,
   INSERT_KEYBINDINGS,
-  INSERT_MENU_ITEMS,
   insertEllipse,
   insertLine,
   insertRectangle,
@@ -188,24 +139,17 @@ import {
   type InsertReport,
   deleteCurrentPage,
 } from "../commands/insert";
-import { COCKPIT_MENU_SEAMS } from "../commands/cockpit-menus";
-import {
-  buildEffectMenuCommands,
-  buildEffectMenuItems,
-} from "../commands/effect-menu";
+import { hostMenuRows } from "../commands/host-menu";
+import { buildEffectMenuCommands } from "../commands/effect-menu";
 import type { ProblemsStore } from "../panels/review/problems-store";
 import { recordCompatReport } from "../panels/review/compatibility-report-store";
-import {
-  ADD_CONSTRAINT_COMMAND,
-  CONSTRAINT_MENU_ITEMS,
-} from "../constraints/add-constraint";
+import { ADD_CONSTRAINT_COMMAND } from "../constraints/add-constraint";
 import { pageStep, selectionRect, spreadRect } from "../ui/fit-views";
 import { openScreenCalibration } from "../panels/view/screen-calibration-dialog";
 import { documentBounds, fitCamera, layoutPages } from "../ui/layout";
 import {
   SELECT_ALL_COMMAND,
   SELECT_ALL_KEYBINDINGS,
-  SELECT_ALL_MENU_ITEM,
 } from "../commands/select-all";
 import type { EditorInstance } from "./instance";
 import { M } from "./main-messages";
@@ -921,35 +865,7 @@ export function registerCanvasCommands({
     // ADR 323 §4 — the typed core commands' menu / palette doors.
     ...buildCoreCommandEntries(),
   ].map((c) => registries.commands.register(c));
-  const menuDisposables = [
-    ...APP_MENU_ITEMS,
-    SELECT_ALL_MENU_ITEM,
-    ...FIND_MENU_ITEMS,
-    ...CLIPBOARD_MENU_ITEMS,
-    ...SVG_MENU_ITEMS,
-    ...ASSET_EXPORT_MENU_ITEMS,
-    ...OBJECT_MENU_ITEMS,
-    ...CONSTRAINT_MENU_ITEMS,
-    ...PATHFINDER_MENU_ITEMS,
-    ...CORNER_MENU_ITEMS,
-    ...TEXT_FORMAT_MENU_ITEMS,
-    ...REFERENCE_MENU_ITEMS,
-    ...APPEARANCE_MENU_ITEMS,
-    ...STROKE_DASH_MENU_ITEMS,
-    ...INSERT_MENU_ITEMS,
-    ...STAR_MENU_ITEMS,
-    ...BARCODE_MENU_ITEMS,
-    ...CORE_COMMAND_MENU_ITEMS,
-    ...GLOBAL_LIGHT_MENU_ITEMS,
-    ...buildEffectMenuItems(),
-    ...TRANSFORM_EACH_MENU_ITEMS,
-    ...REFLECT_MENU_ITEMS,
-    ...BATCH_MENU_ITEMS,
-    ...VIEW_MENU_ITEMS,
-    ...OPEN_AS_TEMPLATE_MENU_ITEMS,
-    ...A11Y_MENU_ITEMS,
-    ...COCKPIT_MENU_SEAMS,
-  ]
+  const menuDisposables = hostMenuRows()
     // The profile keeps only the host menus its menu bar names. Whole-
     // menu removal falls out of this for free: MenuBar builds a top-level
     // menu only if at least one item carries that first path segment,

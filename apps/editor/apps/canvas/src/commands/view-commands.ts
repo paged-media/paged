@@ -36,6 +36,7 @@
 import {
   getViewToggle,
   isProofMode,
+  placed,
   scopeOf,
   toggleViewToggle,
   type EditingAidToggle,
@@ -45,7 +46,7 @@ import {
 import type {
   CommandContribution,
   KeybindingContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -145,18 +146,19 @@ export const EDITING_AID_COMMANDS: Readonly<Record<EditingAidToggle, string>> =
     constraints: PAGED_VIEW_TOGGLE_CONSTRAINTS,
   };
 
-/** The aids' rows of View ▸ Editing aids, in the control's order. */
-const AID_ROWS: ReadonlyArray<[EditingAidToggle, string]> = [
-  ["frameEdges", "Frame edges"],
-  ["marginsColumns", "Margins and columns"],
-  ["guides", "Ruler guides"],
-  ["baselineGrid", "Baseline grid"],
-  ["textThreads", "Text threads"],
-  ["oversetMarkers", "Overset markers"],
-  ["hiddenCharacters", "Hidden characters"],
-  ["nonprinting", "Nonprinting items"],
-  ["dataMarkers", "Data bindings"],
-  ["constraints", "Design constraints"],
+/** The aids, in the control's order (their rows' places are the View
+ *  placement table's). */
+const AIDS: readonly EditingAidToggle[] = [
+  "frameEdges",
+  "marginsColumns",
+  "guides",
+  "baselineGrid",
+  "textThreads",
+  "oversetMarkers",
+  "hiddenCharacters",
+  "nonprinting",
+  "dataMarkers",
+  "constraints",
 ];
 
 /** Proof view is the Preview screen mode (InDesign's W, the shell's
@@ -321,109 +323,31 @@ const checked =
 const proofOn = (paged: unknown): boolean =>
   isProofMode((paged as PagedEditor | null)?.screenMode?.screenMode);
 
-export const VIEW_MENU_ITEMS: MenuItemContribution[] = [
+export const VIEW_MENU_ITEMS: RouteContribution[] = [
   // Editor ADR "Editing aids and Proof view": Proof view with the screen
   // modes; the aids in their own submenu with the other extras.
-  {
-    path: "View/Proof view",
-    command: PROOF_VIEW_COMMAND,
-    checked: proofOn,
-    order: 16,
-    group: "modes",
-  },
-  ...AID_ROWS.map(([aid, row], i): MenuItemContribution => ({
-    path: `View/Editing aids/${row}`,
-    command: EDITING_AID_COMMANDS[aid],
-    // The submenu sits where its rows' order puts it: in the extras,
-    // before Show heading anchors (65).
-    order: 58 + i / 10,
-    group: "extras",
-    checked: checked(aid),
-  })),
+  placed(PROOF_VIEW_COMMAND, { checked: proofOn }),
+  ...AIDS.map((aid) =>
+    placed(EDITING_AID_COMMANDS[aid], { checked: checked(aid) }),
+  ),
   // Illustrator's View menu opens with the screen modes; they sit above
   // the zoom group (orders 20–50).
-  {
-    path: "View/Outline view",
-    command: PAGED_VIEW_OUTLINE,
-    checked: checked("outline"),
-    order: 10,
-    group: "modes",
-  },
-  {
-    path: "View/Overprint Preview",
-    command: PAGED_VIEW_OVERPRINT_PREVIEW,
+  placed(PAGED_VIEW_OUTLINE, { checked: checked("outline") }),
+  placed(PAGED_VIEW_OVERPRINT_PREVIEW, {
     checked: checked("overprintPreview"),
-    order: 12,
-    group: "modes",
-  },
-  {
-    path: "View/Pixel Preview",
-    command: PAGED_VIEW_PIXEL_PREVIEW,
-    checked: checked("pixelPreview"),
-    order: 14,
-    group: "modes",
-  },
-  {
-    path: "View/Rotate view/15° clockwise",
-    command: PAGED_VIEW_ROTATE_CW,
-    order: 52,
-    group: "rotate",
-  },
-  {
-    path: "View/Rotate view/15° counterclockwise",
-    command: PAGED_VIEW_ROTATE_CCW,
-    order: 53,
-    group: "rotate",
-  },
-  {
-    path: "View/Rotate view/Reset rotation",
-    command: PAGED_VIEW_RESET_ROTATION,
-    order: 54,
-    group: "rotate",
-  },
+  }),
+  placed(PAGED_VIEW_PIXEL_PREVIEW, { checked: checked("pixelPreview") }),
+  placed(PAGED_VIEW_ROTATE_CW),
+  placed(PAGED_VIEW_ROTATE_CCW),
+  placed(PAGED_VIEW_RESET_ROTATION),
   // The extras group (60–70) holds the overlays; the grids and snapping
   // follow it in their own group, as Illustrator's View menu divides them.
-  {
-    path: "View/Smart guides",
-    command: PAGED_VIEW_SMART_GUIDES,
-    checked: checked("smartGuides"),
-    order: 80,
-    group: "grids",
-  },
-  {
-    path: "View/Show grid",
-    command: PAGED_VIEW_SHOW_GRID,
-    checked: checked("showGrid"),
-    order: 81,
-    group: "grids",
-  },
-  {
-    path: "View/Snap to grid",
-    command: PAGED_VIEW_SNAP_TO_GRID,
-    checked: checked("snapToGrid"),
-    order: 82,
-    group: "grids",
-  },
-  {
-    path: "View/Show pixel grid",
-    command: PAGED_VIEW_PIXEL_GRID,
-    checked: checked("pixelGrid"),
-    order: 83,
-    group: "grids",
-  },
-  {
-    path: "View/Snap to pixel",
-    command: PAGED_VIEW_SNAP_TO_PIXEL,
-    checked: checked("snapToPixel"),
-    order: 84,
-    group: "grids",
-  },
-  {
-    path: "View/Guides & grid preferences…",
-    command: PAGED_VIEW_PREFERENCES,
-    order: 89,
-    group: "grids",
-  },
+  placed(PAGED_VIEW_SMART_GUIDES, { checked: checked("smartGuides") }),
+  placed(PAGED_VIEW_SHOW_GRID, { checked: checked("showGrid") }),
+  placed(PAGED_VIEW_SNAP_TO_GRID, { checked: checked("snapToGrid") }),
+  placed(PAGED_VIEW_PIXEL_GRID, { checked: checked("pixelGrid") }),
+  placed(PAGED_VIEW_SNAP_TO_PIXEL, { checked: checked("snapToPixel") }),
+  placed(PAGED_VIEW_PREFERENCES),
 ];
 
 export const VIEW_KEYBINDINGS: KeybindingContribution[] = [

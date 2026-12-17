@@ -132,6 +132,7 @@ describe("windowMenuItem", () => {
     expect(item).toMatchObject({
       path: "Window/Color/Swatches",
       command: "paged.panel.show.paged.swatches",
+      route: "window",
       group: "Panels",
       groupLabel: "Panels",
       order: 10,
@@ -159,6 +160,7 @@ describe("windowMenuItem", () => {
     ).toMatchObject({
       path: "Plugins/Draw/Brushes",
       command: "paged.panel.show.paged.draw.brushes",
+      route: "plugins",
       group: "panels",
       groupLabel: "Panels",
     });

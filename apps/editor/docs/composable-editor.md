@@ -954,7 +954,11 @@ Taken on 2026-10-21, with the implementation plan
    tool ids. An id leaves it only after a deprecation window, with an alias that keeps an old
    profile or feature set working, and the change is in the release notes. Built:
    `deprecated-ids.json`, aliases in profile resolution and `handle.features`, the `idDeprecated`
-   event, and the guard in `feature-ids.mjs` (PM-0013, amendment 2).
+   event, and the guard in `feature-ids.mjs` (PM-0013, amendment 2). A menu row that moves keeps
+   its old `menu:` id as a deprecation filed from its route's `formerPaths`
+   (`feature-ids.mjs --deprecate-moved`), and a renamed profile region takes the same road as
+   `region:<id>`: an old `regions` key or `adjust` edit is read as the new region (editor
+   ADR 1248).
 3. **Touch and small screens.** The `template-fill` and `form` presets are made usable on phones
    and tablets: touch-sized targets, pinch zoom, a form-first layout below a breakpoint, and
    image upload from the camera. The full and focused editors stay desktop editors.

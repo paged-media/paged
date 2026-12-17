@@ -17,6 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
@@ -164,7 +165,9 @@ describe("the host text-format verbs", () => {
       commands.map((c) => c.id),
     );
     expect(
-      TEXT_FORMAT_MENU_ITEMS.every((m) => m.path.startsWith("Type/Format/")),
+      TEXT_FORMAT_MENU_ITEMS.every((m) =>
+        routeAddress(m).startsWith("Type/Format/"),
+      ),
     ).toBe(true);
   });
 

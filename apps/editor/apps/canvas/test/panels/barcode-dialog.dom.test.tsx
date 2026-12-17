@@ -22,6 +22,7 @@
 // engine's `paged.barcode` and draws the symbol, grouped, as ONE undo step;
 // the menu row is in every kind of document (a doc or a slide deck included).
 
+import { routeAddress } from "@paged-media/shell";
 import { afterEach, describe, expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
@@ -59,9 +60,9 @@ async function kinds(h: PanelHarness<unknown>): Promise<string[]> {
 describe("paged.insert.barcode [editor-shell.insert-barcode]", () => {
   test("the menu row is Object > Insert barcode…, in every kind of document", () => {
     covers("menu:Object/Insert barcode…");
-    expect(BARCODE_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
-      ["Object/Insert barcode…", PAGED_INSERT_BARCODE],
-    ]);
+    expect(BARCODE_MENU_ITEMS.map((m) => [routeAddress(m), m.command])).toEqual(
+      [["Object/Insert barcode…", PAGED_INSERT_BARCODE]],
+    );
     const when = BARCODE_MENU_ITEMS[0]!.when as (state: unknown) => boolean;
     // The gate reads an open document at its root, never the document's kind:
     // a Word document, a deck and a layout all qualify.

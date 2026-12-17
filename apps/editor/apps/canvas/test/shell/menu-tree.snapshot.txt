@@ -1,0 +1,912 @@
+# The editor's menu tree (apps/canvas/test/shell/menu-tree.dom.test.tsx).
+# Rewrite with UPDATE_MENU_TREE=1; every change here is a change users see.
+
+## English
+# File
+  New document…  {paged.file.newDialog, order 5, group open}
+  New from a brief…  {paged.file.newFromBrief, order 6, group open}
+  Open…  {paged.file.openIdml, order 10, group open}
+  Open recent…  {paged.file.openRecent, order 12, group open}
+  Open as template…  {paged.template.openAsTemplate, order 14, group open}
+  Open PDF…  {paged.file.openPdf, order 15, group open}
+  ---
+  Close  {paged.file.close, order 30, group save}
+  Save (.paged)  {paged.file.savePaged, order 31, group save}
+  Save As IDML…  {paged.file.saveAsIdml, order 33, group save}
+  ---
+  Place…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
+  > Import  {order 41, group place}
+    SVG…  (when)  {paged.file.importSvg, order 41, group place}
+  ---
+  Export PDF…  icon ui-export  {paged.file.exportPdf, order 58, group produce}
+  > Export  {order 59, group produce}
+    SVG (page)…  (when)  {paged.file.exportSvgPage, order 59, group produce}
+    SVG (selection)…  (when)  {paged.file.exportSvgSelection, order 60, group produce}
+    Asset Export…  (when)  {paged.file.assetExport, order 61, group produce}
+  Package…  (soon)  {paged.soon.file-package-, order 60, group produce}
+  Print…  (soon)  {paged.soon.file-print-, order 61, group produce}
+  > Automate  {order 62, group produce}
+    Batch…  {paged.actions.batch, order 62, group produce}
+# Edit
+  Undo  = (static)  (when)  key cmd+z  {paged.editor.undo, order -20, group undo}
+  Redo  = (static)  (when)  key cmd+shift+z  {paged.editor.redo, order -10, group undo}
+  History  {paged.panel.show.paged.history, order -5, group undo}
+  ---
+  Cut  (when)  {paged.edit.cut, order 0, group clipboard}
+  Copy  (when)  {paged.edit.copy, order 1, group clipboard}
+  Paste  (when)  {paged.edit.paste, order 2, group clipboard}
+  Paste in place  (when)  {paged.edit.pasteInPlace, order 3, group clipboard}
+  ---
+  Duplicate  (when)  {paged.edit.duplicate, order 5, group duplicate}
+  ---
+  Select all  (when)  {paged.edit.selectAll, order 10, group select}
+  ---
+  Find…  {paged.edit.find, order 20, group find}
+  Find and replace…  {paged.edit.replace, order 21, group find}
+  Find next  {paged.edit.findNext, order 22, group find}
+  Find previous  {paged.edit.findPrevious, order 23, group find}
+  Go to page…  {paged.edit.goTo, order 24, group find}
+  ---
+  > Settings  {order 80, group settings}
+    > Interface density  {order 80, group settings}
+      Comfortable  [ ]  {paged.view.density.comfortable, order 80, group settings}
+      Professional  [x]  {paged.view.density.professional, order 81, group settings}
+      Compact  [ ]  {paged.view.density.compact, order 82, group settings}
+    Tab hides panels (InDesign)  [ ]  {paged.preferences.tabHidesPanels, order 80, group settings}
+    Keep modifier hints visible  [ ]  {paged.preferences.modifierHints, order 81, group settings}
+    Adapt the workspace to the window  [x]  {paged.view.adaptiveWorkspace, order 84, group settings}
+    > Contrast  {order 85, group settings}
+      As the system  [x]  {paged.view.contrast.system, order 85, group settings}
+      Standard  [ ]  {paged.view.contrast.standard, order 86, group settings}
+      High  [ ]  {paged.view.contrast.high, order 87, group settings}
+    Models…  {paged.panel.show.paged.models, order 90, group settings}
+  ---
+  Run command…  {paged.core.runCommand, order 90, group commands}
+# Insert
+  Text frame  (when)  icon tool-type  {paged.insert.textFrame, order 1, group insert}
+  Rectangle  (when)  icon tool-rectangle  {paged.insert.rectangle, order 2, group insert}
+  Ellipse  (when)  icon tool-ellipse  {paged.insert.ellipse, order 3, group insert}
+  Line  (when)  icon tool-line  {paged.insert.line, order 4, group insert}
+  Table  (when)  icon ui-grid-cols  {paged.insert.table, order 5, group insert}
+  Star…  (when)  icon tool-polygon  {paged.insert.star, order 5.5, group insert}
+  Barcode…  (when)  {paged.insert.barcode, order 5.6, group insert}
+  ---
+  Field…  {paged.core.insertField, order 20, group insert-text}
+  Hyperlink…  {paged.core.insertHyperlink, order 21, group insert-text}
+  Anchored frame…  {paged.core.insertAnchoredFrame, order 22, group insert-text}
+  ---
+  Footnote  {paged.insert.footnote, order 60, group references}
+  Endnote  {paged.insert.endnote, order 60.1, group references}
+  Bookmark…  {paged.insert.bookmark, order 60.2, group references}
+  Cross-reference…  {paged.insert.crossReference, order 60.3, group references}
+# Object
+  Generate image…  {paged.panel.show.paged.generate-image, order 6, group insert}
+  ---
+  > Transform  {order 10, group transform}
+    Transform each…  (when)  {paged.object.transformEachDialog, order 10, group transform}
+    Reflect horizontally  (when)  {paged.transform.reflectHorizontal, order 11, group transform}
+    Reflect vertically  (when)  {paged.transform.reflectVertical, order 12, group transform}
+    Reflect…  (when)  {paged.transform.reflectOptions, order 13, group transform}
+    Transform again  (when)  {paged.transform.again, order 14, group transform}
+    Rotate 90° clockwise  (when)  {paged.transform.rotate90Clockwise, order 15, group transform}
+    Rotate 90° counterclockwise  (when)  {paged.transform.rotate90Counterclockwise, order 16, group transform}
+    Rotate 15° clockwise  (when)  {paged.transform.rotateStepClockwise, order 17, group transform}
+    Rotate 15° counterclockwise  (when)  {paged.transform.rotateStepCounterclockwise, order 18, group transform}
+    Scale up 10%  (when)  {paged.transform.scaleUp, order 19, group transform}
+    Scale down 10%  (when)  {paged.transform.scaleDown, order 19.5, group transform}
+  ---
+  Bring to front  (when)  {paged.object.bringToFront, order 11, group arrange}
+  Bring forward  (when)  {paged.object.bringForward, order 12, group arrange}
+  Send backward  (when)  {paged.object.sendBackward, order 13, group arrange}
+  Send to back  (when)  {paged.object.sendToBack, order 14, group arrange}
+  ---
+  Group  (when)  {paged.object.group, order 20, group group}
+  Ungroup  (when)  {paged.object.ungroup, order 21, group group}
+  Select parent group  (when)  {paged.object.selectParentGroup, order 22, group group}
+  Select next object below  (when)  {paged.edit.selectBelow, order 22.1, group group}
+  Select next object above  (when)  {paged.edit.selectAbove, order 22.2, group group}
+  ---
+  Nudge left  (when)  {paged.object.nudgeLeft, order 23, group nudge}
+  Nudge right  (when)  {paged.object.nudgeRight, order 24, group nudge}
+  Nudge up  (when)  {paged.object.nudgeUp, order 25, group nudge}
+  Nudge down  (when)  {paged.object.nudgeDown, order 26, group nudge}
+  ---
+  Delete  (when)  {paged.object.delete, order 27, group delete}
+  ---
+  > Clipping mask  {order 28, group clip}
+    Make  (when)  {paged.object.makeClippingMask, order 28, group clip}
+    Release  (when)  {paged.object.releaseClippingMask, order 28.1, group clip}
+    Edit contents  (when)  {paged.object.editClippingContents, order 28.2, group clip}
+  > Opacity mask  {order 70, group clip}
+    Make…  {paged.core.applyOpacityMask, order 70, group clip}
+    Release  {paged.core.releaseOpacityMask, order 71, group clip}
+  ---
+  Lock  (when)  {paged.object.lock, order 29.1, group lock}
+  Unlock all on spread  (when)  {paged.object.unlockAllOnSpread, order 29.2, group lock}
+  Hide  (when)  {paged.object.hide, order 29.3, group lock}
+  Show all on spread  (when)  {paged.object.showAllOnSpread, order 29.4, group lock}
+  ---
+  Add constraint…  {paged.object.addConstraint, order 29.6, group constraints}
+  ---
+  > Effects  {order 30, group effects}
+    Effects…  {paged.panel.show.paged.effects, order 30, group effects}
+    Transparency…  {paged.panel.show.paged.transparency, order 31, group effects}
+    Appearance…  {paged.panel.show.paged.appearance, order 32, group effects}
+    Picture adjustments…  {paged.panel.show.paged.picture-adjustments, order 33, group effects}
+    Global light…  {paged.effects.globalLight, order 39, group effects}
+    ---
+    > Stylize  {order 100, group effect-kinds}
+      Drop shadow  {paged.effect.add.dropShadow, order 100, group effect-kinds}
+      Inner shadow  {paged.effect.add.innerShadow, order 101, group effect-kinds}
+      Outer glow  {paged.effect.add.outerGlow, order 102, group effect-kinds}
+      Inner glow  {paged.effect.add.innerGlow, order 103, group effect-kinds}
+      Bevel and emboss  {paged.effect.add.bevelEmboss, order 104, group effect-kinds}
+      Satin  {paged.effect.add.satin, order 105, group effect-kinds}
+      Feather  {paged.effect.add.feather, order 106, group effect-kinds}
+      Directional feather  {paged.effect.add.directionalFeather, order 107, group effect-kinds}
+      Gradient feather  {paged.effect.add.gradientFeather, order 108, group effect-kinds}
+      Stroke (layer style)  {paged.effect.add.outlineStroke, order 109, group effect-kinds}
+      Color overlay  {paged.effect.add.colorOverlay, order 110, group effect-kinds}
+      Gradient overlay  {paged.effect.add.gradientOverlay, order 111, group effect-kinds}
+      Reflection  {paged.effect.add.reflection, order 112, group effect-kinds}
+      Soft edge  {paged.effect.add.softEdge, order 113, group effect-kinds}
+      Round corners  {paged.effect.add.roundCorners, order 114, group effect-kinds}
+      Scribble  {paged.effect.add.scribble, order 115, group effect-kinds}
+    > Blur  {order 150, group effect-kinds}
+      Gaussian blur  {paged.effect.add.gaussianBlur, order 150, group effect-kinds}
+    > Noise  {order 200, group effect-kinds}
+      Add noise  {paged.effect.add.noise, order 200, group effect-kinds}
+    > Color  {order 250, group effect-kinds}
+      Color adjustment  {paged.effect.add.colorAdjust, order 250, group effect-kinds}
+    > Distort & Transform  {order 300, group effect-kinds}
+      Roughen  {paged.effect.add.roughen, order 300, group effect-kinds}
+      Zig zag  {paged.effect.add.zigZag, order 301, group effect-kinds}
+      Pucker & bloat  {paged.effect.add.puckerBloat, order 302, group effect-kinds}
+      Twist  {paged.effect.add.twist, order 303, group effect-kinds}
+      Tweak  {paged.effect.add.tweak, order 304, group effect-kinds}
+      Transform  {paged.effect.add.transformCopies, order 305, group effect-kinds}
+      Free distort  {paged.effect.add.freeDistort, order 306, group effect-kinds}
+      Envelope mesh  {paged.effect.add.envelope, order 307, group effect-kinds}
+    > Path  {order 350, group effect-kinds}
+      Offset path  {paged.effect.add.offsetPath, order 350, group effect-kinds}
+      Outline stroke  {paged.effect.add.outlinePath, order 351, group effect-kinds}
+    > Pathfinder  {order 400, group effect-kinds}
+      Pathfinder  {paged.effect.add.pathfinder, order 400, group effect-kinds}
+    > Warp  {order 450, group effect-kinds}
+      Warp  {paged.effect.add.warp, order 450, group effect-kinds}
+    > Convert to Shape  {order 500, group effect-kinds}
+      Convert to shape  {paged.effect.add.convertToShape, order 500, group effect-kinds}
+  ---
+  > Path  {order 60, group path}
+    Insert point…  {paged.core.pathPointInsert, order 60, group path}
+    Remove point…  {paged.core.pathPointRemove, order 61, group path}
+    Move point…  {paged.core.pathPointSet, order 62, group path}
+    Close path  {paged.core.closePath, order 63, group path}
+    Join paths  {paged.core.joinPaths, order 64, group path}
+    Outline stroke…  {paged.core.outlineStroke, order 65, group path}
+    Offset path…  {paged.core.offsetPath, order 66, group path}
+  > Pathfinder  {order 66.01, group path}
+    Unite  (when)  {paged.pathfinder.unite, order 66.01, group path}
+    Subtract  (when)  {paged.pathfinder.subtract, order 66.02, group path}
+    Intersect  (when)  {paged.pathfinder.intersect, order 66.03, group path}
+    Exclude  (when)  {paged.pathfinder.exclude, order 66.04, group path}
+    Divide  (when)  {paged.pathfinder.divide, order 66.05, group path}
+    Trim  (when)  {paged.pathfinder.trim, order 66.06, group path}
+    Merge  (when)  {paged.pathfinder.merge, order 66.07, group path}
+    Crop  (when)  {paged.pathfinder.crop, order 66.08, group path}
+    Outline  (when)  {paged.pathfinder.outline, order 66.09, group path}
+    Minus back  (when)  {paged.pathfinder.minusBack, order 66.1, group path}
+    Keep or remove faces…  {paged.core.pathfinderFaces, order 67, group path}
+  > Type on a path  {order 68, group path}
+    Attach…  {paged.core.attachTextToPath, order 68, group path}
+    Detach  {paged.core.detachTextFromPath, order 69, group path}
+  ---
+  > Stroke  {order 66.5, group stroke}
+    Dashes…  {paged.panel.show.paged.stroke, order 66.5, group stroke}
+  ---
+  > Corners  {order 69.01, group corners}
+    Rounded  (when)  {paged.corners.rounded, order 69.01, group corners}
+    Inverse rounded  (when)  {paged.corners.inverseRounded, order 69.02, group corners}
+    Bevel  (when)  {paged.corners.bevel, order 69.03, group corners}
+    Fancy  (when)  {paged.corners.fancy, order 69.04, group corners}
+    None  (when)  {paged.corners.none, order 69.05, group corners}
+  ---
+  > Appearance  {order 71.5, group appearance}
+    Add fill  (when)  {paged.appearance.addFill, order 71.5, group appearance}
+    Add stroke  (when)  {paged.appearance.addStroke, order 71.51, group appearance}
+    Clear  (when)  {paged.appearance.clear, order 71.52, group appearance}
+  ---
+  Step and repeat…  {paged.core.duplicateElements, order 72, group duplicate}
+  ---
+  > Collect for Export  {order 90, group export}
+    As Multiple Assets  (when)  {paged.assetExport.collectMultiple, order 90, group export}
+    As Single Asset  (when)  {paged.assetExport.collectSingle, order 91, group export}
+# Type
+  Character…  {paged.panel.show.paged.character, order 10, group format}
+  Paragraph…  {paged.panel.show.paged.paragraph, order 11, group format}
+  Tabs…  {paged.panel.show.paged.tabs, order 12, group format}
+  Bullets and numbering…  {paged.panel.show.paged.bullets-numbering, order 13, group format}
+  ---
+  Paragraph styles  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
+  Character styles  {paged.panel.show.paged.character-styles, order 21, group styles}
+  ---
+  Glyphs…  {paged.panel.show.paged.glyphs, order 30, group insert}
+  Text variables  {paged.panel.show.paged.text-variables, order 31, group insert}
+  Set field value…  {paged.core.setFieldValue, order 32, group insert}
+  ---
+  > Format  {order 40.01, group textFormat}
+    Bold  {paged.text.bold, order 40.01, group textFormat}
+    Italic  {paged.text.italic, order 40.02, group textFormat}
+    Underline  {paged.text.underline, order 40.03, group textFormat}
+    Strikethrough  {paged.text.strikethrough, order 40.04, group textFormat}
+    Subscript  {paged.text.subscript, order 40.05, group textFormat}
+    Superscript  {paged.text.superscript, order 40.06, group textFormat}
+    All caps  {paged.text.allCaps, order 40.07, group textFormat}
+    Small caps  {paged.text.smallCaps, order 40.08, group textFormat}
+    Increase font size  {paged.text.growFont, order 40.09, group textFormat}
+    Decrease font size  {paged.text.shrinkFont, order 40.1, group textFormat}
+    Align left  {paged.text.alignLeft, order 40.11, group textFormat}
+    Align center  {paged.text.alignCenter, order 40.12, group textFormat}
+    Align right  {paged.text.alignRight, order 40.13, group textFormat}
+    Justify  {paged.text.justify, order 40.14, group textFormat}
+    Increase indent  {paged.text.increaseIndent, order 40.15, group textFormat}
+    Decrease indent  {paged.text.decreaseIndent, order 40.16, group textFormat}
+    Line spacing 1  {paged.text.lineSpacing1, order 40.17, group textFormat}
+    Line spacing 1.5  {paged.text.lineSpacing15, order 40.18, group textFormat}
+    Line spacing 2  {paged.text.lineSpacing2, order 40.19, group textFormat}
+    Increase leading  {paged.text.increaseLeading, order 40.2, group textFormat}
+    Decrease leading  {paged.text.decreaseLeading, order 40.21, group textFormat}
+    Increase tracking  {paged.text.increaseTracking, order 40.22, group textFormat}
+    Decrease tracking  {paged.text.decreaseTracking, order 40.23, group textFormat}
+  ---
+  New index entry…  {paged.insert.indexEntry, order 60.4, group references}
+# Layout
+  Add page  (when)  icon ui-plus  {paged.insert.newPage, order 5, group pages}
+  Delete page  (when)  icon ui-minus  {paged.insert.deletePage, order 6, group pages}
+  Move page…  {paged.core.movePage, order 7, group pages}
+  ---
+  New master…  {paged.core.createMaster, order 10, group masters}
+  ---
+  First page  {paged.view.firstPage, order 20, group navigate}
+  Previous page  {paged.view.previousPage, order 21, group navigate}
+  Next page  {paged.view.nextPage, order 22, group navigate}
+  Last page  {paged.view.lastPage, order 23, group navigate}
+  Go back  {paged.view.navigateBack, order 24, group navigate}
+  Go forward  {paged.view.navigateForward, order 25, group navigate}
+  ---
+  Margins and columns…  {paged.panel.show.paged.margins-columns, order 20, group page-setup}
+  ---
+  Ruler guides…  {paged.panel.show.paged.guides, order 30, group guides}
+  Create guides…  (soon)  {paged.soon.layout-create-guides-, order 31, group guides}
+  ---
+  Numbering and section options…  {paged.panel.show.paged.section-options, order 40, group numbering}
+# View
+  Outline view  [ ]  {paged.view.outline, order 10, group modes}
+  Overprint Preview  [ ]  {paged.view.overprintPreview, order 12, group modes}
+  Pixel Preview  [ ]  {paged.view.pixelPreview, order 14, group modes}
+  Proof view  [ ]  {paged.view.toggleScreenPreview, order 16, group modes}
+  ---
+  Zoom in  {paged.view.zoomIn, order 20, group zoom}
+  Zoom out  {paged.view.zoomOut, order 30, group zoom}
+  Zoom to 100%  {paged.view.zoom100, order 40, group zoom}
+  Actual size  {paged.view.actualSize, order 41, group zoom}
+  Calibrated size  {paged.view.calibratedSize, order 41.5, group zoom}
+  Fit page in window  {paged.view.fitPage, order 42, group zoom}
+  Fit spread in window  {paged.view.fitSpread, order 44, group zoom}
+  Fit selection in window  {paged.view.fitSelection, order 46, group zoom}
+  Fit document  {paged.view.zoomFit, order 50, group zoom}
+  Calibrate screen size…  {paged.view.calibrateScreen, order 51, group zoom}
+  ---
+  Go to object tree  (when)  {paged.view.objectTree, order 52, group objects}
+  ---
+  > Rotate view  {order 52, group rotate}
+    15° clockwise  {paged.view.rotateClockwise, order 52, group rotate}
+    15° counterclockwise  {paged.view.rotateCounterclockwise, order 53, group rotate}
+    Reset rotation  {paged.view.resetRotation, order 54, group rotate}
+  ---
+  > Editing aids  {order 58, group extras}
+    Frame edges  [ ]  {paged.view.toggleFrameEdges, order 58, group extras}
+    Margins and columns  [x]  {paged.view.toggleMarginsColumns, order 58.1, group extras}
+    Ruler guides  [x]  {paged.view.toggleGuides, order 58.2, group extras}
+    Baseline grid  [ ]  {paged.view.toggleBaselineGrid, order 58.3, group extras}
+    Text threads  [ ]  {paged.view.toggleTextThreads, order 58.4, group extras}
+    Overset markers  [x]  {paged.view.toggleOversetMarkers, order 58.5, group extras}
+    Hidden characters  [ ]  {paged.view.toggleHiddenCharacters, order 58.6, group extras}
+    Nonprinting items  [x]  {paged.view.toggleNonprinting, order 58.7, group extras}
+    Data bindings  [ ]  {paged.view.toggleDataMarkers, order 58.8, group extras}
+    Design constraints  [x]  {paged.view.toggleConstraints, order 58.9, group extras}
+  Show heading anchors  [ ]  {paged.view.toggleHeadingAnchors, order 65, group extras}
+  Show issue markers  [ ]  {paged.view.toggleIssueMarkers, order 67, group extras}
+  X-Ray  [ ]  {paged.view.toggleXray, order 68, group extras}
+  Typography debugger  [ ]  {paged.view.toggleTypographyDebugger, order 69, group extras}
+  Snap to points  [x]  {paged.view.toggleSnapToPoints, order 70, group extras}
+  ---
+  Smart guides  [x]  {paged.view.smartGuides, order 80, group grids}
+  Show grid  [ ]  {paged.view.showGrid, order 81, group grids}
+  Snap to grid  [ ]  {paged.view.snapToGrid, order 82, group grids}
+  Show pixel grid  [x]  {paged.view.pixelGrid, order 83, group grids}
+  Snap to pixel  [ ]  {paged.view.snapToPixel, order 84, group grids}
+  Guides & grid preferences…  {paged.view.guidesAndGridPreferences, order 89, group grids}
+  ---
+  Focus workspace  [ ]  {paged.view.focusWorkspace, order 95, group workspace}
+# Plugins
+  > Data  {order 0, group plugins}
+    Data workspace…  (when)  {paged.panel.show.media.paged.data.panel.workspace, order 10, group insert-plugin}
+# Window
+  ## Workspace
+  Comments  (when)  {paged.panel.show.paged.comments, order 0, group Workspace}
+  Document map  (when)  {paged.panel.show.paged.document-map, order 0, group Workspace}
+  Layers  (when)  {paged.panel.show.paged.layers, order 0, group Workspace}
+  Library  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
+  Links  (when)  {paged.panel.show.paged.links, order 0, group Workspace}
+  Pages  (when)  {paged.panel.show.paged.pages, order 0, group Workspace}
+  Properties  (when)  {paged.panel.show.paged.properties, order 0, group Workspace}
+  Stories  (when)  {paged.panel.show.paged.stories, order 0, group Workspace}
+  ---
+  ## Panels
+  > Color  {order 10, group Panels}
+    Color  (when)  {paged.panel.show.paged.color, order 10, group Panels}
+    Color group options  (when)  {paged.panel.show.paged.color-group-options, order 10, group Panels}
+    Color groups  (when)  {paged.panel.show.paged.color-groups, order 10, group Panels}
+    Color settings  (when)  {paged.panel.show.paged.color-settings, order 10, group Panels}
+    Color wheel  (when)  {paged.panel.show.paged.color-wheel, order 10, group Panels}
+    Gradient options  (when)  {paged.panel.show.paged.gradient-options, order 10, group Panels}
+    Gradients  (when)  {paged.panel.show.paged.gradients, order 10, group Panels}
+    Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
+    Swatch options  (when)  {paged.panel.show.paged.swatch-options, order 10, group Panels}
+    Swatches  (when)  {paged.panel.show.paged.swatches, order 10, group Panels}
+    Theme  (when)  {paged.panel.show.paged.theme, order 10, group Panels}
+  > Styles  {order 20, group Panels}
+    Cell styles  (when)  {paged.panel.show.paged.cell-styles, order 20, group Panels}
+    Character styles  (when)  {paged.panel.show.paged.character-styles, order 20, group Panels}
+    Object styles  (when)  {paged.panel.show.paged.object-styles, order 20, group Panels}
+    Paragraph styles  (when)  {paged.panel.show.paged.paragraph-styles, order 20, group Panels}
+    Style options  (when)  {paged.panel.show.paged.style-options, order 20, group Panels}
+    Table styles  (when)  {paged.panel.show.paged.table-styles, order 20, group Panels}
+  > Type & Tables  {order 30, group Panels}
+    Bullets and numbering  (when)  {paged.panel.show.paged.bullets-numbering, order 30, group Panels}
+    Character  (when)  {paged.panel.show.paged.character, order 30, group Panels}
+    Condition options  (when)  {paged.panel.show.paged.condition-options, order 30, group Panels}
+    Condition sets  (when)  {paged.panel.show.paged.condition-sets, order 30, group Panels}
+    Conditions  (when)  {paged.panel.show.paged.conditions, order 30, group Panels}
+    Find results  (when)  {paged.panel.show.paged.find-results, order 30, group Panels}
+    Fonts  (when)  {paged.panel.show.paged.fonts, order 30, group Panels}
+    Glyphs  (when)  {paged.panel.show.paged.glyphs, order 30, group Panels}
+    Index  (when)  {paged.panel.show.paged.index, order 30, group Panels}
+    Numbering list options  (when)  {paged.panel.show.paged.numbering-list-options, order 30, group Panels}
+    Paragraph  (when)  {paged.panel.show.paged.paragraph, order 30, group Panels}
+    Table  (when)  {paged.panel.show.paged.table, order 30, group Panels}
+    Tabs  (when)  {paged.panel.show.paged.tabs, order 30, group Panels}
+    Text fields  (when)  {paged.panel.show.paged.text-fields, order 30, group Panels}
+    Text frame  (when)  {paged.panel.show.paged.text-frame-options, order 30, group Panels}
+    Text variables  (when)  {paged.panel.show.paged.text-variables, order 30, group Panels}
+  > Object & Layout  {order 40, group Panels}
+    Align  (when)  {paged.panel.show.paged.align, order 40, group Panels}
+    Anchored object  (when)  {paged.panel.show.paged.anchored, order 40, group Panels}
+    Appearance  (when)  {paged.panel.show.paged.appearance, order 40, group Panels}
+    Artboards  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
+    Document setup  (when)  {paged.panel.show.paged.document-setup, order 40, group Panels}
+    Effects  (when)  {paged.panel.show.paged.effects, order 40, group Panels}
+    Frame fitting  (when)  {paged.panel.show.paged.frame-fitting, order 40, group Panels}
+    Generate image  (when)  {paged.panel.show.paged.generate-image, order 40, group Panels}
+    Guides  (when)  {paged.panel.show.paged.guides, order 40, group Panels}
+    Layout variants  (when)  {paged.panel.show.paged.variants, order 40, group Panels}
+    Margins and columns  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
+    Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
+    Master pages  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
+    Navigator  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
+    Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
+    Object  (when)  {paged.panel.show.paged.object-transform, order 40, group Panels}
+    Object options  (when)  {paged.panel.show.paged.object-options, order 40, group Panels}
+    Page list  (when)  {paged.panel.show.paged.pages-list, order 40, group Panels}
+    Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 40, group Panels}
+    Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 40, group Panels}
+    Spreads  (when)  {paged.panel.show.paged.spreads, order 40, group Panels}
+    Stroke  (when)  {paged.panel.show.paged.stroke, order 40, group Panels}
+    Text wrap  (when)  {paged.panel.show.paged.text-wrap, order 40, group Panels}
+    Transparency  (when)  {paged.panel.show.paged.transparency, order 40, group Panels}
+  > Interactive  {order 50, group Panels}
+    Articles  (when)  {paged.panel.show.paged.articles, order 50, group Panels}
+    Bookmarks  (when)  {paged.panel.show.paged.bookmarks, order 50, group Panels}
+    Cross-references  (when)  {paged.panel.show.paged.cross-references, order 50, group Panels}
+    Hyperlinks  (when)  {paged.panel.show.paged.hyperlinks, order 50, group Panels}
+  > Output  {order 60, group Panels}
+    Asset export  (when)  {paged.panel.show.paged.object-export, order 60, group Panels}
+    Design constraints  (when)  {paged.panel.show.paged.constraints, order 60, group Panels}
+    Export center  (when)  {paged.panel.show.paged.export-center, order 60, group Panels}
+    Export settings  (when)  {paged.panel.show.paged.export-inspector, order 60, group Panels}
+    Health  (when)  {paged.panel.show.paged.publication-health, order 60, group Panels}
+    Output readiness  (when)  {paged.panel.show.paged.output-readiness, order 60, group Panels}
+    Outputs  (when)  {paged.panel.show.paged.outputs, order 60, group Panels}
+    Preflight  (when)  {paged.panel.show.paged.preflight, order 60, group Panels}
+    Publication contract  (when)  {paged.panel.show.paged.publication-contract, order 60, group Panels}
+    Separations  (when)  {paged.panel.show.paged.separations, order 60, group Panels}
+  > Utilities  {order 70, group Panels}
+    Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
+    AI assistant  (when)  {paged.panel.show.paged.ai-assistant, order 70, group Panels}
+    Attributes  (when)  {paged.panel.show.paged.attributes, order 70, group Panels}
+    Compatibility report  (when)  {paged.panel.show.paged.import-report, order 70, group Panels}
+    Control  (when)  {paged.panel.show.paged.control, order 70, group Panels}
+    Data  (when)  {paged.panel.show.paged.data, order 70, group Panels}
+    History  (when)  {paged.panel.show.paged.history, order 70, group Panels}
+    Info  (when)  {paged.panel.show.paged.info, order 70, group Panels}
+    Inspector  (when)  {paged.panel.show.paged.inspector, order 70, group Panels}
+    Journal  (when)  {paged.panel.show.paged.journal, order 70, group Panels}
+    Keyboard shortcuts  (when)  {paged.panel.show.paged.keyboard-shortcuts, order 70, group Panels}
+    Models  (when)  {paged.panel.show.paged.models, order 70, group Panels}
+    Object tree  (when)  {paged.panel.show.paged.tree, order 70, group Panels}
+    Outline  (when)  {paged.panel.show.paged.outline, order 70, group Panels}
+    Problems  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
+    Review  (when)  {paged.panel.show.paged.review-inspector, order 70, group Panels}
+    Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}
+    Template  (when)  {paged.panel.show.paged.template, order 70, group Panels}
+    Template form  (when)  {paged.panel.show.paged.template.form, order 70, group Panels}
+    Typography debugger  (when)  {paged.panel.show.paged.typography, order 70, group Panels}
+    X-Ray  (when)  {paged.panel.show.paged.xray, order 70, group Panels}
+# Help
+  Search commands…  icon ui-search  {paged.palette.toggle, order 5, group search}
+  ---
+  Documentation  icon ui-doc  {paged.help.docs, order 10, group learn}
+  IDML format reference  icon ui-component  {paged.help.idmlReference, order 11, group learn}
+  Keyboard shortcuts  {paged.panel.show.paged.keyboard-shortcuts, order 20, group learn}
+  ---
+  Report an issue…  icon ui-warn  {paged.help.reportIssue, order 30, group feedback}
+  ---
+  About  = paged editor · engine <version>  (label line)  {paged.help.version, order 90, group about}
+# Data
+  Data workspace…  (when)  {paged.panel.show.media.paged.data.panel.workspace, order 10, group insert-plugin}
+
+## Deutsch
+# Datei
+  Neues Dokument…  {paged.file.newDialog, order 5, group open}
+  Neu aus einem Briefing…  {paged.file.newFromBrief, order 6, group open}
+  Open…  {paged.file.openIdml, order 10, group open}
+  Zuletzt verwendete öffnen …  {paged.file.openRecent, order 12, group open}
+  Als Vorlage öffnen…  {paged.template.openAsTemplate, order 14, group open}
+  PDF öffnen…  {paged.file.openPdf, order 15, group open}
+  ---
+  Schließen  {paged.file.close, order 30, group save}
+  Speichern (.paged)  {paged.file.savePaged, order 31, group save}
+  Als IDML speichern…  {paged.file.saveAsIdml, order 33, group save}
+  ---
+  Platzieren…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
+  > Importieren  {order 41, group place}
+    SVG…  (when)  {paged.file.importSvg, order 41, group place}
+  ---
+  Export PDF…  icon ui-export  {paged.file.exportPdf, order 58, group produce}
+  > Exportieren  {order 59, group produce}
+    SVG (Seite)…  (when)  {paged.file.exportSvgPage, order 59, group produce}
+    SVG (Auswahl)…  (when)  {paged.file.exportSvgSelection, order 60, group produce}
+    Export von Elementen…  (when)  {paged.file.assetExport, order 61, group produce}
+  Verpacken…  (soon)  {paged.soon.file-package-, order 60, group produce}
+  Drucken…  (soon)  {paged.soon.file-print-, order 61, group produce}
+  > Automatisieren  {order 62, group produce}
+    Stapelverarbeitung…  {paged.actions.batch, order 62, group produce}
+# Bearbeiten
+  Rückgängig  = (static)  (when)  key cmd+z  {paged.editor.undo, order -20, group undo}
+  Wiederholen  = (static)  (when)  key cmd+shift+z  {paged.editor.redo, order -10, group undo}
+  Protokoll  {paged.panel.show.paged.history, order -5, group undo}
+  ---
+  Ausschneiden  (when)  {paged.edit.cut, order 0, group clipboard}
+  Kopieren  (when)  {paged.edit.copy, order 1, group clipboard}
+  Einfügen  (when)  {paged.edit.paste, order 2, group clipboard}
+  An Originalposition einfügen  (when)  {paged.edit.pasteInPlace, order 3, group clipboard}
+  ---
+  Duplizieren  (when)  {paged.edit.duplicate, order 5, group duplicate}
+  ---
+  Alles auswählen  (when)  {paged.edit.selectAll, order 10, group select}
+  ---
+  Suchen…  {paged.edit.find, order 20, group find}
+  Suchen und ersetzen…  {paged.edit.replace, order 21, group find}
+  Weitersuchen  {paged.edit.findNext, order 22, group find}
+  Rückwärts suchen  {paged.edit.findPrevious, order 23, group find}
+  Gehe zu Seite…  {paged.edit.goTo, order 24, group find}
+  ---
+  > Einstellungen  {order 80, group settings}
+    > Oberflächendichte  {order 80, group settings}
+      Komfortabel  [ ]  {paged.view.density.comfortable, order 80, group settings}
+      Professionell  [x]  {paged.view.density.professional, order 81, group settings}
+      Kompakt  [ ]  {paged.view.density.compact, order 82, group settings}
+    Tab blendet Bedienfelder aus (InDesign)  [ ]  {paged.preferences.tabHidesPanels, order 80, group settings}
+    Keep modifier hints visible  [ ]  {paged.preferences.modifierHints, order 81, group settings}
+    Arbeitsbereich an das Fenster anpassen  [x]  {paged.view.adaptiveWorkspace, order 84, group settings}
+    > Kontrast  {order 85, group settings}
+      Wie das System  [x]  {paged.view.contrast.system, order 85, group settings}
+      Standard  [ ]  {paged.view.contrast.standard, order 86, group settings}
+      Hoch  [ ]  {paged.view.contrast.high, order 87, group settings}
+    Modelle…  {paged.panel.show.paged.models, order 90, group settings}
+  ---
+  Befehl ausführen…  {paged.core.runCommand, order 90, group commands}
+# Einfügen
+  Textrahmen  (when)  icon tool-type  {paged.insert.textFrame, order 1, group insert}
+  Rechteck  (when)  icon tool-rectangle  {paged.insert.rectangle, order 2, group insert}
+  Ellipse  (when)  icon tool-ellipse  {paged.insert.ellipse, order 3, group insert}
+  Linie  (when)  icon tool-line  {paged.insert.line, order 4, group insert}
+  Tabelle  (when)  icon ui-grid-cols  {paged.insert.table, order 5, group insert}
+  Star…  (when)  icon tool-polygon  {paged.insert.star, order 5.5, group insert}
+  Barcode…  (when)  {paged.insert.barcode, order 5.6, group insert}
+  ---
+  Feld…  {paged.core.insertField, order 20, group insert-text}
+  Hyperlink…  {paged.core.insertHyperlink, order 21, group insert-text}
+  Verankerter Rahmen…  {paged.core.insertAnchoredFrame, order 22, group insert-text}
+  ---
+  Footnote  {paged.insert.footnote, order 60, group references}
+  Endnote  {paged.insert.endnote, order 60.1, group references}
+  Bookmark…  {paged.insert.bookmark, order 60.2, group references}
+  Cross-reference…  {paged.insert.crossReference, order 60.3, group references}
+# Objekt
+  Bild erzeugen …  {paged.panel.show.paged.generate-image, order 6, group insert}
+  ---
+  > Transformieren  {order 10, group transform}
+    Einzeln transformieren…  (when)  {paged.object.transformEachDialog, order 10, group transform}
+    Horizontal spiegeln  (when)  {paged.transform.reflectHorizontal, order 11, group transform}
+    Vertikal spiegeln  (when)  {paged.transform.reflectVertical, order 12, group transform}
+    Spiegeln…  (when)  {paged.transform.reflectOptions, order 13, group transform}
+    Erneut transformieren  (when)  {paged.transform.again, order 14, group transform}
+    90° im Uhrzeigersinn drehen  (when)  {paged.transform.rotate90Clockwise, order 15, group transform}
+    90° gegen den Uhrzeigersinn drehen  (when)  {paged.transform.rotate90Counterclockwise, order 16, group transform}
+    15° im Uhrzeigersinn drehen  (when)  {paged.transform.rotateStepClockwise, order 17, group transform}
+    15° gegen den Uhrzeigersinn drehen  (when)  {paged.transform.rotateStepCounterclockwise, order 18, group transform}
+    Um 10 % vergrößern  (when)  {paged.transform.scaleUp, order 19, group transform}
+    Um 10 % verkleinern  (when)  {paged.transform.scaleDown, order 19.5, group transform}
+  ---
+  In den Vordergrund  (when)  {paged.object.bringToFront, order 11, group arrange}
+  Schrittweise nach vorne  (when)  {paged.object.bringForward, order 12, group arrange}
+  Schrittweise nach hinten  (when)  {paged.object.sendBackward, order 13, group arrange}
+  In den Hintergrund  (when)  {paged.object.sendToBack, order 14, group arrange}
+  ---
+  Gruppieren  (when)  {paged.object.group, order 20, group group}
+  Gruppierung aufheben  (when)  {paged.object.ungroup, order 21, group group}
+  Übergeordnete Gruppe auswählen  (when)  {paged.object.selectParentGroup, order 22, group group}
+  Nächstes Objekt darunter auswählen  (when)  {paged.edit.selectBelow, order 22.1, group group}
+  Nächstes Objekt darüber auswählen  (when)  {paged.edit.selectAbove, order 22.2, group group}
+  ---
+  Nach links verschieben  (when)  {paged.object.nudgeLeft, order 23, group nudge}
+  Nach rechts verschieben  (when)  {paged.object.nudgeRight, order 24, group nudge}
+  Nach oben verschieben  (when)  {paged.object.nudgeUp, order 25, group nudge}
+  Nach unten verschieben  (when)  {paged.object.nudgeDown, order 26, group nudge}
+  ---
+  Löschen  (when)  {paged.object.delete, order 27, group delete}
+  ---
+  > Schnittmaske  {order 28, group clip}
+    Erstellen  (when)  {paged.object.makeClippingMask, order 28, group clip}
+    Zurückwandeln  (when)  {paged.object.releaseClippingMask, order 28.1, group clip}
+    Inhalt bearbeiten  (when)  {paged.object.editClippingContents, order 28.2, group clip}
+  > Deckkraftmaske  {order 70, group clip}
+    Erstellen…  {paged.core.applyOpacityMask, order 70, group clip}
+    Zurückwandeln  {paged.core.releaseOpacityMask, order 71, group clip}
+  ---
+  Sperren  (when)  {paged.object.lock, order 29.1, group lock}
+  Alles auf Druckbogen entsperren  (when)  {paged.object.unlockAllOnSpread, order 29.2, group lock}
+  Ausblenden  (when)  {paged.object.hide, order 29.3, group lock}
+  Alles auf Druckbogen einblenden  (when)  {paged.object.showAllOnSpread, order 29.4, group lock}
+  ---
+  Regel hinzufügen …  {paged.object.addConstraint, order 29.6, group constraints}
+  ---
+  > Effekte  {order 30, group effects}
+    Effekte…  {paged.panel.show.paged.effects, order 30, group effects}
+    Transparenz…  {paged.panel.show.paged.transparency, order 31, group effects}
+    Aussehen…  {paged.panel.show.paged.appearance, order 32, group effects}
+    Bildanpassungen…  {paged.panel.show.paged.picture-adjustments, order 33, group effects}
+    Globales Licht…  {paged.effects.globalLight, order 39, group effects}
+    ---
+    > Stilisierungsfilter  {order 100, group effect-kinds}
+      Schlagschatten  {paged.effect.add.dropShadow, order 100, group effect-kinds}
+      Schatten nach innen  {paged.effect.add.innerShadow, order 101, group effect-kinds}
+      Schein nach außen  {paged.effect.add.outerGlow, order 102, group effect-kinds}
+      Schein nach innen  {paged.effect.add.innerGlow, order 103, group effect-kinds}
+      Abgeflachte Kante und Relief  {paged.effect.add.bevelEmboss, order 104, group effect-kinds}
+      Glanz  {paged.effect.add.satin, order 105, group effect-kinds}
+      Weiche Kante  {paged.effect.add.feather, order 106, group effect-kinds}
+      Direktionale weiche Kante  {paged.effect.add.directionalFeather, order 107, group effect-kinds}
+      Weiche Verlaufskante  {paged.effect.add.gradientFeather, order 108, group effect-kinds}
+      Kontur (Ebenenstil)  {paged.effect.add.outlineStroke, order 109, group effect-kinds}
+      Farbüberlagerung  {paged.effect.add.colorOverlay, order 110, group effect-kinds}
+      Verlaufsüberlagerung  {paged.effect.add.gradientOverlay, order 111, group effect-kinds}
+      Spiegelung  {paged.effect.add.reflection, order 112, group effect-kinds}
+      Weiche Kanten  {paged.effect.add.softEdge, order 113, group effect-kinds}
+      Round corners  {paged.effect.add.roundCorners, order 114, group effect-kinds}
+      Scribble  {paged.effect.add.scribble, order 115, group effect-kinds}
+    > Weichzeichnungsfilter  {order 150, group effect-kinds}
+      Gaußscher Weichzeichner  {paged.effect.add.gaussianBlur, order 150, group effect-kinds}
+    > Rauschfilter  {order 200, group effect-kinds}
+      Rauschen hinzufügen  {paged.effect.add.noise, order 200, group effect-kinds}
+    > Farbe  {order 250, group effect-kinds}
+      Farbanpassung  {paged.effect.add.colorAdjust, order 250, group effect-kinds}
+    > Verzerrungs- und Transformationsfilter  {order 300, group effect-kinds}
+      Roughen  {paged.effect.add.roughen, order 300, group effect-kinds}
+      Zig zag  {paged.effect.add.zigZag, order 301, group effect-kinds}
+      Pucker & bloat  {paged.effect.add.puckerBloat, order 302, group effect-kinds}
+      Twist  {paged.effect.add.twist, order 303, group effect-kinds}
+      Tweak  {paged.effect.add.tweak, order 304, group effect-kinds}
+      Transformieren  {paged.effect.add.transformCopies, order 305, group effect-kinds}
+      Free distort  {paged.effect.add.freeDistort, order 306, group effect-kinds}
+      Envelope mesh  {paged.effect.add.envelope, order 307, group effect-kinds}
+    > Pfad  {order 350, group effect-kinds}
+      Offset path  {paged.effect.add.offsetPath, order 350, group effect-kinds}
+      Outline stroke  {paged.effect.add.outlinePath, order 351, group effect-kinds}
+    > Pathfinder  {order 400, group effect-kinds}
+      Pathfinder  {paged.effect.add.pathfinder, order 400, group effect-kinds}
+    > Verkrümmungsfilter  {order 450, group effect-kinds}
+      Verkrümmungsfilter  {paged.effect.add.warp, order 450, group effect-kinds}
+    > In Form umwandeln  {order 500, group effect-kinds}
+      Convert to shape  {paged.effect.add.convertToShape, order 500, group effect-kinds}
+  ---
+  > Pfad  {order 60, group path}
+    Punkt hinzufügen…  {paged.core.pathPointInsert, order 60, group path}
+    Punkt löschen…  {paged.core.pathPointRemove, order 61, group path}
+    Punkt verschieben…  {paged.core.pathPointSet, order 62, group path}
+    Pfad schließen  {paged.core.closePath, order 63, group path}
+    Pfade zusammenfügen  {paged.core.joinPaths, order 64, group path}
+    Konturlinie…  {paged.core.outlineStroke, order 65, group path}
+    Pfad verschieben…  {paged.core.offsetPath, order 66, group path}
+  > Pathfinder  {order 66.01, group path}
+    Vereinen  (when)  {paged.pathfinder.unite, order 66.01, group path}
+    Vorderes Objekt abziehen  (when)  {paged.pathfinder.subtract, order 66.02, group path}
+    Schnittmenge bilden  (when)  {paged.pathfinder.intersect, order 66.03, group path}
+    Überlappung ausschließen  (when)  {paged.pathfinder.exclude, order 66.04, group path}
+    Unterteilen  (when)  {paged.pathfinder.divide, order 66.05, group path}
+    Überlappungsbereich entfernen  (when)  {paged.pathfinder.trim, order 66.06, group path}
+    Verdeckte Fläche entfernen  (when)  {paged.pathfinder.merge, order 66.07, group path}
+    Schnittmengenfläche  (when)  {paged.pathfinder.crop, order 66.08, group path}
+    Kontur aufteilen  (when)  {paged.pathfinder.outline, order 66.09, group path}
+    Hinteres Objekt abziehen  (when)  {paged.pathfinder.minusBack, order 66.1, group path}
+    Flächen behalten oder entfernen…  {paged.core.pathfinderFaces, order 67, group path}
+  > Pfadtext  {order 68, group path}
+    Anbringen…  {paged.core.attachTextToPath, order 68, group path}
+    Lösen  {paged.core.detachTextFromPath, order 69, group path}
+  ---
+  > Stroke  {order 66.5, group stroke}
+    Striche…  {paged.panel.show.paged.stroke, order 66.5, group stroke}
+  ---
+  > Ecken  {order 69.01, group corners}
+    Abgerundet  (when)  {paged.corners.rounded, order 69.01, group corners}
+    Invers abgerundet  (when)  {paged.corners.inverseRounded, order 69.02, group corners}
+    Abgeflacht  (when)  {paged.corners.bevel, order 69.03, group corners}
+    Phantasie  (when)  {paged.corners.fancy, order 69.04, group corners}
+    Ohne  (when)  {paged.corners.none, order 69.05, group corners}
+  ---
+  > Appearance  {order 71.5, group appearance}
+    Fläche hinzufügen  (when)  {paged.appearance.addFill, order 71.5, group appearance}
+    Kontur hinzufügen  (when)  {paged.appearance.addStroke, order 71.51, group appearance}
+    Zurücksetzen  (when)  {paged.appearance.clear, order 71.52, group appearance}
+  ---
+  Duplizieren und versetzt einfügen…  {paged.core.duplicateElements, order 72, group duplicate}
+  ---
+  > Für Export sammeln  {order 90, group export}
+    Als mehrere Elemente  (when)  {paged.assetExport.collectMultiple, order 90, group export}
+    Als einzelnes Element  (when)  {paged.assetExport.collectSingle, order 91, group export}
+# Schrift
+  Zeichen…  {paged.panel.show.paged.character, order 10, group format}
+  Absatz…  {paged.panel.show.paged.paragraph, order 11, group format}
+  Tabulatoren…  {paged.panel.show.paged.tabs, order 12, group format}
+  Aufzählungszeichen und Nummerierung…  {paged.panel.show.paged.bullets-numbering, order 13, group format}
+  ---
+  Absatzformate  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
+  Zeichenformate  {paged.panel.show.paged.character-styles, order 21, group styles}
+  ---
+  Glyphen…  {paged.panel.show.paged.glyphs, order 30, group insert}
+  Textvariablen  {paged.panel.show.paged.text-variables, order 31, group insert}
+  Feldwert festlegen…  {paged.core.setFieldValue, order 32, group insert}
+  ---
+  > Format  {order 40.01, group textFormat}
+    Fett  {paged.text.bold, order 40.01, group textFormat}
+    Kursiv  {paged.text.italic, order 40.02, group textFormat}
+    Unterstrichen  {paged.text.underline, order 40.03, group textFormat}
+    Durchgestrichen  {paged.text.strikethrough, order 40.04, group textFormat}
+    Tiefgestellt  {paged.text.subscript, order 40.05, group textFormat}
+    Hochgestellt  {paged.text.superscript, order 40.06, group textFormat}
+    Großbuchstaben  {paged.text.allCaps, order 40.07, group textFormat}
+    Kapitälchen  {paged.text.smallCaps, order 40.08, group textFormat}
+    Schriftgrad vergrößern  {paged.text.growFont, order 40.09, group textFormat}
+    Schriftgrad verkleinern  {paged.text.shrinkFont, order 40.1, group textFormat}
+    Linksbündig  {paged.text.alignLeft, order 40.11, group textFormat}
+    Zentriert  {paged.text.alignCenter, order 40.12, group textFormat}
+    Rechtsbündig  {paged.text.alignRight, order 40.13, group textFormat}
+    Blocksatz  {paged.text.justify, order 40.14, group textFormat}
+    Einzug vergrößern  {paged.text.increaseIndent, order 40.15, group textFormat}
+    Einzug verkleinern  {paged.text.decreaseIndent, order 40.16, group textFormat}
+    Zeilenabstand 1  {paged.text.lineSpacing1, order 40.17, group textFormat}
+    Zeilenabstand 1,5  {paged.text.lineSpacing15, order 40.18, group textFormat}
+    Zeilenabstand 2  {paged.text.lineSpacing2, order 40.19, group textFormat}
+    Zeilenabstand vergrößern  {paged.text.increaseLeading, order 40.2, group textFormat}
+    Zeilenabstand verkleinern  {paged.text.decreaseLeading, order 40.21, group textFormat}
+    Laufweite erhöhen  {paged.text.increaseTracking, order 40.22, group textFormat}
+    Laufweite verringern  {paged.text.decreaseTracking, order 40.23, group textFormat}
+  ---
+  Neuer Indexeintrag …  {paged.insert.indexEntry, order 60.4, group references}
+# Layout
+  Seite hinzufügen  (when)  icon ui-plus  {paged.insert.newPage, order 5, group pages}
+  Seite löschen  (when)  icon ui-minus  {paged.insert.deletePage, order 6, group pages}
+  Seite verschieben…  {paged.core.movePage, order 7, group pages}
+  ---
+  Neue Musterseite…  {paged.core.createMaster, order 10, group masters}
+  ---
+  Erste Seite  {paged.view.firstPage, order 20, group navigate}
+  Vorherige Seite  {paged.view.previousPage, order 21, group navigate}
+  Nächste Seite  {paged.view.nextPage, order 22, group navigate}
+  Letzte Seite  {paged.view.lastPage, order 23, group navigate}
+  Zurück  {paged.view.navigateBack, order 24, group navigate}
+  Vorwärts  {paged.view.navigateForward, order 25, group navigate}
+  ---
+  Ränder und Spalten…  {paged.panel.show.paged.margins-columns, order 20, group page-setup}
+  ---
+  Linealhilfslinien…  {paged.panel.show.paged.guides, order 30, group guides}
+  Hilfslinien erstellen…  (soon)  {paged.soon.layout-create-guides-, order 31, group guides}
+  ---
+  Nummerierungs- und Abschnittsoptionen…  {paged.panel.show.paged.section-options, order 40, group numbering}
+# Ansicht
+  Pfadansicht  [ ]  {paged.view.outline, order 10, group modes}
+  Überdruckenvorschau  [ ]  {paged.view.overprintPreview, order 12, group modes}
+  Pixelvorschau  [ ]  {paged.view.pixelPreview, order 14, group modes}
+  Proof-Ansicht  [ ]  {paged.view.toggleScreenPreview, order 16, group modes}
+  ---
+  Einzoomen  {paged.view.zoomIn, order 20, group zoom}
+  Auszoomen  {paged.view.zoomOut, order 30, group zoom}
+  Auf 100 % zoomen  {paged.view.zoom100, order 40, group zoom}
+  Originalgröße  {paged.view.actualSize, order 41, group zoom}
+  Kalibrierte Größe  {paged.view.calibratedSize, order 41.5, group zoom}
+  Seite in Fenster einpassen  {paged.view.fitPage, order 42, group zoom}
+  Druckbogen in Fenster einpassen  {paged.view.fitSpread, order 44, group zoom}
+  Auswahl in Fenster einpassen  {paged.view.fitSelection, order 46, group zoom}
+  Dokument einpassen  {paged.view.zoomFit, order 50, group zoom}
+  Bildschirmgröße kalibrieren…  {paged.view.calibrateScreen, order 51, group zoom}
+  ---
+  Zum Objektbaum  (when)  {paged.view.objectTree, order 52, group objects}
+  ---
+  > Ansicht drehen  {order 52, group rotate}
+    15° im Uhrzeigersinn  {paged.view.rotateClockwise, order 52, group rotate}
+    15° gegen den Uhrzeigersinn  {paged.view.rotateCounterclockwise, order 53, group rotate}
+    Drehung zurücksetzen  {paged.view.resetRotation, order 54, group rotate}
+  ---
+  > Bearbeitungshilfen  {order 58, group extras}
+    Rahmenkanten  [ ]  {paged.view.toggleFrameEdges, order 58, group extras}
+    Ränder und Spalten  [x]  {paged.view.toggleMarginsColumns, order 58.1, group extras}
+    Hilfslinien  [x]  {paged.view.toggleGuides, order 58.2, group extras}
+    Grundlinienraster  [ ]  {paged.view.toggleBaselineGrid, order 58.3, group extras}
+    Textverkettungen  [ ]  {paged.view.toggleTextThreads, order 58.4, group extras}
+    Übersatzmarken  [x]  {paged.view.toggleOversetMarkers, order 58.5, group extras}
+    Verborgene Zeichen  [ ]  {paged.view.toggleHiddenCharacters, order 58.6, group extras}
+    Nicht druckende Objekte  [x]  {paged.view.toggleNonprinting, order 58.7, group extras}
+    Datenbindungen  [ ]  {paged.view.toggleDataMarkers, order 58.8, group extras}
+    Gestaltungsregeln  [x]  {paged.view.toggleConstraints, order 58.9, group extras}
+  Überschriftenanker einblenden  [ ]  {paged.view.toggleHeadingAnchors, order 65, group extras}
+  Show issue markers  [ ]  {paged.view.toggleIssueMarkers, order 67, group extras}
+  Röntgenblick  [ ]  {paged.view.toggleXray, order 68, group extras}
+  Typografie-Debugger  [ ]  {paged.view.toggleTypographyDebugger, order 69, group extras}
+  An Punkten ausrichten  [x]  {paged.view.toggleSnapToPoints, order 70, group extras}
+  ---
+  Intelligente Hilfslinien  [x]  {paged.view.smartGuides, order 80, group grids}
+  Raster einblenden  [ ]  {paged.view.showGrid, order 81, group grids}
+  Am Raster ausrichten  [ ]  {paged.view.snapToGrid, order 82, group grids}
+  Pixelraster einblenden  [x]  {paged.view.pixelGrid, order 83, group grids}
+  Am Pixel ausrichten  [ ]  {paged.view.snapToPixel, order 84, group grids}
+  Hilfslinien und Raster …  {paged.view.guidesAndGridPreferences, order 89, group grids}
+  ---
+  Fokus-Arbeitsbereich  [ ]  {paged.view.focusWorkspace, order 95, group workspace}
+# Plug-ins
+  > Data  {order 0, group plugins}
+    Datenarbeitsbereich…  (when)  {paged.panel.show.media.paged.data.panel.workspace, order 10, group insert-plugin}
+# Fenster
+  ## Arbeitsbereich
+  Comments  (when)  {paged.panel.show.paged.comments, order 0, group Workspace}
+  Document map  (when)  {paged.panel.show.paged.document-map, order 0, group Workspace}
+  Layers  (when)  {paged.panel.show.paged.layers, order 0, group Workspace}
+  Library  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
+  Links  (when)  {paged.panel.show.paged.links, order 0, group Workspace}
+  Pages  (when)  {paged.panel.show.paged.pages, order 0, group Workspace}
+  Eigenschaften  (when)  {paged.panel.show.paged.properties, order 0, group Workspace}
+  Stories  (when)  {paged.panel.show.paged.stories, order 0, group Workspace}
+  ---
+  ## Bedienfelder
+  > Farbe  {order 10, group Panels}
+    Farbe  (when)  {paged.panel.show.paged.color, order 10, group Panels}
+    Color group options  (when)  {paged.panel.show.paged.color-group-options, order 10, group Panels}
+    Color groups  (when)  {paged.panel.show.paged.color-groups, order 10, group Panels}
+    Color settings  (when)  {paged.panel.show.paged.color-settings, order 10, group Panels}
+    Color wheel  (when)  {paged.panel.show.paged.color-wheel, order 10, group Panels}
+    Gradient options  (when)  {paged.panel.show.paged.gradient-options, order 10, group Panels}
+    Gradients  (when)  {paged.panel.show.paged.gradients, order 10, group Panels}
+    Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
+    Swatch options  (when)  {paged.panel.show.paged.swatch-options, order 10, group Panels}
+    Swatches  (when)  {paged.panel.show.paged.swatches, order 10, group Panels}
+    Theme  (when)  {paged.panel.show.paged.theme, order 10, group Panels}
+  > Formate  {order 20, group Panels}
+    Cell styles  (when)  {paged.panel.show.paged.cell-styles, order 20, group Panels}
+    Zeichenformate  (when)  {paged.panel.show.paged.character-styles, order 20, group Panels}
+    Object styles  (when)  {paged.panel.show.paged.object-styles, order 20, group Panels}
+    Absatzformate  (when)  {paged.panel.show.paged.paragraph-styles, order 20, group Panels}
+    Style options  (when)  {paged.panel.show.paged.style-options, order 20, group Panels}
+    Table styles  (when)  {paged.panel.show.paged.table-styles, order 20, group Panels}
+  > Schrift und Tabellen  {order 30, group Panels}
+    Bullets and numbering  (when)  {paged.panel.show.paged.bullets-numbering, order 30, group Panels}
+    Character  (when)  {paged.panel.show.paged.character, order 30, group Panels}
+    Condition options  (when)  {paged.panel.show.paged.condition-options, order 30, group Panels}
+    Condition sets  (when)  {paged.panel.show.paged.condition-sets, order 30, group Panels}
+    Conditions  (when)  {paged.panel.show.paged.conditions, order 30, group Panels}
+    Find results  (when)  {paged.panel.show.paged.find-results, order 30, group Panels}
+    Fonts  (when)  {paged.panel.show.paged.fonts, order 30, group Panels}
+    Glyphs  (when)  {paged.panel.show.paged.glyphs, order 30, group Panels}
+    Index  (when)  {paged.panel.show.paged.index, order 30, group Panels}
+    Numbering list options  (when)  {paged.panel.show.paged.numbering-list-options, order 30, group Panels}
+    Paragraph  (when)  {paged.panel.show.paged.paragraph, order 30, group Panels}
+    Tabelle  (when)  {paged.panel.show.paged.table, order 30, group Panels}
+    Tabs  (when)  {paged.panel.show.paged.tabs, order 30, group Panels}
+    Text fields  (when)  {paged.panel.show.paged.text-fields, order 30, group Panels}
+    Textrahmen  (when)  {paged.panel.show.paged.text-frame-options, order 30, group Panels}
+    Textvariablen  (when)  {paged.panel.show.paged.text-variables, order 30, group Panels}
+  > Objekt und Layout  {order 40, group Panels}
+    Align  (when)  {paged.panel.show.paged.align, order 40, group Panels}
+    Anchored object  (when)  {paged.panel.show.paged.anchored, order 40, group Panels}
+    Appearance  (when)  {paged.panel.show.paged.appearance, order 40, group Panels}
+    Artboards  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
+    Document setup  (when)  {paged.panel.show.paged.document-setup, order 40, group Panels}
+    Effekte  (when)  {paged.panel.show.paged.effects, order 40, group Panels}
+    Frame fitting  (when)  {paged.panel.show.paged.frame-fitting, order 40, group Panels}
+    Generate image  (when)  {paged.panel.show.paged.generate-image, order 40, group Panels}
+    Guides  (when)  {paged.panel.show.paged.guides, order 40, group Panels}
+    Layout variants  (when)  {paged.panel.show.paged.variants, order 40, group Panels}
+    Ränder und Spalten  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
+    Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
+    Master pages  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
+    Navigator  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
+    Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
+    Objekt  (when)  {paged.panel.show.paged.object-transform, order 40, group Panels}
+    Object options  (when)  {paged.panel.show.paged.object-options, order 40, group Panels}
+    Page list  (when)  {paged.panel.show.paged.pages-list, order 40, group Panels}
+    Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 40, group Panels}
+    Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 40, group Panels}
+    Spreads  (when)  {paged.panel.show.paged.spreads, order 40, group Panels}
+    Stroke  (when)  {paged.panel.show.paged.stroke, order 40, group Panels}
+    Text wrap  (when)  {paged.panel.show.paged.text-wrap, order 40, group Panels}
+    Transparency  (when)  {paged.panel.show.paged.transparency, order 40, group Panels}
+  > Interaktiv  {order 50, group Panels}
+    Articles  (when)  {paged.panel.show.paged.articles, order 50, group Panels}
+    Bookmarks  (when)  {paged.panel.show.paged.bookmarks, order 50, group Panels}
+    Cross-references  (when)  {paged.panel.show.paged.cross-references, order 50, group Panels}
+    Hyperlinks  (when)  {paged.panel.show.paged.hyperlinks, order 50, group Panels}
+  > Ausgabe  {order 60, group Panels}
+    Asset export  (when)  {paged.panel.show.paged.object-export, order 60, group Panels}
+    Gestaltungsregeln  (when)  {paged.panel.show.paged.constraints, order 60, group Panels}
+    Export center  (when)  {paged.panel.show.paged.export-center, order 60, group Panels}
+    Export settings  (when)  {paged.panel.show.paged.export-inspector, order 60, group Panels}
+    Health  (when)  {paged.panel.show.paged.publication-health, order 60, group Panels}
+    Output readiness  (when)  {paged.panel.show.paged.output-readiness, order 60, group Panels}
+    Outputs  (when)  {paged.panel.show.paged.outputs, order 60, group Panels}
+    Preflight  (when)  {paged.panel.show.paged.preflight, order 60, group Panels}
+    Publication contract  (when)  {paged.panel.show.paged.publication-contract, order 60, group Panels}
+    Separations  (when)  {paged.panel.show.paged.separations, order 60, group Panels}
+  > Hilfsprogramme  {order 70, group Panels}
+    Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
+    AI assistant  (when)  {paged.panel.show.paged.ai-assistant, order 70, group Panels}
+    Attributes  (when)  {paged.panel.show.paged.attributes, order 70, group Panels}
+    Compatibility report  (when)  {paged.panel.show.paged.import-report, order 70, group Panels}
+    Control  (when)  {paged.panel.show.paged.control, order 70, group Panels}
+    Data  (when)  {paged.panel.show.paged.data, order 70, group Panels}
+    Protokoll  (when)  {paged.panel.show.paged.history, order 70, group Panels}
+    Info  (when)  {paged.panel.show.paged.info, order 70, group Panels}
+    Inspector  (when)  {paged.panel.show.paged.inspector, order 70, group Panels}
+    Journal  (when)  {paged.panel.show.paged.journal, order 70, group Panels}
+    Tastaturbefehle  (when)  {paged.panel.show.paged.keyboard-shortcuts, order 70, group Panels}
+    Models  (when)  {paged.panel.show.paged.models, order 70, group Panels}
+    Object tree  (when)  {paged.panel.show.paged.tree, order 70, group Panels}
+    Kontur aufteilen  (when)  {paged.panel.show.paged.outline, order 70, group Panels}
+    Problems  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
+    Review  (when)  {paged.panel.show.paged.review-inspector, order 70, group Panels}
+    Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}
+    Template  (when)  {paged.panel.show.paged.template, order 70, group Panels}
+    Template form  (when)  {paged.panel.show.paged.template.form, order 70, group Panels}
+    Typografie-Debugger  (when)  {paged.panel.show.paged.typography, order 70, group Panels}
+    Röntgenblick  (when)  {paged.panel.show.paged.xray, order 70, group Panels}
+# Hilfe
+  Search commands…  icon ui-search  {paged.palette.toggle, order 5, group search}
+  ---
+  Dokumentation  icon ui-doc  {paged.help.docs, order 10, group learn}
+  IDML-Formatreferenz  icon ui-component  {paged.help.idmlReference, order 11, group learn}
+  Tastaturbefehle  {paged.panel.show.paged.keyboard-shortcuts, order 20, group learn}
+  ---
+  Problem melden…  icon ui-warn  {paged.help.reportIssue, order 30, group feedback}
+  ---
+  Über  = paged editor · engine <version>  (label line)  {paged.help.version, order 90, group about}
+# Data
+  Datenarbeitsbereich…  (when)  {paged.panel.show.media.paged.data.panel.workspace, order 10, group insert-plugin}

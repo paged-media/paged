@@ -36,6 +36,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   CANVAS_POINTER,
   CONTEXT_MENU_ROOT,
+  reservedContextTarget,
   CanvasContextMenu,
   FRAME_SURFACE_ATTR,
   editorRootOf,
@@ -405,7 +406,9 @@ export const CANVAS_CONTEXT_MENU_KEYBINDINGS: KeybindingContribution[] = [
 
 /** The right-click rows a frame surface's bundle contributed for the active
  *  edit context: menu items under `Context/…` whose `when` holds
- *  (extensions ADR 334). The label is the path's last segment. */
+ *  (extensions ADR 334). The label is the path's last segment. A row under
+ *  a reserved `Context/<target>/…` (editor ADR 1248) is not the frame's: it
+ *  waits for the target-typed menus. */
 export function frameSurfaceRows(paged: PagedEditor): ContextMenuEntry[] {
   const menus = (
     paged as unknown as {
@@ -428,6 +431,7 @@ export function frameSurfaceRows(paged: PagedEditor): ContextMenuEntry[] {
     .filter(
       (m) =>
         m.path.startsWith(`${CONTEXT_MENU_ROOT}/`) &&
+        reservedContextTarget(m.path) === null &&
         isEnabled(m.when as never, () => paged),
     )
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100))

@@ -37,6 +37,8 @@ export interface SurfaceItem {
   source?: string;
   /** Menu items and keybindings: the command they run. */
   command?: string;
+  /** Menu routes that moved: the addresses they had (editor ADR 1248). */
+  formerPaths?: string[];
   family?: boolean;
   members?: string[];
 }

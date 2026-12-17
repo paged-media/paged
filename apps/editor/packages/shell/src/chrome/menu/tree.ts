@@ -42,7 +42,7 @@
 //    inside a raster frame), after a divider, in the accent colour — a
 //    one-click shortcut, the rule the tool rail applies to plugin tools.
 
-import type { MenuItemContribution } from "../../registries";
+import type { MenuItemContribution, RouteChecked } from "../../registries";
 import type { VisibilityPredicate } from "../../registries/types";
 
 /** The core menus, in their fixed order. */
@@ -73,8 +73,9 @@ export interface MenuLeaf {
   /** ADR 024 — an inapplicable item greys and refuses the click. */
   when?: VisibilityPredicate;
   labelFor?: (state: unknown) => string | null;
-  /** A toggle's state: the leaf renders as a menuitemcheckbox. */
-  checked?: (state: unknown) => boolean;
+  /** A toggle's state: the leaf renders as a menuitemcheckbox, its tick
+   *  a dash when `"mixed"`. */
+  checked?: RouteChecked | ((state: unknown) => RouteChecked);
   icon?: string;
   accelerator?: string;
   kind?: "item" | "label";

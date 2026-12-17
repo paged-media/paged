@@ -24,7 +24,7 @@
 // change and on Cancel / Escape.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { createCommandRegistry } from "@paged-media/shell";
+import { createCommandRegistry, routeAddress } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -106,7 +106,9 @@ describe("Transform each… [editor-shell.align-transform-each]", () => {
       "menu:Object/Transform/Transform each…",
       "command:paged.object.transformEachDialog",
     );
-    expect(TRANSFORM_EACH_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
+    expect(
+      TRANSFORM_EACH_MENU_ITEMS.map((m) => [routeAddress(m), m.command]),
+    ).toEqual([
       ["Object/Transform/Transform each…", "paged.object.transformEachDialog"],
     ]);
     const h = await mount((s) => [s.rect]);

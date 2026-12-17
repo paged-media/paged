@@ -19,7 +19,8 @@
 
 // The insert layer's menu rows.
 
-import type { MenuItemContribution } from "@paged-media/shell";
+import type { RouteContribution } from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
 import {
   PAGED_INSERT_DELETE_PAGE,
   PAGED_INSERT_ELLIPSE,
@@ -31,7 +32,7 @@ import {
   PAGED_INSERT_TEXT_FRAME,
 } from "./ids";
 import { insertApplies } from "./guards";
-import { PLUGIN_INSERT_ENTRIES, pluginInsert } from "./plugin-inserts";
+import { PLUGIN_INSERT_COMMANDS, pluginInsert } from "./plugin-inserts";
 
 /** Menu projection. The five object inserts head the Object menu
  *  (group "insert", above the arrange/group blocks); "Place…" takes
@@ -41,85 +42,19 @@ import { PLUGIN_INSERT_ENTRIES, pluginInsert } from "./plugin-inserts";
  *  Each item carries the same `when` as its command so the menu greys
  *  where the palette hides. */
 
-export const INSERT_MENU_ITEMS: MenuItemContribution[] = [
+export const INSERT_MENU_ITEMS: RouteContribution[] = [
   // Not an insert — it rode in the plugin-courtesy table (group
   // "insert-plugin") for want of a home. Help's learning group is it.
-  {
-    path: "Help/Keyboard shortcuts",
-    command: "paged.panel.show.paged.keyboard-shortcuts",
-    order: 20,
-    group: "learn",
-  },
-  {
-    path: "Object/Insert text frame",
-    command: PAGED_INSERT_TEXT_FRAME,
-    icon: "tool-type",
-    order: 1,
-    group: "insert",
-    when: insertApplies,
-  },
-  {
-    path: "Object/Insert rectangle",
-    command: PAGED_INSERT_RECTANGLE,
-    icon: "tool-rectangle",
-    order: 2,
-    group: "insert",
-    when: insertApplies,
-  },
-  {
-    path: "Object/Insert ellipse",
-    command: PAGED_INSERT_ELLIPSE,
-    icon: "tool-ellipse",
-    order: 3,
-    group: "insert",
-    when: insertApplies,
-  },
-  {
-    path: "Object/Insert line",
-    command: PAGED_INSERT_LINE,
-    icon: "tool-line",
-    order: 4,
-    group: "insert",
-    when: insertApplies,
-  },
-  {
-    path: "Object/Insert table",
-    command: PAGED_INSERT_TABLE,
-    icon: "ui-grid-cols",
-    order: 5,
-    group: "insert",
-    when: insertApplies,
-  },
-  {
-    path: "File/Place…",
-    command: PAGED_INSERT_PLACE_IMAGE,
-    icon: "tool-rectangleFrame",
-    order: 40,
-    group: "place",
-    when: insertApplies,
-  },
-  {
-    path: "Layout/Add page",
-    command: PAGED_INSERT_NEW_PAGE,
-    icon: "ui-plus",
-    order: 5,
-    group: "pages",
-    when: insertApplies,
-  },
-  {
-    path: "Layout/Delete page",
-    command: PAGED_INSERT_DELETE_PAGE,
-    icon: "ui-minus",
-    order: 6,
-    group: "pages",
-    when: insertApplies,
-  },
-  ...PLUGIN_INSERT_ENTRIES.map((e) => ({
-    path: e.path,
-    command: e.command,
-    order: e.order,
-    group: "insert-plugin",
-    when: pluginInsert(e.command),
-    icon: e.icon,
-  })),
+  placed("paged.panel.show.paged.keyboard-shortcuts"),
+  placed(PAGED_INSERT_TEXT_FRAME, { when: insertApplies }),
+  placed(PAGED_INSERT_RECTANGLE, { when: insertApplies }),
+  placed(PAGED_INSERT_ELLIPSE, { when: insertApplies }),
+  placed(PAGED_INSERT_LINE, { when: insertApplies }),
+  placed(PAGED_INSERT_TABLE, { when: insertApplies }),
+  placed(PAGED_INSERT_PLACE_IMAGE, { when: insertApplies }),
+  placed(PAGED_INSERT_NEW_PAGE, { when: insertApplies }),
+  placed(PAGED_INSERT_DELETE_PAGE, { when: insertApplies }),
+  ...PLUGIN_INSERT_COMMANDS.map((command) =>
+    placed(command, { when: pluginInsert(command) }),
+  ),
 ];

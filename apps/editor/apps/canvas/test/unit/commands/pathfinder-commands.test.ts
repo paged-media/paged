@@ -22,6 +22,7 @@
 // verbs: `elementIds` top-to-bottom by the scene tree's paint order, not by
 // click order. Fewer than two: nothing sent. A refusal comes back in words.
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
@@ -178,7 +179,7 @@ describe("the command and menu projection", () => {
     );
     expect(
       PATHFINDER_MENU_ITEMS.every((m) =>
-        m.path.startsWith("Object/Pathfinder/"),
+        routeAddress(m).startsWith("Object/Pathfinder/"),
       ),
     ).toBe(true);
   });
