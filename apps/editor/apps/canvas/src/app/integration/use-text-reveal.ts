@@ -100,7 +100,7 @@ export function useTextReveal({
         vh,
       );
       if (!cam) return false;
-      navigateCamera(cam);
+      navigateCamera(cam, { strategy: "manual", pageIds: [at.pageId] });
       if (select) setContentSelection(sel);
       return true;
     });

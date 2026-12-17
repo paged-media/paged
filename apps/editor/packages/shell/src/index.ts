@@ -184,8 +184,15 @@ export {
   createNavigationHistory,
   NAVIGATION_HISTORY_LIMIT,
   sameView,
+  type Arrival,
+  type Location,
+  type LocationDoor,
+  type LocationSelection,
+  type NavigationEntry,
   type NavigationHistory,
   type NavigationHistoryState,
+  type NavigationTrail,
+  type ZoomStrategy,
 } from "./state/navigation-history";
 export {
   elementAddress,
@@ -199,6 +206,12 @@ export {
   type TargetIdentity,
   type TargetRequest,
 } from "./state/target-identity";
+export {
+  bindLocationCamera,
+  cellAddress,
+  locationText,
+  type LocationCamera,
+} from "./state/location-trail";
 export {
   currentPageIndex,
   pageAtDocumentPoint,

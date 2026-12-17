@@ -44,6 +44,7 @@ import { ChromeChordDialog } from "../focus/ChromeChordDialog";
 import { DropIntentOverlay } from "../overlays/drop-intent-overlay";
 import { useChromeRegions } from "../state/chrome-regions";
 import { EditContextController } from "../state/edit-context-controller";
+import { LocationTrailController } from "../state/location-trail";
 import { LOAD } from "../state/messages";
 import { RecoveryController } from "../state/recovery-controller";
 import { SaveStateController } from "../state/save-state-controller";
@@ -115,6 +116,9 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
       <DropIntentOverlay />
       {/* Editor ADR 1203 — the save state follows the open document. */}
       <SaveStateController />
+      {/* Editor ADR 1211, amendment of 2026-12-17 — what a place in the
+       *   navigation history is, and the way back to one. */}
+      <LocationTrailController />
       {/* Editor ADR 1204 — the recovery journal: checkpoints of unsaved
        *   work, and the prompt that offers a crashed session's back. */}
       <RecoveryController />

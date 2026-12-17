@@ -61,6 +61,7 @@ import { useRegistries } from "../../state/registries-context";
 import { useCurrentPage } from "../../state/use-current-page";
 import { checkStatusOf, STATUS } from "./check-status";
 import { SHELF_DRAWERS, type ShelfDrawerId } from "./composition";
+import { LocationsButton } from "./LocationsPopover";
 import { DL } from "./messages";
 
 const FIT_COMMANDS: readonly (readonly [string, string])[] = [
@@ -154,6 +155,7 @@ export function Shelf() {
       </div>
       <span style={{ flex: 1 }} />
       <PageNavigator />
+      <LocationsButton />
       <span style={dividerStyle} aria-hidden />
       <FitMenu />
       <ZoomControl side="top" />
