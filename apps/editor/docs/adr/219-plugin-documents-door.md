@@ -2,7 +2,10 @@
 
 - **Status:** Accepted, 2026-10-06. The prompt is the shell's replace question since
   2026-10-19 ([ADR 230](230-one-replace-question.md)); `DocumentReplaceDialog.tsx` is gone, and
-  `host.nativeDocument.open` asks too.
+  `host.nativeDocument.open` asks too. Superseded in part 2026-12-17 by
+  [ADR 1250](1250-multi-document-editing.md) (through ADR 1248, DL-D2): the exclusion of
+  multi-document editing no longer holds, and decision 1 holds only while the profile feature
+  `workspace.multipleDocuments` is off. Until MD-1 lands the code behaves as this record says.
 - **Scope:** `apps/canvas/src/plugin-documents.ts`, `apps/canvas/src/DocumentReplaceDialog.tsx`,
   `apps/canvas/src/main.tsx`, `apps/canvas/src/worker/worker.ts`,
   `packages/client/src/client.ts` (`measureTexts`), `packages/shell/src/state/paged-editor.tsx`,
@@ -68,3 +71,17 @@ so it needs no backend: every host the SDK builds has it, and the headless harne
 `exportDocument("pdf")` runs the same loop. paged.publish's `exportPdf` and `preflight` commands
 call the door instead of repeating the loop. The editor's own Export PDF dialog keeps
 `CanvasClient.exportPdf`, the client's loop beneath the plugin contract. Contract `0.74.3-canary.87`.
+
+## Amendment — 2026-12-17: several open documents (ADR 1250)
+
+The editor will hold several documents ([ADR 1248](1248-direct-layout-decisions.md), DL-D2). The
+engine gains document ids on the wire (protocol 93), which the last consequence above was waiting
+for. [ADR 1250](1250-multi-document-editing.md) decides how. For this door:
+
+1. With `workspace.multipleDocuments` on, `host.documents.open(bytes, { name })` opens the
+   plugin's document beside the open one, as a new document of its own, with no keep/discard
+   question. "Merge to new document" is then a new document, as it first asked for.
+2. With the feature off (every embedding preset), decisions 1 to 4 stand: the door replaces the
+   open document after the replace question.
+3. `host.document` and the other doors address the active document. A call keeps the document it
+   started on, so a late answer never lands on another one.

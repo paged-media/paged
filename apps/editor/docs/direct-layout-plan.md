@@ -442,7 +442,7 @@ Each track names its studies, key files, deliverables and engine dependencies. "
 
 ### MD · Multi-document (ch03 middle row, ch02 R01; Phases C–E)
 
-- **MD-0 (C):** spike and ADR (editor 1250 or later). Choose between one worker with N engine documents (shared fonts and wasm; preferred) and a worker per document (`compare/side-engine.ts` proves a second engine can run). Measure against the 150 MB app wasm budget.
+- **MD-0 (C):** spike and ADR (editor 1250 or later). Choose between one worker with N engine documents (shared fonts and wasm; preferred) and a worker per document (`compare/side-engine.ts` proves a second engine can run). Measure against the 150 MB app wasm budget. Decided in [ADR 1250](adr/1250-multi-document-editing.md): one worker and one engine instance hold N documents; its inventory lists the 58 kinds of state that move to a `DocumentSession`.
 - **MD-1 (E):**
   - `DocumentSession` per open document: engine document, history, file identity and write-back handle (with R01), camera, selection, location trail, recovery journal, save state, CheckResults.
   - Tab row with dirty and save state, close with a save prompt, reorder, keyboard switching.
@@ -481,7 +481,7 @@ Each track names its studies, key files, deliverables and engine dependencies. "
   - data-js `QueryResultRef` and merge record keys;
   - container-part writes inside the mutate batch;
   - live-paint edges; blend spine; PDF preview raster; sheet RecordSet diff; image sample stroke;
-  - multi-document engine support (per MD-0).
+  - multi-document engine support (ADR 1250's message table: `doc` on the envelope, open beside, close, activate, documents, per-document faces and a binary font door, paste from an open source).
 - Each bump rebuilds the wasm packages (`check-wasm-package-versions.mjs --write`, `bun.lock`) and updates the editor in the same commit.
 
 ### AP · Accessibility, i18n, performance and release candidate (ch06 evaluation matrix, R09; Phase F, with checks from Phase B on)

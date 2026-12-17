@@ -1,6 +1,7 @@
 # ADR 231 — The page-item clipboard: Cut, Copy, Paste, Paste in place, Duplicate
 
-- **Status:** Accepted 2026-10-19.
+- **Status:** Accepted 2026-10-19. Amended 2026-12-17 by [ADR 1250](1250-multi-document-editing.md):
+  pasting between open documents (see the last amendment).
 - **Scope:** `apps/canvas/src/clipboard-commands.ts`, `apps/canvas/src/main.tsx` (registration),
   `apps/canvas/tests/headless/harness.ts`; engine ADR 193 (the snippet).
 
@@ -59,3 +60,23 @@ specification's §16.2.
 3. **Results are brief** ([ADR 1219](1219-operation-feedback.md)): a refusal is a toast saying
    nothing changed, no longer a Problems row; a pasted SVG's losses go to the compatibility report
    ([ADR 1222](1222-compatibility-report.md)).
+
+## Amendment (2026-12-17): pasting between open documents (ADR 1250)
+
+Decision 5 assumed one document at a time. The editor will hold several
+([ADR 1248](1248-direct-layout-decisions.md), DL-D2; [ADR 1250](1250-multi-document-editing.md)):
+
+1. **One path.** Copy in one open document and Paste in another goes through this record's snippet
+   path. `exportElements` is addressed to the source, `pasteElements` to the target. The paste is
+   one undo step in the target, and the target's definitions win. The page-item clipboard stays
+   the page's.
+2. **The bytes come along inside the engine.** A snippet does not carry the bytes its source holds
+   for the items: a plugin frame's container parts, or the pictures held by link. When the source
+   document is open in the same engine, the paste names it (`PasteElements.from`, protocol 93),
+   and the engine copies those bytes into the target. A copy from another tab or from a closed
+   document pastes as decision 2 says.
+3. **Cut stays two steps.** A Cut in one document and a Paste in another are one undo step in
+   each document's history, never one step that spans two documents.
+
+`apps/canvas/tests/headless/multi-document.test.ts` pins point 1 on today's engine: two documents
+in one engine instance, a copy in one pasted into the other, undone there alone.

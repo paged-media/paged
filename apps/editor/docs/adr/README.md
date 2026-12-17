@@ -40,7 +40,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [216](216-test-tiers.md) | Test tiers, and where each one gates | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-19) |
 | [217](217-showcase-reference-document.md) | The showcase: one reference document built through the real editor | Accepted, recorded retroactively 2026-10-02 |
 | [218](218-network-wall-build-time-data-origins.md) | The network wall admits exact data origins listed at build time | Accepted, 2026-10-05 |
-| [219](219-plugin-documents-door.md) | A plugin may replace the open document, and the editor asks first | Accepted, 2026-10-06 |
+| [219](219-plugin-documents-door.md) | A plugin may replace the open document, and the editor asks first | Accepted, 2026-10-06; superseded in part 2026-12-17 by 1250 (several open documents) |
 | [220](220-wasm-modules-are-hosted.md) | Wasm modules are hosted, not deployed | Accepted, 2026-10-11 |
 | [221](221-claude-through-a-same-origin-proxy.md) | Claude reaches the editor through one same-origin proxy | Accepted 2026-10-11 |
 | [222](222-code-split-plugin-bundles.md) | Plugin bundles are code-split; PDF loads on first import | Accepted 2026-10-11 |
@@ -52,7 +52,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [228](228-flaky-tests-are-quarantined.md) | A flaky test is quarantined with an owner and an expiry, not retried until green | Accepted 2026-10-19 |
 | [229](229-react-compiler.md) | The React Compiler compiles every first-party React source | Accepted 2026-10-19 |
 | [230](230-one-replace-question.md) | One question before any document replaces the open one | Accepted 2026-10-19 |
-| [231](231-page-item-clipboard.md) | The page-item clipboard: Cut, Copy, Paste, Paste in place, Duplicate | Accepted 2026-10-19 (amended 2026-10-28 by 289; 2026-11-13: the verbs run in order) |
+| [231](231-page-item-clipboard.md) | The page-item clipboard: Cut, Copy, Paste, Paste in place, Duplicate | Accepted 2026-10-19 (amended 2026-10-28 by 289; 2026-11-13: the verbs run in order; 2026-12-17 by 1250: pasting between open documents) |
 | [232](232-canvas-context-menu.md) | The canvas context menu is made of commands | Accepted 2026-10-19 |
 | [233](233-panel-controls-share-one-kit.md) | Panel controls share one kit: named by their row, refusals in words | Accepted 2026-10-19 (amended 2026-11-13 by 1216) |
 | [234](234-keyboard-focus-and-text-input.md) | Keyboard focus belongs to the focused control; text arrives as input | Accepted 2026-10-19 (amended 2026-11-13 by 1201; D-03 implemented 2026-11-13) |
@@ -171,6 +171,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1247](1247-direct-layout-is-adopted.md) | Direct Layout is adopted: the design brief in `design/direct-layout/` is the editor's normative design target, its studies and tests are stable `DL-*` ids, it lands behind `workspace.directLayout` and then becomes the editor; a study is done when its acceptance test asserts model, undo and focus | Accepted 2026-12-17 |
 | [1248](1248-direct-layout-decisions.md) | Direct Layout decisions: blue interaction roles, several open documents, the brief's geometry as the default preset, a System theme, the "Soon" items built, unsupported surfaces omitted; and the resolution of each conflict with an accepted record | Accepted 2026-12-17 |
 | [1249](1249-direct-layout-coverage.md) | Direct Layout coverage is counted from test titles: one inventory of the brief's 486 ids, synced from the brief; DL claims in titles and Rust fn names, never from an image comparison; the status field is a two-way ratchet; phases are gated as they close; one title-claim reader shared with the UXI report | Accepted 2026-12-17 |
+| [1250](1250-multi-document-editing.md) | Several open documents share one worker and one engine instance: the engine holds a table of documents and every message names its document (protocol 93); the editor keeps a `DocumentSession` and a `DocumentClient` per document; a result belongs to the document that asked; faces are shared per session or owned by one document; R01's handle, the recovery journal and Open recent key by document; the embedding API stays single-document unless `workspace.multipleDocuments` is on | Accepted 2026-12-17; supersedes 219's exclusion, amends 231 |
 
 Decisions made in other repositories that this editor's code rests on are listed in
 [`../README.md`](../README.md). Comments in the source also cite ADR 025 (the journal) and
