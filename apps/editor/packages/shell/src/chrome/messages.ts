@@ -266,6 +266,20 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   bodyHost:
     "Nothing more can be changed in this session, and the change in progress was not applied. Close the editor and open it again to go on.",
   restart: "Restart",
+  bodyNoCopy:
+    "Nothing more can be changed in this session, and the change in progress was not applied. No recovery copy of the work since the last save could be confirmed: reloading may lose it.",
+  point: "Last recovery copy: {time} · {changes}",
+  changes: "{count, plural, one {one change} other {# changes}}",
+  noPoint: "No recovery copy could be confirmed",
+  notKept: "This editor keeps no recovery copy",
+  copyReport: "Copy report",
+  copied: "Report copied",
+  copyFailed: "The report could not be copied",
+  reportTitle: "Paged editor: the canvas engine stopped",
+  reportAt: "At: {time}",
+  reportError: "Error: {message}",
+  reportRecovery: "Recovery: {point}",
+  reportAgent: "Browser: {agent}",
 });
 
 /** Hover preselection and the locked mark (editor ADR 235, amended by

@@ -39,6 +39,7 @@ import {
   attachRecovery,
   editorStorage,
   type EditorScope,
+  type RecoveryClose,
 } from "@paged-media/shell";
 
 const RECOVERY_FLAG = "paged.recovery";
@@ -79,7 +80,7 @@ export async function startRecovery(
   scope: EditorScope,
   identify: () => { key: string; stable: boolean },
   platform: RecoveryPlatform = browserPlatform(),
-): Promise<(() => Promise<void>) | null> {
+): Promise<RecoveryClose | null> {
   try {
     if (editorStorage(scope).getItem(RECOVERY_FLAG) === "off") return null;
   } catch {
@@ -107,7 +108,7 @@ async function begin(
   scope: EditorScope,
   journal: RecoveryJournal,
   identify: () => { key: string; stable: boolean },
-): Promise<() => Promise<void>> {
+): Promise<RecoveryClose> {
   const session = await journal.begin();
   const offers = [];
   // One pass: the retention bounds, then what is left to offer.

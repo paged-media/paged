@@ -887,11 +887,15 @@ export {
   purgeCheckpoints,
   recoveryAttached,
   recoveryOffers,
+  recoveryPoint,
   restoreCheckpoint,
   savedVersionOf,
   writeCheckpoint,
   type RecoveryAttachment,
+  type RecoveryClose,
   type RecoveryOffers,
+  type RecoveryPoint,
+  type RecoveryPointView,
   type SavedVersion,
 } from "./state/recovery";
 export {

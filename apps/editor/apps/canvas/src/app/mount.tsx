@@ -266,7 +266,16 @@ export function mountEditor(
   // The words of what is built before the first render (the profile's
   // panels and modes) follow the editor's locale too.
   setActiveStrings(strings);
-  const instance = createEditorInstance(options);
+  // The editor's engine client, once it exists: whether its engine stopped
+  // decides how the recovery session closes.
+  let client: CanvasClient | null = null;
+  const instance = createEditorInstance({
+    ...options,
+    onClient: (c) => {
+      client = c;
+      options.onClient?.(c);
+    },
+  });
   const library = options.library ?? instance.surfaces.plain;
   if (library) startLibrary(instance.scope);
   // Editor ADR 1204 — the recovery journal, this editor's own session.
@@ -293,8 +302,12 @@ export function mountEditor(
     instance,
     dispose: () => {
       root.unmount();
-      // A clean close: this session's checkpoints go with it.
-      void recovery.then((stop) => stop?.());
+      // A clean close: this session's checkpoints go with it. An editor
+      // whose engine stopped keeps them: its host restarts it (or the page
+      // is reloaded), and the next start offers the work back (Direct
+      // Layout 13.25).
+      const keep = (client as CanvasClient | null)?.failure != null;
+      void recovery.then((stop) => stop?.({ keep }));
     },
   };
 }

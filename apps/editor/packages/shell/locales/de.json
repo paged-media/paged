@@ -1059,5 +1059,18 @@
   "shell.recoveryPrompt.discardCount": "{count, plural, one {Wiederhergestellte Kopie verwerfen … · # Änderung} other {Wiederhergestellte Kopie verwerfen … · # Änderungen}}",
   "shell.recoveryPrompt.discardQuestion": "Die wiederhergestellte Kopie von {name} verwerfen?",
   "shell.recoveryPrompt.discardDetails": "{count, plural, one {Ihre ungespeicherte Änderung geht endgültig verloren. Die gespeicherte Fassung bleibt unverändert.} other {Ihre # ungespeicherten Änderungen gehen endgültig verloren. Die gespeicherte Fassung bleibt unverändert.}}",
-  "shell.recoveryPrompt.discardAction": "{count, plural, one {# Änderung verwerfen} other {# Änderungen verwerfen}}"
+  "shell.recoveryPrompt.discardAction": "{count, plural, one {# Änderung verwerfen} other {# Änderungen verwerfen}}",
+  "shell.engineFailure.bodyNoCopy": "In dieser Sitzung kann nichts mehr geändert werden, und die laufende Änderung wurde nicht angewendet. Für die Arbeit seit dem letzten Speichern konnte keine Wiederherstellungskopie bestätigt werden: Neu laden kann sie verlieren.",
+  "shell.engineFailure.point": "Letzte Wiederherstellungskopie: {time} · {changes}",
+  "shell.engineFailure.noPoint": "Es konnte keine Wiederherstellungskopie bestätigt werden",
+  "shell.engineFailure.notKept": "Dieser Editor legt keine Wiederherstellungskopie an",
+  "shell.engineFailure.copyReport": "Bericht kopieren",
+  "shell.engineFailure.copied": "Bericht kopiert",
+  "shell.engineFailure.copyFailed": "Der Bericht konnte nicht kopiert werden",
+  "shell.engineFailure.reportTitle": "Paged-Editor: Die Canvas-Engine ist ausgefallen",
+  "shell.engineFailure.reportAt": "Zeitpunkt: {time}",
+  "shell.engineFailure.reportError": "Fehler: {message}",
+  "shell.engineFailure.reportRecovery": "Wiederherstellung: {point}",
+  "shell.engineFailure.reportAgent": "Browser: {agent}",
+  "shell.engineFailure.changes": "{count, plural, one {eine Änderung} other {# Änderungen}}"
 }
