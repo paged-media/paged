@@ -92,6 +92,7 @@ import { ThreadingController } from "./canvas-frame/ThreadingController";
 import { ThumbnailRail } from "./canvas-frame/ThumbnailRail";
 import { CanvasLoadingStatus } from "./canvas-frame/LoadingStatus";
 import { ProofBadge } from "./canvas-frame/ProofBadge";
+import { LoadedThreadHint } from "./canvas-frame/LoadedThreadHint";
 import { useOptionalDocument } from "../state/document-context";
 import { useOptionalCockpitState } from "./cockpit-state-context";
 import {
@@ -397,6 +398,9 @@ export function CockpitLayout({
           {/* Proof view says what it shows (editor ADR "Editing aids and
               Proof view"). */}
           {!isOverride && <ProofBadge />}
+          {/* Direct Layout R02 — a loaded thread says what the next press
+              on the canvas does and how to leave. */}
+          {!isOverride && <LoadedThreadHint />}
           {moduleView ? (
             <ModuleViewHost view={moduleView} />
           ) : (

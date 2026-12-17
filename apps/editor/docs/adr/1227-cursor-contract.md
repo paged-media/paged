@@ -1,6 +1,7 @@
 # ADR 1227 — Cursor contract
 
 - **Status:** Accepted 2026-11-14 (plan task IC9 of [`interaction-plan.md`](../interaction-plan.md)).
+  Amended 2026-12-17: the loaded thread and the armed placement take only canvas presses.
 - **Scope:** `packages/shell/src/tools/cursor.ts` (the controller, `writeCursor`, `holdCursor`);
   `apps/canvas/src/ui/ViewportCanvas.tsx` (the canvas's layers); `gestures/use-scrub-gesture.ts`,
   `cockpit/canvas-frame/ThreadingController.tsx`, `state/pending-placement.ts` (their writes);
@@ -54,3 +55,24 @@ it on the press and on every move of the tool's drag, and clears it on the relea
 rollback (`onCancel`). A handler without the member leaves the layer to the canvas, so a press keeps
 the cursor it started with, as before. The writes still go through the controller: the
 `cursor-write` rule is unchanged.
+
+## Amendment (2026-12-17): the loaded thread and the armed placement take only canvas presses
+
+Direct Layout's stop-release test R02 ([ADR 1247](1247-direct-layout-is-adopted.md), track PP
+of [`direct-layout-plan.md`](../direct-layout-plan.md)): a loaded story survives navigation by
+the Pages panel, the filmstrip, a scrollbar and the host page.
+
+- The context above called them "the two modes that own every press". They no longer do. The
+  loaded thread (`ThreadingController.tsx`) and the armed placement (`pending-placement.ts`) act
+  only on a press on the editor's own canvas, its pages and pasteboard (`pressOnCanvas` in
+  `state/editor-dom.ts`). A press anywhere else, or on a control drawn over the canvas such as
+  the Proof badge's button, passes through untouched: no `preventDefault`, no
+  `stopPropagation`, and the mode stays loaded. Before, the thread swallowed such a press and
+  placed a frame on its release, and the placement cancelled.
+- Leaving is explicit: Escape (ADR 1207), a document or tool switch (ADR 1210), File ▸ New or
+  Open for the placement (`cancelPendingPlacement`), and a right-click on the canvas for the
+  placement.
+- Their cursor hold (decision 2) is unchanged. While a thread is loaded, a status over the canvas
+  says "Click a frame or draw one · Esc to cancel" (`LoadedThreadHint`).
+- Tests: `packages/shell/test/cockpit/loaded-thread.dom.test.tsx` (`DL-R02 — a loaded story
+  survives navigation`) and `packages/shell/test/stores/pending-placement.dom.test.ts`.

@@ -251,7 +251,9 @@ wheel takes the camera from an animation (`UXI-T52`); a pinch takes over a pendi
 (`UXI-T71`); an Alt-drag commits the copy it previewed (`UXI-T06`); a Type-tool drag that starts
 over text selects text. A press off the selection is answered in one call (hit, selection and
 move), and a drag that outruns the answer moves from the press point (`UXI-T58`). The guide drag, the loaded thread cursor and an armed placement are
-sessions too. Since IC6 it is the one pointer path (`UXI-MIG-002`; ADR 1210, amendment 4).
+sessions too; the loaded thread and the armed placement take only a press on the canvas, so the
+Pages panel, the filmstrip, a scrollbar or the host page navigate and leave them loaded, and a
+loaded thread says "Click a frame or draw one · Esc to cancel" (ADR 1227, amendment 2026-12-17). Since IC6 it is the one pointer path (`UXI-MIG-002`; ADR 1210, amendment 4).
 
 The selection model of ADR 1201 has landed (IC6; [ADR 235](adr/235-the-selection-tools-pointer-model.md),
 amendment 2026-11-14): Shift-click toggles; a marquee drawn left to right takes what it wholly
