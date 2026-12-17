@@ -29,6 +29,7 @@ export const FORM = defineMessages("templateForm", {
   replace: "Replace…",
   cannotFill: "This field cannot be filled in here yet.",
   overset: "The text does not fit its frame.",
+  showOnPage: "Show on page",
   noModuleReads: "No module reads this field.",
   moduleNotLoaded: "The module this field belongs to is not loaded.",
   noModuleWrites: "No module writes this field.",
@@ -45,6 +46,7 @@ export const FORM = defineMessages("templateForm", {
   optional: "Optional",
   missing: "Required: fill this in.",
   progress: "{filled} of {total} fields filled",
+  progressRequired: "{filled} of {total} required fields filled",
   progressLabel: "Fields filled",
   requiredLeft:
     "{count, plural, one {# required field is empty} other {# required fields are empty}}",

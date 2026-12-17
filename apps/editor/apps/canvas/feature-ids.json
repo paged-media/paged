@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1003,
+    "command": 1006,
     "keybinding": 219,
     "menu": 725,
     "panel": 153,
@@ -4041,7 +4041,17 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.file.print",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.file.saveAsIdml",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.file.saveCopy",
       "kind": "command",
       "owner": "editor"
     },
@@ -4237,6 +4247,11 @@
     },
     {
       "id": "command:paged.layers.toggleVisible",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.layout.createGuides",
       "kind": "command",
       "owner": "editor"
     },
@@ -6951,11 +6966,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:File/Package…",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
       "id": "menu:File/Place…",
       "kind": "menu",
       "owner": "editor"
@@ -6972,6 +6982,11 @@
     },
     {
       "id": "menu:File/Save As IDML…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:File/Save a copy…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -11173,6 +11188,12 @@
     {
       "id": "menu:Data/Dataset preview…",
       "replacement": "menu:Data/Data query…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Package…",
+      "replacement": null,
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },

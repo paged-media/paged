@@ -1231,6 +1231,17 @@
       "source": "apps/editor/apps/canvas/src/panels/review/comments-panel.tsx",
       "marker": "\"paged.comments.author\"",
       "sites": [["storedSetting", "AUTHOR_KEY"]]
+    },
+    {
+      "key": "paged.settings.probe",
+      "storage": "localStorage",
+      "reason": "an embedded editor's write test (editor ADR 1253): one key written and removed at once, to tell whether the settings store keeps anything (a sandboxed frame or a full store refuses the write); a store that does not is replaced by memory, so the Settings directory says changes last for this session. Nothing is kept.",
+      "source": "apps/editor/apps/canvas/src/embed/host-settings.ts",
+      "marker": "\"paged.settings.probe\"",
+      "sites": [
+        ["setItem", "key"],
+        ["removeItem", "key"]
+      ]
     }
   ]
 }

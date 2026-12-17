@@ -79,6 +79,8 @@ export interface BatchProgress {
   done: number;
   total: number;
   current: string | null;
+  /** The stage the current file is in (Direct Layout 13.23). */
+  stage?: BatchStage;
 }
 
 export interface BatchDeps<F extends BatchFile> {
@@ -139,7 +141,9 @@ export async function runBatch<F extends BatchFile>(
       break;
     }
     const file = files[i];
-    hooks.onProgress?.({ done: i, total, current: file.name });
+    const at = (stage: BatchStage) =>
+      hooks.onProgress?.({ done: i, total, current: file.name, stage });
+    at("open");
     const entry: BatchLogEntry = {
       file: file.name,
       ok: false,
@@ -153,6 +157,7 @@ export async function runBatch<F extends BatchFile>(
       entry.stage = "open";
       entry.error = opened.error;
     } else {
+      at("play");
       const played = await attempt<PlayerState>(() =>
         new ActionPlayer(action, deps.player, {
           ignoreStops: true,
@@ -170,12 +175,14 @@ export async function runBatch<F extends BatchFile>(
           .filter((r) => r.passedStop)
           .map((r) => r.title);
         entry.undoSteps = played.value.undoSteps;
+        at("export");
         const exported = await attempt(() => deps.exportAs(format));
         if (!exported.ok) {
           entry.stage = "export";
           entry.error = exported.error;
         } else {
           const output = batchOutputName(file.name, format);
+          at("deliver");
           const delivered = await attempt(async () => {
             await deps.deliver(output, exported.value, format);
           });

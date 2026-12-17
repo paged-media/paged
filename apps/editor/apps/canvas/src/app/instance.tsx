@@ -30,6 +30,7 @@ import type { CanvasClient, Role } from "@paged-media/client";
 import type {
   CommandContribution,
   DirectLayoutRequest,
+  FeatureId,
   IdAliases,
   PagedEditor,
   PanelContribution,
@@ -41,14 +42,23 @@ import type {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { completeJob, jobSessionOf } from "../embed/job-scope";
+import type {
+  SubmitAck,
+  SubmitRequest,
+  SubmitStatus,
+} from "../embed/submission";
+
 import {
   createBindingProviderRegistry,
   type BindingProviderBackend,
   type loadBundle,
 } from "@paged-media/plugin-sdk";
 import {
+  confirmReplace,
   createEditorScope,
   setDocumentSourceSink,
+  type DirtySource,
   type EditorScope,
 } from "@paged-media/shell";
 
@@ -99,10 +109,28 @@ export type EditorSurfaces = AppSurfaces<
  * command (`paged.host.<name>`) a profile can place in a region.
  */
 export interface HostActions {
-  /** Save: the `.paged` bytes, instead of a file write or a download. */
-  save?(file: { bytes: Uint8Array; name: string }): Promise<void> | void;
-  /** The actions bar's primary button (`paged.host.submit`). */
-  submit?(): Promise<void> | void;
+  /** Save: the `.paged` bytes, instead of a file write or a download, with
+   *  the job and the revision they hold (editor ADR 1253). The revision is
+   *  saved once the returned promise resolves: an edit made meanwhile stays
+   *  unsaved. */
+  save?(file: {
+    bytes: Uint8Array;
+    name: string;
+    jobId?: string;
+    revision?: number;
+  }): Promise<void> | void;
+  /** The actions bar's primary button (`paged.host.submit`) and the
+   *  review's basket action: the customer's request for the approved
+   *  proof at the reviewed quote, sent once (editor ADR 1253). It answers
+   *  with the acknowledgement, or nothing and acknowledges later
+   *  (`EditorHandle.acknowledge`). The request is absent only from a
+   *  `mountEditor` mount, which has no job model. */
+  submit?(
+    request?: SubmitRequest,
+  ): Promise<SubmitAck | void> | SubmitAck | void;
+  /** What the host knows of an earlier request: asked before a retry, when
+   *  a submit's answer did not arrive. */
+  submitStatus?(requestId: string): Promise<SubmitStatus> | SubmitStatus;
   /** Leave the editor (`paged.host.close`). */
   close?(): void;
   /** Go back in the host (`paged.host.back`). */
@@ -124,28 +152,67 @@ const HOST = defineMessages("hostAction", {
   submit: "Submit",
   close: "Close",
   back: "Back",
+  leaving: "Leaving the editor",
 });
 
-export function hostCommands(actions: HostActions): CommandContribution[] {
+/**
+ * The brief's 14.06: the shop owns Back and Close, and the editor asks
+ * first when an edit has not been saved — the same question File ▸ Open
+ * asks (save, don't save, cancel), whose Save is the host's save. A save
+ * the host acknowledged marks only the revision its bytes hold, so an edit
+ * made while it was under way still asks.
+ */
+async function mayLeave(
+  editor: { client?: unknown; scope?: EditorScope } | null | undefined,
+  scope: EditorScope | undefined,
+): Promise<boolean> {
+  const client = editor?.client as DirtySource | undefined;
+  const at = scope ?? editor?.scope;
+  if (!client || !at || typeof client.documentMeta !== "function") return true;
+  // A design the shop has just confirmed, unchanged since, is the shop's
+  // now (the receipt's View basket): nothing is lost by leaving.
+  const session = jobSessionOf(at);
+  const sent = session?.submission();
+  if (
+    sent?.state === "confirmed" &&
+    session?.tag()?.revision === sent.request.revision
+  )
+    return true;
+  return confirmReplace(at, client, { action: t(HOST.leaving) });
+}
+
+export function hostCommands(
+  actions: HostActions,
+  scope?: EditorScope,
+): CommandContribution[] {
   const out: CommandContribution[] = [];
   const { submit, close, back } = actions;
   if (submit)
     out.push({
       id: "paged.host.submit",
       title: t(HOST.submit),
-      handler: () => submit(),
+      // Editor ADR 1253 — an embedded editor's Submit goes through its job
+      // session: one request for the approved proof, never two.
+      handler: () => {
+        const session = scope ? jobSessionOf(scope) : null;
+        return session && scope ? completeJob(scope, session) : submit();
+      },
     });
   if (close)
     out.push({
       id: "paged.host.close",
       title: t(HOST.close),
-      handler: () => close(),
+      handler: async (editor) => {
+        if (await mayLeave(editor as never, scope)) close();
+      },
     });
   if (back)
     out.push({
       id: "paged.host.back",
       title: t(HOST.back),
-      handler: () => back(),
+      handler: async (editor) => {
+        if (await mayLeave(editor as never, scope)) back();
+      },
     });
   return out;
 }
@@ -295,6 +362,9 @@ export interface EditorInstance {
   readonly profile: ResolvedProfile;
   readonly surfaces: EditorSurfaces;
   readonly actions: HostActions;
+  /** The features the host's permissions withhold (editor ADR 1253): set
+   *  as denials before the first paint, a ceiling no rule lifts. */
+  readonly denials: readonly FeatureId[];
   readonly problems: readonly ProfileProblem[];
   /** Called once the editor's client exists. */
   readonly onClient?: (client: CanvasClient) => void;
