@@ -15,7 +15,11 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "bun:test";
 
-import { MENU_COMMAND_PREFIX, MENU_ENTRIES } from "../src/menu";
+import {
+  HOST_MENU_ENTRIES,
+  MENU_COMMAND_PREFIX,
+  MENU_ENTRIES,
+} from "../src/menu";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MANIFEST = join(HERE, "..", "manifest.json");
@@ -40,7 +44,7 @@ describe("data menu entries", () => {
   });
 
   it("only this plugin's top level and host menus are used", () => {
-    const ALLOWED = ["Data", "Object"];
+    const ALLOWED = ["Data", "Insert"];
     const stray = MENU_ENTRIES.map(([p]) => p.split("/")[0]).filter(
       (t) => !ALLOWED.includes(t),
     );
@@ -55,5 +59,19 @@ describe("data menu entries", () => {
     // duplicates.
     expect(MENU_ENTRIES.length).toBeGreaterThanOrEqual(6);
     expect(MENU_ENTRIES.length).toBeLessThanOrEqual(declared.length);
+  });
+});
+
+describe("the Direct Layout route (editor ADR 1248)", () => {
+  it("Data binding… is Insert ▸ Fields and data, in the host's content section, named by its Object path", () => {
+    expect(HOST_MENU_ENTRIES).toEqual([
+      [
+        "Insert/Fields and data/Data binding…",
+        "defineBinding",
+        "content",
+        42,
+        ["Object/Insert data binding…"],
+      ],
+    ]);
   });
 });
