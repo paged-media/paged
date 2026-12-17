@@ -32,7 +32,7 @@ import {
   type MenuLeaf,
   type MenuNode,
   type MenuSubmenu,
-} from "../../src/chrome/MenuBar";
+} from "../../src/chrome/menu/MenuBar";
 import {
   createMenuRegistry,
   type MenuItemContribution,
@@ -377,8 +377,8 @@ describe("accelerators per platform", () => {
     });
     // A fresh instance of the module: IS_MAC is read at load.
     return (await import(
-      `../../src/chrome/MenuBar.tsx?platform=${tag}`
-    )) as typeof import("../../src/chrome/MenuBar");
+      `../../src/chrome/menu/MenuBar.tsx?platform=${tag}`
+    )) as typeof import("../../src/chrome/menu/MenuBar");
   };
   afterAll(() => {
     if (original) Object.defineProperty(nav, "platform", original);

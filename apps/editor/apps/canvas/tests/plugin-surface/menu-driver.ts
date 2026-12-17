@@ -21,7 +21,7 @@
 // the real menu bar, the way a user does, and record what clicking it did.
 //
 // WHERE AN ENTRY LIVES ON THE BAR. A bundle names a path; the bar
-// (packages/shell/src/chrome/MenuBar.tsx) decides where it shows:
+// (packages/shell/src/chrome/menu/MenuBar.tsx) decides where it shows:
 //
 //   · a path under a CORE menu stays there (`Edit/Select same/Fill` →
 //     Edit ▸ Select same ▸ Fill), except a two-segment `Insert …` verb,

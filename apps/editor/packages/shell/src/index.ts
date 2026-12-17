@@ -1016,7 +1016,7 @@ export {
   CORE_MENUS,
   nativeKey,
   prettyKey,
-} from "./chrome/MenuBar";
+} from "./chrome/menu/MenuBar";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────
 export {

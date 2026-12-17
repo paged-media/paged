@@ -50,7 +50,7 @@ import { useDocument } from "../state/document-context";
 import { useTheme } from "../state/theme-context";
 import { ShareButton } from "./CollabCluster";
 import { FileDrop } from "./FileDrop";
-import { MenuBar, prettyKey } from "./MenuBar";
+import { MenuBar, prettyKey } from "./menu/MenuBar";
 import { notifyPalette } from "./CommandPalette";
 import { useEditorScope } from "../state/editor-scope";
 import { useChromeRegions } from "../state/chrome-regions";

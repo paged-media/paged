@@ -36,31 +36,31 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "../components/ui/dropdown-menu";
-import type { MenuItemContribution } from "../registries";
-import { useRegistries } from "../state/registries-context";
-import { useRegistryView } from "../state/live";
-import { useOptionalPaged } from "../state/paged-editor";
-import { useOptionalEditContextStack } from "../state/edit-context-stack";
-import { useSelectionEditContext } from "../state/use-selection-object-type";
-import { useWorkflowMode } from "../state/workflow-mode-context";
+} from "../../components/ui/dropdown-menu";
+import type { MenuItemContribution } from "../../registries";
+import { useRegistries } from "../../state/registries-context";
+import { useRegistryView } from "../../state/live";
+import { useOptionalPaged } from "../../state/paged-editor";
+import { useOptionalEditContextStack } from "../../state/edit-context-stack";
+import { useSelectionEditContext } from "../../state/use-selection-object-type";
+import { useWorkflowMode } from "../../state/workflow-mode-context";
 import {
   entryApplicability,
   entryApplies,
   type VisibilityPredicate,
-} from "../registries/types";
-import type { CommandApplicability } from "./applicability";
-import { Icon, hasIcon } from "../icons";
-import { useRovingFocus } from "../focus/roving-focus";
-import { useFocusReturn } from "../focus/focus-return";
-import { filterByRegion } from "../profile/region-filter";
-import { useChromeRegions } from "../state/chrome-regions";
-import { MENU_BAR, menuLabel } from "./messages";
+} from "../../registries/types";
+import type { CommandApplicability } from "../applicability";
+import { Icon, hasIcon } from "../../icons";
+import { useRovingFocus } from "../../focus/roving-focus";
+import { useFocusReturn } from "../../focus/focus-return";
+import { filterByRegion } from "../../profile/region-filter";
+import { useChromeRegions } from "../../state/chrome-regions";
+import { MENU_BAR, menuLabel } from "../messages";
 import {
   queryEditor,
   useEditorKeys,
   useEditorRoot,
-} from "../state/editor-root";
+} from "../../state/editor-root";
 
 /** The menu bar's name with the focus-return service. */
 const MENU_SURFACE = "menuBar";

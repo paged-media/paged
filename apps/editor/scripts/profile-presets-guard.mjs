@@ -25,7 +25,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // By path: this script is not a workspace package of its own.
-import { CORE_MENUS } from "../packages/shell/src/chrome/MenuBar.tsx";
+import { CORE_MENUS } from "../packages/shell/src/chrome/menu/MenuBar.tsx";
 import {
   BUNDLES_ENTRY,
   globMatches,

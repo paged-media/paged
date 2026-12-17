@@ -29,7 +29,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,7 +54,7 @@ const SURFACES = [
       "prose segment; scheduled for F3 — it duplicates the breadcrumb and the rail in a third vocabulary",
   },
   {
-    file: "packages/shell/src/chrome/MenuBar.tsx",
+    file: "packages/shell/src/chrome/menu/MenuBar.tsx",
     why: "greys items that do not apply here with the command's reason as the tooltip (ADR 1218), and badges `soon` for items that do not exist",
     participates: true,
   },
@@ -66,6 +66,15 @@ const SURFACES = [
 ];
 
 const read = (p) => readFileSync(join(ROOT, p), "utf8");
+
+/** How `file` imports the shared module (`./applicability` beside it,
+ *  `../applicability` from a folder below chrome/). */
+const applicabilityImport = (file) => {
+  const rel = relative(dirname(file), "packages/shell/src/chrome/applicability")
+    .split("\\")
+    .join("/");
+  return `from "${rel.startsWith(".") ? rel : `./${rel}`}"`;
+};
 
 let failed = false;
 const lines = [];
@@ -82,7 +91,7 @@ for (const s of SURFACES) {
     );
     continue;
   }
-  const imports = src.includes('from "./applicability"');
+  const imports = src.includes(applicabilityImport(s.file));
   // ADR 1218: a surface that renders a command's state reads its reason
   // through the registry (`applicability`), not by asking `when` alone.
   if (
