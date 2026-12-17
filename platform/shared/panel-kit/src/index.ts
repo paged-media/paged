@@ -60,6 +60,15 @@ export {
 } from "./feedback";
 export { LoadFailed } from "./states";
 export {
+  buildTreeRows,
+  ORPHAN_GROUP_ID,
+  VirtualTree,
+  visibleTreeRows,
+  type TreeNode,
+  type TreeRow,
+  type VirtualTreeProps,
+} from "./tree";
+export {
   ChoiceGroup,
   ChoiceRow,
   IconButton,
