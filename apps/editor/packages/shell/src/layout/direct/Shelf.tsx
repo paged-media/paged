@@ -33,7 +33,9 @@
 // picker with locations is SH-2's.
 
 import { useStrings } from "@paged-media/strings";
-import { useId, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
+
+import { onDocumentChange } from "@paged-media/client";
 
 import { cockpitActionsOf } from "../../cockpit/cockpit-state-context";
 import { FOCUS_WORKSPACE_COMMAND } from "../../cockpit/focus-workspace";
@@ -48,11 +50,16 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
 import { useNavigationHistoryState } from "../../state/camera-context";
+import { useCanvasClient } from "../../state/canvas-client-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
-import { usePublicationIssues } from "../../state/publication-issues";
+import {
+  publicationIssuesOf,
+  usePublicationIssues,
+} from "../../state/publication-issues";
 import { useRegistries } from "../../state/registries-context";
 import { useCurrentPage } from "../../state/use-current-page";
+import { checkStatusOf, STATUS } from "./check-status";
 import { SHELF_DRAWERS, type ShelfDrawerId } from "./composition";
 import { DL } from "./messages";
 
@@ -156,36 +163,112 @@ export function Shelf() {
   );
 }
 
-/** The publication's state, on Preflight's button. */
+/** The layout checks' state, on Preflight's button (the brief's 07.11,
+ *  as far as today's state goes; check-status.ts): what they found and
+ *  when, "Changed since check" from the moment an edit lands until they
+ *  are placed again, the previous result kept and labelled, and never a
+ *  claim about an exported PDF. */
 function PreflightState() {
   const strings = useStrings();
-  const { issues } = usePublicationIssues();
-  const errors = issues.filter((i) => i.severity === "error").length;
-  const warnings = issues.filter((i) => i.severity === "warning").length;
-  const [text, tone] =
-    errors > 0
-      ? [strings.t(DL.preflightErrors, { count: errors }), "error"]
-      : warnings > 0
-        ? [strings.t(DL.preflightWarnings, { count: warnings }), "warning"]
-        : [strings.t(DL.preflightClear), "clear"];
+  const scope = useEditorScope();
+  const client = useCanvasClient();
+  const { issues, checkedAt, checks } = usePublicationIssues();
+  // The check an edit landed after: stale until a later one.
+  const [editedAfter, setEditedAfter] = useState<number | null>(null);
+  useEffect(
+    () =>
+      onDocumentChange(client, () =>
+        setEditedAfter(publicationIssuesOf(scope).checks),
+      ),
+    [client, scope],
+  );
+  // "checked 2 minutes ago" keeps time.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const status = checkStatusOf({
+    issues,
+    checkedAt,
+    checks,
+    editedAfter,
+    now: Math.max(now, checkedAt ?? 0),
+  });
+  const result =
+    status.errors > 0
+      ? strings.t(STATUS.errors, { count: status.errors })
+      : status.warnings > 0
+        ? strings.t(STATUS.warnings, { count: status.warnings })
+        : strings.t(STATUS.clear);
+  const text =
+    status.tone === "unchecked"
+      ? strings.t(STATUS.unchecked)
+      : status.tone === "stale"
+        ? strings.t(STATUS.stale)
+        : result;
+  const when =
+    status.minutesAgo === null
+      ? null
+      : status.minutesAgo < 1
+        ? strings.t(STATUS.checkedNow)
+        : status.minutesAgo < 60
+          ? strings.t(STATUS.checkedMinutes, { count: status.minutesAgo })
+          : strings.t(STATUS.checkedHours, {
+              count: Math.floor(status.minutesAgo / 60),
+            });
+  // "Layout checks · 1 warning · checked 2 minutes ago", then why it is
+  // stale and what the PDF still needs.
+  const current = status.tone !== "unchecked" && status.tone !== "stale";
+  const detail = [
+    [strings.t(STATUS.layoutChecks), current ? result : null, when]
+      .filter((part): part is string => part !== null)
+      .join(" · "),
+    status.tone === "stale" ? strings.t(STATUS.staleDetail) : null,
+    status.tone === "stale" ? strings.t(STATUS.previous, { result }) : null,
+    strings.t(STATUS.pdf),
+  ]
+    .filter((line): line is string => line !== null)
+    .join(" ");
+  const good = status.tone === "clear";
+  const neutral = status.tone === "unchecked" || status.tone === "stale";
   return (
     <span
-      data-dl-preflight={tone}
+      data-dl-preflight={status.tone}
+      data-dl-check-detail={detail}
+      title={detail}
       className="pg-value"
       style={{
         padding: "1px 6px",
         borderRadius: "var(--density-field-radius)",
         fontSize: 11.5,
-        background:
-          tone === "clear" ? "var(--pg-success-bed)" : "var(--pg-warning-bed)",
-        color:
-          tone === "clear" ? "var(--pg-success-fg)" : "var(--pg-warning-fg)",
+        background: good
+          ? "var(--pg-success-bed)"
+          : neutral
+            ? "transparent"
+            : "var(--pg-warning-bed)",
+        color: good
+          ? "var(--pg-success-fg)"
+          : neutral
+            ? "var(--pg-text-secondary)"
+            : "var(--pg-warning-fg)",
+        border: neutral ? "1px solid var(--pg-field-outline)" : "none",
       }}
     >
       {text}
+      <span style={visuallyHidden}>{` · ${detail}`}</span>
     </span>
   );
 }
+
+const visuallyHidden: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+};
 
 /** ‹ current / total ›: the page in view, and the page commands. */
 function PageNavigator() {

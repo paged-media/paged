@@ -1056,5 +1056,17 @@
   "shell.chromeChord.taken": "{command} verwendet diesen Tastaturbefehl bereits.",
   "shell.chromeChord.defaultOnly": "Nur den Standard verwenden",
   "shell.chromeChord.cancel": "Abbrechen",
-  "shell.chromeChord.save": "Speichern"
+  "shell.chromeChord.save": "Speichern",
+  "shell.directLayout.status.layoutChecks": "Layoutprüfungen",
+  "shell.directLayout.status.clear": "Keine Layoutprobleme",
+  "shell.directLayout.status.errors": "{count, plural, one {# Fehler} other {# Fehler}}",
+  "shell.directLayout.status.warnings": "{count, plural, one {# Warnung} other {# Warnungen}}",
+  "shell.directLayout.status.unchecked": "Nicht geprüft",
+  "shell.directLayout.status.stale": "Seit der Prüfung geändert",
+  "shell.directLayout.status.checkedNow": "gerade eben geprüft",
+  "shell.directLayout.status.checkedMinutes": "{count, plural, one {vor # Minute geprüft} other {vor # Minuten geprüft}}",
+  "shell.directLayout.status.checkedHours": "{count, plural, one {vor # Stunde geprüft} other {vor # Stunden geprüft}}",
+  "shell.directLayout.status.staleDetail": "Das Dokument wurde nach dieser Prüfung geändert. Die Ergebnisse müssen aktualisiert werden.",
+  "shell.directLayout.status.previous": "Vorherige Ergebnisse: {result}",
+  "shell.directLayout.status.pdf": "Das exportierte PDF braucht eine eigene Prüfung."
 }

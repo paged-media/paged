@@ -1033,7 +1033,8 @@ export {
   type PanelLock,
   type PanelLocks,
 } from "./layout/direct/PanelLock";
-// The Focus workspace's regions (the brief's 07.12), SH-2.
+// The Focus workspace's regions (the brief's 07.12) and the shelf's
+// check status (07.11), SH-2.
 export {
   DEFAULT_FOCUS_REGIONS,
   FOCUS_REGIONS_KEY,
@@ -1043,6 +1044,11 @@ export {
   type FocusRegions,
 } from "./layout/direct/focus-regions";
 export { FOCUS_OPTIONS_COMMAND } from "./layout/direct/FocusOptionsDialog";
+export {
+  checkStatusOf,
+  type CheckStatus,
+  type CheckTone,
+} from "./layout/direct/check-status";
 // The panel-hide chord (ADR 1201 D-03, amendment of 2026-12-17).
 export {
   CHROME_CHORD_KEY,
