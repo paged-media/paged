@@ -68,18 +68,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../components/ui/dialog";
-import { Button } from "../components/ui/button";
-import { Input } from "../components/ui/input";
-import { useCanvasClient } from "../state/canvas-client-context";
-import { useDocument } from "../state/document-context";
+} from "../../components/ui/dialog";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { useCanvasClient } from "../../state/canvas-client-context";
+import { useDocument } from "../../state/document-context";
 import {
   isRecord,
   oneOf,
   parseStored,
   readStoredShape,
-} from "../lib/stored-settings";
-import { printOutputFacts, workingProfileLabel } from "../lib/print-output";
+} from "../../lib/stored-settings";
+import { printOutputFacts, workingProfileLabel } from "../../lib/print-output";
 import {
   exportAllowed,
   pageSpan,
@@ -88,22 +88,22 @@ import {
   pdfReadiness,
   type PdfDocumentFacts,
   type ReadinessCheck,
-} from "../lib/export-readiness";
+} from "../../lib/export-readiness";
 import {
   useCollection,
   useDocumentMeta,
   useDocumentStats,
-} from "../catalog/use-collection";
-import { EXPORT_PDF } from "./messages";
+} from "../../catalog/use-collection";
+import { EXPORT_PDF } from "../messages";
 import {
   createEmitter,
   scoped,
   useEditorScope,
   useScoped,
   type EditorScope,
-} from "../state/editor-scope";
-import { useEditorStorage, type StorageAdapter } from "../state/storage";
-import { operationFeedbackOf } from "../state/operation-feedback";
+} from "../../state/editor-scope";
+import { useEditorStorage, type StorageAdapter } from "../../state/storage";
+import { operationFeedbackOf } from "../../state/operation-feedback";
 
 type DialogAction = "open" | "close";
 const DIALOG = scoped("exportPdfDialog", () => createEmitter<DialogAction>());

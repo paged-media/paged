@@ -40,7 +40,7 @@ import { covers } from "@paged-media/test-kit";
 import {
   ExportPdfDialog,
   notifyExportPdfDialog,
-} from "../../src/chrome/ExportPdfDialog";
+} from "../../src/chrome/export-pdf/ExportPdfDialog";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { CanvasClientProvider } from "../../src/state/canvas-client-context";

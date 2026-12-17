@@ -223,7 +223,7 @@
         "comments": false
       },
       "effect": "the Export PDF dialog's form, and the options the export sends (a form stored with allPages: false reads as a range; editor ADR 1221)",
-      "source": "apps/editor/packages/shell/src/chrome/ExportPdfDialog.tsx",
+      "source": "apps/editor/packages/shell/src/chrome/export-pdf/ExportPdfDialog.tsx",
       "marker": "\"paged.exportPdf.options.v1\"",
       "sites": [
         ["getItem", "OPTIONS_KEY"],
@@ -237,7 +237,7 @@
       "key": "paged.exportPdf.presets.v1",
       "default": [],
       "effect": "the Export PDF dialog's named presets (editor ADR 1221): up to 20 entries of a name and the options a preset sets (not the pages or the profile), read entry by entry with the form's shape check (ADR 247)",
-      "source": "apps/editor/packages/shell/src/chrome/ExportPdfDialog.tsx",
+      "source": "apps/editor/packages/shell/src/chrome/export-pdf/ExportPdfDialog.tsx",
       "marker": "\"paged.exportPdf.presets.v1\"",
       "sites": [
         ["getItem", "PRESETS_KEY"],

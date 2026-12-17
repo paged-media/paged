@@ -29,7 +29,7 @@ import { DIALOG_NAMES, DialogErrorBoundary } from "../chrome/ContainedError";
 import { ContextToolbar } from "../chrome/ContextToolbar";
 import { EditContextBreadcrumb } from "../chrome/EditContextBreadcrumb";
 import { EngineFailureNotice } from "../chrome/EngineFailureNotice";
-import { ExportPdfDialog } from "../chrome/ExportPdfDialog";
+import { ExportPdfDialog } from "../chrome/export-pdf/ExportPdfDialog";
 import { RailFillStroke } from "../chrome/FillStrokeCluster";
 import { Header } from "../chrome/Header";
 import { ModeSwitcher } from "../chrome/ModeSwitcher";

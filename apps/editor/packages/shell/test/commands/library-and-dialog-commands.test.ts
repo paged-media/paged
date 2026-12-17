@@ -42,8 +42,9 @@ mock.module("../../src/chrome/CommandPalette", () => ({
   notifyPalette: (_scope: unknown, action: unknown) =>
     void paletteCalls.push(action),
 }));
-const exportDialog = await import("../../src/chrome/ExportPdfDialog");
-mock.module("../../src/chrome/ExportPdfDialog", () => ({
+const exportDialog =
+  await import("../../src/chrome/export-pdf/ExportPdfDialog");
+mock.module("../../src/chrome/export-pdf/ExportPdfDialog", () => ({
   ...exportDialog,
   notifyExportPdfDialog: (_scope: unknown, action: unknown) =>
     void exportPdfCalls.push(action),

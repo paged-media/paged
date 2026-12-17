@@ -24,7 +24,7 @@
 import { t } from "@paged-media/strings";
 import { COMMANDS } from "../messages";
 import type { CommandContribution } from "../../registries";
-import { notifyExportPdfDialog } from "../../chrome/ExportPdfDialog";
+import { notifyExportPdfDialog } from "../../chrome/export-pdf/ExportPdfDialog";
 import { scopeOf } from "../editor-scope";
 
 export const PAGED_FILE_EXPORT_PDF = "paged.file.exportPdf";

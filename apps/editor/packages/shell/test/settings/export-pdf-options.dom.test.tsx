@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Setting `paged.exportPdf.options.v1` (chrome/ExportPdfDialog.tsx): the
+// Setting `paged.exportPdf.options.v1` (chrome/export-pdf/ExportPdfDialog.tsx): the
 // Export PDF dialog's last-used options. Read when the dialog mounts
 // (merged over the defaults), written on every field change, and what
 // the Export button sends to `client.exportPdf`.
@@ -39,7 +39,7 @@ import {
   ExportPdfDialog,
   notifyExportPdfDialog,
   PDF_EXPORT_FEEDBACK_KEY,
-} from "../../src/chrome/ExportPdfDialog";
+} from "../../src/chrome/export-pdf/ExportPdfDialog";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { CanvasClientProvider } from "../../src/state/canvas-client-context";
