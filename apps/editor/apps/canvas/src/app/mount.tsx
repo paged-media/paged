@@ -58,8 +58,9 @@ import {
   createEditorScope,
   migrateProfileIds,
   memoryStorage,
-  editorStorage,
+  flagCodec,
   setEditorStorage,
+  storedSetting,
   directLayoutRequest,
   type EditorScope,
   type StorageAdapter,
@@ -228,12 +229,16 @@ export function createEditorInstance(
 // origin-private file system). Optional: without OPFS, or with
 // `paged.library` = "off" in the editor's storage (the page's
 // `localStorage` for the page entry), the editor runs exactly as before.
+// Storage blocked: on, the library needs it no more than the check does.
+export const LIBRARY_SETTING = storedSetting<boolean>(
+  "paged.library",
+  true,
+  undefined,
+  { codec: flagCodec("on", "off") },
+);
+
 function startLibrary(scope: EditorScope): void {
-  try {
-    if (editorStorage(scope).getItem("paged.library") === "off") return;
-  } catch {
-    /* storage blocked — the library needs it no more than the check does */
-  }
+  if (!LIBRARY_SETTING.read(scope)) return;
   const storage = navigator.storage as StorageManager & {
     getDirectory?: unknown;
   };

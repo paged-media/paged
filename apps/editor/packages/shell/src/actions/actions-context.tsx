@@ -105,7 +105,6 @@ import {
 } from "./player";
 import { onImported } from "../state/import-hooks";
 import { useEditorScope } from "../state/editor-scope";
-import { useEditorStorage } from "../state/storage";
 import {
   NO_SELECTION,
   isObjectAddress,
@@ -449,16 +448,16 @@ export function ActionsProvider({ children }: PropsWithChildren) {
   const registries = useRegistries();
   const client = useCanvasClient();
 
-  // The editor's settings store (state/storage.ts).
-  const storage = useEditorStorage();
+  // The editor's settings store (state/storage.ts), through its stored
+  // setting (actions/store.ts).
+  const scope = useEditorScope();
   const [library, setLibrary] = useState<ActionLibrary>(() =>
-    loadLibrary(storage),
+    loadLibrary(scope),
   );
   const [recording, setRecording] = useState<RecordingState | null>(null);
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [playback, setPlayback] = useState<PlaybackState | null>(null);
   const playerRef = useRef<ActionPlayer | null>(null);
-  const scope = useEditorScope();
   const [lastReport, setLastReport] = useState<ReplayReport | null>(null);
   const [persisted, setPersisted] = useState(true);
 
@@ -525,9 +524,9 @@ export function ActionsProvider({ children }: PropsWithChildren) {
   const commit = useCallback(
     (next: ActionLibrary) => {
       setLibrary(next);
-      setPersisted(saveLibrary(next, storage));
+      setPersisted(saveLibrary(next, scope));
     },
-    [storage],
+    [scope],
   );
 
   // Deliberately NOT a functional `setLibrary` updater: React runs

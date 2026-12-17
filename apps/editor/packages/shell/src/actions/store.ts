@@ -57,6 +57,9 @@
 // palette — and it should not be smuggled in by choosing storage for
 // this one.
 
+import { isRecord, parseStored } from "../lib/stored-settings";
+import type { EditorScope } from "../state/editor-scope";
+import { storedSetting, type SettingCodec } from "../state/stored-setting";
 import {
   ACTIONS_SCHEMA_VERSION,
   EMPTY_LIBRARY,
@@ -67,36 +70,42 @@ import {
 
 export const ACTIONS_STORAGE_KEY = "paged.actions.v1";
 
-/** The library in `store`: the editor's settings store
- *  (`editorStorage(scope)`; the page's `localStorage` for the page entry).
- *  Storage that refuses (a private window, blocked site data) loads as the
- *  empty library: the feature runs in memory for the session. */
-export function loadLibrary(
-  store: Pick<Storage, "getItem"> | null,
-): ActionLibrary {
-  if (!store) return EMPTY_LIBRARY;
-  try {
-    const raw = store.getItem(ACTIONS_STORAGE_KEY);
-    if (!raw) return EMPTY_LIBRARY;
-    return parseLibrary(JSON.parse(raw));
-  } catch {
-    return EMPTY_LIBRARY;
-  }
+/** What a reader from another build left is validated, never repaired
+ *  (`parseLibrary`): another schema loads as empty, an invalid action is
+ *  dropped. */
+const LIBRARY_CODEC: SettingCodec<ActionLibrary> = {
+  decode(raw) {
+    const parsed = parseStored(raw);
+    return parsed === undefined ? undefined : parseLibrary(parsed);
+  },
+  encode: (library) => JSON.stringify(library),
+};
+
+/** The recorded actions: user data, never part of a settings reset. */
+export const ACTIONS_SETTING = storedSetting<ActionLibrary>(
+  ACTIONS_STORAGE_KEY,
+  EMPTY_LIBRARY,
+  isRecord,
+  { codec: LIBRARY_CODEC },
+);
+
+/** The library in `scope`'s settings store (`editorStorage(scope)`; the
+ *  page's `localStorage` for the page entry). Storage that refuses (a
+ *  private window, blocked site data) loads as the empty library: the
+ *  feature runs in memory for the session. No editor: the empty library. */
+export function loadLibrary(scope: EditorScope | null): ActionLibrary {
+  if (!scope) return EMPTY_LIBRARY;
+  return ACTIONS_SETTING.read(scope);
 }
 
 /** Returns false when the write was refused (quota, blocked storage)
  *  so the caller can say so instead of pretending it saved. */
 export function saveLibrary(
   library: ActionLibrary,
-  store: Pick<Storage, "setItem"> | null,
+  scope: EditorScope | null,
 ): boolean {
-  if (!store) return false;
-  try {
-    store.setItem(ACTIONS_STORAGE_KEY, JSON.stringify(library));
-    return true;
-  } catch {
-    return false;
-  }
+  if (!scope) return false;
+  return ACTIONS_SETTING.write(scope, library);
 }
 
 /** The exported file body — one or more actions, same schema as the

@@ -22,8 +22,8 @@
 // none unless its host asks, so it never writes to its host's origin
 // storage unasked, ADR 277), in the origin-private file system under
 // `paged-recovery`, with Web Locks telling a live editor's session from one
-// that crashed. `localStorage["paged.recovery"] = "off"`, read through the
-// editor's storage adapter, keeps it from starting.
+// that crashed. The setting `paged.recovery` set to "off" in the editor's
+// storage (the page's own for the page entry) keeps it from starting.
 //
 // Per editor: the session, its lock and the offers it claimed are this
 // instance's; the returned stop ends them (a clean close purges).
@@ -37,12 +37,22 @@ import {
 } from "@paged-media/repository";
 import {
   attachRecovery,
-  editorStorage,
+  flagCodec,
+  storedSetting,
   type EditorScope,
   type RecoveryClose,
 } from "@paged-media/shell";
 
 const RECOVERY_FLAG = "paged.recovery";
+
+/** The journal is kept unless switched "off" (storage blocked: kept, the
+ *  journal needs it no more than the check does). */
+export const RECOVERY_SETTING = storedSetting<boolean>(
+  RECOVERY_FLAG,
+  true,
+  undefined,
+  { codec: flagCodec("on", "off") },
+);
 
 /** The journal's root in the origin-private file system. */
 export const RECOVERY_ROOT = "paged-recovery";
@@ -81,11 +91,7 @@ export async function startRecovery(
   identify: () => { key: string; stable: boolean },
   platform: RecoveryPlatform = browserPlatform(),
 ): Promise<RecoveryClose | null> {
-  try {
-    if (editorStorage(scope).getItem(RECOVERY_FLAG) === "off") return null;
-  } catch {
-    /* storage blocked — the journal needs it no more than the check does */
-  }
+  if (!RECOVERY_SETTING.read(scope)) return null;
   // Without locks a live editor in another tab would read as crashed:
   // keeping no journal is the safe answer.
   if (!platform.liveness || !platform.fs) return null;

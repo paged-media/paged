@@ -52,11 +52,12 @@ import {
   DialogTitle,
 } from "../components/ui/dialog";
 import { Row } from "../components/cockpit/kit";
-import { parseStored } from "../lib/stored-settings";
+import { isRecord } from "../lib/stored-settings";
 import { PAGED_FILE_NEW } from "../state/commands/file-commands";
 import {
   createEmitter,
   scoped,
+  useEditorScope,
   useScoped,
   type EditorScope,
 } from "../state/editor-scope";
@@ -83,7 +84,7 @@ import {
   type SetupProblem,
 } from "../state/new-document-presets";
 import { useRegistries } from "../state/registries-context";
-import { useEditorStorage, type StorageAdapter } from "../state/storage";
+import { storedSetting } from "../state/stored-setting";
 
 const M = defineMessages("shell.newDocumentDialog", {
   title: "New document",
@@ -151,6 +152,14 @@ const M = defineMessages("shell.newDocumentDialog", {
 /** The setting the dialog remembers its last setup under (ADR 247). */
 export const NEW_DOCUMENT_KEY = "paged.newDocument.v1";
 
+/** The last setup, read field by field against the locale's default
+ *  (`readStoredSetup`). */
+export const NEW_DOCUMENT_SETTING = storedSetting<Record<string, unknown>>(
+  NEW_DOCUMENT_KEY,
+  {},
+  isRecord,
+);
+
 type DialogAction = "open" | "close";
 const DIALOG = scoped("newDocumentDialog", () => createEmitter<DialogAction>());
 
@@ -170,25 +179,22 @@ function readerPaper(): PaperFamily {
 /** The setup the dialog opens with: the remembered one, else the
  *  locale's default (ADR 247: a stored value is read field by field). */
 export function initialSetup(
-  storage: StorageAdapter,
+  scope: EditorScope,
   family: PaperFamily = readerPaper(),
 ): NewDocumentSetup {
   const fallback = defaultSetup(family);
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(NEW_DOCUMENT_KEY);
-  } catch {
-    return fallback;
-  }
-  return readStoredSetup(parseStored(raw), fallback) ?? fallback;
+  return (
+    readStoredSetup(NEW_DOCUMENT_SETTING.peek(scope), fallback) ?? fallback
+  );
 }
 
-function remember(storage: StorageAdapter, setup: NewDocumentSetup): void {
-  try {
-    storage.setItem(NEW_DOCUMENT_KEY, JSON.stringify(setup));
-  } catch {
-    /* quota or a refused storage — remembering is a convenience only */
-  }
+/** Remember the setup (quota or a refused storage: remembering is a
+ *  convenience only). */
+function remember(scope: EditorScope, setup: NewDocumentSetup): void {
+  NEW_DOCUMENT_SETTING.write(
+    scope,
+    setup as unknown as Record<string, unknown>,
+  );
 }
 
 const CATEGORY_WORDS: Record<PresetCategory, string> = {
@@ -200,12 +206,12 @@ const CATEGORY_WORDS: Record<PresetCategory, string> = {
 
 export function NewDocumentDialog() {
   const strings = useStrings();
-  const storage = useEditorStorage();
+  const scope = useEditorScope();
   const documentUnit = useDocumentUnitStore();
   const registries = useRegistries();
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<NewDocumentSetup>(() =>
-    initialSetup(storage),
+    initialSetup(scope),
   );
   const [category, setCategory] = useState<PresetCategory>(() =>
     categoryOf(setup),
@@ -217,13 +223,13 @@ export function NewDocumentDialog() {
     () =>
       dialog.subscribe((action) => {
         if (action === "open") {
-          const start = initialSetup(storage);
+          const start = initialSetup(scope);
           setSetup(start);
           setCategory(categoryOf(start));
         }
         setOpen(action === "open");
       }),
-    [dialog, storage],
+    [dialog, scope],
   );
 
   const problems = validateSetup(setup);
@@ -250,7 +256,7 @@ export function NewDocumentDialog() {
 
   const create = () => {
     if (!valid) return;
-    remember(storage, setup);
+    remember(scope, setup);
     documentUnit.set(setup.unit);
     setOpen(false);
     // The one New path: the replace question, then the document.

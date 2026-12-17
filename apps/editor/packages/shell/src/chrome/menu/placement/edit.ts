@@ -126,6 +126,15 @@ export const EDIT_ROUTES: readonly RoutePlacement[] = [
     group: "find",
   },
   {
+    // Direct Layout ST — the settings directory; the submenu below keeps
+    // its rows as shortcuts to the same values.
+    command: "paged.settings.open",
+    path: "Edit",
+    label: "Settings…",
+    order: 75,
+    group: "settings",
+  },
+  {
     command: "paged.view.theme.system",
     path: "Edit/Settings/Appearance",
     label: "As the system",

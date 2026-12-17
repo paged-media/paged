@@ -1191,18 +1191,20 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
   ),
 ];
 
-/** The whole table: the entries, then the details. */
-/** Rows the editor placed after chapter 33 was mapped, each where it
- *  stays: the brief names them in its studies, not in its menu table. */
-export const LATER_MENU_ROWS: readonly MenuMove[] = [
+/** Rows the editor added after chapter 33, each at the address its own
+ *  decision gives it. */
+export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
+  // The Settings window (editor ADR 1252; the brief's 12.01).
+  row("Edit/Settings…", "paged.settings.open", "Edit/Settings…"),
   // Direct Layout 13.11 — Save a working copy; the studies call it "Save a copy…".
   row("File/Save a copy…", "paged.file.saveCopy", "File/Save a copy…"),
 ];
 
+/** The whole table: the entries, the details, then the editor's additions. */
 export const MENU_MIGRATION: readonly MenuMove[] = [
   ...BRIEF_MENU_ENTRIES,
   ...BRIEF_MENU_DETAILS,
-  ...LATER_MENU_ROWS,
+  ...HOST_MENU_ADDITIONS,
 ];
 
 const byFrom = new Map(MENU_MIGRATION.map((m) => [m.from, m]));

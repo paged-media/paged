@@ -27,8 +27,8 @@ import {
 } from "react";
 
 import { scopedChromeKey } from "./chrome-storage-scope";
-import { useEditorScope, type EditorScope } from "./editor-scope";
-import { editorStorage } from "./storage";
+import { useEditorScope } from "./editor-scope";
+import { storedSetting, TEXT_CODEC } from "./stored-setting";
 
 // Design system (publishing cockpit) — the workflow mode. One
 // product, six purpose-built experiences: each mode re-skins the
@@ -48,24 +48,19 @@ export type BuiltInWorkflowMode =
 export type WorkflowMode = BuiltInWorkflowMode | (string & {});
 
 const STORAGE_KEY_BASE = "paged.workflowMode";
-/** Scoped per workspace — see `chrome-storage-scope.ts`. Solo must not
- *  INHERIT the mode an ordinary session left behind: booting into
- *  `prepress` when solo registers only one mode leaves the cockpit with
- *  no registered slots and therefore no left panel at all. */
-const storageKey = (scope: EditorScope) =>
-  scopedChromeKey(scope, STORAGE_KEY_BASE);
 
-function loadInitialMode(scope: EditorScope): WorkflowMode {
-  try {
-    const raw = editorStorage(scope).getItem(storageKey(scope));
-    // Any stored id is taken here; the shell falls back to the first
-    // registered mode when it is not one of this editor's (PagedShell).
-    if (raw && raw.length <= 64) return raw;
-  } catch {
-    /* storage unavailable — fall through */
-  }
-  return "design";
-}
+/** The last mode, scoped per workspace — see `chrome-storage-scope.ts`.
+ *  Solo must not INHERIT the mode an ordinary session left behind: booting
+ *  into `prepress` when solo registers only one mode leaves the cockpit
+ *  with no registered slots and therefore no left panel at all. Any stored
+ *  id is taken here; the shell falls back to the first registered mode
+ *  when it is not one of this editor's (PagedShell). */
+export const WORKFLOW_MODE_SETTING = storedSetting<WorkflowMode>(
+  STORAGE_KEY_BASE,
+  "design",
+  (v) => typeof v === "string" && v.length > 0 && v.length <= 64,
+  { codec: TEXT_CODEC, keyIn: scopedChromeKey },
+);
 
 interface WorkflowModeValue {
   mode: WorkflowMode;
@@ -93,17 +88,13 @@ export function WorkflowModeProvider({
 }: WorkflowModeProviderProps) {
   const scope = useEditorScope();
   const [mode, setModeState] = useState<WorkflowMode>(
-    () => initialMode ?? loadInitialMode(scope),
+    () => initialMode ?? WORKFLOW_MODE_SETTING.read(scope),
   );
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const setMode = useCallback(
     (m: WorkflowMode) => {
       setModeState(m);
-      try {
-        editorStorage(scope).setItem(storageKey(scope), m);
-      } catch {
-        /* persistence is a convenience only */
-      }
+      WORKFLOW_MODE_SETTING.write(scope, m);
     },
     [scope],
   );

@@ -97,6 +97,8 @@ import { ReflectDialog } from "../panels/geometry/reflect-dialog";
 import { CanvasPanel } from "../panels/canvas/canvas-panel";
 import { problemsOf } from "../panels/review/problems-store";
 import { AddConstraintDialog } from "../constraints/add-constraint";
+// Direct Layout ST — the app's own Settings pages (the interface language).
+import "../settings/language-page";
 import {
   constraintGlyphsContribution,
   fixPreviewContribution,

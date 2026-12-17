@@ -44,18 +44,15 @@ import { useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
   createValueStore,
-  editorStorage,
   operationFeedbackOf,
   oneOf,
-  parseStored,
   printReadinessLabel,
   printStandardReason,
-  readStoredShape,
   scoped,
+  storedSetting,
   useScoped,
   type EditorScope,
   type ExporterContribution,
-  type StorageAdapter,
   type PrintOutputFacts,
 } from "@paged-media/shell";
 
@@ -289,28 +286,24 @@ const IMAGE_DEFAULTS: ImageSettings = {
   quality: 0.9,
 };
 
-/** The editor's image settings, read from storage when first used. */
-const IMAGE = scoped("exportImageSettings", (scope) =>
-  createValueStore<ImageSettings>(loadImageSettings(editorStorage(scope))),
-);
-
-/** The stored settings, field by field: a value the panel never offers
- *  (a DPI of "huge" or 100000, an unknown scope) reads as the default
- *  (SH-102, ADR 247). */
-function loadImageSettings(storage: StorageAdapter): ImageSettings {
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(IMAGE_KEY);
-  } catch {
-    return IMAGE_DEFAULTS;
-  }
-  return readStoredShape(parseStored(raw), IMAGE_DEFAULTS, {
+/** The last-used settings, field by field: a value the panel never
+ *  offers (a DPI of "huge" or 100000, an unknown scope) reads as the
+ *  default (SH-102, ADR 247). */
+export const EXPORT_IMAGE_SETTING = storedSetting<ImageSettings>(
+  IMAGE_KEY,
+  IMAGE_DEFAULTS,
+  {
     dpi: oneOf(72, 150, 300),
     scope: oneOf("all", "current", "range"),
     format: oneOf("png", "jpeg"),
     quality: (q) => typeof q === "number" && q > 0 && q <= 1,
-  });
-}
+  },
+);
+
+/** The editor's image settings, read from storage when first used. */
+const IMAGE = scoped("exportImageSettings", (scope) =>
+  createValueStore<ImageSettings>(EXPORT_IMAGE_SETTING.read(scope)),
+);
 
 export function setImageSettings(
   scope: EditorScope,
@@ -318,11 +311,8 @@ export function setImageSettings(
 ): void {
   const store = scope.get(IMAGE);
   const next = { ...store.get(), ...patch };
-  try {
-    editorStorage(scope).setItem(IMAGE_KEY, JSON.stringify(next));
-  } catch {
-    /* quota — last-used settings are a convenience only */
-  }
+  // A quota refusal drops it: last-used settings are a convenience only.
+  EXPORT_IMAGE_SETTING.write(scope, next);
   store.set(next);
 }
 

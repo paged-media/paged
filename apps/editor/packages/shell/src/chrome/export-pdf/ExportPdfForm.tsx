@@ -54,7 +54,6 @@ import {
 } from "../../catalog/use-collection";
 import { EXPORT_PDF } from "../messages";
 import { useEditorScope } from "../../state/editor-scope";
-import { useEditorStorage } from "../../state/storage";
 import { operationFeedbackOf } from "../../state/operation-feedback";
 import {
   nextPdfRun,
@@ -93,14 +92,13 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   const scope = useEditorScope();
   const client = useCanvasClient();
   const { handle } = useDocument();
-  const storage = useEditorStorage();
   const meta = useDocumentMeta();
   const stats = useDocumentStats();
   const fonts = useCollection<FontSummary>("fonts");
   const links = useCollection<LinkSummary>("links");
   const pages = useCollection<PageSummary>("pages");
-  const [form, setForm] = useState<PdfFormState>(() => loadPdfForm(storage));
-  const [presets, setPresets] = useState(() => loadPdfPresets(storage));
+  const [form, setForm] = useState<PdfFormState>(() => loadPdfForm(scope));
+  const [presets, setPresets] = useState(() => loadPdfPresets(scope));
   const [presetId, setPresetId] = useState("");
   const [naming, setNaming] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<string[]>([]);
@@ -136,7 +134,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
       pageTo: f.pageScope === "range" ? f.pageTo : String(meta.pageCount),
       standard:
         canMeetX4 || f.outputIntentProfile !== ""
-          ? loadPdfForm(storage).standard
+          ? loadPdfForm(scope).standard
           : "pdf17",
     }));
   }
@@ -156,7 +154,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     setPresetId("");
     setForm((f) => {
       const next = { ...f, [key]: value };
-      storePdfForm(storage, next);
+      storePdfForm(scope, next);
       return next;
     });
   };
@@ -168,7 +166,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     if (!preset) return;
     setForm((f) => {
       const next = { ...f, ...preset.fields };
-      storePdfForm(storage, next);
+      storePdfForm(scope, next);
       return next;
     });
   };
@@ -177,7 +175,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     if (!clean) return;
     const next = withSavedPreset(presets, clean, form);
     setPresets(next);
-    storePdfPresets(storage, next);
+    storePdfPresets(scope, next);
     setPresetId(`user:${clean}`);
     setNaming(null);
   };

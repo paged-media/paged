@@ -46,6 +46,7 @@
 
 import type { ConsentBackend } from "@paged-media/plugin-sdk";
 import type { ConsentResult } from "@paged-media/plugin-api";
+import { storedSetting, type EditorScope } from "@paged-media/shell";
 
 import { wallAdmits } from "../boot/network-policy";
 import type {
@@ -106,18 +107,20 @@ export interface EditorConsent {
   controller: ConsentController;
 }
 
-/** Where remembered grants are kept: the editor's storage
- *  (`editorStorage(scope)`; the page's `localStorage` for the page entry). */
-export interface GrantStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
-
 /** The localStorage key of the remembered grants: document key → plugin id
  *  → origins. */
 export const REMEMBERED_GRANTS_KEY = "paged.consent.grants.v1";
 
 type GrantTable = Record<string, Record<string, string[]>>;
+
+/** The remembered grants, in the editor's storage (`editorStorage(scope)`;
+ *  the page's `localStorage` for the page entry). A value that is no
+ *  object reads as none. */
+export const REMEMBERED_GRANTS_SETTING = storedSetting<GrantTable>(
+  REMEMBERED_GRANTS_KEY,
+  {},
+  (t) => typeof t === "object" && t !== null,
+);
 
 /**
  * Build the editor's consent backend + its UI controller. The backend queues a
@@ -132,13 +135,14 @@ type GrantTable = Record<string, Record<string, string[]>>;
 export function createEditorConsentBackend(
   options: {
     identity?: DocumentIdentity;
-    storage?: GrantStorage | null;
+    /** The editor whose storage keeps the grants. */
+    scope?: EditorScope | null;
   } = {},
 ): EditorConsent {
   const identity = options.identity ?? null;
-  // Without the editor's storage nothing is remembered: the backend never
-  // reaches for the page's own.
-  const storage = options.storage ?? null;
+  // Without the editor nothing is remembered: the backend never reaches
+  // for the page's own storage.
+  const scope = options.scope ?? null;
   let seq = 0;
   const queue: PendingConsent[] = [];
   const listeners = new Set<() => void>();
@@ -149,25 +153,15 @@ export function createEditorConsentBackend(
   const noIdentity: DocumentKey = { key: "session", stable: false };
   const keyNow = (): DocumentKey => identity?.current() ?? noIdentity;
 
-  const readRemembered = (): GrantTable => {
-    try {
-      const raw = storage?.getItem(REMEMBERED_GRANTS_KEY);
-      const t = raw ? (JSON.parse(raw) as unknown) : null;
-      return t && typeof t === "object" ? (t as GrantTable) : {};
-    } catch {
-      return {};
-    }
-  };
+  const readRemembered = (): GrantTable =>
+    scope ? { ...REMEMBERED_GRANTS_SETTING.read(scope) } : {};
   const remember = (doc: string, plugin: string, origins: string[]): void => {
-    if (!storage) return;
+    if (!scope) return;
     const t = readRemembered();
     const held = new Set([...(t[doc]?.[plugin] ?? []), ...origins]);
     t[doc] = { ...(t[doc] ?? {}), [plugin]: [...held] };
-    try {
-      storage.setItem(REMEMBERED_GRANTS_KEY, JSON.stringify(t));
-    } catch (err) {
-      console.warn("consent: could not remember the grant:", err);
-    }
+    if (!REMEMBERED_GRANTS_SETTING.write(scope, t))
+      console.warn("consent: could not remember the grant: storage refused");
   };
   const held = (k: DocumentKey, plugin: string): Set<string> => {
     const out = new Set(session.get(k.key)?.get(plugin) ?? []);

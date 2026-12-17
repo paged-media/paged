@@ -26,15 +26,22 @@ import { createDebouncer } from "@paged-media/panel-kit";
 import type { WorkflowMode } from "../state/workflow-mode-context";
 import { scopedChromeKey } from "../state/chrome-storage-scope";
 import { scoped, type EditorScope } from "../state/editor-scope";
-import { editorStorage } from "../state/storage";
+import { storedSetting } from "../state/stored-setting";
 import { isRecord, isStringArray } from "../lib/stored-settings";
 
 const KEY_BASE = "paged.cockpit.v1";
-/** Scoped per workspace — solo runs the cockpit under the mode id
- *  `"design"`, and this blob is keyed BY MODE ID, so an unscoped key
- *  would have solo and the ordinary editor overwriting each other's
- *  right-dock tabs. See `state/chrome-storage-scope.ts`. */
-const KEY = (scope: EditorScope) => scopedChromeKey(scope, KEY_BASE);
+/** The blob of every mode's tabs, scoped per workspace — solo runs the
+ *  cockpit under the mode id `"design"`, and this blob is keyed BY MODE
+ *  ID, so an unscoped key would have solo and the ordinary editor
+ *  overwriting each other's right-dock tabs. See
+ *  `state/chrome-storage-scope.ts`. Each mode entry is checked on load
+ *  (`checkedStore`). */
+export const COCKPIT_SETTING = storedSetting<Record<string, unknown>>(
+  KEY_BASE,
+  {},
+  isRecord,
+  { keyIn: scopedChromeKey },
+);
 
 export interface ModeUiState {
   /** Ordered right-dock tabs (panel ids). */
@@ -57,14 +64,7 @@ export const PANEL_RENAMES = scoped(
 
 /** Load the persisted per-mode state. */
 export function loadCockpitStore(scope: EditorScope): CockpitStore {
-  try {
-    // The editor's settings store (state/storage.ts).
-    const raw = editorStorage(scope).getItem(KEY(scope));
-    if (!raw) return {};
-    return checkedStore(JSON.parse(raw) as unknown, scope.get(PANEL_RENAMES));
-  } catch {
-    return {};
-  }
+  return checkedStore(COCKPIT_SETTING.read(scope), scope.get(PANEL_RENAMES));
 }
 
 /** The stored blob with every mode entry of the wrong shape dropped, so
@@ -116,13 +116,9 @@ export function saveModeUiState(
   const next: CockpitStore = { ...store, [mode]: state };
   const pending = scope.get(PENDING);
   pending.latest = next;
-  const ls = editorStorage(scope);
+  // Quota / privacy mode: the state stays in memory.
   pending.write.schedule(() => {
-    try {
-      ls.setItem(KEY(scope), JSON.stringify(pending.latest));
-    } catch {
-      /* quota / privacy mode — state stays in-memory */
-    }
+    COCKPIT_SETTING.write(scope, pending.latest as Record<string, unknown>);
   });
   return next;
 }
@@ -133,8 +129,14 @@ export function saveModeUiState(
 // own small blob beside the tabs', debounced the same way.
 
 const DOCKS_KEY_BASE = "paged.cockpit.docks.v1";
-const DOCKS_KEY = (scope: EditorScope) =>
-  scopedChromeKey(scope, DOCKS_KEY_BASE);
+/** The blob of every mode's dock layout, scoped per workspace as the
+ *  tabs' is; each field is checked on load (`loadDockStore`). */
+export const COCKPIT_DOCKS_SETTING = storedSetting<Record<string, unknown>>(
+  DOCKS_KEY_BASE,
+  {},
+  isRecord,
+  { keyIn: scopedChromeKey },
+);
 
 export interface ModeDockState {
   /** Widths chosen per dock (CSS px); a missing one is its default. */
@@ -150,27 +152,21 @@ export type DockStore = Partial<Record<WorkflowMode, ModeDockState>>;
 /** Each mode's dock layout, with every field of the wrong type dropped
  *  (ADR 247: read field by field). */
 export function loadDockStore(scope: EditorScope): DockStore {
-  try {
-    const raw = editorStorage(scope).getItem(DOCKS_KEY(scope));
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!isRecord(parsed)) return {};
-    const out: Record<string, ModeDockState> = {};
-    for (const [mode, entry] of Object.entries(parsed)) {
-      if (!isRecord(entry)) continue;
-      const state: ModeDockState = {};
-      for (const dock of ["left", "right", "form"] as const) {
-        const px = entry[dock];
-        if (typeof px === "number" && Number.isFinite(px)) state[dock] = px;
-      }
-      if (typeof entry.leftPinned === "boolean")
-        state.leftPinned = entry.leftPinned;
-      out[mode] = state;
+  const out: Record<string, ModeDockState> = {};
+  for (const [mode, entry] of Object.entries(
+    COCKPIT_DOCKS_SETTING.read(scope),
+  )) {
+    if (!isRecord(entry)) continue;
+    const state: ModeDockState = {};
+    for (const dock of ["left", "right", "form"] as const) {
+      const px = entry[dock];
+      if (typeof px === "number" && Number.isFinite(px)) state[dock] = px;
     }
-    return out as DockStore;
-  } catch {
-    return {};
+    if (typeof entry.leftPinned === "boolean")
+      state.leftPinned = entry.leftPinned;
+    out[mode] = state;
   }
+  return out as DockStore;
 }
 
 const DOCKS_PENDING = scoped("cockpitDockPersistence", () => ({
@@ -188,13 +184,12 @@ export function saveModeDockState(
   const next: DockStore = { ...store, [mode]: state };
   const pending = scope.get(DOCKS_PENDING);
   pending.latest = next;
-  const ls = editorStorage(scope);
+  // Quota / privacy mode: the layout stays in memory.
   pending.write.schedule(() => {
-    try {
-      ls.setItem(DOCKS_KEY(scope), JSON.stringify(pending.latest));
-    } catch {
-      /* quota / privacy mode — the layout stays in-memory */
-    }
+    COCKPIT_DOCKS_SETTING.write(
+      scope,
+      pending.latest as Record<string, unknown>,
+    );
   });
   return next;
 }

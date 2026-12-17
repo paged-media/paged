@@ -31,15 +31,9 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { defineMessages, t } from "@paged-media/strings";
 
-import {
-  createValueStore,
-  scopeOf,
-  scoped,
-  useScoped,
-  type EditorScope,
-  type ValueStore,
-} from "./editor-scope";
-import { editorStorage } from "./storage";
+import { scopeOf, type EditorScope } from "./editor-scope";
+import { oneOf } from "../lib/stored-settings";
+import { liveSetting, storedSetting, TEXT_CODEC } from "./stored-setting";
 import { useRegistries } from "./registries-context";
 import { placed } from "../chrome/menu/placement";
 
@@ -61,23 +55,20 @@ function isPreference(value: unknown): value is ContrastPreference {
   return CONTRAST_PREFERENCES.includes(value as ContrastPreference);
 }
 
-/** The stored preference, or the default for a missing or unknown one. */
-function loadPreference(scope: EditorScope): ContrastPreference {
-  try {
-    const raw = editorStorage(scope).getItem(STORAGE_KEY);
-    if (isPreference(raw)) return raw;
-  } catch {
-    /* storage unavailable — the default */
-  }
-  return DEFAULT_CONTRAST;
-}
-
-const CONTRAST = scoped("contrast", (scope): ValueStore<ContrastPreference> =>
-  createValueStore(loadPreference(scope)),
+/** The preference, per editor: a missing or unknown stored value is the
+ *  default (state/stored-setting.ts). */
+export const CONTRAST_SETTING = liveSetting(
+  storedSetting<ContrastPreference>(
+    STORAGE_KEY,
+    DEFAULT_CONTRAST,
+    oneOf(...CONTRAST_PREFERENCES),
+    { codec: TEXT_CODEC },
+  ),
+  { accepts: isPreference },
 );
 
 export function getContrastPreference(scope: EditorScope): ContrastPreference {
-  return scope.get(CONTRAST).get();
+  return CONTRAST_SETTING.get(scope);
 }
 
 /** Switch the preference and remember it. */
@@ -85,13 +76,7 @@ export function setContrastPreference(
   scope: EditorScope,
   preference: ContrastPreference,
 ): void {
-  if (!isPreference(preference)) return;
-  scope.get(CONTRAST).set(preference);
-  try {
-    editorStorage(scope).setItem(STORAGE_KEY, preference);
-  } catch {
-    /* persistence is a convenience only */
-  }
+  CONTRAST_SETTING.set(scope, preference);
 }
 
 /** The contrast a preference means under the system's setting. */
@@ -119,8 +104,7 @@ const systemMore = (): boolean => mediaQuery()?.matches === true;
 
 /** This component's editor's contrast preference. */
 export function useContrastPreference(): ContrastPreference {
-  const store = useScoped(CONTRAST);
-  return useSyncExternalStore(store.subscribe, store.get, store.get);
+  return CONTRAST_SETTING.use();
 }
 
 /** This component's editor's contrast now: the preference, with System
