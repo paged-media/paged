@@ -279,5 +279,9 @@
   "doc.story.noOverset": "Kein Textabschnitt hat Übersatz.",
   "menu.Story view": "Textansicht",
   "menu.Story map": "Textflusskarte",
-  "menu.Go to next overset story": "Zum nächsten Textabschnitt mit Übersatz"
+  "menu.Go to next overset story": "Zum nächsten Textabschnitt mit Übersatz",
+  "menu.Stories": "Textabschnitte",
+  "menu.Documents and embeds": "Dokumente und Einbettungen",
+  "menu.Word document…": "Word-Dokument…",
+  "menu.Documents": "Dokumente"
 }
