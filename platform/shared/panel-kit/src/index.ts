@@ -60,6 +60,12 @@ export {
 } from "./feedback";
 export { LoadFailed } from "./states";
 export {
+  FIELD_STATE,
+  fieldStateText,
+  isFieldStateReadOnly,
+  type FieldValueState,
+} from "./field-state";
+export {
   ChoiceGroup,
   ChoiceRow,
   IconButton,

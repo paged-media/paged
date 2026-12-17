@@ -79,5 +79,16 @@
   "templateForm.ready": "Alle Pflichtfelder sind ausgefüllt. Die Seite zeigt, was veröffentlicht wird.",
   "templateForm.exportPdf": "PDF exportieren",
   "templateForm.save": "Sichern",
-  "templateForm.backToForm": "Zurück zum Formular"
+  "templateForm.backToForm": "Zurück zum Formular",
+  "fieldState.inherited": "Aus {source}",
+  "fieldState.local": "Lokale Abweichung",
+  "fieldState.localOf": "Lokale Abweichung von {inherited} aus {source}",
+  "fieldState.bound": "Gebunden an {source}",
+  "fieldState.boundRecord": "Gebunden an {source}, Datensatz {record}",
+  "fieldState.unavailable": "Nicht verfügbar: {reason}",
+  "fieldState.locked": "Gesperrt: {owner}",
+  "fieldState.mixed": "Gemischt",
+  "fieldState.mixedCount": "Gemischt: {count} verschiedene Werte",
+  "fieldState.reset": "Zurücksetzen",
+  "fieldState.resetTo": "Auf {value} zurücksetzen"
 }
