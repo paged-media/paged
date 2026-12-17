@@ -70,6 +70,7 @@ import {
   matchesQuery,
   usePropertySearchQuery,
 } from "./property-search";
+import { useFieldDraft } from "./field-draft";
 import { usePreviewCommitter } from "./scrub-preview";
 import { useCollection } from "./use-collection";
 import { LIST } from "./messages";
@@ -297,6 +298,19 @@ function numericChromeOf(props: Record<string, unknown>) {
   };
 }
 
+/** The shared draft of the leaf's property over its targets
+ *  (`props.draftKey`, PropertyField's): one draft across the views that
+ *  show the property (catalog/field-draft.ts). */
+function useLeafDraft(props: Record<string, unknown>): {
+  draft?: string | null;
+  onDraft?: (text: string | null) => void;
+} {
+  const key = typeof props.draftKey === "string" ? props.draftKey : null;
+  const view = typeof props.variant === "string" ? props.variant : "panel";
+  const { draft, setText } = useFieldDraft(key, view);
+  return key === null ? {} : { draft: draft?.text ?? null, onDraft: setText };
+}
+
 /** The value is data-bound (`props.bound`, PropertyField's verdict). */
 function boundOf(props: Record<string, unknown>): boolean | string | undefined {
   return props.bound === true || typeof props.bound === "string"
@@ -316,11 +330,13 @@ export function LengthLeaf({ value, onCommit, props }: LeafProps) {
   const unsetText = unsetTextOf(value, props);
   const pointValue = unsetText ? null : unwrapLength(value, props);
   const writes = useNumericLeafWrites(onCommit, props);
+  const draft = useLeafDraft(props);
   return (
     <LeafRow {...rowProps(props)}>
       <span data-seam={seam ? "true" : undefined} className="contents">
         <LengthInput
           {...numericChromeOf(props)}
+          {...draft}
           valuePt={seam ? null : pointValue}
           mixed={!seam && props.mixed === true}
           bound={seam ? undefined : boundOf(props)}
@@ -353,11 +369,13 @@ export function NumericScrubLeaf({ value, onCommit, props }: LeafProps) {
   const unsetText = unsetTextOf(value, props);
   const pointValue = unsetText ? null : unwrapLength(value, props);
   const writes = useNumericLeafWrites(onCommit, props);
+  const draft = useLeafDraft(props);
   return (
     <LeafRow {...rowProps(props)}>
       <span data-seam={seam ? "true" : undefined} className="contents">
         <NumberInput
           {...numericChromeOf(props)}
+          {...draft}
           value={seam ? null : pointValue}
           mixed={!seam && props.mixed === true}
           bound={seam ? undefined : boundOf(props)}

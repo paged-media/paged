@@ -69,8 +69,10 @@ import {
 } from "./object-model";
 import type { ShellPropertySchema, ShellValueType } from "./object-model-types";
 import {
+  fieldValueOf,
   OID_LABEL_KEY,
   oidFromEnvelope,
+  readStateOf,
   resolveBindTarget,
   scopedBindTarget,
   type BindScope,
@@ -129,9 +131,10 @@ export function useObjectField(req: ObjectPropertyRequest): ObjectField {
   const model = useObjectModel();
   const wire = model?.wireOf?.(req.path) ?? wireTypeFor(field.row?.type);
   const s = field.state;
+  const shownValue = fieldValueOf(s);
   const value: Value | null =
-    s.state === "value" && s.value !== undefined
-      ? ({ type: wire, value: s.value } as unknown as Value)
+    shownValue !== undefined
+      ? ({ type: wire, value: shownValue } as unknown as Value)
       : null;
   const commit = field.commit;
   const onCommit = commit
@@ -143,8 +146,8 @@ export function useObjectField(req: ObjectPropertyRequest): ObjectField {
   // does core's own `absent` (no such entry on this kind): one object
   // cannot be mixed, it is not applicable (R2, ADR 249), and `commit` is
   // then null, so the control sends nothing.
-  const bindingState: ObjectBindingState =
-    s.state === "refused" ? "absent" : s.state;
+  const read = readStateOf(s);
+  const bindingState: ObjectBindingState = read === "refused" ? "absent" : read;
   return {
     ...field,
     path: req.path,

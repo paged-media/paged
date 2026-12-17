@@ -907,5 +907,10 @@
   "shell.readiness.attention": "Braucht Aufmerksamkeit",
   "shell.readiness.ready": "Bereit",
   "shell.readiness.approved": "Freigegeben",
-  "shell.list.targetUnnamed": "Objekt {index}"
+  "shell.list.targetUnnamed": "Objekt {index}",
+  "shell.provenance.documentDefault": "Dokumentstandard",
+  "shell.provenance.lockedItem": "Dieses Objekt",
+  "shell.provenance.lockedGroup": "Seine Gruppe",
+  "shell.provenance.lockedLayer": "Ebene {name}",
+  "shell.provenance.lockedRole": "Ihre Rolle, {role}"
 }

@@ -194,6 +194,14 @@ export interface NumericFieldProps {
   autoFocus?: boolean;
   /** Editing ended: committed, refused and restored, or Escape. */
   onEditEnd?: () => void;
+  /** The draft this property has in another view of it (the bar, the
+   *  inspector, a popover: one draft per property and target, the shell's
+   *  `field-draft.ts`), or null. Shown while this field is not being
+   *  edited; focusing the field takes it up, so Enter here commits it. */
+  draft?: string | null;
+  /** The field's typed text, as the shared draft (null: none, after a
+   *  commit, Escape or Restore). */
+  onDraft?: (text: string | null) => void;
   /** The shown number's text, when not editing (a signed "+15"). */
   format?: (shown: number) => string;
   /** A committed value (Enter, blur, a scrub's release, an arrow step). */
@@ -512,15 +520,31 @@ export function NumericField(props: NumericFieldProps) {
 
   // A new value (or a new way of showing it) re-syncs the text unless the
   // user is typing in the field.
+  // Another view's draft of the same property shows here until it is
+  // committed or restored.
+  const sharedDraft = props.draft ?? null;
   const syncText = useEffectEvent(() => {
     if (document.activeElement !== inputRef.current) {
-      setText(display(shownValue));
+      setText(sharedDraft ?? display(shownValue));
       setError(null);
     }
   });
   useEffect(() => {
     syncText();
-  }, [value, mixed, unit, suffix, displayText, unsetText, strings.locale]);
+  }, [
+    value,
+    mixed,
+    unit,
+    suffix,
+    displayText,
+    unsetText,
+    strings.locale,
+    sharedDraft,
+  ]);
+  /** The draft is settled (committed, restored, refused and put back). */
+  const dropDraft = () => {
+    if (sharedDraft !== null || dirty) props.onDraft?.(null);
+  };
 
   const canonical = (shown: number) => shown * per;
   /** A relative entry in the value's unit: an added length in points. */
@@ -645,6 +669,7 @@ export function NumericField(props: NumericFieldProps) {
     if (text.trim() === "" && dirty && props.onClear) {
       setError(null);
       setDirty(false);
+      dropDraft();
       if (shownValue !== null) props.onClear();
       return true;
     }
@@ -652,6 +677,7 @@ export function NumericField(props: NumericFieldProps) {
       setText(display(shownValue));
       setError(null);
       setDirty(false);
+      dropDraft();
       return true;
     }
     const r = read(text);
@@ -671,6 +697,7 @@ export function NumericField(props: NumericFieldProps) {
     }
     setError(null);
     setDirty(false);
+    dropDraft();
     // A relative entry over several objects (or a mixed selection): each
     // target its own value, in one write.
     const perTarget =
@@ -705,6 +732,7 @@ export function NumericField(props: NumericFieldProps) {
     setText(raw);
     setError(null);
     setDirty(false);
+    dropDraft();
     const el = inputRef.current;
     if (el) {
       el.value = raw;
@@ -780,6 +808,7 @@ export function NumericField(props: NumericFieldProps) {
       setText(display(shownValue));
       setError(null);
       setDirty(false);
+      dropDraft();
       settledRef.current = true;
       inputRef.current?.blur();
       props.onEditEnd?.();
@@ -815,6 +844,7 @@ export function NumericField(props: NumericFieldProps) {
       setText(display(shownValue));
       setError(null);
       setDirty(false);
+      dropDraft();
     }
     props.onEditEnd?.();
   };
@@ -933,14 +963,18 @@ export function NumericField(props: NumericFieldProps) {
         if (from && rootRef.current?.contains(from)) return;
         const raw = shownValue === null ? "" : fmt(shownValue);
         baseRef.current = shownValue;
-        setText(raw);
-        setDirty(false);
-        e.currentTarget.value = raw;
+        // Another view's draft is taken up: one draft, committed here or
+        // there.
+        const text = sharedDraft ?? raw;
+        setText(text);
+        setDirty(sharedDraft !== null);
+        e.currentTarget.value = text;
         e.currentTarget.select();
       }}
       onChange={(e) => {
         setText(e.target.value);
         setDirty(true);
+        props.onDraft?.(e.target.value);
         endBurst();
         // Typed text is the next step's base, not the last step.
         stepRef.current = null;
@@ -1193,6 +1227,8 @@ export function NumericField(props: NumericFieldProps) {
     // field's: the first Escape restores it, and the popover or dialog
     // around the field stays open (the editor's Escape guard reads this).
     "data-field-draft": dirty || error ? "" : undefined,
+    // Showing the draft another view of this property holds.
+    "data-draft-elsewhere": sharedDraft !== null && !dirty ? "" : undefined,
     "data-bound": bound || fieldState?.state === "bound" ? "" : undefined,
     "data-scrubbing": scrub.isScrubbing ? "" : undefined,
     "data-relative": relativeMode ? "" : undefined,

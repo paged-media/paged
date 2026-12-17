@@ -43,9 +43,12 @@ import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
 import { IconButton, LabelledBy, NamedAs } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
+import { formatNumber } from "@paged-media/ui";
 
 import { Input } from "../components/ui/input";
 import { useCollectionNames } from "./use-collection";
+import { fieldDraftKey } from "./field-draft";
+import { usePropertyProvenance, withProvenance } from "./property-provenance";
 import { LIST } from "./messages";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
@@ -82,6 +85,7 @@ import {
   parseInput,
   subFieldsOf,
   widgetFor,
+  fieldValueStateOf,
   type FieldPresentation,
   type FieldState,
   type ListPresentation,
@@ -113,6 +117,11 @@ export interface PropertyFieldProps extends FieldPresentation {
    *  target's schema reports the row AND the running engine reads the
    *  path. Otherwise render nothing (not a disabled field). */
   hideUnreported?: boolean;
+  /** Show where the value comes from (inherited, a local override,
+   *  locked by an owner; Direct Layout §3) beside it. Off by default: the
+   *  read is the engine's explanation until its batched provenance read
+   *  lands (catalog/property-provenance.ts). */
+  provenance?: boolean;
 }
 
 /** `<address kind>|<path>` → does the running engine read the path?
@@ -660,6 +669,10 @@ export function PropertyField(props: PropertyFieldProps) {
     schemaKind: props.schemaKind,
     targetRows: true,
   });
+  const provenance = usePropertyProvenance(path, {
+    scope,
+    enabled: props.provenance === true && props.targets === undefined,
+  });
 
   const row = field.row;
   const reported = useReported(
@@ -769,6 +782,11 @@ export function PropertyField(props: PropertyFieldProps) {
         }
       : {}),
     ...(numeric && previewTargets ? { targets: previewTargets } : {}),
+    // One draft of this property over these targets, whichever view of it
+    // is typed in (catalog/field-draft.ts).
+    ...(numeric && field.addresses.length > 0
+      ? { draftKey: fieldDraftKey(path, field.addresses) }
+      : {}),
   };
   if (
     widget === "number" &&
@@ -789,6 +807,22 @@ export function PropertyField(props: PropertyFieldProps) {
     chrome.collectionName = props.collection;
     chrome.valueType = type.kind === "color" ? "colorRef" : "text";
   }
+
+  // The value's standing beside it, in the kit's words; a locked value
+  // cannot be edited here.
+  const standing = fieldValueStateOf(withProvenance(state, provenance), (v) =>
+    typeof v === "number"
+      ? [
+          formatNumber(v, 2),
+          (chrome.unit as string | undefined) ??
+            (chrome.suffix as string | undefined),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : String(v),
+  );
+  if (numeric && !seam && standing && standing.state !== "mixed")
+    chrome.fieldState = standing;
 
   const value =
     state.state === "value"

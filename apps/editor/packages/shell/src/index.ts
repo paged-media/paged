@@ -1383,6 +1383,7 @@ export {
   useObjectProperty,
   type ObjectProperty,
   type ObjectPropertyRequest,
+  type ObjectTarget,
 } from "./catalog/object-model";
 export {
   PropertyField,
@@ -1419,10 +1420,30 @@ export {
   reduceValues,
   resolveBindTarget,
   widgetFor,
+  fieldValueOf,
+  fieldValueStateOf,
+  hasFieldValue,
+  readStateOf,
   type FieldPresentation,
   type FieldState,
   type FieldWidget,
+  type ValuedFieldState,
 } from "./catalog/property-field-model";
+export {
+  createFieldDraftStore,
+  fieldDraftKey,
+  fieldDraftsOf,
+  useFieldDraft,
+  type FieldDraft,
+  type FieldDraftStore,
+} from "./catalog/field-draft";
+export {
+  EXPLAIN_PROPERTY,
+  provenanceOf,
+  usePropertyProvenance,
+  withProvenance,
+  type PropertyProvenance,
+} from "./catalog/property-provenance";
 export type {
   ShellObjectModelHost,
   ShellObjectsSurface,
