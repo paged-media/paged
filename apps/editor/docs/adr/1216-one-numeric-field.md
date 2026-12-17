@@ -1,6 +1,7 @@
 # ADR 1216 — One numeric field
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Amended 2026-12-17: no thousands grouping, and arrow steps start
+  from the stored value (see ADR 1248).
 - **Scope:** `packages/ui/src/inputs/expression.ts` (new: the one parser),
   `inputs/NumericField.tsx` (new: the one field), `NumberInput`, `LengthInput`, `BoundsInput`
   and `SmartDialMicro` (thin wrappers over it), `inputs/document-unit.ts` (`parseLengthText`
@@ -91,3 +92,34 @@ plugin panel's numbers behaved unlike the host's (the panel audit's open "shared
   `packages/shell/test/catalog/scrub-preview.test.ts`, plugin-sdk
   `test/numeric-field-widget.spec.ts`, and `tests/e2e/uxi-fields.spec.ts` (`UXI-PNL-005`,
   `-008`, `-009`, `-010` in the running editor, each asserting the document and the undo log).
+
+## Amendment (2026-12-17): no grouping separators; steps start from the stored value
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(row ADR 1216) and the brief's stop-release test R03.
+
+1. **Numeric entry has no grouping separator.** Decision 1's reading of a separator as thousands
+   is withdrawn: "8.268" typed in German read as 8268, and "8,268" pasted into an English editor
+   did too. A number now has at most one separator, a point or a comma, and it is the decimal one
+   in every UI locale: "8.268" and "8,268" are both 8.268, in de-AT and in en-US. A number with
+   two separators ("1.000,5", "12,500.25") is a `syntax` error, so the field keeps the text and
+   says why instead of guessing. The parser no longer takes the locale's separator
+   (`ExpressionOptions.decimal` is gone); `decimalSeparator` still says what a locale writes.
+2. **Why a comma is a decimal in English too, not refused.** The brief requires a dot decimal
+   pasted into a German field to read as a decimal; reading a comma decimal in an English field
+   the same way keeps one rule for both locales, which is what ADR 245 already did for
+   "12,5 pt", and what the brief calls the pasted value, a comma decimal. With grouping gone a
+   comma has no other meaning to compete with. The cost is that "1,000" meant as a thousand in
+   English reads as 1; the field shows the committed value at once, so the reading is visible,
+   and a number with both separators is refused rather than read.
+3. **An arrow step starts from the stored value, at full precision.** Decision 2's ↑/↓ stepped
+   from the field's shown text, which is rounded: the stored width moved by the rounding as well
+   as the step, and a shown "8.268 in" re-read under a comma locale became 8268. A step now adds
+   to the stored value, or to typed text not yet committed, or to the previous step when a second
+   press lands before the owner re-reads; the result is kept to twelve significant digits (no
+   rounding to the shown digits), so the stored width changes by exactly one step. A typed value
+   is still committed at the field's shown precision (Consequences, above).
+4. **Tests.** `apps/canvas/test/unit/fields/numeric-field.dom.test.tsx` (`DL-R03 — numeric entry
+   never groups thousands`: A4's width in inches stepped in de-AT and en-US, pasted with either
+   separator, two separators refused, two quick steps), and the rewritten locale block of
+   `expression.test.ts`.

@@ -353,8 +353,9 @@ the placeholders without a value as sample data beside the source.
 Track FI (fields, the inspector, commands) has landed. The one numeric
 field is built ([ADR 1216](adr/1216-one-numeric-field.md)): every number in the editor's panels,
 the control bar and (as `host.widgets.NumericField`) the plugins' panels reads units,
-expressions and mixed units ("10 mm + 2 pt"), relative changes ("+=5 mm", "*110%") and the
-locale's decimal comma; a refused value says why; a mixed selection reads "Mixed", and a
+expressions and mixed units ("10 mm + 2 pt"), relative changes ("+=5 mm", "*110%") and a
+decimal comma or point in every locale, never a thousands separator (ADR 1216, amendment
+2026-12-17); an arrow step starts from the stored value; a refused value says why; a mixed selection reads "Mixed", and a
 relative change applies to each object in one undo step; a scrub previews live and is one undo
 step. Properties has a search over labels, synonyms and plugin rows, sections grouped Frame /
 Content / Text that open as the user left them per kind, and a multi-selection scope ("Applies
