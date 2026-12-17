@@ -27,7 +27,7 @@
 //   because paged.image's kernels are WGSL compute with no CPU path — so
 //   on the lane that actually runs in CI they skip, and the CONTRIBUTION
 //   surface (which of the 42 declared things exist at all, under which
-//   key, refusing how) goes unasserted. `pnpm test:surface-coverage`
+//   key, refusing how) goes unasserted. `bun run test:surface-coverage`
 //   measured that gap as image 27/42: nine commands and six tools that no
 //   spec had ever named.
 //
@@ -858,7 +858,7 @@ test.describe("plugin surface · paged.image", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "paged.image's generators + adjustment bake are GPU-only WGSL (no CPU path); this machine reports no compatible wgpu adapter. Run `pnpm --filter paged-canvas test:journeys:gpu`-style with BACKEND=gpu + real Chrome to exercise it — the CPU-lane half (the buttons are disabled and say why) is asserted above",
+        "paged.image's generators + adjustment bake are GPU-only WGSL (no CPU path); this machine reports no compatible wgpu adapter. Run `bun run --filter paged-canvas test:journeys:gpu`-style with BACKEND=gpu + real Chrome to exercise it — the CPU-lane half (the buttons are disabled and say why) is asserted above",
       );
     }
 

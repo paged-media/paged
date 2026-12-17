@@ -42,11 +42,11 @@ export const color = {
   /** Hairlines. */
   border: "var(--pg-border, #e3e3e3)",
   /** The primary action. */
-  primary: "var(--pg-primary, hsl(263 73% 43%))",
+  primary: "var(--pg-primary, #2149d8)",
   /** Text on the primary action. */
   primaryFg: "var(--pg-primary-fg, #fafafa)",
   /** The primary's tint: a selected row, an active chip. */
-  primarySoft: "var(--pg-primary-soft, hsl(263 73% 96%))",
+  primarySoft: "var(--pg-primary-soft, #eaf0ff)",
   /** A raised surface: a dialog, a popover. */
   elevated: "var(--elevated, #ffffff)",
 } as const;
@@ -73,9 +73,9 @@ export const paper = {
   /** Rules: gridlines. */
   rule: "var(--paper-rule, #d4d4d8)",
   /** The selection's outline. */
-  selection: "var(--paper-selection, hsl(263 73% 43%))",
+  selection: "var(--paper-selection, #2149d8)",
   /** The selection's translucent wash. */
-  selectionWash: "var(--paper-selection-wash, rgba(91, 30, 190, 0.12))",
+  selectionWash: "var(--paper-selection-wash, rgba(33, 73, 216, 0.12))",
 } as const;
 
 /** The status signals: the outcome of an action, a finding, a state. */

@@ -6,7 +6,7 @@
   value's message, Next field, Finish and its confirmation, the docked form and the phone sheet
   alike), `panels/template/messages.ts`; the `template-fill` profile of
   `apps/canvas/src/profiles/presets.ts` is unchanged. Task CM5 of
-  [`interaction-plan.md`](../interaction-plan.md); the UX strategy's §7.8; the interaction
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md); the UX strategy's §7.8; the interaction
   specification's §13.3 (`UXI-CAM-013`), §19.3 (`UXI-A11Y-011`), §21.2 and `UXI-T73`. Builds on
   [ADR 294](294-the-fill-presets-on-phones-and-tablets.md) (the field sheet on a phone).
 

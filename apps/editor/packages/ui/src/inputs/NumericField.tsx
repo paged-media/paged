@@ -18,18 +18,32 @@
  */
 
 // THE ONE NUMERIC FIELD (the interaction spec's UXI-PNL-002, PNL-005,
-// PNL-008 to PNL-011; the strategy's §5.2 field contract). Every number a
-// user types or scrubs in the editor goes through here: NumberInput,
-// LengthInput, BoundsInput and SmartDialMicro are thin wrappers, the
-// catalogue's leaves and the control bar's fields render it, and plugins
-// get it as `host.widgets.NumericField`.
+// PNL-008 to PNL-011; the strategy's §5.2 field contract; the Direct Layout
+// brief's §04 numeric rules and studies 11.13 to 11.16). Every number a user
+// types or scrubs in the editor goes through here: NumberInput, LengthInput,
+// BoundsInput and SmartDialMicro are thin wrappers, the catalogue's leaves
+// and the control bar's fields render it, and plugins get it as
+// `host.widgets.NumericField`.
 //
+//   · It is a `spinbutton`: its value, bounds and the value in words
+//     (`aria-valuetext`: "112.05 pt", "Mixed") are in the markup.
 //   · Typing reads ONE grammar (`./expression`): units, + − × ÷, brackets,
 //     relative "+=5 mm" / "*110%", mixed units resolved to the field's
-//     unit, the UI locale's decimal comma.
-//   · Enter or blur commits; Escape restores what was there.
-//   · A value that is not one says why: `aria-invalid` and an inline
-//     message (invalid syntax, out of range, a unit the field cannot take).
+//     unit, a decimal comma or point in every locale, no thousands
+//     grouping (editor ADR 1248). The Unicode minus is read and shown.
+//   · A value keeps its full precision until it is shown (editor ADR 1216,
+//     amended by ADR 1248): a typed "1 in + 12 mm" commits exactly
+//     37.4 mm; the shown digits are the field's precision, and more while
+//     the value has them up to its finest step (Alt: a tenth of `step`), so
+//     a fine increment is never rounded away on screen.
+//   · Enter or blur commits; Escape restores what was there. While an input
+//     method composes, Enter and Escape are the composition's.
+//   · A value that is not one says why: `aria-invalid`, an inline message
+//     (invalid syntax, out of range, divide by zero, a unit the field cannot
+//     take) and "Restore x", which puts the last valid value back.
+//   · An arrow key steps from the stored value (Shift ×10, Alt ×0.1); the
+//     steps of one burst share a coalesce key, so the owner writes them as
+//     one undo step.
 //   · Scrubbing the label (Shift fine, Alt coarse) previews live through
 //     `onPreview` and commits ONCE on release: one scrub is one undo step.
 //     Every preview and the commit of a scrub carry one `coalesceKey`; the
@@ -38,8 +52,14 @@
 //     commits on release only.
 //   · A mixed selection reads "Mixed", never 0 or the first object's
 //     value; a relative entry then applies to each object
-//     (`onCommitRelative`).
-//   · A data-bound value carries the bound badge (PNL-011).
+//     (`onCommitRelative`). With `targets` the field previews an entry
+//     before it commits: how many objects change, each one's value before
+//     and after, which locked ones it skips, and it refuses the entry when
+//     any result would be out of range. An explicit relative-entry mode
+//     reads a bare number as a change ("5" is "+=5").
+//   · Its state beside the value (`state`: inherited, local, bound,
+//     unavailable, locked, mixed; panel-kit's `FieldValueState`) is shown
+//     and said; a local override offers its reset (`onReset`).
 
 import {
   useEffect,
@@ -48,9 +68,16 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FocusEvent,
   type KeyboardEvent,
 } from "react";
-import { useFieldName } from "@paged-media/panel-kit";
+import {
+  FIELD_STATE,
+  fieldStateText,
+  isFieldStateReadOnly,
+  useFieldName,
+  type FieldValueState,
+} from "@paged-media/panel-kit";
 import { useScrubGesture } from "../gestures/use-scrub-gesture";
 import { Icon } from "../icons";
 import { useStrings, type Strings } from "@paged-media/strings";
@@ -58,7 +85,7 @@ import { useStrings, type Strings } from "@paged-media/strings";
 import { INPUT } from "../messages";
 import { unitDigits, useDocumentUnit } from "./document-unit";
 import {
-  decimalSeparator,
+  applyRelative,
   parseNumericExpression,
   type NumericParseError,
   type RelativeEdit,
@@ -70,11 +97,29 @@ export interface NumericCommitMeta {
   /** `type`: Enter or blur; `scrub`: a scrub's preview or its release;
    *  `step`: an arrow key. */
   source: "type" | "scrub" | "step";
-  /** The key every preview and the commit of ONE scrub share, so the owner
-   *  can make them one undo step; null outside a scrub. */
+  /** The key every preview and the commit of ONE scrub share, and every
+   *  step of one burst of arrow keys, so the owner can make them one undo
+   *  step; null for a typed commit. */
   coalesceKey: string | null;
   /** The relative entry typed ("+=5 mm"), when there was one. */
   relative: RelativeEdit | null;
+  /** The ids of the `targets` the entry leaves alone because they are
+   *  locked (the preview named them). */
+  skipped?: readonly string[];
+}
+
+/** One object a commit writes, for the preview of an entry over several
+ *  (`NumericFieldProps.targets`). */
+export interface NumericTarget {
+  id: string;
+  /** Its name in the preview ("Fold", "Paper fold"). */
+  name: string;
+  /** Its own value, in the field's value unit (points for a length); null
+   *  where it has none. */
+  value: number | null;
+  /** It is locked and the entry skips it: what holds it ("Folio layer"),
+   *  or true. */
+  locked?: string | boolean | null;
 }
 
 export interface NumericFieldProps {
@@ -100,7 +145,9 @@ export interface NumericFieldProps {
   max?: number;
   /** Shown units per scrubbed pixel and per arrow key. Default 1. */
   step?: number;
-  /** Decimal places shown. Default: the unit's digits for a length, 2. */
+  /** Decimal places shown (at least; a finer value shows more, up to the
+   *  digits of a tenth of `step`). Default: the unit's digits for a
+   *  length, 2. */
   precision?: number;
   /** Text on the scrub handle ("X", "W"). */
   label?: string;
@@ -121,6 +168,24 @@ export interface NumericFieldProps {
   /** The value comes from data (UXI-PNL-011): `true`, or the source's
    *  name. */
   bound?: boolean | string;
+  /** How the value stands beside the value itself (Direct Layout §3):
+   *  inherited from a source, a local override, bound to a record,
+   *  unavailable for a reason, locked by an owner, or mixed over a count
+   *  of values. Unavailable and locked make the field read-only. */
+  state?: FieldValueState;
+  /** Remove a local override (the `local` state): the field shows a reset
+   *  that calls this. The owner clears the property; it does not write a
+   *  copy of the inherited value. */
+  onReset?: () => void;
+  /** The objects a commit writes, each with its own value: the field
+   *  previews an entry over them before it commits (how many change, each
+   *  one before and after, the locked ones it skips) and refuses one whose
+   *  result is out of range for any of them. */
+  targets?: readonly NumericTarget[];
+  /** Offer the explicit relative-entry mode (a toggle in the field: a bare
+   *  number then changes each value by that amount). Default: when
+   *  `targets` names more than one object. */
+  relativeToggle?: boolean;
   /** `panel`: the kit's metric field (h28, the label a chip). `bar`: the
    *  control bar's compact label · value · unit. `inline`: a bare value and
    *  unit in a row of text (the smart dial's value). */
@@ -129,6 +194,14 @@ export interface NumericFieldProps {
   autoFocus?: boolean;
   /** Editing ended: committed, refused and restored, or Escape. */
   onEditEnd?: () => void;
+  /** The draft this property has in another view of it (the bar, the
+   *  inspector, a popover: one draft per property and target, the shell's
+   *  `field-draft.ts`), or null. Shown while this field is not being
+   *  edited; focusing the field takes it up, so Enter here commits it. */
+  draft?: string | null;
+  /** The field's typed text, as the shared draft (null: none, after a
+   *  commit, Escape or Restore). */
+  onDraft?: (text: string | null) => void;
   /** The shown number's text, when not editing (a signed "+15"). */
   format?: (shown: number) => string;
   /** A committed value (Enter, blur, a scrub's release, an arrow step). */
@@ -140,13 +213,15 @@ export interface NumericFieldProps {
    *  where it started): put back what was there. */
   onCancelPreview?: (meta: NumericCommitMeta) => void;
   /** A relative entry where the field has no single value (a mixed
-   *  selection): apply it to each target's own value. The operand is in
-   *  the value's unit (points for an added length). Without it a relative
-   *  entry over a mixed value is refused with a message. */
+   *  selection), or over several `targets`: apply it to each target's own
+   *  value. The operand is in the value's unit (points for an added
+   *  length). Without it a relative entry over a mixed value is refused
+   *  with a message. */
   onCommitRelative?: (edit: RelativeEdit, meta: NumericCommitMeta) => void;
   /** An arrow step as a relative write (by `delta`, in the value's unit),
-   *  where an absolute commit would race a re-read (a move). */
-  onStep?: (delta: number) => void;
+   *  where an absolute commit would race a re-read (a move). `meta`
+   *  carries the burst's coalesce key. */
+  onStep?: (delta: number, meta: NumericCommitMeta) => void;
   /** Every live change: a valid typed edit, a scrub update, a commit. */
   onChange?: (value: number) => void;
   /** A custom reader of typed text (in shown units); null when it is not a
@@ -166,10 +241,52 @@ export interface NumericFieldProps {
   onClear?: () => void;
 }
 
-function fmt(v: number, precision: number): string {
-  const factor = Math.pow(10, precision);
+/** The minus a field shows (U+2212); the parser reads it and the hyphen. */
+const MINUS = "\u2212";
+
+/** How long after an arrow step the next one still joins its burst (one
+ *  undo step), in milliseconds. */
+export const STEP_BURST_MS = 1000;
+
+/** `v` rounded to `digits` places, as the field writes it: no "-0", the
+ *  Unicode minus. */
+export function formatNumber(v: number, digits: number): string {
+  const factor = Math.pow(10, digits);
   const n = Math.round(v * factor) / factor;
-  return String(Object.is(n, -0) ? 0 : n);
+  const text = String(Object.is(n, -0) ? 0 : n);
+  return text.startsWith("-") ? MINUS + text.slice(1) : text;
+}
+
+/** The decimal places of `n` (`0.05` → 2), at twelve significant digits. */
+function decimalsOf(n: number): number {
+  const text = Number(Math.abs(n).toPrecision(12)).toExponential();
+  const [mantissa = "", exponent = "0"] = text.split("e");
+  const places = (mantissa.split(".")[1]?.length ?? 0) - Number(exponent);
+  return Math.max(0, places);
+}
+
+/** The places `v` shows: `precision`, and more while `v` has them, up to
+ *  the places of the field's finest step (Alt: a tenth of `step`), so a
+ *  fine increment is never rounded away on screen ("112.05 pt" after
+ *  Alt+↑ by 0.5 pt in a one-place field). Never fewer than `precision`; a
+ *  whole-number field (`precision` 0: a colour channel, a count) stays
+ *  whole. */
+export function adaptiveDigits(
+  v: number,
+  precision: number,
+  step: number,
+): number {
+  if (precision <= 0) return 0;
+  const most = Math.max(precision, decimalsOf(step / 10));
+  let d = precision;
+  const close = (digits: number) => {
+    const f = Math.pow(10, digits);
+    return (
+      Math.abs(Math.round(v * f) / f - v) <= 1e-9 * Math.max(1, Math.abs(v))
+    );
+  };
+  while (d < most && !close(d)) d++;
+  return d;
 }
 
 /** The words for a refused value. */
@@ -182,6 +299,13 @@ export function numericErrorText(
     case "unit":
       return strings.t(INPUT.unsupportedUnit, { unit: error.unit });
     case "range":
+      if (error.divideByZero)
+        return error.min !== undefined && error.max !== undefined
+          ? strings.t(INPUT.divideByZeroRange, {
+              min: shown(error.min),
+              max: shown(error.max),
+            })
+          : strings.t(INPUT.divideByZero);
       if (!Number.isFinite(error.value)) return strings.t(INPUT.notFinite);
       if (error.min !== undefined && error.max !== undefined)
         return strings.t(INPUT.outOfRange, {
@@ -200,6 +324,71 @@ export function numericErrorText(
   }
 }
 
+/** What an entry over `targets` does to each (the field's preview). Values
+ *  are in the value's unit. */
+export interface TargetPreview {
+  /** The targets the entry writes, with their values before and after. */
+  rows: readonly {
+    id: string;
+    name: string;
+    before: number | null;
+    after: number | null;
+  }[];
+  /** The locked targets it leaves alone. */
+  skipped: readonly { id: string; name: string }[];
+  /** How many of `rows` change. */
+  changes: number;
+  /** The first target whose result would be out of range or not finite:
+   *  the entry is refused. */
+  invalid: { name: string; value: number } | null;
+}
+
+/** The preview of applying `next` (each target's value → its new one) to
+ *  `targets` within `min`…`max`. Pure. */
+export function previewTargets(
+  targets: readonly NumericTarget[],
+  next: (current: number) => number,
+  min?: number,
+  max?: number,
+): TargetPreview {
+  const rows: TargetPreview["rows"][number][] = [];
+  const skipped: { id: string; name: string }[] = [];
+  let changes = 0;
+  let invalid: TargetPreview["invalid"] = null;
+  for (const t of targets) {
+    if (t.locked) {
+      skipped.push({ id: t.id, name: t.name });
+      continue;
+    }
+    const after = t.value === null ? null : next(t.value);
+    if (
+      after !== null &&
+      invalid === null &&
+      (!Number.isFinite(after) ||
+        (min !== undefined && after < min - 1e-9) ||
+        (max !== undefined && after > max + 1e-9))
+    )
+      invalid = { name: t.name, value: after };
+    if (
+      after !== null &&
+      (t.value === null || Math.abs(after - t.value) > 1e-9)
+    )
+      changes++;
+    rows.push({ id: t.id, name: t.name, before: t.value, after });
+  }
+  return { rows, skipped, changes, invalid };
+}
+
+/** Text typed in the relative-entry mode, as the parser reads it: a bare
+ *  "5" is "+=5" and "−5" is "-=5"; a relative entry stays as typed. */
+export function asRelativeEntry(raw: string): string {
+  const t = raw.trim();
+  if (t === "" || /^([-+*/×÷−]=|[*/×÷])/.test(t)) return t;
+  const signed = /^([+\-−])\s*(.*)$/.exec(t);
+  if (signed) return `${signed[1] === "+" ? "+" : "-"}=${signed[2]}`;
+  return `+=${t}`;
+}
+
 /** The outcome of reading the typed text. */
 type Read =
   | { ok: true; shown: number | null; relative: RelativeEdit | null }
@@ -212,7 +401,6 @@ export function NumericField(props: NumericFieldProps) {
   const docUnit = useDocumentUnit();
   const {
     value,
-    mixed = false,
     length = false,
     suffix,
     showUnit = true,
@@ -220,14 +408,21 @@ export function NumericField(props: NumericFieldProps) {
     label = "",
     icon,
     prefix,
-    displayText,
     unsetText,
     placeholder,
     disabled = false,
     bound,
+    targets,
     variant = "panel",
     className = "",
   } = props;
+  const fieldState = props.state;
+  const mixed = props.mixed === true || fieldState?.state === "mixed";
+  const displayText =
+    props.displayText ??
+    (fieldState?.state === "unavailable"
+      ? strings.t(INPUT.unavailable)
+      : undefined);
 
   const unit: LengthUnit | null = length ? (props.unit ?? docUnit) : null;
   // Points per shown unit; 1 for a field that is not a length.
@@ -237,30 +432,52 @@ export function NumericField(props: NumericFieldProps) {
   const shownMin = props.min === undefined ? undefined : props.min / per;
   const shownMax = props.max === undefined ? undefined : props.max / per;
   const shownValue = value === null ? null : value / per;
-  const readOnly = displayText != null || props.readOnly === true;
-  const decimal = decimalSeparator(strings.locale);
+  const readOnly =
+    displayText != null ||
+    props.readOnly === true ||
+    isFieldStateReadOnly(fieldState);
+  const offersRelative =
+    !readOnly &&
+    (props.relativeToggle ?? (targets !== undefined && targets.length > 1));
 
+  /** A shown number as text, at the places it needs. */
+  const fmt = (v: number) =>
+    formatNumber(v, adaptiveDigits(v, precision, step));
   const display = (v: number | null): string => {
     if (displayText != null) return displayText;
     if (v === null) {
       if (mixed) return strings.t(INPUT.mixed);
       return unsetText ?? "—";
     }
-    const n = props.format ? props.format(v) : fmt(v, precision);
+    const n = props.format ? props.format(v) : fmt(v);
     return variant === "panel" && showUnit && unitText ? `${n} ${unitText}` : n;
   };
+  /** A shown number with its unit, for messages and the preview. */
+  const withUnit = (n: number) => (unitText ? `${fmt(n)} ${unitText}` : fmt(n));
 
   const [text, setText] = useState<string>(() => display(shownValue));
   const [error, setError] = useState<NumericParseError | null>(null);
   // Edited since focus: only typed text commits on blur (a step already
   // wrote itself, and the same value twice is a junk undo step).
   const [dirty, setDirty] = useState(false);
+  // The explicit relative-entry mode (a bare number is a change).
+  const [relativeMode, setRelativeMode] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const rootRef = useRef<HTMLElement | null>(null);
   const errorId = useId();
+  const stateId = useId();
+  const previewId = useId();
   const fieldId = useId();
   // The scrub in progress: its coalesce key and whether it previewed.
   const scrubRef = useRef<{ key: string; previewed: boolean } | null>(null);
   const scrubCount = useRef(0);
+  // The burst of arrow steps in progress: one coalesce key until the field
+  // is left, typed in, settled, or idle for STEP_BURST_MS.
+  const burstRef = useRef<{
+    key: string;
+    timer: ReturnType<typeof setTimeout> | null;
+  } | null>(null);
+  const burstCount = useRef(0);
   // Enter and Escape blur the field after settling it themselves; the blur
   // they cause must not commit a second time (or commit what Escape put
   // back: the handler's closure still holds the typed text).
@@ -269,18 +486,65 @@ export function NumericField(props: NumericFieldProps) {
   // to it is no change. Not the live `value`: an owner that follows
   // `onChange` while the user types has already moved it.
   const baseRef = useRef<number | null>(null);
+  // The last arrow step: the value the field had when it was taken and the
+  // value it stepped to, at full precision. A second press that lands
+  // before the owner's re-read steps on from it.
+  const stepRef = useRef<{ from: number | null; to: number } | null>(null);
+
+  const endBurst = () => {
+    const burst = burstRef.current;
+    if (burst?.timer) clearTimeout(burst.timer);
+    burstRef.current = null;
+  };
+  const burstKey = (): string => {
+    let burst = burstRef.current;
+    if (!burst) {
+      burstCount.current += 1;
+      burst = {
+        key: `numeric:${fieldId}:steps:${burstCount.current}`,
+        timer: null,
+      };
+      burstRef.current = burst;
+    }
+    if (burst.timer) clearTimeout(burst.timer);
+    burst.timer = setTimeout(endBurst, STEP_BURST_MS);
+    return burst.key;
+  };
+  useEffect(
+    () => () => {
+      const burst = burstRef.current;
+      if (burst?.timer) clearTimeout(burst.timer);
+    },
+    [],
+  );
 
   // A new value (or a new way of showing it) re-syncs the text unless the
   // user is typing in the field.
+  // Another view's draft of the same property shows here until it is
+  // committed or restored.
+  const sharedDraft = props.draft ?? null;
   const syncText = useEffectEvent(() => {
     if (document.activeElement !== inputRef.current) {
-      setText(display(shownValue));
+      setText(sharedDraft ?? display(shownValue));
       setError(null);
     }
   });
   useEffect(() => {
     syncText();
-  }, [value, mixed, unit, suffix, displayText, unsetText, strings.locale]);
+  }, [
+    value,
+    mixed,
+    unit,
+    suffix,
+    displayText,
+    unsetText,
+    strings.locale,
+    sharedDraft,
+  ]);
+  /** The draft is settled (committed, restored, refused and put back). */
+  const dropDraft = () => {
+    if (sharedDraft !== null || dirty) props.onDraft?.(null);
+  };
 
   const canonical = (shown: number) => shown * per;
   /** A relative entry in the value's unit: an added length in points. */
@@ -288,13 +552,20 @@ export function NumericField(props: NumericFieldProps) {
     (edit.op === "+" || edit.op === "-") && !edit.percent
       ? { ...edit, operand: edit.operand * per }
       : edit;
+  const skippedIds = targets?.filter((t) => t.locked).map((t) => t.id);
   const meta = (
     source: NumericCommitMeta["source"],
     relative: RelativeEdit | null = null,
   ): NumericCommitMeta => ({
     source,
-    coalesceKey: source === "scrub" ? (scrubRef.current?.key ?? null) : null,
+    coalesceKey:
+      source === "scrub"
+        ? (scrubRef.current?.key ?? null)
+        : source === "step"
+          ? burstKey()
+          : null,
     relative,
+    ...(skippedIds && skippedIds.length > 0 ? { skipped: skippedIds } : {}),
   });
 
   const scrubbable =
@@ -310,6 +581,7 @@ export function NumericField(props: NumericFieldProps) {
     precision,
     onUpdate: (next, phase) => {
       if (phase === "begin") {
+        endBurst();
         scrubCount.current += 1;
         scrubRef.current = {
           key: `numeric:${fieldId}:${scrubCount.current}`,
@@ -356,13 +628,15 @@ export function NumericField(props: NumericFieldProps) {
         };
       return { ok: true, shown: n, relative: null };
     }
-    const r = parseNumericExpression(raw, {
-      unit: unit ?? suffix ?? null,
-      current: mixed ? null : shownValue,
-      min: shownMin,
-      max: shownMax,
-      decimal,
-    });
+    const r = parseNumericExpression(
+      relativeMode ? asRelativeEntry(raw) : raw,
+      {
+        unit: unit ?? suffix ?? null,
+        current: mixed ? null : shownValue,
+        min: shownMin,
+        max: shownMax,
+      },
+    );
     if (!r.ok) return r;
     if (r.value === null && !props.onCommitRelative)
       return {
@@ -372,6 +646,22 @@ export function NumericField(props: NumericFieldProps) {
     return { ok: true, shown: r.value, relative: r.relative };
   };
 
+  /** The preview of the typed text over `targets`, when there is one to
+   *  show: an entry over several objects, a relative one, or one that
+   *  skips a locked object. */
+  const previewOf = (r: Read): TargetPreview | null => {
+    if (!targets || targets.length === 0 || !r.ok) return null;
+    const several = targets.length > 1 || targets.some((t) => t.locked);
+    if (r.relative === null && !several) return null;
+    const edit = r.relative ? canonicalEdit(r.relative) : null;
+    const absolute = r.shown === null ? null : canonical(r.shown);
+    const next = (current: number) =>
+      edit && (several || absolute === null)
+        ? applyRelative(edit, current)
+        : (absolute ?? current);
+    return previewTargets(targets, next, props.min, props.max);
+  };
+
   /** Commit the typed text; false when it is refused (the field keeps it
    *  and says why). */
   const commitText = (): boolean => {
@@ -379,6 +669,7 @@ export function NumericField(props: NumericFieldProps) {
     if (text.trim() === "" && dirty && props.onClear) {
       setError(null);
       setDirty(false);
+      dropDraft();
       if (shownValue !== null) props.onClear();
       return true;
     }
@@ -386,6 +677,7 @@ export function NumericField(props: NumericFieldProps) {
       setText(display(shownValue));
       setError(null);
       setDirty(false);
+      dropDraft();
       return true;
     }
     const r = read(text);
@@ -393,18 +685,37 @@ export function NumericField(props: NumericFieldProps) {
       setError(r.error);
       return false;
     }
+    const preview = previewOf(r);
+    if (preview?.invalid) {
+      setError({
+        kind: "range",
+        value: preview.invalid.value / per,
+        min: shownMin,
+        max: shownMax,
+      });
+      return false;
+    }
     setError(null);
     setDirty(false);
-    if (r.shown === null) {
-      // A relative entry over a mixed selection: each target its own.
-      if (r.relative) {
-        const edit = canonicalEdit(r.relative);
-        props.onCommitRelative?.(edit, meta("type", edit));
-      }
+    dropDraft();
+    // A relative entry over several objects (or a mixed selection): each
+    // target its own value, in one write.
+    const perTarget =
+      r.relative !== null &&
+      props.onCommitRelative !== undefined &&
+      (r.shown === null || (targets !== undefined && targets.length > 1));
+    if (perTarget && r.relative) {
+      const edit = canonicalEdit(r.relative);
+      props.onCommitRelative?.(edit, meta("type", edit));
       setText(display(shownValue));
       return true;
     }
-    const v = Math.round(r.shown * 10 ** precision) / 10 ** precision;
+    if (r.shown === null) {
+      setText(display(shownValue));
+      return true;
+    }
+    // Full precision: the shown digits never become the committed value.
+    const v = r.shown;
     setText(display(v));
     const base = baseRef.current ?? shownValue;
     if (base !== null && Math.abs(v - base) < 1e-9) return true;
@@ -412,6 +723,22 @@ export function NumericField(props: NumericFieldProps) {
     props.onChange?.(canonical(v));
     props.onCommit?.(canonical(v), meta("type", r.relative));
     return true;
+  };
+
+  /** Put the last valid value back into the field being edited ("Restore
+   *  x", Escape keeps doing it and leaves). */
+  const restore = () => {
+    const raw = shownValue === null ? "" : fmt(shownValue);
+    setText(raw);
+    setError(null);
+    setDirty(false);
+    dropDraft();
+    const el = inputRef.current;
+    if (el) {
+      el.value = raw;
+      el.focus();
+      el.select();
+    }
   };
 
   const stepBy = (e: KeyboardEvent<HTMLInputElement>, dir: 1 | -1) => {
@@ -423,27 +750,53 @@ export function NumericField(props: NumericFieldProps) {
       props.onCommitRelative(edit, meta("step", edit));
       return;
     }
-    // Step from what the field shows: a second press can land before the
-    // first one's re-read.
-    const typed = read(text);
-    const base = typed.ok && typed.shown !== null ? typed.shown : shownValue;
+    // A step starts from the canonical value, never from the shown text
+    // (editor ADR 1248, Direct Layout R03): the text is rounded, so a step
+    // from it moved the stored width by the rounding too, and "8.268 in"
+    // re-read in a comma locale was once 8268. Typed text not yet committed
+    // is the base when there is some; a second press before the owner's
+    // re-read steps on from the first.
+    const typed = dirty ? read(text) : null;
+    // Within a burst the next press steps on from the last one, whatever
+    // the owner has re-read so far (its writes land one by one: a re-read
+    // of the first step's value must not undo the second).
+    const last = stepRef.current;
+    const inBurst = burstRef.current !== null;
+    const base =
+      typed?.ok && typed.shown !== null
+        ? typed.shown
+        : last && (inBurst || last.from === value)
+          ? last.to
+          : shownValue;
     let next = base + delta;
     if (shownMin !== undefined) next = Math.max(shownMin, next);
     if (shownMax !== undefined) next = Math.min(shownMax, next);
-    next = Math.round(next * 10 ** precision) / 10 ** precision;
-    setText(fmt(next, precision));
+    // Full precision: twelve significant digits drop the binary noise of
+    // the addition and keep far more than any field shows.
+    next = Number(next.toPrecision(12));
+    stepRef.current = { from: value, to: next };
+    setText(fmt(next));
     setDirty(false);
     setError(null);
-    if (props.onStep) props.onStep(canonical(next) - canonical(base));
+    const stepMeta = meta("step");
+    if (props.onStep) props.onStep(canonical(next) - canonical(base), stepMeta);
     else {
       props.onChange?.(canonical(next));
-      props.onCommit?.(canonical(next), meta("step"));
+      props.onCommit?.(canonical(next), stepMeta);
     }
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // An input method composing text owns its keys: Enter completes the
+    // composition, it does not commit (nor Escape restore, nor an arrow
+    // step). Tool shortcuts stay out of it too.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) {
+      e.stopPropagation();
+      return;
+    }
     if (e.key === "Enter") {
       e.preventDefault();
+      endBurst();
       if (commitText()) {
         settledRef.current = true;
         inputRef.current?.blur();
@@ -451,9 +804,11 @@ export function NumericField(props: NumericFieldProps) {
       }
     } else if (e.key === "Escape") {
       e.preventDefault();
+      endBurst();
       setText(display(shownValue));
       setError(null);
       setDirty(false);
+      dropDraft();
       settledRef.current = true;
       inputRef.current?.blur();
       props.onEditEnd?.();
@@ -473,32 +828,95 @@ export function NumericField(props: NumericFieldProps) {
     e.stopPropagation();
   };
 
-  const state =
-    displayText != null
+  /** Focus left the field (its input and its own controls: Restore, the
+   *  relative toggle, the reset): settle the typed text. */
+  const onFocusOut = (e: FocusEvent<HTMLElement>) => {
+    const to = e.relatedTarget as Node | null;
+    if (to && rootRef.current?.contains(to)) return;
+    endBurst();
+    if (settledRef.current) {
+      settledRef.current = false;
+      return;
+    }
+    if (readOnly) return;
+    if (!commitText()) {
+      // Leaving with a refused value puts back what was there.
+      setText(display(shownValue));
+      setError(null);
+      setDirty(false);
+      dropDraft();
+    }
+    props.onEditEnd?.();
+  };
+
+  const kind =
+    displayText != null && fieldState?.state !== "unavailable"
       ? "display"
-      : value !== null
-        ? "value"
-        : mixed
-          ? "mixed"
-          : unsetText != null
-            ? "unset"
-            : "none";
-  const muted = mixed || readOnly || (value === null && unsetText == null);
+      : fieldState && fieldState.state !== "mixed"
+        ? fieldState.state
+        : value !== null
+          ? "value"
+          : mixed
+            ? "mixed"
+            : unsetText != null
+              ? "unset"
+              : "none";
+  const muted =
+    mixed ||
+    readOnly ||
+    fieldState?.state === "inherited" ||
+    (value === null && unsetText == null);
   const errorText = error
-    ? numericErrorText(strings, error, (n) =>
-        unitText ? `${fmt(n, precision)} ${unitText}` : fmt(n, precision),
-      )
+    ? numericErrorText(strings, error, (n) => withUnit(n))
     : null;
   const boundTitle =
     typeof bound === "string"
       ? strings.t(INPUT.boundTo, { source: bound })
       : strings.t(INPUT.boundToData);
+  const stateText = fieldState ? fieldStateText(strings, fieldState) : null;
+
+  // The preview of what the typed text does (dirty text over targets), and
+  // the hint for a signed absolute value where a change may have been
+  // meant.
+  const typedRead = dirty && !readOnly ? read(text) : null;
+  const preview = typedRead ? previewOf(typedRead) : null;
+  const signedHint =
+    typedRead?.ok &&
+    typedRead.relative === null &&
+    typedRead.shown !== null &&
+    !relativeMode &&
+    !preview &&
+    shownValue !== null &&
+    (shownMin === undefined || shownMin < 0) &&
+    /^\s*[+\-−]\s*[\d.,(]/.test(text)
+      ? strings.t(INPUT.signedHint, {
+          value: withUnit(typedRead.shown),
+          example: `${/^\s*\+/.test(text) ? "+" : "-"}=${text.trim().replace(/^[+\-−]\s*/, "")}`,
+        })
+      : null;
+
+  const valueText =
+    displayText != null
+      ? displayText
+      : value === null
+        ? mixed
+          ? fieldState?.state === "mixed" && (fieldState.count ?? 0) > 1
+            ? stateText!
+            : strings.t(INPUT.mixed)
+          : (unsetText ?? "")
+        : withUnit(shownValue!);
+  const describers: string[] = [];
+  if (error) describers.push(errorId);
+  if (stateText) describers.push(stateId);
+  if (preview || signedHint) describers.push(previewId);
+  const describedBy = describers.length > 0 ? describers.join(" ") : undefined;
 
   const input = (
     <input
       {...props.inputAttributes}
       ref={inputRef}
       type="text"
+      role="spinbutton"
       inputMode="decimal"
       value={text}
       disabled={disabled}
@@ -506,8 +924,13 @@ export function NumericField(props: NumericFieldProps) {
       placeholder={placeholder}
       aria-label={named["aria-label"] ?? props.title}
       aria-labelledby={named["aria-labelledby"]}
+      aria-valuenow={shownValue === null ? undefined : shownValue}
+      aria-valuemin={shownMin}
+      aria-valuemax={shownMax}
+      aria-valuetext={valueText || undefined}
+      aria-readonly={readOnly || undefined}
       aria-invalid={error ? true : undefined}
-      aria-describedby={error ? errorId : undefined}
+      aria-describedby={describedBy}
       className={
         variant === "panel"
           ? `flex-1 min-w-0 ${prefix ? "pl-1" : "pl-2"} pr-2 bg-transparent outline-none text-[11.5px] focus:ring-1 focus:ring-ring focus:ring-inset disabled:text-muted-foreground`
@@ -518,6 +941,8 @@ export function NumericField(props: NumericFieldProps) {
         variant === "panel"
           ? {
               fontFamily: "var(--font-mono)",
+              fontStyle:
+                fieldState?.state === "inherited" ? "italic" : undefined,
               color: muted ? "var(--pg-muted-fg)" : undefined,
             }
           : {
@@ -527,20 +952,29 @@ export function NumericField(props: NumericFieldProps) {
       }
       onFocus={(e) => {
         if (readOnly || disabled) return;
-        // The raw number for editing, selected so typing REPLACES it.
-        // Written to the element synchronously: the state update alone
-        // lands after the browser placed the caret ("36" into "12 pt"
-        // made 1236).
-        const raw = shownValue === null ? "" : fmt(shownValue, precision);
+        // The number for editing, selected so typing REPLACES it. Written
+        // to the element synchronously: the state update alone lands after
+        // the browser placed the caret ("36" into "12 pt" made 1236).
+        // Coming back from Restore or the relative toggle keeps the draft.
+        const from = e.relatedTarget as Node | null;
+        if (from && rootRef.current?.contains(from)) return;
+        const raw = shownValue === null ? "" : fmt(shownValue);
         baseRef.current = shownValue;
-        setText(raw);
-        setDirty(false);
-        e.currentTarget.value = raw;
+        // Another view's draft is taken up: one draft, committed here or
+        // there.
+        const text = sharedDraft ?? raw;
+        setText(text);
+        setDirty(sharedDraft !== null);
+        e.currentTarget.value = text;
         e.currentTarget.select();
       }}
       onChange={(e) => {
         setText(e.target.value);
         setDirty(true);
+        props.onDraft?.(e.target.value);
+        endBurst();
+        // Typed text is the next step's base, not the last step.
+        stepRef.current = null;
         if (error) setError(null);
         // Live update when the partial text already reads as a value.
         if (e.target.value.trim() === "" && props.onClear) props.onClear();
@@ -548,20 +982,6 @@ export function NumericField(props: NumericFieldProps) {
           const r = read(e.target.value);
           if (r.ok && r.shown !== null) props.onChange(canonical(r.shown));
         }
-      }}
-      onBlur={() => {
-        if (settledRef.current) {
-          settledRef.current = false;
-          return;
-        }
-        if (readOnly) return;
-        if (!commitText()) {
-          // Leaving with a refused value puts back what was there.
-          setText(display(shownValue));
-          setError(null);
-          setDirty(false);
-        }
-        props.onEditEnd?.();
       }}
       onKeyDown={onKeyDown}
     />
@@ -599,47 +1019,224 @@ export function NumericField(props: NumericFieldProps) {
     </span>
   ) : null;
 
+  // The state's mark beside the value, and its words for assistive
+  // technology (the field's description).
+  const stateMark =
+    fieldState && stateText ? (
+      <>
+        {fieldState.state === "locked" ? (
+          <span
+            data-badge="locked"
+            title={stateText}
+            className="inline-flex items-center px-[4px]"
+            style={{ color: "var(--pg-muted-fg)" }}
+            aria-hidden="true"
+          >
+            <Icon name="ui-lock" size={10} />
+          </span>
+        ) : fieldState.state === "local" ? (
+          <span
+            data-badge="local"
+            title={stateText}
+            className="inline-flex items-center px-[3px]"
+            style={{ color: "var(--pg-primary)" }}
+            aria-hidden="true"
+          >
+            <Icon name="ui-dot" size={10} />
+          </span>
+        ) : fieldState.state === "bound" && !bound ? (
+          <span
+            data-badge="bound"
+            title={stateText}
+            className="inline-flex items-center pl-[5px]"
+            style={{ color: "var(--pg-primary)" }}
+            aria-hidden="true"
+          >
+            <Icon name="ui-database" size={10} />
+          </span>
+        ) : null}
+        <span id={stateId} className="sr-only" data-field-state-text="">
+          {stateText}
+        </span>
+      </>
+    ) : null;
+  const reset =
+    fieldState?.state === "local" && props.onReset && !readOnly ? (
+      <button
+        type="button"
+        data-numeric-reset=""
+        aria-label={
+          fieldState.inherited !== undefined
+            ? strings.t(FIELD_STATE.resetTo, { value: fieldState.inherited })
+            : strings.t(FIELD_STATE.reset)
+        }
+        title={
+          fieldState.inherited !== undefined
+            ? strings.t(FIELD_STATE.resetTo, { value: fieldState.inherited })
+            : strings.t(FIELD_STATE.reset)
+        }
+        disabled={disabled}
+        className="inline-flex items-center px-[4px] bg-transparent"
+        style={{ color: "var(--pg-muted-fg)", border: "none" }}
+        onClick={() => props.onReset?.()}
+      >
+        <Icon name="ui-return" size={11} />
+      </button>
+    ) : null;
+  const toggle = offersRelative ? (
+    <button
+      type="button"
+      data-numeric-relative-toggle=""
+      aria-pressed={relativeMode}
+      aria-label={strings.t(INPUT.relativeEntry)}
+      title={
+        relativeMode
+          ? strings.t(INPUT.relativeEntryOn)
+          : strings.t(INPUT.relativeEntry)
+      }
+      disabled={disabled}
+      className="inline-flex items-center px-[5px] bg-transparent text-[11px]"
+      style={{
+        border: "none",
+        color: relativeMode ? "var(--pg-primary)" : "var(--pg-muted-fg)",
+        fontFamily: "var(--font-mono)",
+      }}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        setRelativeMode(!relativeMode);
+        inputRef.current?.focus();
+      }}
+    >
+      Δ
+    </button>
+  ) : null;
+
+  const floating: CSSProperties = {
+    position: "absolute",
+    top: "100%",
+    left: 0,
+    zIndex: 20,
+    marginTop: 2,
+    padding: "2px 6px",
+    borderRadius: "var(--radius-sm)",
+    background: "var(--pg-bg)",
+  };
   const message = errorText ? (
     <span
-      id={errorId}
-      role="alert"
-      data-numeric-error={error?.kind}
-      className="text-[10.5px]"
+      data-numeric-message=""
+      className="text-[10.5px] inline-flex items-center gap-2"
       style={{
-        position: "absolute",
-        top: "100%",
-        left: 0,
-        zIndex: 20,
-        marginTop: 2,
-        padding: "2px 6px",
-        borderRadius: "var(--radius-sm)",
+        ...floating,
         whiteSpace: "nowrap",
-        background: "var(--pg-bg)",
         border: "1px solid var(--status-error)",
         color: "var(--status-error)",
       }}
     >
-      {errorText}
+      <span id={errorId} role="alert" data-numeric-error={error?.kind}>
+        {errorText}
+      </span>
+      {shownValue !== null && !mixed ? (
+        <button
+          type="button"
+          data-numeric-restore=""
+          className="underline bg-transparent"
+          style={{ border: "none", color: "var(--pg-fg)", padding: 0 }}
+          // The field keeps focus: the draft is replaced, not left.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={restore}
+        >
+          {strings.t(INPUT.restore, { value: withUnit(shownValue) })}
+        </button>
+      ) : null}
     </span>
   ) : null;
 
+  const previewBox =
+    !errorText && (preview || signedHint) ? (
+      <span
+        id={previewId}
+        data-numeric-preview=""
+        className="text-[10.5px]"
+        style={{
+          ...floating,
+          display: "block",
+          minWidth: "100%",
+          whiteSpace: "nowrap",
+          border: "1px solid var(--pg-border)",
+          color: "var(--pg-fg)",
+        }}
+      >
+        {signedHint ? (
+          <span data-numeric-signed-hint="">{signedHint}</span>
+        ) : preview ? (
+          <>
+            <span data-numeric-preview-count={preview.changes}>
+              {preview.changes > 0
+                ? strings.t(INPUT.previewChange, { count: preview.changes })
+                : strings.t(INPUT.previewNone)}
+            </span>
+            {preview.rows.map((row) => (
+              <span
+                key={row.id}
+                data-numeric-preview-row={row.id}
+                style={{ display: "block" }}
+              >
+                {row.name} ·{" "}
+                {row.before === null ? "—" : withUnit(row.before / per)} →{" "}
+                {row.after === null ? "—" : withUnit(row.after / per)}
+              </span>
+            ))}
+            {preview.skipped.length > 0 ? (
+              <span
+                data-numeric-preview-skipped=""
+                style={{ display: "block" }}
+              >
+                {strings.t(INPUT.previewSkipped, {
+                  names: preview.skipped.map((t) => t.name).join(", "),
+                })}
+              </span>
+            ) : null}
+            {preview.invalid ? (
+              <span
+                data-numeric-preview-invalid=""
+                style={{ display: "block", color: "var(--status-error)" }}
+              >
+                {strings.t(INPUT.previewInvalid, {
+                  name: preview.invalid.name,
+                  value: withUnit(preview.invalid.value / per),
+                })}
+              </span>
+            ) : null}
+          </>
+        ) : null}
+      </span>
+    ) : null;
+
   const rootData = {
     "data-numeric-field": variant,
-    "data-field-state": state,
+    "data-field-state": kind,
     "data-mixed":
       mixed || (value === null && displayText == null && unsetText == null)
         ? ""
         : undefined,
     "data-invalid": error ? "" : undefined,
-    "data-bound": bound ? "" : undefined,
+    // A draft (typed text not yet committed, or a refused entry) is the
+    // field's: the first Escape restores it, and the popover or dialog
+    // around the field stays open (the editor's Escape guard reads this).
+    "data-field-draft": dirty || error ? "" : undefined,
+    // Showing the draft another view of this property holds.
+    "data-draft-elsewhere": sharedDraft !== null && !dirty ? "" : undefined,
+    "data-bound": bound || fieldState?.state === "bound" ? "" : undefined,
     "data-scrubbing": scrub.isScrubbing ? "" : undefined,
+    "data-relative": relativeMode ? "" : undefined,
     "data-disabled": disabled || undefined,
     ...props.dataAttributes,
   };
+  const rootTitle = props.title ?? stateText ?? undefined;
 
   const live = scrub.isScrubbing ? (
     <span className="sr-only" aria-live="polite">
-      {strings.t(INPUT.scrubbing, { value: fmt(scrub.value, precision) })}
+      {strings.t(INPUT.scrubbing, { value: fmt(scrub.value) })}
     </span>
   ) : null;
 
@@ -647,18 +1244,29 @@ export function NumericField(props: NumericFieldProps) {
     return (
       <span
         {...rootData}
-        title={props.title}
+        ref={(el) => {
+          rootRef.current = el;
+        }}
+        title={rootTitle}
         className={`relative inline-flex items-baseline gap-[2px] ${className}`}
         style={props.style}
+        onBlur={onFocusOut}
       >
         {badge}
+        {stateMark}
         {input}
         {showUnit && unitText ? (
-          <span className="text-[10px]" style={{ color: "var(--pg-muted-fg)" }}>
+          <span
+            className="text-[10px]"
+            style={{ color: "var(--pg-muted-fg)" }}
+            data-numeric-unit
+          >
             {unitText}
           </span>
         ) : null}
+        {reset}
         {message}
+        {previewBox}
         {live}
       </span>
     );
@@ -667,8 +1275,11 @@ export function NumericField(props: NumericFieldProps) {
   if (variant === "bar") {
     return (
       <label
-        title={props.title}
+        title={rootTitle}
         {...rootData}
+        ref={(el) => {
+          rootRef.current = el;
+        }}
         style={{
           ...barBox,
           position: "relative",
@@ -676,12 +1287,21 @@ export function NumericField(props: NumericFieldProps) {
           borderColor: error ? "var(--status-error)" : undefined,
           ...props.style,
         }}
+        onBlur={onFocusOut}
       >
         {handle}
         {badge}
+        {stateMark}
         {input}
-        {showUnit && unitText ? <span style={barUnit}>{unitText}</span> : null}
+        {showUnit && unitText ? (
+          <span style={barUnit} data-numeric-unit>
+            {unitText}
+          </span>
+        ) : null}
+        {toggle}
+        {reset}
         {message}
+        {previewBox}
         {live}
       </label>
     );
@@ -690,12 +1310,17 @@ export function NumericField(props: NumericFieldProps) {
   return (
     <div
       {...rootData}
-      title={props.title}
+      ref={(el) => {
+        rootRef.current = el;
+      }}
+      title={rootTitle}
       className={`relative inline-flex min-w-0 max-w-full items-stretch rounded-[6px] border bg-background h-[28px] ${error ? "border-[color:var(--status-error)]" : "border-input"} ${className}`}
       style={props.style}
+      onBlur={onFocusOut}
     >
       {handle}
       {badge}
+      {stateMark}
       {prefix && (
         <span
           className="pl-2 inline-flex items-center select-none text-[11.5px]"
@@ -706,7 +1331,10 @@ export function NumericField(props: NumericFieldProps) {
         </span>
       )}
       {input}
+      {toggle}
+      {reset}
       {message}
+      {previewBox}
       {live}
     </div>
   );

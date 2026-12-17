@@ -18,7 +18,7 @@
  */
 
 // THE BUILT-IN BUNDLES IN THE HEADLESS EDITOR. All nine bundles of the
-// editor's table (src/plugin-bundle-table.ts, slide included), activated as
+// editor's table (src/plugins/plugin-bundle-table.ts, slide included), activated as
 // main.tsx activates them: through the SDK's `loadBundle` with the editor's
 // own host options (`createEditorHostOptions`), over the shell's real
 // registries. What each manifest declares must then be in the registries the
@@ -36,7 +36,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import type { BundleHost, PluginManifest } from "@paged-media/plugin-api";
 
-import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugin-bundle-table";
+import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugins/plugin-bundle-table";
 
 import {
   createHeadlessEditor,

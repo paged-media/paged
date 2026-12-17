@@ -19,8 +19,9 @@
 
 // The one numeric parser (packages/ui inputs/expression.ts): units, the four
 // operations, brackets, relative entries, mixed units resolved to the
-// field's unit, the locale's decimal comma, and typed errors. Property-style:
-// a seeded generator writes hundreds of expressions whose value is known.
+// field's unit, a decimal comma or point (no thousands grouping), and typed
+// errors. Property-style: a seeded generator writes hundreds of expressions
+// whose value is known.
 
 import { describe, expect, test } from "bun:test";
 
@@ -206,34 +207,49 @@ describe("UXI-PNL-009 — relative entries @uxi:UXI-PNL-010", () => {
   });
 });
 
-describe("UXI-PNL-009 — the locale's decimal comma", () => {
-  test("German reads a decimal comma and groups thousands with a point", () => {
+describe("UXI-PNL-009 — a decimal comma or point, never thousands", () => {
+  test("German writes a decimal comma; either separator is read as the decimal one", () => {
     expect(decimalSeparator("de")).toBe(",");
+    expect(decimalSeparator("de-AT")).toBe(",");
     expect(decimalSeparator("en")).toBe(".");
-    expect(value("12,5", { decimal: "," })).toBe(12.5);
-    expect(value("12.5", { decimal: "," })).toBe(12.5);
-    expect(value("1.000,5", { decimal: "," })).toBe(1000.5);
-    expect(value("10,5 mm + 2 pt", { unit: "mm", decimal: "," })).toBeCloseTo(
-      11.20556,
-      5,
-    );
-  });
-
-  test("English groups thousands with a comma; any other comma is a decimal", () => {
-    expect(value("1,000", { decimal: "." })).toBe(1000);
-    expect(value("12,500.25", { decimal: "." })).toBe(12500.25);
-    expect(value("12,5", { decimal: "." })).toBe(12.5);
+    expect(value("12,5")).toBe(12.5);
+    expect(value("12.5")).toBe(12.5);
+    expect(value("10,5 mm + 2 pt", { unit: "mm" })).toBeCloseTo(11.20556, 5);
     expect(parseLengthText("12,5pt", "mm")).toBe(12.5);
   });
 
-  test("property: every number reads the same in both locales when written in each", () => {
+  // Editor ADR 1248 (amending ADR 1216): no grouping separator in numeric
+  // entry. A4's width in inches, 8.268, typed or pasted with either
+  // separator, is never 8268.
+  test("no grouping: neither 8.268 nor 8,268 is a thousands value", () => {
+    expect(value("8.268")).toBe(8.268);
+    expect(value("8,268")).toBe(8.268);
+    expect(value("8,268 in", { unit: "in" })).toBe(8.268);
+    expect(value("8.268 in", { unit: "mm" })).toBeCloseTo(210.0072, 4);
+    expect(value("1,000")).toBe(1);
+    expect(value("1.000")).toBe(1);
+    expect(value("+=1,5", { current: 2 })).toBe(3.5);
+    expect(parseLengthText("8,268in", "pt")).toBeCloseTo(595.296, 9);
+  });
+
+  test("two separators are not a number: the field refuses the text", () => {
+    for (const text of ["1.000,5", "12,500.25", "1,000,000", "1.000.000"])
+      expect(error(text)).toEqual({ kind: "syntax", at: 0, reason: "number" });
+    expect(error("2 + 1.000,5")).toEqual({
+      kind: "syntax",
+      at: 4,
+      reason: "number",
+    });
+  });
+
+  test("property: every number reads the same with either separator", () => {
     const r = rng(1234);
     for (let i = 0; i < 300; i++) {
-      const whole = Math.floor(r() * 999);
-      const frac = Math.floor(r() * 99) + 1;
+      const whole = Math.floor(r() * 9999);
+      const frac = Math.floor(r() * 999) + 1;
       const n = Number(`${whole}.${frac}`);
-      expect(value(`${whole},${frac}`, { decimal: "," })).toBe(n);
-      expect(value(`${whole}.${frac}`, { decimal: "." })).toBe(n);
+      expect(value(`${whole},${frac}`)).toBe(n);
+      expect(value(`${whole}.${frac}`)).toBe(n);
     }
   });
 });

@@ -28,7 +28,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { artboardSelectionOf } from "@paged-media/tools";
 
-import { ArtboardsPanel } from "../../src/panels/artboards-panel";
+import { ArtboardsPanel } from "../../src/panels/pages/artboards-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {
   routeShellEvents,

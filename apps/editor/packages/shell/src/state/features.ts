@@ -51,6 +51,11 @@ export const CHROME_FEATURES = [
   "title-bar",
   "thumbnails",
   "context-menu",
+  // The Direct Layout workspace (editor ADR 1251): OPT-IN, unlike the
+  // rest. Only a profile's own `chrome:workspace.directLayout` turns it on
+  // (never a glob), and it is read once, when the shell mounts
+  // (layout/direct/flag.ts), not through `allows`.
+  "workspace.directLayout",
 ] as const;
 
 /** `command:paged.object.lock`, `menu:Window/*`, `chrome:rulers`, … */

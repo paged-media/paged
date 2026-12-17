@@ -1,6 +1,9 @@
 # ADR 1216 — One numeric field
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Amended 2026-12-17: no thousands grouping, and arrow steps start
+  from the stored value (see ADR 1248). Amended 2026-12-17 again: full precision until display,
+  the spinbutton, the Unicode minus, an input method's Enter, one undo step per burst of steps, a
+  previewed relative entry, divide by zero with Restore, and the field's states (see ADR 1248).
 - **Scope:** `packages/ui/src/inputs/expression.ts` (new: the one parser),
   `inputs/NumericField.tsx` (new: the one field), `NumberInput`, `LengthInput`, `BoundsInput`
   and `SmartDialMicro` (thin wrappers over it), `inputs/document-unit.ts` (`parseLengthText`
@@ -16,9 +19,9 @@
   and the single-owner rule `raw-number-input` (`tooling/single-owner.json`). `UXI-PNL-002`,
   `UXI-PNL-005`, `UXI-PNL-008` to `UXI-PNL-011` and `UXI-SEL-016` of the interaction
   specification ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); the UX strategy's §5.2
-  and §11.2; task FI1 of [`interaction-plan.md`](../interaction-plan.md). Amends
+  and §11.2; task FI1 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Amends
   [ADR 233](233-panel-controls-share-one-kit.md) and [ADR 245](245-one-document-unit.md). Closes
-  the panel audit's open item "Shared primitives" (`design/panel-audit-2026-10.md`).
+  the panel audit's open item "Shared primitives" (`../../../../docs/archive/editor/panel-audit-2026-10.md`).
 
 ## Context
 
@@ -91,3 +94,89 @@ plugin panel's numbers behaved unlike the host's (the panel audit's open "shared
   `packages/shell/test/catalog/scrub-preview.test.ts`, plugin-sdk
   `test/numeric-field-widget.spec.ts`, and `tests/e2e/uxi-fields.spec.ts` (`UXI-PNL-005`,
   `-008`, `-009`, `-010` in the running editor, each asserting the document and the undo log).
+
+## Amendment (2026-12-17): no grouping separators; steps start from the stored value
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(row ADR 1216) and the brief's stop-release test R03.
+
+1. **Numeric entry has no grouping separator.** Decision 1's reading of a separator as thousands
+   is withdrawn: "8.268" typed in German read as 8268, and "8,268" pasted into an English editor
+   did too. A number now has at most one separator, a point or a comma, and it is the decimal one
+   in every UI locale: "8.268" and "8,268" are both 8.268, in de-AT and in en-US. A number with
+   two separators ("1.000,5", "12,500.25") is a `syntax` error, so the field keeps the text and
+   says why instead of guessing. The parser no longer takes the locale's separator
+   (`ExpressionOptions.decimal` is gone); `decimalSeparator` still says what a locale writes.
+2. **Why a comma is a decimal in English too, not refused.** The brief requires a dot decimal
+   pasted into a German field to read as a decimal; reading a comma decimal in an English field
+   the same way keeps one rule for both locales, which is what ADR 245 already did for
+   "12,5 pt", and what the brief calls the pasted value, a comma decimal. With grouping gone a
+   comma has no other meaning to compete with. The cost is that "1,000" meant as a thousand in
+   English reads as 1; the field shows the committed value at once, so the reading is visible,
+   and a number with both separators is refused rather than read.
+3. **An arrow step starts from the stored value, at full precision.** Decision 2's ↑/↓ stepped
+   from the field's shown text, which is rounded: the stored width moved by the rounding as well
+   as the step, and a shown "8.268 in" re-read under a comma locale became 8268. A step now adds
+   to the stored value, or to typed text not yet committed, or to the previous step when a second
+   press lands before the owner re-reads; the result is kept to twelve significant digits (no
+   rounding to the shown digits), so the stored width changes by exactly one step. A typed value
+   is still committed at the field's shown precision (Consequences, above).
+4. **Tests.** `apps/canvas/test/unit/fields/numeric-field.dom.test.tsx` (`DL-R03 — numeric entry
+   never groups thousands`: A4's width in inches stepped in de-AT and en-US, pasted with either
+   separator, two separators refused, two quick steps), and the rewritten locale block of
+   `expression.test.ts`.
+
+## Amendment (2026-12-17): full precision until display, and the Direct Layout numeric rules
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(row ADR 1216, "Full precision until display, with adaptive digits", "an explicit relative-entry
+mode with a preview") and the brief's studies 11.13 to 11.16.
+
+1. **A typed value is committed as computed, not as shown.** The Consequences' "committed at the
+   field's shown precision" and amendment 1's closing sentence are withdrawn: "12.345" in a
+   one-place millimetre field commits 12.345 mm and shows "12.3 mm"; "1 in + 12 mm" commits
+   37.4 mm exactly (to the engine's storage). Display rounding never becomes the stored value.
+   A number shows the field's places, and more while it has them, up to the places of the
+   field's finest step (Alt: a tenth of `step`): Alt+↑ by 0.5 pt from 112 pt shows "112.05 pt"
+   in a two-place field, and in a one-place one (`adaptiveDigits`). A whole-number field
+   (`precision` 0: a colour channel, a count) stays whole.
+2. **The minus is U+2212.** A negative number shows "−3.125 mm"; the parser reads "−" as "-".
+3. **The field is a spinbutton.** `role="spinbutton"` with `aria-valuenow` (absent while
+   mixed), `aria-valuemin`/`-max` in the shown unit and `aria-valuetext` ("112 pt", "Mixed",
+   "Mixed: 3 different values"). Tests that found the input by the `textbox` role find it by
+   `spinbutton` now.
+4. **An input method's Enter completes the composition.** A key while composing
+   (`isComposing`, or key code 229) is the input method's: Enter does not commit, Escape does
+   not restore, an arrow does not step.
+5. **One burst of arrow steps is one undo step.** The steps of a burst (presses less than
+   `STEP_BURST_MS`, one second, apart) share one coalesce key, `numeric:<field>:steps:<n>`;
+   typing, Enter, Escape, a scrub, leaving the field or a pause ends the burst. The shell's
+   preview committer sends each step at once under that key (`PreviewCommitter.step`), so the
+   engine's coalescing (engine ADR 1304) makes the burst one undo step; within a burst a press
+   steps on from the previous one, whatever the owner has re-read so far.
+6. **A relative entry over several objects is previewed.** With `targets` (each object's id,
+   name, value and lock), a typed entry shows, before Enter, how many objects change, each
+   one's value before and after, and the locked ones it skips by name; a result out of range
+   names the object and refuses the whole entry. The field offers an explicit relative-entry
+   mode (a toggle, `relativeToggle`, offered by default over several objects) in which a bare number
+   is a change ("5" is "+=5"). A signed absolute value says what it sets and how to type a
+   change instead. `PropertyField` passes the targets (it reads `itemName` and `elementLocked`
+   per object, `targetRows`) and its writes skip the locked ones.
+7. **Divide by zero has its own message, and Restore.** "80 / 0" says "Cannot divide by zero.
+   Enter a value from 0 % to 100 %." beside the field, once (`role="alert"`, referenced by
+   `aria-describedby`); a range error names the bounds the same way. A "Restore 80 %" button
+   beside the message puts the last valid value back and keeps focus in the field. While a
+   draft or a refused entry is open the field carries `data-field-draft`; the editor's Escape
+   guard (`useEditorEscapeGuard`) then leaves the popover or dialog around the field open, so
+   the first Escape restores the draft and only the next one closes.
+8. **The field shows its state beside its value** (panel-kit `FieldValueState`, Direct Layout
+   §3): inherited from a source, a local override with a reset to the inherited value, bound,
+   locked with its owner (read-only), unavailable with its reason (read-only, not "Mixed"), and
+   mixed with a count of the values that differ.
+9. **Tests.** `apps/canvas/test/unit/fields/numeric-field-direct-layout.dom.test.tsx` (each rule
+   above on the field alone) and `apps/canvas/test/panels/numeric-fields-direct-layout.dom.test.tsx`
+   against the engine: `DL-11.13` (one property in the bar, the inspector and an inline editor),
+   `DL-11.14` (units in an expression, the document unit switched and back, pica notation),
+   `DL-11.15` (+=0.25 pt over three strokes, one undo step, the locked one skipped) and
+   `DL-11.16` (divide by zero inside a popover: one alert, Escape, the popover open, no undo
+   step); `packages/shell/test/catalog/scrub-preview.test.ts` (a burst's steps).

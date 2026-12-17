@@ -31,7 +31,14 @@ import {
 import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
 
 import { gridPath } from "../../src/overlays/grid-overlay";
-import { createEditorScope } from "../../src/state/editor-scope";
+import {
+  createEditorScope,
+  type EditorScope,
+} from "../../src/state/editor-scope";
+import {
+  memoryStorage as editorMemory,
+  setEditorStorage,
+} from "../../src/state/storage";
 import {
   DEFAULT_VIEW_PREFERENCES,
   gridStep,
@@ -44,36 +51,40 @@ import { snapSettingsOf } from "../../src/state/view-settings-sync";
 import { setViewToggle } from "../../src/state/view-toggles";
 import { memoryStorage } from "../settings/memory-storage";
 
+// An editor on its own page: its storage is the page's localStorage.
+let scope: EditorScope;
 beforeEach(() => {
   stubGlobal("localStorage", memoryStorage());
-  resetViewPreferences();
+  scope = createEditorScope();
 });
 afterEach(() => {
   unstubAllGlobals();
-  resetViewPreferences();
 });
 
 describe("Guides & Grid preferences", () => {
   test("defaults, a change persists, a bad value is ignored", () => {
     covers("setting:paged.viewPreferences");
-    expect(viewPreferences()).toEqual(DEFAULT_VIEW_PREFERENCES);
-    expect(gridStep(viewPreferences())).toBe(9);
+    expect(viewPreferences(scope)).toEqual(DEFAULT_VIEW_PREFERENCES);
+    expect(gridStep(viewPreferences(scope))).toBe(9);
     let heard = 0;
-    const off = subscribeViewPreferences(() => heard++);
-    setViewPreferences({ gridEvery: 36, gridSubdivisions: 4 });
+    const off = subscribeViewPreferences(scope, () => heard++);
+    setViewPreferences(scope, { gridEvery: 36, gridSubdivisions: 4 });
     expect(heard).toBe(1);
-    setViewPreferences({ gridEvery: 36 }); // no change
+    setViewPreferences(scope, { gridEvery: 36 }); // no change
     expect(heard).toBe(1);
-    setViewPreferences({ gridSubdivisions: 0, gridColor: "red" });
-    expect(viewPreferences().gridSubdivisions).toBe(4);
-    expect(viewPreferences().gridColor).toBe(
+    setViewPreferences(scope, { gridSubdivisions: 0, gridColor: "red" });
+    expect(viewPreferences(scope).gridSubdivisions).toBe(4);
+    expect(viewPreferences(scope).gridColor).toBe(
       DEFAULT_VIEW_PREFERENCES.gridColor,
     );
     off();
-    // A reload reads what was stored.
-    resetViewPreferences();
-    expect(viewPreferences().gridEvery).toBe(36);
-    expect(gridStep(viewPreferences())).toBe(9);
+    // A reload reads what was stored, under the same key.
+    expect(
+      JSON.parse(localStorage.getItem("paged.viewPreferences")!),
+    ).toMatchObject({ gridEvery: 36, gridSubdivisions: 4 });
+    const reloaded = createEditorScope();
+    expect(viewPreferences(reloaded).gridEvery).toBe(36);
+    expect(gridStep(viewPreferences(reloaded))).toBe(9);
   });
 
   test("a hand-edited store falls back field by field", () => {
@@ -82,11 +93,28 @@ describe("Guides & Grid preferences", () => {
       "paged.viewPreferences",
       JSON.stringify({ gridEvery: -3, gridColor: "#112233", spacing: "yes" }),
     );
-    resetViewPreferences();
-    const p = viewPreferences();
+    resetViewPreferences(scope);
+    const p = viewPreferences(scope);
     expect(p.gridEvery).toBe(72);
     expect(p.gridColor).toBe("#112233");
     expect(p.spacing).toBe(true);
+  });
+
+  test("each editor keeps its own, in its own storage; an embed never touches the page's", () => {
+    covers("setting:paged.viewPreferences");
+    const embedded = createEditorScope();
+    setEditorStorage(embedded, editorMemory());
+    const other = createEditorScope();
+    setEditorStorage(other, editorMemory());
+    let heard = 0;
+    subscribeViewPreferences(other, () => heard++);
+    setViewPreferences(embedded, { gridEvery: 18 });
+    expect(viewPreferences(embedded).gridEvery).toBe(18);
+    expect(viewPreferences(other).gridEvery).toBe(72);
+    expect(heard).toBe(0);
+    expect(localStorage.getItem("paged.viewPreferences")).toBeNull();
+    // The page entry's editor sees the page's value, not the embed's.
+    expect(viewPreferences(scope).gridEvery).toBe(72);
   });
 });
 

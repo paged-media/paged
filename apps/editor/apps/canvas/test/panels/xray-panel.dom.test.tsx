@@ -29,7 +29,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { formatValue, sourceKey, XRayPanel } from "../../src/panels/xray-panel";
+import {
+  formatValue,
+  sourceKey,
+  XRayPanel,
+} from "../../src/panels/review/xray-panel";
 import { mountPanel, unmountAll } from "./harness";
 import { XRAY, xrayFixture } from "../../tests/e2e/harness/xray-idml";
 

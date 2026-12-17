@@ -26,7 +26,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { nativeKey, prettyKey } from "@paged-media/shell";
 
-import { KeyboardShortcutsPanel } from "../../src/panels/keyboard-shortcuts-panel";
+import { KeyboardShortcutsPanel } from "../../src/panels/automation/keyboard-shortcuts-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

@@ -24,7 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ColorGroupsPanel } from "../../src/panels/color-groups-panel";
+import { ColorGroupsPanel } from "../../src/panels/color/color-groups-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

@@ -9,7 +9,7 @@
   `packages/shell/src/state/workflow-mode-context.tsx`; `apps/canvas/src/profiles/` and the
   profile wiring in `apps/canvas/src/main.tsx`; `scripts/profile-presets-guard.mjs`. Amends
   [ADR 213](213-solo-mode.md). Tasks A1–A6 of
-  [the composable editor's plan](../composable-editor-plan.md).
+  [the composable editor's plan](../../../../docs/archive/editor/composable-editor-plan.md).
 
 ## Context
 
@@ -148,3 +148,52 @@ and no wells, with role `viewer` and with role `editor`, the thumbnails gone wit
 `tests/journey/focused/demos.journey.spec.ts` (the lab's frame) and
 `tests/journey/focused/template-fill.journey.spec.ts` (`?profile=viewer`).
 
+
+## Amendment — 2026-12-17: an embed refuses an unknown profile
+
+Resolution stays total, but an embed no longer starts on an unresolved profile. Before, a profile
+whose `extends` named no preset (a misspelt `template-fil`) resolved to the base profile and
+reported a problem that only reached the console: the host meant to hand a filler a form and
+handed them the full editor, every panel and the role "editor". The safe default for an unknown
+name was the least safe profile there is.
+
+- **An embed refuses it before anything mounts.** `createEditor`, `mountEditor` with a `profile`
+  and the iframe bridge (`embed.html`, which calls `createEditor`) reject with an `EditorError`
+  of the new code `unknownProfile` when the profile's `extends` chain names no preset or returns
+  to itself. The check runs after the isolation check and before the sample catalog is read or
+  any element is created. The message names the preset, the closest one when there is a close
+  one ("Did you mean "template-fill"?") and lists them all.
+- **The closest preset** is the one at the smallest edit distance (Levenshtein, a swap of two
+  neighbouring letters counting as one edit, letter case ignored), within a third of the name's
+  length and never more than three edits; none, when nothing is that close.
+  `packages/shell/src/profile/resolve.ts` (`closestPreset`) computes it, and each such
+  `ProfileProblem` carries `code` (`unknownPreset` or `presetCycle`), `preset` and `suggestion`
+  beside its message. `unresolvedPreset(problems)` picks the problem that leaves the profile
+  unresolved; a malformed field is reported as before and is never a reason to refuse.
+- **A development URL stays lenient, and says so.** The page entry's `?profile=` (and `?solo=`)
+  still opens the full editor for a name that is no preset, so a typo in an address bar does not
+  leave a blank page; the notice strip now says it in the editor ("No preset is named
+  "template-fil", so the full editor is shown instead. Did you mean "template-fill"?"), with a
+  Hide button, also under automation, since it reports the address and not the machine
+  (`ProfileNotice`, `apps/canvas/src/panels/runtime-notices.tsx`).
+- `@paged-media/editor`'s `EditorErrorCode` gains `unknownProfile` (`src/types.ts`, held to the
+  embedding API by `test/conformance.ts`).
+
+Evidence: `apps/canvas/test/embed/unknown-profile.dom.test.ts` (createEditor refuses a misspelt
+preset and a profile object extending one, mounting nothing and reading no catalog; every preset
+resolves; the bridge fails the init with the code; the URL stays lenient and reports the closest
+preset), `apps/canvas/test/panels/runtime-notices.dom.test.tsx` ("the profile notice", in
+English and German) and `packages/shell/test/profile/profile.test.ts` (the closest preset, the
+problem codes).
+
+## Amendment — 2026-12-17: the Direct Layout regions
+
+Two region ids join `REGION_IDS` (`packages/shell/src/profile/types.ts`) and `@paged-media/editor`'s
+`RegionId` (held to it by `test/conformance.ts` in both directions): `shelf`, the Direct Layout
+workspace's bottom shelf, and `document-row`, its row above the canvas
+([ADR 1251](1251-direct-layout-shell.md)). The cockpit has neither and ignores them. For the
+deprecation window two cockpit ids are aliases in the Direct Layout workspace: `mode-bar` set to
+null hides the shelf as well, and `panel-rail` set to null hides the groups' tab strips, each
+group then showing its panel without tabs, so a profile written for the cockpit keeps its meaning
+([ADR 1248](1248-direct-layout-decisions.md), the conflict row of ADRs 259, 274, 283, 284 and
+213). Evidence: `apps/canvas/test/shell/direct-layout.dom.test.tsx` ("aliases").

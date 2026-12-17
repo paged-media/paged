@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { FrameFittingPanel } from "../../src/panels/frame-fitting-panel";
+import { FrameFittingPanel } from "../../src/panels/geometry/frame-fitting-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {
   addr,

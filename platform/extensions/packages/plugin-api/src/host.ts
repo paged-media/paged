@@ -590,7 +590,15 @@ export interface MenuContribution {
   /** Slash-separated path, as the host's own menu items use.
    *  `"Object/Insert web frame…"`, `"Sheet/Sort range…"`. A path whose
    *  first segment names an existing menu merges into it; a new first
-   *  segment inserts a new top-level menu. */
+   *  segment inserts a new top-level menu. Its last segment is the row's
+   *  label, and the whole path is the row's public `menu:` id.
+   *
+   *  `Context/<label>` is a row of the active frame surface's right-click
+   *  menu (extensions ADR 334). `Context/<target>/…`, where `<target>` is
+   *  one of `text`, `picture`, `objects`, `cell`, `page` or `pasteboard`,
+   *  is RESERVED for the target-typed context menus that come later
+   *  (editor ADR 1248): a host that does not serve them leaves such a row
+   *  out rather than showing it in the frame surface's menu. */
   path: string;
   /** Command id this entry invokes. Must be a command the bundle has
    *  registered — the host refuses an entry pointing at nothing, on the
@@ -623,6 +631,26 @@ export interface MenuContribution {
    *  how to replace would be right for `sheet` and `webFrame` and wrong
    *  for precisely the one plugin whose content is native. */
   mode?: "augment" | "replace";
+  /** A heading for this entry's `group`, shown above the group's first
+   *  row when the menu has more than one group. Without it a group is
+   *  divided from its neighbour by a separator only. */
+  groupLabel?: string;
+  /** Makes the row a toggle that shows its state: a tick (`true`), none
+   *  (`false`), or a dash (`"mixed"`, where only part of the target has
+   *  it). A function is read each time the menu renders; a throw shows
+   *  the row unticked. Choosing the row still just runs `command`. */
+  checked?: boolean | "mixed" | (() => boolean | "mixed");
+  /** A label computed each time the menu renders ("Undo brush stroke");
+   *  `null` shows the path's own label, and so does a throw. */
+  labelFor?: () => string | null;
+  /** More words search finds this entry by, in English, beside its label
+   *  and its path ("Sheet" for a row the path calls "Spreadsheets"). */
+  aliases?: readonly string[];
+  /** The paths this entry had before it moved, slash-separated as `path`.
+   *  Each stays a search alias, and a host profile or feature set that
+   *  names the old `menu:` id is read as this entry for the deprecation
+   *  window the host publishes. */
+  formerPaths?: readonly string[];
 }
 
 export interface ContributionSurface {

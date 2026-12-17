@@ -30,7 +30,7 @@ import {
   ThemePanel,
   themeSpec,
   type ThemeRow,
-} from "../../src/panels/theme-panel";
+} from "../../src/panels/color/theme-panel";
 import { mountPanel, unmountAll } from "./harness";
 
 afterEach(unmountAll);

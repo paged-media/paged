@@ -39,7 +39,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 // `vite preview`. The suite loads the page once per test, and the dev server
 // answers each load with a few thousand unbundled modules; the build answers
 // it with a handful of chunks. The e2e build keeps the page's test handles
-// (src/build-flags.ts) and the preview server answers the fixture routes the
+// (src/app/build-flags.ts) and the preview server answers the fixture routes the
 // dev server does (vite.config.ts: /fonts, /corpus/idml, /@fs bytes).
 const E2E_SERVER =
   process.env.PAGED_E2E_SERVER === "preview" ? "preview" : "dev";
@@ -137,6 +137,10 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     viewport: { width: 1600, height: 1000 },
+    // A new user's theme follows the platform (editor ADR 1248 DL-D4);
+    // the suite runs as a dark platform, the theme its specs were written
+    // against. A spec that needs light chooses it or emulates it.
+    colorScheme: "dark",
   },
   webServer:
     E2E_SERVER === "preview"

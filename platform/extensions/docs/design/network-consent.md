@@ -48,7 +48,7 @@ remembered grant is stored in the bundle's own `host.storage` namespace
 Stage 3a is not built as written: the editor ships a fixed `connect-src 'self' blob: data:`
 policy (`editor: apps/canvas/public/_headers`, `editor: apps/canvas/vite.config.ts`) that is
 not derived from the granted origins, so a consented external origin stays unreachable in the
-browser (`editor: apps/canvas/src/plugin-consent.ts`); and the remote-source lane of the
+browser (`editor: apps/canvas/src/plugins/plugin-consent.ts`); and the remote-source lane of the
 paged.data bundle does not go through DuckDB `httpfs` — it gates one `fetch` of its own on
 `consentedOrigins()` and hands the bytes to DuckDB
 (`plugin-data: packages/data-bundle/src/session.ts`)._

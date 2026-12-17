@@ -26,41 +26,41 @@
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
-import { createCommandRegistry } from "@paged-media/shell";
+import { createCommandRegistry, routeAddress } from "@paged-media/shell";
 import { covers, expectNoCommit } from "@paged-media/test-kit";
 
 import {
   APP_KEYBINDINGS,
   APP_MENU_ITEMS,
   buildAppCommands,
-} from "../../../src/app-commands";
+} from "../../../src/commands/app";
 import {
   buildClipboardCommands,
   CLIPBOARD_KEYBINDINGS,
   CLIPBOARD_MENU_ITEMS,
   resolvePaste,
-} from "../../../src/clipboard-commands";
+} from "../../../src/commands/clipboard-commands";
 import {
   buildCoreCommandEntries,
   CORE_COMMAND_MENU_ITEMS,
-} from "../../../src/core-command-entries";
+} from "../../../src/commands/core-command-entries";
 import {
   buildInsertCommands,
   INSERT_KEYBINDINGS,
   INSERT_MENU_ITEMS,
-} from "../../../src/insert-commands";
+} from "../../../src/commands/insert";
 import {
   buildObjectCommands,
   OBJECT_KEYBINDINGS,
   OBJECT_MENU_ITEMS,
-} from "../../../src/object-commands";
-import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/global-light-dialog";
+} from "../../../src/commands/object";
+import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/appearance/global-light-dialog";
 import {
   SELECT_ALL_COMMAND,
   SELECT_ALL_KEYBINDINGS,
   SELECT_ALL_MENU_ITEM,
   spreadItems,
-} from "../../../src/select-all";
+} from "../../../src/commands/select-all";
 import {
   group,
   id,
@@ -244,7 +244,7 @@ describe("SH-201 (UX audit F-28): Cut, Copy, Paste and Duplicate for page items"
       ...CORE_COMMAND_MENU_ITEMS,
       SELECT_ALL_MENU_ITEM,
     ]
-      .map((m) => m.path)
+      .map((m) => routeAddress(m))
       .filter((p) => p.startsWith("Edit/"));
 
   test("the host registers Cut, Copy, Paste, Paste in place and Duplicate", () => {

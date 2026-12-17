@@ -37,7 +37,10 @@ import {
 } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
-import { appBatchDeps, BATCH_COMMAND } from "../../src/panels/batch-dialog";
+import {
+  appBatchDeps,
+  BATCH_COMMAND,
+} from "../../src/panels/automation/batch-dialog";
 import { createHeadlessEditor, type HeadlessEditor } from "./harness";
 
 let ed: HeadlessEditor | null = null;

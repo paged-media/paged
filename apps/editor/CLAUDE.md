@@ -41,7 +41,7 @@ Tailwind.
 - `packages/catalog` (`@paged-media/catalog`) — declarative
   command/panel catalog (bindings + composition nodes). Deps: client.
 - `packages/shell` (`@paged-media/shell`) — editor shell: state
-  contexts, registries, dockview docking substrate, overlays, command
+  contexts, registries, the fixed cockpit layout, overlays, command
   palette, `PagedShell`. Deps: client + catalog + ui, and the type-only
   `plugin-api`: its registry types extend the contract's contribution
   types instead of copying them (ADR 226).
@@ -145,7 +145,7 @@ The engine's `paged-script` crate registers a global `paged.*`
 worker's embedded **Boa** engine. Every script write lands as a
 `Mutation` on the same Operation channel as gestures and panels, so
 edits are undoable. The script-editor panel
-(`apps/canvas/src/panels/script-editor.tsx`) and
+(`apps/canvas/src/panels/automation/script-editor.tsx`) and
 `tests/script-editor.spec.ts` drive it end-to-end.
 
 ## Tests
@@ -168,16 +168,28 @@ headers `SharedArrayBuffer` needs.
 
 The visual + UX source of truth is the **`paged-media/brand`** repo
 (a local design-source checkout): tokens (`colors_and_type.css`),
-content rules (sentence case, mono tabular values, **no emoji**),
-the clean-room icon system, and the cockpit UI kit
-(`ui_kits/editor/`). In this repo:
+content rules (sentence case, **no emoji**), the clean-room icon
+system, and the cockpit UI kit (`ui_kits/editor/`). The Direct Layout
+brief (`docs/design/direct-layout/`, ADRs 1247 and 1248) is the
+normative target and amends it where they differ. In this repo:
 
 - **Tokens** live in `packages/shell/src/styles/theme.css` — the
   `--paged-*` shadcn channels plus resolved layers (`--chrome-*`,
   `--status-*`, `--overlay-*`, `--pg-*`, rhythm/motion). Never
   hardcode hexes in chrome/panels; swatch/ink CONTENT colours stay
-  literal by design. **Dark is the default theme** (ThemeProvider,
-  `paged.theme`); dockview bridges via `dockview-theme-paged`.
+  literal by design. The theme is **System** for a new user (it
+  follows `prefers-color-scheme`); a saved Light or Dark is kept
+  (`state/theme-context.tsx`, `paged.theme`; ADR 1248 DL-D4).
+- **Direct Layout roles** (ADR 1248 DL-D1, ADR 210 amendment of
+  2026-12-17): `--pg-dock-bed`, `--pg-panel`, `--pg-panel-header`,
+  `--pg-bar`, `--pg-text-primary`/`-secondary`, `--pg-field`,
+  `--pg-field-outline`, `--pg-group-perimeter`, `--pg-focus`/`--pg-link`,
+  `--pg-selected-ref`(`-fg`), `--pg-tool-active`(`-fg`),
+  `--pg-warning-*`, `--pg-success-*`, `--shadow-contact`/`-floating`.
+  The interface accent is their **blue**: the focus ring, links, the
+  primary action, the selection in the chrome and the active tool. The
+  brand violet is for brand marks only. `docs/theme-tokens.json` (the
+  public `setTheme` contract) takes additions only.
 - **SVG overlays** author `stroke="var(--overlay-*)"` attributes;
   presentation attributes can't resolve `var()`, so globals.css
   re-applies each token through attribute-selector rules
@@ -185,17 +197,37 @@ the clean-room icon system, and the cockpit UI kit
   guides = violet — the DTP cues.
 - **Fonts**: IBM Plex Sans/Mono self-hosted via fontsource;
   Newsreader Semibold for the `Paged.` wordmark (`.pg-wordmark`).
+  **Values** (a number in a field, a measure, a count, a readout) are
+  Plex Sans with **tabular figures**: `--font-value` with
+  `font-variant-numeric: tabular-nums`, or the `.pg-value` class (ADR 1248
+  DL-D3; the old "mono tabular values" rule is withdrawn). Plex Mono
+  (`--font-mono`) is for code: scripts, the REPL, the journal, paths,
+  XML. Plex Sans falls back to a metric-matched Arial
+  (`"IBM Plex Sans Fallback"`, globals.css).
+- **Density**: Standard (stored `professional`) is the brief's reference
+  geometry — header 48, bar 76, control 32, panel header 38, radii 4/5,
+  dock gutter 6, inset 12, gap 8, pair gap 10 (`--density-*`,
+  `--chrome-*-h`); Compact and Comfortable are × 7/8 and × 9/8 (ADR 1209,
+  amendment of 2026-12-17).
 - **Icons**: three registries (`tool-`/`panel-`/`ui-*`) in
   `packages/ui/src/icons/` (the shell re-exports them) — 24×24 line SVG, currentColor,
   1.5–1.9 stroke. Author new glyphs to those rules; never emoji or
-  third-party sets.
+  third-party sets. The `ui-*` registry spreads in `ui-glyphs-actions.tsx`
+  and `ui-glyphs-grammar.tsx` (the brief's §04 object grammar: frame,
+  shape, content, caret, text selection, frame/content paint,
+  linked/embedded, overset/missing link, parent page/instance, the
+  tool-family corner triangle, the ↗ detail arrow). `catalogue-icons.ts`
+  maps every icon name of the Direct Layout catalogue to a glyph id; a
+  study resolves its icon there (`catalogueIcon`), and
+  `test/icons/catalogue-icons.test.ts` fails on an unmapped name.
 - **Workflow modes**: six cockpit modes registered through
   `registries/mode.ts` (apps declare `toolbarLeft` + `panelSet`;
   the shell renders ModeSwitcher/ContextToolbar/PanelRail and
-  parks per-mode layouts under `paged.layout.mode.<id>`). New
-  product surfaces without engine support ship as VISIBLE stubs
-  (`ComingSoon` in `components/cockpit/kit.tsx`), never
-  fake-interactive.
+  keeps each mode's dock tabs in `paged.cockpit.v1`). A product
+  surface without engine support is omitted in production, never
+  fake-interactive: a stub (`ComingSoon` in `components/cockpit/kit.tsx`)
+  is marked `unbacked` and registered in development builds only
+  (ADR 207, amendment of 2026-12-17; ADR 1248, DL-D6).
 
 ## Conventions
 

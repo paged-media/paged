@@ -32,13 +32,13 @@ import {
   rotationAbout,
   TRANSFORM_SELECTION_COMMAND,
   transformSelectionRefusal,
-} from "../../../src/transform-selection-plan";
-import { buildTransformCommands } from "../../../src/transform-commands";
+} from "../../../src/commands/transform-selection-plan";
+import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import {
   apply,
   type Affine,
   type SpreadTarget,
-} from "../../../src/transform-targets";
+} from "../../../src/commands/transform-targets";
 
 const item = (
   address: string,

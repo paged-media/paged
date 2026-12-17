@@ -18,14 +18,20 @@
  */
 
 // Interface density (editor ADR "Density presets"; strategy §2.5): three
-// presets of the chrome's sizing — Comfortable, Professional (the default)
-// and Compact. A preset is a `data-density` attribute on the editor's root
+// presets of the chrome's sizing — Comfortable, Standard (the default) and
+// Compact. A preset is a `data-density` attribute on the editor's root
 // element that re-points the density tokens of styles/theme.css: control
-// and row heights, icon size, panel padding, section spacing and the
-// chrome bars' heights. It is the interface's size only: the canvas's zoom,
-// the document's geometry and the overlays drawn over it never read these
-// tokens. An editor preference, remembered under `paged.density` (in the
-// editor's storage, state/storage.ts); never an undo step.
+// and row heights, icon size, panel padding and gaps, radii, the dock
+// gutter and the chrome bars' heights. It is the interface's size only:
+// the canvas's zoom, the document's geometry and the overlays drawn over
+// it never read these tokens. An editor preference, remembered under
+// `paged.density` (in the editor's storage, state/storage.ts); never an
+// undo step.
+//
+// Standard is the Direct Layout brief's reference density (editor ADR 1248
+// DL-D3). It was "Professional": the stored value and the command and
+// menu ids keep that name, so a saved choice, a host's profile and a
+// shortcut survive; only the label says Standard.
 
 import { useEffect, useSyncExternalStore } from "react";
 import { defineMessages, t } from "@paged-media/strings";
@@ -40,6 +46,7 @@ import {
 } from "./editor-scope";
 import { editorStorage } from "./storage";
 import { useRegistries } from "./registries-context";
+import { placed } from "../chrome/menu/placement";
 
 export type Density = "comfortable" | "professional" | "compact";
 
@@ -96,14 +103,16 @@ export function useDensity(): Density {
 
 const M = defineMessages("shell.density", {
   comfortable: "Density: comfortable",
-  professional: "Density: professional",
+  professional: "Density: standard",
   compact: "Density: compact",
 });
 
-defineMessages("menu", {
+const MENU = defineMessages("menu", {
   "Interface density": "Interface density",
   Comfortable: "Comfortable",
+  // The menu path keeps the old name (a public id); the row reads Standard.
   Professional: "Professional",
+  Standard: "Standard",
   Compact: "Compact",
 });
 
@@ -144,29 +153,16 @@ export function useDensityCommands(): void {
         handler: to("compact"),
       },
     ];
-    const menus = [
-      {
-        path: "Edit/Settings/Interface density/Comfortable",
-        command: DENSITY_COMMANDS.comfortable,
-        checked: is("comfortable"),
-        order: 80,
-        group: "settings",
-      },
-      {
-        path: "Edit/Settings/Interface density/Professional",
-        command: DENSITY_COMMANDS.professional,
-        checked: is("professional"),
-        order: 81,
-        group: "settings",
-      },
-      {
-        path: "Edit/Settings/Interface density/Compact",
-        command: DENSITY_COMMANDS.compact,
-        checked: is("compact"),
-        order: 82,
-        group: "settings",
-      },
-    ];
+    const menus = (["comfortable", "professional", "compact"] as const).map(
+      (density) =>
+        placed(DENSITY_COMMANDS[density], {
+          checked: is(density),
+          // ADR 1248 DL-D3: the preset is labelled Standard; its id stays.
+          ...(density === "professional"
+            ? { labelFor: () => t(MENU.Standard) }
+            : {}),
+        }),
+    );
     const disposables = [
       ...commands.map((c) => registries.commands.register(c)),
       ...menus.map((m) => registries.menus.register(m)),

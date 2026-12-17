@@ -34,11 +34,11 @@ import {
 
 import { publishDevHandles } from "./app/dev-handles";
 import { chooseLocale, needsCatalogue } from "./app/locale";
-import { DEV_TOOLS, TEST_AFFORDANCES } from "./build-flags";
+import { DEV_TOOLS, TEST_AFFORDANCES } from "./app/build-flags";
 import {
   exposeJournalForTests,
   installGlobalErrorCapture,
-} from "./journal-sink";
+} from "./document/journal-sink";
 import { mountEditor } from "./main";
 
 // ADR 025 — the journal's global net. Without a window.onerror /

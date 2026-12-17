@@ -46,7 +46,7 @@ import {
   type WritableFileHandle,
 } from "@paged-media/shell";
 
-import { debugFlag } from "../debug-flags";
+import { debugFlag } from "./debug-flags";
 import { createReplyChaos } from "./chaos";
 import type { EditorInstance } from "./instance";
 

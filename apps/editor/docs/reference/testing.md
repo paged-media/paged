@@ -11,8 +11,8 @@ successfully applied to the IDML document on the canvas?** — not just
 "did the panel update its DOM".
 
 ```bash
-cd apps/canvas                  # engine wasm arrives via npm (Decision B) —
-                                # `pnpm install` at the repo root suffices
+cd apps/canvas                  # after `bun install` and `moon run core:wasm-pkg`
+                                # at the repo root (the engine wasm is built from the tree)
 npx playwright test tests/e2e   # the whole E2E suite
 npx playwright test tests/e2e/text-ops   # one domain suite
 ```
@@ -156,7 +156,7 @@ errors to hard assertions once a pack is known clean.
 
 ## Interaction contract harness
 
-The interaction contract (`docs/specs/ideas/paged_interaction_specification.md`, §23) asks every
+The interaction contract (`docs/specs/paged_interaction_specification.md`, §23) asks every
 acceptance test to assert the document and its history, never a screenshot alone. The harness in
 `apps/canvas/tests/e2e/harness/` gives each half one call:
 

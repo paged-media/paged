@@ -1,6 +1,7 @@
 # ADR 233 — Panel controls share one kit: named by their row, refusals in words
 
-- **Status:** Accepted 2026-10-19.
+- **Status:** Accepted 2026-10-19. Amended 2026-12-17: a destructive action asks with a stable
+  confirmation, not a timed second click (see ADR 1248).
 - **Scope:** `platform/shared/panel-kit` (`@paged-media/panel-kit`, internal, docs/adr/PM-0002),
   the shell's label rows (`catalog/leaves.tsx`, `catalog/property-field.tsx`,
   `components/cockpit/kit.tsx`), the input primitives of `packages/ui`, and every editor and
@@ -70,3 +71,31 @@ named "✕" (PN-155), and refusals shown as wire JSON or a Rust variant name (PN
 `SmartDialMicro` as thin wrappers) reads every typed number through one parser, says why a value
 is refused, reads "Mixed" for a mixed selection and makes a scrub one undo step. Plugins get it
 as `host.widgets.NumericField`, which closes the panel audit's "shared primitives" item.
+
+## Amendment 2026-12-17: a stable confirmation instead of a timed second click
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(row ADR 233 §1) and the brief's study 11.34.
+
+1. **The confirm step is a confirmation, not an armed button.** `ConfirmButton`'s first click no
+   longer arms the button for four seconds (`CONFIRM_MS` and `ARMED_TITLE` are gone). It opens
+   a confirmation beside the button (`ConfirmDialog`, `role="alertdialog"`): the question
+   naming the target, what survives (`details`), Cancel and the destructive action. Focus
+   starts on Cancel, the safe choice; Tab stays on the two; Escape or Cancel closes it and puts
+   focus back on the button. It does not lapse. A second click on the button is no
+   confirmation: only the confirmation's own button runs the action. The button carries
+   `data-armed` and `aria-expanded` while it is open.
+2. **It re-checks, and belongs to its target.** `recheck` is asked again when the action is
+   confirmed (the same target, the same count); when it no longer holds the confirmation says
+   why and nothing runs. `target` names what the action is about: when it changes the
+   confirmation closes during that render and never runs against the new target.
+3. **`useConfirm` keeps its keys.** `confirm(key, run, request?, from?)` opens `key`'s
+   confirmation (asking again keeps it open), `dialogFor(key)` places it beside its button, and
+   `useConfirm({ target })` closes it when the panel's target changes. Draw's Symbols and
+   Graphic styles, data's record templates and sheet's Workbook and Datasets panels ask this
+   way; the sheet's buttons keep their labels and say "Confirm delete" or "Confirm replace" on
+   the confirmation's action.
+4. **Tests.** `platform/shared/panel-kit/test/controls.dom.test.tsx` (`DL-11.34`: wait past
+   four seconds, Escape, the show remains, a new selected show never inherits the pending
+   confirmation; the re-check; one confirmation at a time), and the module panel tests that
+   delete or replace.

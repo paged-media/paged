@@ -21,7 +21,12 @@
 // region edits and the shape check.
 
 export * from "./types";
-export { resolveProfile, baseProfile } from "./resolve";
+export {
+  resolveProfile,
+  baseProfile,
+  closestPreset,
+  unresolvedPreset,
+} from "./resolve";
 export {
   applyRegionEdit,
   excludedBy,
@@ -35,7 +40,9 @@ export {
   panelRenames,
   deprecationWarning,
   migrateProfileIds,
+  type DeprecatedId,
   type IdAliases,
   type IdDeprecation,
+  type RegionDeprecationId,
 } from "./deprecations";
 export { BUNDLES_ENTRY, filterByRegion, railOffersTool } from "./region-filter";

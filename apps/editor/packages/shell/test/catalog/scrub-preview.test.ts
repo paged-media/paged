@@ -109,3 +109,20 @@ describe("UXI-PNL-005 — a scrub is one undo step", () => {
     expect(f.log).toEqual(["write 1 @k", "write 2 @k", "end k"]);
   });
 });
+
+describe("the arrow steps of one burst are one run (Direct Layout 11.13)", () => {
+  test("steps go out in order under the burst's key, a waiting one replaced by a newer, and none ends the run", async () => {
+    const f = fakeClient();
+    const c = createPreviewCommitter(f.client as never);
+    c.step("s1", f.write(1));
+    c.step("s1", f.write(2));
+    c.step("s1", f.write(3));
+    await frame();
+    expect(f.log).toEqual(["write 1 @s1", "write 3 @s1"]);
+    // A typed commit after the burst is a write of its own (the engine ends
+    // the burst's run at a write without its key).
+    c.commit(null, f.write(9));
+    await frame();
+    expect(f.log).toEqual(["write 1 @s1", "write 3 @s1", "write 9"]);
+  });
+});

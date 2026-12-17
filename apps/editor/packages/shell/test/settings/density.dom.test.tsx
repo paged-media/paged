@@ -18,10 +18,12 @@
  */
 
 // Setting `paged.density` (state/density.ts; editor ADR "Density
-// presets"): Comfortable, Professional (the default) or Compact, applied
-// as `data-density` on the editor's root element — the attribute the
-// density tokens of styles/theme.css key on — and switched by three
-// commands under Edit ▸ Settings ▸ Interface density.
+// presets"): Comfortable, Standard (the default, stored as `professional`;
+// editor ADR 1248 DL-D3) or Compact, applied as `data-density` on the
+// editor's root element — the attribute the density tokens of
+// styles/theme.css key on — and switched by three commands under Edit ▸
+// Settings ▸ Interface density. Standard is the Direct Layout brief's
+// reference geometry; Compact and Comfortable are derived from it.
 
 import { act, cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
@@ -84,7 +86,7 @@ function mount(onRegistries?: (r: ShellRegistries) => void) {
 }
 
 describe("setting paged.density", () => {
-  test("defaults to professional on the editor's root", () => {
+  test("defaults to Standard (stored as professional) on the editor's root", () => {
     covers("setting:paged.density");
     mount();
     expect(getDensity(scope)).toBe("professional");
@@ -151,35 +153,133 @@ describe("setting paged.density", () => {
       const ticked = r.menus
         .list()
         .filter((m) => m.path.startsWith("Edit/Settings/Interface density/"))
-        .filter((m) => m.checked?.(paged))
+        .filter((m) =>
+          typeof m.checked === "function" ? m.checked(paged) : m.checked,
+        )
         .map((m) => m.path);
       expect(ticked).toEqual([
         `Edit/Settings/Interface density/${density[0]!.toUpperCase()}${density.slice(1)}`,
       ]);
     }
+    // The stored value and the ids keep the old name; the row and the
+    // command read Standard (DL-D3).
+    const standard = r.menus.get(
+      "Edit/Settings/Interface density/Professional",
+    )!;
+    expect(standard.labelFor?.(paged)).toBe("Standard");
+    expect(r.commands.get(DENSITY_COMMANDS.professional)?.title).toBe(
+      "Density: standard",
+    );
   });
 
-  test("theme.css re-points the density tokens per preset, and the canvas reads none of them", () => {
-    const css = readFileSync(
-      new URL("../../src/styles/theme.css", import.meta.url),
-      "utf8",
-    );
+  test("theme.css re-points every density token in both other presets", () => {
     for (const density of ["comfortable", "compact"]) {
       expect(css).toContain(`[data-paged-editor][data-density="${density}"]`);
+      expect([...preset(density).keys()].sort()).toEqual(
+        [...DENSITY_TOKENS].sort(),
+      );
     }
-    for (const token of [
-      "--density-control-h",
-      "--density-row-h",
-      "--density-icon",
-      "--density-pad",
-      "--density-section-gap",
-      "--chrome-header-h",
-      "--chrome-toolbar-h",
-      "--chrome-tabstrip-h",
-      "--chrome-titlebar-h",
-      "--chrome-modebar-h",
-    ]) {
-      expect(css).toContain(`${token}:`);
+  });
+
+  test("Standard is the brief's reference geometry (DL-D3)", () => {
+    const brief = readFileSync(
+      new URL(
+        "../../../../docs/design/direct-layout/tokens.css",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const ref = (name: string) =>
+      Number(new RegExp(`${name}:\\s*([\\d.]+)px`).exec(brief)?.[1]);
+    const std = standard();
+    const pairs: Array<[string, string]> = [
+      ["--dl-header-height", "--chrome-header-h"],
+      ["--dl-bar-height", "--density-bar-h"],
+      ["--dl-control-height", "--density-control-h"],
+      ["--dl-panel-header-height", "--density-panel-header-h"],
+      ["--dl-panel-header-height", "--chrome-tabstrip-h"],
+      ["--dl-field-radius", "--density-field-radius"],
+      ["--dl-panel-radius", "--density-panel-radius"],
+      ["--dl-dock-gap", "--density-dock-gutter"],
+      ["--dl-panel-inset", "--density-pad"],
+      ["--dl-control-gap", "--density-gap"],
+      ["--dl-pair-gap", "--density-pair-gap"],
+    ];
+    expect(pairs.map(([, token]) => [token, std.get(token)])).toEqual(
+      pairs.map(([dl, token]) => [token, ref(dl)]),
+    );
+    // The current cockpit's one-row context toolbar keeps its own height;
+    // the 76 px two-row bar is the Direct Layout shell's.
+    expect(std.get("--chrome-toolbar-h")).toBe(44);
+  });
+
+  test("Compact and Comfortable are Standard × 7/8 and × 9/8, to the nearest pixel", () => {
+    const std = standard();
+    for (const [density, factor] of [
+      ["compact", 7 / 8],
+      ["comfortable", 9 / 8],
+    ] as const) {
+      const values = preset(density);
+      const off = DENSITY_TOKENS.filter(
+        (token) =>
+          values.get(token) !== Math.floor(std.get(token)! * factor + 0.5),
+      ).map((token) => `${density} ${token}: ${values.get(token)}`);
+      expect(off).toEqual([]);
     }
+  });
+});
+
+const css = readFileSync(
+  new URL("../../src/styles/theme.css", import.meta.url),
+  "utf8",
+);
+
+/** The density tokens: every `--density-*` and chrome bar height. */
+const DENSITY_TOKENS = [
+  "--density-control-h",
+  "--density-row-h",
+  "--density-icon",
+  "--density-pad",
+  "--density-section-gap",
+  "--density-bar-h",
+  "--density-panel-header-h",
+  "--density-field-radius",
+  "--density-panel-radius",
+  "--density-dock-gutter",
+  "--density-gap",
+  "--density-pair-gap",
+  "--chrome-header-h",
+  "--chrome-toolbar-h",
+  "--chrome-tabstrip-h",
+  "--chrome-titlebar-h",
+  "--chrome-modebar-h",
+] as const;
+
+/** The px values a block declares, by the text that opens it. */
+function pxValues(head: string): Map<string, number> {
+  const at = css.indexOf(head);
+  if (at < 0) throw new Error(`no ${head} block in theme.css`);
+  const body = css
+    .slice(css.indexOf("{", at) + 1, css.indexOf("\n}", at))
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  const out = new Map<string, number>();
+  for (const m of body.matchAll(/(--[\w-]+)\s*:\s*([\d.]+)px\s*;/g))
+    out.set(m[1]!, Number(m[2]));
+  return out;
+}
+
+const standard = (): Map<string, number> => {
+  const all = pxValues(":root,");
+  return new Map(DENSITY_TOKENS.map((t) => [t, all.get(t)!]));
+};
+const preset = (density: string) =>
+  pxValues(`[data-paged-editor][data-density="${density}"]`);
+
+describe("the density tokens", () => {
+  test("Standard defines every density token", () => {
+    const missing = DENSITY_TOKENS.filter(
+      (t) => standard().get(t) === undefined,
+    );
+    expect(missing).toEqual([]);
   });
 });

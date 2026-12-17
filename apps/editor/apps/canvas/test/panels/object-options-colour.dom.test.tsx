@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The colour-resource options panels of src/panels/object-options-panels
+// The colour-resource options panels of src/panels/options/object-options-panels
 // .tsx, schema-driven forms over each object's address (ADR 323):
 //
 //   Swatch Options          swatch:<id>        name, type, tint, alpha,
@@ -33,13 +33,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ComponentType } from "react";
 
-import { CoreCommandDialog } from "../../src/core-command-dialog";
+import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import {
   ColorGroupOptionsPanel,
   GradientOptionsPanel,
   NumberingListOptionsPanel,
   SwatchOptionsPanel,
-} from "../../src/panels/object-options-panels";
+} from "../../src/panels/options/object-options-panels";
 import { apply, richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { optionLabels, rowsByName, runCoreCommand } from "./support/styles";
@@ -85,6 +85,33 @@ describe("Swatch Options panel", () => {
     expect(h.root.querySelector("[data-options-empty]")?.textContent).toBe(
       "This document has no editable swatches.",
     );
+  });
+
+  test("swatches that cannot be read: not the empty state, but what failed and Retry", async () => {
+    covers("panel:paged.swatch-options");
+    const h = await mount();
+    const client = h.client as unknown as {
+      collection(name: string): Promise<unknown[]>;
+    };
+    const real = client.collection.bind(h.client);
+    let failing = true;
+    client.collection = (name: string) =>
+      failing && name === "swatches"
+        ? Promise.reject(new Error("the engine is not answering"))
+        : real(name);
+    await h.mutate({
+      op: "insertTextFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [300, 300, 380, 380] },
+    } as never);
+    await h.settle();
+    expect(h.root.querySelector("[data-options-empty]")).toBeNull();
+    expect(
+      h.root.querySelector("[data-panel-load-failed]")?.textContent,
+    ).toContain("Swatch Options: the document's list could not be read.");
+    failing = false;
+    await h.click(h.root.querySelector("[data-panel-retry]")!);
+    expect(h.root.querySelector("[data-panel-load-failed]")).toBeNull();
+    expect(optionLabels(picker(h, "swatch"))).toEqual(["Red", "Spot"]);
   });
 
   test("the picker lists the document's swatches; a pick targets that swatch and seeds the colour", async () => {

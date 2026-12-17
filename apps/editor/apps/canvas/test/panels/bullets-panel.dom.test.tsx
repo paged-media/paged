@@ -27,7 +27,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { BulletsPanel } from "../../src/panels/concept/bullets-panel";
+import { BulletsPanel } from "../../src/panels/type/bullets-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { listScene, type ListScene } from "./support/options";
 

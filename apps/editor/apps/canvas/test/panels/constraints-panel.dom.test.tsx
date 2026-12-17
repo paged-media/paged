@@ -28,7 +28,7 @@ import { publicationIssuesOf } from "@paged-media/shell";
 
 import { addConstraint } from "../../src/constraints/add-constraint";
 import { useDesignConstraintsSource } from "../../src/constraints/source";
-import { ConstraintsPanel } from "../../src/panels/constraints-panel";
+import { ConstraintsPanel } from "../../src/panels/output/constraints-panel";
 import { mountPanel, unmountAll } from "./harness";
 import { shapesScene } from "./fixtures";
 

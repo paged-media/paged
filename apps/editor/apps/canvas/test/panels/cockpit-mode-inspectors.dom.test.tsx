@@ -33,7 +33,7 @@ import {
   OutputReadinessPanel,
   ReviewInspectorPanel,
   StoryInspectorPanel,
-} from "../../src/panels/cockpit/mode-inspectors";
+} from "../../src/panels/review/mode-inspectors";
 import { apply, richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {

@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { OutlinePanel } from "../../src/panels/outline-panel";
+import { OutlinePanel } from "../../src/panels/structure/outline-panel";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {

@@ -29,7 +29,9 @@
 //   panel        host: `BUILT_IN_PANELS`; plugins: manifest `panels`
 //   tool         host: `BUILT_IN_TOOLS` (minus `status: "planned"`);
 //                plugins: manifest `tools`
-//   menu         host: every `{ path, command }` literal; plugins: every
+//   menu         host: every `{ path, command }` literal (a route's,
+//                `{ command, path, label }`, is `path/label`: the
+//                placement tables, editor ADR 1248); plugins: every
 //                `contribute.menu(…)` call, through its loops and tables
 //   keybinding   host: every `{ key, command }` literal; plugins: every
 //                `contribute.keybinding(…)` call
@@ -125,22 +127,7 @@ export const DYNAMIC_SITES = new Map([
       "the user's recorded actions, made at run time; record, stop and play are listed inline.",
   ],
   [
-    "command apps/editor/packages/shell/src/bundles/loader.ts",
-    "the worker-bundle protocol's passthrough: it registers whatever command a sandboxed " +
-      "bundle sends over postMessage; the bundles' own ids are enumerated from their manifests.",
-  ],
-  [
-    "keybinding apps/editor/packages/shell/src/bundles/loader.ts",
-    "the worker-bundle protocol's passthrough for a sandboxed bundle's keybindings; no " +
-      "first-party bundle uses the worker protocol, so there is nothing static to enumerate.",
-  ],
-  [
-    "menu apps/editor/packages/shell/src/bundles/loader.ts",
-    "the worker-bundle protocol's passthrough for a sandboxed bundle's menu entries; no " +
-      "first-party bundle uses the worker protocol, so there is nothing static to enumerate.",
-  ],
-  [
-    "keybinding apps/editor/packages/shell/src/PagedShell.tsx",
+    "keybinding apps/editor/packages/shell/src/shell/debug.tsx",
     "not a registration: the journal's state snapshot maps registries.keybindings.list() " +
       "to { key, command } pairs, which has the shape of a binding but registers nothing.",
   ],
@@ -317,6 +304,18 @@ const asText = (v) =>
       ? { pattern: v.glob }
       : { unknown: true };
 
+/** A menu row's `formerPaths` (editor ADR 1248): the addresses it had
+ *  before a move, when written as a literal list of strings. */
+function formerPathsOf(node) {
+  const list = unwrap(node);
+  if (list?.type !== "ArrayExpression") return undefined;
+  const paths = list.elements
+    .map((e) => unwrap(e))
+    .filter((e) => e?.type === "StringLiteral")
+    .map((e) => e.value);
+  return paths.length > 0 ? paths : undefined;
+}
+
 // ── host (the editor itself) ─────────────────────────────────────────
 
 const HOST_ROOTS = ["apps/editor/apps/canvas/src", "apps/editor/packages"];
@@ -361,13 +360,24 @@ function scanShapes(ev, root, files, origin, owner) {
         val("path") &&
         val("command")
       ) {
-        for (const [path, command] of valuesOf(
-          ev,
-          [val("path"), val("command")],
-          n,
-        ))
+        // Editor ADR 1248 — a route (`{ command, path, label }`, the
+        // placement tables) sits AT its path; its address, the public id,
+        // is the path and the label. An item's path is its address.
+        const routed = props.has("label") && val("label");
+        const parts = routed
+          ? [val("path"), val("command"), val("label")]
+          : [val("path"), val("command")];
+        for (const [at_, command, label] of valuesOf(ev, parts, n)) {
+          const path = !routed
+            ? at_
+            : typeof at_ === "string" && typeof label === "string"
+              ? at_ === ""
+                ? label
+                : `${at_}/${label}`
+              : null;
           found.menu.push({
-            ...asText(path),
+            ...(path === null ? { unknown: true } : asText(path)),
+            formerPaths: formerPathsOf(val("formerPaths")),
             command:
               typeof command === "string"
                 ? command
@@ -379,6 +389,7 @@ function scanShapes(ev, root, files, origin, owner) {
             origin,
             owner,
           });
+        }
       }
       if (
         props.has("key") &&
@@ -489,7 +500,8 @@ function constValue(ev, root, file, name) {
 
 // ── plugins (the bundles the editor loads) ───────────────────────────
 
-const BUNDLE_TABLE = "apps/editor/apps/canvas/src/plugin-bundle-table.ts";
+const BUNDLE_TABLE =
+  "apps/editor/apps/canvas/src/plugins/plugin-bundle-table.ts";
 
 function loadedBundles(root, packages) {
   const src = readFileSync(join(root, BUNDLE_TABLE), "utf8");
@@ -548,7 +560,14 @@ function pluginScan(ev, root, bundle) {
         )) {
           if (typeof path !== "string" || typeof command !== "string")
             out.unresolved.push({ kind: "menu", at, file: f });
-          else out.menu.push({ id: path, command, at, file: f });
+          else
+            out.menu.push({
+              id: path,
+              command,
+              at,
+              file: f,
+              formerPaths: formerPathsOf(v("formerPaths")),
+            });
         }
       } else {
         if (!v("key") || !v("command")) {
@@ -796,6 +815,7 @@ export function enumerateSurface(root) {
           owner: s.owner,
           source: s.at,
           command: s.command,
+          ...(s.formerPaths ? { formerPaths: s.formerPaths } : {}),
         });
       else if (s.pattern !== undefined) patterns.push({ kind, ...s });
       else unresolved.push({ kind, at: s.at, file: s.file });
@@ -864,7 +884,12 @@ export function enumerateSurface(root) {
         });
     const scan = pluginScan(ev, root, b);
     for (const m of scan.menu)
-      add("menu", m.id, { ...rest, source: m.at, command: m.command });
+      add("menu", m.id, {
+        ...rest,
+        source: m.at,
+        command: m.command,
+        ...(m.formerPaths ? { formerPaths: m.formerPaths } : {}),
+      });
     for (const k of scan.keybinding)
       add("keybinding", k.id, { ...rest, source: k.at, command: k.command });
     for (const u of scan.unresolved) unresolved.push(u);

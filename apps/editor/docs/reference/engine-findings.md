@@ -313,7 +313,7 @@ pathfinder verbs remove their inputs through the same path.
 removed item's own ref from any group that holds it (capturing the
 group + slot in the inverse, as `z_slot` is captured).
 
-**What the editor does meanwhile** (`apps/canvas/src/object-commands.ts`):
+**What the editor does meanwhile** (`apps/canvas/src/commands/object/`):
 a selected item inside a group that is staying is refused before the
 wire; for everything else the member tables of the surviving groups are
 read back after the delete and, on a difference, the delete is undone
@@ -660,7 +660,7 @@ covered by `scripts/spread-pages.test.mjs` with a fixture page list.
 **Suite anchor.** `e2e/pasteboard-chrome.spec.ts`: AC-PASTEBOARD-1
 places by the marquee (nothing the selection held was on that page),
 AC-PASTEBOARD-2 by an origin the selection held;
-`scripts/spread-pages.test.mjs` (`pnpm test:spread-pages`) the page
+`scripts/spread-pages.test.mjs` (`bun run test:spread-pages`) the page
 summaries' path.
 
 ---

@@ -45,7 +45,7 @@ import {
 } from "@paged-media/shell";
 import { buildFixtureIdml, covers } from "@paged-media/test-kit";
 
-import { createEditorNativeDocumentBackend } from "../../src/plugin-native-document";
+import { createEditorNativeDocumentBackend } from "../../src/plugins/plugin-native-document";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 
 const MODES: ModeContribution[] = [

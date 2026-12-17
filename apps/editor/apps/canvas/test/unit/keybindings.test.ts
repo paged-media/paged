@@ -44,12 +44,12 @@ import {
   SLIDE_NORMAL_VIEW_KEYS,
 } from "@paged-media/slide";
 
-import { APP_KEYBINDINGS } from "../../src/app-commands";
-import { INSERT_KEYBINDINGS } from "../../src/insert-commands";
-import { OBJECT_KEYBINDINGS } from "../../src/object-commands";
-import { SELECT_ALL_KEYBINDINGS } from "../../src/select-all";
-import { VIEW_KEYBINDINGS } from "../../src/view-commands";
-import { TEXT_FORMAT_KEYBINDINGS } from "../../src/text-format-commands";
+import { APP_KEYBINDINGS } from "../../src/commands/app";
+import { INSERT_KEYBINDINGS } from "../../src/commands/insert";
+import { OBJECT_KEYBINDINGS } from "../../src/commands/object";
+import { SELECT_ALL_KEYBINDINGS } from "../../src/commands/select-all";
+import { VIEW_KEYBINDINGS } from "../../src/commands/view-commands";
+import { TEXT_FORMAT_KEYBINDINGS } from "../../src/commands/text-format-commands";
 
 const TABLES: KeybindingContribution[] = [
   ...APP_KEYBINDINGS,

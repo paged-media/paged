@@ -43,6 +43,7 @@ import {
   type ValueStore,
 } from "../state/editor-scope";
 import { useRegistries } from "../state/registries-context";
+import { placed } from "../chrome/menu/placement";
 
 export const FOCUS_WORKSPACE_COMMAND = "paged.view.focusWorkspace";
 
@@ -103,13 +104,11 @@ export function useFocusWorkspaceCommand(): void {
           command: FOCUS_WORKSPACE_COMMAND,
         }),
       ),
-      registries.menus.register({
-        path: "View/Focus workspace",
-        command: FOCUS_WORKSPACE_COMMAND,
-        checked: (paged) => isFocusWorkspace(scopeOf(paged)),
-        order: 95,
-        group: "workspace",
-      }),
+      registries.menus.register(
+        placed(FOCUS_WORKSPACE_COMMAND, {
+          checked: (paged) => isFocusWorkspace(scopeOf(paged)),
+        }),
+      ),
     ];
     return () => {
       for (const d of disposables) d.dispose();

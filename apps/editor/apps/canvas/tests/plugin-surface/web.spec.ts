@@ -46,7 +46,7 @@ import { fixturePath } from "../e2e/harness/fixtures";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /** The manifest THE APP RESOLVES (apps/canvas/node_modules), not the
- *  pnpm store and not the plugin repo. */
+ *  package store and not the plugin repo. */
 const MANIFEST = JSON.parse(
   readFileSync(
     pathResolve(HERE, "../../node_modules/@paged-media/web/manifest.json"),

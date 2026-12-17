@@ -33,3 +33,52 @@ export function queryEditor<E extends Element = Element>(
     ? null
     : document.querySelector<E>(selector);
 }
+
+/** The canvas viewport the cockpit tags. */
+const VIEWPORT = "[data-paged-viewport]";
+
+/** Chrome a press can land on INSIDE the viewport: a control drawn over
+ *  the canvas (the Proof badge's button, a surface's input, a scrollbar)
+ *  is not the canvas. */
+const CHROME_OVER_CANVAS = [
+  "button",
+  "a[href]",
+  "input",
+  "select",
+  "textarea",
+  '[contenteditable="true"]',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="menu"]',
+  '[role="menuitem"]',
+  '[role="toolbar"]',
+  '[role="dialog"]',
+  '[role="scrollbar"]',
+  '[role="slider"]',
+  '[role="tab"]',
+].join(",");
+
+/**
+ * Did a press at `target` land on the document canvas of the editor whose
+ * root is `root` (the page's when null): its pages and pasteboard, not
+ * chrome? A press outside the viewport (a panel, the filmstrip, a
+ * scrollbar, the host page, another editor) did not, nor did one on a
+ * control drawn over the canvas. A loaded thread and an armed placement
+ * act only on a canvas press; any other press passes through and leaves
+ * them loaded (Direct Layout R02).
+ */
+export function pressOnCanvas(
+  root: ParentNode | null,
+  target: EventTarget | null,
+): boolean {
+  const viewport = queryEditor(root, VIEWPORT);
+  const node =
+    target && typeof (target as Node).nodeType === "number"
+      ? (target as Node)
+      : null;
+  if (!viewport || !node || !viewport.contains(node)) return false;
+  // An element, or the element a text node sits in.
+  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  const control = element?.closest(CHROME_OVER_CANVAS);
+  return !control || !viewport.contains(control);
+}

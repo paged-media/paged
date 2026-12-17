@@ -22,6 +22,7 @@
 // writes one engine op at the caret; a bare form command opens its panel;
 // a missing caret is reported in words.
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import { REFERENCE_INSERT_COMMANDS } from "@paged-media/helpers";
@@ -32,7 +33,7 @@ import {
   REFERENCE_ENTRIES,
   REFERENCE_MENU_ITEMS,
   type ReferenceDeps,
-} from "../../../src/reference-commands";
+} from "../../../src/commands/reference-commands";
 
 function rig(caret = true) {
   const sent: unknown[] = [];
@@ -117,7 +118,7 @@ describe("the reference inserts", () => {
   });
 
   test("the Type menu lists them", () => {
-    expect(REFERENCE_MENU_ITEMS.map((m) => m.path)).toEqual([
+    expect(REFERENCE_MENU_ITEMS.map((m) => routeAddress(m))).toEqual([
       "Type/Insert footnote",
       "Type/Insert endnote",
       "Type/Insert bookmark…",

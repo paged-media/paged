@@ -38,8 +38,8 @@ const opened: Array<{
 
 // The dialog is a React form; the doors only ask it to open. Observe the
 // ask, keep the rest of the module.
-const dialog = await import("../../../src/core-command-dialog");
-mock.module("../../../src/core-command-dialog", () => ({
+const dialog = await import("../../../src/commands/core-command-dialog");
+mock.module("../../../src/commands/core-command-dialog", () => ({
   ...dialog,
   openCoreCommand: (
     _scope: unknown,
@@ -53,7 +53,7 @@ const {
   CORE_COMMAND_ENTRIES,
   CORE_COMMAND_MENU_ITEMS,
   RUN_CORE_COMMAND,
-} = await import("../../../src/core-command-entries");
+} = await import("../../../src/commands/core-command-entries");
 
 const EXPECTED_DOORS = [
   "paged.core.runCommand",

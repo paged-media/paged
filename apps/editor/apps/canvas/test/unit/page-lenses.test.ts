@@ -39,7 +39,7 @@ import {
   matches,
   pageLabel,
   recordsOf,
-} from "../../src/panels/cockpit/page-lenses";
+} from "../../src/panels/pages/page-lenses";
 
 const rect = (id: string) => ({ kind: "rectangle", id }) as ElementId;
 

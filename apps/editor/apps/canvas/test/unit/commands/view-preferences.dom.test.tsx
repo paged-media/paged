@@ -30,21 +30,23 @@ import {
   createCommandRegistry,
   createEditorScope,
   EditorScopeProvider,
-  resetViewPreferences,
   setViewPreferences,
+  routeAddress,
 } from "@paged-media/shell";
 
 import {
   openViewPreferences,
   ViewPreferencesDialog,
-} from "../../../src/panels/view-preferences-dialog";
-import { buildViewCommands, VIEW_MENU_ITEMS } from "../../../src/view-commands";
+} from "../../../src/panels/view/view-preferences-dialog";
+import {
+  buildViewCommands,
+  VIEW_MENU_ITEMS,
+} from "../../../src/commands/view-commands";
 import { memoryStorage } from "../settings/memory-storage";
 
 afterEach(() => {
   cleanup();
   unstubAllGlobals();
-  resetViewPreferences();
 });
 
 const dialogs = () =>
@@ -60,9 +62,8 @@ describe("paged.view.guidesAndGridPreferences", () => {
       "setting:paged.viewPreferences",
     );
     stubGlobal("localStorage", memoryStorage());
-    resetViewPreferences();
-    setViewPreferences({ gridSubdivisions: 4, gridColor: "#336699" });
     const scope = createEditorScope();
+    setViewPreferences(scope, { gridSubdivisions: 4, gridColor: "#336699" });
     const registry = createCommandRegistry(() => ({ scope }) as never);
     for (const c of buildViewCommands({
       rotateView: () => {},
@@ -105,9 +106,11 @@ describe("paged.view.guidesAndGridPreferences", () => {
     );
     expect(dialogs()).toHaveLength(0);
     expect(
-      VIEW_MENU_ITEMS.find(
-        (m) => m.command === "paged.view.guidesAndGridPreferences",
-      )?.path,
+      routeAddress(
+        VIEW_MENU_ITEMS.find(
+          (m) => m.command === "paged.view.guidesAndGridPreferences",
+        )!,
+      ),
     ).toBe("View/Guides & grid preferences…");
   });
 });

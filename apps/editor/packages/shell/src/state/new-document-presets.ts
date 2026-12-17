@@ -18,7 +18,7 @@
  */
 
 // The New document dialog's model (editor ADR 1220; UX audit F-04; the UX
-// strategy's §6.5; task DF5 of interaction-plan.md). PURE: the purpose
+// strategy's §6.5; task DF5 of docs/archive/editor/interaction-plan.md). PURE: the purpose
 // presets, the setup a document is created from, its validation, the
 // stored shape (ADR 247) and the geometry of the dialog's miniature
 // preview. Lengths are points, the model's unit; the dialog shows them in

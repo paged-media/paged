@@ -41,7 +41,7 @@ import {
   readLastDocument,
   recentDocuments,
   reopenLastDocument,
-} from "../../../src/session-continuity";
+} from "../../../src/document/session-continuity";
 
 const entry = (id: string, updatedAt: number): DocumentEntry => ({
   id,

@@ -24,16 +24,14 @@ import { extname, resolve, sep } from "node:path";
 import { headersFor, type HeaderRule } from "./headers.ts";
 import { HOST } from "./identity.ts";
 
-/** The type of every file the editor's build emits, by extension. The
- *  build emits one worker with a `.ts` name (the shell's sample bundle);
- *  it is JavaScript. `scripts/package.mjs` refuses a build with a file
- *  whose extension is missing here, so nothing ships as
- *  application/octet-stream by accident. */
+/** The type of every file the editor's build emits, by extension.
+ *  `scripts/package.mjs` refuses a build with a file whose extension is
+ *  missing here, so nothing ships as application/octet-stream by
+ *  accident. */
 export const MIME: Readonly<Record<string, string>> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8",
-  ".ts": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".wasm": "application/wasm",

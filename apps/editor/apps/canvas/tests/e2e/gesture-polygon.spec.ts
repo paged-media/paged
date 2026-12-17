@@ -88,7 +88,7 @@ async function setPolygonOption(
   // Commit the change (React onChange fires on input; blur for safety).
   await input.blur();
   // DISMISS the popover. The T8 popover renders a full-screen click-away
-  // overlay (ToolRail.tsx, zIndex 50, inset 0) that closes it on click —
+  // overlay (chrome/rail/ToolSlot.tsx, zIndex 50, inset 0) that closes it on click —
   // and that overlay sits OVER the canvas, so a subsequent drag would
   // land on the overlay (closing the popover) instead of starting the
   // gesture. Click the off-canvas top-left corner to dismiss it (Escape

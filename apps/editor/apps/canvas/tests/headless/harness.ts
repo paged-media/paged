@@ -110,7 +110,7 @@ import {
   buildAppCommands,
   APP_KEYBINDINGS,
   APP_MENU_ITEMS,
-} from "../../src/app-commands";
+} from "../../src/commands/app";
 import {
   arrangeSelection,
   buildObjectCommands,
@@ -130,46 +130,49 @@ import {
   OBJECT_KEYBINDINGS,
   OBJECT_MENU_ITEMS,
   type ObjectCommandDeps,
-} from "../../src/object-commands";
+} from "../../src/commands/object";
 import {
   buildStrokeDashCommands,
   STROKE_DASH_DIAGNOSTIC_SOURCE,
-} from "../../src/stroke-dash-commands";
+} from "../../src/commands/stroke-dash-commands";
 import {
   APPEARANCE_DIAGNOSTIC_SOURCE,
   buildAppearanceCommands,
-} from "../../src/appearance-commands";
-import { buildStarCommands, STAR_MENU_ITEMS } from "../../src/star-commands";
+} from "../../src/commands/appearance-commands";
+import {
+  buildStarCommands,
+  STAR_MENU_ITEMS,
+} from "../../src/commands/star-commands";
 import {
   buildBarcodeCommands,
   BARCODE_MENU_ITEMS,
-} from "../../src/barcode-commands";
+} from "../../src/commands/barcode-commands";
 import {
   buildReflectCommands,
   REFLECT_MENU_ITEMS,
-} from "../../src/reflect-commands";
-import { openReflectOptions } from "../../src/panels/reflect-dialog";
+} from "../../src/commands/reflect-commands";
+import { openReflectOptions } from "../../src/panels/geometry/reflect-dialog";
 import {
   buildCornerCommands,
   CORNER_DIAGNOSTIC_SOURCE,
-} from "../../src/corner-commands";
+} from "../../src/commands/corner-commands";
 import {
   buildTextFormatCommands,
   TEXT_FORMAT_DIAGNOSTIC_SOURCE,
   TEXT_FORMAT_KEYBINDINGS,
   TEXT_FORMAT_MENU_ITEMS,
-} from "../../src/text-format-commands";
+} from "../../src/commands/text-format-commands";
 import {
   buildPathfinderCommands,
   PATHFINDER_DIAGNOSTIC_SOURCE,
-} from "../../src/pathfinder-commands";
+} from "../../src/commands/pathfinder-commands";
 import {
   buildClipboardCommands,
   CLIPBOARD_DIAGNOSTIC_SOURCE,
   CLIPBOARD_KEYBINDINGS,
   CLIPBOARD_MENU_ITEMS,
   type SystemClipboard,
-} from "../../src/clipboard-commands";
+} from "../../src/commands/clipboard-commands";
 import {
   addPage,
   buildInsertCommands,
@@ -185,13 +188,13 @@ import {
   INSERT_KEYBINDINGS,
   INSERT_MENU_ITEMS,
   type InsertReport,
-} from "../../src/insert-commands";
+} from "../../src/commands/insert";
 import { generateImageHandler } from "../../src/ml/generate-image";
 import {
   SELECT_ALL_COMMAND,
   SELECT_ALL_KEYBINDINGS,
   SELECT_ALL_MENU_ITEM,
-} from "../../src/select-all";
+} from "../../src/commands/select-all";
 import {
   FIND_COMMANDS,
   FIND_KEYBINDINGS,
@@ -200,53 +203,56 @@ import {
 import {
   buildCoreCommandEntries,
   CORE_COMMAND_MENU_ITEMS,
-} from "../../src/core-command-entries";
-import { invokeCoreCommand } from "../../src/core-command-dialog";
+} from "../../src/commands/core-command-entries";
+import { invokeCoreCommand } from "../../src/commands/core-command-dialog";
 import {
   GLOBAL_LIGHT_COMMANDS,
   GLOBAL_LIGHT_MENU_ITEMS,
-} from "../../src/panels/global-light-dialog";
+} from "../../src/panels/appearance/global-light-dialog";
 import {
   buildTransformEachDialogCommands,
   TRANSFORM_EACH_MENU_ITEMS,
-} from "../../src/panels/transform-each-dialog";
+} from "../../src/panels/geometry/transform-each-dialog";
 import {
   BATCH_MENU_ITEMS,
   buildBatchCommands,
-} from "../../src/panels/batch-dialog";
-import { COCKPIT_MENU_SEAMS } from "../../src/cockpit-menus";
-import { buildTransformCommands } from "../../src/transform-commands";
-import { editorObjectsOf } from "../../src/object-model";
+} from "../../src/panels/automation/batch-dialog";
+import { COCKPIT_MENU_SEAMS } from "../../src/commands/cockpit-menus";
+import { buildTransformCommands } from "../../src/commands/transform-commands";
+import { editorObjectsOf } from "../../src/document/object-model";
 import type { ObjectRegistry } from "@paged-media/plugin-sdk";
 import {
   createEditorHostOptions,
   hostOptionsForPlugin,
   type EditorHostOptions,
-} from "../../src/plugin-host-options";
+} from "../../src/plugins/plugin-host-options";
 import {
   createEditorConsentBackend,
   type EditorConsent,
-} from "../../src/plugin-consent";
+} from "../../src/plugins/plugin-consent";
 import {
   createDocumentIdentity,
   memoryHandleStore,
   type DocumentIdentity,
-} from "../../src/document-identity";
+} from "../../src/document/document-identity";
 import {
   createEditorSecretStore,
   type EditorSecretStore,
-} from "../../src/plugin-secret-store";
-import { pageDoorsOf } from "../../src/plugin-pages";
-import { createEditorDocuments } from "../../src/plugin-documents";
-import { createEditorNativeDocumentBackend } from "../../src/plugin-native-document";
+} from "../../src/plugins/plugin-secret-store";
+import { pageDoorsOf } from "../../src/plugins/plugin-pages";
+import { createEditorDocuments } from "../../src/plugins/plugin-documents";
+import { createEditorNativeDocumentBackend } from "../../src/plugins/plugin-native-document";
 import {
   createWillSaveRegistry,
   type WillSaveRegistry,
-} from "../../src/plugin-will-save";
-import type { ModuleManifest } from "../../src/plugin-modules";
-import type { BundleWorkerModuleResolver } from "../../src/plugin-worker";
-import { PLUGIN_BUNDLES } from "../../src/plugin-bundle-table";
-import { problemsOf, type ProblemEntry } from "../../src/panels/problems-store";
+} from "../../src/plugins/plugin-will-save";
+import type { ModuleManifest } from "../../src/plugins/plugin-modules";
+import type { BundleWorkerModuleResolver } from "../../src/plugins/plugin-worker";
+import { PLUGIN_BUNDLES } from "../../src/plugins/plugin-bundle-table";
+import {
+  problemsOf,
+  type ProblemEntry,
+} from "../../src/panels/review/problems-store";
 
 // ------------------------------------------------------------------ fonts
 
@@ -851,7 +857,7 @@ export async function createHeadlessEditor(
   } as unknown as PagedEditor;
 
   // The object registry reads the editor lazily and arms the Boa host
-  // bridge on the client (mount.tsx: `objects.setEditor(paged)`).
+  // bridge on the client (plugin-bundles.tsx: `objects.setEditor(paged)`).
   editorObjectsOf(scope).setEditor(editor as unknown as ContractEditor);
 
   const setSelection = async (ids: ElementId[]) => {
@@ -1038,7 +1044,7 @@ export async function createHeadlessEditor(
       ]),
     () => problemsSink.clear(CORNER_DIAGNOSTIC_SOURCE),
   );
-  // `paged.text.*` on the live text selection, as mount.tsx registers them.
+  // `paged.text.*` on the live text selection, as register-commands.ts registers them.
   const textFormatCommands = buildTextFormatCommands(
     {
       client,

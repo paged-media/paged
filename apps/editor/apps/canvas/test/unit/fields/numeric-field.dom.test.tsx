@@ -20,12 +20,13 @@
 // The one numeric field (packages/ui inputs/NumericField.tsx): a scrub is
 // one commit with live previews under one coalesce key, Escape restores, a
 // mixed selection reads "Mixed", a refused value says why, a relative entry
-// over a mixed selection goes to each object, the bound badge, the locale's
-// decimal comma.
+// over a mixed selection goes to each object, the bound badge, a decimal
+// comma in every locale and no thousands grouping (Direct Layout R03).
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { useState } from "react";
 
 import {
   BUILT_IN_LOCALES,
@@ -36,18 +37,15 @@ import {
 import {
   NumericField,
   POINTS_PER_UNIT,
-  resetDocumentUnit,
   type NumericCommitMeta,
 } from "@paged-media/ui";
 
 beforeEach(() => {
   localStorage.clear();
-  resetDocumentUnit();
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  resetDocumentUnit();
   // A StringsProvider makes its strings the active ones; back to English.
   setActiveStrings(createStrings());
 });
@@ -194,10 +192,11 @@ describe("UXI-PNL-005 — the one numeric field commits by input type @uxi:UXI-P
     await user.clear(input(container));
     await user.type(input(container), "10 mm + 2 pt{Enter}");
     expect(onCommit).toHaveBeenCalledTimes(1);
-    // 10 mm + 2 pt is 10.7056 mm, committed as shown: to the unit's digits.
+    // 10 mm + 2 pt is 10.7056 mm, committed at full precision: the shown
+    // digits never become the value (ADR 1216, amended by ADR 1248).
     expect(onCommit.mock.calls[0]![0]).toBeCloseTo(
-      10.71 * POINTS_PER_UNIT.mm,
-      6,
+      10 * POINTS_PER_UNIT.mm + 2,
+      9,
     );
     expect(onCommit.mock.calls[0]![1].source).toBe("type");
     rerender(
@@ -393,5 +392,119 @@ describe("UXI-PNL-011 — a data-bound value shows its binding", () => {
         .querySelector("[data-numeric-field]")!
         .hasAttribute("data-bound"),
     ).toBe(true);
+  });
+});
+
+// Direct Layout R03 (editor ADR 1248, amending ADR 1216): A4's width shown
+// in inches is 8.268. Stepped in de-AT, in en-US and after a pasted comma
+// decimal, the stored width moves by exactly one step, and neither 8.268
+// nor 8,268 is read as a thousands value.
+
+/** A4's width, 210 mm, in points. */
+const A4_WIDTH_PT = (210 / 25.4) * 72;
+/** One step of the width field in inches: an inch, in points. */
+const ONE_INCH_PT = POINTS_PER_UNIT.in;
+
+/** A width field as the inspector and the control bar mount it: a length
+ *  shown in inches whose owner stores each commit and hands it back. */
+function WidthField({
+  onCommit,
+}: {
+  onCommit: (v: number, m: NumericCommitMeta) => void;
+}) {
+  const [pt, setPt] = useState(A4_WIDTH_PT);
+  return (
+    <NumericField
+      length
+      unit="in"
+      label="W"
+      value={pt}
+      onCommit={(v, m) => {
+        onCommit(v, m);
+        setPt(v);
+      }}
+    />
+  );
+}
+
+function widthIn(locale: string) {
+  const onCommit = mock((_v: number, _m: NumericCommitMeta) => {});
+  const view = render(
+    <StringsProvider
+      strings={createStrings(
+        locale,
+        locale.startsWith("de") ? BUILT_IN_LOCALES.de : {},
+      )}
+    >
+      <WidthField onCommit={onCommit} />
+    </StringsProvider>,
+  );
+  return { field: input(view.container), commits: onCommit.mock.calls };
+}
+
+describe("DL-R03 — numeric entry never groups thousands", () => {
+  for (const locale of ["de-AT", "en-US"])
+    test(`${locale}: one arrow step moves A4's width in inches by one step`, async () => {
+      const user = userEvent.setup();
+      const { field, commits } = widthIn(locale);
+      expect(field.value).toBe("8.268 in");
+      await user.click(field);
+      await user.keyboard("{ArrowUp}");
+      expect(commits).toHaveLength(1);
+      expect(commits[0]![1].source).toBe("step");
+      // From the stored width, not from the rounded "8.268" (which moved
+      // it by the rounding too) nor from 8268 (a thousands reading).
+      expect(commits[0]![0]).toBeCloseTo(A4_WIDTH_PT + ONE_INCH_PT, 6);
+      expect(field.value).toBe("9.268");
+      await user.keyboard("{ArrowDown}");
+      expect(commits[1]![0]).toBeCloseTo(A4_WIDTH_PT, 6);
+    });
+
+  for (const [locale, pasted] of [
+    ["en-US", "8,268"],
+    ["en-US", "8.268"],
+    ["de-AT", "8.268"],
+    ["de-AT", "8,268"],
+  ] as const)
+    test(`${locale}: a pasted "${pasted}" is 8.268 in, and a step moves it by one step`, async () => {
+      const user = userEvent.setup();
+      const { field, commits } = widthIn(locale);
+      await user.click(field);
+      await user.clear(field);
+      await user.paste(pasted);
+      await user.keyboard("{Enter}");
+      expect(commits).toHaveLength(1);
+      expect(commits[0]![0]).toBeCloseTo(8.268 * ONE_INCH_PT, 9);
+      expect(field.value).toBe("8.268 in");
+      await user.click(field);
+      await user.keyboard("{ArrowUp}");
+      expect(commits[1]![0]).toBeCloseTo(9.268 * ONE_INCH_PT, 6);
+    });
+
+  test("a value with two separators is refused and the typed text kept", async () => {
+    const user = userEvent.setup();
+    const { field, commits } = widthIn("en-US");
+    await user.click(field);
+    await user.clear(field);
+    await user.paste("8,268.5");
+    await user.keyboard("{Enter}");
+    expect(commits).toHaveLength(0);
+    expect(field.value).toBe("8,268.5");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  test("two quick steps before the owner's re-read add up from the stored value", async () => {
+    const user = userEvent.setup();
+    const onCommit = mock((_v: number, _m: NumericCommitMeta) => {});
+    // An owner that does not hand the value back between the two presses.
+    const { container } = render(
+      <NumericField length unit="in" value={A4_WIDTH_PT} onCommit={onCommit} />,
+    );
+    await user.click(input(container));
+    await user.keyboard("{ArrowUp}{ArrowUp}");
+    expect(onCommit.mock.calls.map(([v]) => v)[1]).toBeCloseTo(
+      A4_WIDTH_PT + 2 * ONE_INCH_PT,
+      6,
+    );
   });
 });

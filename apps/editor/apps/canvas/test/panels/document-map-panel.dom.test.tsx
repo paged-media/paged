@@ -27,7 +27,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
 
-import { DocumentMapPanel } from "../../src/panels/cockpit/document-map-panel";
+import { DocumentMapPanel } from "../../src/panels/pages/document-map-panel";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll } from "./harness";
 import {

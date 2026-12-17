@@ -1009,6 +1009,53 @@ describe("contribute.menu — the menu door", () => {
     expect(item.when(doc)).toBe(false);
   });
 
+  it("passes the route fields through (editor ADR 1248, C2)", () => {
+    let state: boolean | "mixed" = "mixed";
+    const h = withCommand();
+    h.host.contribute.menu({
+      path: "Sheet/Show gridlines",
+      command: cmd,
+      group: "view",
+      groupLabel: "View",
+      checked: () => state,
+      labelFor: () => "Show grid lines",
+      aliases: ["Gridlines"],
+      formerPaths: ["View/Gridlines"],
+    });
+    const item = h.fake.menus.last() as {
+      groupLabel?: string;
+      checked: (s: unknown) => boolean | "mixed";
+      labelFor: (s: unknown) => string | null;
+      aliases?: readonly string[];
+      formerPaths?: readonly string[];
+    };
+    expect(item.groupLabel).toBe("View");
+    expect(item.checked({})).toBe("mixed");
+    state = true;
+    expect(item.checked({})).toBe(true);
+    expect(item.labelFor({})).toBe("Show grid lines");
+    expect(item.aliases).toEqual(["Gridlines"]);
+    expect(item.formerPaths).toEqual(["View/Gridlines"]);
+    // A static state passes as it is; an entry without the fields carries
+    // none of them.
+    h.host.contribute.menu({
+      path: "Sheet/Static",
+      command: cmd,
+      checked: false,
+    });
+    expect((h.fake.menus.last() as { checked?: unknown }).checked).toBe(false);
+    h.host.contribute.menu({ path: "Sheet/Plain", command: cmd });
+    const plain = h.fake.menus.last() as Record<string, unknown>;
+    for (const key of [
+      "groupLabel",
+      "checked",
+      "labelFor",
+      "aliases",
+      "formerPaths",
+    ])
+      expect(key in plain).toBe(false);
+  });
+
   it("loads on a host that predates the door", () => {
     // A bundle built against a newer contract must still LOAD on an older
     // host, with the contribution simply absent — never throwing on a

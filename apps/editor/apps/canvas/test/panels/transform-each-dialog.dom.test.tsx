@@ -24,17 +24,20 @@
 // change and on Cancel / Escape.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { createCommandRegistry } from "@paged-media/shell";
+import { createCommandRegistry, routeAddress } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
   buildTransformEachDialogCommands,
   TRANSFORM_EACH_MENU_ITEMS,
   TransformEachDialog,
-} from "../../src/panels/transform-each-dialog";
-import { TRANSFORM_EACH_COMMAND } from "../../src/transform-each-plan";
-import { buildTransformCommands } from "../../src/transform-commands";
-import { transformBounds, type Affine } from "../../src/transform-targets";
+} from "../../src/panels/geometry/transform-each-dialog";
+import { TRANSFORM_EACH_COMMAND } from "../../src/commands/transform-each-plan";
+import { buildTransformCommands } from "../../src/commands/transform-commands";
+import {
+  transformBounds,
+  type Affine,
+} from "../../src/commands/transform-targets";
 import { shapesScene, type ShapesScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr } from "./support/frames";
@@ -103,7 +106,9 @@ describe("Transform each… [editor-shell.align-transform-each]", () => {
       "menu:Object/Transform/Transform each…",
       "command:paged.object.transformEachDialog",
     );
-    expect(TRANSFORM_EACH_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
+    expect(
+      TRANSFORM_EACH_MENU_ITEMS.map((m) => [routeAddress(m), m.command]),
+    ).toEqual([
       ["Object/Transform/Transform each…", "paged.object.transformEachDialog"],
     ]);
     const h = await mount((s) => [s.rect]);

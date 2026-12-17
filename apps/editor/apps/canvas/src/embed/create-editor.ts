@@ -52,6 +52,7 @@ import { loadLocale } from "@paged-media/strings";
 import type { HostActions, ShellAccess } from "../app/instance";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
 import { assertEmbeddable, unknownSample, unknownSeed } from "./errors";
+import { assertProfileResolves } from "../profiles/refuse";
 import {
   catalogUrl,
   loadCatalog,
@@ -63,7 +64,10 @@ import {
 export type FieldValue = TemplateFieldValue["value"];
 
 export interface EditorConfig {
-  /** A preset id (`template-fill`, `viewer`, `solo:draw`, …) or a profile. */
+  /** A preset id (`template-fill`, `viewer`, `solo:draw`, …) or a profile.
+   *  One that extends no preset refuses with an `EditorError` of code
+   *  `unknownProfile`, before anything mounts (editor ADR 274, amendment
+   *  of 2026-12-17). */
   profile?: string | EditorProfile;
   /** The session's role; overrides the profile's. */
   role?: Role;
@@ -261,7 +265,9 @@ export function profileOf(
  * Mount an editor into `element` and resolve to its handle. On a page that
  * is not cross-origin isolated it mounts nothing and rejects with an
  * `EditorError` of code `notCrossOriginIsolated` (decision 1 of 2026-10-24:
- * no degraded mode; the iframe is the path for such a host).
+ * no degraded mode; the iframe is the path for such a host). A profile that
+ * names no preset rejects with code `unknownProfile`, also before anything
+ * mounts.
  */
 export async function createEditor(
   element: HTMLElement,
@@ -270,11 +276,15 @@ export async function createEditor(
   assertEmbeddable();
   if (config.seed !== undefined && !isSeedId(config.seed))
     throw unknownSeed(config.seed, Object.keys(SEEDS));
+  // An embed never starts as the base profile because its preset was
+  // misspelt (editor ADR 274, amendment of 2026-12-17): refused before
+  // anything loads or mounts.
+  const profile = profileOf(config);
+  assertProfileResolves(profile);
   const sample =
     config.sample !== undefined && !config.document
       ? await findSample(config.sample, config.samplesUrl)
       : undefined;
-  const profile = profileOf(config);
   const { strings, problem } = await loadLocale(config.locale ?? "en", {
     ...(config.messages ? { messages: config.messages } : {}),
     ...(config.assetBase ? { assetBase: config.assetBase } : {}),
@@ -461,7 +471,7 @@ export async function findSample(
   return found;
 }
 
-/** View ▸ Fit selection in window (app-commands.ts,
+/** View ▸ Fit selection in window (commands/app/ids.ts,
  *  `PAGED_VIEW_FIT_SELECTION`; named here so the embedding entry does not
  *  load the app's command module). */
 export const FIT_SELECTION = "paged.view.fitSelection";

@@ -154,7 +154,7 @@ describe("CommandRegistry — the `when` gate", () => {
 // the distinction directly. Pure assertions over that reading — the
 // React wiring is exercised by the canvas app's tests/tool-rail.spec.ts.
 
-/** The rail's rule, extracted verbatim from `ToolRail.tsx`. */
+/** The rail's rule, extracted verbatim from `chrome/rail/ToolRail.tsx`. */
 const restrictionOf = (
   toolIds: readonly string[] | null,
 ): Set<string> | null => (toolIds ? new Set(toolIds) : null);

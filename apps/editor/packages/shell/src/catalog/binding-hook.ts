@@ -425,7 +425,7 @@ function buildResolved(
     const sb = binding as SelectionPropertyBinding;
     if (addr.kind === "element") {
       // Multi-element resolution + the "mixed" sentinel
-      // (docs/design/panel-catalog.md §5.6): fetch each id's
+      // (docs/archive/editor/panel-catalog.md §5.6): fetch each id's
       // snapshot, collect the values for this binding's path,
       // collapse via uniformity. Any disagreement → null (the
       // catalog leaves render this as em-dash). Empty → null.

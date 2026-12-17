@@ -42,6 +42,13 @@ export const REGION_IDS = [
   "context-menu",
   "form",
   "actions-bar",
+  // The Direct Layout workspace's (editor ADR 1251; ADR 274, amendment of
+  // 2026-12-17): its bottom shelf and the document row above the canvas.
+  // The cockpit has neither. `mode-bar` stays an alias of the shelf and
+  // `panel-rail` of the groups' tab strips: a profile that hides either
+  // hides the Direct Layout counterpart too.
+  "shelf",
+  "document-row",
 ] as const;
 
 export type RegionId = (typeof REGION_IDS)[number];
@@ -201,4 +208,15 @@ export interface ProfileProblem {
   /** A dotted path into the profile, e.g. `regions.menubar.items[2]`. */
   readonly path: string;
   readonly message: string;
+  /**
+   * The problems a host must not start an editor with (ADR 274, amendment
+   * of 2026-12-17): `extends` names no preset, or a preset chain returns to
+   * itself. The chain then ends there and the profile resolves to the base,
+   * the full editor; an embed refuses to mount instead.
+   */
+  readonly code?: "unknownPreset" | "presetCycle";
+  /** The preset named where the chain ended. */
+  readonly preset?: string;
+  /** The closest preset by edit distance, for an unknown one. */
+  readonly suggestion?: string | null;
 }

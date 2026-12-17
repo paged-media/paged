@@ -25,7 +25,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { EffectsPanel } from "../../src/panels/effects-panel";
+import { EffectsPanel } from "../../src/panels/appearance/effects-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr, batch, bool, len, set, text } from "./support/frames";

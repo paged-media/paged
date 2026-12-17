@@ -19,4 +19,4 @@ Internal: the words the editor and the built-in modules show. Never published.
   covers the keys of the parts it translates and names no key the code does
   not define.
 
-Plan tasks E4 and E10 in `apps/editor/docs/composable-editor-plan.md`.
+Plan tasks E4 and E10 in `docs/archive/editor/composable-editor-plan.md`.

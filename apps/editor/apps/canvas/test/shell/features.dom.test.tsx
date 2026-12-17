@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Features in the mounted shell (docs/composable-editor-plan.md, B2): a
+// Features in the mounted shell (docs/archive/editor/composable-editor-plan.md, B2): a
 // feature switched off disappears from every surface that offered it, at
 // once and without a reload, and comes back when switched on. A profile's
 // switches are set before the first paint.

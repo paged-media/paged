@@ -1,0 +1,60 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The insert layer's menu rows.
+
+import type { RouteContribution } from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
+import {
+  PAGED_INSERT_DELETE_PAGE,
+  PAGED_INSERT_ELLIPSE,
+  PAGED_INSERT_LINE,
+  PAGED_INSERT_NEW_PAGE,
+  PAGED_INSERT_PLACE_IMAGE,
+  PAGED_INSERT_RECTANGLE,
+  PAGED_INSERT_TABLE,
+  PAGED_INSERT_TEXT_FRAME,
+} from "./ids";
+import { insertApplies } from "./guards";
+import { PLUGIN_INSERT_COMMANDS, pluginInsert } from "./plugin-inserts";
+
+/** Menu projection. The five object inserts head the Object menu
+ *  (group "insert", above the arrange/group blocks); "Place…" takes
+ *  the File slot its `soon` seam held (order 40, group "place" —
+ *  the seam in `cockpit-menus.ts` is retired by this layer, the
+ *  honest-stub convention doing its job); "Add page" heads Layout.
+ *  Each item carries the same `when` as its command so the menu greys
+ *  where the palette hides. */
+
+export const INSERT_MENU_ITEMS: RouteContribution[] = [
+  // Not an insert — it rode in the plugin-courtesy table (group
+  // "insert-plugin") for want of a home. Help's learning group is it.
+  placed("paged.panel.show.paged.keyboard-shortcuts"),
+  placed(PAGED_INSERT_TEXT_FRAME, { when: insertApplies }),
+  placed(PAGED_INSERT_RECTANGLE, { when: insertApplies }),
+  placed(PAGED_INSERT_ELLIPSE, { when: insertApplies }),
+  placed(PAGED_INSERT_LINE, { when: insertApplies }),
+  placed(PAGED_INSERT_TABLE, { when: insertApplies }),
+  placed(PAGED_INSERT_PLACE_IMAGE, { when: insertApplies }),
+  placed(PAGED_INSERT_NEW_PAGE, { when: insertApplies }),
+  placed(PAGED_INSERT_DELETE_PAGE, { when: insertApplies }),
+  ...PLUGIN_INSERT_COMMANDS.map((command) =>
+    placed(command, { when: pluginInsert(command) }),
+  ),
+];

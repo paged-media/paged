@@ -50,7 +50,8 @@ import { useDocument } from "../state/document-context";
 import { useTheme } from "../state/theme-context";
 import { ShareButton } from "./CollabCluster";
 import { FileDrop } from "./FileDrop";
-import { MenuBar, prettyKey } from "./MenuBar";
+import { prettyKey } from "./menu/accelerators";
+import { MenuBar } from "./menu/MenuBar";
 import { notifyPalette } from "./CommandPalette";
 import { useEditorScope } from "../state/editor-scope";
 import { useChromeRegions } from "../state/chrome-regions";
@@ -182,8 +183,9 @@ export function engineStatusOf(
 }
 
 /** What is open, and the engine's state while it is busy or failed. The
- *  save state is `SaveStatus`'s, after the menus. */
-function DocumentChip({ status }: { status?: string }) {
+ *  save state is `SaveStatus`'s, after the menus. The Direct Layout
+ *  workspace's document row opens its breadcrumb with it. */
+export function DocumentChip({ status }: { status?: string }) {
   const strings = useStrings();
   const { handle, sourceName, loading } = useDocument();
   const meta = useDocumentMeta();
@@ -279,7 +281,8 @@ function usePageTitle(name: string | null) {
   }, [scope, title]);
 }
 
-function Brand() {
+/** The wordmark (the Direct Layout header shows it too). */
+export function Brand() {
   return (
     <span
       className="pg-wordmark"
@@ -384,21 +387,26 @@ function CommandTrigger() {
   );
 }
 
-/** Sun/moon — dark is the primary surface, light one click away. */
+/** The theme preference, one click to the next: System (a display),
+ *  Light (a sun), Dark (a moon); the title names the next one (editor
+ *  ADR 1248 DL-D4). Edit ▸ Settings ▸ Theme chooses any directly. */
+const THEME_ICON = { system: "ui-displays", light: "ui-sun", dark: "ui-moon" };
+const THEME_NEXT = {
+  system: HEADER.lightMode,
+  light: HEADER.darkMode,
+  dark: HEADER.systemMode,
+};
+
 export function ThemeToggle() {
   const strings = useStrings();
-  const { theme, toggleTheme } = useTheme();
+  const { preference, cycleTheme } = useTheme();
   const [hover, setHover] = useState(false);
   return (
     <button
       type="button"
-      data-theme-toggle
-      title={
-        theme === "dark"
-          ? strings.t(HEADER.lightMode)
-          : strings.t(HEADER.darkMode)
-      }
-      onClick={toggleTheme}
+      data-theme-toggle={preference}
+      title={strings.t(THEME_NEXT[preference])}
+      onClick={cycleTheme}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
@@ -415,7 +423,7 @@ export function ThemeToggle() {
         padding: 0,
       }}
     >
-      <Icon name={theme === "dark" ? "ui-sun" : "ui-moon"} size={17} />
+      <Icon name={THEME_ICON[preference]} size={17} />
     </button>
   );
 }

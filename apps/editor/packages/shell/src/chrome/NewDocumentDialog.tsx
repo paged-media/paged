@@ -30,14 +30,14 @@
 
 import { useEffect, useState } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { Segment, Tab } from "@paged-media/panel-kit";
+import { Segment, Tab, TabList } from "@paged-media/panel-kit";
 import {
   DOCUMENT_UNITS,
   KitSelect,
   LengthInput,
   NumberInput,
   formatLengthPair,
-  setDocumentUnit,
+  useDocumentUnitStore,
   type LengthUnit,
 } from "@paged-media/ui";
 
@@ -197,6 +197,7 @@ const CATEGORY_WORDS: Record<PresetCategory, string> = {
 export function NewDocumentDialog() {
   const strings = useStrings();
   const storage = useEditorStorage();
+  const documentUnit = useDocumentUnitStore();
   const registries = useRegistries();
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<NewDocumentSetup>(() =>
@@ -246,7 +247,7 @@ export function NewDocumentDialog() {
   const create = () => {
     if (!valid) return;
     remember(storage, setup);
-    setDocumentUnit(setup.unit);
+    documentUnit.set(setup.unit);
     setOpen(false);
     // The one New path: the replace question, then the document.
     void registries.commands.invoke(PAGED_FILE_NEW, setup);
@@ -285,11 +286,7 @@ export function NewDocumentDialog() {
         <div style={bodyStyle}>
           {/* Purpose: the categories and their presets. */}
           <div style={{ minWidth: 0 }}>
-            <div
-              role="tablist"
-              aria-label={strings.t(M.purpose)}
-              style={tabsStyle}
-            >
+            <TabList label={strings.t(M.purpose)} style={tabsStyle}>
               {PRESET_CATEGORIES.map((c) => (
                 <Tab
                   key={c}
@@ -301,7 +298,7 @@ export function NewDocumentDialog() {
                   {strings.t(CATEGORY_WORDS[c])}
                 </Tab>
               ))}
-            </div>
+            </TabList>
             {category === "custom" ? (
               <p data-new-document-custom style={hintStyle}>
                 {strings.t(M.customHint)}
@@ -642,7 +639,7 @@ const presetStyle = (on: boolean): React.CSSProperties => ({
 });
 
 const presetSizeStyle: React.CSSProperties = {
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value)",
   fontSize: 11,
   fontVariantNumeric: "tabular-nums",
   color: "var(--pg-muted-fg)",
@@ -677,7 +674,7 @@ const previewStyle: React.CSSProperties = {
 
 const summaryStyle: React.CSSProperties = {
   margin: "6px 0 10px",
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-value)",
   fontSize: 11,
   fontVariantNumeric: "tabular-nums",
   color: "var(--pg-muted-fg)",

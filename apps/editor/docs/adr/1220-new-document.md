@@ -9,7 +9,7 @@
   command and the dialog), `apps/canvas/src/cockpit-menus.ts` (File ▸ New document… opens the
   dialog), `apps/canvas/src/panels/empty-canvas.tsx` (its New document opens the dialog), the
   setting `paged.newDocument.v1` (`scripts/settings-inventory.json`). The UX strategy's §6.5;
-  task DF5 of [`interaction-plan.md`](../interaction-plan.md). Closes UX audit F-04.
+  task DF5 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Closes UX audit F-04.
 
 ## Context
 

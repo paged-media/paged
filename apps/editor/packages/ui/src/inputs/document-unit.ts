@@ -24,8 +24,20 @@
 // typed with a unit ("10mm", "1in", "6p") is converted, a bare number is
 // read in the current unit. Type sizes, leading and stroke weights keep
 // points (InDesign's separate "Type" and "Stroke" units).
+//
+// The unit is each editor's own preference, kept in its storage under
+// `paged.units` (the page's localStorage for the page entry, the host's for
+// an embed). This package cannot reach the shell, so the shell makes the
+// store over the editor's storage (`createDocumentUnitStore`) and hands it
+// down (`DocumentUnitProvider`); a field outside any editor shows points.
 
-import { useSyncExternalStore } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import { lengthTextToPoints } from "./expression";
 import { POINTS_PER_UNIT, type LengthUnit } from "./units";
@@ -46,55 +58,102 @@ export function isLengthUnit(v: unknown): v is LengthUnit {
   return typeof v === "string" && Object.hasOwn(POINTS_PER_UNIT, v);
 }
 
-function stored(): LengthUnit {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    return isLengthUnit(v) ? v : "pt";
-  } catch {
-    return "pt";
-  }
+/** Where a store keeps the unit: Web Storage's two item methods (the
+ *  shell's `StorageAdapter` is one). */
+export interface UnitStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
 }
 
-let current: LengthUnit | null = null;
-const listeners = new Set<() => void>();
-
-/** The unit lengths are shown in now (points until the user picks one). */
-export function documentUnit(): LengthUnit {
-  if (current === null) current = stored();
-  return current;
+/** One editor's document unit. */
+export interface DocumentUnitStore {
+  /** The unit lengths are shown in now (points until the user picks one). */
+  get(): LengthUnit;
+  /** Pick the unit; persisted, and every subscribed field re-renders. A
+   *  value that is not a unit is ignored. */
+  set(unit: unknown): void;
+  /** Re-read the stored preference. */
+  reset(): void;
+  subscribe(listener: () => void): () => void;
 }
 
-/** Pick the unit; persisted, and every subscribed field re-renders. A value
- *  that is not a unit is ignored. */
-export function setDocumentUnit(unit: unknown): void {
-  if (!isLengthUnit(unit) || unit === documentUnit()) return;
-  current = unit;
-  try {
-    localStorage.setItem(STORAGE_KEY, unit);
-  } catch {
-    // Storage unavailable (private window): the choice lasts this session.
-  }
-  for (const l of listeners) l();
+/** A store over `storage` (read on first use; null keeps it in memory). */
+export function createDocumentUnitStore(
+  storage: () => UnitStorage | null,
+): DocumentUnitStore {
+  let current: LengthUnit | null = null;
+  const listeners = new Set<() => void>();
+  const stored = (): LengthUnit => {
+    try {
+      const v = storage()?.getItem(STORAGE_KEY) ?? null;
+      return isLengthUnit(v) ? v : "pt";
+    } catch {
+      return "pt";
+    }
+  };
+  const notify = () => {
+    for (const l of [...listeners]) l();
+  };
+  const get = (): LengthUnit => (current ??= stored());
+  return {
+    get,
+    set(unit) {
+      if (!isLengthUnit(unit) || unit === get()) return;
+      current = unit;
+      try {
+        storage()?.setItem(STORAGE_KEY, unit);
+      } catch {
+        // Storage unavailable (private window): the choice lasts this session.
+      }
+      notify();
+    },
+    reset() {
+      current = null;
+      notify();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
 }
 
-/** Re-read the stored preference (a reload, or a test's fresh storage). */
-export function resetDocumentUnit(): void {
-  current = null;
-  for (const l of listeners) l();
-}
+/** Outside any editor: points, and a choice is not kept. */
+const POINTS: DocumentUnitStore = {
+  get: () => "pt",
+  set: () => {},
+  reset: () => {},
+  subscribe: () => () => {},
+};
 
-export function subscribeDocumentUnit(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const DocumentUnitContext = createContext<DocumentUnitStore | null>(null);
 
-/** The document unit, re-rendering when it changes. */
-export function useDocumentUnit(): LengthUnit {
-  return useSyncExternalStore(
-    subscribeDocumentUnit,
-    documentUnit,
-    documentUnit,
+/** Give the fields below `store`'s unit (the shell, once per editor). */
+export function DocumentUnitProvider({
+  store,
+  children,
+}: {
+  store: DocumentUnitStore;
+  children?: ReactNode;
+}): ReactNode {
+  return createElement(
+    DocumentUnitContext.Provider,
+    { value: store },
+    children,
   );
+}
+
+/** This editor's document-unit store. */
+export function useDocumentUnitStore(): DocumentUnitStore {
+  return useContext(DocumentUnitContext) ?? POINTS;
+}
+
+/** This editor's document unit, re-rendering when it changes. */
+export function useDocumentUnit(): LengthUnit {
+  const store = useDocumentUnitStore();
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
 /** Decimal places a value in `unit` is shown with. */
@@ -109,12 +168,9 @@ export function lengthIn(pt: number, unit: LengthUnit): number {
   return Object.is(n, -0) ? 0 : n;
 }
 
-/** Points as text in `unit` (default: the document unit): "28.35 pt",
- *  "10 mm". */
-export function formatLength(
-  pt: number,
-  unit: LengthUnit = documentUnit(),
-): string {
+/** Points as text in `unit` (the editor's: `useDocumentUnit()`):
+ *  "28.35 pt", "10 mm". */
+export function formatLength(pt: number, unit: LengthUnit): string {
   return `${lengthIn(pt, unit)} ${unit}`;
 }
 
@@ -122,10 +178,7 @@ export function formatLength(
  *  "10 mm + 2 pt"; a bare number is in `unit`. Null when the text is not a
  *  length. The one expression parser reads it (`./expression`, the numeric
  *  field's ADR); this is its length-only door. */
-export function parseLengthText(
-  text: string,
-  unit: LengthUnit = documentUnit(),
-): number | null {
+export function parseLengthText(text: string, unit: LengthUnit): number | null {
   return lengthTextToPoints(text, unit);
 }
 
@@ -133,7 +186,7 @@ export function parseLengthText(
 export function formatLengthPair(
   a: number,
   b: number,
-  unit: LengthUnit = documentUnit(),
+  unit: LengthUnit,
 ): string {
   const digits = unit === "pt" || unit === "px" ? 0 : unit === "mm" ? 1 : 2;
   const f = Math.pow(10, digits);

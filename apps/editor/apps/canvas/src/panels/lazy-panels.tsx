@@ -52,7 +52,9 @@ function Deferred({ children }: { children: ReactNode }) {
 }
 
 const ScriptEditor = lazy(() =>
-  import("./script-editor").then((m) => ({ default: m.ScriptEditorPanel })),
+  import("./automation/script-editor").then((m) => ({
+    default: m.ScriptEditorPanel,
+  })),
 );
 export function ScriptEditorPanel(props: PanelProps) {
   return (
@@ -63,7 +65,7 @@ export function ScriptEditorPanel(props: PanelProps) {
 }
 
 const GenerateImage = lazy(() =>
-  import("./generate-image-panel").then((m) => ({
+  import("./ml/generate-image-panel").then((m) => ({
     default: m.GenerateImagePanel,
   })),
 );
@@ -76,7 +78,7 @@ export function GenerateImagePanel() {
 }
 
 const Models = lazy(() =>
-  import("./models-panel").then((m) => ({ default: m.ModelsPanel })),
+  import("./ml/models-panel").then((m) => ({ default: m.ModelsPanel })),
 );
 export function ModelsPanel() {
   return (
@@ -87,7 +89,7 @@ export function ModelsPanel() {
 }
 
 const ImportReport = lazy(() =>
-  import("./import-report-panel").then((m) => ({
+  import("./review/import-report-panel").then((m) => ({
     default: m.ImportReportPanel,
   })),
 );
@@ -100,7 +102,7 @@ export function ImportReportPanel() {
 }
 
 const XRay = lazy(() =>
-  import("./xray-panel").then((m) => ({ default: m.XRayPanel })),
+  import("./review/xray-panel").then((m) => ({ default: m.XRayPanel })),
 );
 export function XRayPanel() {
   return (
@@ -111,7 +113,9 @@ export function XRayPanel() {
 }
 
 const Typography = lazy(() =>
-  import("./typography-panel").then((m) => ({ default: m.TypographyPanel })),
+  import("./type/typography-panel").then((m) => ({
+    default: m.TypographyPanel,
+  })),
 );
 export function TypographyPanel() {
   return (
@@ -122,7 +126,7 @@ export function TypographyPanel() {
 }
 
 const Journal = lazy(() =>
-  import("./journal-panel").then((m) => ({ default: m.JournalPanel })),
+  import("./review/journal-panel").then((m) => ({ default: m.JournalPanel })),
 );
 export function JournalPanel() {
   return (
@@ -133,7 +137,7 @@ export function JournalPanel() {
 }
 
 const Variants = lazy(() =>
-  import("./variants-panel").then((m) => ({ default: m.VariantsPanel })),
+  import("./pages/variants-panel").then((m) => ({ default: m.VariantsPanel })),
 );
 export function VariantsPanel() {
   return (
@@ -144,7 +148,7 @@ export function VariantsPanel() {
 }
 
 const Library = lazy(() =>
-  import("./library-panel").then((m) => ({ default: m.LibraryPanel })),
+  import("./review/library-panel").then((m) => ({ default: m.LibraryPanel })),
 );
 export function LibraryPanel() {
   return (
@@ -155,7 +159,7 @@ export function LibraryPanel() {
 }
 
 const Anchored = lazy(() =>
-  import("./concept/anchored-panel").then((m) => ({
+  import("./geometry/anchored-panel").then((m) => ({
     default: m.AnchoredPanel,
   })),
 );
@@ -168,7 +172,7 @@ export function AnchoredPanel() {
 }
 
 const Contract = lazy(() =>
-  import("./contract-panel").then((m) => ({ default: m.ContractPanel })),
+  import("./output/contract-panel").then((m) => ({ default: m.ContractPanel })),
 );
 export function ContractPanel() {
   return (
@@ -179,7 +183,7 @@ export function ContractPanel() {
 }
 
 const AssetExport = lazy(() =>
-  import("./asset-export-panel").then((m) => ({
+  import("./output/asset-export-panel").then((m) => ({
     default: m.AssetExportPanel,
   })),
 );

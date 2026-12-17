@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The strings guard (apps/editor docs/composable-editor-plan.md, E10).
+ * The strings guard (docs/archive/editor/composable-editor-plan.md, E10).
  *
  * Reads every `defineMessages("<namespace>", { … })` in the repository's
  * TypeScript sources and every German catalogue (this package's

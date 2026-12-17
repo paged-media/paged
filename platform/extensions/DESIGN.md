@@ -710,7 +710,7 @@ A `capabilities.shell` tier is the follow-up if the isolate boundary ever
 needs to budget these, not something to invent ahead of a consumer.
 
 **Editor backing:** the app's existing anchor-download idiom, extracted
-(not re-invented) — `apps/canvas/src/shell-file-saver.ts` now owns
+(not re-invented) — `apps/canvas/src/document/shell-file-saver.ts` now owns
 blob→download and the Export Center's plugin-exporter delivery calls
 straight into it, so plugin bytes leave the app through ONE mechanism.
 

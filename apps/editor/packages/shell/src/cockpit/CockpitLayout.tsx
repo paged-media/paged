@@ -18,7 +18,7 @@
  */
 
 // Cockpit — the publishing-cockpit layout (kit app.jsx / canvas.jsx).
-// Replaces the dockview body area with three columns: LeftPanel (the
+// The body area, in three columns: LeftPanel (the
 // mode's single left panel) · CanvasColumn (title bar · rulers · viewport
 // on the canvas surround · thumbnail filmstrip) · RightDock (tab group).
 // The ToolRail / PanelRail / ModeSwitcher stay PagedShell chrome around
@@ -62,37 +62,19 @@ import {
   type CSSProperties,
 } from "react";
 
-import { canvasViewportSurfaceProps } from "../focus/canvas-surface";
 import type { PanelProps } from "../registries/panel";
-import { usePaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
 import { useWorkflowMode } from "../state/workflow-mode-context";
 import { useChromeRegions } from "../state/chrome-regions";
 import { useEditorScope } from "../state/editor-scope";
-import {
-  TOUCH_TARGET_PX,
-  useCompactLayout,
-  useTouchSized,
-} from "../state/compact";
+import { TOUCH_TARGET_PX, useCompactLayout } from "../state/compact";
 import type { ResolvedRegion } from "../profile/types";
 import { Icon, hasIcon } from "../icons";
 import { PluginGlyph } from "../icons/plugin-glyph";
+import { CanvasColumn } from "./CanvasColumn";
 import { PanelHost } from "./PanelHost";
-import { CanvasDropZone } from "./drop-zone";
-import { TouchZoomControls } from "./TouchZoom";
 import { RightDock } from "./RightDock";
-import { ModuleViewHost } from "./ModuleViewHost";
-import { PresentationChrome } from "./PresentationChrome";
-import { StatusBar } from "../chrome/ContributedBarItems";
-import { DocTitleBar } from "./canvas-frame/DocTitleBar";
-import { GuideDragController } from "./canvas-frame/GuideDragController";
-import { HRuler, VRulerStrip } from "./canvas-frame/Rulers";
-import { ThreadingController } from "./canvas-frame/ThreadingController";
-import { ThumbnailRail } from "./canvas-frame/ThumbnailRail";
-import { CanvasLoadingStatus } from "./canvas-frame/LoadingStatus";
-import { ProofBadge } from "./canvas-frame/ProofBadge";
-import { useOptionalDocument } from "../state/document-context";
 import { useOptionalCockpitState } from "./cockpit-state-context";
 import {
   loadDockStore,
@@ -114,7 +96,6 @@ import {
   useWorkspaceClassStore,
   workspaceClassOf,
 } from "./workspace-class";
-import { focusWorkspaceStrings, setFocusWorkspace } from "./focus-workspace";
 import { useFocusWorkspace } from "./focus-workspace";
 
 export interface CockpitLayoutProps {
@@ -149,21 +130,12 @@ export function CockpitLayout({
   onFile,
 }: CockpitLayoutProps) {
   const strings = useStrings();
-  const paged = usePaged();
   const scope = useEditorScope();
   const chrome = useChromeRegions();
-  const features = useRegistryView(useRegistries().features);
   // The Focus workspace (focus-workspace.ts) hides everything but the
   // canvas and the tool rail; leaving it restores this layout as it was.
   const focus = useFocusWorkspace();
   const hidden = Boolean(panelsHidden) || focus;
-  // Canvas furniture: the profile's (absent, never rendered) and the
-  // features' (switched at runtime), both must allow it.
-  const titleBar =
-    chrome.canvas.titleBar && features.allows("chrome", "title-bar") && !focus;
-  const rulers = chrome.canvas.rulers && features.allows("chrome", "rulers");
-  const thumbnails =
-    chrome.canvas.thumbnails && features.allows("chrome", "thumbnails");
   const modes = useRegistryView(useRegistries().modes);
   const panels = useRegistryView(useRegistries().panels);
   const { mode } = useWorkflowMode();
@@ -179,26 +151,15 @@ export function CockpitLayout({
   if (leftId && !visitedLeft.includes(leftId)) {
     setVisitedLeft([...visitedLeft, leftId]);
   }
-  const canvasOverride = slots?.canvas?.startsWith("panel:")
-    ? slots.canvas.slice("panel:".length)
-    : undefined;
-  // Editor ADR 306 — a module view (a slide sorter) takes the canvas's
-  // place the same way, and wins over the mode's panel while shown.
-  const views = useRegistryView(useRegistries().views);
-  const activeViewId = views.active();
-  const moduleView = activeViewId ? views.get(activeViewId) : undefined;
-  // Export-style modes replace the document viewport with a centred
-  // work surface — no rulers / filmstrip around it (kit canvas.jsx).
-  const isOverride = canvasOverride != null || moduleView !== undefined;
 
   // The fill shapes (editor ADR 294). The form region is a column beside
   // the canvas; below the breakpoint `form-first` puts the form first and
   // folds the preview away, and `field-sheet` keeps the canvas and shows
   // the form as a sheet under it (the form panel then shows the active
-  // field). On a touch screen the canvas carries zoom buttons.
+  // field). On a touch screen the canvas carries zoom buttons
+  // (CanvasColumn.tsx).
   const formId = formPanelOf(chrome.region("form"));
   const compact = useCompactLayout();
-  const touch = useTouchSized();
   const [previewOpen, setPreviewOpen] = useState(false);
   const sheet = compact === "field-sheet";
   const formFirst = compact === "form-first" && formId !== null;
@@ -329,127 +290,18 @@ export function CockpitLayout({
   const leftDomId = `${ids}-left-dock`;
   const rightDomId = `${ids}-right-dock`;
   const formDomId = `${ids}-form-column`;
-  const doc = useOptionalDocument();
-  const loadingStage = doc?.loading
-    ? (doc.loading.stage ?? "recognized")
-    : doc?.handle
-      ? "ready"
-      : undefined;
   const leftPanel = leftId ? panels.get(leftId) : undefined;
   const leftTitle = leftPanel?.title ?? strings.t(COCKPIT.leftPanels);
-  const focusWords = focusWorkspaceStrings();
 
   const main = (
-    <main
-      data-cockpit-main
-      aria-label={strings.t(COCKPIT.document)}
+    <CanvasColumn
+      canvasComponent={CanvasComponent}
+      onFile={onFile}
       // The next canvas interaction closes a flyout or a drawer (the
       // press itself still reaches the canvas).
       onPointerDownCapture={closeOverlays}
-      style={{
-        flex: 1,
-        minWidth: 0,
-        display: "flex",
-        flexDirection: "column",
-        minHeight: 0,
-        background: "var(--pg-bg)",
-        position: "relative",
-      }}
-    >
-      {/* Editor ADR 304 — a presentation hides the chrome. */}
-      <PresentationChrome />
-      {titleBar && <DocTitleBar />}
-      {!isOverride && rulers && <HRuler />}
-      {/* The drop target (drop-zone.tsx): a Data panel field, table or
-          record is placed on the document (editor ADR 291), a file goes
-          to `onFile`. */}
-      <CanvasDropZone
-        acceptsDataDrops={!isOverride}
-        onFile={onFile}
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: "flex",
-          background: isOverride ? "var(--pg-bg)" : "var(--canvas-surround)",
-          position: "relative",
-          overflow: "hidden",
-        }}
-      >
-        {!isOverride && rulers && <VRulerStrip />}
-        {/* W2.8 — `data-paged-viewport` tags the viewport wrapper so
-            the GuideDragController can invert client → document
-            coordinates against the same rect the canvas uses. */}
-        <div
-          data-paged-viewport
-          // UXI-PRF-003 — the load's stage, "ready" once it is done.
-          data-loading-stage={loadingStage}
-          // ADR 234 — the document canvas is a keyboard surface: Tab
-          // reaches it, and a click in it makes Tab the chrome toggle.
-          {...(isOverride ? null : canvasViewportSurfaceProps)}
-          style={{ flex: 1, minWidth: 0, position: "relative" }}
-        >
-          <Activity mode={isOverride ? "hidden" : "visible"} name="canvas">
-            <CanvasComponent paged={paged} api={{ id: "paged.canvas" }} />
-          </Activity>
-          {/* Progressive loading (F-53): the stage and, until the first
-              page is composed, the pages' outlines. */}
-          {!isOverride && <CanvasLoadingStatus />}
-          {/* Proof view says what it shows (editor ADR "Editing aids and
-              Proof view"). */}
-          {!isOverride && <ProofBadge />}
-          {moduleView ? (
-            <ModuleViewHost view={moduleView} />
-          ) : (
-            canvasOverride != null && <PanelHost id={canvasOverride} />
-          )}
-        </div>
-        {!isOverride && touch && <TouchZoomControls />}
-        {focus && (
-          <button
-            type="button"
-            data-focus-exit
-            title={focusWords.exit}
-            aria-label={focusWords.exit}
-            onClick={() => setFocusWorkspace(scope, false)}
-            style={focusExitStyle}
-          >
-            <Icon name="ui-x" size={14} />
-            {focusWords.exit}
-          </button>
-        )}
-      </CanvasDropZone>
-      {/* W2.8 — headless guide-drag controller (ruler → drag →
-          insert/move/delete guide). Only on the real canvas surface,
-          not the export-style overrides (which have no rulers). */}
-      {!isOverride && <GuideDragController />}
-      {/* W2.9 — headless threading controller (out-port → loaded
-          cursor → linkFrames / insertTextFrame; overset badge set). */}
-      {!isOverride && <ThreadingController />}
-      {sheet && formId !== null && (
-        <section
-          data-field-sheet
-          aria-label={strings.t(COCKPIT.fields)}
-          style={{
-            flexShrink: 0,
-            maxHeight: "55%",
-            display: "flex",
-            flexDirection: "column",
-            minHeight: 0,
-            overflow: "auto",
-            borderTop: "1px solid var(--chrome-border)",
-            borderRadius: "var(--radius-lg) var(--radius-lg) 0 0",
-            background: "var(--chrome-panel-bg)",
-            boxShadow: "var(--shadow-pop)",
-          }}
-        >
-          <PanelHost id={formId} />
-        </section>
-      )}
-      {!isOverride && thumbnails && !sheet && !focus && <ThumbnailRail />}
-      {/* Editor ADR 298 — the status items of the active context (a Word
-          document's page and word counts); absent when none apply. */}
-      {!isOverride && !focus && <StatusBar />}
-    </main>
+      sheetFormId={sheet ? formId : null}
+    />
   );
 
   if (formFirst) {
@@ -823,23 +675,3 @@ function railButtonStyle(active: boolean): CSSProperties {
     color: active ? "var(--pg-primary)" : "var(--chrome-icon)",
   };
 }
-
-const focusExitStyle: CSSProperties = {
-  position: "absolute",
-  top: 10,
-  right: 12,
-  zIndex: 30,
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  height: 28,
-  padding: "0 10px",
-  borderRadius: "var(--radius-full)",
-  border: "1px solid var(--pg-border)",
-  background: "var(--elevated)",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-  cursor: "pointer",
-  boxShadow: "var(--shadow-2)",
-};

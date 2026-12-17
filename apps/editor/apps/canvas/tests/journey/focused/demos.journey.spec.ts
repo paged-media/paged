@@ -17,7 +17,7 @@
 //
 // WHY THE ASSERTIONS ARE SPREAD ACROSS SURFACES rather than checking one
 
-// The embedding demos (docs/composable-editor-plan.md, H): host pages that
+// The embedding demos (docs/archive/editor/composable-editor-plan.md, H): host pages that
 // mount the editor through `createEditor`. They are the example host of the
 // host actions too: Submit in an actions bar reaches the host's `submit`.
 

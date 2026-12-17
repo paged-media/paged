@@ -45,9 +45,9 @@ page renders with InDesign-exported references.
 
 ## What it will never do
 
-**Depend on the engine's source.** The application consumes the engine strictly as a published dependency,
-the `@paged-media` wasm packages: never as a Rust path dependency, and never by reaching into the engine's
-source tree. `pnpm install` is the whole engine setup; only the test lanes use a `core` checkout.
+**Depend on the engine's source.** The application consumes the engine strictly across a package boundary,
+the engine's wasm workspace packages: never as a Rust path dependency, and never by reaching into the engine's
+source tree. `bun install` and `moon run core:wasm-pkg` set the engine up from the same checkout.
 <!-- source: README.md:22-24, CLAUDE.md:19-21, CLAUDE.md:59-66, CONTRIBUTING.md:25-29, .github/workflows/tests.yml:298-349, apps/canvas/tests/showcase/chapter.ts:66-80 -->
 
 **Describe the wire by hand.** Wire types are re-exported from the engine package, and the
@@ -74,7 +74,7 @@ may not look at the plugin's identity to decide what to do.
 <!-- source: packages/shell/src/catalog/binding-providers.tsx:40-46 -->
 
 **Send the journal anywhere.** The local event log is "KEPT, not SENT".
-<!-- source: apps/canvas/src/journal-sink.ts:32 -->
+<!-- source: apps/canvas/src/document/journal-sink.ts:32 -->
 
 **Loosen a threshold to hide a regression.** Fidelity thresholds are sized to measurements
 plus headroom: fix the regression first, tighten afterwards.

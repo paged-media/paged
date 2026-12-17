@@ -33,7 +33,7 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import {
   pageDoorsOf,
   type PageDoors,
-} from "../../../apps/editor/apps/canvas/src/plugin-pages";
+} from "../../../apps/editor/apps/canvas/src/plugins/plugin-pages";
 
 import {
   PROBE_ID,

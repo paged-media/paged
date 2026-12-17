@@ -147,7 +147,7 @@ const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** What the constraint keeps, as a title ("Left edges aligned (3 items)"). */
 export function constraintTitle(
   c: Constraint,
-  len: (pt: number) => string = (pt) => formatLength(pt),
+  len: (pt: number) => string = (pt) => formatLength(pt, "pt"),
 ): string {
   if (c.label) return c.label;
   const count = c.members.length;
@@ -177,7 +177,7 @@ export function constraintTitle(
 /** Whether it holds, in words ("Holds", "Off by up to 4.5 pt"). */
 export function resultText(
   r: ConstraintResult | undefined,
-  len: (pt: number) => string = (pt) => formatLength(pt),
+  len: (pt: number) => string = (pt) => formatLength(pt, "pt"),
 ): string {
   if (!r) return t(W.unread);
   if (r.status === "unknown") {
@@ -239,7 +239,7 @@ export function issueLabel(
 export function moveFixWords(
   c: Constraint,
   plan: Extract<FixPlan, { kind: "move" }>,
-  len: (pt: number) => string = (pt) => formatLength(pt),
+  len: (pt: number) => string = (pt) => formatLength(pt, "pt"),
 ): { label: string; preview: string } {
   const label =
     c.kind === "equal-spacing"

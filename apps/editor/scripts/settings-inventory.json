@@ -23,9 +23,9 @@
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.theme",
-      "default": "dark",
-      "values": ["dark", "light"],
-      "effect": "the `dark` class on the editor's root element ([data-paged-editor])",
+      "default": "system",
+      "values": ["system", "light", "dark"],
+      "effect": "the `dark` class on the editor's root element ([data-paged-editor]); System follows `prefers-color-scheme` as it changes and is not written until a choice is made (Edit ▸ Settings ▸ Theme, the header's toggle; editor ADR 1248 DL-D4)",
       "source": "apps/editor/packages/shell/src/state/theme-context.tsx",
       "marker": "\"paged.theme\"",
       "sites": [
@@ -40,7 +40,7 @@
       "key": "paged.density",
       "default": "professional",
       "values": ["comfortable", "professional", "compact"],
-      "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding, section spacing, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\")",
+      "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding and gaps, radii, the dock gutter, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\"). `professional` is labelled Standard, the Direct Layout reference density (editor ADR 1248 DL-D3)",
       "source": "apps/editor/packages/shell/src/state/density.ts",
       "marker": "\"paged.density\"",
       "sites": [
@@ -102,11 +102,9 @@
       "scoped": true,
       "default": {},
       "effect": "per mode: the right dock's open tabs and the active tab",
-      "migration": "the legacy dockview layout keys (paged.layout.*) are deleted on load",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.v1\"",
       "sites": [
-        ["removeItem", "k"],
         ["getItem", "KEY(scope)"],
         ["setItem", "KEY(scope)"]
       ]
@@ -124,6 +122,45 @@
       "sites": [
         ["getItem", "DOCKS_KEY(scope)"],
         ["setItem", "DOCKS_KEY(scope)"]
+      ]
+    },
+    {
+      "id": "paged.layout.v2",
+      "kind": "persisted-ui-state",
+      "storage": "localStorage",
+      "key": "paged.layout.v2",
+      "scoped": true,
+      "scope": "workspace",
+      "default": {
+        "schemaVersion": 2,
+        "workspaces": {},
+        "barPins": {},
+        "toolPins": {},
+        "collapsed": [],
+        "autoCollapsed": []
+      },
+      "effect": "the Direct Layout workspace's arrangement (layout model v2, editor ADR 1251): per workspace (the workflow mode's id until named workspaces) its docks' widths and groups, each group's tabs with their order, height, pin and whether they were opened on demand; where a closed panel returns; the control bar's and tool rail's pins; the groups the user closed. Auto-collapse is never stored. An editor without one migrates paged.cockpit.v1 and paged.cockpit.docks.v1 by panel id on a copy; unknown ids and fields are kept",
+      "source": "apps/editor/packages/shell/src/layout/direct/layout-store.ts",
+      "marker": "\"paged.layout.v2\"",
+      "sites": [
+        ["getItem", "LAYOUT_KEY(scope)"],
+        ["setItem", "LAYOUT_KEY(scope)"]
+      ]
+    },
+    {
+      "id": "paged.workspace.directLayout",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.workspace.directLayout",
+      "scope": "workspace",
+      "default": "off (absent)",
+      "values": ["on", "off"],
+      "effect": "Edit ▸ Settings ▸ Direct Layout workspace (preview): \"on\" starts the Direct Layout workspace instead of the cockpit at the next start, in a development or test build only (editor ADR 1251; a production build ignores it and does not offer the toggle); read through the editor's storage adapter",
+      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
+      "marker": "\"paged.workspace.directLayout\"",
+      "sites": [
+        ["getItem", "SETTING_KEY"],
+        ["setItem", "SETTING_KEY"]
       ]
     },
     {
@@ -148,7 +185,7 @@
       "key": "paged.toolRail.lastUsed",
       "default": {},
       "effect": "per tool group: the tool its rail slot shows",
-      "source": "apps/editor/packages/shell/src/chrome/ToolRail.tsx",
+      "source": "apps/editor/packages/shell/src/chrome/rail/model.ts",
       "marker": "\"paged.toolRail.lastUsed\"",
       "sites": [
         ["getItem", "LAST_USED_STORAGE_KEY"],
@@ -225,7 +262,7 @@
         "comments": false
       },
       "effect": "the Export PDF dialog's form, and the options the export sends (a form stored with allPages: false reads as a range; editor ADR 1221)",
-      "source": "apps/editor/packages/shell/src/chrome/ExportPdfDialog.tsx",
+      "source": "apps/editor/packages/shell/src/chrome/export-pdf/options.ts",
       "marker": "\"paged.exportPdf.options.v1\"",
       "sites": [
         ["getItem", "OPTIONS_KEY"],
@@ -239,7 +276,7 @@
       "key": "paged.exportPdf.presets.v1",
       "default": [],
       "effect": "the Export PDF dialog's named presets (editor ADR 1221): up to 20 entries of a name and the options a preset sets (not the pages or the profile), read entry by entry with the form's shape check (ADR 247)",
-      "source": "apps/editor/packages/shell/src/chrome/ExportPdfDialog.tsx",
+      "source": "apps/editor/packages/shell/src/chrome/export-pdf/presets.ts",
       "marker": "\"paged.exportPdf.presets.v1\"",
       "sites": [
         ["getItem", "PRESETS_KEY"],
@@ -267,7 +304,7 @@
       "key": "paged.session.lastDocument.v1",
       "default": null,
       "effect": "the library document open last ({ id }), reopened at the next start when the recovery journal offers nothing and nothing else opened a document; forgotten when the document is closed (UX audit F-06, editor ADR 1224; read with a shape check, ADR 247)",
-      "source": "apps/editor/apps/canvas/src/session-continuity.ts",
+      "source": "apps/editor/apps/canvas/src/document/session-continuity.ts",
       "marker": "\"paged.session.lastDocument.v1\"",
       "sites": [
         ["getItem", "LAST_DOCUMENT_KEY"],
@@ -288,7 +325,7 @@
         "quality": 0.9
       },
       "effect": "the image output's resolution, page scope, format and quality",
-      "source": "apps/editor/apps/canvas/src/panels/cockpit/export-targets.ts",
+      "source": "apps/editor/apps/canvas/src/panels/output/export-targets.ts",
       "marker": "\"paged.export.image.v1\"",
       "sites": [
         ["getItem", "IMAGE_KEY"],
@@ -303,7 +340,7 @@
       "default": 10000,
       "values": [50, 100, 500, 1000, 10000],
       "effect": "how many undo steps the engine keeps (engine ADR 1030, editor ADR 285); set from the History panel, kept by the worker across loads",
-      "source": "apps/editor/apps/canvas/src/panels/history-panel.tsx",
+      "source": "apps/editor/apps/canvas/src/panels/review/history-panel.tsx",
       "marker": "\"paged.history.depth\"",
       "sites": [
         ["getItem", "HISTORY_DEPTH_KEY"],
@@ -662,6 +699,19 @@
       "sites": []
     },
     {
+      "id": "url.workspace",
+      "kind": "url-flag",
+      "storage": "url",
+      "key": "?workspace=direct",
+      "scope": "workspace",
+      "default": "absent: the cockpit",
+      "values": ["direct"],
+      "effect": "starts the Direct Layout workspace instead of the cockpit, in a development or test build and when no host profile is given (editor ADR 1251); a production build ignores it, and a host's profile decides through chrome:workspace.directLayout",
+      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
+      "marker": "get(DIRECT_LAYOUT_PARAM)",
+      "sites": []
+    },
+    {
       "id": "url.profile",
       "kind": "url-flag",
       "storage": "url",
@@ -689,8 +739,8 @@
       "storage": "url",
       "key": "?debug=<flag>[,<flag>…]",
       "default": "absent: no diagnostics",
-      "effect": "turns on per-load developer diagnostics (`debugFlag(name)`): `hits` marks hit tests, `hud` shows the viewport's developer readout (renderer, fps, cache, camera; UX audit F-21)",
-      "source": "apps/editor/apps/canvas/src/debug-flags.ts",
+      "effect": "turns on per-load developer diagnostics (`debugFlag(name)`): `hits` marks hit tests, `hud` shows the viewport's developer readout (renderer, fps, cache, camera; UX audit F-21), `panels` registers the developer panels and the panels without an engine behind them in a production build's page entry (editor ADR 207, amendment of 2026-12-17)",
+      "source": "apps/editor/apps/canvas/src/app/debug-flags.ts",
       "marker": "get(\"debug\",)",
       "sites": []
     },
@@ -789,7 +839,7 @@
       "key": "IndexedDB paged-secrets",
       "storage": "indexedDB",
       "reason": "the plugin credential store behind host.secrets (passphrase-wrapped secrets per plugin reference). User data a plugin asks for through a prompt, not an editor setting.",
-      "source": "apps/editor/apps/canvas/src/plugin-secret-store.ts",
+      "source": "apps/editor/apps/canvas/src/plugins/plugin-secret-store.ts",
       "marker": "\"paged-secrets\"",
       "sites": [["indexedDB.open", "DB_NAME"]]
     },
@@ -797,7 +847,7 @@
       "key": "OPFS plugin-blobs/<plugin id>",
       "storage": "opfs",
       "reason": "host.storage blob tier: plugin content bytes in the origin-private file system, not configuration.",
-      "source": "apps/editor/apps/canvas/src/plugin-blob-store.ts",
+      "source": "apps/editor/apps/canvas/src/plugins/plugin-blob-store.ts",
       "marker": "\"plugin-blobs\"",
       "sites": [["getDirectory", ""]]
     },
@@ -813,7 +863,7 @@
       "key": "paged.consent.grants.v1",
       "storage": "localStorage",
       "reason": "network grants the user remembered for a document (editor ADR 264), keyed by the identity the editor minted for it: a consent decision about one document, not configuration a user sets; asserted by test/unit/document-identity.test.ts and the bundle-host contract.",
-      "source": "apps/editor/apps/canvas/src/plugin-consent.ts",
+      "source": "apps/editor/apps/canvas/src/plugins/plugin-consent.ts",
       "marker": "\"paged.consent.grants.v1\"",
       "sites": [
         ["getItem", "REMEMBERED_GRANTS_KEY"],
@@ -824,7 +874,7 @@
       "key": "IndexedDB paged.documentIdentity",
       "storage": "indexedDB",
       "reason": "the file handles the editor recognises a reopened document by (editor ADR 264): host-held identity for remembered grants, not configuration.",
-      "source": "apps/editor/apps/canvas/src/document-identity.ts",
+      "source": "apps/editor/apps/canvas/src/document/document-identity.ts",
       "marker": "\"paged.documentIdentity\"",
       "sites": [["indexedDB.open", "DB"]]
     },
@@ -844,7 +894,7 @@
       "key": "paged.comments.author",
       "storage": "localStorage",
       "reason": "the name the Comments panel comments as (engine ADR 1055), remembered per browser so a reviewer does not retype it: an identity convenience for new comments, not configuration (the comment itself carries the name once written).",
-      "source": "apps/editor/apps/canvas/src/panels/comments-panel.tsx",
+      "source": "apps/editor/apps/canvas/src/panels/review/comments-panel.tsx",
       "marker": "\"paged.comments.author\"",
       "sites": [
         ["getItem", "AUTHOR_KEY"],

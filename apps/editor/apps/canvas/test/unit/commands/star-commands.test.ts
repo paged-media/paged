@@ -21,7 +21,11 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { createCommandRegistry, createEditorScope } from "@paged-media/shell";
+import {
+  createCommandRegistry,
+  createEditorScope,
+  routeAddress,
+} from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -29,7 +33,7 @@ import {
   hasStarParams,
   PAGED_INSERT_STAR,
   STAR_MENU_ITEMS,
-} from "../../../src/star-commands";
+} from "../../../src/commands/star-commands";
 
 describe("paged.insert.star [editor-shell.insert-star]", () => {
   test("a payload is an insert; none (or unrelated keys) opens the dialog", () => {
@@ -57,7 +61,7 @@ describe("paged.insert.star [editor-shell.insert-star]", () => {
 
   test("the menu row is Object > Insert star…", () => {
     covers("menu:Object/Insert star…");
-    expect(STAR_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
+    expect(STAR_MENU_ITEMS.map((m) => [routeAddress(m), m.command])).toEqual([
       ["Object/Insert star…", PAGED_INSERT_STAR],
     ]);
   });

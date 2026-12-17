@@ -20,8 +20,9 @@
 // What the editor runs on and where files go, said where it is seen: the
 // CPU notice once the worker reports a canvas without WebGPU, the desktop
 // notice in a desktop editor below the phone breakpoint (editor ADR 294),
-// and the empty canvas's privacy line in an editor that is the page. Each
-// in English and German.
+// the profile notice when the URL names no preset (editor ADR 274,
+// amendment of 2026-12-17), and the empty canvas's privacy line in an
+// editor that is the page. Each in English and German.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { useLayoutEffect } from "react";
@@ -39,16 +40,18 @@ import {
   type ResolvedRegion,
 } from "@paged-media/shell";
 
-import "../../src/strings";
+import "../../src/app/strings";
 import {
   EditorInstanceProvider,
   type EditorInstance,
 } from "../../src/app/instance";
-import { EmptyCanvas, PrivacyLine } from "../../src/panels/empty-canvas";
+import { EmptyCanvas, PrivacyLine } from "../../src/panels/canvas/empty-canvas";
 import {
   CpuRenderingNotice,
   DesktopScreenNotice,
-} from "../../src/panels/runtime-notices";
+  ProfileNotice,
+} from "../../src/app/runtime-notices";
+import { profileFromSearch } from "../../src/profiles/from-url";
 import { mountPanel, unmountAll } from "./harness";
 
 const german = () => setActiveStrings(createStrings("de", BUILT_IN_LOCALES.de));
@@ -311,4 +314,59 @@ test("the German catalogue has every new message, with its parameters", () => {
     expect(de[k]).toBeDefined();
     expect({ k, p: params(de[k]!) }).toEqual({ k, p: params(english[k]!) });
   }
+});
+
+// The problems a page entry's URL leaves, as mount.tsx hands them on.
+const misspelt = profileFromSearch("?profile=template-fil").problems;
+const farOff = profileFromSearch("?profile=nothing").problems;
+const known = profileFromSearch("?profile=viewer").problems;
+function MisspeltProfile() {
+  return <ProfileNotice problems={misspelt} />;
+}
+function FarOffProfile() {
+  return <ProfileNotice problems={farOff} />;
+}
+function KnownProfile() {
+  return <ProfileNotice problems={known} />;
+}
+
+describe("the profile notice", () => {
+  test("a misspelt ?profile= opens the full editor and says so, naming the closest preset", async () => {
+    // A mistake in the page's address: said under automation too.
+    setAutomation(true);
+    const h = await mountPanel(MisspeltProfile, {
+      id: "test.profile-notice",
+      document: "none",
+    });
+    expect(notice("profile")?.textContent).toContain(
+      "No preset is named “template-fil”, so the full editor is shown instead. Did you mean “template-fill”?",
+    );
+    expect(notice("profile")?.getAttribute("role")).toBe("status");
+    await h.click(
+      notice("profile")!.querySelector<HTMLElement>(
+        "[data-runtime-notice-hide]",
+      )!,
+    );
+    expect(notice("profile")).toBeNull();
+  });
+
+  test("a name close to no preset gets no suggestion; in German", async () => {
+    german();
+    await mountPanel(FarOffProfile, {
+      id: "test.profile-notice",
+      document: "none",
+    });
+    expect(notice("profile")?.textContent).toContain(
+      "Es gibt keine Vorgabe namens „nothing“, daher wird stattdessen der vollständige Editor gezeigt.",
+    );
+    expect(notice("profile")?.textContent).not.toContain("Meinten Sie");
+  });
+
+  test("a preset that exists says nothing", async () => {
+    await mountPanel(KnownProfile, {
+      id: "test.profile-notice",
+      document: "none",
+    });
+    expect(notice("profile")).toBeNull();
+  });
 });

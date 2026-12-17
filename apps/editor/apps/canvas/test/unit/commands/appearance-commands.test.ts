@@ -22,6 +22,7 @@
 // Whole list written back per item, all items in ONE batch; the panel's list
 // functions decide the result; draw's payload addressing is kept.
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
@@ -32,13 +33,13 @@ import {
   buildAppearanceCommands,
   editAppearance,
   type AppearanceDeps,
-} from "../../../src/appearance-commands";
+} from "../../../src/commands/appearance-commands";
 import {
   addFill,
   clear,
   move,
   remove,
-} from "../../../src/panels/appearance-layers";
+} from "../../../src/panels/appearance/appearance-layers";
 
 const RECT = { kind: "rectangle", id: "r" } as unknown as ElementId;
 const POLY = { kind: "polygon", id: "p" } as unknown as ElementId;
@@ -205,7 +206,7 @@ describe("the command projection", () => {
       "Color/A",
       undefined,
     ]);
-    expect(APPEARANCE_MENU_ITEMS.map((m) => m.path)).toEqual([
+    expect(APPEARANCE_MENU_ITEMS.map((m) => routeAddress(m))).toEqual([
       "Object/Appearance/Add fill",
       "Object/Appearance/Add stroke",
       "Object/Appearance/Clear",

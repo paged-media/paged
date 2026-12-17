@@ -59,7 +59,7 @@ import {
   type ManifestConformanceOptions,
 } from "@paged-media/plugin-sdk";
 
-import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugin-bundle-table";
+import { PLUGIN_BUNDLES } from "../../apps/editor/apps/canvas/src/plugins/plugin-bundle-table";
 
 // The engine is this package's own @paged-media/canvas-wasm dependency.
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));

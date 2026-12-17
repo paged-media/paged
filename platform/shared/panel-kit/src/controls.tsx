@@ -27,7 +27,8 @@
 //     whether it is on with `aria-pressed`, beside the `data-active` the
 //     panels style and test by.
 //   · `Tab`: one tab of a `role="tablist"` row: `role="tab"` and
-//     `aria-selected`.
+//     `aria-selected`; inside a `TabList` (`./tabs`) a tab stop only
+//     while selected (roving focus, DL-11.10).
 //   · `ChoiceGroup` / `ChoiceRow`: a list of rows the user picks ONE of
 //     (an output, a target) where a row also holds its own controls (an
 //     Export… button), so the row cannot be a button: a `radiogroup` of
@@ -35,6 +36,8 @@
 //     to choose, the arrows to move (R22, editor ADR 255).
 
 import * as React from "react";
+
+import { TabListContext } from "./tabs";
 
 export type IconButtonProps = {
   /** The button's name, in words ("Delete swatch"). */
@@ -86,13 +89,16 @@ export type TabProps = {
 >;
 
 /** One tab of a `role="tablist"` row: `role="tab"`, `aria-selected` and
- *  `data-active` follow `selected`. */
+ *  `data-active` follow `selected`. In a `TabList` only the selected tab
+ *  is a tab stop; the row's arrow keys reach the others. */
 export function Tab(props: TabProps): React.ReactElement {
-  const { selected, type, ...rest } = props;
+  const { selected, type, tabIndex, ...rest } = props;
+  const roving = React.useContext(TabListContext);
   return (
     <button
       type={type ?? "button"}
       {...rest}
+      tabIndex={tabIndex ?? (roving ? (selected ? 0 : -1) : undefined)}
       role="tab"
       aria-selected={selected}
       data-active={selected ? "true" : "false"}
@@ -121,9 +127,23 @@ export type ChoiceRowProps = {
   "role" | "aria-checked" | "onClick"
 >;
 
+/** The controls of a row that act on their own (an Export… button, a
+ *  link, a field), never a choice of the row they sit in. */
+const NESTED_CONTROL =
+  "button, a[href], input, select, textarea, summary, [role='button'], " +
+  "[role='link'], [role='menuitem'], [role='checkbox'], [role='switch']";
+
+/** Whether a click on `target` landed on a control inside `row`. */
+function onNestedControl(target: EventTarget, row: Element): boolean {
+  if (!(target instanceof Element)) return false;
+  const hit = target.closest(NESTED_CONTROL);
+  return hit !== null && hit !== row && row.contains(hit);
+}
+
 /** One row of a `ChoiceGroup`: `role="radio"`, `aria-checked`, a tab
- *  stop, Enter / Space to choose and ArrowUp / ArrowDown to the next row.
- *  A key pressed on a control inside the row stays that control's. */
+ *  stop, Enter / Space to choose and ArrowUp / ArrowDown to the next row
+ *  (focus only: the arrows never choose). A key pressed, or a click, on a
+ *  control inside the row stays that control's. */
 export function ChoiceRow(props: ChoiceRowProps): React.ReactElement {
   const { checked, onChoose, onKeyDown, tabIndex, ...rest } = props;
   return (
@@ -132,7 +152,10 @@ export function ChoiceRow(props: ChoiceRowProps): React.ReactElement {
       role="radio"
       aria-checked={checked}
       tabIndex={tabIndex ?? 0}
-      onClick={onChoose}
+      onClick={(e) => {
+        if (onNestedControl(e.target, e.currentTarget)) return;
+        onChoose();
+      }}
       onKeyDown={(e) => {
         onKeyDown?.(e);
         if (e.defaultPrevented || e.target !== e.currentTarget) return;

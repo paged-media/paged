@@ -16,95 +16,304 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The second click that runs an action which cannot be undone. The first
-// click arms the button (it then reads "Confirm delete", or the caller's
-// words); a second click within CONFIRM_MS runs the action; otherwise the
-// arm lapses. Never `window.confirm`: the question stays in the panel, on
-// the button itself.
+// Confirming an action that cannot be undone (Direct Layout 11.34; ADR 233
+// §1, amended 2026-12-17, see ADR 1248). The first click asks, in the
+// panel, beside the button: a stable confirmation that names the target,
+// says what survives, and starts with focus on the safe choice, Cancel. It
+// does not lapse (the old armed second click expired after four seconds,
+// and a second click on the button itself was the unsafe default). Escape
+// or Cancel puts focus back on the button and changes nothing. The action
+// runs only from the confirmation's own button, and only after the
+// caller's re-check still holds (the same target, the same count); a
+// confirmation belongs to its target: when the target changes it is gone,
+// and it never runs against the new one. Never `window.confirm`.
 //
-// `useConfirm` is the state, keyed, so one panel can arm one of several
-// buttons (a sheet's delete and its replace); `ConfirmButton` is the button
-// for one action.
+// `ConfirmButton` is the button with its confirmation for one action;
+// `useConfirm` is the keyed state for a panel that draws its own buttons
+// (a sheet's delete and its replace), with `dialogFor(key)` to place each
+// confirmation beside its button.
 
 import * as React from "react";
 
-import { status } from "./tokens";
+import { defineMessages, useStrings } from "@paged-media/strings";
 
-/** How long an armed button waits for its confirming second click. */
-export const CONFIRM_MS = 4000;
+import { color, font, radius, space, status } from "./tokens";
 
-/** The title an armed `ConfirmButton` shows. */
-export const ARMED_TITLE = "Click again to confirm. This cannot be undone.";
+export const CONFIRM = defineMessages("panelConfirm", {
+  question: "This cannot be undone.",
+  action: "Delete",
+  cancel: "Cancel",
+});
 
-export interface Confirm {
-  /** The key of the armed action, or null. */
-  armed: string | null;
-  /** Arm `key`; when `key` is already armed, disarm and run `run`. */
-  confirm(key: string, run: () => void): void;
-  /** Disarm without running anything. */
-  disarm(): void;
+/** What a confirmation says and checks. */
+export interface ConfirmRequest {
+  /** The question, naming the target ("Delete the symbol Arrow?").
+   *  Default "This cannot be undone." */
+  question?: React.ReactNode;
+  /** What survives and what goes ("Its 3 instances become plain
+   *  artwork."). */
+  details?: React.ReactNode;
+  /** The destructive button's words ("Delete", "Replace"). */
+  action?: string;
+  /** Asked again when the action is confirmed: null while the target is
+   *  still the one asked about (its identity, its count); otherwise why
+   *  not, said in the confirmation, and the action does not run. */
+  recheck?: () => string | null;
 }
 
-/** The arm state of a panel's destructive buttons. Arming another key
- *  replaces the arm and restarts the wait. */
-export function useConfirm(ms: number = CONFIRM_MS): Confirm {
-  const [armed, setArmed] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (armed === null) return;
-    const timer = setTimeout(() => setArmed(null), ms);
-    return () => clearTimeout(timer);
-  }, [armed, ms]);
+/** Focus the safe choice when the confirmation opens. Module-level, so
+ *  the ref is the same function on every render and runs once. */
+const focusOnMount = (el: HTMLButtonElement | null) => el?.focus();
+
+/** The confirmation itself, inline in the panel. */
+export function ConfirmDialog(props: {
+  request: ConfirmRequest;
+  onCancel: () => void;
+  onConfirm: () => void;
+  /** Why the last confirm did not run (the re-check failed). */
+  refusal?: string | null;
+}): React.ReactElement {
+  const strings = useStrings();
+  const { request, onCancel, onConfirm } = props;
+  const id = React.useId();
+  const action = request.action ?? strings.t(CONFIRM.action);
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel();
+      return;
+    }
+    // Focus stays on the confirmation's two choices until one is taken.
+    if (e.key === "Tab") {
+      const buttons = [
+        ...e.currentTarget.querySelectorAll<HTMLButtonElement>(
+          "[data-confirm-cancel], [data-confirm-action]",
+        ),
+      ];
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      const next =
+        (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
+      e.preventDefault();
+      buttons[next]?.focus();
+    }
+  };
+  return (
+    <div
+      role="alertdialog"
+      aria-modal="false"
+      aria-labelledby={`${id}-q`}
+      aria-describedby={request.details ? `${id}-d` : undefined}
+      data-confirm-dialog=""
+      onKeyDown={onKeyDown}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        // On its own line in a wrapping row of buttons.
+        flexBasis: "100%",
+        boxSizing: "border-box",
+        gap: space[2],
+        marginTop: space[1],
+        padding: space[2],
+        border: `1px solid ${status.error}`,
+        borderRadius: radius.md,
+        background: color.elevated,
+        color: color.fg,
+        fontFamily: font.sans,
+        fontSize: 12,
+      }}
+    >
+      <div id={`${id}-q`} style={{ fontWeight: 600 }}>
+        {request.question ?? strings.t(CONFIRM.question)}
+      </div>
+      {request.details ? (
+        <div id={`${id}-d`} style={{ color: color.mutedFg }}>
+          {request.details}
+        </div>
+      ) : null}
+      {props.refusal ? (
+        <div
+          role="alert"
+          data-confirm-refusal=""
+          style={{ color: status.error }}
+        >
+          {props.refusal}
+        </div>
+      ) : null}
+      <div
+        style={{ display: "flex", gap: space[2], justifyContent: "flex-end" }}
+      >
+        <button
+          type="button"
+          ref={focusOnMount}
+          data-confirm-cancel=""
+          onClick={onCancel}
+        >
+          {strings.t(CONFIRM.cancel)}
+        </button>
+        <button
+          type="button"
+          data-confirm-action=""
+          onClick={onConfirm}
+          style={{ color: status.error }}
+        >
+          {action}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A pending confirmation: its key, the action, what it asks, the target
+ *  it was asked about and where focus goes back to. */
+interface Pending {
+  key: string;
+  run: () => void;
+  request: ConfirmRequest;
+  target: string | undefined;
+  returnTo: HTMLElement | null;
+  refusal: string | null;
+}
+
+export interface Confirm {
+  /** The key whose confirmation is open, or null. */
+  armed: string | null;
+  /** Ask before running `run` (opening the confirmation of `key`; asking
+   *  again for an open key keeps it open, it never runs the action).
+   *  `from` is the button that asked, where focus goes back to (default:
+   *  the focused element). */
+  confirm(
+    key: string,
+    run: () => void,
+    request?: ConfirmRequest,
+    from?: HTMLElement,
+  ): void;
+  /** Close the open confirmation without running anything. */
+  disarm(): void;
+  /** The confirmation of `key`, to render beside its button; null when
+   *  `key`'s is not open. */
+  dialogFor(key: string): React.ReactElement | null;
+}
+
+/** The confirmations of a panel's irreversible buttons, one open at a
+ *  time. `target` is what the panel acts on (the selected show, the open
+ *  workbook): a confirmation asked about one target closes when it
+ *  changes, and is never carried over to the next. */
+export function useConfirm(options: { target?: string } = {}): Confirm {
+  const target = options.target;
+  const [pending, setPending] = React.useState<Pending | null>(null);
+  // A confirmation belongs to its target: a new target closes it, during
+  // render, so no frame ever shows it against the new one.
+  const [seenTarget, setSeenTarget] = React.useState(target);
+  if (seenTarget !== target) {
+    setSeenTarget(target);
+    if (pending !== null) setPending(null);
+  }
+  const open = pending !== null && pending.target === target ? pending : null;
+
+  const close = (back: boolean) => {
+    const returnTo = open?.returnTo ?? null;
+    setPending(null);
+    if (back && returnTo?.isConnected) returnTo.focus();
+  };
   return {
-    armed,
-    confirm(key, run) {
-      if (armed === key) {
-        setArmed(null);
-        run();
-      } else {
-        setArmed(key);
-      }
+    armed: open?.key ?? null,
+    confirm(key, run, request = {}, from) {
+      if (open?.key === key) return;
+      const active = from ?? document.activeElement;
+      setPending({
+        key,
+        run,
+        request,
+        target,
+        returnTo: active instanceof HTMLElement ? active : null,
+        refusal: null,
+      });
     },
     disarm() {
-      setArmed(null);
+      close(false);
+    },
+    dialogFor(key) {
+      if (open === null || open.key !== key) return null;
+      return (
+        <ConfirmDialog
+          request={open.request}
+          refusal={open.refusal}
+          onCancel={() => close(true)}
+          onConfirm={() => {
+            const refusal = open.request.recheck?.() ?? null;
+            if (refusal !== null) {
+              setPending({ ...open, refusal });
+              return;
+            }
+            close(true);
+            open.run();
+          }}
+        />
+      );
     },
   };
 }
 
 export type ConfirmButtonProps = {
-  /** What the button says before it is armed. */
+  /** What the button says. */
   label: React.ReactNode;
-  /** What it says while armed (default "Confirm delete"). */
-  confirmLabel?: React.ReactNode;
-  /** The title while armed. */
-  armedTitle?: string;
-  /** The action, run on the confirming click. */
+  /** The confirmation's destructive button (default "Delete"). */
+  confirmLabel?: string;
+  /** The question, naming the target. */
+  question?: React.ReactNode;
+  /** What survives and what goes. */
+  details?: React.ReactNode;
+  /** The target's identity: the confirmation closes when it changes. */
+  target?: string;
+  /** Asked again on confirm (see `ConfirmRequest.recheck`). */
+  recheck?: () => string | null;
+  /** The action, run from the confirmation. */
   onConfirm: () => void;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;
 
-/** A button for one action that cannot be undone. It carries
- *  `data-armed="true"` while armed and turns the error colour. */
+/** A button for one action that cannot be undone, and its confirmation
+ *  beside it. It carries `data-armed="true"` and `aria-expanded` while
+ *  the confirmation is open. */
 export function ConfirmButton(props: ConfirmButtonProps): React.ReactElement {
   const {
     label,
-    confirmLabel = "Confirm delete",
-    armedTitle = ARMED_TITLE,
+    confirmLabel,
+    question,
+    details,
+    target,
+    recheck,
     onConfirm,
-    title,
     style,
     ...rest
   } = props;
-  const { armed, confirm } = useConfirm();
-  const on = armed !== null;
+  const confirm = useConfirm({ target });
+  const on = confirm.armed !== null;
   return (
-    <button
-      type="button"
-      {...rest}
-      data-armed={on ? "true" : "false"}
-      title={on ? armedTitle : title}
-      style={on ? { ...style, color: status.error } : style}
-      onClick={() => confirm("confirm", onConfirm)}
-    >
-      {on ? confirmLabel : label}
-    </button>
+    <>
+      <button
+        type="button"
+        {...rest}
+        data-armed={on ? "true" : "false"}
+        aria-expanded={on}
+        style={on ? { ...style, color: status.error } : style}
+        onClick={(e) =>
+          confirm.confirm(
+            "confirm",
+            onConfirm,
+            {
+              question,
+              details,
+              ...(confirmLabel !== undefined ? { action: confirmLabel } : {}),
+              ...(recheck ? { recheck } : {}),
+            },
+            e.currentTarget,
+          )
+        }
+      >
+        {label}
+      </button>
+      {confirm.dialogFor("confirm")}
+    </>
   );
 }

@@ -1,10 +1,10 @@
 # ADR 1201 — Interaction decisions D-01 to D-16
 
 - **Status:** Accepted 2026-11-13. Decided, not implemented: each row is built by the task of
-  [`interaction-plan.md`](../interaction-plan.md) named below and proven by the tests the table
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md) named below and proven by the tests the table
   names. Until then the code behaves as the amended records' bodies say.
 - **Scope:** the open decisions D-01…D-16 of the interaction specification (§25 of
-  [`specs/ideas/paged_interaction_specification.md`](../specs/ideas/paged_interaction_specification.md),
+  [`specs/ideas/paged_interaction_specification.md`](../specs/paged_interaction_specification.md),
   adopted by [ADR 1200](1200-the-interaction-contract-is-adopted.md)) and the Escape order of its
   §12.1. Amends [ADR 234](234-keyboard-focus-and-text-input.md),
   [ADR 235](235-the-selection-tools-pointer-model.md), [ADR 246](246-one-zoom-range.md),

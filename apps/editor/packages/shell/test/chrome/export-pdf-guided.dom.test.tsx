@@ -37,10 +37,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { CanvasClient, DocumentHandle } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
-import {
-  ExportPdfDialog,
-  notifyExportPdfDialog,
-} from "../../src/chrome/ExportPdfDialog";
+import { ExportPdfDialog } from "../../src/chrome/export-pdf/ExportPdfDialog";
+import { notifyExportPdfDialog } from "../../src/chrome/export-pdf/dialog-events";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { CanvasClientProvider } from "../../src/state/canvas-client-context";

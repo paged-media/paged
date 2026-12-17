@@ -6,7 +6,7 @@
   `PagedShell`'s `sessionPolicy` prop; `apps/canvas/src/panels/template/form-panel.tsx`
   (`paged.template.form`); the `template-fill` and `viewer` presets
   (`apps/canvas/src/profiles/presets.ts`). Follows [ADR 274](274-the-editor-profile-is-runtime-data.md)
-  and engine ADRs 1000 and 1001. Task D of [the composable editor's plan](../composable-editor-plan.md)
+  and engine ADRs 1000 and 1001. Task D of [the composable editor's plan](../../../../docs/archive/editor/composable-editor-plan.md)
   (D1, D2, D5).
 
 ## Context

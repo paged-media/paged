@@ -185,8 +185,8 @@ Its limits:
 - It is compiled in. A host cannot pass one.
 - It filters what is _registered_. It cannot remove a region of the chrome: the header, menu
   bar, context toolbar, tool rail, panel rail and mode bar are always rendered by `PagedShell`
-  (`apps/editor/packages/shell/src/PagedShell.tsx`). Only Tab and Shift+Tab and the screen
-  modes hide parts of it.
+  (its body, `apps/editor/packages/shell/src/layout/CockpitBody.tsx`). Only Tab and Shift+Tab
+  and the screen modes hide parts of it.
 - It holds exactly one bundle and one mode.
 
 ### 5.2 Regions
@@ -220,6 +220,14 @@ Two new region kinds are needed by the template shapes:
   sit in `left`, `right` or take the whole width beside a preview.
 - **`actions-bar`.** A short bar of host actions: "Back", "Save", "Add to cart". It is
   rendered where the host says, top or bottom, and runs the host's actions (§8.3).
+
+The Direct Layout workspace ([ADR 1251](adr/1251-direct-layout-shell.md), behind
+`chrome:workspace.directLayout`) adds two more, which the cockpit ignores:
+
+- **`shelf`.** The bottom shelf: drawers (Preflight, Links, Data, Find results), page
+  navigation, fit and zoom, full screen and All panels. `mode-bar` set to null hides it too.
+- **`document-row`.** The row above the canvas: document tabs, the breadcrumb, the save
+  status, Undo and Redo, and Proof. `panel-rail` set to null hides the dock groups' tab strips.
 
 ### 5.3 The `EditorProfile`
 
@@ -843,7 +851,7 @@ permission that a filler may change the product list but not the layout.
 | Solo filters                        | `apps/editor/apps/canvas/src/main.tsx`                                                                           | filtered `BUILT_IN_PANELS`, `BUILT_IN_TOOLS`, menus                              | a general filter driven by `EditorProfile`                |
 | Profile guard                       | `apps/editor/scripts/solo-profiles-guard.mjs`                                                                    | id check of six profiles in CI                                                   | presets and host profiles at start                        |
 | Shell registries                    | `apps/editor/packages/shell/src/state/registries-context.tsx`, `src/registries/*`                                | 12 registries; contributions with stable ids                                     | region lists over them; feature gates in their views      |
-| Cockpit slots and modes             | `apps/editor/packages/shell/src/registries/mode.ts`, `apps/editor/apps/canvas/src/cockpit-modes.ts`              | per-mode `ModeCockpitSlots`                                                      | optional regions; header, menu bar and rails as regions   |
+| Cockpit slots and modes             | `apps/editor/packages/shell/src/registries/mode.ts`, `apps/editor/apps/canvas/src/app/cockpit-modes.ts`          | per-mode `ModeCockpitSlots`                                                      | optional regions; header, menu bar and rails as regions   |
 | Chrome storage scope                | `apps/editor/packages/shell/src/state/chrome-storage-scope.ts`                                                   | separate stored layout per solo profile                                          | scope per embedding                                       |
 | `when`, `entryApplies`              | ADR 209, ADR 249                                                                                                 | per-entry applicability                                                          | feature clause                                            |
 | Edit contexts                       | `apps/editor/packages/shell/src/registries/edit-context.ts`, ADR 024                                             | narrowed tools and panels in the UI                                              | nothing; a model for the filler canvas, not a guard       |
@@ -928,7 +936,7 @@ P0 and P2 are independent and can run in parallel. P3 needs both.
 ### Decided
 
 Taken on 2026-10-21, with the implementation plan
-([`composable-editor-plan.md`](composable-editor-plan.md), §14):
+([`composable-editor-plan.md`](../../../docs/archive/editor/composable-editor-plan.md), §14):
 
 - **The package** is public, `@paged-media/editor`, recorded as an amendment of
   [PM-0008](../../../docs/adr/PM-0008-npm-packages-and-release.md). It bundles the editor's
@@ -954,7 +962,11 @@ Taken on 2026-10-21, with the implementation plan
    tool ids. An id leaves it only after a deprecation window, with an alias that keeps an old
    profile or feature set working, and the change is in the release notes. Built:
    `deprecated-ids.json`, aliases in profile resolution and `handle.features`, the `idDeprecated`
-   event, and the guard in `feature-ids.mjs` (PM-0013, amendment 2).
+   event, and the guard in `feature-ids.mjs` (PM-0013, amendment 2). A menu row that moves keeps
+   its old `menu:` id as a deprecation filed from its route's `formerPaths`
+   (`feature-ids.mjs --deprecate-moved`), and a renamed profile region takes the same road as
+   `region:<id>`: an old `regions` key or `adjust` edit is read as the new region (editor
+   ADR 1248).
 3. **Touch and small screens.** The `template-fill` and `form` presets are made usable on phones
    and tablets: touch-sized targets, pinch zoom, a form-first layout below a breakpoint, and
    image upload from the camera. The full and focused editors stay desktop editors.

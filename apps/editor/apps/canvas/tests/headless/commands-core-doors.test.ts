@@ -40,8 +40,8 @@ import { dumpDiff } from "@paged-media/test-kit/headless";
 
 const asked: Array<{ op: string | null; prefill: Record<string, unknown> }> =
   [];
-const dialog = await import("../../src/core-command-dialog");
-mock.module("../../src/core-command-dialog", () => ({
+const dialog = await import("../../src/commands/core-command-dialog");
+mock.module("../../src/commands/core-command-dialog", () => ({
   ...dialog,
   openCoreCommand: (
     _scope: unknown,
@@ -51,8 +51,9 @@ mock.module("../../src/core-command-dialog", () => ({
 }));
 const { contextPrefill, newMasterPrefill } = dialog;
 const { createHeadlessEditor } = await import("./harness");
-const { CORE_COMMAND_ENTRIES } = await import("../../src/core-command-entries");
-const { editorObjectsOf } = await import("../../src/object-model");
+const { CORE_COMMAND_ENTRIES } =
+  await import("../../src/commands/core-command-entries");
+const { editorObjectsOf } = await import("../../src/document/object-model");
 const { STRUCTURE, structureIdml } =
   await import("../../test/panels/support/structure");
 

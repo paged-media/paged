@@ -41,16 +41,33 @@ import { useEffect, useId, useState } from "react";
 
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
-import { IconButton, LabelledBy, NamedAs } from "@paged-media/panel-kit";
+import {
+  DraftTextarea,
+  FieldLabel,
+  IconButton,
+  LabelledBy,
+  NamedAs,
+  SectionValue,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
+import {
+  formatLength,
+  formatNumber,
+  isLengthUnit,
+  useDocumentUnit,
+} from "@paged-media/ui";
 
 import { Input } from "../components/ui/input";
 import { useCollectionNames } from "./use-collection";
-import { LIST } from "./messages";
+import { fieldDraftKey } from "./field-draft";
+import { usePropertyProvenance, withProvenance } from "./property-provenance";
+import { LIST, SECTION } from "./messages";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
   BoundsLeaf,
+  CheckboxLeaf,
   CollectionSelectLeaf,
+  SliderLeaf,
   ColorSwatchLeaf,
   LengthLeaf,
   NumericScrubLeaf,
@@ -82,8 +99,11 @@ import {
   parseInput,
   subFieldsOf,
   widgetFor,
+  fieldValueStateOf,
+  type FieldOption,
   type FieldPresentation,
   type FieldState,
+  type FieldWidget,
   type ListPresentation,
   type SubFieldPresentation,
 } from "./property-field-model";
@@ -113,6 +133,11 @@ export interface PropertyFieldProps extends FieldPresentation {
    *  target's schema reports the row AND the running engine reads the
    *  path. Otherwise render nothing (not a disabled field). */
   hideUnreported?: boolean;
+  /** Show where the value comes from (inherited, a local override,
+   *  locked by an owner; Direct Layout §3) beside it. Off by default: the
+   *  read is the engine's explanation until its batched provenance read
+   *  lands (catalog/property-provenance.ts). */
+  provenance?: boolean;
 }
 
 /** `<address kind>|<path>` → does the running engine read the path?
@@ -204,6 +229,7 @@ function leafValue(
     switch (widget) {
       case "length":
       case "number":
+      case "slider":
         return { type: "length", value: null } as unknown as Value;
       case "color":
         return { type: "colorRef", value: null } as Value;
@@ -220,6 +246,7 @@ function leafValue(
   switch (widget) {
     case "length":
     case "number":
+    case "slider":
       return { type: "length", value } as Value;
     case "color":
       return { type: "colorRef", value } as Value;
@@ -230,6 +257,7 @@ function leafValue(
           : { type: "text", value: String(value) }
       ) as Value;
     case "toggle":
+    case "checkbox":
       return { type: "bool", value } as Value;
     case "bounds":
       return { type: "bounds", value } as Value;
@@ -240,6 +268,15 @@ function leafValue(
       void type;
       return null;
   }
+}
+
+/** A write's answer as a draft field's: true when it was applied (or said
+ *  nothing), else the engine's reason, or false. */
+function writeRefusal(result: unknown): string | boolean {
+  if (!result || typeof result !== "object") return true;
+  const r = result as { applied?: boolean; reason?: string };
+  if (r.applied !== false) return true;
+  return r.reason ? r.reason : false;
 }
 
 /** The typed text field for the types no catalog leaf renders. */
@@ -254,7 +291,9 @@ function TypedTextField({
   type: ShellValueType;
   row: ShellPropertySchema | null;
   state: FieldState;
-  onCommit: ((value: unknown) => void) | null;
+  /** Writes the value; what it answers (the write's result) tells a
+   *  multi-line field whether its draft was saved. */
+  onCommit: ((value: unknown) => unknown) | null;
   disabled: boolean;
   placeholder?: string;
 }) {
@@ -276,26 +315,28 @@ function TypedTextField({
     onCommit(r.value);
   };
   if (type.kind === "text" && type.multiline) {
-    // A multi-line text row (HTML / CSS source, notes): a textarea that
-    // commits on blur or Cmd/Ctrl+Enter, Escape reverts.
+    // A multi-line text row (HTML / CSS source, notes, a description): the
+    // kit's draft field. It saves on blur or Cmd/Ctrl+Enter, Escape
+    // reverts, Enter breaks the line, an input method's composition is
+    // its own, and a save the engine refuses keeps the draft with a retry
+    // (DL-11.04).
     return (
-      <textarea
-        value={draft}
+      <DraftTextarea
+        value={shown}
         disabled={disabled}
         rows={4}
         placeholder={state.state === "mixed" ? "—" : (placeholder ?? "")}
         data-mixed={
           state.state === "mixed" || state.state === "none" ? "" : undefined
         }
-        data-invalid={invalid ? "" : undefined}
-        aria-invalid={invalid ? true : undefined}
-        title={invalid ?? undefined}
         className="w-full resize-y rounded-[6px] border border-input bg-transparent px-2 py-1 font-mono text-xs"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) commit();
-          if (e.key === "Escape") setDraft(shown);
+        onCommit={(text) => {
+          if (!onCommit) return false;
+          const r = parseInput(type, text, row ?? undefined);
+          if (!r.ok) return r.reason;
+          return Promise.resolve(onCommit(r.value)).then((result) =>
+            writeRefusal(result),
+          );
         }}
       />
     );
@@ -347,7 +388,7 @@ function ValueControl({
     ...(label ? { label, labelPosition: "left" } : {}),
   };
   if (
-    widget === "number" &&
+    (widget === "number" || widget === "slider") &&
     type.kind === "number" &&
     type.unit &&
     !chrome.suffix
@@ -379,6 +420,10 @@ function ValueControl({
       return <CollectionSelectLeaf {...leafProps} />;
     case "toggle":
       return <ToggleSwitchLeaf {...leafProps} />;
+    case "checkbox":
+      return <CheckboxLeaf {...leafProps} />;
+    case "slider":
+      return <SliderLeaf {...leafProps} />;
     case "bounds":
       return <BoundsLeaf {...leafProps} />;
     case "select":
@@ -652,11 +697,17 @@ function ItemsField({
 
 export function PropertyField(props: PropertyFieldProps) {
   const { path, scope = "element" } = props;
+  const strings = useStrings();
   const field = useObjectField({
     path,
     scope,
     targets: props.targets,
     schemaKind: props.schemaKind,
+    targetRows: true,
+  });
+  const provenance = usePropertyProvenance(path, {
+    scope,
+    enabled: props.provenance === true && props.targets === undefined,
   });
 
   const row = field.row;
@@ -705,7 +756,31 @@ export function PropertyField(props: PropertyFieldProps) {
   // A numeric widget is the one numeric field: it carries the bound badge
   // in the field (UXI-PNL-011) and reads "Mixed" (UXI-PNL-008); the label
   // keeps the inferred badge only.
-  const numeric = widget === "length" || widget === "number";
+  const numeric =
+    widget === "length" || widget === "number" || widget === "slider";
+  // Over several objects a numeric entry previews per object: each one's
+  // name, its value before and after, and the locked ones it skips
+  // (Direct Layout 11.15). Only numbers preview; a target with no number
+  // (not applicable) is left out of it.
+  const lockedAt = new Set(
+    field.targets.filter((t) => t.locked).map((t) => t.address),
+  );
+  const previewTargets =
+    numeric && field.targets.length > 1
+      ? field.targets.flatMap((t, i) =>
+          t.value.kind === "value" && typeof t.value.value === "number"
+            ? [
+                {
+                  id: t.address,
+                  name:
+                    t.name ?? strings.t(LIST.targetUnnamed, { index: i + 1 }),
+                  value: t.value.value,
+                  ...(t.locked ? { locked: true } : {}),
+                },
+              ]
+            : [],
+        )
+      : null;
   const adornment = (
     <Badges bound={numeric ? false : field.bound} inferred={field.inferred} />
   );
@@ -725,8 +800,12 @@ export function PropertyField(props: PropertyFieldProps) {
       : {}),
     ...(numeric && field.commitEach
       ? {
+          // A locked target is skipped, by name (Direct Layout 11.15): the
+          // field's preview says so before the edit, and the write leaves
+          // it alone.
           commitEach: (next: (current: Value | null) => Value | null) => {
-            void field.commitEach?.((raw) => {
+            void field.commitEach?.((raw, address) => {
+              if (lockedAt.has(address)) return undefined;
               const out = next(
                 typeof raw === "number"
                   ? ({ type: "length", value: raw } as Value)
@@ -739,9 +818,32 @@ export function PropertyField(props: PropertyFieldProps) {
           },
         }
       : {}),
+    ...(numeric && previewTargets ? { targets: previewTargets } : {}),
+    // A checkbox over targets that differ: Mixed, and which is which.
+    ...(widget === "checkbox" && state.state === "mixed"
+      ? {
+          mixed: true,
+          differences: field.targets.flatMap((t, i) =>
+            t.value.kind === "value" && typeof t.value.value === "boolean"
+              ? [
+                  {
+                    name:
+                      t.name ?? strings.t(LIST.targetUnnamed, { index: i + 1 }),
+                    checked: t.value.value,
+                  },
+                ]
+              : [],
+          ),
+        }
+      : {}),
+    // One draft of this property over these targets, whichever view of it
+    // is typed in (catalog/field-draft.ts).
+    ...(numeric && field.addresses.length > 0
+      ? { draftKey: fieldDraftKey(path, field.addresses) }
+      : {}),
   };
   if (
-    widget === "number" &&
+    (widget === "number" || widget === "slider") &&
     type.kind === "number" &&
     type.unit &&
     !chrome.suffix
@@ -760,22 +862,38 @@ export function PropertyField(props: PropertyFieldProps) {
     chrome.valueType = type.kind === "color" ? "colorRef" : "text";
   }
 
+  // The value's standing beside it, in the kit's words; a locked value
+  // cannot be edited here.
+  const standing = fieldValueStateOf(withProvenance(state, provenance), (v) =>
+    typeof v === "number"
+      ? [
+          formatNumber(v, 2),
+          (chrome.unit as string | undefined) ??
+            (chrome.suffix as string | undefined),
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : String(v),
+  );
+  if (numeric && !seam && standing && standing.state !== "mixed")
+    chrome.fieldState = standing;
+
+  // Unset (a definite null) on a row with a default shows the default —
+  // an untouched frame's opacity is 100 % (the length leaf drew the null
+  // as "0 %"), an unset arrowhead is "None". An enum core reports unset as
+  // "" (no member) reads the same.
+  const shown =
+    state.state === "value" &&
+    (state.value === null || (state.value === "" && type.kind === "enum")) &&
+    row?.default !== undefined &&
+    row.default !== null
+      ? row.default
+      : state.state === "value"
+        ? state.value
+        : null;
   const value =
     state.state === "value"
-      ? leafValue(
-          type,
-          widget,
-          // Unset (a definite null) on a row with a default shows the
-          // default — an untouched frame's opacity is 100 % (the length
-          // leaf drew the null as "0 %"), an unset arrowhead is "None".
-          // An enum core reports unset as "" (no member) reads the same.
-          (state.value === null ||
-            (state.value === "" && type.kind === "enum")) &&
-            row?.default !== undefined &&
-            row.default !== null
-            ? row.default
-            : state.value,
-        )
+      ? leafValue(type, widget, shown)
       : // `absent` stays the em-dash: core answers it both for "never set"
         // and for "this kind carries no such entry" (a text frame has no
         // end cap), and a default would claim a cap the frame lacks.
@@ -798,6 +916,12 @@ export function PropertyField(props: PropertyFieldProps) {
       break;
     case "toggle":
       control = <ToggleSwitchLeaf {...leafProps} />;
+      break;
+    case "checkbox":
+      control = <CheckboxLeaf {...leafProps} />;
+      break;
+    case "slider":
+      control = <SliderLeaf {...leafProps} />;
       break;
     case "bounds":
       control = <BoundsLeaf {...leafProps} />;
@@ -854,7 +978,7 @@ export function PropertyField(props: PropertyFieldProps) {
             type={type}
             row={row}
             state={state}
-            onCommit={write ? (v) => void write(v) : null}
+            onCommit={write ? (v) => write(v) : null}
             disabled={!write}
             placeholder={
               typeof props.chrome?.placeholder === "string"
@@ -873,6 +997,17 @@ export function PropertyField(props: PropertyFieldProps) {
       bindScope={props.bindScope}
       badges={!label}
     >
+      <SummaryValue
+        widget={widget}
+        type={type}
+        mixed={state.state === "mixed"}
+        value={state.state === "value" ? shown : null}
+        unit={chrome.unit}
+        suffix={chrome.suffix}
+        prefix={chrome.prefix}
+        options={options}
+        words={label}
+      />
       {label ? (
         control
       ) : (
@@ -884,6 +1019,53 @@ export function PropertyField(props: PropertyFieldProps) {
       )}
     </ObjectFieldFrame>
   );
+}
+
+/** DL-11.02 — the field's value as it shows it ("12 pt", "On", the
+ *  option's label), for a closed section's summary, and its cell's text
+ *  for the grid it is in (DL-11.01). Nothing for a value a word cannot
+ *  say (a colour, bounds, a list). */
+function SummaryValue(props: {
+  widget: FieldWidget;
+  type: ShellValueType;
+  mixed: boolean;
+  value: unknown;
+  unit: unknown;
+  suffix: unknown;
+  prefix: unknown;
+  options: FieldOption[];
+  words?: string;
+}) {
+  const strings = useStrings();
+  const docUnit = useDocumentUnit();
+  const { widget, value } = props;
+  let text: string | null = null;
+  if (props.mixed) text = strings.t(SECTION.mixed);
+  else if (value === null || value === undefined) text = null;
+  else if (widget === "length" && typeof value === "number")
+    text = formatLength(value, isLengthUnit(props.unit) ? props.unit : docUnit);
+  else if (
+    (widget === "number" || widget === "slider") &&
+    typeof value === "number"
+  )
+    text =
+      formatValue(props.type, value) +
+      (typeof props.suffix === "string" && props.suffix
+        ? ` ${props.suffix}`
+        : "");
+  else if (widget === "toggle" || widget === "checkbox")
+    text = strings.t(value ? SECTION.on : SECTION.off);
+  else if (widget === "select" || widget === "segments") {
+    const option = props.options.find((o) => o.value === String(value));
+    text = option?.label ?? String(value);
+  } else if (widget === "text" && typeof value === "string")
+    text = value.split("\n")[0]!.slice(0, 40) || null;
+  // The cell shows its prefix too ("Start 2"): a grid sizes by both.
+  const cell =
+    text !== null && typeof props.prefix === "string" && props.prefix
+      ? `${props.prefix} ${text}`
+      : undefined;
+  return <SectionValue words={props.words} text={text} cell={cell} />;
 }
 
 function LabelledRow({
@@ -900,16 +1082,18 @@ function LabelledRow({
   if (!label) return <>{children}</>;
   return (
     <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span
+      <FieldLabel
         id={labelId}
         className="text-xs"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {label}
         {adornment}
-      </span>
+      </FieldLabel>
       <div className="min-w-0">
-        <LabelledBy id={labelId}>{children}</LabelledBy>
+        <LabelledBy id={labelId} text={label}>
+          {children}
+        </LabelledBy>
       </div>
     </div>
   );

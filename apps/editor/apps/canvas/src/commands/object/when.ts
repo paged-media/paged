@@ -1,0 +1,157 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// Where the object verbs apply: the `when` predicates of their commands,
+// menu rows and keys.
+
+/**
+ * ADR 024 — the first seven arrange PAGE ITEMS, so they do not apply while
+ * the user is inside a plugin content type. Declared here so the menu
+ * and palette GREY them rather than offering a click that reports a
+ * refusal; the runner guard stays as well, because a shortcut reaches
+ * the handler with no menu in between and a menu can be open across a
+ * context change.
+ *
+ * The predicate reads the handle every command handler already
+ * receives. It could not be written before `PagedEditor.editContext`
+ * existed — which is why `when` was declared on five contribution
+ * types and honoured by one: there was nothing useful to ask.
+ */
+export const notInsideAnEditContext = (state: unknown): boolean =>
+  !(state as { editContext?: unknown } | null)?.editContext;
+
+/** Whether anything is selected: every Object verb acts on the selection,
+ *  so with none it is greyed in the menu and the palette and quiet on its
+ *  key, as in InDesign (SH-8, the UX audit's F-14; ADR 249). The handlers
+ *  still read the live selection themselves. */
+const hasSelection = (state: unknown): boolean =>
+  ((
+    state as {
+      selection?: { elementSelection?: readonly unknown[] } | null;
+    } | null
+  )?.selection?.elementSelection?.length ?? 0) > 0;
+
+/** The first seven verbs' rule, and the clipping mask's: outside an edit
+ *  context, on a selection. */
+export const onSelectedObjects = (state: unknown): boolean =>
+  notInsideAnEditContext(state) && hasSelection(state);
+
+/** Delete and nudge: where the keys are the object's, on a selection. */
+export const onSelectionWhereKeysApply = (state: unknown): boolean =>
+  objectVerbApplies(state) && hasSelection(state);
+
+/** The slices of `PagedEditor` the delete + nudge guards read. Read
+ *  structurally (every member optional) so the predicates stay total
+ *  against a partial handle — a standalone mount, a test. */
+interface KeyOwnerState {
+  editContext?: unknown;
+  contentSelection?: { contentSelection?: unknown } | null;
+  selection?: { pathEditMode?: boolean } | null;
+  tool?: { effectiveTool?: string } | null;
+  toolSettings?: {
+    getValue?: (toolId: string, key: string) => unknown;
+  } | null;
+  overlaySignals?: { toolPreview?: unknown; marqueeRect?: unknown } | null;
+}
+
+/**
+ * Delete and nudge act on the OBJECT. They do not apply while the user
+ * is working INSIDE one, where the same keys mean something else:
+ *
+ *  · inside a plugin edit context (a modal session is one) — the first
+ *    seven verbs' rule, and the context's own `onContentKey` gets
+ *    Backspace;
+ *  · with a text caret — Backspace deletes a character and the arrows
+ *    move the caret (`useTextEditing`), and that listener does not stop
+ *    Backspace from propagating, so without this the frame would go
+ *    with the character;
+ *  · in path-edit mode — Backspace removes the selected ANCHOR
+ *    (`usePathEditMode`).
+ *
+ * On the COMMAND and the MENU ITEM as well as the keys, so the menu
+ * greys and the palette hides where the keys go quiet: "Delete" on the
+ * Object menu while typing would be a verb aimed at a different thing
+ * than the one the user is looking at.
+ */
+export const objectVerbApplies = (state: unknown): boolean => {
+  const s = state as KeyOwnerState | null;
+  return (
+    notInsideAnEditContext(s) &&
+    s?.contentSelection?.contentSelection == null &&
+    !s?.selection?.pathEditMode
+  );
+};
+
+/** The Page tool's id (`@paged-media/tools`), spelled here rather than
+ *  imported: this module stays type-only so its pure half runs in Node. */
+const PAGE_TOOL_ID = "paged.tool.page";
+/** The Artboard tool's (engine ADR 1011): its Delete removes the
+ *  selected artboard. */
+const ARTBOARD_TOOL_ID = "paged.tool.artboard";
+
+/** The Mesh tool and the Gradient Swatch tool (same reason). */
+const MESH_TOOL_ID = "paged.tool.mesh";
+const GRADIENT_SWATCH_TOOL_ID = "paged.tool.gradientSwatch";
+
+/** True while the tool in hand takes Backspace/Delete for its own parts:
+ *  the Page tool (the armed page), the Artboard tool (the selected
+ *  artboard), the Mesh tool (the selected mesh
+ *  point) and the Gradient Swatch tool in a freeform mode (the selected
+ *  gradient point; WP7.2). */
+function toolOwnsDeleteKeys(s: KeyOwnerState | null): boolean {
+  const tool = s?.tool?.effectiveTool;
+  if (
+    tool === PAGE_TOOL_ID ||
+    tool === ARTBOARD_TOOL_ID ||
+    tool === MESH_TOOL_ID
+  )
+    return true;
+  if (tool !== GRADIENT_SWATCH_TOOL_ID) return false;
+  const mode = s?.toolSettings?.getValue?.(GRADIENT_SWATCH_TOOL_ID, "mode");
+  return mode === "freeformPoints" || mode === "freeformLines";
+}
+
+/**
+ * The Backspace/Delete KEYS, on top of `objectVerbApplies`: while the
+ * Page tool (or the Artboard tool) is in hand those keys delete the armed
+ * PAGE (its `onKey`),
+ * and one press must not take a page and the selected frames with it.
+ * The Mesh tool and the freeform Gradient tool remove their selected
+ * point with them, under the same rule (`toolOwnsDeleteKeys`).
+ * Keys only — choosing Object ▸ Delete from the menu with such a tool
+ * active is unambiguous and still runs.
+ */
+export const deleteKeyApplies = (state: unknown): boolean =>
+  objectVerbApplies(state) &&
+  !toolOwnsDeleteKeys(state as KeyOwnerState | null);
+
+/**
+ * The ARROW keys, on top of `objectVerbApplies`: while a tool is
+ * drawing (the rubber band is up) or a marquee is open, the arrows
+ * belong to that drag — the Rectangle tool grids its frame with them,
+ * and says so ("the selection doesn't nudge while we gridify").
+ */
+export const nudgeKeyApplies = (state: unknown): boolean => {
+  const signals = (state as KeyOwnerState | null)?.overlaySignals;
+  return (
+    objectVerbApplies(state) &&
+    signals?.toolPreview == null &&
+    signals?.marqueeRect == null
+  );
+};

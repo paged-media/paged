@@ -53,3 +53,12 @@ default points, apart from the ruler unit.
 expression parser (`packages/ui/src/inputs/expression.ts`): `parseLengthText` keeps its
 signature and results, and a field now also reads expressions and mixed units ("10 mm + 2 pt",
 resolved to the field's unit), relative changes ("+=5 mm") and the UI locale's decimal comma.
+
+## Amendment 2026-12-17: each editor's own unit
+
+The unit is each editor's preference, kept in its storage under `paged.units` (the page's
+`localStorage` for the page entry, the host's for an embed). `documentUnit()` and its setters
+are gone: a component reads `useDocumentUnit()` and sets through `useDocumentUnitStore()`, a
+command through the shell's `documentUnitStore(scope)`, and `formatLength`, `formatLengthPair`
+and `parseLengthText` take the unit explicitly. See the amendment of
+[ADR 277](277-the-editor-mounts-as-an-instance.md) of the same date.

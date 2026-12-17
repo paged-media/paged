@@ -33,8 +33,8 @@ import {
 } from "@paged-media/strings";
 
 import { hostCommands } from "../../src/app/instance";
-import { TemplateFormPanel } from "../../src/panels/template/form-panel";
-import "../../src/panels/template/module-field";
+import { TemplateFormPanel } from "../../src/panels/data/template/form-panel";
+import "../../src/panels/data/template/module-field";
 import { mountPanel, unmountAll } from "./harness";
 
 afterEach(() => {

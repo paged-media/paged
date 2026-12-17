@@ -43,7 +43,7 @@
 // only in the gaps.
 
 import { scoped, type EditorScope } from "./editor-scope";
-import { queryEditor } from "./editor-dom";
+import { pressOnCanvas } from "./editor-dom";
 import { editorRootOf } from "./editor-root";
 import { escapeArbiterOf } from "../interaction/escape-arbiter";
 import { interactionCoordinatorOf } from "../interaction/coordinator";
@@ -92,12 +92,14 @@ export function placementArmed(scope: EditorScope): boolean {
  * when they DRAG, with the press and the release (`to`), the box they
  * drew (ED-6: a drag used to be ignored, the press alone resolved).
  *
- * Resolves `null` when the user presses Escape, right-clicks, or clicks
- * anywhere outside the canvas — every one of which means "no point was
- * chosen", and the caller must place nothing rather than fall back to a
- * guess. A placement that silently landed somewhere after a cancel
- * would be worse than the centred behaviour it replaces, because the
- * user believes they cancelled.
+ * Resolves `null` when the user presses Escape or right-clicks the
+ * canvas — each of which means "no point was chosen", and the caller must
+ * place nothing rather than fall back to a guess. A placement that
+ * silently landed somewhere after a cancel would be worse than the
+ * centred behaviour it replaces, because the user believes they
+ * cancelled. A press anywhere else (the Pages panel, the filmstrip, a
+ * scrollbar, the host page) is not an answer: it does what it does there,
+ * and the placement stays armed (Direct Layout R02).
  */
 export function awaitPlacementPoint(
   scope: EditorScope,
@@ -145,32 +147,25 @@ export function awaitPlacementPoint(
     };
 
     const onDown = (e: PointerEvent) => {
-      // Right/middle click is not a placement — treat it as a cancel so
-      // a stray press cannot strand the armed state forever.
+      // A press OUTSIDE the canvas is LET THROUGH, and the placement
+      // stays armed (Direct Layout R02).
+      //
+      // Capturing every pointerdown anywhere was the bug: a press meant
+      // for a panel or a menu was eaten, so the surface went dead. Then a
+      // press outside cancelled, so paging through the Pages panel or the
+      // filmstrip to find the place threw the placement away. Now no
+      // preventDefault, no stopPropagation and no cancel: the panel
+      // navigates, the menu opens, and the next press on the canvas still
+      // places. File ▸ New and Open stand an armed placement down
+      // themselves (`cancelPendingPlacement`).
+      if (!pressOnCanvas(editorRootOf(scope), e.target)) return;
+      // Right/middle click on the canvas is not a placement — treat it as
+      // a cancel, an explicit "not here".
       if (e.button !== 0) {
         finish(null);
         return;
       }
-      // A click OUTSIDE the canvas cancels and is LET THROUGH.
-      //
-      // The obvious implementation — capture every pointerdown anywhere
-      // and consume it — is the bug this campaign already catalogued in
-      // the threading controller: while a cursor was loaded, a click
-      // meant for a panel or a menu was eaten, so the surface went dead
-      // and the only way out was Escape. Reaching for File ▸ New with a
-      // placement armed must open the File menu, not silently disarm
-      // into nothing. So: no preventDefault, no stopPropagation, and the
-      // placement quietly stands down.
-      const viewport = queryEditor(
-        editorRootOf(scope),
-        "[data-paged-viewport]",
-      );
-      const target = e.target as Node | null;
-      if (!viewport || !target || !viewport.contains(target)) {
-        finish(null);
-        return;
-      }
-      // Inside the canvas: consume it, or the canvas ALSO starts a
+      // On the canvas: consume it, or the canvas ALSO starts a
       // marquee/selection under the image being placed. Then wait for the
       // release, which decides between a click and a drawn box.
       e.preventDefault();
@@ -231,10 +226,9 @@ export function awaitPlacementPoint(
 /** Cancel an armed placement from outside.
  *
  *  `confirmDiscard` (File ▸ New / File ▸ Open) calls this: a placement
- *  armed against the OLD document must not resolve into the new one.
- *  Clicking those menu items already cancels — a click outside the
- *  canvas stands the placement down — but the KEYBOARD route reaches
- *  the command with the placement still armed. */
+ *  armed against the OLD document must not resolve into the new one,
+ *  and a press on the menu passes through with the placement still
+ *  armed (Direct Layout R02), as does the keyboard route. */
 export function cancelPendingPlacement(scope: EditorScope): void {
   // The same `finish(null)` Escape runs, so the teardown lives in one
   // place rather than two that can drift.

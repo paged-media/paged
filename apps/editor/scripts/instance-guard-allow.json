@@ -1,16 +1,16 @@
 {
-  "description": "Module-level mutable state that stays at module scope in apps/canvas/src, packages/shell/src, packages/ui/src and packages/tools/src, one reason per name (scripts/instance-guard.mjs; docs/composable-editor-plan.md, E1). Everything an editor keeps lives in its instance (apps/canvas/src/app/instance.tsx) or its scope (packages/shell/src/state/editor-scope.tsx); what is listed here is the page's by nature, or is keyed by a per-editor object so it is per editor by construction. A new entry needs the same: say why two editors on one page may share it.",
+  "description": "Module-level mutable state that stays at module scope in apps/canvas/src, packages/shell/src, packages/ui/src and packages/tools/src, one reason per name (scripts/instance-guard.mjs; docs/archive/editor/composable-editor-plan.md, E1). Everything an editor keeps lives in its instance (apps/canvas/src/app/instance.tsx) or its scope (packages/shell/src/state/editor-scope.tsx); what is listed here is the page's by nature, or is keyed by a per-editor object so it is per editor by construction. A new entry needs the same: say why two editors on one page may share it.",
   "allowed": {
     "apps/canvas/src/ml/ml-worker.ts": {
       "handle": "The ML worker's message handler: module scope in a dedicated worker is that worker's own scope, and each editor spawns its own worker (editor ADR 290), so it holds nothing shared between editors."
     },
-    "apps/canvas/src/panels/journal-panel.tsx": {
+    "apps/canvas/src/panels/review/journal-panel.tsx": {
       "view": "A memo of the page's one journal (journal-sink.ts), keyed by the journal's version: derived from page state, holds nothing of an editor."
     },
     "apps/canvas/src/panels/catalog-registry.ts": {
       "singleton": "The catalog of leaf renderers the schema panels compose from: filled once with the same built-in entries and never changed after, so every editor on the page reads the same immutable table."
     },
-    "apps/canvas/src/live-bridge.ts": {
+    "apps/canvas/src/document/live-bridge.ts": {
       "connection": "The live relay (ADR 225) connects a TAB to paged.server, not an editor in it: one relay per page. It acts on the editor that connected it (`editor`).",
       "state": "The page's live relay state (see `connection`).",
       "reason": "The page's live relay state (see `connection`).",
@@ -21,16 +21,16 @@
       "editor": "The scope of the editor that connected the page's relay (see `connection`); set by `connect`.",
       "listeners": "Subscribers to the page's live relay (see `connection`)."
     },
-    "apps/canvas/src/journal-sink.ts": {
+    "apps/canvas/src/document/journal-sink.ts": {
       "workerEpochMs": "The journal (ADR 025) is the page's: one bug report for the page, capturing everything that happened in it, whichever editor it happened in.",
       "drainer": "The page's journal drains the worker of the editor that registered last; an editor's unregister clears only its own (setJournalDrainer).",
       "documentShapeProvider": "The page's journal reports the shape of the document of the editor that registered last; an editor's unregister clears only its own.",
       "loadedPlugins": "The page's journal roster of the bundles loaded on the page (the same bundles in every editor of a build)."
     },
-    "apps/canvas/src/object-commands.ts": {
+    "apps/canvas/src/commands/object/run/nudge.ts": {
       "NUDGE_QUEUES": "A WeakMap keyed by the editor's engine client: one queue per engine, so per editor by construction, and dropped with the client."
     },
-    "apps/canvas/src/clipboard-commands.ts": {
+    "apps/canvas/src/commands/clipboard-commands.ts": {
       "seq": "The page-item clipboard is the page's, like the system clipboard it mirrors: copy in one editor, paste in another.",
       "clip": "The page-item clipboard's content (see `seq`).",
       "listeners": "Subscribers to the page-item clipboard (see `seq`).",
@@ -78,25 +78,17 @@
     "packages/shell/src/registries/presentation.ts": {
       "sessionSeq": "Numbers a presentation's BroadcastChannel and audience window, which are the page's (a channel name is shared by the whole origin): one counter per page keeps two editors' presentations on one page from opening the same channel."
     },
-    "apps/canvas/src/panels/history-panel.tsx": {
+    "apps/canvas/src/panels/review/history-panel.tsx": {
       "contextSnaps": "A WeakMap keyed by the edit context that owns the history (its owner object): one snapshot per context, so per editor by construction, and dropped with the context."
     },
-    "apps/canvas/src/panels/history-store.ts": {
+    "apps/canvas/src/panels/review/history-store.ts": {
       "stores": "A WeakMap keyed by the editor's engine client: one history store per engine, so per editor by construction, and dropped with the client."
-    },
-    "packages/shell/src/state/view-preferences.ts": {
-      "current": "The Guides & Grid preferences (editor ADR 287) are the user's, kept in localStorage like the unit preference: every editor on the page shows the same grid and snaps to it.",
-      "listeners": "Subscribers to the page's Guides & Grid preferences (see `current`)."
     },
     "packages/shell/src/state/mutate-reported.ts": {
       "SINKS": "Where an editor's refused writes are reported, a WeakMap keyed by that editor's CanvasClient: per editor by construction, and an entry goes with its client."
     },
     "packages/ui/src/code/CodeEditor.tsx": {
       "cssInjected": "The code editor's highlight stylesheet is appended to the page's <head> once: a stylesheet is the page's, its rules are scoped to `.pg-code-editor`, and every editor on the page uses the same ones."
-    },
-    "packages/ui/src/inputs/document-unit.ts": {
-      "current": "The length unit preference (editor ADR 245) is the user's, kept under one key of the page's localStorage (`paged.units`): every editor on the page reads and writes that one stored value, and this is its in-memory mirror. It is read from localStorage directly, not through an editor's StorageAdapter (ADR 277), so an embed shares the page's unit.",
-      "listeners": "The subscribers to the page's length unit preference (see `current`)."
     },
     "packages/tools/src/artboards/selection.ts": {
       "stores": "A WeakMap keyed by the editor's engine client: one artboard selection per editor, so per editor by construction."
@@ -106,6 +98,16 @@
     },
     "packages/ui/src/icons/Icon.tsx": {
       "warnedUnknownIcons": "Warn-once bookkeeping for the console: an unknown icon name is a build problem, said once per page."
+    },
+    "packages/shell/src/state/open-file-handle.ts": {
+      "pending": "The handle each picked File was read through, keyed by that File object until its load lands: a File is produced by one editor's picker and loaded only by that editor, so the entry is per editor by construction, and a WeakMap lets it go with the File."
+    },
+    "packages/shell/src/catalog/property-provenance.ts": {
+      "shared": "The explanations read for each target, keyed by the editor's engine client: each editor has its own client, so the cache is per editor by construction, and a WeakMap lets it go with the client.",
+      "generations": "The document-state counter of each property model, keyed by that model object: a model belongs to one editor, so the counter is per editor by construction, and a WeakMap lets it go with the model."
+    },
+    "packages/shell/src/chrome/menu/placement/index.ts": {
+      "index": "The lookup over the placement tables, built once on first use from module constants that never change: every editor on the page reads the same immutable table."
     }
   }
 }

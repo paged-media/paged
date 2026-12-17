@@ -22,6 +22,7 @@
 // corners nothing renders are skipped; nothing eligible sends nothing; the
 // engine's refusal is reported in words.
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
@@ -32,7 +33,7 @@ import {
   buildCornerCommands,
   CORNER_MENU_ITEMS,
   type CornerDeps,
-} from "../../../src/corner-commands";
+} from "../../../src/commands/corner-commands";
 
 const RECT = { kind: "rectangle", id: "r" } as unknown as ElementId;
 const POLY = { kind: "polygon", id: "p" } as unknown as ElementId;
@@ -153,7 +154,9 @@ describe("the command and menu projection", () => {
       commands.map((c) => c.id),
     );
     expect(
-      CORNER_MENU_ITEMS.every((m) => m.path.startsWith("Object/Corners/")),
+      CORNER_MENU_ITEMS.every((m) =>
+        routeAddress(m).startsWith("Object/Corners/"),
+      ),
     ).toBe(true);
   });
 });

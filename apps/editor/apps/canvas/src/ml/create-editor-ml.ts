@@ -24,7 +24,7 @@
 
 import { createMlHostClient, type MlBackend } from "@paged-media/plugin-sdk";
 
-import { reachableOrigin } from "../plugin-consent";
+import { reachableOrigin } from "../plugins/plugin-consent";
 import { detectGpu } from "./gpu";
 import {
   createMemoryModelFiles,
@@ -32,8 +32,9 @@ import {
   ModelStore,
 } from "./model-store";
 import { browserPngCodec } from "./png-codec";
-import { SHIPPED_REGISTRY } from "./registry";
-import { MlService } from "./service";
+import { TEST_AFFORDANCES } from "../app/build-flags";
+import { SHIPPED_REGISTRY, withTestModels } from "./registry";
+import { adapterSettingsStorage, MlService } from "./service";
 import { workerClient, type MlWorkerClient } from "./worker-protocol";
 // Vite `?worker`: the ML worker as its own chunk, served with the page's
 // COOP/COEP headers. `@paged-media/editor`'s build resolves it to nothing
@@ -41,14 +42,22 @@ import { workerClient, type MlWorkerClient } from "./worker-protocol";
 // and the embedded editor runs no in-browser model (editor ADR 290).
 import MlWorker from "./ml-worker.ts?worker";
 
-export function createEditorMlService(backend: MlBackend): MlService {
+export function createEditorMlService(
+  backend: MlBackend,
+  /** The editor's storage (`editorStorage(scope)`), for its settings. */
+  storage: Parameters<typeof adapterSettingsStorage>[0],
+): MlService {
   const opfs =
     typeof navigator !== "undefined" &&
     typeof navigator.storage?.getDirectory === "function";
   let worker: MlWorkerClient | null = null;
   const service = new MlService({
     backend,
-    registry: SHIPPED_REGISTRY,
+    // A test build also offers the models a test put on the page (the
+    // sigmoid fixture of tests/e2e/ml-models.spec.ts).
+    registry: TEST_AFFORDANCES
+      ? withTestModels(SHIPPED_REGISTRY)
+      : SHIPPED_REGISTRY,
     store: new ModelStore({
       files: opfs ? createOpfsModelFiles() : createMemoryModelFiles(),
       origin: location.origin,
@@ -57,6 +66,7 @@ export function createEditorMlService(backend: MlBackend): MlService {
     worker: MlWorker ? () => (worker ??= workerClient(new MlWorker())) : null,
     host: createMlHostClient({ baseUrl: "" }),
     codec: browserPngCodec,
+    settings: adapterSettingsStorage(storage),
     detectGpu: () => detectGpu(),
   });
   const dispose = service.dispose.bind(service);

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted 2026-11-14. Implements decision D-13 of
   [ADR 1201](1201-interaction-decisions.md) (plan tasks AP1, AP2 and AP4 of
-  [`interaction-plan.md`](../interaction-plan.md)).
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md)).
 - **Scope:** `apps/canvas/src/ui/A11yObjectTree.tsx` (the tree), `panels/tree-panel.tsx` (the
   Tree panel, `paged.tree`, retitled "Object tree"), `a11y-commands.ts` (the reach command
   and the selection cycle), `reflect-commands.ts` (the rotate and scale steps),

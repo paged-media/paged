@@ -116,11 +116,74 @@ function applyLayer(
   };
 }
 
+/** Edit distance (Levenshtein, with a swap of two neighbours as one
+ *  edit): how far a misspelt preset id is from a real one. */
+function distance(a: string, b: string): number {
+  const rows: number[][] = [];
+  for (let i = 0; i <= a.length; i++) {
+    rows.push([i]);
+    for (let j = 1; j <= b.length; j++) {
+      if (i === 0) {
+        rows[0]!.push(j);
+        continue;
+      }
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let d = Math.min(
+        rows[i - 1]![j]! + 1,
+        rows[i]![j - 1]! + 1,
+        rows[i - 1]![j - 1]! + cost,
+      );
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d = Math.min(d, rows[i - 2]![j - 2]! + 1);
+      }
+      rows[i]!.push(d);
+    }
+  }
+  return rows[a.length]![b.length]!;
+}
+
+/**
+ * The preset id closest to `name` by edit distance, when it is close
+ * enough to be a misspelling (at most a third of the name's length, and
+ * never more than three edits); null otherwise.
+ */
+export function closestPreset(
+  name: string,
+  presets: Iterable<string>,
+): string | null {
+  const limit = Math.min(3, Math.max(1, Math.floor(name.length / 3)));
+  let best: string | null = null;
+  let bestDistance = Infinity;
+  for (const id of presets) {
+    const d = distance(name.toLowerCase(), id.toLowerCase());
+    if (d < bestDistance) {
+      best = id;
+      bestDistance = d;
+    }
+  }
+  return bestDistance <= limit ? best : null;
+}
+
+/** The problem that leaves the profile unresolved: an unknown preset or a
+ *  cycle in the chain (ADR 274, amendment of 2026-12-17). */
+export function unresolvedPreset(
+  problems: readonly ProfileProblem[],
+): ProfileProblem | null {
+  return (
+    problems.find(
+      (p) => p.code === "unknownPreset" || p.code === "presetCycle",
+    ) ?? null
+  );
+}
+
 /**
  * Resolves a profile against a table of presets. An unknown preset or a
- * cycle is reported and ends the chain where it was found; the profile
- * still resolves, so a bad `extends` costs the host its preset, never a
- * broken editor.
+ * cycle is reported, with its `code`, and ends the chain where it was
+ * found; the profile still resolves to what the chain gave so far (the
+ * base, the full editor, when the first `extends` is unknown). The app's
+ * development URLs keep that leniency and say so; an embed refuses such a
+ * profile before it mounts (`unresolvedPreset`; ADR 274, amendment of
+ * 2026-12-17).
  */
 export function resolveProfile(
   profile: EditorProfile,
@@ -139,13 +202,24 @@ export function resolveProfile(
       problems.push({
         path: "extends",
         message: `preset "${next}" extends itself through its chain; stopped there`,
+        code: "presetCycle",
+        preset: next,
       });
       break;
     }
     seen.add(next);
     const preset = Object.hasOwn(presets, next) ? presets[next] : undefined;
     if (!preset) {
-      problems.push({ path: "extends", message: `unknown preset "${next}"` });
+      const suggestion = closestPreset(next, Object.keys(presets));
+      problems.push({
+        path: "extends",
+        message:
+          `unknown preset "${next}"` +
+          (suggestion ? `; did you mean "${suggestion}"?` : ""),
+        code: "unknownPreset",
+        preset: next,
+        suggestion,
+      });
       break;
     }
     layers.push({ name: `preset:${next}`, layer: preset });

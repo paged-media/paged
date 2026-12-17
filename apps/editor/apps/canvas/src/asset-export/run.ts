@@ -39,7 +39,7 @@ import type {
 import { zip } from "@paged-media/helpers";
 import { regionAround } from "@paged-media/plugin-sdk";
 
-import { elementKey } from "../panels/layer-objects";
+import { elementKey } from "../panels/structure/layer-objects";
 import {
   MIME,
   RASTER_FORMATS,

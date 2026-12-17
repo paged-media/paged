@@ -133,7 +133,7 @@ on:
       - "!apps/editor/docs/**/*.md"
       # Except the interaction specification: the inventory guard (job
       # `surface`) fails when the inventory no longer says what it says.
-      - "apps/editor/docs/specs/ideas/paged_interaction_specification.md"
+      - "apps/editor/docs/specs/paged_interaction_specification.md"
       # And the Direct Layout brief and plan: the Direct Layout inventory
       # guard (job `surface`) holds the inventory to both.
       - "apps/editor/docs/design/direct-layout/**"
@@ -975,7 +975,7 @@ jobs:
 
       # The build the suite runs against (`vite build --mode e2e` into
       # dist-e2e: a production build that keeps the page's test handles,
-      # apps/canvas/src/build-flags.ts). Its own step, so a build failure is
+      # apps/canvas/src/app/build-flags.ts). Its own step, so a build failure is
       # one, and so its time is visible: it measured under a minute locally.
       # Each shard builds its own copy; a shared build job would cost every
       # shard that job's set-up before it could start.

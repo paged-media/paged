@@ -55,6 +55,12 @@
       "files": ["apps/editor/scripts/object-model.test.mjs"]
     },
     {
+      "name": "editor / scripts: menu-moves (feature ids)",
+      "workflow": "editor-tests.yml",
+      "evidence": "bun run test:feature-ids",
+      "files": ["apps/editor/scripts/menu-moves.test.mjs"]
+    },
+    {
       "name": "editor / scripts: surface-coverage",
       "workflow": "editor-tests.yml",
       "evidence": "bun test ./scripts/surface-coverage.test.mjs",
@@ -67,6 +73,12 @@
       "files": [
         "apps/editor/scripts/{interaction-inventory,uxi-coverage}.test.mjs"
       ]
+    },
+    {
+      "name": "editor / scripts: Direct Layout inventory and coverage",
+      "workflow": "editor-tests.yml",
+      "evidence": "./scripts/direct-layout-inventory.test.mjs",
+      "files": ["apps/editor/scripts/direct-layout-inventory.test.mjs"]
     },
     {
       "name": "editor / scripts: the Playwright shard split, the skip summary and the policy reports",

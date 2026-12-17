@@ -61,7 +61,9 @@ export type RegionId =
   | "palette"
   | "context-menu"
   | "form"
-  | "actions-bar";
+  | "actions-bar"
+  | "shelf"
+  | "document-row";
 
 /** An entry of a region: an id, a separator, a spacer, a group, or the
  *  element left for a host component (`hostSlot`). */
@@ -219,7 +221,9 @@ export interface HostActions {
 }
 
 export interface EditorConfig {
-  /** A preset id (`template-fill`, `viewer`, `solo:draw`, …) or a profile. */
+  /** A preset id (`template-fill`, `viewer`, `solo:draw`, …) or a profile.
+   *  One that extends no preset refuses with an `EditorError` of code
+   *  `unknownProfile`, before anything mounts. */
   profile?: string | EditorProfile;
   /** The session's role; overrides the profile's. */
   role?: Role;
@@ -293,11 +297,12 @@ export interface EditorStorage {
 /**
  * A deprecated id the editor met in the host's profile or feature set: it is
  * read as `replacement` (null: nothing replaces it, and it is ignored) until
- * `removeIn`. The list is `feature-ids.json`'s `deprecated`.
+ * `removeIn`. The list is `feature-ids.json`'s `deprecated`. A renamed
+ * region of the profile is named the same way (`region:panel-rail`).
  */
 export interface IdDeprecation {
-  readonly id: FeatureId;
-  readonly replacement: FeatureId | null;
+  readonly id: FeatureId | `region:${string}`;
+  readonly replacement: FeatureId | `region:${string}` | null;
   /** The release that deprecated the id. */
   readonly deprecatedIn: string;
   /** The first release without the alias. */
@@ -326,7 +331,12 @@ export type EditorErrorCode =
   | "unknownSeed"
   /** `EditorConfig.sample` names no sample in the catalog, or the catalog
    *  could not be read; the message says which catalog and what it lists. */
-  | "unknownSample";
+  | "unknownSample"
+  /** `EditorConfig.profile` (or `MountOptions.profile`) extends no preset,
+   *  or its presets extend each other in a circle. Nothing is mounted: the
+   *  editor never falls back to the full editor for a misspelt preset. The
+   *  message names the closest preset and lists them all. */
+  | "unknownProfile";
 
 /** An error the editor refuses with; `isEditorError` tells it apart. */
 export interface EditorError extends Error {
@@ -387,7 +397,8 @@ export interface EditorHandle {
 
 /** Options of the lower-level `mountEditor`. */
 export interface MountOptions {
-  /** A preset id or a profile. */
+  /** A preset id or a profile. One that extends no preset throws an
+   *  `EditorError` of code `unknownProfile`; nothing is mounted. */
   profile?: string | EditorProfile;
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;

@@ -32,8 +32,8 @@ export {
   useOptionalCanvasClient,
 } from "./canvas-client-context";
 
-// The icon resolver and the three glyph registries (the shell re-exports
-// them).
+// The icon resolver, the three glyph registries and the Direct Layout
+// catalogue's icon map (the shell re-exports them).
 export {
   Icon,
   hasIcon,
@@ -41,6 +41,8 @@ export {
   TOOL_GLYPHS,
   PANEL_GLYPHS,
   UI_GLYPHS,
+  CATALOGUE_ICONS,
+  catalogueIcon,
 } from "./icons";
 
 // Drag-to-scrub, and the seam through which the shell's Escape arbiter
@@ -59,11 +61,19 @@ export {
 } from "./gestures/gesture-escape";
 
 export {
+  adaptiveDigits,
+  asRelativeEntry,
+  formatNumber,
   NumericField,
   numericErrorText,
+  previewTargets,
+  STEP_BURST_MS,
   type NumericCommitMeta,
   type NumericFieldProps,
+  type NumericTarget,
+  type TargetPreview,
 } from "./inputs/NumericField";
+export { SliderField, type SliderFieldProps } from "./inputs/SliderField";
 export {
   applyRelative,
   decimalSeparator,
@@ -75,10 +85,14 @@ export {
 } from "./inputs/expression";
 export { NumberInput, type NumberInputProps } from "./inputs/NumberInput";
 export { LengthInput, type LengthInputProps } from "./inputs/LengthInput";
-export { ScrubField, type ScrubFieldProps } from "./inputs/ScrubField";
 export { BoundsInput, type BoundsInputProps } from "./inputs/BoundsInput";
 export { ColorPicker, type ColorPickerProps } from "./inputs/ColorPicker";
 export { KitSelect, type KitSelectProps } from "./inputs/KitSelect";
+export {
+  ChoiceSelect,
+  type ChoiceOption,
+  type ChoiceSelectProps,
+} from "./inputs/ChoiceSelect";
 export { KitCheckbox, type KitCheckboxProps } from "./inputs/KitCheckbox";
 export {
   SmartDialMicro,
@@ -88,18 +102,19 @@ export {
 export type { LengthUnit } from "./inputs/units";
 export { convertLength, POINTS_PER_UNIT } from "./inputs/units";
 export {
+  createDocumentUnitStore,
   DOCUMENT_UNITS,
-  documentUnit,
+  DocumentUnitProvider,
   formatLength,
   formatLengthPair,
   isLengthUnit,
   lengthIn,
   parseLengthText,
-  resetDocumentUnit,
-  setDocumentUnit,
-  subscribeDocumentUnit,
   unitDigits,
   useDocumentUnit,
+  useDocumentUnitStore,
+  type DocumentUnitStore,
+  type UnitStorage,
 } from "./inputs/document-unit";
 
 // Concept 2 — the colour mixer + its helpers.

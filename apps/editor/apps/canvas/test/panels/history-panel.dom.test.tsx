@@ -37,8 +37,11 @@ import {
 
 import type { UndoLog } from "@paged-media/client";
 
-import { HISTORY_ROW_PX, HistoryPanel } from "../../src/panels/history-panel";
-import { historyStoreOf } from "../../src/panels/history-store";
+import {
+  HISTORY_ROW_PX,
+  HistoryPanel,
+} from "../../src/panels/review/history-panel";
+import { historyStoreOf } from "../../src/panels/review/history-store";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);
@@ -191,6 +194,37 @@ describe("History panel", () => {
     expect((await h.client.undoLog()).depth).toBe(50);
     // Kept in the editor's storage, under the inventory's key.
     expect(editorStorage(h.scope).getItem("paged.history.depth")).toBe("50");
+  });
+
+  test("a depth the engine does not take is not stored, the field stays, and the panel says why", async () => {
+    covers("panel:paged.history", "setting:paged.history.depth");
+    const h = await mount();
+    const depth = h.root.querySelector<HTMLSelectElement>(
+      "[data-history-depth]",
+    )!;
+    await h.choose(depth, "100");
+    expect(editorStorage(h.scope).getItem("paged.history.depth")).toBe("100");
+    // The engine refuses the next change (the worker gone, say).
+    const client = h.client as unknown as {
+      setHistoryDepth(depth: number): Promise<number>;
+    };
+    const real = client.setHistoryDepth;
+    client.setHistoryDepth = () =>
+      Promise.reject(new Error("the engine is not answering"));
+    await h.choose(depth, "50");
+    expect(editorStorage(h.scope).getItem("paged.history.depth")).toBe("100");
+    expect(depth.value).toBe("100");
+    expect((await h.client.undoLog()).depth).toBe(100);
+    expect(
+      h.root.querySelector("[data-history-depth-error]")?.textContent,
+    ).toBe(
+      "The history depth was not changed: the engine did not take it (the engine is not answering).",
+    );
+    // The next accepted change clears the message.
+    client.setHistoryDepth = real;
+    await h.choose(depth, "500");
+    expect(editorStorage(h.scope).getItem("paged.history.depth")).toBe("500");
+    expect(h.root.querySelector("[data-history-depth-error]")).toBeNull();
   });
 
   test("[editor-shell.panels.history] an active edit context's own steps replace the document's", async () => {

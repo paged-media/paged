@@ -9,7 +9,7 @@
   export is a run), `apps/canvas/src/cockpit-menus.ts` (Layout). The UX strategy's §6.6;
   `UXI-FIL-004`, `UXI-FIL-005`, `UXI-FBK-003` and `UXI-FBK-004` of the interaction
   specification ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); task DF6 of
-  [`interaction-plan.md`](../interaction-plan.md). Builds on
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Builds on
   [ADR 238](238-the-default-pdf-is-one-the-document-can-meet.md) and
   [ADR 266](266-one-source-for-the-print-output-facts.md); amends
   [ADR 272](272-a-finished-export-closes-its-dialog.md). Closes UX audit F-12 and F-15.

@@ -452,6 +452,10 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                   style={iconBtn}
                   label={s.t(M.delete)}
                   title={s.t(M.deleteHint)}
+                  question={style.name}
+                  details={s.t(M.deleteHint)}
+                  confirmLabel={s.t(M.delete)}
+                  target={style.id}
                   data-draw-graphic-style-delete
                   onConfirm={() =>
                     void run(() => applyDeleteGraphicStyle(host, style.id))

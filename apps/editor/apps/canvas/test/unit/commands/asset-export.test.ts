@@ -25,7 +25,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { createEditorScope } from "@paged-media/shell";
+import { createEditorScope, routeAddress } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -57,7 +57,7 @@ import {
   exportAssets,
   pageDrafts,
 } from "../../../src/asset-export/run";
-import { problemsOf } from "../../../src/panels/problems-store";
+import { problemsOf } from "../../../src/panels/review/problems-store";
 
 const RECT = { kind: "rectangle", id: "u1" };
 const OVAL = { kind: "oval", id: "u2" };
@@ -472,7 +472,9 @@ describe("Asset Export commands [editor-shell.panels.asset-export]", () => {
 
   test("Asset Export… and the menu rows; Collect applies only to selected page items", () => {
     covers("command:paged.file.assetExport");
-    expect(ASSET_EXPORT_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
+    expect(
+      ASSET_EXPORT_MENU_ITEMS.map((m) => [routeAddress(m), m.command]),
+    ).toEqual([
       ["File/Export/Asset Export…", PAGED_FILE_ASSET_EXPORT],
       [
         "Object/Collect for Export/As Multiple Assets",

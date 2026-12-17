@@ -27,7 +27,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { act, fireEvent } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
 
-import { AssetExportPanel } from "../../src/panels/asset-export-panel";
+import { AssetExportPanel } from "../../src/panels/output/asset-export-panel";
 import {
   PAGED_ELEMENTS_MIME,
   assetExportStoreOf,

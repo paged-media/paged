@@ -24,17 +24,18 @@
 
 import {
   cockpitActionsOf,
+  placed,
   scopeOf,
   type CommandContribution,
-  type MenuItemContribution,
   type PagedEditor,
+  type RouteContribution,
 } from "@paged-media/shell";
 import type { ElementId } from "@paged-media/client";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { objectVerbApplies } from "../object-commands";
-import { problemsOf } from "../panels/problems-store";
-import { downloadBytes } from "../shell-file-saver";
+import { objectVerbApplies } from "../commands/object";
+import { problemsOf } from "../panels/review/problems-store";
+import { downloadBytes } from "../document/shell-file-saver";
 import {
   addAssets,
   assetExportStoreOf,
@@ -357,26 +358,8 @@ export function buildAssetExportCommands(
 
 /** File ▸ Export ▸ Asset Export… beside the SVG rows; Object ▸ Collect for
  *  Export ▸ As Multiple Assets / As Single Asset (Illustrator's places). */
-export const ASSET_EXPORT_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "File/Export/Asset Export…",
-    command: PAGED_FILE_ASSET_EXPORT,
-    order: 61,
-    group: "produce",
-    when: assetExportApplies,
-  },
-  {
-    path: "Object/Collect for Export/As Multiple Assets",
-    command: PAGED_ASSET_EXPORT_COLLECT,
-    order: 90,
-    group: "export",
-    when: collectApplies,
-  },
-  {
-    path: "Object/Collect for Export/As Single Asset",
-    command: PAGED_ASSET_EXPORT_COLLECT_SINGLE,
-    order: 91,
-    group: "export",
-    when: collectApplies,
-  },
+export const ASSET_EXPORT_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_FILE_ASSET_EXPORT, { when: assetExportApplies }),
+  placed(PAGED_ASSET_EXPORT_COLLECT, { when: collectApplies }),
+  placed(PAGED_ASSET_EXPORT_COLLECT_SINGLE, { when: collectApplies }),
 ];

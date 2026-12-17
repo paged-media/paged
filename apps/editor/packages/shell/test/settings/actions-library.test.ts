@@ -18,7 +18,7 @@
  */
 
 // Setting `paged.actions.v1` (actions/store.ts + model.ts): the recorded
-// actions library, app-scoped in localStorage (schema 1). What a reader
+// actions library, in the editor's storage (schema 1). What a reader
 // from another build left there is validated, never repaired: another
 // schema version loads as empty, an action that does not validate is
 // dropped, and blocked storage degrades to an in-memory session.
@@ -63,7 +63,12 @@ const action = (over: Partial<PagedAction> = {}): PagedAction => ({
 
 beforeEach(() => {
   ls = memoryStorage();
-  stubGlobal("window", { localStorage: ls });
+  // The library reads only the store it is given, never the page's own.
+  stubGlobal("window", {
+    get localStorage(): Storage {
+      throw new Error("the page's localStorage was reached");
+    },
+  });
 });
 afterEach(() => unstubAllGlobals());
 
@@ -76,8 +81,8 @@ describe("setting paged.actions.v1", () => {
 
   test("default: nothing stored → the empty library", () => {
     covers("setting:paged.actions.v1");
-    expect(loadLibrary()).toEqual({ schema: 1, actions: [] });
-    expect(loadLibrary()).toEqual(EMPTY_LIBRARY);
+    expect(loadLibrary(ls)).toEqual({ schema: 1, actions: [] });
+    expect(loadLibrary(ls)).toEqual(EMPTY_LIBRARY);
   });
 
   test("a saved library loads back intact (a reload)", () => {
@@ -86,9 +91,9 @@ describe("setting paged.actions.v1", () => {
       schema: 1,
       actions: [action(), action({ id: "act_2", name: "Two" })],
     };
-    expect(saveLibrary(library)).toBe(true);
+    expect(saveLibrary(library, ls)).toBe(true);
     expect(JSON.parse(ls.getItem(ACTIONS_STORAGE_KEY)!)).toEqual(library);
-    expect(loadLibrary()).toEqual(library);
+    expect(loadLibrary(ls)).toEqual(library);
   });
 
   test("another schema version is dropped, not repaired", () => {
@@ -98,7 +103,7 @@ describe("setting paged.actions.v1", () => {
         ACTIONS_STORAGE_KEY,
         JSON.stringify({ schema, actions: [action()] }),
       );
-      expect({ schema, lib: loadLibrary() }).toEqual({
+      expect({ schema, lib: loadLibrary(ls) }).toEqual({
         schema,
         lib: EMPTY_LIBRARY,
       });
@@ -125,26 +130,34 @@ describe("setting paged.actions.v1", () => {
       ACTIONS_STORAGE_KEY,
       JSON.stringify({ schema: 1, actions: [action({ id: "ok" }), ...bad] }),
     );
-    expect(loadLibrary().actions.map((a) => a.id)).toEqual(["ok"]);
+    expect(loadLibrary(ls).actions.map((a) => a.id)).toEqual(["ok"]);
   });
 
   test("unreadable values load as the empty library", () => {
     covers("setting:paged.actions.v1");
     for (const raw of ["{nope", "null", "[]", "42", '{"schema":1}']) {
       ls.setItem(ACTIONS_STORAGE_KEY, raw);
-      expect({ raw, lib: loadLibrary() }).toEqual({ raw, lib: EMPTY_LIBRARY });
+      expect({ raw, lib: loadLibrary(ls) }).toEqual({
+        raw,
+        lib: EMPTY_LIBRARY,
+      });
     }
   });
 
   test("blocked storage: load is empty, save reports the refusal", () => {
     covers("setting:paged.actions.v1");
-    stubGlobal("window", {
-      get localStorage(): Storage {
-        throw new Error("SecurityError");
-      },
-    });
-    expect(loadLibrary()).toEqual(EMPTY_LIBRARY);
-    expect(saveLibrary({ schema: 1, actions: [action()] })).toBe(false);
+    // The page's storage, blocked: every call throws (pageStorage).
+    const refuse = () => {
+      throw new Error("SecurityError");
+    };
+    const blocked = { getItem: refuse, setItem: refuse };
+    expect(loadLibrary(blocked)).toEqual(EMPTY_LIBRARY);
+    expect(saveLibrary({ schema: 1, actions: [action()] }, blocked)).toBe(
+      false,
+    );
+    // No storage at all: the same.
+    expect(loadLibrary(null)).toEqual(EMPTY_LIBRARY);
+    expect(saveLibrary({ schema: 1, actions: [action()] }, null)).toBe(false);
   });
 
   test("a refused write (quota) reports false so the panel can say so", () => {
@@ -152,7 +165,7 @@ describe("setting paged.actions.v1", () => {
     ls.setItem = () => {
       throw new Error("QuotaExceededError");
     };
-    expect(saveLibrary({ schema: 1, actions: [action()] })).toBe(false);
+    expect(saveLibrary({ schema: 1, actions: [action()] }, ls)).toBe(false);
   });
 
   test("export and import share the stored schema", () => {

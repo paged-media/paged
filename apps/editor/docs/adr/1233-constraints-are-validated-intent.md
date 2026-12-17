@@ -13,7 +13,7 @@
   source; the kinds `constraint` and `contract`), `state/view-toggles.ts` and
   `state/editing-aids.ts` (the aid Design constraints). The UX strategy's Concept C and §15
   ("don't over-automate"); the interaction specification's §25.1 ("constraint suggestions …
-  no silent layout rewriting"); task PX3 of [`interaction-plan.md`](../interaction-plan.md).
+  no silent layout rewriting"); task PX3 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md).
   Feeds [ADR 1223](1223-publication-health-on-the-page.md).
 
 ## Context

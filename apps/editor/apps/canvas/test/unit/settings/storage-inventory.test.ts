@@ -31,6 +31,11 @@
 //
 // A scanner that silently stops matching would make both directions pass
 // vacuously, so the run asserts a floor on what it found.
+//
+// And one owner: the page's Web Storage is reached only through the
+// editor's StorageAdapter (`packages/shell/src/state/storage.ts`,
+// `pageStorage`; editor ADR 277), so an embedded editor keeps what it
+// remembers where its host says and never in the host page's storage.
 
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -289,5 +294,45 @@ describe("the settings inventory", () => {
         key: true,
       });
     }
+  });
+});
+
+// ── one owner of the page's storage ─────────────────────────────────
+
+/** The files that may name the page's Web Storage in code: the adapter
+ *  over it. Everything else takes the editor's storage
+ *  (`editorStorage(scope)`, `useEditorStorage()`), or is handed it. */
+const PAGE_STORAGE_OWNERS = new Set([
+  "apps/editor/packages/shell/src/state/storage.ts",
+]);
+
+describe("the page's storage", () => {
+  test("is reached only through the editor's StorageAdapter", () => {
+    const roots = [
+      join(EDITOR, "apps/canvas/src"),
+      ...readdirSync(join(EDITOR, "packages")).map((p) =>
+        join(EDITOR, "packages", p, "src"),
+      ),
+    ];
+    const raw: string[] = [];
+    let files = 0;
+    for (const root of roots) {
+      for (const path of walk(root)) {
+        files += 1;
+        const file = relative(REPO, path);
+        const lines = stripComments(readFileSync(path, "utf8")).split("\n");
+        lines.forEach((line, i) => {
+          if (/\b(localStorage|sessionStorage)\b/.test(line))
+            raw.push(`${file}:${i + 1}`);
+        });
+      }
+    }
+    expect(files).toBeGreaterThan(500);
+    const owned = raw.filter((site) =>
+      PAGE_STORAGE_OWNERS.has(site.slice(0, site.lastIndexOf(":"))),
+    );
+    // The adapter itself is found: the scan has its footing.
+    expect(owned.length).toBeGreaterThan(0);
+    expect(raw.filter((site) => !owned.includes(site))).toEqual([]);
   });
 });

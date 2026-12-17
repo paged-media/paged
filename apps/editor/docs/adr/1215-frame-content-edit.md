@@ -7,7 +7,7 @@
   `chrome/EditContextBreadcrumb.tsx` (`ContextTrail`), `state/edit-context-controller.tsx`
   (Enter on the content level); paged.image's context (`editsPlacedImages`, its `onEnter` takes
   the picture in) and every module's `label` (extensions ADR 1106). Task CM3 of
-  [`interaction-plan.md`](../interaction-plan.md); D-05 of [ADR 1201](1201-interaction-decisions.md);
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md); D-05 of [ADR 1201](1201-interaction-decisions.md);
   the UX strategy's §3.2. Amends [ADR 282](282-enter-enters-owned-content.md) and
   [ADR 284](284-the-breadcrumb-stays-under-the-title-bar.md).
 

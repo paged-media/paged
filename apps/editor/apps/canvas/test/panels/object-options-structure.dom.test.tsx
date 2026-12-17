@@ -30,7 +30,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ComponentType } from "react";
 
-import { CoreCommandDialog } from "../../src/core-command-dialog";
+import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import {
   ConditionOptionsPanel,
   FieldOptionsPanel,
@@ -38,7 +38,7 @@ import {
   MasterOptionsPanel,
   SectionOptionsPanel,
   TextVariablesPanel,
-} from "../../src/panels/object-options-panels";
+} from "../../src/panels/options/object-options-panels";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { conditionsIdml, fieldScene } from "./support/options";
@@ -120,6 +120,36 @@ describe("Text Variables (paged.text-variables)", () => {
     expect(action(h, "text-variable-new").disabled).toBe(false);
     expect(action(h, "text-variable-delete").disabled).toBe(true);
     expect(h.hasField("textVariableName")).toBe(false);
+  });
+
+  test("a list that cannot be read is no empty list: the panel says so and offers Retry", async () => {
+    covers("panel:paged.text-variables");
+    const h = await mount();
+    expect(picker(h, "textVariable")!.value).toBe(tv);
+    const objects = h.objects.model.objects as {
+      query(selector: string): Promise<string[]>;
+    };
+    const real = objects.query.bind(objects);
+    let failing = true;
+    objects.query = (selector) =>
+      failing
+        ? Promise.reject(new Error("the engine is not answering"))
+        : real(selector);
+    // Any change to the document makes the panel read its list again.
+    await h.mutate({
+      op: "insertTextFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [300, 300, 380, 380] },
+    } as never);
+    await h.settle();
+    expect(empty(h)).toBeNull();
+    expect(picker(h, "textVariable")).toBeNull();
+    expect(
+      h.root.querySelector("[data-panel-load-failed]")?.textContent,
+    ).toContain("Text Variables: the document's list could not be read.");
+    failing = false;
+    await h.click(h.root.querySelector("[data-panel-retry]")!);
+    expect(h.root.querySelector("[data-panel-load-failed]")).toBeNull();
+    expect(picker(h, "textVariable")!.value).toBe(tv);
   });
 
   test("the document's variable, picked: its definition read from the model", async () => {
@@ -436,6 +466,35 @@ describe("Numbering & Section Options (paged.section-options)", () => {
       document: "blank",
     });
     expect(empty(h)).toBe("This document has no numbering sections.");
+  });
+
+  test("sections that cannot be read: not the empty state, but what failed and Retry", async () => {
+    covers("panel:paged.section-options");
+    const h = await mount();
+    const client = h.client as unknown as {
+      collection(name: string): Promise<unknown[]>;
+    };
+    const real = client.collection.bind(h.client);
+    let failing = true;
+    client.collection = (name: string) =>
+      failing && name === "sections"
+        ? Promise.reject(new Error("the engine is not answering"))
+        : real(name);
+    await h.mutate({
+      op: "insertTextFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [300, 300, 380, 380] },
+    } as never);
+    await h.settle();
+    expect(empty(h)).toBeNull();
+    expect(
+      h.root.querySelector("[data-panel-load-failed]")?.textContent,
+    ).toContain(
+      "Numbering & Section Options: the document's list could not be read.",
+    );
+    failing = false;
+    await h.click(h.root.querySelector("[data-panel-retry]")!);
+    expect(h.root.querySelector("[data-panel-load-failed]")).toBeNull();
+    expect(pickerLabels(h, "section")).toEqual(["1. B-"]);
   });
 
   test("the section, by number and prefix; its numbering read", async () => {

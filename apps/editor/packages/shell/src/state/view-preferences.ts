@@ -20,8 +20,10 @@
 // Guides & Grid preferences (editor ADR 287): the document grid's spacing,
 // subdivisions, colour and stacking, and the smart guides' options.
 // Illustrator's Preferences ▸ Guides & Grid and ▸ Smart Guides. An editor
-// preference, not a document setting: stored in localStorage and read back
-// with a shape check (ADR 247), like the unit preference (ADR 245).
+// preference, not a document setting: kept per editor in its storage
+// (`editorStorage`: the page's localStorage for the page entry, the host's
+// for an embed) and read back with a shape check (ADR 247), like the unit
+// preference (ADR 245). Two editors on one page keep their own.
 //
 // The engine snaps to the grid the host draws: `view-settings-sync.tsx`
 // sends `gridEvery` / `gridSubdivisions` with the snap settings.
@@ -29,6 +31,8 @@
 import { useSyncExternalStore } from "react";
 
 import { parseStored, readStoredShape } from "../lib/stored-settings";
+import { scoped, useScoped, type EditorScope } from "./editor-scope";
+import { editorStorage, type StorageAdapter } from "./storage";
 
 export interface ViewPreferences {
   /** "Gridline every", pt. */
@@ -86,10 +90,10 @@ const CHECKS = {
   tolerancePx: isPositive,
 };
 
-function stored(): ViewPreferences {
+function stored(storage: StorageAdapter): ViewPreferences {
   let raw: string | null = null;
   try {
-    raw = localStorage.getItem(STORAGE_KEY);
+    raw = storage.getItem(STORAGE_KEY);
   } catch {
     raw = null;
   }
@@ -100,60 +104,90 @@ function stored(): ViewPreferences {
   );
 }
 
-let current: ViewPreferences | null = null;
-const listeners = new Set<() => void>();
+/** One editor's preferences, read from its storage on first use. */
+class ViewPreferencesStore {
+  private current: ViewPreferences | null = null;
+  private readonly listeners = new Set<() => void>();
 
-/** The preferences in force (the defaults until the user changes one). */
-export function viewPreferences(): ViewPreferences {
-  if (current === null) current = stored();
-  return current;
+  constructor(private readonly storage: () => StorageAdapter) {}
+
+  readonly get = (): ViewPreferences => {
+    this.current ??= stored(this.storage());
+    return this.current;
+  };
+
+  set(patch: Partial<ViewPreferences>): void {
+    const prev = this.get();
+    const next = readStoredShape({ ...prev, ...patch }, { ...prev }, CHECKS);
+    if (
+      (Object.keys(next) as (keyof ViewPreferences)[]).every(
+        (k) => next[k] === prev[k],
+      )
+    ) {
+      return;
+    }
+    this.current = next;
+    try {
+      this.storage().setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Storage unavailable (private window): the change lasts this session.
+    }
+    this.notify();
+  }
+
+  reset(): void {
+    this.current = null;
+    this.notify();
+  }
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private notify(): void {
+    for (const l of [...this.listeners]) l();
+  }
+}
+
+const VIEW_PREFERENCES = scoped(
+  "viewPreferences",
+  (scope) => new ViewPreferencesStore(() => editorStorage(scope)),
+);
+
+/** The preferences in force in `scope`'s editor (the defaults until the
+ *  user changes one). */
+export function viewPreferences(scope: EditorScope): ViewPreferences {
+  return scope.get(VIEW_PREFERENCES).get();
 }
 
 /** Change some preferences; persisted, and every subscriber re-renders. A
  *  value of the wrong shape is ignored. */
-export function setViewPreferences(patch: Partial<ViewPreferences>): void {
-  const next = readStoredShape(
-    { ...viewPreferences(), ...patch },
-    { ...viewPreferences() },
-    CHECKS,
-  );
-  const prev = viewPreferences();
-  if (
-    (Object.keys(next) as (keyof ViewPreferences)[]).every(
-      (k) => next[k] === prev[k],
-    )
-  ) {
-    return;
-  }
-  current = next;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Storage unavailable (private window): the change lasts this session.
-  }
-  for (const l of [...listeners]) l();
+export function setViewPreferences(
+  scope: EditorScope,
+  patch: Partial<ViewPreferences>,
+): void {
+  scope.get(VIEW_PREFERENCES).set(patch);
 }
 
-/** Re-read the stored preferences (a reload, or a test's fresh storage). */
-export function resetViewPreferences(): void {
-  current = null;
-  for (const l of [...listeners]) l();
+/** Re-read the stored preferences (a test's fresh storage). */
+export function resetViewPreferences(scope: EditorScope): void {
+  scope.get(VIEW_PREFERENCES).reset();
 }
 
-export function subscribeViewPreferences(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+export function subscribeViewPreferences(
+  scope: EditorScope,
+  listener: () => void,
+): () => void {
+  return scope.get(VIEW_PREFERENCES).subscribe(listener);
 }
 
-/** The preferences, re-rendering when they change. */
+/** This editor's preferences, re-rendering when they change. */
 export function useViewPreferences(): ViewPreferences {
-  return useSyncExternalStore(
-    subscribeViewPreferences,
-    viewPreferences,
-    viewPreferences,
-  );
+  const store = useScoped(VIEW_PREFERENCES);
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
 /** The snap grid's step, pt: a gridline every `gridEvery`, divided. */

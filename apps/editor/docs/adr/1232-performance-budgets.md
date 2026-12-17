@@ -1,7 +1,7 @@
 # ADR 1232 — Performance budgets
 
 - **Status:** Accepted 2026-11-14 (plan task AP5 of
-  [`interaction-plan.md`](../interaction-plan.md)).
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md)).
 - **Scope:** `apps/canvas/src/worker/render.ts` (the CPU path's schedule and tile budget),
   `apps/canvas/src/ui/typing-coalescer.ts` and `ui/useTextEditing.ts` (typing),
   `packages/client/src/journal/codes.ts` (`worker.paint.first`),

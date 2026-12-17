@@ -484,8 +484,23 @@ export {
   type KeybindingContribution,
   type KeybindingRegistry,
   type MenuItemContribution,
+  type MenuRegistrable,
   type MenuRegistry,
   type MenuRegistryEvent,
+  type RouteChecked,
+  type RouteContribution,
+  type ContextTarget,
+  CONTEXT_ROUTE,
+  CONTEXT_TARGETS,
+  MENU_ROUTE,
+  isRouteContribution,
+  itemOfRoute,
+  reservedContextTarget,
+  routeAddress,
+  routeName,
+  routeOfItem,
+  type RouteBehaviour,
+  type RoutePlacement,
   type OverlayContribution,
   type OverlayPageRect,
   type OverlayProps,
@@ -793,6 +808,12 @@ export {
   ModalDialogTitle,
   type ModalDialogProps,
 } from "./components/ui/modal-dialog";
+export {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+  PopoverTrigger,
+} from "./components/ui/popover";
 // Editor ADR 1223 — the publication's issues on the page.
 export {
   activateIssue,
@@ -898,21 +919,32 @@ export { ModeSwitcher } from "./chrome/ModeSwitcher";
 export { PanelRail, type PanelRailItem } from "./chrome/PanelRail";
 export { ThemeToggle } from "./chrome/Header";
 export {
+  DEFAULT_THEME,
+  THEME_COMMANDS,
+  THEME_PREFERENCES,
   ThemeProvider,
+  effectiveTheme,
+  getThemePreference,
+  setThemePreference,
+  useEffectiveTheme,
   useTheme,
   useOptionalTheme,
+  useThemePreference,
   type EditorTheme,
+  type ThemePreference,
 } from "./state/theme-context";
 export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
 export {
+  nextPdfRun,
   notifyExportPdfDialog,
   onPdfExported,
   PDF_EXPORT_FEEDBACK_KEY,
   type PdfExportFindings,
-} from "./chrome/ExportPdfDialog";
+  type PdfExportJob,
+} from "./chrome/export-pdf/dialog-events";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
@@ -952,6 +984,27 @@ export {
 
 // ── Shell root ─────────────────────────────────────────────────
 export { PagedShell, type PagedShellProps } from "./PagedShell";
+
+// ── Direct Layout workspace (editor ADR 1251; the preview until the flip)
+export {
+  DIRECT_LAYOUT_COMMAND,
+  DIRECT_LAYOUT_FEATURE,
+  DIRECT_LAYOUT_PARAM,
+  DIRECT_LAYOUT_VALUE,
+  directLayoutChosen,
+  directLayoutRequest,
+  directLayoutSetting,
+  isDirectLayout,
+  profileDirectLayout,
+  setDirectLayoutSetting,
+  urlAsksForDirectLayout,
+  type DirectLayoutInputs,
+  type DirectLayoutRequest,
+} from "./layout/direct/flag";
+export {
+  WORKSPACE_REDO_COMMAND,
+  WORKSPACE_UNDO_COMMAND,
+} from "./layout/direct/direct-layout-state";
 
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {
@@ -1008,13 +1061,23 @@ export {
   type CommandNeed,
 } from "./registries/command-reasons";
 export { entryApplicability } from "./registries/types";
+export { MenuBar } from "./chrome/menu/MenuBar";
 export {
-  MenuBar,
+  MENU_PLACEMENT,
+  isPlaced,
+  menuPlacements,
+  placed,
+  placementOf,
+} from "./chrome/menu/placement";
+export {
   CONTEXT_MENU_ROOT,
   CORE_MENUS,
-  nativeKey,
-  prettyKey,
-} from "./chrome/MenuBar";
+  buildMenuTree,
+  type MenuLeaf,
+  type MenuNode,
+  type MenuSubmenu,
+} from "./chrome/menu/tree";
+export { nativeKey, prettyKey } from "./chrome/menu/accelerators";
 
 // ── Icons (Concept 1 — shared tool + panel glyph resolver) ─────
 export {
@@ -1024,6 +1087,8 @@ export {
   TOOL_GLYPHS,
   PANEL_GLYPHS,
   UI_GLYPHS,
+  CATALOGUE_ICONS,
+  catalogueIcon,
 } from "./icons";
 
 // ── Hooks ──────────────────────────────────────────────────────
@@ -1147,16 +1212,6 @@ export {
   type IdmlAffine,
   type OverlayHostProps,
 } from "./overlays";
-
-// ── Bundles ────────────────────────────────────────────────────
-export {
-  loadBundle,
-  sampleBundleManifest,
-  type BundleHandle,
-  type BundleManifest,
-  type BundleToShell,
-  type ShellToBundle,
-} from "./bundles";
 
 // ── SDK Phase 3 — declarative catalog renderer + primitive leaves
 export { CompositionRenderer, CatalogRegistryProvider } from "./catalog/render";
@@ -1285,8 +1340,10 @@ export {
 export {
   useCollection,
   useCollectionNames,
+  useCollectionRead,
   useDocumentMeta,
   useDocumentStats,
+  type CollectionRead,
 } from "./catalog/use-collection";
 export {
   PanelHeader as CockpitPanelHeader,
@@ -1387,6 +1444,7 @@ export {
   useObjectProperty,
   type ObjectProperty,
   type ObjectPropertyRequest,
+  type ObjectTarget,
 } from "./catalog/object-model";
 export {
   PropertyField,
@@ -1423,10 +1481,30 @@ export {
   reduceValues,
   resolveBindTarget,
   widgetFor,
+  fieldValueOf,
+  fieldValueStateOf,
+  hasFieldValue,
+  readStateOf,
   type FieldPresentation,
   type FieldState,
   type FieldWidget,
+  type ValuedFieldState,
 } from "./catalog/property-field-model";
+export {
+  createFieldDraftStore,
+  fieldDraftKey,
+  fieldDraftsOf,
+  useFieldDraft,
+  type FieldDraft,
+  type FieldDraftStore,
+} from "./catalog/field-draft";
+export {
+  EXPLAIN_PROPERTY,
+  provenanceOf,
+  usePropertyProvenance,
+  withProvenance,
+  type PropertyProvenance,
+} from "./catalog/property-provenance";
 export type {
   ShellObjectModelHost,
   ShellObjectsSurface,
@@ -1477,11 +1555,17 @@ export { ObjectModelError, buildObjectAutomation } from "./demo";
 export * from "./actions";
 
 export {
+  commitOpenedFile,
   getOpenFileHandle,
+  importedSourceName,
+  pendWriteBackHandle,
+  pickPagedDestination,
   setOpenFileHandle,
   supportsFileHandles,
   writeBackToOpenFile,
   writeToOpenFile,
+  type DestinationChoice,
+  type OpenedFile,
   type WritableFileHandle,
   type WriteBackResult,
 } from "./state/open-file-handle";
@@ -1537,6 +1621,11 @@ export {
   zoomTier,
   type ZoomTier,
 } from "./state/semantic-zoom";
+// Editor ADR 245 — each editor's document unit, over its storage.
+export {
+  documentUnitStore,
+  EditorDocumentUnitProvider,
+} from "./state/document-unit";
 export {
   DEFAULT_VIEW_PREFERENCES,
   gridStep,
@@ -1597,13 +1686,17 @@ export {
   filterByRegion,
   railOffersTool,
   resolveProfile,
+  closestPreset,
+  unresolvedPreset,
   validateProfile,
   createIdAliases,
   panelRenames,
   deprecationWarning,
   migrateProfileIds,
+  type DeprecatedId,
   type IdAliases,
   type IdDeprecation,
+  type RegionDeprecationId,
   applyRegionEdit,
   excludedBy,
   globMatches,

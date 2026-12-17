@@ -31,7 +31,7 @@ Two production modes are distinct and named on every surface:
 
 - **Records.** The Data panel sorts and filters with SQL the service runs (editor ADR 291), but a
   table dropped on a page sends only the query and the visible columns
-  (`apps/canvas/src/panels/data-panel.tsx`), so the table binds the whole query in the engine's
+  (`apps/canvas/src/panels/data/data-panel.tsx`), so the table binds the whole query in the engine's
   order. A record can be dragged only from an unsorted, unfiltered grid, because the drop carries
   the row's position.
 - **Identity.** A dropped design stores its record's position (`data-bundle/src/session.ts`

@@ -1,0 +1,75 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The words of the Direct Layout workspace (editor ADR 1251). German in
+// packages/shell/locales/de.json.
+
+import { defineMessages } from "@paged-media/strings";
+
+export const DL = defineMessages("shell.directLayout", {
+  // Regions
+  leftDock: "Left dock",
+  rightDock: "Right dock",
+  bar: "Control bar",
+  shelf: "Status and navigation",
+  // Groups
+  groupTabs: "Panels in this group",
+  addPanel: "Add panel to group",
+  addPanelHeading: "Add to this group",
+  noPanelToAdd: "Every panel is open",
+  keepOpen: "Keep panel open",
+  moreActions: "More actions for {panel}",
+  closePanel: "Close {panel}",
+  // The workspace's own history (DL-07.02)
+  undoWorkspace: "Undo workspace change",
+  redoWorkspace: "Redo workspace change",
+  stepAdd: "Add {panel}",
+  stepClose: "Close {panel}",
+  stepPin: "Keep {panel} open",
+  stepUnpin: "Stop keeping {panel} open",
+  stepMove: "Move {panel}",
+  storageAction: "keep the workspace arrangement",
+  storageRefused:
+    "This browser did not store it. The arrangement stays for this session.",
+  // Header
+  search: "Search commands and panels",
+  workspace: "Workspace: {name}",
+  workspaces: "Workspaces",
+  exportMore: "More ways to export",
+  // Document row
+  documentRow: "Document",
+  documentTabs: "Open documents",
+  breadcrumb: "Location",
+  page: "Page {number}",
+  selectedItems: "{count, plural, one {# object} other {# objects}}",
+  proof: "Proof",
+  proofOptions: "Proof options",
+  // Shelf
+  preflight: "Preflight",
+  preflightClear: "No issues",
+  preflightErrors: "{count, plural, one {# error} other {# errors}}",
+  preflightWarnings: "{count, plural, one {# warning} other {# warnings}}",
+  closeDrawer: "Close {panel}",
+  pageOf: "Page {current} of {total}",
+  noPages: "No pages",
+  fit: "Fit",
+  fitOptions: "Fit options",
+  allPanels: "All panels",
+  findPanel: "Panels",
+});

@@ -32,7 +32,17 @@ import {
 } from "./NumericField";
 import type { RelativeEdit } from "./expression";
 
-export interface NumberInputProps {
+export interface NumberInputProps extends Pick<
+  NumericFieldProps,
+  | "variant"
+  | "targets"
+  | "state"
+  | "onReset"
+  | "relativeToggle"
+  | "onStep"
+  | "draft"
+  | "onDraft"
+> {
   /** Current value. `null` = mixed/no value. */
   value: number | null;
   /** The targets disagree: reads "Mixed". */

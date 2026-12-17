@@ -29,7 +29,7 @@ change. The layer documents keep their own tables with more detail:
   layer), PAR (cross-surface parity and engine memory), WRK (the editor's render worker
   and client) and GEN (the generated test fixtures).
 - **Severity.** Where a row links a UX audit finding
-  ([ux-audit-2026-10.md](../../apps/editor/docs/design/ux-audit-2026-10.md)), it takes the
+  ([ux-audit-2026-10.md](../archive/editor/ux-audit-2026-10.md)), it takes the
   audit's severity. Otherwise it is a judgement on this scale:
   - **blocker**: data loss, or a core DTP task impossible with no workaround;
   - **major**: a common task gives a wrong result or fails silently, a crash or hang a user
@@ -37,7 +37,7 @@ change. The layer documents keep their own tables with more detail:
   - **minor**: an edge case with a wrong result, wrong or missing error reporting, bad input
     accepted from a script or the command line, one action taking several undo steps;
   - **polish**: wording, help text, internal ids on screen, cosmetics.
-- **UX** links the [UX audit](../../apps/editor/docs/design/ux-audit-2026-10.md) finding the
+- **UX** links the [UX audit](../archive/editor/ux-audit-2026-10.md) finding the
   test names or reproduces; `F-nn?` marks a suspected link the test does not state, which
   does not set the severity. **GPU** links the [GPU audit](gpu-audit-2026-10.md).
 - **Root** names the shared root cause, where several findings have one (below). A finding

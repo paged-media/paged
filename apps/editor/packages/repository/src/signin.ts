@@ -27,10 +27,20 @@ import { bytesToBase64Url } from "@paged-media/helpers";
 // The channel is same-origin, so only this editor's own callback page can
 // speak on it.
 //
-// Tokens are kept in localStorage per server. The access token lives an hour
-// and is refreshed with a rotating refresh token.
+// Tokens are kept per server in the storage the caller gives: the editor's
+// (`editorStorage(scope)`; the page's localStorage for the page entry, the
+// host's for an embed, never the host page's own). The access token lives an
+// hour and is refreshed with a rotating refresh token.
 
 export const OAUTH_CHANNEL = "paged-oauth";
+
+/** Where the tokens and the registered client id are kept: Web Storage's
+ *  item methods (the editor's `StorageAdapter` is one). */
+export interface SignInStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
 
 interface Tokens {
   access: string;
@@ -53,22 +63,26 @@ async function s256(verifier: string): Promise<string> {
   );
 }
 
-function load(server: string): Tokens | null {
+function load(storage: SignInStorage, server: string): Tokens | null {
   try {
-    const raw = localStorage.getItem(key(server, "tokens"));
+    const raw = storage.getItem(key(server, "tokens"));
     return raw ? (JSON.parse(raw) as Tokens) : null;
   } catch {
     return null;
   }
 }
 
-function store(server: string, t: Tokens | null): void {
-  if (t) localStorage.setItem(key(server, "tokens"), JSON.stringify(t));
-  else localStorage.removeItem(key(server, "tokens"));
+function store(storage: SignInStorage, server: string, t: Tokens | null): void {
+  if (t) storage.setItem(key(server, "tokens"), JSON.stringify(t));
+  else storage.removeItem(key(server, "tokens"));
 }
 
-async function clientId(server: string, redirectUri: string): Promise<string> {
-  const cached = localStorage.getItem(key(server, `client:${redirectUri}`));
+async function clientId(
+  storage: SignInStorage,
+  server: string,
+  redirectUri: string,
+): Promise<string> {
+  const cached = storage.getItem(key(server, `client:${redirectUri}`));
   if (cached) return cached;
   const resp = await fetch(`${server}/oauth/register`, {
     method: "POST",
@@ -83,7 +97,7 @@ async function clientId(server: string, redirectUri: string): Promise<string> {
       `the server refused to register this editor (${resp.status})`,
     );
   const id = ((await resp.json()) as { client_id: string }).client_id;
-  localStorage.setItem(key(server, `client:${redirectUri}`), id);
+  storage.setItem(key(server, `client:${redirectUri}`), id);
   return id;
 }
 
@@ -113,11 +127,14 @@ async function exchange(
   };
 }
 
-/** Signs in to `server` in a popup and keeps the tokens. */
-export async function signIn(server: string): Promise<void> {
+/** Signs in to `server` in a popup and keeps the tokens in `storage`. */
+export async function signIn(
+  server: string,
+  storage: SignInStorage,
+): Promise<void> {
   server = server.replace(/\/$/, "");
   const redirectUri = `${location.origin}/oauth-callback.html`;
-  const id = await clientId(server, redirectUri);
+  const id = await clientId(storage, server, redirectUri);
   const verifier = random(48);
   const state = random(16);
   const url = new URL(`${server}/oauth/authorize`);
@@ -159,6 +176,7 @@ export async function signIn(server: string): Promise<void> {
     if (!code)
       throw new Error(`sign-in was not completed (${error ?? "no code"})`);
     store(
+      storage,
       server,
       await exchange(server, {
         grant_type: "authorization_code",
@@ -174,13 +192,16 @@ export async function signIn(server: string): Promise<void> {
 }
 
 /** A current access token for `server`, refreshing it when it has lapsed; null when signed out. */
-export async function accessToken(server: string): Promise<string | null> {
+export async function accessToken(
+  server: string,
+  storage: SignInStorage,
+): Promise<string | null> {
   server = server.replace(/\/$/, "");
-  const t = load(server);
+  const t = load(storage, server);
   if (!t) return null;
   if (Date.now() < t.expiresAt) return t.access;
   const redirectUri = `${location.origin}/oauth-callback.html`;
-  const id = localStorage.getItem(key(server, `client:${redirectUri}`));
+  const id = storage.getItem(key(server, `client:${redirectUri}`));
   if (!id) return null;
   try {
     const next = await exchange(server, {
@@ -188,19 +209,22 @@ export async function accessToken(server: string): Promise<string | null> {
       refresh_token: t.refresh,
       client_id: id,
     });
-    store(server, next);
+    store(storage, server, next);
     return next.access;
   } catch {
     // The refresh was refused (revoked, expired): the stored token is
     // forgotten and the user is signed out.
-    store(server, null);
+    store(storage, server, null);
     return null;
   }
 }
 
 /** Who the stored token names (the server's actor id), for display only. */
-export function signedInAs(server: string): string | null {
-  const t = load(server.replace(/\/$/, ""));
+export function signedInAs(
+  server: string,
+  storage: SignInStorage,
+): string | null {
+  const t = load(storage, server.replace(/\/$/, ""));
   const body = t?.access.split(".")[1];
   if (!body) return null;
   try {
@@ -216,6 +240,6 @@ export function signedInAs(server: string): string | null {
   }
 }
 
-export function signOut(server: string): void {
-  store(server.replace(/\/$/, ""), null);
+export function signOut(server: string, storage: SignInStorage): void {
+  store(storage, server.replace(/\/$/, ""), null);
 }

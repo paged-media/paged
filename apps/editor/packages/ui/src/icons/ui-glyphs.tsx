@@ -19,6 +19,9 @@
 
 import type { ReactNode } from "react";
 
+import { UI_ACTION_GLYPHS } from "./ui-glyphs-actions";
+import { UI_GRAMMAR_GLYPHS } from "./ui-glyphs-grammar";
+
 // Design system — the chrome UI glyph registry (search, chevrons,
 // theme toggle, status, alignment, type metrics, cockpit glyphs).
 // Ported from the design system's clean-room set
@@ -595,4 +598,9 @@ export const UI_GLYPHS: Record<string, ReactNode> = {
       />
     </>
   ),
+
+  // The Direct Layout catalogue's common glyphs and the brief's object
+  // grammar (§04), authored in their own files; one `ui-*` registry.
+  ...UI_ACTION_GLYPHS,
+  ...UI_GRAMMAR_GLYPHS,
 };

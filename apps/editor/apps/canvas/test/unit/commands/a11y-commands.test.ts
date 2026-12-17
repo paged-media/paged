@@ -25,19 +25,19 @@
 
 import { describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { nextAbove, nextBelow } from "@paged-media/shell";
+import { nextAbove, nextBelow, routeAddress } from "@paged-media/shell";
 
 import {
   A11Y_KEYBINDINGS,
   A11Y_MENU_ITEMS,
   A11Y_TREE_COMMAND,
   buildA11yCommands,
-} from "../../../src/a11y-commands";
+} from "../../../src/commands/a11y-commands";
 import {
   PAGED_EDIT_SELECT_ABOVE,
   PAGED_EDIT_SELECT_BELOW,
   unionBox,
-} from "../../../src/canvas-context-menu";
+} from "../../../src/commands/canvas-context-menu";
 
 describe("the selection cycle", () => {
   test("steps down and up the stack and wraps; with nothing selected below starts on top, above at the bottom", () => {
@@ -80,7 +80,7 @@ describe("the commands", () => {
     expect(buildA11yCommands({ showPanel: () => {} }).map((c) => c.id)).toEqual(
       [A11Y_TREE_COMMAND],
     );
-    expect(A11Y_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
+    expect(A11Y_MENU_ITEMS.map((m) => [routeAddress(m), m.command])).toEqual([
       ["View/Go to object tree", A11Y_TREE_COMMAND],
       ["Object/Select next object below", PAGED_EDIT_SELECT_BELOW],
       ["Object/Select next object above", PAGED_EDIT_SELECT_ABOVE],

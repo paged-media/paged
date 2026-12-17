@@ -12,7 +12,7 @@ record 1099 was written on 2026-11-12. Some numbers inside it were never used (1
 1024, 1028, 1029, 1049 and 1062–1089); nothing reserves them. The ranges after it belong to other
 components: 1100–1199 to the extensions (PM-0016), 1200–1299 to the editor (PM-0019).
 
-The editor's interaction programme (editor ADR 1200, `apps/editor/docs/interaction-plan.md`,
+The editor's interaction programme (editor ADR 1200, `docs/archive/editor/interaction-plan.md`,
 track EN) brings engine records for its protocol changes.
 
 ## Decision

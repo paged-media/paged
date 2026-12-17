@@ -17,11 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — per-mode UI-state persistence. Replaces the dockview
-// layout snapshots: the cockpit serializes "which right-dock tabs are
-// open, which is active" and, in a second blob, the docks' widths. Small
-// localStorage blobs, debounced writes, and a one-shot cleanup of the
-// legacy `paged.layout.*` keys.
+// Cockpit — per-mode UI-state persistence: the cockpit serializes "which
+// right-dock tabs are open, which is active" and, in a second blob, the
+// docks' widths. Small localStorage blobs and debounced writes.
 
 import { createDebouncer } from "@paged-media/panel-kit";
 
@@ -37,7 +35,6 @@ const KEY_BASE = "paged.cockpit.v1";
  *  would have solo and the ordinary editor overwriting each other's
  *  right-dock tabs. See `state/chrome-storage-scope.ts`. */
 const KEY = (scope: EditorScope) => scopedChromeKey(scope, KEY_BASE);
-const LEGACY_PREFIXES = ["paged.layout."];
 
 export interface ModeUiState {
   /** Ordered right-dock tabs (panel ids). */
@@ -58,25 +55,11 @@ export const PANEL_RENAMES = scoped(
   () => new Map<string, string | null>(),
 );
 
-/** Load the persisted per-mode state and delete the legacy dockview
- *  layout keys (one-shot migration: old snapshots are meaningless in
- *  the fixed cockpit). */
+/** Load the persisted per-mode state. */
 export function loadCockpitStore(scope: EditorScope): CockpitStore {
-  // The editor's settings store (state/storage.ts).
-  const ls = editorStorage(scope);
   try {
-    // Legacy cleanup — enumerate first, then remove (removal mutates
-    // the key index).
-    const stale = (ls.keys?.() ?? []).filter((k) =>
-      LEGACY_PREFIXES.some((p) => k.startsWith(p)),
-    );
-    for (const k of stale) ls.removeItem(k);
-  } catch {
-    /* storage unavailable — nothing to migrate */
-  }
-
-  try {
-    const raw = ls.getItem(KEY(scope));
+    // The editor's settings store (state/storage.ts).
+    const raw = editorStorage(scope).getItem(KEY(scope));
     if (!raw) return {};
     return checkedStore(JSON.parse(raw) as unknown, scope.get(PANEL_RENAMES));
   } catch {

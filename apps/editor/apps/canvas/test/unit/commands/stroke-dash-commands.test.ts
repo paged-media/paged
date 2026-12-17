@@ -31,7 +31,7 @@ import {
   applyDashLengths,
   buildStrokeDashCommands,
   type StrokeDashDeps,
-} from "../../../src/stroke-dash-commands";
+} from "../../../src/commands/stroke-dash-commands";
 
 const RECT = { kind: "rectangle", id: "r" } as unknown as ElementId;
 const LINE = { kind: "graphicLine", id: "l" } as unknown as ElementId;

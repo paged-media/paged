@@ -22,15 +22,23 @@
 // PagedShell over the real engine, the app's clipboard and object commands
 // registered, a right-click on the viewport. The rows are commands, greyed
 // by their own `when`, with their chords; Escape closes; a row runs its
-// command; Shift+F10 opens it from the keyboard.
+// command; Shift+F10 opens it from the keyboard, built for its own target
+// and not from what the last opening showed.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { useEffect } from "react";
 
-import { CanvasClient } from "@paged-media/client";
 import {
+  CanvasClient,
+  type DocumentHandle,
+  type Mutation,
+} from "@paged-media/client";
+import {
+  CONTEXT_MENU_ROOT,
+  FRAME_SURFACE_ATTR,
   PagedShell,
+  useDocument,
   useRegistries,
   type ModeContribution,
   type ShellRegistries,
@@ -41,11 +49,11 @@ import {
   CANVAS_CONTEXT_MENU_COMMAND,
   CANVAS_CONTEXT_MENU_KEYBINDINGS,
   CanvasContextMenuHost,
-} from "../../src/canvas-context-menu";
+} from "../../src/commands/canvas-context-menu";
 import {
   buildClipboardCommands,
   CLIPBOARD_KEYBINDINGS,
-} from "../../src/clipboard-commands";
+} from "../../src/commands/clipboard-commands";
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 
 const MODES: ModeContribution[] = [
@@ -59,11 +67,19 @@ const MODES: ModeContribution[] = [
 ];
 
 function Register({
+  handle,
   onRegistries,
 }: {
+  handle: DocumentHandle;
   onRegistries(r: ShellRegistries): void;
 }) {
   const registries = useRegistries();
+  // The open document, as the app's load routes it to the shell: the menu
+  // finds the page under the pointer through it.
+  const { setHandle } = useDocument();
+  useEffect(() => {
+    setHandle(handle);
+  }, [handle, setHandle]);
   useEffect(() => {
     const ds = [
       ...buildClipboardCommands({
@@ -80,17 +96,37 @@ function Register({
           deleted += 1;
         },
       },
+      // A frame surface's own row (extensions ADR 334).
+      { id: SURFACE_ROW, title: "Sort rows", handler: () => {} },
     ].map((c) => registries.commands.register(c));
     const ks = [
       ...CLIPBOARD_KEYBINDINGS,
       ...CANVAS_CONTEXT_MENU_KEYBINDINGS,
     ].map((k) => registries.keybindings.register(k));
+    const ms = [
+      registries.menus.register({
+        path: `${CONTEXT_MENU_ROOT}/Sort rows`,
+        command: SURFACE_ROW,
+      }),
+    ];
     onRegistries(registries);
     return () => {
-      for (const d of [...ds, ...ks]) d.dispose();
+      for (const d of [...ds, ...ks, ...ms]) d.dispose();
     };
   }, [registries, onRegistries]);
   return null;
+}
+
+const SURFACE_ROW = "test.surface.sort";
+
+/** The canvas stand-in: a viewport child, with a module's frame surface
+ *  on it (a sheet's grid, say). */
+function TestCanvas() {
+  return (
+    <div data-test-canvas>
+      <div {...{ [FRAME_SURFACE_ATTR]: "" }} data-test-surface />
+    </div>
+  );
 }
 
 let deleted = 0;
@@ -112,7 +148,7 @@ async function mount() {
   const client = new CanvasClient({
     workerFactory: () => new EngineWorker(worker) as unknown as Worker,
   });
-  await client.newBlankDocument(612, 792);
+  const handle = await client.newBlankDocument(612, 792);
   let registries: ShellRegistries | null = null;
   let view!: ReturnType<typeof render>;
   await act(async () => {
@@ -124,17 +160,53 @@ async function mount() {
         ]}
         modes={MODES}
         initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
+        canvasComponent={TestCanvas}
       >
-        <Register onRegistries={(r) => (registries = r)} />
+        <Register handle={handle} onRegistries={(r) => (registries = r)} />
         <CanvasContextMenuHost />
       </PagedShell>,
     );
   });
   await settle();
   if (!registries) throw new Error("no registries");
-  return { view, registries: registries as ShellRegistries };
+  return {
+    view,
+    client,
+    pageId: handle.pageIds[0]!,
+    registries: registries as ShellRegistries,
+  };
 }
+
+/** A right-click at a client point on `el`. */
+async function rightClick(el: Element, clientX = 40, clientY = 50) {
+  await act(async () => {
+    el.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX,
+        clientY,
+      }),
+    );
+  });
+  await settle();
+}
+
+async function closeMenu() {
+  await act(async () => {
+    fireEvent.keyDown(menu()!, { key: "Escape" });
+  });
+  await settle();
+  expect(menu()).toBeNull();
+}
+
+/** The open menu's rows, and whether it offers the object picker. */
+const shown = () => ({
+  rows: [...menu()!.querySelectorAll('[role="menuitem"][data-command]')].map(
+    (e) => e.getAttribute("data-command"),
+  ),
+  picker: menu()!.querySelector("[data-object-picker]") !== null,
+});
 
 const menu = () =>
   document.querySelector('[data-testid="canvas-context-menu"]');
@@ -235,5 +307,55 @@ describe("F-27 (UX audit): the canvas context menu", () => {
     });
     await settle();
     expect(menu()).toBeNull();
+  });
+
+  test("every opening builds the menu for its own target: Shift+F10 shows nothing of the last right-click", async () => {
+    covers("command:paged.edit.contextMenu");
+    const s = await mount();
+    // Two frames stacked over the whole page: the picker's case.
+    for (let i = 0; i < 2; i++)
+      await s.client.mutate({
+        op: "insertFrame",
+        args: { pageId: s.pageId, bounds: [0, 0, 792, 612] },
+      } as Mutation);
+    await settle();
+    const viewport = s.view.container.querySelector("[data-paged-viewport]")!;
+    const canvasRows = [
+      "paged.edit.cut",
+      "paged.edit.copy",
+      "paged.edit.paste",
+      "paged.edit.pasteInPlace",
+      "paged.edit.duplicate",
+      "paged.object.delete",
+    ];
+
+    const shiftF10 = async () => {
+      await act(async () => {
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "F10", shiftKey: true }),
+        );
+      });
+      await settle();
+    };
+    const surface = s.view.container.querySelector("[data-test-surface]")!;
+
+    // A right-click on the stacked frames offers to pick one of them.
+    await rightClick(viewport);
+    expect(shown()).toEqual({ rows: canvasRows, picker: true });
+    await closeMenu();
+    // Shift+F10 has no pointer: no objects under the last one.
+    await shiftF10();
+    expect(shown()).toEqual({ rows: canvasRows, picker: false });
+    await closeMenu();
+
+    // A right-click in the frame surface: its rows, and no picker.
+    await rightClick(surface);
+    expect(shown()).toEqual({ rows: [SURFACE_ROW], picker: false });
+    await closeMenu();
+    // Shift+F10 with the focus outside the surface: the canvas's rows for
+    // the selection, not the surface's.
+    await shiftF10();
+    expect(shown()).toEqual({ rows: canvasRows, picker: false });
+    await closeMenu();
   });
 });

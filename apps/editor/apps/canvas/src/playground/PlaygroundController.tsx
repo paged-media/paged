@@ -52,7 +52,9 @@ import {
   type SessionState,
   type SessionStatus,
   type Statement,
+  type StorageAdapter,
   useEditorKeys,
+  useEditorStorage,
   useEscapeHandler,
   useScoped,
 } from "@paged-media/shell";
@@ -95,8 +97,8 @@ function getParams(): {
 /** Narrow screens start collapsed: the guide would cover the work. */
 const NARROW_PX = 640;
 
-function initialPrefs(embed: boolean): GuidePrefs {
-  const stored = readGuidePrefs();
+function initialPrefs(storage: StorageAdapter, embed: boolean): GuidePrefs {
+  const stored = readGuidePrefs(storage);
   const narrow = window.innerWidth < NARROW_PX;
   return {
     // An embed (the website's hands-free demo) always starts as the pill.
@@ -129,7 +131,10 @@ export function PlaygroundController(): React.ReactElement | null {
   const [draft, setDraft] = useState<string>(""); // editable buffer
   const [current, setCurrent] = useState<string | null>(null); // source the session runs
   const [editing, setEditing] = useState(false);
-  const [prefs, setPrefs] = useState<GuidePrefs>(() => initialPrefs(embed));
+  const storage = useEditorStorage();
+  const [prefs, setPrefs] = useState<GuidePrefs>(() =>
+    initialPrefs(storage, embed),
+  );
   const [speedMs, setSpeedMs] = useState(250);
   const [copied, setCopied] = useState(false);
   const [state, setState] = useState<SessionState>({
@@ -225,8 +230,8 @@ export function PlaygroundController(): React.ReactElement | null {
   // other corner while the guide is up.
   useEffect(() => {
     if (!scriptId) return;
-    writeGuidePrefs(prefs);
-  }, [scriptId, prefs]);
+    writeGuidePrefs(storage, prefs);
+  }, [storage, scriptId, prefs]);
   useEffect(() => {
     if (!scriptId) return;
     demoSetGuideSide(prefs.side);

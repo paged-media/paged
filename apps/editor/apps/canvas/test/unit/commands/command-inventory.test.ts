@@ -43,38 +43,38 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, expect, test } from "bun:test";
 
-import { buildAppCommands } from "../../../src/app-commands";
-import { buildTransformCommands } from "../../../src/transform-commands";
-import { buildTransformEachDialogCommands } from "../../../src/panels/transform-each-dialog";
-import { buildCoreCommandEntries } from "../../../src/core-command-entries";
-import { buildInsertCommands } from "../../../src/insert-commands";
-import { buildObjectCommands } from "../../../src/object-commands";
-import { buildStrokeDashCommands } from "../../../src/stroke-dash-commands";
-import { buildAppearanceCommands } from "../../../src/appearance-commands";
-import { buildStarCommands } from "../../../src/star-commands";
-import { buildBarcodeCommands } from "../../../src/barcode-commands";
-import { buildReflectCommands } from "../../../src/reflect-commands";
-import { buildA11yCommands } from "../../../src/a11y-commands";
-import { buildCornerCommands } from "../../../src/corner-commands";
-import { buildTextFormatCommands } from "../../../src/text-format-commands";
-import { buildReferenceCommands } from "../../../src/reference-commands";
-import { buildPathfinderCommands } from "../../../src/pathfinder-commands";
-import { buildClipboardCommands } from "../../../src/clipboard-commands";
-import { buildSvgCommands } from "../../../src/svg-commands";
+import { buildAppCommands } from "../../../src/commands/app";
+import { buildTransformCommands } from "../../../src/commands/transform-commands";
+import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
+import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
+import { buildInsertCommands } from "../../../src/commands/insert";
+import { buildObjectCommands } from "../../../src/commands/object";
+import { buildStrokeDashCommands } from "../../../src/commands/stroke-dash-commands";
+import { buildAppearanceCommands } from "../../../src/commands/appearance-commands";
+import { buildStarCommands } from "../../../src/commands/star-commands";
+import { buildBarcodeCommands } from "../../../src/commands/barcode-commands";
+import { buildReflectCommands } from "../../../src/commands/reflect-commands";
+import { buildA11yCommands } from "../../../src/commands/a11y-commands";
+import { buildCornerCommands } from "../../../src/commands/corner-commands";
+import { buildTextFormatCommands } from "../../../src/commands/text-format-commands";
+import { buildReferenceCommands } from "../../../src/commands/reference-commands";
+import { buildPathfinderCommands } from "../../../src/commands/pathfinder-commands";
+import { buildClipboardCommands } from "../../../src/commands/clipboard-commands";
+import { buildSvgCommands } from "../../../src/commands/svg-commands";
 import { buildAssetExportCommands } from "../../../src/asset-export/commands";
-import { buildVerbCommands } from "../../../src/verb-commands";
+import { buildVerbCommands } from "../../../src/commands/verb-commands";
 import {
   CANVAS_CONTEXT_MENU_COMMAND,
   SELECT_ABOVE_COMMAND,
   SELECT_BELOW_COMMAND,
-} from "../../../src/canvas-context-menu";
+} from "../../../src/commands/canvas-context-menu";
 import { ADD_CONSTRAINT_COMMAND } from "../../../src/constraints/add-constraint";
-import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/global-light-dialog";
-import { buildEffectMenuCommands } from "../../../src/effect-menu";
-import { buildViewCommands } from "../../../src/view-commands";
-import { OPEN_AS_TEMPLATE_COMMANDS } from "../../../src/panels/template/open-as-template-dialog";
-import { buildBatchCommands } from "../../../src/panels/batch-dialog";
-import { SELECT_ALL_COMMAND } from "../../../src/select-all";
+import { GLOBAL_LIGHT_COMMANDS } from "../../../src/panels/appearance/global-light-dialog";
+import { buildEffectMenuCommands } from "../../../src/commands/effect-menu";
+import { buildViewCommands } from "../../../src/commands/view-commands";
+import { OPEN_AS_TEMPLATE_COMMANDS } from "../../../src/panels/data/template/open-as-template-dialog";
+import { buildBatchCommands } from "../../../src/panels/automation/batch-dialog";
+import { SELECT_ALL_COMMAND } from "../../../src/commands/select-all";
 import { FIND_COMMANDS } from "../../../src/find/find-commands";
 import { hostCommands } from "../../../src/app/instance";
 import { AI_ASK_COMMAND } from "@paged-media/shell";
@@ -106,7 +106,11 @@ const noop = new Proxy({}, { get: () => () => {} }) as never;
 /** Every `.commands.register(` call site, per file. A new site fails
  *  here: list it, and the ids it registers below. */
 const SITES: Record<string, number> = {
-  "packages/shell/src/PagedShell.tsx": 13,
+  // PagedShell's registrations (shell/registration/).
+  "packages/shell/src/shell/registration/useChromeToggles.ts": 4,
+  "packages/shell/src/shell/registration/useDerivedContributions.ts": 1,
+  "packages/shell/src/shell/registration/useFileCommands.ts": 7,
+  "packages/shell/src/shell/registration/usePaletteCommand.ts": 1,
   "packages/shell/src/state/commands/registry-derived.ts": 3,
   "packages/shell/src/chrome/FillStrokeCluster.tsx": 3,
   // Record, stop, play, and editor ADR 1240's "Run action: <name>" (one per
@@ -117,26 +121,35 @@ const SITES: Record<string, number> = {
   "packages/shell/src/cockpit/workspace-class.ts": 1,
   "packages/shell/src/state/density.ts": 1,
   "packages/shell/src/state/contrast.ts": 1,
-  "packages/shell/src/bundles/loader.ts": 1,
-  "packages/shell/src/bundles/sample-bundle.worker.ts": 1,
+  // Editor ADR 1248 DL-D4 — the theme: System, Light, Dark.
+  "packages/shell/src/state/theme-context.tsx": 1,
+  // Editor ADR 1251 — the Direct Layout workspace's preview toggle and its
+  // own undo stack.
+  "packages/shell/src/layout/direct/flag.ts": 1,
+  "packages/shell/src/layout/direct/direct-layout-state.tsx": 2,
   // The app tables, and the host actions as commands (hostCommands).
-  "apps/canvas/src/app/mount.tsx": 2,
-  "apps/canvas/src/panels/schema-list-demo-panel.tsx": 1,
-  "apps/canvas/src/panels/schema-tree-demo-panel.tsx": 2,
-  "apps/canvas/src/panels/layers-panel.tsx": 1,
+  "apps/canvas/src/app/register-commands.ts": 1,
+  "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
+  "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": 1,
+  "apps/canvas/src/panels/dev/schema-tree-demo-panel.tsx": 2,
+  "apps/canvas/src/panels/structure/layers-panel.tsx": 1,
 };
 
 /** What the sites register, beyond the tables. `loader.ts` registers a
  *  worker bundle's own ids (plugin surface); `registry-derived.ts` the
  *  families. */
 const INLINE_IDS: Record<string, string[]> = {
-  "packages/shell/src/PagedShell.tsx": [
+  "packages/shell/src/shell/registration/useChromeToggles.ts": [
     "paged.view.toggleChrome",
     "paged.chrome.togglePanels",
     "paged.preferences.tabHidesPanels",
     "paged.preferences.modifierHints",
-    // The rest of PagedShell's sites register the shell builders:
+  ],
+  // The rest of PagedShell's sites register the shell builders:
+  "packages/shell/src/shell/registration/useDerivedContributions.ts": [
     "paged.view.toggleScreenPreview",
+  ],
+  "packages/shell/src/shell/registration/useFileCommands.ts": [
     "paged.file.openIdml",
     "paged.file.new",
     "paged.file.newDialog",
@@ -144,6 +157,8 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.library.importAse",
     "paged.library.exportAse",
     "paged.file.exportPdf",
+  ],
+  "packages/shell/src/shell/registration/usePaletteCommand.ts": [
     "paged.palette.toggle",
   ],
   "packages/shell/src/state/commands/registry-derived.ts": [
@@ -177,16 +192,27 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.contrast.standard",
     "paged.view.contrast.high",
   ],
-  "packages/shell/src/bundles/sample-bundle.worker.ts": ["paged.sample.hello"],
-  "apps/canvas/src/app/mount.tsx": [AI_ASK_COMMAND],
-  "apps/canvas/src/panels/schema-list-demo-panel.tsx": [
+  "packages/shell/src/state/theme-context.tsx": [
+    "paged.view.theme.system",
+    "paged.view.theme.light",
+    "paged.view.theme.dark",
+  ],
+  "packages/shell/src/layout/direct/flag.ts": [
+    "paged.view.directLayoutWorkspace",
+  ],
+  "packages/shell/src/layout/direct/direct-layout-state.tsx": [
+    "paged.workspace.undo",
+    "paged.workspace.redo",
+  ],
+  "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
+  "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
   ],
-  "apps/canvas/src/panels/schema-tree-demo-panel.tsx": [
+  "apps/canvas/src/panels/dev/schema-tree-demo-panel.tsx": [
     "paged.demo.renameLayer",
     "paged.demo.moveLayer",
   ],
-  "apps/canvas/src/panels/layers-panel.tsx": [
+  "apps/canvas/src/panels/structure/layers-panel.tsx": [
     "paged.layers.reorder",
     "paged.layers.assignSelection",
     "paged.layers.togglePrintable",
@@ -276,11 +302,12 @@ describe("the host command inventory", () => {
           ),
         ].some((m) => m[2] === id && src.includes(`id: ${m[1]}`));
         const viaImport =
-          file === "apps/canvas/src/app/mount.tsx" &&
+          file === "apps/canvas/src/app/register-commands.ts" &&
           id === AI_ASK_COMMAND &&
           src.includes("id: AI_ASK_COMMAND");
         const viaBuilder =
-          file.endsWith("PagedShell.tsx") && !id.startsWith("paged.chrome.");
+          file.startsWith("packages/shell/src/shell/registration/") &&
+          !id.startsWith("paged.chrome.");
         expect({
           file,
           id,
@@ -295,7 +322,10 @@ describe("the host command inventory", () => {
   });
 
   test("main.tsx registers exactly the tables this inventory builds", () => {
-    const src = readFileSync(at("apps/canvas/src/app/mount.tsx"), "utf8");
+    const src = readFileSync(
+      at("apps/canvas/src/app/register-commands.ts"),
+      "utf8",
+    );
     const start = src.indexOf("const cmdDisposables = [");
     const block = src.slice(
       start,

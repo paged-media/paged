@@ -18,7 +18,7 @@ records of its own under the same numbers.
 
 The editor is about to record a programme of decisions: the adoption of the interaction
 specification and its open decisions (editor ADRs 1200 and 1201), then one record per task as it
-lands (`apps/editor/docs/interaction-plan.md`).
+lands (`docs/archive/editor/interaction-plan.md`).
 
 ## Decision
 

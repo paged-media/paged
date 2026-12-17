@@ -35,9 +35,9 @@ mock.module("@paged-media/shell", () => ({
   PropertyField: (p: { path: string; label: string }) =>
     createElement("span", { "data-field": p.path }, p.label),
 }));
-const { createCommandRegistry } = shell;
+const { createCommandRegistry, routeAddress } = shell;
 const { GLOBAL_LIGHT_COMMANDS, GLOBAL_LIGHT_MENU_ITEMS, GlobalLightDialog } =
-  await import("../../../src/panels/global-light-dialog");
+  await import("../../../src/panels/appearance/global-light-dialog");
 
 afterEach(cleanup);
 
@@ -79,8 +79,8 @@ describe("paged.effects.globalLight", () => {
       dialog.querySelector<HTMLElement>("[data-global-light-done]")!.click(),
     );
     expect(dialogs()).toHaveLength(0);
-    expect(GLOBAL_LIGHT_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
-      ["Object/Effects/Global light…", "paged.effects.globalLight"],
-    ]);
+    expect(
+      GLOBAL_LIGHT_MENU_ITEMS.map((m) => [routeAddress(m), m.command]),
+    ).toEqual([["Object/Effects/Global light…", "paged.effects.globalLight"]]);
   });
 });

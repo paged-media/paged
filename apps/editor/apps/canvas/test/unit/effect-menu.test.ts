@@ -30,8 +30,8 @@ import {
   buildEffectMenuCommands,
   buildEffectMenuItems,
   planAddEffect,
-} from "../../src/effect-menu";
-import { offered } from "../../src/panels/effect-stack";
+} from "../../src/commands/effect-menu";
+import { offered } from "../../src/panels/appearance/effect-stack";
 import { withFutureKind } from "./support/future-effect-kind";
 
 describe("Effect menu [editor-shell.panels.appearance-transparency]", () => {

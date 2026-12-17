@@ -5,12 +5,12 @@
 - **Scope:** the editor (`apps/editor`): the canvas, the shell, the chrome and every built-in
   module's edit context, in every profile, and the interactions plugins contribute through the
   contract. The documents adopted:
-  [`specs/ideas/paged_interaction_specification.md`](../specs/ideas/paged_interaction_specification.md)
+  [`specs/ideas/paged_interaction_specification.md`](../specs/paged_interaction_specification.md)
   (`PM-UX-INTERACTION-001`, cited here as "the spec, §n") and
-  [`specs/ideas/paged_ux_ui_redesign_strategy.md`](../specs/ideas/paged_ux_ui_redesign_strategy.md)
+  [`specs/ideas/paged_ux_ui_redesign_strategy.md`](../../../../docs/archive/editor/paged_ux_ui_redesign_strategy.md)
   ("the strategy, §n"), both kept as written. The decisions on the spec's open questions are
   [ADR 1201](1201-interaction-decisions.md); the work is planned in
-  [`interaction-plan.md`](../interaction-plan.md).
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md).
 
 ## Context
 
@@ -49,7 +49,7 @@ Read against the code on 2026-11-13, the editor does not meet the spec's core in
   intent before it lands. An import's losses are not shown (the IDML `lost` list is dropped at
   `client.exportIdml`), and New document has no dialog. Issue #32 (Escape in the command palette
   on real Chrome) is open, and 29 of the 57 findings of the October UX audit
-  ([`design/ux-audit-2026-10.md`](../design/ux-audit-2026-10.md)) are open.
+  ([`design/ux-audit-2026-10.md`](../../../../docs/archive/editor/ux-audit-2026-10.md)) are open.
 
 ## Decision
 
@@ -77,7 +77,7 @@ Read against the code on 2026-11-13, the editor does not meet the spec's core in
 
    The strategy's Phase 3 concepts follow once G2 holds. The tracks that carry the waves (KF, IC,
    EN, WS, DF, FI, CM, AP, PX), their tasks and their order are in
-   [`interaction-plan.md`](../interaction-plan.md).
+   [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md).
 3. **TARGET CHANGEs.** These change what the editor does today, deliberately; ADR 1201 decides
    each. The migration's parity rule (`UXI-MIG-001`: a migrated tool's model, undo and render
    outcomes equal the old ones) excludes exactly these:

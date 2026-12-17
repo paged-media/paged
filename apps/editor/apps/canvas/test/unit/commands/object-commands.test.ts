@@ -28,7 +28,11 @@
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId, ElementProperties } from "@paged-media/client";
-import { createCommandRegistry, isEnabled } from "@paged-media/shell";
+import {
+  createCommandRegistry,
+  isEnabled,
+  routeAddress,
+} from "@paged-media/shell";
 import {
   covers,
   expectNoCommit,
@@ -57,7 +61,7 @@ import {
   OBJECT_KEYBINDINGS,
   OBJECT_MENU_ITEMS,
   type ObjectCommandDeps,
-} from "../../../src/object-commands";
+} from "../../../src/commands/object";
 import {
   appliedWith,
   group,
@@ -938,7 +942,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
         (k) => k.key,
       ),
     ).toEqual(["cmd+l", "ctrl+l"]);
-    expect(OBJECT_MENU_ITEMS.map((m) => m.path)).toEqual(
+    expect(OBJECT_MENU_ITEMS.map((m) => routeAddress(m))).toEqual(
       expect.arrayContaining([
         "Object/Lock",
         "Object/Unlock all on spread",

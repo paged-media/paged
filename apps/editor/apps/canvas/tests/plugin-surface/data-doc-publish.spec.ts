@@ -1241,7 +1241,7 @@ test.describe("plugin surface · paged.pdf", () => {
     // AND THE ONLY OTHER SURFACE IT HAS IS THE HOST'S. paged.pdf is the
     // one bundle with a File-menu item, and the plugin did not ask for
     // it: the contract has no `menu` contribution type at all, so
-    // `app-commands.ts` hardcodes both the command and the menu entry on
+    // `commands/app/file.ts` hardcodes both the command and the menu entry on
     // the bundle's behalf.
     expect(live.openPdf, "the host registers File ▸ Open PDF…").toBeTruthy();
     expect(live.openPdf!.category).toBe("File");
