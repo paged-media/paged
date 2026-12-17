@@ -31,9 +31,11 @@
 //   group shares the dock), `pinned` keeps the panel open, `temporary`
 //   marks a tab opened on demand (a command, the Window menu) rather than
 //   placed by the user.
-// · A workspace is named; until named workspaces arrive (SH-2) the name is
-//   the workflow mode's id, so each mode keeps its own arrangement as the
-//   cockpit kept its tabs per mode.
+// · A workspace is named. Each workflow mode keeps its own arrangement
+//   under its id, as the cockpit kept its tabs per mode; a workspace the
+//   user saves (DL-07.04) is keyed by its name and marked `named`, with the
+//   mode it was saved in and the pins it includes, and `selected` says
+//   which one each mode shows.
 // · `lastGroup` remembers where a closed panel was, so it returns there.
 // · Unknown ids and fields are kept: a tab whose panel is not registered
 //   (a plugin that did not load) stays in the stored layout and is simply
@@ -794,14 +796,16 @@ export function saveNamedWorkspace(
   ws: WorkspaceLayout,
   mode: string,
   include: WorkspaceIncludes = INCLUDE_ALL,
+  modeIds: readonly string[] = [],
 ): LayoutV2 {
   const key = name.trim();
   const arrangement = arrangementOf(ws);
   // A mode's own workspace saved under its id stays the mode's (not a
-  // named one): a Replace onto it replaces its arrangement.
+  // named one), stored or not yet: a Replace onto it replaces its
+  // arrangement.
   const existing = layout.workspaces[key];
   const target: WorkspaceLayout =
-    existing && !isNamed(existing)
+    modeIds.includes(key) || (existing && !isNamed(existing))
       ? arrangement
       : ({
           ...arrangement,

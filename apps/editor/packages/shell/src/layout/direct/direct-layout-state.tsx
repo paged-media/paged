@@ -52,6 +52,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
+import { openPanelPicker } from "../../chrome/PanelPicker";
 import {
   bindCockpitActions,
   CockpitStateBridge,
@@ -67,6 +68,7 @@ import {
 import { operationFeedbackOf } from "../../state/operation-feedback";
 import { useRegistries } from "../../state/registries-context";
 import { useWorkflowMode } from "../../state/workflow-mode-context";
+import { NOTHING_HIDDEN, sameAllocation, type Allocation } from "./allocator";
 import type { DockSide } from "./composition";
 import {
   activateTab,
@@ -102,9 +104,8 @@ import {
   type WorkspaceLayout,
 } from "./layout-model";
 import { loadLayout, saveLayout } from "./layout-store";
-import { NOTHING_HIDDEN, sameAllocation, type Allocation } from "./allocator";
-import { openPanelPicker } from "../../chrome/PanelPicker";
 import { DL } from "./messages";
+import { openWorkspaceDialog } from "./workspace-dialog-store";
 
 defineMessages("menu", {
   "Undo workspace change": "Undo workspace change",
@@ -117,6 +118,11 @@ export const WORKSPACE_REDO_COMMAND = "paged.workspace.redo";
 export const MOVE_PANEL_COMMAND = "paged.workspace.movePanel";
 /** "All panels…": the panel picker (DL-07.01). */
 export const ALL_PANELS_COMMAND = "paged.workspace.allPanels";
+/** Window ▸ Workspace (DL-07.04). */
+export const SAVE_WORKSPACE_COMMAND = "paged.workspace.saveAs";
+export const RENAME_WORKSPACE_COMMAND = "paged.workspace.rename";
+export const DELETE_WORKSPACE_COMMAND = "paged.workspace.delete";
+export const RESET_WORKSPACE_COMMAND = "paged.workspace.reset";
 
 export interface DirectLayoutState {
   /** The key of the workspace on show: the workflow mode's id, or the name
@@ -192,6 +198,10 @@ const CONTROLLER = scoped("directLayoutController", () => ({
   redo: null as (() => void) | null,
   /** Open "Move panel…" for the tab shown last (the command's door). */
   movePanel: null as (() => boolean) | null,
+  /** The workspace on show is a saved one (Rename and Delete apply). */
+  namedOnShow: (() => false) as () => boolean,
+  /** Delete the saved workspace on show (the command's door). */
+  deleteOnShow: null as (() => void) | null,
   reportedFailure: false,
 }));
 
@@ -401,7 +411,15 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   ) => {
     const key = wsName.trim();
     if (key === "") return;
-    let next = saveNamedWorkspace(layout, key, workspace, mode, include);
+    const modeIds = registries.modes.list().map((m) => m.id);
+    let next = saveNamedWorkspace(
+      layout,
+      key,
+      workspace,
+      mode,
+      include,
+      modeIds,
+    );
     next = selectWorkspace(
       next,
       mode,
@@ -414,11 +432,21 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       renameNamedWorkspace(layout, from, to),
       t(DL.stepRenameWorkspace, { name: to.trim() }),
     );
-  const deleteWorkspace = (wsName: string) =>
-    changeLayout(
-      deleteNamedWorkspace(layout, wsName),
-      t(DL.stepDeleteWorkspace, { name: wsName }),
-    );
+  const deleteWorkspace = (wsName: string) => {
+    const next = deleteNamedWorkspace(layout, wsName);
+    if (next === layout) return;
+    changeLayout(next, t(DL.stepDeleteWorkspace, { name: wsName }));
+    // A saved workspace goes in one choice: the toast offers it back.
+    operationFeedbackOf(scope).report({
+      action: t(DL.deletedWorkspace, { name: wsName }),
+      outcome: "success",
+      document: "unchanged",
+      prominent: true,
+      key: "paged.workspace|delete",
+      source: "paged.workspace",
+      remedy: { label: t(DL.undo), command: WORKSPACE_UNDO_COMMAND },
+    });
+  };
   const resetWorkspace = () =>
     changeLayout(
       updateWorkspace(layout, name, resetArrangement),
@@ -483,7 +511,17 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     requestMove(lastShown);
     return true;
   };
-  const live = { openPanel, close, undo, redo, lastShown, movePanel };
+  const namedOnShow = isNamed(layout.workspaces[name]);
+  const live = {
+    openPanel,
+    close,
+    undo,
+    redo,
+    lastShown,
+    movePanel,
+    namedOnShow,
+    deleteOnShow: () => deleteWorkspace(name),
+  };
   const shownLayout = withAutoCollapsed(layout, autoCollapsed);
   const latest = useLatest(live);
   useEffect(
@@ -500,10 +538,14 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     controller.undo = () => latest.current.undo();
     controller.redo = () => latest.current.redo();
     controller.movePanel = () => latest.current.movePanel();
+    controller.namedOnShow = () => latest.current.namedOnShow;
+    controller.deleteOnShow = () => latest.current.deleteOnShow();
     return () => {
       controller.undo = null;
       controller.redo = null;
       controller.movePanel = null;
+      controller.namedOnShow = () => false;
+      controller.deleteOnShow = null;
     };
   }, [scope, latest]);
   useWorkspaceHistoryCommands();
@@ -612,6 +654,47 @@ function useWorkspaceHistoryCommands(): void {
         order: 1,
         group: "workspace",
       }),
+      registries.commands.register({
+        id: SAVE_WORKSPACE_COMMAND,
+        title: t(DL.saveWorkspaceAs),
+        category: "Window",
+        handler: (paged) => openWorkspaceDialog(scopeOf(paged), "save"),
+      }),
+      registries.commands.register({
+        id: RENAME_WORKSPACE_COMMAND,
+        title: t(DL.renameWorkspace),
+        category: "Window",
+        when: (paged) => controllerOf(paged).namedOnShow(),
+        handler: (paged) => openWorkspaceDialog(scopeOf(paged), "rename"),
+      }),
+      registries.commands.register({
+        id: DELETE_WORKSPACE_COMMAND,
+        title: t(DL.deleteWorkspace),
+        category: "Window",
+        when: (paged) => controllerOf(paged).namedOnShow(),
+        handler: (paged) => controllerOf(paged).deleteOnShow?.(),
+      }),
+      registries.commands.register({
+        id: RESET_WORKSPACE_COMMAND,
+        title: t(DL.resetWorkspace),
+        category: "Window",
+        handler: (paged) => openWorkspaceDialog(scopeOf(paged), "reset"),
+      }),
+      ...(
+        [
+          ["Save workspace as…", SAVE_WORKSPACE_COMMAND],
+          ["Rename workspace…", RENAME_WORKSPACE_COMMAND],
+          ["Delete workspace", DELETE_WORKSPACE_COMMAND],
+          ["Reset workspace…", RESET_WORKSPACE_COMMAND],
+        ] as const
+      ).map(([label, command], i) =>
+        registries.menus.register({
+          path: `Window/Workspace/${label}`,
+          command,
+          order: i,
+          group: "named",
+        }),
+      ),
       registries.menus.register({
         path: "Window/Undo workspace change",
         command: WORKSPACE_UNDO_COMMAND,

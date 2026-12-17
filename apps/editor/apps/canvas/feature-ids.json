@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 997,
+    "command": 1001,
     "keybinding": 217,
-    "menu": 720,
+    "menu": 724,
     "panel": 153,
     "tool": 123
   },
@@ -5006,12 +5006,32 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.workspace.delete",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.workspace.movePanel",
       "kind": "command",
       "owner": "editor"
     },
     {
       "id": "command:paged.workspace.redo",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.rename",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.reset",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.saveAs",
       "kind": "command",
       "owner": "editor"
     },
@@ -9702,6 +9722,26 @@
     },
     {
       "id": "menu:Window/Undo workspace change",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Delete workspace",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Rename workspace…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Reset workspace…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Save workspace as…",
       "kind": "menu",
       "owner": "editor"
     },

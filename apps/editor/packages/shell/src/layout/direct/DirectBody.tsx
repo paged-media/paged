@@ -68,6 +68,7 @@ import {
 } from "./FocusOptionsDialog";
 import { useFocusRegions, type FocusRegions } from "./focus-regions";
 import { Shelf } from "./Shelf";
+import { WorkspaceDialogs } from "./WorkspaceDialogs";
 
 export function DirectBody({
   onFile,
@@ -181,6 +182,7 @@ export function DirectBody({
       <ShellServices sinks={sinks} />
       <MovePanelDialog />
       <DirectPanelPicker />
+      <WorkspaceDialogs />
       <FocusOptionsDialog />
 
       {/* The canvas app's integration hooks; renders nothing. */}
