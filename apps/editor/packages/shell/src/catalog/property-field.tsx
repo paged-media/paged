@@ -60,7 +60,11 @@ import {
 import { Input } from "../components/ui/input";
 import { useCollectionNames } from "./use-collection";
 import { fieldDraftKey } from "./field-draft";
-import { usePropertyProvenance, withProvenance } from "./property-provenance";
+import {
+  usePropertyProvenance,
+  useResetProperty,
+  withProvenance,
+} from "./property-provenance";
 import { LIST, SECTION } from "./messages";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
@@ -133,10 +137,11 @@ export interface PropertyFieldProps extends FieldPresentation {
    *  target's schema reports the row AND the running engine reads the
    *  path. Otherwise render nothing (not a disabled field). */
   hideUnreported?: boolean;
-  /** Show where the value comes from (inherited, a local override,
-   *  locked by an owner; Direct Layout §3) beside it. Off by default: the
-   *  read is the engine's explanation until its batched provenance read
-   *  lands (catalog/property-provenance.ts). */
+  /** Show where the value comes from (inherited, a local override with
+   *  its reset, locked by an owner; Direct Layout §3, 11.21) beside it,
+   *  from the engine's batched provenance read
+   *  (catalog/property-provenance.ts). Off by default: a field over
+   *  properties no style reaches has nothing to say. */
   provenance?: boolean;
 }
 
@@ -706,9 +711,12 @@ export function PropertyField(props: PropertyFieldProps) {
     targetRows: true,
   });
   const provenance = usePropertyProvenance(path, {
+    addresses: field.addresses,
     scope,
-    enabled: props.provenance === true && props.targets === undefined,
+    enabled: props.provenance === true,
+    lock: props.targets === undefined,
   });
+  const reset = useResetProperty(provenance);
 
   const row = field.row;
   const reported = useReported(
@@ -781,14 +789,10 @@ export function PropertyField(props: PropertyFieldProps) {
             : [],
         )
       : null;
-  const adornment = (
-    <Badges bound={numeric ? false : field.bound} inferred={field.inferred} />
-  );
   const chrome: Record<string, unknown> = {
     ...(props.chrome ?? {}),
     ...(label ? { label } : {}),
     ...(props.labelPosition ? { labelPosition: props.labelPosition } : {}),
-    ...(label ? { labelAdornment: adornment } : {}),
     ...(seam ? { seam: true } : {}),
     ...(numeric && field.bound ? { bound: true } : {}),
     ...(numeric && state.state === "mixed" ? { mixed: true } : {}),
@@ -875,8 +879,25 @@ export function PropertyField(props: PropertyFieldProps) {
           .join(" ")
       : String(v),
   );
-  if (numeric && !seam && standing && standing.state !== "mixed")
+  if (numeric && !seam && standing && standing.state !== "mixed") {
     chrome.fieldState = standing;
+    if (reset && standing.state === "local") chrome.onReset = () => reset();
+  }
+  // A numeric field shows its standing (and its reset) in the field; any
+  // other widget beside its label (Direct Layout 11.21).
+  const labelStanding =
+    !numeric && !seam && standing && standing.state !== "mixed"
+      ? standing
+      : null;
+  const adornment = (
+    <Badges
+      bound={numeric ? false : field.bound}
+      inferred={field.inferred}
+      standing={labelStanding}
+      onReset={labelStanding?.state === "local" ? reset : null}
+    />
+  );
+  if (label) chrome.labelAdornment = adornment;
 
   // Unset (a definite null) on a row with a default shows the default —
   // an untouched frame's opacity is 100 % (the length leaf drew the null
@@ -1117,6 +1138,7 @@ export function PropertyFieldLeaf({ props }: LeafProps) {
     fields,
     items,
     hideUnreported,
+    provenance,
     ...chrome
   } = props as Record<string, unknown>;
   if (typeof path !== "string") {
@@ -1166,6 +1188,7 @@ export function PropertyFieldLeaf({ props }: LeafProps) {
           : undefined
       }
       hideUnreported={hideUnreported === true}
+      provenance={provenance === true}
       chrome={chrome}
     />
   );

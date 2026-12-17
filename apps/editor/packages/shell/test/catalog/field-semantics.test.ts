@@ -20,12 +20,16 @@
 // The field semantics of Direct Layout §3: a field's state with its value's
 // standing (catalog/property-field-model.ts), the provenance that lifts a
 // plain value into it (catalog/property-provenance.ts, over the engine's
-// explanation until its batched read lands), and one draft per property
+// batched provenance read), and one draft per property
 // and target across the views that show it (catalog/field-draft.ts).
 
 import { describe, expect, test } from "bun:test";
 
-import type { Explanation } from "@paged-media/client";
+import type {
+  PropertyFact,
+  PropertyProvenance as ProvenanceAnswer,
+  ValueSource,
+} from "@paged-media/client";
 import { createStrings } from "@paged-media/strings";
 
 import {
@@ -41,22 +45,45 @@ import {
   type FieldState,
 } from "../../src/catalog/property-field-model";
 import {
+  clearPropertyMutation,
+  lockOwnerOf,
   provenanceOf,
   withProvenance,
 } from "../../src/catalog/property-provenance";
 
 const strings = createStrings();
 
-/** An explanation with only what provenance reads filled in. */
-function explanation(over: Partial<Explanation> = {}): Explanation {
-  return {
-    lock: { locked: false, reasons: [] },
-    appearance: [],
-    text: null,
-    revision: 18,
-    ...over,
-  } as unknown as Explanation;
+/** One fact of a provenance answer. */
+function fact(
+  property: string,
+  path: string,
+  value: unknown,
+  source: ValueSource,
+  shadowed: Array<{ value: unknown; source: ValueSource }> = [],
+): PropertyFact {
+  return { property, path, value, unit: "pt", source, shadowed };
 }
+
+/** One address's answer. */
+function answer(address: string, facts: PropertyFact[]): ProvenanceAnswer {
+  return {
+    address,
+    found: true,
+    error: null,
+    facts,
+    styles: [],
+    mixed: false,
+    runs: [],
+    runsTruncated: false,
+    unknown: [],
+  };
+}
+
+const report = (items: ProvenanceAnswer[]) => ({
+  items,
+  docId: "d1",
+  revision: 18,
+});
 
 const style = (name: string) => ({
   kind: "style" as const,
@@ -116,20 +143,11 @@ describe("field states", () => {
 describe("provenance", () => {
   test("a size from the paragraph style is inherited from it", () => {
     const p = provenanceOf(
-      explanation({
-        text: {
-          mixed: false,
-          properties: [
-            {
-              property: "pointSize",
-              value: 112,
-              unit: "pt",
-              source: style("Feature title"),
-              shadowed: [],
-            },
-          ],
-        } as never,
-      }),
+      report([
+        answer("storyRange:s1@0..5", [
+          fact("pointSize", "characterFontSize", 112, style("Feature title")),
+        ]),
+      ]),
       "characterFontSize",
       strings,
     );
@@ -137,6 +155,8 @@ describe("provenance", () => {
       standing: { kind: "inherited", source: "Feature title" },
       lockedBy: null,
       revision: 18,
+      docId: "d1",
+      clearPath: "characterFontSize",
     });
     expect(withProvenance({ state: "value", value: 112 }, p)).toEqual({
       state: "inherited",
@@ -145,44 +165,126 @@ describe("provenance", () => {
     });
   });
 
-  test("a leading set on the run is local over the style's", () => {
+  test("a leading set on the run is local over the style's, and a reset clears it there", () => {
     const p = provenanceOf(
-      explanation({
-        text: {
-          mixed: false,
-          properties: [
-            {
-              property: "leading",
-              value: 106,
-              unit: "pt",
-              source: { kind: "character" },
-              shadowed: [{ value: 112, source: style("Feature title") }],
-            },
-          ],
-        } as never,
-      }),
+      report([
+        answer("storyRange:s1@0..5", [
+          fact("leading", "characterLeading", 106, { kind: "character" }, [
+            { value: 112, source: style("Feature title") },
+          ]),
+        ]),
+      ]),
       "characterLeading",
       strings,
     );
+    expect(p?.localAt).toEqual(["storyRange:s1@0..5"]);
     expect(withProvenance({ state: "value", value: 106 }, p)).toEqual({
       state: "local",
       value: 106,
       inherited: 112,
       source: "Feature title",
     });
+    expect(
+      clearPropertyMutation(p!.localAt!, p!.clearPath!) as unknown,
+    ).toEqual({
+      op: "clearProperty",
+      args: { address: "storyRange:s1@0..5", path: "characterLeading" },
+    });
+  });
+
+  test("several targets: one standing where they agree; a reset is one batch", () => {
+    const local = (address: string) =>
+      answer(address, [
+        fact("strokeWeight", "frameStrokeWeight", 2, { kind: "item" }, [
+          { value: 1, source: style("Box") },
+        ]),
+      ]);
+    const p = provenanceOf(
+      report([local("rectangle:u1"), local("rectangle:u2")]),
+      "frameStrokeWeight",
+      strings,
+    );
+    expect(p?.standing).toEqual({
+      kind: "local",
+      inherited: 1,
+      source: "Box",
+    });
+    expect(
+      clearPropertyMutation(p!.localAt!, p!.clearPath!) as unknown,
+    ).toEqual({
+      op: "batch",
+      args: {
+        ops: [
+          {
+            op: "clearProperty",
+            args: { address: "rectangle:u1", path: "frameStrokeWeight" },
+          },
+          {
+            op: "clearProperty",
+            args: { address: "rectangle:u2", path: "frameStrokeWeight" },
+          },
+        ],
+      },
+    });
+    // One inherits, the other is local: no one standing.
+    const mixedStanding = provenanceOf(
+      report([
+        local("rectangle:u1"),
+        answer("rectangle:u2", [
+          fact("strokeWeight", "frameStrokeWeight", 1, style("Box")),
+        ]),
+      ]),
+      "frameStrokeWeight",
+      strings,
+    );
+    expect(mixedStanding).toBeNull();
+  });
+
+  test("a mixed range answers from its runs: local where any run is", () => {
+    const run = (start: number, end: number, f: PropertyFact) => ({
+      start,
+      end,
+      paragraph: 0,
+      paragraphStyle: style("Feature title").style,
+      characterStyle: null,
+      properties: [f],
+      overrides: 0,
+    });
+    const item = {
+      ...answer("storyRange:s1@0..11", []),
+      mixed: true,
+      runs: [
+        run(
+          0,
+          5,
+          fact("leading", "characterLeading", 106, { kind: "character" }, [
+            { value: 112, source: style("Feature title") },
+          ]),
+        ),
+        run(
+          5,
+          11,
+          fact("leading", "characterLeading", 112, style("Feature title")),
+        ),
+      ],
+    };
+    // The runs disagree about the standing: none is shown.
+    expect(
+      provenanceOf(report([item]), "characterLeading", strings),
+    ).toBeNull();
   });
 
   test("a lock wins, and names its owner", () => {
-    const p = provenanceOf(
-      explanation({
+    const owner = lockOwnerOf(
+      {
         lock: {
           locked: true,
           reasons: [{ kind: "layer", id: "u9", name: "Masthead" }],
         },
-      }),
-      "frameStrokeWeight",
+      } as never,
       strings,
     );
+    const p = provenanceOf(report([]), "frameStrokeWeight", strings, owner);
     expect(withProvenance({ state: "value", value: 1 }, p)).toEqual({
       state: "locked",
       value: 1,
@@ -190,23 +292,14 @@ describe("provenance", () => {
     });
   });
 
-  test("mixed text, an unknown path and no facts change nothing", () => {
-    const mixed = explanation({
-      text: {
-        mixed: true,
-        properties: [
-          {
-            property: "pointSize",
-            value: 12,
-            unit: "pt",
-            source: { kind: "character" },
-            shadowed: [],
-          },
-        ],
-      } as never,
-    });
-    expect(provenanceOf(mixed, "characterFontSize", strings)).toBeNull();
-    expect(provenanceOf(explanation(), "frameOpacity", strings)).toBeNull();
+  test("an unknown path and no facts change nothing", () => {
+    expect(
+      provenanceOf(
+        report([answer("rectangle:u1", [])]),
+        "frameOpacity",
+        strings,
+      ),
+    ).toBeNull();
     const plain: FieldState = { state: "mixed", count: 2 };
     expect(
       withProvenance(plain, {

@@ -1528,9 +1528,11 @@ export {
   type FieldDraftStore,
 } from "./catalog/field-draft";
 export {
-  EXPLAIN_PROPERTY,
+  clearPropertyMutation,
+  lockOwnerOf,
   provenanceOf,
   usePropertyProvenance,
+  useResetProperty,
   withProvenance,
   type PropertyProvenance,
 } from "./catalog/property-provenance";
