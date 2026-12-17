@@ -57,7 +57,6 @@ import {
 import {
   confirmReplace,
   createEditorScope,
-  editorStorage,
   setDocumentSourceSink,
   type DirtySource,
   type EditorScope,
@@ -344,7 +343,7 @@ export function createEditorServices(scope: EditorScope): EditorServices {
     // Remembered grants live in the editor's settings store.
     consent: createEditorConsentBackend({
       identity: documentIdentity,
-      storage: editorStorage(scope),
+      scope,
     }),
     documents: createEditorDocuments(scope),
     secrets: createEditorSecretStore(),

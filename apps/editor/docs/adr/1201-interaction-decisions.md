@@ -115,3 +115,26 @@ Details the table cannot hold:
 - **D-16.** A property that applies to part of a selection edits the stated subset with a count
   ("Applies to 2 of 3", [ADR 1217](1217-inspector-search-and-disclosure.md)); a command that does
   not apply says why ([ADR 1218](1218-commands-say-why-they-do-not-apply.md)).
+
+## Amendment 2026-12-17 (D-03: the panel-hide chord is configurable)
+
+[ADR 1248](1248-direct-layout-decisions.md) amends D-03 for the Direct Layout brief: the chord
+that hides the panels is configurable, and the host-reserved default stays.
+
+- **The default stays and stays reserved.** `paged.view.toggleChrome` keeps Cmd/Ctrl+\\ in every
+  editor, whatever the user chooses, and no scoped binding may take it (ADR 299). Tab keeps the
+  opt-in preference of D-03.
+- **A chord of the user's own.** Edit ▸ Settings ▸ Panel-hide shortcut… takes the next key press
+  as an additional chord for the same command, bound as both Primary twins (Cmd on a Mac, Ctrl
+  elsewhere). It is refused, with the reason shown at once, when it would type (no Primary or Alt,
+  and not a function key), when the host reserves it (save, print, the palette), when the browser
+  keeps it (a new window or tab, closing one) or when another command is bound to it already.
+  "Use the default only" removes it. The command takes `{ key }` too (a script, a test) and answers
+  the check. Stored per editor through its StorageAdapter as `paged.keyboard.chromeToggleChord`
+  (`apps/editor/scripts/settings-inventory.json`).
+- **Code.** `packages/shell/src/focus/chrome-chord.ts` (the written form, the check, the store),
+  `focus/ChromeChordDialog.tsx`, `shell/registration/useChromeToggles.ts` (the bindings and the
+  command), the Edit table of `chrome/menu/placement/`.
+- **Tests.** `packages/shell/test/focus/chrome-chord.test.ts`;
+  `apps/canvas/test/shell/direct-layout-focus.dom.test.tsx` (the chord hides the panels beside the
+  default, each refusal keeps nothing, the dialog captures a press and keeps an accepted one).

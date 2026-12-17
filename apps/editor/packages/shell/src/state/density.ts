@@ -33,18 +33,12 @@
 // menu ids keep that name, so a saved choice, a host's profile and a
 // shortcut survive; only the label says Standard.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { defineMessages, t } from "@paged-media/strings";
 
-import {
-  createValueStore,
-  scopeOf,
-  scoped,
-  useScoped,
-  type EditorScope,
-  type ValueStore,
-} from "./editor-scope";
-import { editorStorage } from "./storage";
+import { scopeOf, type EditorScope } from "./editor-scope";
+import { oneOf } from "../lib/stored-settings";
+import { liveSetting, storedSetting, TEXT_CODEC } from "./stored-setting";
 import { useRegistries } from "./registries-context";
 import { placed } from "../chrome/menu/placement";
 
@@ -64,41 +58,27 @@ function isDensity(value: unknown): value is Density {
   return DENSITIES.includes(value as Density);
 }
 
-/** The stored preset, or the default for a missing or unknown one. */
-function loadDensity(scope: EditorScope): Density {
-  try {
-    const raw = editorStorage(scope).getItem(STORAGE_KEY);
-    if (isDensity(raw)) return raw;
-  } catch {
-    /* storage unavailable — the default */
-  }
-  return DEFAULT_DENSITY;
-}
-
-/** The editor's density, per editor; read from its storage on first use. */
-const DENSITY = scoped("density", (scope): ValueStore<Density> =>
-  createValueStore(loadDensity(scope)),
+/** The editor's density, per editor; read from its storage on first use
+ *  (a missing or unknown stored value is the default). */
+export const DENSITY_SETTING = liveSetting(
+  storedSetting<Density>(STORAGE_KEY, DEFAULT_DENSITY, oneOf(...DENSITIES), {
+    codec: TEXT_CODEC,
+  }),
+  { accepts: isDensity },
 );
 
 export function getDensity(scope: EditorScope): Density {
-  return scope.get(DENSITY).get();
+  return DENSITY_SETTING.get(scope);
 }
 
 /** Switch the preset and remember it. */
 export function setDensity(scope: EditorScope, density: Density): void {
-  if (!isDensity(density)) return;
-  scope.get(DENSITY).set(density);
-  try {
-    editorStorage(scope).setItem(STORAGE_KEY, density);
-  } catch {
-    /* persistence is a convenience only */
-  }
+  DENSITY_SETTING.set(scope, density);
 }
 
 /** This component's editor's density now. */
 export function useDensity(): Density {
-  const store = useScoped(DENSITY);
-  return useSyncExternalStore(store.subscribe, store.get, store.get);
+  return DENSITY_SETTING.use();
 }
 
 const M = defineMessages("shell.density", {

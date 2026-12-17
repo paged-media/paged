@@ -126,6 +126,15 @@ export const EDIT_ROUTES: readonly RoutePlacement[] = [
     group: "find",
   },
   {
+    // Direct Layout ST — the settings directory; the submenu below keeps
+    // its rows as shortcuts to the same values.
+    command: "paged.settings.open",
+    path: "Edit",
+    label: "Settings…",
+    order: 75,
+    group: "settings",
+  },
+  {
     command: "paged.view.theme.system",
     path: "Edit/Settings/Appearance",
     label: "As the system",
@@ -179,6 +188,15 @@ export const EDIT_ROUTES: readonly RoutePlacement[] = [
     path: "Edit/Settings",
     label: "Keep modifier hints visible",
     order: 81,
+    group: "settings",
+  },
+  {
+    // ADR 1201 D-03, amendment of 2026-12-17: a chord of the user's own
+    // beside the host-reserved Cmd/Ctrl+\.
+    command: "paged.preferences.chromeToggleChord",
+    path: "Edit/Settings",
+    label: "Panel-hide shortcut…",
+    order: 82,
     group: "settings",
   },
   {

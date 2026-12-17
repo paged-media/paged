@@ -37,10 +37,13 @@
 // components (CanvasColumn, ShellNotices, ShellServices): there is one
 // document model and one canvas, laid out twice until the flip.
 
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { CanvasColumn } from "../../cockpit/CanvasColumn";
-import { useFocusWorkspace } from "../../cockpit/focus-workspace";
+import {
+  useFocusOwnerReturn,
+  useFocusWorkspace,
+} from "../../cockpit/focus-workspace";
 import { ContextToolbar } from "../../chrome/ContextToolbar";
 import { RailFillStroke } from "../../chrome/FillStrokeCluster";
 import { ActionsBar } from "../../chrome/RegionItems";
@@ -49,13 +52,23 @@ import { SoftProofToggle } from "../../chrome/SoftProofToggle";
 import { ToolRail } from "../../chrome/rail/ToolRail";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout } from "../../state/compact";
+import { useEditorScope } from "../../state/editor-scope";
 import { useOptionalPaged } from "../../state/paged-editor";
 import type { ShellBodyProps } from "../shell-body";
 import { ShellNotices, ShellServices } from "../ShellServices";
+import { useAllocator } from "./allocation";
 import { DirectHeader } from "./DirectHeader";
+import { DirectPanelPicker } from "./DirectPanelPicker";
 import { Dock } from "./Dock";
 import { DocumentRow } from "./DocumentRow";
+import { MovePanelDialog } from "./MovePanelDialog";
+import {
+  FocusOptionsDialog,
+  useFocusOptionsCommand,
+} from "./FocusOptionsDialog";
+import { useFocusRegions, type FocusRegions } from "./focus-regions";
 import { Shelf } from "./Shelf";
+import { WorkspaceDialogs } from "./WorkspaceDialogs";
 
 export function DirectBody({
   onFile,
@@ -71,10 +84,17 @@ export function DirectBody({
 }: ShellBodyProps) {
   const chrome = useChromeRegions();
   const compactLayout = useCompactLayout();
-  // The Focus workspace (full screen from the shelf): only the canvas and
-  // the tool rail stay; the rest is hidden, not unmounted.
+  // The Focus workspace (full screen from the shelf; the brief's 07.12):
+  // the header and the document row clear, every other region stays as
+  // the user chose (focus-regions.ts). Hidden, never unmounted, so the
+  // docks come back at their widths with their panels, and the keyboard
+  // focus returns to its owner from before.
   const focus = useFocusWorkspace();
-  const hidden = Boolean(panelsHidden) || focus;
+  const kept = useFocusRegions();
+  const shows = (region: keyof FocusRegions) => !focus || kept[region];
+  const hidden = Boolean(panelsHidden) || !shows("docks");
+  useFocusOwnerReturn(focus, useEditorScope());
+  useFocusOptionsCommand();
   const paged = useOptionalPaged();
   const actionsRegion = chrome.region("actions-bar");
   const actionsItems =
@@ -88,9 +108,13 @@ export function DirectBody({
   // its meaning here.
   const stripHidden = !chrome.has("panel-rail");
   const shelf = chrome.has("shelf") && chrome.has("mode-bar");
+  // The root the responsive allocator measures (allocation.tsx).
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  useAllocator(root);
 
   return (
     <div
+      ref={setRoot}
       style={shellStyle}
       data-shell-body="direct"
       data-focus-workspace={focus || undefined}
@@ -101,21 +125,30 @@ export function DirectBody({
         )}
         {chrome.has("document-row") && <DocumentRow status={status} />}
         {actionsItems.length > 0 && <ActionsBar items={actionsItems} />}
-        {chrome.has("context-toolbar") &&
-          modes &&
-          modes.length > 0 &&
-          !railHidden && (
-            <div data-dl-region="bar" style={barStyle}>
-              <ContextToolbar paged={paged} />
-            </div>
-          )}
       </div>
+      {chrome.has("context-toolbar") &&
+        modes &&
+        modes.length > 0 &&
+        !railHidden && (
+          <div
+            data-dl-region="bar"
+            style={{
+              ...barStyle,
+              display: shows("contextToolbar") ? undefined : "none",
+            }}
+          >
+            <ContextToolbar paged={paged} />
+          </div>
+        )}
 
       <ShellNotices notices={notices} />
 
       <div style={bodyRowStyle}>
         {chrome.has("tool-rail") && !railHidden && !compactLayout && (
-          <div data-dl-region="tool-rail" style={{ display: "contents" }}>
+          <div
+            data-dl-region="tool-rail"
+            style={{ display: shows("toolRail") ? "contents" : "none" }}
+          >
             <ToolRail
               hostToolIds={hostToolIds}
               foot={
@@ -144,9 +177,13 @@ export function DirectBody({
         )}
       </div>
 
-      {shelf && !focus && <Shelf />}
+      {shelf && shows("shelf") && <Shelf />}
 
       <ShellServices sinks={sinks} />
+      <MovePanelDialog />
+      <DirectPanelPicker />
+      <WorkspaceDialogs />
+      <FocusOptionsDialog />
 
       {/* The canvas app's integration hooks; renders nothing. */}
       {children}

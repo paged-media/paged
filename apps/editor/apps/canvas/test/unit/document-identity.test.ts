@@ -22,7 +22,13 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { attachFileSource, sourceOfFile } from "@paged-media/shell";
+import {
+  attachFileSource,
+  createEditorScope,
+  setEditorStorage,
+  sourceOfFile,
+  type StorageAdapter,
+} from "@paged-media/shell";
 
 import {
   createDocumentIdentity,
@@ -32,18 +38,18 @@ import {
 import {
   createEditorConsentBackend,
   REMEMBERED_GRANTS_KEY,
-  type GrantStorage,
 } from "../../src/plugins/plugin-consent";
 
 const ORIGIN = "https://data.example.org";
 const PLUGIN = "media.paged.data";
 
-function memoryStorage(): GrantStorage & { map: Map<string, string> } {
+function memoryStorage(): StorageAdapter & { map: Map<string, string> } {
   const map = new Map<string, string>();
   return {
     map,
     getItem: (k) => map.get(k) ?? null,
     setItem: (k, v) => void map.set(k, v),
+    removeItem: (k) => void map.delete(k),
   };
 }
 
@@ -57,7 +63,7 @@ function fileHandle(name: string) {
 
 /** One editor session: the identity over `store`, the backend over
  *  `storage`, a settable open document. */
-function session(store: HandleStore, storage: GrantStorage) {
+function session(store: HandleStore, storage: StorageAdapter) {
   let doc: string | null = null;
   let n = 0;
   const identity = createDocumentIdentity({
@@ -65,7 +71,9 @@ function session(store: HandleStore, storage: GrantStorage) {
     documentId: () => doc,
     mint: () => `k${++n}`,
   });
-  const consent = createEditorConsentBackend({ identity, storage });
+  const scope = createEditorScope();
+  setEditorStorage(scope, storage);
+  const consent = createEditorConsentBackend({ identity, scope });
   let loads = 0;
   return {
     identity,

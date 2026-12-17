@@ -37,12 +37,17 @@ export interface StorageAdapter {
   /** The keys it holds, when it can say (a one-shot migration of old keys
    *  uses it); absent, nothing is enumerated. */
   keys?(): string[];
+  /** False when nothing it keeps outlives this session (memory, none):
+   *  the Settings directory then says so (the brief's 12.31). Absent: a
+   *  host's own store, taken to persist. */
+  readonly persistent?: boolean;
 }
 
 /** A store for this editor's lifetime only. */
 export function memoryStorage(): StorageAdapter {
   const values = new Map<string, string>();
   return {
+    persistent: false,
     getItem: (key) => values.get(key) ?? null,
     setItem: (key, value) => void values.set(key, value),
     removeItem: (key) => void values.delete(key),
@@ -52,6 +57,7 @@ export function memoryStorage(): StorageAdapter {
 /** Nothing kept: every read finds nothing, every write is dropped. */
 export function noStorage(): StorageAdapter {
   return {
+    persistent: false,
     getItem: () => null,
     setItem: () => {},
     removeItem: () => {},
@@ -63,6 +69,7 @@ export function noStorage(): StorageAdapter {
 export function pageStorage(): StorageAdapter {
   const ls = () => globalThis.localStorage;
   return {
+    persistent: true,
     getItem: (key) => ls().getItem(key),
     setItem: (key, value) => ls().setItem(key, value),
     removeItem: (key) => ls().removeItem(key),

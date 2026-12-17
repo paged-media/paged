@@ -28,8 +28,9 @@
 // The unit is each editor's own preference, kept in its storage under
 // `paged.units` (the page's localStorage for the page entry, the host's for
 // an embed). This package cannot reach the shell, so the shell makes the
-// store over the editor's storage (`createDocumentUnitStore`) and hands it
-// down (`DocumentUnitProvider`); a field outside any editor shows points.
+// store over the editor's stored setting (`createDocumentUnitStore`, its
+// persistence) and hands it down (`DocumentUnitProvider`); a field outside
+// any editor shows points.
 
 import {
   createContext,
@@ -52,17 +53,17 @@ export const DOCUMENT_UNITS: ReadonlyArray<readonly [LengthUnit, string]> = [
   ["px", "Pixels"],
 ];
 
-const STORAGE_KEY = "paged.units";
-
 export function isLengthUnit(v: unknown): v is LengthUnit {
   return typeof v === "string" && Object.hasOwn(POINTS_PER_UNIT, v);
 }
 
-/** Where a store keeps the unit: Web Storage's two item methods (the
- *  shell's `StorageAdapter` is one). */
-export interface UnitStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
+/** Where a store keeps the unit (the shell's stored setting of
+ *  `paged.units`): what is kept, checked here, and the writer of a pick.
+ *  Neither throws: a refused storage reads as nothing kept and drops the
+ *  write, so the choice lasts the session. */
+export interface UnitPersistence {
+  read(): unknown;
+  write(unit: LengthUnit): void;
 }
 
 /** One editor's document unit. */
@@ -77,19 +78,16 @@ export interface DocumentUnitStore {
   subscribe(listener: () => void): () => void;
 }
 
-/** A store over `storage` (read on first use; null keeps it in memory). */
+/** A store over `persistence` (read on first use; null keeps it in
+ *  memory). */
 export function createDocumentUnitStore(
-  storage: () => UnitStorage | null,
+  persistence: UnitPersistence | null,
 ): DocumentUnitStore {
   let current: LengthUnit | null = null;
   const listeners = new Set<() => void>();
   const stored = (): LengthUnit => {
-    try {
-      const v = storage()?.getItem(STORAGE_KEY) ?? null;
-      return isLengthUnit(v) ? v : "pt";
-    } catch {
-      return "pt";
-    }
+    const v = persistence?.read();
+    return isLengthUnit(v) ? v : "pt";
   };
   const notify = () => {
     for (const l of [...listeners]) l();
@@ -100,11 +98,7 @@ export function createDocumentUnitStore(
     set(unit) {
       if (!isLengthUnit(unit) || unit === get()) return;
       current = unit;
-      try {
-        storage()?.setItem(STORAGE_KEY, unit);
-      } catch {
-        // Storage unavailable (private window): the choice lasts this session.
-      }
+      persistence?.write(unit);
       notify();
     },
     reset() {

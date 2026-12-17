@@ -1,6 +1,7 @@
 # ADR 1211 — Navigation history and one current page
 
-- **Status:** Accepted 2026-11-13; amended 2026-11-15 (a resize does not stop a tween).
+- **Status:** Accepted 2026-11-13; amended 2026-11-15 (a resize does not stop a tween) and
+  2026-12-17 (a place is a location: Back restores the selection left there).
 - **Scope:** `packages/shell/src/state/current-page.ts` and `use-current-page.ts` (the one current
   page), `navigation-history.ts` and `camera-context.tsx` (Back and Forward, `peekCamera`,
   `cameraRevision`), `zoom-range.ts` (Actual size, the calibrated scale, the zoom field's text),
@@ -150,6 +151,8 @@ from the camera last written (`peekCamera`), not from the last rendered one.
 - [ADR 1208](1208-docks-are-resizable-and-the-workspace-adapts.md) — the resize anchor, a
   camera write that moves a tween's path and does not stop it (amendment 2026-11-15).
 - [ADR 247](247-stored-settings-are-shape-checked.md) — the calibration's shape check.
+- [ADR 1251](1251-direct-layout-shell.md) — the Direct Layout shell, whose shelf opens Locations
+  (amendment 2026-12-17).
 
 ## Amendment 2026-11-15 — a resize moves a tween, it does not stop it
 
@@ -178,3 +181,55 @@ Tests: `apps/canvas/test/shell/camera-tween-resize.dom.test.tsx` (a resize durin
 jump, and the jump arrives; a pan during a jump still takes the camera; the size reads at once),
 `apps/canvas/test/unit/ui/settled-viewport.test.ts`, and the slide show journey
 (`tests/journey/plugins/slide-show.journey.spec.ts`, Esc ends on the right slide).
+
+## Amendment 2026-12-17 — a place is a location
+
+The Direct Layout brief's Locations study (07.10) asks Back to return to the object, the
+selection and the view the user left, not only to the camera. The places stay where the decision
+puts them: only an explicit navigation records one, a free move records nothing, and Back and
+Forward still neither change the document nor make an undo step. What a place holds grows.
+
+**A place carries its location.** Beside its camera, each entry of `navigation-history.ts` holds
+a `Location`: the document, the current page by the one rule above (`currentPageIndex`), the
+pages the navigation showed (a spread's two, from the arrival), the zoom strategy that led there
+(`fitPage`, `fitSpread`, `fitSelection`, `fitDocument`, or `manual`), the zoom, the document
+point at the centre of the view, the group the user was working inside, the selection (page
+items and a table cell), the query that led there, and a label in words ("p. 9 · Final frame ·
+125%"). The navigation says how it arrives (`Arrival`, the second argument of the canvas app's
+`navigateCamera` and the `arrival` option of `useCameraTween`'s `animateTo`); the shell's
+location trail (`state/location-trail.tsx`, mounted in `ShellServices`) captures the rest
+through the door it attaches to the history (`LocationDoor`). Without a door the history is
+the camera-only list it was.
+
+**Back restores the selection, and is still not an undo step.** D-15 said going back never
+changes the selection. It now restores the selection recorded with the place: the page items
+still in the document, and the table cell when its table is. Selection is view state; it writes
+nothing to the document, and the undo list is unchanged. A table cell belongs to the page it is
+on: a cell left selected elsewhere is no part of a place and is not selected again on return.
+A selection made in the moment before a navigation (a reveal selects its target, then fits it,
+within 400 ms and with no camera write between) is the arrival's, not the place's: the place
+keeps the selection before it.
+
+**Free moves are one return point.** Wheel steps, drags and zoom ticks after a navigation never
+record; the next navigation records the view they reached as one place, so a minute of panning
+is one step back, not many.
+
+**A place whose page is gone.** A return to a place whose page has since been deleted fits the
+nearest surviving page instead (the page before it, else the first) and says so in a notice
+("Page 9 no longer exists. Showing page 8."); page items that are gone are left out of the
+restored selection, with a notice when nothing of it remains. Another document's place restores
+the camera only.
+
+**Locations.** The Direct Layout shelf has a Locations button beside the page navigator
+(`layout/direct/LocationsPopover.tsx`): the current view, the places Back and Forward reach,
+nearest first, and "Back to …". A row goes straight to its place (`navigation.travel(steps)`),
+and the places it passes stay for the way back, as a browser's history list does. Back and
+Forward (`paged.view.navigateBack`, `navigateForward`) travel the same way when the trail is
+attached. The study's "Save view…" is left out: the editor keeps no saved views for it to write.
+
+Tests: `packages/shell/test/state/navigation-history.test.ts` (the location trail),
+`packages/shell/test/state/location-trail.test.ts` (labels, the reveal rule, the nearest page),
+`apps/canvas/test/shell/direct-layout-locations.dom.test.tsx` (the study's acceptance over the
+real engine: from table cell B3 at 180 % to the last frame of an overset story and spread 6–7;
+Back twice restores B3 at 180 %, Forward the same frame, with the undo list and the tabs
+unchanged; a deleted page's place).

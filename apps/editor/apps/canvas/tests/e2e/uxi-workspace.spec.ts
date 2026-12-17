@@ -549,18 +549,15 @@ test.describe("UXI workspace and camera", () => {
     }
   });
 
-  test("the header: the tab names the document, Share is quiet, the developer readout is off by default (F-21, F-24) @feat:editor-shell.document-title @level:happy", async ({
+  test("the header: the tab names the document, no Share without a service, the developer readout is off by default (F-21, F-24) @feat:editor-shell.document-title @level:happy", async ({
     page,
   }) => {
     await openCanvas(page, { adaptiveWorkspace: true });
     await loadViaReactPath(page, "geometry-groups");
     await expect(page).toHaveTitle(/ — Paged\.$/);
     await expect(page.locator("[data-save-status]")).toHaveCount(1);
-    const share = page.locator("[data-collab-share]");
-    await expect(share).toBeDisabled();
-    expect(
-      await share.evaluate((el) => getComputedStyle(el).backgroundColor),
-    ).toBe("rgba(0, 0, 0, 0)");
+    // No collaboration service: no Share at all (Direct Layout 12.32).
+    await expect(page.locator("[data-collab-share]")).toHaveCount(0);
     await expect(page.locator("[data-viewport-hud]")).toHaveCount(0);
     // F-17 — a menu draws separators between its groups only: Help does
     // not end on one.

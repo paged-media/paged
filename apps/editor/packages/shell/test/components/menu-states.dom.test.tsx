@@ -26,6 +26,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { useState } from "react";
+import { srgbToLinear } from "@paged-media/helpers";
 
 import {
   DropdownMenu,
@@ -133,11 +134,10 @@ function darkToken(name: string): [number, number, number] {
     l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   return [f(0), f(8), f(4)];
 }
-const luminance = (c: [number, number, number]) => {
-  const lin = (v: number) =>
-    v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-};
+const luminance = (c: [number, number, number]) =>
+  0.2126 * srgbToLinear(c[0]) +
+  0.7152 * srgbToLinear(c[1]) +
+  0.0722 * srgbToLinear(c[2]);
 /** WCAG contrast of `fg` at `alpha` over `bg`. */
 function contrast(
   fg: [number, number, number],

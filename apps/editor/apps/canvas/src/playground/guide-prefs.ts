@@ -23,7 +23,7 @@
 // storage that throws or comes back empty (a private window, blocked site
 // data) leaves the defaults.
 
-import type { StorageAdapter } from "@paged-media/shell";
+import { isRecord, storedSetting, type EditorScope } from "@paged-media/shell";
 
 export type GuideSide = "left" | "right";
 
@@ -35,32 +35,26 @@ export interface GuidePrefs {
 
 export const GUIDE_PREFS_KEY = "paged.demoGuide.v1";
 
+/** The stored layout, a record read field by field (`readGuidePrefs`). */
+export const GUIDE_PREFS_SETTING = storedSetting<Record<string, unknown>>(
+  GUIDE_PREFS_KEY,
+  {},
+  isRecord,
+);
+
 /** What this viewer chose last time; fields that were never stored, or
  *  that do not parse, are absent. */
-export function readGuidePrefs(
-  storage: Pick<StorageAdapter, "getItem">,
-): Partial<GuidePrefs> {
-  try {
-    const raw = storage.getItem(GUIDE_PREFS_KEY);
-    if (!raw) return {};
-    const v = JSON.parse(raw) as Record<string, unknown>;
-    const out: Partial<GuidePrefs> = {};
-    if (typeof v.collapsed === "boolean") out.collapsed = v.collapsed;
-    if (v.side === "left" || v.side === "right") out.side = v.side;
-    if (typeof v.script === "boolean") out.script = v.script;
-    return out;
-  } catch {
-    return {};
-  }
+export function readGuidePrefs(scope: EditorScope): Partial<GuidePrefs> {
+  const v = GUIDE_PREFS_SETTING.read(scope);
+  const out: Partial<GuidePrefs> = {};
+  if (typeof v.collapsed === "boolean") out.collapsed = v.collapsed;
+  if (v.side === "left" || v.side === "right") out.side = v.side;
+  if (typeof v.script === "boolean") out.script = v.script;
+  return out;
 }
 
-export function writeGuidePrefs(
-  storage: Pick<StorageAdapter, "setItem">,
-  prefs: GuidePrefs,
-): void {
-  try {
-    storage.setItem(GUIDE_PREFS_KEY, JSON.stringify(prefs));
-  } catch {
-    // Storage refused: the choice lasts for this page only.
-  }
+/** Remember the layout (storage refused: the choice lasts for this page
+ *  only). */
+export function writeGuidePrefs(scope: EditorScope, prefs: GuidePrefs): void {
+  GUIDE_PREFS_SETTING.write(scope, { ...prefs });
 }
