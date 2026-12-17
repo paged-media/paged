@@ -19,7 +19,7 @@
 
 // Operation feedback, per editor (editor ADR "Operation feedback"; the
 // interaction specification's UXI-FBK-001/002/003 and UXI-ASY-009/010/011;
-// task DF8 of interaction-plan.md). One service says how an operation
+// task DF8 of docs/archive/editor/interaction-plan.md). One service says how an operation
 // ended, so a failure reads the same wherever it happened:
 //
 //   · the OUTCOME is one of the specification's taxonomy (§18.4): success,

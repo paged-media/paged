@@ -19,7 +19,7 @@
 
 import type { ReactNode } from "react";
 
-// Original SVG glyphs for the dockview panel tabs. Each value is a
+// Original SVG glyphs for the panel tabs. Each value is a
 // fragment of SVG child elements only — the consumer (`Icon.tsx`) wraps
 // them in an <svg viewBox="0 0 24 24" fill="currentColor">. So:
 //   • solid shapes inherit the fill (don't set `fill`);

@@ -16,9 +16,9 @@
   and the single-owner rule `raw-number-input` (`tooling/single-owner.json`). `UXI-PNL-002`,
   `UXI-PNL-005`, `UXI-PNL-008` to `UXI-PNL-011` and `UXI-SEL-016` of the interaction
   specification ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); the UX strategy's §5.2
-  and §11.2; task FI1 of [`interaction-plan.md`](../interaction-plan.md). Amends
+  and §11.2; task FI1 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Amends
   [ADR 233](233-panel-controls-share-one-kit.md) and [ADR 245](245-one-document-unit.md). Closes
-  the panel audit's open item "Shared primitives" (`design/panel-audit-2026-10.md`).
+  the panel audit's open item "Shared primitives" (`../../../../docs/archive/editor/panel-audit-2026-10.md`).
 
 ## Context
 

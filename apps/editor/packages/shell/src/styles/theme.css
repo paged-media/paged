@@ -20,7 +20,7 @@
 /* Paged theme bridge — the editor token set from the design system
  * (brand/editor/colors_and_type.css is the source of truth; this file
  * carries its EDITOR sections verbatim). One semantic layer drives
- * shadcn, dockview (see dockview-theme.css) and the chrome — a design
+ * shadcn and the chrome — a design
  * refresh edits ONLY this file.
  *
  * Two layers per theme:

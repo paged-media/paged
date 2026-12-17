@@ -1,5 +1,7 @@
 # Panel reference — current state & target end-state
 
+> Archived 2026-12-17: a snapshot of 2026-06-05; superseded by the [Direct Layout brief](../../../apps/editor/docs/design/direct-layout/README.md)'s panel chapters.
+
 > **Status moved to paged-media/state.** The ✓/◐/○ glyphs below are the
 > 2026-06-05 audit snapshot and are NO LONGER maintained here — the
 > canonical per-panel status lives in the registry

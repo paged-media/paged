@@ -208,7 +208,7 @@ three silent failures and one missing flag. Each is now a decision:
 
 ## Amendment — 2026-10-23: data through typed commands, `generate`, `preflight`, `package`
 
-The editor's module-coverage audit (`apps/editor/docs/composable-editor-plan.md`, G4) found
+The editor's module-coverage audit (`docs/archive/editor/composable-editor-plan.md`, G4) found
 the data verbs reaching into paged.data's session object and the PDF of `merge` and
 `template fill` bypassing the typed exporter. Decided:
 

@@ -237,9 +237,7 @@ export function CanvasPanel(_props: PanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   // Track the panel's container size so the camera context's
-  // viewportSize stays in sync. Previously the shell observed its
-  // own mainStyle wrapper; after the dockview swap each panel
-  // observes its own container.
+  // viewportSize stays in sync: the panel observes its own container.
   //
   // The ref only exists once a document is loaded (the empty state
   // renders without it), so the observer must re-attach when the

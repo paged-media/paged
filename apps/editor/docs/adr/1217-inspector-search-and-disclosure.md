@@ -12,7 +12,7 @@
   and `UXI-SEL-017` of the interaction specification
   ([ADR 1200](1200-the-interaction-contract-is-adopted.md)) and decision D-16 of
   [ADR 1201](1201-interaction-decisions.md); the UX strategy's §5.1 and §5.3 to §5.6; tasks FI2
-  and FI3 of [`interaction-plan.md`](../interaction-plan.md).
+  and FI3 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md).
 
 ## Context
 

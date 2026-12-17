@@ -6,7 +6,7 @@
   (which permission each operation needs, and the check), `apply_checked` in
   `crates/paged-mutate/src/apply/mod.rs`, `OperationError::NotPermitted`. No wire or protocol
   change yet. The first record of the range PM-0012 gives the engine. Tasks C1, C3 and C4 of the
-  editor's composable-editor plan (`apps/editor/docs/composable-editor-plan.md`).
+  editor's composable-editor plan (`docs/archive/editor/composable-editor-plan.md`).
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR 1226 — Snapping says what it snaps to
 
-- **Status:** Accepted 2026-11-14 (plan task IC8 of [`interaction-plan.md`](../interaction-plan.md)).
+- **Status:** Accepted 2026-11-14 (plan task IC8 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md)).
 - **Scope:** `packages/shell/src/overlays/snap-lines.tsx` (the labels), `packages/shell/src/tools/snap-bypass.ts`
   (the one bypass key), `packages/tools/src/handlers/snapper.ts` (the point-placing tools),
   `apps/canvas/src/ui/ViewportCanvas.tsx` (a move's and a handle drag's modifiers). Builds on

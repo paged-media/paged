@@ -1524,8 +1524,8 @@ The following files and designs informed this proposal. These links are to the c
 - [Composable editor concept](https://github.com/paged-media/paged/blob/main/apps/editor/docs/composable-editor.md)
 - [Gesture and interaction testing plan](https://github.com/paged-media/paged/blob/main/apps/editor/docs/reference/gestures.md)
 - [Surface-conformance system](https://github.com/paged-media/paged/blob/main/apps/editor/docs/reference/surface-conformance.md)
-- [Current UI/UX audit (October 2026 snapshot)](https://github.com/paged-media/paged/blob/main/apps/editor/docs/design/ux-audit-2026-10.md)
-- [Panel audit (October 2026 snapshot)](https://github.com/paged-media/paged/blob/main/apps/editor/docs/design/panel-audit-2026-10.md)
+- [Current UI/UX audit (October 2026 snapshot)](https://github.com/paged-media/paged/blob/main/docs/archive/editor/ux-audit-2026-10.md)
+- [Panel audit (October 2026 snapshot)](https://github.com/paged-media/paged/blob/main/docs/archive/editor/panel-audit-2026-10.md)
 
 ### Implementation touchpoints
 

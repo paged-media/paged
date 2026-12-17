@@ -8,7 +8,7 @@
   shared changes' plan and application), `panels/variants-panel.tsx` (new: Layout variants), the
   compare dialog of [ADR 1234](1234-named-checkpoints.md), `panels/built-in-panels.tsx`,
   `panels/window-categories.ts`. The UX strategy's Concept D; task PX5 of
-  [`interaction-plan.md`](../interaction-plan.md). Builds on [ADR 225](225-the-local-library.md).
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Builds on [ADR 225](225-the-local-library.md).
 
 ## Context
 

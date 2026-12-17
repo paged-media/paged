@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Guided export (editor ADR 1221; track DF6 of interaction-plan.md; the
+// Guided export (editor ADR 1221; track DF6 of docs/archive/editor/interaction-plan.md; the
 // interaction specification's UXI-FIL-004 and UXI-FIL-005; UX audit F-12):
 // File ▸ Export PDF… checks readiness BEFORE anything starts. A standard the
 // document cannot meet (PDF/X-4 without an output intent, ADR 238) is

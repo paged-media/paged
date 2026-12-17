@@ -86,4 +86,4 @@ undone once per element (`packages/shell/src/catalog/binding-hook.ts:546-549`).
 - [ADR 023](023-shared-panels-binding-providers.md), [ADR 203](203-shell-is-a-registry-host.md), [ADR 207](207-honest-seams.md) — binding providers; the shell that hosts the renderer; the `seam` prop on a node
 - [ADR 312](https://github.com/paged-media/plugin-sdk/blob/main/docs/adr/312-panels-as-data.md) — the plugin side of schema panels
 - [ADR 008](https://github.com/paged-media/core/blob/main/docs/adr/008-read-surfaces-first-class-wire-collections.md) — the engine's read surfaces
-- `../reference/panels.md`, `../design/panel-catalog.md`, `../design/client-sdk.md` — the panel inventory; the design notes the code comments cite
+- `../../../../docs/archive/editor/panels.md`, `../../../../docs/archive/editor/panel-catalog.md`, `../design/client-sdk.md` — the panel inventory; the design notes the code comments cite

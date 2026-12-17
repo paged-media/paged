@@ -18,10 +18,9 @@
  */
 
 // Cockpit — renders a registered panel contribution into a fixed
-// slot. The exact contract dockview's PanelRouter used: resolve the
-// id at render time, pass `{ paged, api }`. Plugin/bundle panels
-// registered later resolve the same way — the registry stays the
-// single source of truth.
+// slot: resolve the id at render time, pass `{ paged, api }`. Plugin
+// and bundle panels registered later resolve the same way — the
+// registry stays the single source of truth.
 
 import { useStrings } from "@paged-media/strings";
 import { COCKPIT } from "./messages";

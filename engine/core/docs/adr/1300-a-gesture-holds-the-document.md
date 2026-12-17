@@ -9,7 +9,7 @@
   `gestureInProgressOf`, `CanvasClient.gestureActive`, `CanvasClient.whenGestureIdle`).
   Implements `UXI-INV-008`, `UXI-GST-012` to `UXI-GST-014`, `UXI-MUT-007` and `UXI-MUT-012` of
   the editor's interaction contract (editor ADR 1200), task EN1 of
-  `apps/editor/docs/interaction-plan.md`; proven by `UXI-T60`.
+  `docs/archive/editor/interaction-plan.md`; proven by `UXI-T60`.
 
 ## Context
 

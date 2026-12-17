@@ -1,4 +1,4 @@
-# Node / pnpm
+# Node / Bun
 node_modules/
 dist/
 *.tsbuildinfo

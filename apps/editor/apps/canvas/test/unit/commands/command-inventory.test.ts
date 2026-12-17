@@ -117,8 +117,6 @@ const SITES: Record<string, number> = {
   "packages/shell/src/cockpit/workspace-class.ts": 1,
   "packages/shell/src/state/density.ts": 1,
   "packages/shell/src/state/contrast.ts": 1,
-  "packages/shell/src/bundles/loader.ts": 1,
-  "packages/shell/src/bundles/sample-bundle.worker.ts": 1,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/mount.tsx": 2,
   "apps/canvas/src/panels/schema-list-demo-panel.tsx": 1,
@@ -177,7 +175,6 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.contrast.standard",
     "paged.view.contrast.high",
   ],
-  "packages/shell/src/bundles/sample-bundle.worker.ts": ["paged.sample.hello"],
   "apps/canvas/src/app/mount.tsx": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",

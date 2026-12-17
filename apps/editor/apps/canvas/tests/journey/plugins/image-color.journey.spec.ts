@@ -136,7 +136,7 @@ test.describe("journey · paged.image colour", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "every dab is a WGSL dispatch (no CPU paint path). The picker → foreground half ran on this lane; run `pnpm --filter paged-canvas test:journeys:gpu` for the painted stroke",
+        "every dab is a WGSL dispatch (no CPU paint path). The picker → foreground half ran on this lane; run `bun run --filter paged-canvas test:journeys:gpu` for the painted stroke",
       );
     }
 

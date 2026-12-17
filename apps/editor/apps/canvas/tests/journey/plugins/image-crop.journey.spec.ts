@@ -86,7 +86,7 @@ test.describe("journey · paged.image crop", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "paged.image kernels are GPU-only (no CPU path). This is NOT verified elsewhere in CI: the `journeys-gpu` lane needs real Chrome + Metal and no workflow runs it — verify locally with `pnpm --filter paged-canvas test:journeys:gpu` — the crop re-composite is render-verified there",
+        "paged.image kernels are GPU-only (no CPU path). This is NOT verified elsewhere in CI: the `journeys-gpu` lane needs real Chrome + Metal and no workflow runs it — verify locally with `bun run --filter paged-canvas test:journeys:gpu` — the crop re-composite is render-verified there",
       );
     }
 

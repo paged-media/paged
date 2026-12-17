@@ -10,7 +10,7 @@
   profile's `features` and `PagedShell`'s `features` prop; `scripts/feature-ids.mjs` and
   `apps/canvas/feature-ids.json`. Follows
   [ADR 274](274-the-editor-profile-is-runtime-data.md). Tasks B1–B3 of
-  [the composable editor's plan](../composable-editor-plan.md).
+  [the composable editor's plan](../../../../docs/archive/editor/composable-editor-plan.md).
 
 ## Context
 

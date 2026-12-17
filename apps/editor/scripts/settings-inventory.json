@@ -102,11 +102,9 @@
       "scoped": true,
       "default": {},
       "effect": "per mode: the right dock's open tabs and the active tab",
-      "migration": "the legacy dockview layout keys (paged.layout.*) are deleted on load",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.v1\"",
       "sites": [
-        ["removeItem", "k"],
         ["getItem", "KEY(scope)"],
         ["setItem", "KEY(scope)"]
       ]

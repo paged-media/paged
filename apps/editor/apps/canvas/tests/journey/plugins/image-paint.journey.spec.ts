@@ -223,7 +223,7 @@ test.describe("journey · paged.image paint", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "every dab is a WGSL dispatch (no CPU paint path), so a stroke cannot mark pixels on this lane. The tool-registration half runs here; use `pnpm --filter paged-canvas test:journeys:gpu` for the painted stroke",
+        "every dab is a WGSL dispatch (no CPU paint path), so a stroke cannot mark pixels on this lane. The tool-registration half runs here; use `bun run --filter paged-canvas test:journeys:gpu` for the painted stroke",
       );
     }
 
@@ -294,7 +294,7 @@ test.describe("journey · paged.image paint", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "a stroke needs GPU dabs to produce a preview at all (no CPU paint path); run `pnpm --filter paged-canvas test:journeys:gpu`",
+        "a stroke needs GPU dabs to produce a preview at all (no CPU paint path); run `bun run --filter paged-canvas test:journeys:gpu`",
       );
     }
 

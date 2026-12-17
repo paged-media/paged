@@ -41,7 +41,7 @@ Tailwind.
 - `packages/catalog` (`@paged-media/catalog`) — declarative
   command/panel catalog (bindings + composition nodes). Deps: client.
 - `packages/shell` (`@paged-media/shell`) — editor shell: state
-  contexts, registries, dockview docking substrate, overlays, command
+  contexts, registries, the fixed cockpit layout, overlays, command
   palette, `PagedShell`. Deps: client + catalog + ui, and the type-only
   `plugin-api`: its registry types extend the contract's contribution
   types instead of copying them (ADR 226).
@@ -177,7 +177,7 @@ the clean-room icon system, and the cockpit UI kit
   `--status-*`, `--overlay-*`, `--pg-*`, rhythm/motion). Never
   hardcode hexes in chrome/panels; swatch/ink CONTENT colours stay
   literal by design. **Dark is the default theme** (ThemeProvider,
-  `paged.theme`); dockview bridges via `dockview-theme-paged`.
+  `paged.theme`).
 - **SVG overlays** author `stroke="var(--overlay-*)"` attributes;
   presentation attributes can't resolve `var()`, so globals.css
   re-applies each token through attribute-selector rules
@@ -192,7 +192,7 @@ the clean-room icon system, and the cockpit UI kit
 - **Workflow modes**: six cockpit modes registered through
   `registries/mode.ts` (apps declare `toolbarLeft` + `panelSet`;
   the shell renders ModeSwitcher/ContextToolbar/PanelRail and
-  parks per-mode layouts under `paged.layout.mode.<id>`). New
+  keeps each mode's dock tabs in `paged.cockpit.v1`). New
   product surfaces without engine support ship as VISIBLE stubs
   (`ComingSoon` in `components/cockpit/kit.tsx`), never
   fake-interactive.

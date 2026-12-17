@@ -1,7 +1,7 @@
 {
   "$schema": "./interaction-inventory.schema.json",
   "$comment": "The interaction inventory (editor ADR 1202): the spec-derived sections are written by `bun scripts/interaction-inventory.mjs --sync`; the tests' gates, fixture, layers and requirements, the interactions, the exceptions and enforcedGates are curated. The guard: `bun scripts/interaction-inventory.mjs`.",
-  "spec": "apps/editor/docs/specs/ideas/paged_interaction_specification.md",
+  "spec": "apps/editor/docs/specs/paged_interaction_specification.md",
   "owners": [
     "canvas-select",
     "canvas-transform",

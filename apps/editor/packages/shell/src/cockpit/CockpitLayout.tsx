@@ -18,7 +18,7 @@
  */
 
 // Cockpit — the publishing-cockpit layout (kit app.jsx / canvas.jsx).
-// Replaces the dockview body area with three columns: LeftPanel (the
+// The body area, in three columns: LeftPanel (the
 // mode's single left panel) · CanvasColumn (title bar · rulers · viewport
 // on the canvas surround · thumbnail filmstrip) · RightDock (tab group).
 // The ToolRail / PanelRail / ModeSwitcher stay PagedShell chrome around

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Open mode ids (docs/composable-editor-plan.md, A5): a profile may
+// Open mode ids (docs/archive/editor/composable-editor-plan.md, A5): a profile may
 // register a mode of its own instead of borrowing `design`, and a stored
 // mode the editor does not have falls back to the first registered one, so
 // the cockpit never reads the slots of a mode that is not there.

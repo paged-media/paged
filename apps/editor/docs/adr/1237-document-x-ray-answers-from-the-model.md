@@ -8,7 +8,7 @@
   `packages/shell/src/state/view-toggles.ts` (the `xray` toggle) and `state/editing-aids.ts`
   (hidden in a proof); `packages/client` (`CanvasClient.explain`, protocol 82). The UX strategy's
   Concept A; the interaction specification's §25.1; task PX1 of
-  [`interaction-plan.md`](../interaction-plan.md). The engine's side is engine ADR 1309.
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). The engine's side is engine ADR 1309.
 
 ## Context
 

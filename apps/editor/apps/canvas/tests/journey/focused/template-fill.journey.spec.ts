@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The template-fill preset end to end (docs/composable-editor-plan.md, D):
+// The template-fill preset end to end (docs/archive/editor/composable-editor-plan.md, D):
 // the editor boots without menus, rulers or palette, with the template
 // form; an author (through the automation handle) makes a text frame a
 // field; as a filler the user fills it in through the form, the engine takes

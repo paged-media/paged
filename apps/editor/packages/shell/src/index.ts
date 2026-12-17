@@ -1148,16 +1148,6 @@ export {
   type OverlayHostProps,
 } from "./overlays";
 
-// ── Bundles ────────────────────────────────────────────────────
-export {
-  loadBundle,
-  sampleBundleManifest,
-  type BundleHandle,
-  type BundleManifest,
-  type BundleToShell,
-  type ShellToBundle,
-} from "./bundles";
-
 // ── SDK Phase 3 — declarative catalog renderer + primitive leaves
 export { CompositionRenderer, CatalogRegistryProvider } from "./catalog/render";
 export {

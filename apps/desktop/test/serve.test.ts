@@ -98,7 +98,7 @@ describe("route", () => {
       "index.html",
       "assets/main.js",
       "assets/x.wasm",
-      "assets/w.worker-1.ts",
+      "assets/w.worker-1.js",
       "_headers",
     ].map((f) => join(root, f)),
   );
@@ -118,12 +118,12 @@ describe("route", () => {
     ]);
   });
 
-  test("serves wasm as application/wasm and the .ts worker as JavaScript, ignoring the query", () => {
+  test("serves wasm as application/wasm and a worker as JavaScript, ignoring the query", () => {
     const wasm = go("app://paged/assets/x.wasm?v=1");
     expect(
       wasm.kind === "file" && header(wasm.headers, "Content-Type"),
     ).toEqual(["application/wasm"]);
-    const worker = go("app://paged/assets/w.worker-1.ts");
+    const worker = go("app://paged/assets/w.worker-1.js?v=1");
     expect(
       worker.kind === "file" && header(worker.headers, "Content-Type"),
     ).toEqual(["text/javascript; charset=utf-8"]);

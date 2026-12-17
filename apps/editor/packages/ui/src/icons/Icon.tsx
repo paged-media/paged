@@ -26,7 +26,7 @@ import { UI_GLYPHS } from "./ui-glyphs";
 // Concept 1 — the shared icon resolver. A registry contribution's
 // `icon` is a NAME resolved here to an original SVG glyph (faithful to
 // the InDesign silhouette, not traced from Adobe artwork). One
-// resolver serves both the tool rail and the dockview panel tabs.
+// resolver serves both the tool rail and the panel tabs.
 //
 // All glyphs are authored on a 24×24 grid. The <svg> sets
 // `fill="currentColor"`, so solid silhouettes inherit the colour;

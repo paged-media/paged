@@ -115,7 +115,7 @@ test.describe("journey · paged.image commands", () => {
       }
       test.skip(
         true,
-        "the rank filters are GPU kernels (no CPU path); the command→session half ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu` for the pixels",
+        "the rank filters are GPU kernels (no CPU path); the command→session half ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu` for the pixels",
       );
     }
 
@@ -229,7 +229,7 @@ test.describe("journey · paged.image commands", () => {
         .toContain("Shape blur is a GPU-only kernel");
       test.skip(
         true,
-        "pattern fill and shape blur are GPU kernels (no CPU path); define + both refusals ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu` for the pixels",
+        "pattern fill and shape blur are GPU kernels (no CPU path); define + both refusals ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu` for the pixels",
       );
     }
 
@@ -343,7 +343,7 @@ test.describe("journey · paged.image commands", () => {
     if (!gpu) {
       test.skip(
         true,
-        "hiding the layer is a re-composite and painting the mask is a GPU stroke (no CPU path); the mask + edit-target half ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu`",
+        "hiding the layer is a re-composite and painting the mask is a GPU stroke (no CPU path); the mask + edit-target half ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu`",
       );
     }
 

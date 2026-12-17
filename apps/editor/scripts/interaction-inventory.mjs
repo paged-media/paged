@@ -21,7 +21,7 @@
  * THE INTERACTION INVENTORY GUARD (editor ADR 1202; the contract is adopted
  * by ADR 1200). `interaction-inventory.json` is the machine-readable
  * companion of the interaction specification
- * (apps/editor/docs/specs/ideas/paged_interaction_specification.md, §26
+ * (apps/editor/docs/specs/paged_interaction_specification.md, §26
  * "Recommended next artifacts"):
  *
  *   requirements   every UXI-<DOMAIN>-### id of the spec, with its section
@@ -70,12 +70,12 @@ export const ROOT = join(HERE, "../../..");
 export const INVENTORY = join(HERE, "interaction-inventory.json");
 export const SCHEMA = join(HERE, "interaction-inventory.schema.json");
 export const SPEC_PATH =
-  "apps/editor/docs/specs/ideas/paged_interaction_specification.md";
+  "apps/editor/docs/specs/paged_interaction_specification.md";
 /** The shell module that will mirror the owner names (plan IC1). */
 export const OWNERS_TS = "apps/editor/packages/shell/src/interaction/owners.ts";
 /** The plan whose task ids (`- **KF1 …`) exceptions and acknowledged
  *  entries name. */
-export const PLAN_PATH = "apps/editor/docs/interaction-plan.md";
+export const PLAN_PATH = "docs/archive/editor/interaction-plan.md";
 /** A plan task id: W0.n or a track and a number. */
 export const TASK_ID = /^(W0\.\d+|(KF|IC|EN|WS|DF|FI|CM|AP|PX)\d{1,2})$/;
 

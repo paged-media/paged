@@ -11,7 +11,7 @@
   selection) and the dialogs that answered Escape on their own window listeners; the
   single-owner rules `escape-listener` and `raw-window-key-listener`
   (`tooling/single-owner.json`, `allOf` in `tooling/js/single-owner.mjs`). Task KF1 and KF2 of
-  [`interaction-plan.md`](../interaction-plan.md); the order is [ADR 1201](1201-interaction-decisions.md)'s
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md); the order is [ADR 1201](1201-interaction-decisions.md)'s
   §12.1 row. Amends [ADR 250](250-escape-climbs-out-of-a-group.md).
 
 ## Context

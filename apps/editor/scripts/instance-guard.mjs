@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The instance guard (docs/composable-editor-plan.md, E1).
+ * The instance guard (docs/archive/editor/composable-editor-plan.md, E1).
  *
  * The editor mounts as an instance: two editors on one page must not share
  * state, and a disposed one must leave nothing behind. State an editor keeps

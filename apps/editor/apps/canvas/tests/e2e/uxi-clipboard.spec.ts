@@ -18,7 +18,7 @@
  */
 
 // The clipboard (interaction spec §16.2, UXI-CLP-001…005; editor ADRs 231
-// and 289; task DF9 of interaction-plan.md): copy and paste of several
+// and 289; task DF9 of docs/archive/editor/interaction-plan.md): copy and paste of several
 // native objects keep what they are and where they stand to each other,
 // Paste in place is not an offset paste, Cut is one step, and verbs typed
 // quickly run in the order they were typed (SH-201's race). Every test

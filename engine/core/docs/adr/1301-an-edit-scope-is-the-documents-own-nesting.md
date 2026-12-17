@@ -6,7 +6,7 @@
   of `RequestScopeContains`), the editor's client (`CanvasClient.scopeContains`,
   `CanvasClient.editScope`, `EditScope`). Implements `UXI-CTX-010` and `UXI-CTX-011` of the
   editor's interaction contract (editor ADR 1200), task EN5 of
-  `apps/editor/docs/interaction-plan.md`; proven by `UXI-T44`.
+  `docs/archive/editor/interaction-plan.md`; proven by `UXI-T44`.
 
 ## Context
 

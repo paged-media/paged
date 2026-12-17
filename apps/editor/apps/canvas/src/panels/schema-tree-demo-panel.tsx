@@ -222,8 +222,8 @@ export function SchemaTreeDemoPanel() {
   }, [client, refresh]);
 
   useEffect(() => {
-    // Idempotent under a re-mount race (dockview can briefly hold two
-    // instances across a layout swap; the registry throws on dup ids).
+    // Idempotent under a re-mount race (two instances can briefly
+    // overlap across a re-mount; the registry throws on dup ids).
     const handles: { dispose(): void }[] = [];
     if (!registries.commands.get(DEMO_RENAME_LAYER_COMMAND)) {
       handles.push(

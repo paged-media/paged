@@ -60,7 +60,7 @@ import { useEditorRoot, usePortalContainer } from "../state/editor-root";
 import { useEditorStorage, type StorageAdapter } from "../state/storage";
 
 // Concept 1 (T4) — the left tool rail. Shell CHROME, rendered as a
-// sibling of the dockview container, NOT a dock panel: fixed, not
+// sibling of the cockpit layout, NOT a dock panel: fixed, not
 // floatable/serializable. Derives its slots purely from
 // `ToolRegistry.groups()` (one slot per flyout group), laid out two
 // to a row and grouped into named CLUSTERS (`ToolClusterId`) with a

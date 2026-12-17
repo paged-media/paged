@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Preset guard: a preset of the editor profile may not name a surface that
- * is not there (docs/composable-editor-plan.md, A6; it replaces the solo
+ * is not there (docs/archive/editor/composable-editor-plan.md, A6; it replaces the solo
  * profile guard of ADR 213).
  *
  * A preset is an ALLOW-LIST. It names the host panels, tools, menus, rail

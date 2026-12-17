@@ -18,7 +18,7 @@
  */
 
 // Documents and files (interaction spec, wave 5; track DF of
-// apps/editor/docs/interaction-plan.md): the save status says what a save
+// docs/archive/editor/interaction-plan.md): the save status says what a save
 // really did (editor ADR 1203, UXI-T67), and the recovery journal offers
 // unsaved work back after the page went away (editor ADR 1204, F-06).
 //

@@ -48,6 +48,24 @@
       "replacement": "panel:media.paged.data.panel.workspace",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "command:paged.sample.hello",
+      "replacement": null,
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "keybinding:cmd+shift+h→paged.sample.hello",
+      "replacement": null,
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Tools/Sample bundle hello",
+      "replacement": null,
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

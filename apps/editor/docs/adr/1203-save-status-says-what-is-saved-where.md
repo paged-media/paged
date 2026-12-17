@@ -10,7 +10,7 @@
   each step). Builds the decision D-10 of [ADR 1201](1201-interaction-decisions.md) and
   `UXI-INV-010`, `UXI-FIL-003` and `UXI-MUT-009` of the interaction specification
   ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); task DF1 of
-  [`interaction-plan.md`](../interaction-plan.md). Closes UX audit F-07.
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Closes UX audit F-07.
 
 ## Context
 

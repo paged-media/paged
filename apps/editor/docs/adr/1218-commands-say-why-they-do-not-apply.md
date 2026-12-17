@@ -11,7 +11,7 @@
   `scripts/applicability-guard.mjs`, and paged.draw's menu (one home per command). The
   interaction specification's `UXI-CMD-001`, `UXI-CMD-002`, `UXI-PNL-004` and decision D-16
   ([ADR 1201](1201-interaction-decisions.md)); the UX strategy's §5.7; task FI4 of
-  [`interaction-plan.md`](../interaction-plan.md). Amends
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Amends
   [ADR 249](249-offered-only-where-it-applies.md). Closes UX audit F-19.
 
 ## Context

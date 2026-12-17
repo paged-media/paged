@@ -10,7 +10,7 @@
   `actions-preview.tsx` (new); `app/mount.tsx` (the overlay, the door). Implements
   `UXI-MUT-004`, `UXI-MUT-013` and `UXI-MUT-014` of the interaction specification
   ([ADR 1200](1200-the-interaction-contract-is-adopted.md)) and the history table's "reusable
-  action automation" row (§17.2); task PX4 of [`interaction-plan.md`](../interaction-plan.md),
+  action automation" row (§17.2); task PX4 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md),
   the strategy's Concept F. Builds on WP4.11's recorder and player and on the `actions@1` door
   ([PM-0015](../../../../docs/adr/PM-0015-data-and-actions-are-platform-layers.md), extensions
   ADR 344). Relates to [ADR 1218](1218-commands-say-why-they-do-not-apply.md) (applicability)

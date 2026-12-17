@@ -4,7 +4,7 @@
 - **Scope:** `packages/shell/src/focus/focus-return.ts` (`focusReturnOf`, `useFocusReturn`,
   `canTakeFocus`, `canvasFocusTarget`) and its users: `components/ui/dialog.tsx` (every shell
   dialog, the command palette among them), `chrome/CanvasContextMenu.tsx`, `chrome/MenuBar.tsx`.
-  Task KF5 of [`interaction-plan.md`](../interaction-plan.md); decision D-11 of
+  Task KF5 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md); decision D-11 of
   [ADR 1201](1201-interaction-decisions.md); the specification's `UXI-KEY-009`, `UXI-KEY-010` and
   `UXI-A11Y-005`. Extends [ADR 234](234-keyboard-focus-and-text-input.md)'s decision 3.
 

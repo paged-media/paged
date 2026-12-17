@@ -36,7 +36,6 @@ const M = defineMessages("app.spreadsPanel", {
   loading: "Loading spreads…",
   empty: "No spreads.",
   spread: "Spread {number}",
-  pages: "{count, plural, one {# page} other {# pages}}",
   pagesAndObjects:
     "{count, plural, one {# page} other {# pages}} · {objects, plural, one {# object} other {# objects}}",
 });
@@ -66,18 +65,15 @@ export function SpreadsPanel() {
             rows={items.map((s, i) => ({
               key: s.selfId,
               icon: "panel-spreads",
-              // An unnamed spread's label is its id ("u630080", "us") or,
-              // from engine 0.71.8, its folios ("2–3"): neither is a name.
+              // An unnamed spread's label is its folios ("2–3") or, with
+              // no built page, its id ("u630080"): neither is a name.
               primary: isIdLikeLabel(s.label, s.selfId)
                 ? strings.t(M.spread, { number: i + 1 })
                 : displayName(s.label),
-              // An older engine sends no members: the page count alone.
-              secondary: s.members
-                ? strings.t(M.pagesAndObjects, {
-                    count: s.pageIds?.length || s.pageCount,
-                    objects: s.members.length,
-                  })
-                : strings.t(M.pages, { count: s.pageCount }),
+              secondary: strings.t(M.pagesAndObjects, {
+                count: s.pageIds?.length || s.pageCount,
+                objects: s.members?.length ?? 0,
+              }),
             }))}
           />
         </div>

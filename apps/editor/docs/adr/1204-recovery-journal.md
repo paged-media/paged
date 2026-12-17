@@ -10,7 +10,7 @@
   (`remember: false`), `PagedShell.tsx` (the unload guard), `apps/canvas/src/app/recovery-start.ts`
   (new) and `mountEditor` (`recovery`). The UX strategy's §6.2; `UXI-MUT-008` to `UXI-MUT-010` of
   the interaction specification ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); task
-  DF2 of [`interaction-plan.md`](../interaction-plan.md). Closes UX audit F-06's loss of unsaved
+  DF2 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Closes UX audit F-06's loss of unsaved
   work on a reload or a crash.
 
 ## Context

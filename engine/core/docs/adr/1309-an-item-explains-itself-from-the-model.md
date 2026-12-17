@@ -5,7 +5,7 @@
   `CanvasModel::explain_selection`, `CanvasModel::style_dependents`, `Explanation` and its facts;
   `channel.rs`: `RequestExplain`, `Explained`), `paged-canvas-wasm` (the dispatch arm),
   `paged-scene` (`applied_paragraph_style` is public), the editor's client (`CanvasClient.explain`).
-  Implements the X-Ray half of task PX1 of `apps/editor/docs/interaction-plan.md` (the UX
+  Implements the X-Ray half of task PX1 of `docs/archive/editor/interaction-plan.md` (the UX
   strategy's Concept A; the interaction contract's §25.1, "engine-backed facts, not speculative
   explanations"); the editor's side is editor ADR 1237.
 

@@ -19,8 +19,8 @@
 
 // Setting `paged.cockpit.v1` (cockpit-persistence.ts): per workflow mode,
 // the right dock's open tabs and the active one. One localStorage blob,
-// written 300 ms after the last change, scoped per workspace, and on load
-// the legacy dockview layout keys (`paged.layout.*`) are deleted.
+// written 300 ms after the last change, scoped per workspace; loading it
+// touches no other key.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
@@ -117,10 +117,8 @@ describe("setting paged.cockpit.v1", () => {
     });
   });
 
-  test("migration: the legacy dockview layout keys are deleted on load, nothing else", () => {
+  test("load reads its own key and deletes none, a `paged.layout.*` key included", () => {
     covers("setting:paged.cockpit.v1");
-    ls.setItem("paged.layout.mode.design", "{}");
-    ls.setItem("paged.layout.mode.prepress", "{}");
     ls.setItem("paged.layout.v2", "{}");
     ls.setItem("paged.theme", "light");
     ls.setItem(
@@ -130,7 +128,7 @@ describe("setting paged.cockpit.v1", () => {
     expect(loadCockpitStore(scope)).toEqual({
       data: { rightTabs: ["x"], activeTab: "x" },
     });
-    expect(ls.keys().sort()).toEqual([KEY, "paged.theme"]);
+    expect(ls.keys().sort()).toEqual([KEY, "paged.layout.v2", "paged.theme"]);
   });
 
   test("a panel that left the editor opens its replacement: renamed tabs merge, a dropped one goes (PM-0013, amendment 2)", () => {

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Sample templates for the demos (docs/composable-editor-plan.md, workstream
+// Sample templates for the demos (docs/archive/editor/composable-editor-plan.md, workstream
 // H), built in code through the embedding handle: the demo plays author
 // (writes the `x-paged:template` policy), then hands the editor to its
 // user in the role the demo is about. A template made in InDesign or in the

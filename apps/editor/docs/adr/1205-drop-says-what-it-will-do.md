@@ -15,7 +15,7 @@
   `PlaceDropPayload.into`), `apps/canvas/src/panels/empty-canvas.tsx` (new: the canvas with
   nothing open). `UXI-DND-001` to `UXI-DND-004` and `UXI-FIL-001` of the interaction
   specification ([ADR 1200](1200-the-interaction-contract-is-adopted.md)); the UX strategy's
-  §6.3; task DF3 of [`interaction-plan.md`](../interaction-plan.md). Amends
+  §6.3; task DF3 of [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md). Amends
   [ADR 258](258-a-dropped-picture-is-placed-where-it-lands.md). Closes UX audit F-40 and F-10,
   and F-02's silent and misleading opens.
 

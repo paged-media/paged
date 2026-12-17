@@ -23,7 +23,7 @@
 // Objects (the same six, spacing that edge evenly), Distribute Spacing
 // (equal gaps), each against the scope in "Align to": the selection, a
 // key object, the margins, the page or the spread. "Use spacing" fixes
-// the step / gap to a typed distance. Per `docs/design/panel-catalog.md`
+// the step / gap to a typed distance. Per `docs/archive/editor/panel-catalog.md`
 // §6 Tier 3 + §10 audit register: declares `writes: ["geometry"]`.
 //
 // ADR 323 — the panel computes and sends no geometry itself: each button

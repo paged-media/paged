@@ -33,11 +33,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { CommandPalette, notifyPalette } from "../../src/chrome/CommandPalette";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../../src/components/ui/tooltip";
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "../../src/components/ui/popover";
 import { escapeArbiterOf } from "../../src/interaction/escape-arbiter";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import {
@@ -179,26 +178,30 @@ describe("command palette rows", () => {
   // layer registered last and listens on the document, after the window's
   // capture listeners: a layer that opened after the palette (a tooltip
   // whose delay ran out under a resting pointer, a toast) took the press,
-  // and the palette never heard it. The palette is now a handler of the
+  // and the palette never heard it. The late layer here is a popover that
+  // leaves the focus where it is, as a tooltip does. The palette is now a handler of the
   // Escape arbiter (ADR 1207), which hears every Escape typed in its editor.
   test("UXI-T23 — Escape closes the palette whichever layer Radix holds on top, and focus returns to the opener (issue #32) @feat:editor-shell.command-palette @level:edge", async () => {
     setAiAvailability("available");
-    let showTip: (on: boolean) => void = () => {};
-    function LateTooltip() {
+    let showLayer: (on: boolean) => void = () => {};
+    function LateLayer() {
       const [on, setOn] = useState(false);
       useEffect(() => {
-        showTip = setOn;
+        showLayer = setOn;
       }, []);
       if (!on) return null;
       return (
-        <TooltipProvider>
-          <Tooltip open>
-            <TooltipTrigger asChild>
-              <span>tip</span>
-            </TooltipTrigger>
-            <TooltipContent data-late-tooltip>hint</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <Popover open>
+          <PopoverAnchor asChild>
+            <span>anchor</span>
+          </PopoverAnchor>
+          <PopoverContent
+            data-late-layer
+            onOpenAutoFocus={(e) => e.preventDefault()}
+          >
+            hint
+          </PopoverContent>
+        </Popover>
       );
     }
     render(
@@ -208,7 +211,7 @@ describe("command palette rows", () => {
           opener
         </button>
         <CommandPalette />
-        <LateTooltip />
+        <LateLayer />
       </RegistriesProvider>,
     );
     const opener = document.body.querySelector<HTMLElement>("[data-opener]")!;
@@ -220,10 +223,10 @@ describe("command palette rows", () => {
       return el;
     });
     // A layer that opened after the palette: Radix's top layer now.
-    act(() => showTip(true));
+    act(() => showLayer(true));
     await waitFor(() => {
-      if (!document.body.querySelector("[data-late-tooltip]"))
-        throw new Error("no tooltip");
+      if (!document.body.querySelector("[data-late-layer]"))
+        throw new Error("no late layer");
     });
     const press = new KeyboardEvent("keydown", {
       key: "Escape",

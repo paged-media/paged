@@ -1,5 +1,7 @@
 # UX audit — October 2026
 
+> Archived 2026-12-17: a dated snapshot of October 2026, its finding ids still cited by tests; superseded by the [Direct Layout brief](../../../apps/editor/docs/design/direct-layout/README.md).
+
 An audit of the editor's whole interface: document lifecycle, chrome, canvas gestures, the built-in modules, keyboard and accessibility, performance, visual consistency, and the conventions DTP users bring from InDesign. Every finding below was reproduced in the running editor. Each has steps to reproduce and either screenshots or a measured number.
 
 The audit tested `main` at `d5df00f` (engine 0.74.0-dev, built from the same revision) in Chrome, using new headless mode with WebGPU (`--enable-unsafe-webgpu --use-angle=metal`, as the `journeys-gpu` Playwright project does). Playwright scripts drove the real UI: menus, rail, canvas pointer and keyboard input, file input and drops. The default window was 1600 × 1000.

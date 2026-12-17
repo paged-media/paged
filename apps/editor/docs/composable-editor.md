@@ -928,7 +928,7 @@ P0 and P2 are independent and can run in parallel. P3 needs both.
 ### Decided
 
 Taken on 2026-10-21, with the implementation plan
-([`composable-editor-plan.md`](composable-editor-plan.md), §14):
+([`composable-editor-plan.md`](../../../docs/archive/editor/composable-editor-plan.md), §14):
 
 - **The package** is public, `@paged-media/editor`, recorded as an amendment of
   [PM-0008](../../../docs/adr/PM-0008-npm-packages-and-release.md). It bundles the editor's

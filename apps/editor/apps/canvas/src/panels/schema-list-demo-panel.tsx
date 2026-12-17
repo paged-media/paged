@@ -151,8 +151,8 @@ export function SchemaListDemoPanel() {
   const currentSelection = useEffectEvent(() => elementSelection);
 
   useEffect(() => {
-    // Idempotent under a re-mount race (dockview can briefly hold two
-    // instances across a layout swap; the registry throws on dup ids).
+    // Idempotent under a re-mount race (two instances can briefly
+    // overlap across a re-mount; the registry throws on dup ids).
     if (registries.commands.get(DEMO_APPLY_STROKE_COMMAND)) return;
     const handle = registries.commands.register({
       id: DEMO_APPLY_STROKE_COMMAND,

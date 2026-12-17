@@ -1,7 +1,7 @@
 # ADR 1231 — High contrast and AA
 
 - **Status:** Accepted 2026-11-14 (plan task AP3 of
-  [`interaction-plan.md`](../interaction-plan.md)).
+  [`interaction-plan.md`](../../../../docs/archive/editor/interaction-plan.md)).
 - **Scope:** `packages/shell/src/styles/theme.css` (the token fixes and the high-contrast
   blocks), `styles/globals.css` (the high-contrast focus ring and overlay halo),
   `state/contrast.ts` (the preference, the commands, Edit ▸ Settings ▸ Contrast),

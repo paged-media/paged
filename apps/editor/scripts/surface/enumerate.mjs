@@ -125,21 +125,6 @@ export const DYNAMIC_SITES = new Map([
       "the user's recorded actions, made at run time; record, stop and play are listed inline.",
   ],
   [
-    "command apps/editor/packages/shell/src/bundles/loader.ts",
-    "the worker-bundle protocol's passthrough: it registers whatever command a sandboxed " +
-      "bundle sends over postMessage; the bundles' own ids are enumerated from their manifests.",
-  ],
-  [
-    "keybinding apps/editor/packages/shell/src/bundles/loader.ts",
-    "the worker-bundle protocol's passthrough for a sandboxed bundle's keybindings; no " +
-      "first-party bundle uses the worker protocol, so there is nothing static to enumerate.",
-  ],
-  [
-    "menu apps/editor/packages/shell/src/bundles/loader.ts",
-    "the worker-bundle protocol's passthrough for a sandboxed bundle's menu entries; no " +
-      "first-party bundle uses the worker protocol, so there is nothing static to enumerate.",
-  ],
-  [
     "keybinding apps/editor/packages/shell/src/PagedShell.tsx",
     "not a registration: the journal's state snapshot maps registries.keybindings.list() " +
       "to { key, command } pairs, which has the shape of a binding but registers nothing.",
