@@ -1002,9 +1002,18 @@ export {
   type DirectLayoutRequest,
 } from "./layout/direct/flag";
 export {
+  MOVE_PANEL_COMMAND,
   WORKSPACE_REDO_COMMAND,
   WORKSPACE_UNDO_COMMAND,
 } from "./layout/direct/direct-layout-state";
+export {
+  allocateWorkspace,
+  groupMinHeight,
+  NOTHING_HIDDEN,
+  type Allocation,
+  type AllocatorInput,
+  type BarAllocation,
+} from "./layout/direct/allocator";
 
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {

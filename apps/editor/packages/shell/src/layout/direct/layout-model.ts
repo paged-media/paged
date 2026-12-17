@@ -532,6 +532,435 @@ export function setDockWidth(
   return withDock(ws, side, { ...dock, width: Math.round(px) });
 }
 
+// ── docking (DL-07.02) ───────────────────────────────────────────────
+
+/** Where a moved tab can go: into a group's tab strip at an index, or into
+ *  a new group of its own at a place in a dock's column of groups. */
+export type DockDestination =
+  | { readonly kind: "tab"; readonly groupId: string; readonly index: number }
+  | { readonly kind: "group"; readonly dock: string; readonly index: number };
+
+/** A group id of `dock` that no group of the workspace has. */
+function freshGroupId(ws: WorkspaceLayout, dock: string): string {
+  const taken = new Set(
+    Object.values(ws.docks).flatMap((d) => d.groups.map((g) => g.id)),
+  );
+  for (let n = 1; ; n++) {
+    const id = `${dock}.group-${n}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** Drop the groups a move emptied, unless a closed panel still remembers
+ *  one as the place it returns to. */
+function pruneEmptyGroups(
+  ws: WorkspaceLayout,
+  emptied: ReadonlySet<string>,
+): WorkspaceLayout {
+  const remembered = new Set(Object.values(ws.lastGroup));
+  let next = ws;
+  for (const [key, dock] of Object.entries(ws.docks)) {
+    const groups = dock.groups.filter(
+      (g) => g.tabs.length > 0 || remembered.has(g.id) || !emptied.has(g.id),
+    );
+    if (groups.length !== dock.groups.length)
+      next = withDock(next, key, { ...dock, groups });
+  }
+  return next;
+}
+
+/** Move a tab into a new group at `index` in `dock`'s column (clamped) and
+ *  show it there; the group it left shows its neighbour, and is dropped if
+ *  the move emptied it. */
+export function moveTabToNewGroup(
+  ws: WorkspaceLayout,
+  tabId: string,
+  dock: string,
+  index: number,
+): WorkspaceLayout {
+  const at = locate(ws, tabId);
+  if (!at) return ws;
+  const moving = { ...at.group.tabs[at.index]!, order: 0 };
+  const id = freshGroupId(ws, dock);
+  // Out of the old group first, so the index counts the column as drawn
+  // after the move.
+  let next = mapGroup(ws, at.group.id, (g) => {
+    const tabs = renumber(g.tabs.filter((t) => t.id !== tabId));
+    const active =
+      g.active === tabId
+        ? (tabs[Math.max(0, at.index - 1)]?.id ?? null)
+        : g.active;
+    return { ...g, active, tabs };
+  });
+  next = pruneEmptyGroups(next, new Set([at.group.id]));
+  const target = next.docks[dock] ?? { width: null, groups: [] };
+  const i = Math.max(0, Math.min(index, target.groups.length));
+  const group: LayoutGroup = { id, active: tabId, tabs: [moving] };
+  return withDock(next, dock, {
+    ...target,
+    groups: [...target.groups.slice(0, i), group, ...target.groups.slice(i)],
+  });
+}
+
+/** Move a tab to a destination; a move into the group it is in reorders,
+ *  and leaving a group empty drops it. */
+export function applyDestination(
+  ws: WorkspaceLayout,
+  tabId: string,
+  to: DockDestination,
+): WorkspaceLayout {
+  if (to.kind === "group")
+    return moveTabToNewGroup(ws, tabId, to.dock, to.index);
+  const at = locate(ws, tabId);
+  if (!at) return ws;
+  // An index counts the strip as drawn, the moving tab included: after
+  // taking it out, a later gap is one to the left.
+  const index =
+    at.group.id === to.groupId && to.index > at.index ? to.index - 1 : to.index;
+  const moved = moveTab(ws, tabId, to.groupId, index);
+  return pruneEmptyGroups(moved, new Set([at.group.id]));
+}
+
+/** Whether moving `tabId` to `to` would change nothing. */
+export function isNoMove(
+  ws: WorkspaceLayout,
+  tabId: string,
+  to: DockDestination,
+): boolean {
+  const at = locate(ws, tabId);
+  if (!at) return true;
+  if (to.kind === "group") {
+    // A new group made of a group's only tab, next to where it is.
+    if (at.group.tabs.length !== 1 || at.dock !== to.dock) return false;
+    const i = ws.docks[at.dock]!.groups.findIndex((g) => g.id === at.group.id);
+    return to.index === i || to.index === i + 1;
+  }
+  return (
+    to.groupId === at.group.id &&
+    (to.index === at.index || to.index === at.index + 1)
+  );
+}
+
+/** The height of a group while its shown tab shows (CSS px, rounded; null
+ *  shares the dock's height with the other groups). */
+export function setGroupHeight(
+  ws: WorkspaceLayout,
+  groupId: string,
+  px: number | null,
+): WorkspaceLayout {
+  return mapGroup(ws, groupId, (g) => {
+    const shown = g.active ?? g.tabs[0]?.id ?? null;
+    if (shown === null) return g;
+    const height = px === null ? null : Math.round(px);
+    return {
+      ...g,
+      tabs: g.tabs.map((t) => (t.id === shown ? { ...t, height } : t)),
+    };
+  });
+}
+
+/** The height a group is drawn at while its shown tab shows, or null. */
+export function groupHeight(group: LayoutGroup): number | null {
+  const shown = group.active ?? group.tabs[0]?.id ?? null;
+  return group.tabs.find((t) => t.id === shown)?.height ?? null;
+}
+
+// ── what the user closed (never what a narrow window hid) ────────────
+
+/** The `collapsed` id of a dock (a group's is its own id). */
+export const dockCollapseId = (side: string) => `dock.${side}`;
+
+/** Close or open a dock or a group: the user's choice, stored. */
+export function setCollapsed(
+  layout: LayoutV2,
+  id: string,
+  collapsed: boolean,
+): LayoutV2 {
+  const has = layout.collapsed.includes(id);
+  if (has === collapsed) return layout;
+  return {
+    ...layout,
+    collapsed: collapsed
+      ? [...layout.collapsed, id]
+      : layout.collapsed.filter((c) => c !== id),
+  };
+}
+
+/** The memory-only record of what the allocator hid (never stored). */
+export function withAutoCollapsed(
+  layout: LayoutV2,
+  ids: readonly string[],
+): LayoutV2 {
+  const same =
+    ids.length === layout.autoCollapsed.length &&
+    ids.every((id, i) => layout.autoCollapsed[i] === id);
+  return same ? layout : { ...layout, autoCollapsed: [...ids] };
+}
+
+// ── named workspaces (DL-07.04) ──────────────────────────────────────
+
+/** What a named workspace keeps beside its panel groups, their order and
+ *  the docks' widths, which it always keeps (the brief's "Include in this
+ *  workspace"). Publications, selections, drafts and proof settings are
+ *  never part of a workspace. */
+export interface WorkspaceIncludes {
+  /** The tool rail's pins and family choices (the CB track's). */
+  readonly toolPins: boolean;
+  /** The control bar's order and pins (the CB track's). */
+  readonly barPins: boolean;
+}
+
+export const INCLUDE_ALL: WorkspaceIncludes = {
+  toolPins: true,
+  barPins: true,
+};
+
+/** A workspace the user named and saved. Its key in `workspaces` is its
+ *  name; `mode` is the workflow mode it was saved in, which choosing it
+ *  restores. */
+export interface NamedWorkspace extends WorkspaceLayout {
+  readonly named: true;
+  readonly mode: string;
+  readonly include: WorkspaceIncludes;
+  readonly barPins?: Readonly<Record<string, unknown>>;
+  readonly toolPins?: Readonly<Record<string, unknown>>;
+}
+
+export function isNamed(ws: WorkspaceLayout | undefined): ws is NamedWorkspace {
+  return ws?.named === true && typeof ws.mode === "string";
+}
+
+/** The user's named workspaces, by name, in name order. */
+export function namedWorkspaces(
+  layout: LayoutV2,
+): { readonly name: string; readonly workspace: NamedWorkspace }[] {
+  return Object.entries(layout.workspaces)
+    .filter((e): e is [string, NamedWorkspace] => isNamed(e[1]))
+    .map(([name, workspace]) => ({ name, workspace }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Which workspace each workflow mode shows (by key): a mode's own
+ *  workspace unless the user chose a named one. Stored as `selected`. */
+export function selectedWorkspace(layout: LayoutV2, mode: string): string {
+  const raw = layout.selected;
+  const key = isRecord(raw) ? raw[mode] : undefined;
+  return typeof key === "string" && isNamed(layout.workspaces[key])
+    ? key
+    : mode;
+}
+
+/** Show the workspace `key` in `mode` (a mode's own key returns to it). */
+export function selectWorkspace(
+  layout: LayoutV2,
+  mode: string,
+  key: string,
+): LayoutV2 {
+  const raw = isRecord(layout.selected) ? layout.selected : {};
+  const selected: Record<string, unknown> = { ...raw };
+  if (key === mode) delete selected[mode];
+  else selected[mode] = key;
+  return { ...layout, selected };
+}
+
+/** Normalised for comparison: two names that differ only in case or outer
+ *  space are the same workspace to the user. */
+export const sameName = (a: string, b: string) =>
+  a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+/** The existing workspace (its key) a name collides with, among the named
+ *  ones and the modes' titles, or null. */
+export function nameTaken(
+  layout: LayoutV2,
+  name: string,
+  modes: readonly { readonly id: string; readonly title: string }[],
+  except?: string,
+): string | null {
+  for (const m of modes)
+    if (m.id !== except && (sameName(m.title, name) || sameName(m.id, name)))
+      return m.id;
+  for (const { name: key } of namedWorkspaces(layout))
+    if (key !== except && sameName(key, name)) return key;
+  return null;
+}
+
+/** Save `ws` (the arrangement on show) as the named workspace `name`, from
+ *  `mode`, replacing any workspace of that key. The arrangement is the
+ *  user's: what a narrow window hid is not in it (that lives in
+ *  `autoCollapsed`, never here). */
+export function saveNamedWorkspace(
+  layout: LayoutV2,
+  name: string,
+  ws: WorkspaceLayout,
+  mode: string,
+  include: WorkspaceIncludes = INCLUDE_ALL,
+): LayoutV2 {
+  const key = name.trim();
+  const arrangement = arrangementOf(ws);
+  // A mode's own workspace saved under its id stays the mode's (not a
+  // named one): a Replace onto it replaces its arrangement.
+  const existing = layout.workspaces[key];
+  const target: WorkspaceLayout =
+    existing && !isNamed(existing)
+      ? arrangement
+      : ({
+          ...arrangement,
+          named: true,
+          mode,
+          include,
+          ...(include.barPins ? { barPins: layout.barPins } : {}),
+          ...(include.toolPins ? { toolPins: layout.toolPins } : {}),
+        } satisfies NamedWorkspace);
+  return {
+    ...layout,
+    workspaces: { ...layout.workspaces, [key]: target },
+  };
+}
+
+/** A workspace's arrangement without what makes it a named one. */
+function arrangementOf(ws: WorkspaceLayout): WorkspaceLayout {
+  const own = new Set(["named", "mode", "include", "barPins", "toolPins"]);
+  const rest = Object.fromEntries(
+    Object.entries(ws).filter(([k]) => !own.has(k)),
+  );
+  return { ...rest, docks: ws.docks, lastGroup: ws.lastGroup };
+}
+
+/** Rename a named workspace; the modes that showed it show it under its
+ *  new name. */
+export function renameNamedWorkspace(
+  layout: LayoutV2,
+  from: string,
+  to: string,
+): LayoutV2 {
+  const ws = layout.workspaces[from];
+  const key = to.trim();
+  if (!isNamed(ws) || key === "" || key === from) return layout;
+  const workspaces: Record<string, WorkspaceLayout> = {};
+  for (const [k, v] of Object.entries(layout.workspaces))
+    if (k !== from) workspaces[k] = v;
+  workspaces[key] = ws;
+  const selected: Record<string, unknown> = {};
+  if (isRecord(layout.selected))
+    for (const [mode, k] of Object.entries(layout.selected))
+      selected[mode] = k === from ? key : k;
+  return { ...layout, workspaces, selected };
+}
+
+/** Delete a named workspace; a mode that showed it returns to its own. */
+export function deleteNamedWorkspace(layout: LayoutV2, name: string): LayoutV2 {
+  if (!isNamed(layout.workspaces[name])) return layout;
+  const workspaces: Record<string, WorkspaceLayout> = {};
+  for (const [k, v] of Object.entries(layout.workspaces))
+    if (k !== name) workspaces[k] = v;
+  const selected: Record<string, unknown> = {};
+  if (isRecord(layout.selected))
+    for (const [mode, k] of Object.entries(layout.selected))
+      if (k !== name) selected[mode] = k;
+  return { ...layout, workspaces, selected };
+}
+
+/** The pins a named workspace brings back when it is chosen. */
+export function withWorkspacePins(
+  layout: LayoutV2,
+  ws: WorkspaceLayout,
+): LayoutV2 {
+  if (!isNamed(ws)) return layout;
+  return {
+    ...layout,
+    ...(ws.include.barPins && ws.barPins ? { barPins: ws.barPins } : {}),
+    ...(ws.include.toolPins && ws.toolPins ? { toolPins: ws.toolPins } : {}),
+  };
+}
+
+/** The arrangement a reset gives: the brief's default for a mode's own
+ *  workspace; a named one keeps its name, mode and includes. */
+export function resetArrangement(ws: WorkspaceLayout): WorkspaceLayout {
+  const fresh = defaultWorkspace();
+  if (!isNamed(ws)) return fresh;
+  return { ...ws, docks: fresh.docks, lastGroup: fresh.lastGroup };
+}
+
+/** One difference between two arrangements, for a preview of what a
+ *  Replace or a Reset changes. */
+export type WorkspaceChange =
+  | {
+      readonly kind: "moved";
+      readonly panel: string;
+      readonly from: TabWhere;
+      readonly to: TabWhere;
+    }
+  | { readonly kind: "added"; readonly panel: string; readonly to: TabWhere }
+  | {
+      readonly kind: "removed";
+      readonly panel: string;
+      readonly from: TabWhere;
+    }
+  | {
+      readonly kind: "width";
+      readonly dock: string;
+      readonly from: number;
+      readonly to: number;
+    }
+  | {
+      readonly kind: "pinned";
+      readonly panel: string;
+      readonly pinned: boolean;
+    };
+
+/** A tab's place, named for a person: its dock, and the first tab of its
+ *  group (the group's name, as the brief names groups). */
+export interface TabWhere {
+  readonly dock: string;
+  readonly group: string;
+}
+
+function placesOf(
+  ws: WorkspaceLayout,
+  shows: (id: string) => boolean,
+): Map<string, TabWhere & { pinned: boolean }> {
+  const out = new Map<string, TabWhere & { pinned: boolean }>();
+  for (const [dock, d] of Object.entries(ws.docks))
+    for (const g of d.groups) {
+      const drawn = g.tabs.filter((t) => shows(t.id));
+      const name = drawn[0]?.id ?? g.id;
+      for (const t of drawn)
+        out.set(t.id, { dock, group: name, pinned: t.pinned });
+    }
+  return out;
+}
+
+/** What turning `before` into `after` changes, for the panels `shows`
+ *  draws: moves, additions, removals, pins and dock widths. Pure; the
+ *  caller words it. */
+export function describeWorkspaceChanges(
+  before: WorkspaceLayout,
+  after: WorkspaceLayout,
+  shows: (id: string) => boolean = () => true,
+): WorkspaceChange[] {
+  const a = placesOf(before, shows);
+  const b = placesOf(after, shows);
+  const out: WorkspaceChange[] = [];
+  for (const [panel, from] of a) {
+    const to = b.get(panel);
+    if (!to) out.push({ kind: "removed", panel, from });
+    else {
+      if (to.dock !== from.dock || to.group !== from.group)
+        out.push({ kind: "moved", panel, from, to });
+      if (to.pinned !== from.pinned)
+        out.push({ kind: "pinned", panel, pinned: to.pinned });
+    }
+  }
+  for (const [panel, to] of b)
+    if (!a.has(panel)) out.push({ kind: "added", panel, to });
+  for (const side of ["left", "right"] as const) {
+    const from = dockWidth(before, side);
+    const to = dockWidth(after, side);
+    if (from !== to) out.push({ kind: "width", dock: side, from, to });
+  }
+  return out;
+}
+
 /** `layout` with the workspace `name` replaced by `fn` of it. */
 export function updateWorkspace(
   layout: LayoutV2,
@@ -555,6 +984,46 @@ export interface WorkspaceHistory {
   /** What Undo and Redo would undo or redo, or null. */
   undoLabel(): string | null;
   redoLabel(): string | null;
+}
+
+/** The sizes, which are no undo steps (a dock's width, a group's height),
+ *  carried from `current` onto a layout Undo or Redo brings back: undoing
+ *  a move leaves the sizes the user set since as they are. A tab the
+ *  restored layout does not have is left out; the tab a group shows comes
+ *  back with the step (undoing a close shows the panel again). */
+export function carryUnrecorded(
+  current: LayoutV2,
+  restored: LayoutV2,
+): LayoutV2 {
+  const workspaces: Record<string, WorkspaceLayout> = {
+    ...restored.workspaces,
+  };
+  for (const [key, now] of Object.entries(current.workspaces)) {
+    // A mode's workspace not yet stored is its default; a named one the
+    // step did not have stays away (undoing Save as).
+    const ws =
+      restored.workspaces[key] ?? (isNamed(now) ? null : defaultWorkspace());
+    if (!ws) continue;
+    const heights = new Map<string, number | null>();
+    for (const dock of Object.values(now.docks))
+      for (const g of dock.groups)
+        for (const t of g.tabs) heights.set(t.id, t.height);
+    const docks: Record<string, LayoutDock> = {};
+    for (const [side, dock] of Object.entries(ws.docks)) {
+      docks[side] = {
+        ...dock,
+        width: now.docks[side] ? now.docks[side]!.width : dock.width,
+        groups: dock.groups.map((g) => ({
+          ...g,
+          tabs: g.tabs.map((t) =>
+            heights.has(t.id) ? { ...t, height: heights.get(t.id)! } : t,
+          ),
+        })),
+      };
+    }
+    workspaces[key] = { ...ws, docks };
+  }
+  return { ...restored, workspaces };
 }
 
 /** A separate stack: document Undo never reaches it, and it never reaches

@@ -55,6 +55,7 @@ import { ShellNotices, ShellServices } from "../ShellServices";
 import { DirectHeader } from "./DirectHeader";
 import { Dock } from "./Dock";
 import { DocumentRow } from "./DocumentRow";
+import { MovePanelDialog } from "./MovePanelDialog";
 import { Shelf } from "./Shelf";
 
 export function DirectBody({
@@ -147,6 +148,7 @@ export function DirectBody({
       {shelf && !focus && <Shelf />}
 
       <ShellServices sinks={sinks} />
+      <MovePanelDialog />
 
       {/* The canvas app's integration hooks; renders nothing. */}
       {children}

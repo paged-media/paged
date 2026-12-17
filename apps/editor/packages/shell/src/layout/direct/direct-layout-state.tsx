@@ -32,8 +32,13 @@
 //   mounted, so a panel opened from anywhere shows in its group, returns to
 //   the group it was closed from, or opens as a temporary tab on the side
 //   it asks for.
-// · The workspace is named after the workflow mode until named workspaces
-//   arrive (the brief's 07.04, SH-2).
+// · Each workflow mode shows its own workspace, or a named one the user
+//   chose (`selected`, the brief's 07.04). Saving, renaming, replacing,
+//   deleting and resetting a named workspace are workspace undo steps;
+//   choosing one is not.
+// · What the responsive allocator hid for want of room (allocator.ts) is
+//   held here in memory, never in the stored layout, so a narrow window
+//   never becomes the user's closure: `autoCollapsed`.
 // · A storage that refuses a read or a write is reported once; the
 //   arrangement stays for the session.
 
@@ -66,20 +71,38 @@ import type { DockSide } from "./composition";
 import {
   activateTab,
   addTab,
+  applyDestination,
+  carryUnrecorded,
   closeTab,
   createWorkspaceHistory,
+  deleteNamedWorkspace,
+  dockCollapseId,
+  INCLUDE_ALL,
+  isNamed,
+  isNoMove,
   locate,
-  moveTab,
   openTab,
+  renameNamedWorkspace,
+  resetArrangement,
+  saveNamedWorkspace,
+  selectedWorkspace,
+  selectWorkspace,
+  setCollapsed,
   setDockWidth,
+  setGroupHeight,
   setPinned,
   updateWorkspace,
+  withAutoCollapsed,
+  withWorkspacePins,
   workspaceOf,
+  type DockDestination,
   type LayoutV2,
   type WorkspaceHistory,
+  type WorkspaceIncludes,
   type WorkspaceLayout,
 } from "./layout-model";
 import { loadLayout, saveLayout } from "./layout-store";
+import { NOTHING_HIDDEN, sameAllocation, type Allocation } from "./allocator";
 import { DL } from "./messages";
 
 defineMessages("menu", {
@@ -89,11 +112,15 @@ defineMessages("menu", {
 
 export const WORKSPACE_UNDO_COMMAND = "paged.workspace.undo";
 export const WORKSPACE_REDO_COMMAND = "paged.workspace.redo";
+/** "Move panel…" for the panel shown last (DL-07.02). */
+export const MOVE_PANEL_COMMAND = "paged.workspace.movePanel";
 
 export interface DirectLayoutState {
-  /** The workspace's name (the workflow mode's id for now). */
+  /** The key of the workspace on show: the workflow mode's id, or the name
+   *  of the named workspace the user chose for it. */
   readonly name: string;
   readonly workspace: WorkspaceLayout;
+  /** The arrangement, with what the allocator hid in `autoCollapsed`. */
   readonly layout: LayoutV2;
   /** Show a tab in its group (not an undo step). */
   activate(tabId: string): void;
@@ -105,8 +132,44 @@ export interface DirectLayoutState {
   togglePin(tabId: string): void;
   /** Move a tab into a group at an index (an undo step). */
   move(tabId: string, groupId: string, index?: number): void;
+  /** Move a tab to a docking destination (one undo step; the tab takes
+   *  the focus). `pin` keeps it open there. Returns whether it moved. */
+  moveTo(
+    tabId: string,
+    to: DockDestination,
+    options?: { pin?: boolean; announce?: string },
+  ): boolean;
   /** The width a dock was dragged to (not an undo step). */
   resizeDock(side: DockSide, px: number): void;
+  /** The height a group was given (null shares; not an undo step). */
+  resizeGroup(groupId: string, px: number | null): void;
+  /** Close or open a dock (`dock.<side>`) or a group: the user's choice
+   *  (an undo step). Opening also lifts what the allocator hid. */
+  setClosed(id: string, closed: boolean): void;
+  /** What the responsive allocator hides now (memory only). */
+  readonly allocation: Allocation;
+  /** The allocator's answer for the root as measured (allocation.tsx). */
+  setAllocation(next: Allocation): void;
+  /** Ids the user opened while the allocator wanted them hidden: kept
+   *  open until the window changes class (memory only). */
+  readonly keptOpen: readonly string[];
+  keepOpen(id: string): void;
+  /** Show the workspace `key` (a named one, or a mode's own id). */
+  chooseWorkspace(key: string): void;
+  /** Save the arrangement on show as a named workspace (an undo step),
+   *  replacing one of that name; it is then the one on show. */
+  saveWorkspaceAs(name: string, include?: WorkspaceIncludes): void;
+  renameWorkspace(from: string, to: string): void;
+  deleteWorkspace(name: string): void;
+  /** Reset the workspace on show to its default arrangement (an undo
+   *  step). */
+  resetWorkspace(): void;
+  /** Show a panel where it is (or where it belongs) and focus its tab. */
+  reveal(panelId: string): void;
+  /** The tab "Move panel…" is open for, or null. */
+  readonly moveRequest: string | null;
+  /** Open (a tab id) or close (null) "Move panel…". */
+  requestMove(tabId: string | null): void;
   undo(): void;
   redo(): void;
   readonly undoLabel: string | null;
@@ -124,6 +187,8 @@ const CONTROLLER = scoped("directLayoutController", () => ({
   history: createWorkspaceHistory() as WorkspaceHistory,
   undo: null as (() => void) | null,
   redo: null as (() => void) | null,
+  /** Open "Move panel…" for the tab shown last (the command's door). */
+  movePanel: null as (() => boolean) | null,
   reportedFailure: false,
 }));
 
@@ -144,7 +209,7 @@ function reportStorageFailure(scope: EditorScope): void {
 export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const scope = useEditorScope();
   const registries = useRegistries();
-  const { mode } = useWorkflowMode();
+  const { mode, setMode } = useWorkflowMode();
   const [loaded] = useState(() => loadLayout(scope));
   const [layout, setLayout] = useState<LayoutV2>(loaded.layout);
   const [labels, setLabels] = useState<{
@@ -156,8 +221,12 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const [lastShown, setLastShown] = useState<string | null>(null);
   const [inspectorContext, setInspectorContext] =
     useState<InspectorContext | null>(null);
+  const [allocation, setAllocationState] = useState<Allocation>(NOTHING_HIDDEN);
+  const autoCollapsed = allocation.autoCollapsed;
+  const [keptOpen, setKeptOpen] = useState<readonly string[]>([]);
+  const [moveRequest, requestMove] = useState<string | null>(null);
   const history = scope.get(CONTROLLER).history;
-  const name = mode;
+  const name = selectedWorkspace(layout, mode);
   const workspace = workspaceOf(layout, name);
 
   useEffect(() => {
@@ -225,35 +294,160 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       t(pinned ? DL.stepPin : DL.stepUnpin, { panel: title(tabId) }),
     );
   };
-  const move = (tabId: string, groupId: string, index?: number) =>
-    change(
-      (ws) => moveTab(ws, tabId, groupId, index),
-      t(DL.stepMove, { panel: title(tabId) }),
-      tabId,
+  const moveTo = (
+    tabId: string,
+    to: DockDestination,
+    options: { pin?: boolean; announce?: string } = {},
+  ): boolean => {
+    const at = locate(workspace, tabId);
+    if (!at) return false;
+    const pin = options.pin ?? at.group.tabs[at.index]!.pinned;
+    if (
+      isNoMove(workspace, tabId, to) &&
+      pin === at.group.tabs[at.index]!.pinned
+    )
+      return false;
+    setLastShown(tabId);
+    let next = updateWorkspace(layout, name, (ws) =>
+      setPinned(applyDestination(ws, tabId, to), tabId, pin),
     );
+    // The moved tab is shown where it went: a dock the user closed, or a
+    // group they collapsed, opens to show it.
+    const there = locate(workspaceOf(next, name), tabId);
+    if (there)
+      for (const c of [dockCollapseId(there.dock), there.group.id]) {
+        next = setCollapsed(next, c, false);
+        if (autoCollapsed.includes(c)) keepOpen(c);
+      }
+    history.record(layout, t(DL.stepMove, { panel: title(tabId) }));
+    syncLabels();
+    store(next);
+    setFocusRequest((r) => ({ tabId, n: (r?.n ?? 0) + 1 }));
+    // The move is offered back: Undo in the toast, and Window ▸ Undo
+    // workspace change.
+    operationFeedbackOf(scope).report({
+      action: t(DL.moveAction, { panel: title(tabId) }),
+      outcome: "success",
+      title: options.announce,
+      document: "unchanged",
+      prominent: true,
+      key: "paged.workspace|move",
+      source: "paged.workspace",
+      remedy: { label: t(DL.undo), command: WORKSPACE_UNDO_COMMAND },
+    });
+    return true;
+  };
+  const move = (tabId: string, groupId: string, index?: number) => {
+    moveTo(tabId, { kind: "tab", groupId, index: index ?? Infinity });
+  };
   const resizeDock = (side: DockSide, px: number) =>
     change((ws) => setDockWidth(ws, side, px), null);
+  const resizeGroup = (groupId: string, px: number | null) =>
+    change((ws) => setGroupHeight(ws, groupId, px), null);
+  const setClosed = (id: string, closed: boolean) => {
+    const next = setCollapsed(layout, id, closed);
+    if (!closed && autoCollapsed.includes(id) && !keptOpen.includes(id))
+      setKeptOpen([...keptOpen, id]);
+    if (next === layout) return;
+    const side = id.startsWith("dock.") ? id.slice("dock.".length) : null;
+    const what =
+      side === "left"
+        ? t(DL.leftDock)
+        : side === "right"
+          ? t(DL.rightDock)
+          : groupName(id);
+    history.record(layout, t(closed ? DL.stepHide : DL.stepShow, { what }));
+    syncLabels();
+    store(next);
+  };
+  const groupName = (groupId: string) => {
+    for (const d of Object.values(workspace.docks))
+      for (const g of d.groups)
+        if (g.id === groupId) return title(g.active ?? g.tabs[0]?.id ?? "");
+    return groupId;
+  };
+  const setAllocation = (next: Allocation) => {
+    if (!sameAllocation(allocation, next)) setAllocationState(next);
+    // A keep the allocator would not need any more (the room came back)
+    // lapses: the next narrowing hides it again.
+    const kept = keptOpen.filter((id) => next.wanted.includes(id));
+    if (kept.length !== keptOpen.length) setKeptOpen(kept);
+  };
+  const keepOpen = (id: string) => {
+    if (!keptOpen.includes(id)) setKeptOpen([...keptOpen, id]);
+  };
+
+  /** A whole-layout change of the named workspaces (an undo step). */
+  const changeLayout = (next: LayoutV2, step: string) => {
+    if (next === layout) return;
+    history.record(layout, step);
+    syncLabels();
+    store(next);
+  };
+  const chooseWorkspace = (key: string) => {
+    const target = layout.workspaces[key];
+    const targetMode = isNamed(target) ? target.mode : key;
+    let next = selectWorkspace(layout, targetMode, key);
+    if (target) next = withWorkspacePins(next, target);
+    store(next);
+    if (targetMode !== mode) setMode(targetMode);
+  };
+  const saveWorkspaceAs = (
+    wsName: string,
+    include: WorkspaceIncludes = INCLUDE_ALL,
+  ) => {
+    const key = wsName.trim();
+    if (key === "") return;
+    let next = saveNamedWorkspace(layout, key, workspace, mode, include);
+    next = selectWorkspace(
+      next,
+      mode,
+      isNamed(next.workspaces[key]) ? key : mode,
+    );
+    changeLayout(next, t(DL.stepSaveWorkspace, { name: key }));
+  };
+  const renameWorkspace = (from: string, to: string) =>
+    changeLayout(
+      renameNamedWorkspace(layout, from, to),
+      t(DL.stepRenameWorkspace, { name: to.trim() }),
+    );
+  const deleteWorkspace = (wsName: string) =>
+    changeLayout(
+      deleteNamedWorkspace(layout, wsName),
+      t(DL.stepDeleteWorkspace, { name: wsName }),
+    );
+  const resetWorkspace = () =>
+    changeLayout(
+      updateWorkspace(layout, name, resetArrangement),
+      t(DL.stepResetWorkspace),
+    );
+  // Sizes and the tab on show are no steps: Undo and Redo leave them.
   const undo = () => {
     const before = history.undo(layout);
     if (!before) return;
     syncLabels();
-    store(before);
+    store(carryUnrecorded(layout, before));
   };
   const redo = () => {
     const after = history.redo(layout);
     if (!after) return;
     syncLabels();
-    store(after);
+    store(carryUnrecorded(layout, after));
   };
 
-  // The editor's panel placement opens panels in the groups.
-  const openPanel = (id: string, options?: { activate?: boolean }) => {
+  // The editor's panel placement opens panels in the groups. A panel
+  // raised is shown: its dock and its group open again if the user closed
+  // them, and stay open if a narrow window had hidden them.
+  const openPanel = (
+    id: string,
+    options?: { activate?: boolean; focus?: boolean },
+  ) => {
     const panel = registries.panels.get(id);
     if (!panel) return;
     const side: DockSide = panel.defaultDock === "left" ? "left" : "right";
     const raise = options?.activate !== false;
     if (raise) setLastShown(id);
-    change((ws) => {
+    let next = updateWorkspace(layout, name, (ws) => {
       // Opened behind the tab on show (ADR 023's lane): a panel already
       // open stays as it is, a new one joins without being raised.
       if (!raise && locate(ws, id)) return ws;
@@ -265,9 +459,29 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
             ?.active ?? null)
         : null;
       return shown !== null ? activateTab(opened, shown) : opened;
-    }, null);
+    });
+    if (raise) {
+      const at = locate(workspaceOf(next, name), id);
+      if (at)
+        for (const c of [dockCollapseId(at.dock), at.group.id]) {
+          next = setCollapsed(next, c, false);
+          if (autoCollapsed.includes(c)) keepOpen(c);
+        }
+    }
+    if (next !== layout) store(next);
+    if (options?.focus)
+      setFocusRequest((r) => ({ tabId: id, n: (r?.n ?? 0) + 1 }));
   };
-  const live = { openPanel, close, undo, redo, lastShown };
+  /** Show a panel and give its tab the keyboard focus (the All panels
+   *  picker: reopening an open panel focuses its tab, DL-07.01). */
+  const reveal = (id: string) => openPanel(id, { focus: true });
+  const movePanel = () => {
+    if (lastShown === null || !locate(workspace, lastShown)) return false;
+    requestMove(lastShown);
+    return true;
+  };
+  const live = { openPanel, close, undo, redo, lastShown, movePanel };
+  const shownLayout = withAutoCollapsed(layout, autoCollapsed);
   const latest = useLatest(live);
   useEffect(
     () =>
@@ -282,9 +496,11 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
     const controller = scope.get(CONTROLLER);
     controller.undo = () => latest.current.undo();
     controller.redo = () => latest.current.redo();
+    controller.movePanel = () => latest.current.movePanel();
     return () => {
       controller.undo = null;
       controller.redo = null;
+      controller.movePanel = null;
     };
   }, [scope, latest]);
   useWorkspaceHistoryCommands();
@@ -292,13 +508,28 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const value: DirectLayoutState = {
     name,
     workspace,
-    layout,
+    layout: shownLayout,
     activate,
     add,
     close,
     togglePin,
     move,
+    moveTo,
     resizeDock,
+    resizeGroup,
+    setClosed,
+    allocation,
+    setAllocation,
+    keptOpen,
+    keepOpen,
+    chooseWorkspace,
+    saveWorkspaceAs,
+    renameWorkspace,
+    deleteWorkspace,
+    resetWorkspace,
+    reveal,
+    moveRequest,
+    requestMove,
     undo,
     redo,
     undoLabel: labels.undo,
@@ -336,7 +567,9 @@ function useLatest<T>(value: T): { current: T } {
   return ref;
 }
 
-/** The workspace's history, for Window ▸ Undo / Redo workspace change. */
+/** The workspace's history, for Window ▸ Undo / Redo workspace change,
+ *  and Window ▸ Move panel… (the Direct body's own rows: the cockpit's
+ *  menu tree never shows them). */
 function useWorkspaceHistoryCommands(): void {
   const registries = useRegistries();
   useEffect(() => {
@@ -356,6 +589,14 @@ function useWorkspaceHistoryCommands(): void {
         when: (paged) => controllerOf(paged).history.redoLabel() !== null,
         handler: (paged) => controllerOf(paged).redo?.(),
       }),
+      registries.commands.register({
+        id: MOVE_PANEL_COMMAND,
+        title: t(DL.movePanelCommand),
+        category: "Window",
+        handler: (paged) => {
+          controllerOf(paged).movePanel?.();
+        },
+      }),
       registries.menus.register({
         path: "Window/Undo workspace change",
         command: WORKSPACE_UNDO_COMMAND,
@@ -366,6 +607,12 @@ function useWorkspaceHistoryCommands(): void {
         path: "Window/Redo workspace change",
         command: WORKSPACE_REDO_COMMAND,
         order: 3,
+        group: "workspace",
+      }),
+      registries.menus.register({
+        path: "Window/Move panel…",
+        command: MOVE_PANEL_COMMAND,
+        order: 4,
         group: "workspace",
       }),
     ];
