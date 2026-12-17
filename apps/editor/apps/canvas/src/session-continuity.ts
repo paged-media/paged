@@ -40,12 +40,11 @@ import {
   openFile,
   openLibraryDocument,
   recoveryOffers,
+  pendWriteBackHandle,
   scoped,
-  setOpenFileHandle,
   subscribeLibrary,
   useEditorScope,
   usePaged,
-  writesBackTo,
   type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
@@ -252,10 +251,11 @@ export async function openRecent(
     sinks.pushWarning(`${row.name}: ${t(M.noPermission)}`);
     return false;
   }
-  const file = attachFileSource(await handle.getFile(), row.file.handle);
-  setOpenFileHandle(
-    paged.scope,
-    writesBackTo(file.name) ? (handle as never) : null,
+  // The handle rides with the file: Save writes back to it once the file's
+  // load lands, and only to a `.paged` (Direct Layout R01, editor ADR 1248).
+  const file = pendWriteBackHandle(
+    attachFileSource(await handle.getFile(), row.file.handle),
+    handle as never,
   );
   await openFile(paged, file, sinks);
   return true;

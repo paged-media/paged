@@ -54,7 +54,7 @@ import { scoped, type EditorScope } from "./editor-scope";
 import { currentLibraryDocument } from "./library-document";
 import { RECOVERY } from "./messages";
 import { operationFeedbackOf } from "./operation-feedback";
-import { getOpenFileHandle, setOpenFileHandle } from "./open-file-handle";
+import { getOpenFileHandle } from "./open-file-handle";
 import type { PagedEditor } from "./paged-editor";
 import { confirmReplace } from "./replace-guard";
 import {
@@ -435,8 +435,8 @@ export async function restoreCheckpoint(
     name: checkpoint.document.name,
     checkpointAt: checkpoint.at,
   };
-  // Never write back to the file the source came from.
-  setOpenFileHandle(scope, null);
+  // Never write back to the file the source came from: the copy carries no
+  // handle, so the loader leaves it none once it lands (R01, ADR 1248).
   declareNextOrigin(scope, origin);
   const before = editor.client.openDocument;
   await loadDocumentFile(

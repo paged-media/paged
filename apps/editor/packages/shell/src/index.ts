@@ -1477,11 +1477,17 @@ export { ObjectModelError, buildObjectAutomation } from "./demo";
 export * from "./actions";
 
 export {
+  commitOpenedFile,
   getOpenFileHandle,
+  importedSourceName,
+  pendWriteBackHandle,
+  pickPagedDestination,
   setOpenFileHandle,
   supportsFileHandles,
   writeBackToOpenFile,
   writeToOpenFile,
+  type DestinationChoice,
+  type OpenedFile,
   type WritableFileHandle,
   type WriteBackResult,
 } from "./state/open-file-handle";

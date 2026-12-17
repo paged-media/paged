@@ -76,9 +76,13 @@ describe("pickerTypes", () => {
 });
 
 describe("writesBackTo", () => {
-  test("a save writes back over .paged and .idml only", () => {
+  test("a save writes back over a .paged only, never over an imported source", () => {
     expect(writesBackTo("Annual.paged")).toBe(true);
-    expect(writesBackTo("Annual.IDML")).toBe(true);
+    expect(writesBackTo("Annual.PAGED")).toBe(true);
+    // ADR 1248 (A5): the imported file stays as it was.
+    expect(writesBackTo("Annual.idml")).toBe(false);
+    expect(writesBackTo("Annual.IDML")).toBe(false);
+    expect(writesBackTo("Report.pdf")).toBe(false);
     expect(writesBackTo("Letter.docx")).toBe(false);
     expect(writesBackTo("Budget.xlsx")).toBe(false);
   });

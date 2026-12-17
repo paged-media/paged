@@ -104,3 +104,30 @@ engine, an importer opening through the editor's native-document door: an edit a
 and one while the pages are prepared leave the document edited; no edit, or the importer's own
 write after its open, reads clean) and `apps/canvas/tests/e2e/uxi-documents.spec.ts` (an edit at
 the first paint reads edited after the load, with its undo step).
+
+## Amendment (2026-12-17): the file Save writes to is bound when the load lands; an imported source is never written
+
+Amended 2026-12-17 by Direct Layout track PP (R01 and A5), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **The destination is committed by the load, not by the picker** (R01). File ▸ Open… and Open
+  recent hand the picked handle over with the file (`pendWriteBackHandle`,
+  `state/open-file-handle.ts`); the loader commits it beside the document's source once the load
+  landed (`commitOpenedFile`, `state/document-loader.ts`). Until then the open document keeps its
+  own file: a cancelled picker, the input fallback, a replace question answered Cancel, a load
+  that failed or that another superseded change nothing, and the question's Save writes the open
+  document to its own file, never into the one picked to replace it. Every landed load commits, so
+  a document from no handle (New, a drop, the input fallback, the library, a recovered copy) saves
+  to no file.
+- **Only a `.paged` is written back** (A5). `writesBackTo` no longer accepts an `.idml`: a `.paged`
+  container is a valid IDML package, but not the IDML the user opened. A document opened from any
+  other file (an IDML package, a PDF, a Word file) is an imported source. Its first save asks for
+  a `.paged` destination (`showSaveFilePicker`, `pickPagedDestination`), before any step above,
+  and every later save writes there. A cancelled question saves nothing and reports nothing;
+  where the platform cannot ask (no save picker, automation), the save downloads a `.paged` as one
+  with no destination does. An embedding host's save is never asked about.
+
+Tests: `apps/canvas/test/shell/write-back-destination.dom.test.tsx` (the shell over the real engine
+and the app's save: Cancel, a failed load, Save in the question, a cancelled picker and the input
+fallback leave A the destination and B's handle unwritten; an opened IDML's first save asks, its
+file is never written) and `packages/shell/test/stores/module-stores.test.ts`.

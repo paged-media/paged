@@ -36,6 +36,7 @@ import type { DocumentEntry } from "@paged-media/repository";
 import type { LoadingState } from "./document-context";
 import { createEmitter, scoped, type EditorScope } from "./editor-scope";
 import { declareDocumentSource, sourceOfFile } from "./document-source";
+import { commitOpenedFile } from "./open-file-handle";
 import {
   rememberOpenedFile,
   setCurrentLibraryDocument,
@@ -228,6 +229,14 @@ export async function loadDocumentFile(
       ? { kind: "library", documentId: cb.libraryDocument.id }
       : sourceOfFile(file),
   );
+  // ...and the file its saves go to (Direct Layout R01, editor ADR 1248):
+  // the handle the picker handed over with `file`, else none. Only here,
+  // once the load landed: a cancelled, failed or superseded load leaves
+  // the open document's destination as it was.
+  commitOpenedFile(cb.scope, {
+    file,
+    library: cb.libraryDocument !== undefined,
+  });
   // v84 (engine ADR 1314) — a small document's composition can be final
   // before this line; the handle then says so.
   if (handle.provisional === true) handle = client.composedHandle(handle);
@@ -370,6 +379,9 @@ export async function createBlankDocument(
   if (load !== loads.newest) return null;
 
   declareDocumentSource(cb.scope, handle.docId, { kind: "transient" });
+  // A blank document is not the file the last one came from: it saves to
+  // no file until it is given one.
+  commitOpenedFile(cb.scope, { file: null });
   cb.setHandle(handle);
   cb.setLoading({ ...loading, stage: "geometry", pageCount: handle.pageCount });
   cb.setStatus(`new ${handle.pageCount}-page document; snapshotting…`);

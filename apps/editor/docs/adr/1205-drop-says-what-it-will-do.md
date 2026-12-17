@@ -74,3 +74,11 @@ had already been reset, with the reason only in a tooltip (F-02).
   `test/stores/document-loading.test.ts` (a failed load resets nothing),
   `apps/canvas/test/unit/commands/insert-commands.test.ts` (the frame under the pointer), and
   `UXI-T62`, `UXI-T63`, `UXI-T64` in `apps/canvas/tests/e2e/uxi-drop-intent.spec.ts`.
+
+## Amendment (2026-12-17): Save writes back only over a `.paged`
+
+Amended 2026-12-17, see [ADR 1248](1248-direct-layout-decisions.md) (A5): decision 5's "Save writes
+back only over a `.paged` or an `.idml`" now reads "only over a `.paged`". An `.idml` opened through
+the picker is an imported source like a Word or Excel file: it keeps no write-back handle, and its
+first save asks for a `.paged` destination ([ADR 1203](1203-save-status-says-what-is-saved-where.md),
+amendment of 2026-12-17).
