@@ -121,6 +121,8 @@ const SITES: Record<string, number> = {
   "packages/shell/src/cockpit/workspace-class.ts": 1,
   "packages/shell/src/state/density.ts": 1,
   "packages/shell/src/state/contrast.ts": 1,
+  // Editor ADR 1248 DL-D4 — the theme: System, Light, Dark.
+  "packages/shell/src/state/theme-context.tsx": 1,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -185,6 +187,11 @@ const INLINE_IDS: Record<string, string[]> = {
     "paged.view.contrast.system",
     "paged.view.contrast.standard",
     "paged.view.contrast.high",
+  ],
+  "packages/shell/src/state/theme-context.tsx": [
+    "paged.view.theme.system",
+    "paged.view.theme.light",
+    "paged.view.theme.dark",
   ],
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
