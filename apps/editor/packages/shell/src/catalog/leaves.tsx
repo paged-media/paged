@@ -616,6 +616,9 @@ export function BoundsLeaf({ value, onCommit, props }: LeafProps) {
         valuePt={bounds}
         labels={labels}
         layout={layout}
+        linkable={
+          typeof props.linkable === "boolean" ? props.linkable : undefined
+        }
         disabled={onCommit == null}
         onChangePt={() => {
           /* live updates ignored; commit on Enter / blur */
