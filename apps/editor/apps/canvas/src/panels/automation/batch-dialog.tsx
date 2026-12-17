@@ -46,12 +46,13 @@ import type { CSSProperties, ReactNode } from "react";
 
 import {
   BATCH_FORMATS,
-  ModalDialog,
-  ModalDialogTitle,
   confirmDiscard,
   createValueStore,
   mintBlankDocument,
+  ModalDialog,
+  ModalDialogTitle,
   openFile,
+  placed,
   playerDeps,
   runBatch,
   scoped,
@@ -65,8 +66,8 @@ import {
   type BatchLogEntry,
   type BatchProgress,
   type CommandContribution,
-  type MenuItemContribution,
   type PagedEditor,
+  type RouteContribution,
 } from "@paged-media/shell";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
@@ -133,14 +134,7 @@ export function buildBatchCommands(): CommandContribution[] {
   ];
 }
 
-export const BATCH_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "File/Automate/Batch…",
-    command: BATCH_COMMAND,
-    order: 62,
-    group: "produce",
-  },
-];
+export const BATCH_MENU_ITEMS: RouteContribution[] = [placed(BATCH_COMMAND)];
 
 /** Export the open document as `format`. */
 async function exportAs(

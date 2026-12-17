@@ -46,15 +46,16 @@ import {
   createValueStore,
   ModalDialog,
   ModalDialogTitle,
+  placed,
   ReferencePointGrid,
   scoped,
   scopeOf,
+  useEscapeHandler,
   useRegistries,
   useScoped,
   type CommandContribution,
   type EditorScope,
-  type MenuItemContribution,
-  useEscapeHandler,
+  type RouteContribution,
 } from "@paged-media/shell";
 import { LengthInput, NumberInput } from "@paged-media/ui";
 import { color, radius } from "@paged-media/panel-kit";
@@ -136,14 +137,8 @@ export function buildTransformEachDialogCommands(
   ];
 }
 
-export const TRANSFORM_EACH_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Object/Transform/Transform each…",
-    command: TRANSFORM_EACH_DIALOG_COMMAND,
-    order: 10,
-    group: "transform",
-    when: transformEachApplies,
-  },
+export const TRANSFORM_EACH_MENU_ITEMS: RouteContribution[] = [
+  placed(TRANSFORM_EACH_DIALOG_COMMAND, { when: transformEachApplies }),
 ];
 
 export function TransformEachDialog() {

@@ -22,6 +22,7 @@
 // Whole list written back per item, all items in ONE batch; the panel's list
 // functions decide the result; draw's payload addressing is kept.
 
+import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import type { ElementId } from "@paged-media/client";
@@ -205,7 +206,7 @@ describe("the command projection", () => {
       "Color/A",
       undefined,
     ]);
-    expect(APPEARANCE_MENU_ITEMS.map((m) => m.path)).toEqual([
+    expect(APPEARANCE_MENU_ITEMS.map((m) => routeAddress(m))).toEqual([
       "Object/Appearance/Add fill",
       "Object/Appearance/Add stroke",
       "Object/Appearance/Clear",

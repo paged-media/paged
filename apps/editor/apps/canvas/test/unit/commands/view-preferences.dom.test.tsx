@@ -31,6 +31,7 @@ import {
   createEditorScope,
   EditorScopeProvider,
   setViewPreferences,
+  routeAddress,
 } from "@paged-media/shell";
 
 import {
@@ -105,9 +106,11 @@ describe("paged.view.guidesAndGridPreferences", () => {
     );
     expect(dialogs()).toHaveLength(0);
     expect(
-      VIEW_MENU_ITEMS.find(
-        (m) => m.command === "paged.view.guidesAndGridPreferences",
-      )?.path,
+      routeAddress(
+        VIEW_MENU_ITEMS.find(
+          (m) => m.command === "paged.view.guidesAndGridPreferences",
+        )!,
+      ),
     ).toBe("View/Guides & grid preferences…");
   });
 });

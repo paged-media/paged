@@ -123,6 +123,20 @@ export interface RouteContribution {
   kind?: "item" | "label";
 }
 
+/** What a route's owner adds to where it sits: how it applies, its state,
+ *  its computed label. Functions of the editor state, so they live with
+ *  the command, not in the placement tables. */
+export type RouteBehaviour = Pick<
+  RouteContribution,
+  "when" | "checked" | "labelFor"
+>;
+
+/** Where a route sits and how it reads, without its behaviour: one row of
+ *  a placement table (`chrome/menu/placement/`). Data only. */
+export type RoutePlacement = Readonly<
+  Omit<RouteContribution, keyof RouteBehaviour>
+>;
+
 /**
  * The row shape before routes: an ADDRESS (`path`, `"File/Open…"`, whose
  * last segment is the label) and a command. Plug-ins register this shape
@@ -141,6 +155,11 @@ export interface MenuItemContribution extends Omit<ContractMenuItem, "when"> {
    *  exactly the identity it had when the path was the identity, so a
    *  plug-in that offers one command at two paths still registers both. */
   route?: string;
+
+  /** An item has no label: its path ends in it. A row with a `label` is a
+   *  route (`RouteContribution`), whose path is its location, so the two
+   *  shapes never pass for each other. */
+  label?: never;
 
   /** E4 — a human heading for this item's group (the Window menu's
    *  categories). Optional: a menu whose groups need no names keeps the
@@ -220,6 +239,15 @@ function defaultRouteName(path: string): string {
   return path.split("/").find(Boolean) === "Context"
     ? CONTEXT_ROUTE
     : MENU_ROUTE;
+}
+
+/** A route's name: its own, else `"context"` under `Context/`, else
+ *  `"menu"`. */
+export function routeName(route: {
+  readonly route?: string;
+  readonly path: string;
+}): string {
+  return route.route ?? defaultRouteName(route.path);
 }
 
 /** An item read as a route: its address split into path and label, its
@@ -312,10 +340,7 @@ export function createMenuRegistry(): MenuRegistry {
             `MenuRegistry: the label "${contribution.label}" of "${contribution.command}" is empty or holds a "/"`,
           );
         }
-        route = {
-          ...contribution,
-          route: contribution.route ?? defaultRouteName(contribution.path),
-        };
+        route = { ...contribution, route: routeName(contribution) };
         item = itemOfRoute(route);
       } else {
         route = routeOfItem(contribution);

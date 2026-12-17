@@ -41,9 +41,9 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
-import { commandNeeds } from "@paged-media/shell";
+import { commandNeeds, isPlaced, placed } from "@paged-media/shell";
 import type { CanvasClient, ElementId, Mutation } from "@paged-media/client";
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
@@ -168,7 +168,6 @@ export async function editAppearance(
 interface Verb {
   id: string;
   title: string;
-  menu?: string;
   edit: (p: Payload) => (l: PaintLayer[], seed: FrameSeed) => PaintLayer[];
 }
 
@@ -176,19 +175,16 @@ const VERBS: readonly Verb[] = [
   {
     id: PAGED_APPEARANCE_ADD_FILL,
     title: M.addFill,
-    menu: "Add fill",
     edit: () => (l, seed) => addFill(l, seed),
   },
   {
     id: PAGED_APPEARANCE_ADD_STROKE,
     title: M.addStroke,
-    menu: "Add stroke",
     edit: () => (l, seed) => addStroke(l, seed),
   },
   {
     id: PAGED_APPEARANCE_CLEAR,
     title: M.clear,
-    menu: "Clear",
     edit: () => () => clear(),
   },
   {
@@ -224,13 +220,6 @@ export function buildAppearanceCommands(
 }
 
 /** Object > Appearance > Add fill / Add stroke / Clear. */
-export const APPEARANCE_MENU_ITEMS: MenuItemContribution[] = VERBS.filter(
-  (v) => v.menu,
-).map((v, i) => ({
-  path: `Object/Appearance/${v.menu}`,
-  command: v.id,
-  order: 71.5 + i / 100,
-  group: "appearance",
-  when: objectVerbApplies,
-  applicability: commandNeeds("outsideContext", "noText", "noPathEdit"),
-}));
+export const APPEARANCE_MENU_ITEMS: RouteContribution[] = VERBS.filter((v) =>
+  isPlaced(v.id),
+).map((v) => placed(v.id, { when: objectVerbApplies }));

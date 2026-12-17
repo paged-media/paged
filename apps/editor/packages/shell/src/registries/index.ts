@@ -61,14 +61,17 @@ export {
   itemOfRoute,
   reservedContextTarget,
   routeAddress,
+  routeName,
   routeOfItem,
   type ContextTarget,
   type MenuItemContribution,
   type MenuRegistrable,
   type MenuRegistry,
   type MenuRegistryEvent,
+  type RouteBehaviour,
   type RouteChecked,
   type RouteContribution,
+  type RoutePlacement,
 } from "./menu";
 
 export {

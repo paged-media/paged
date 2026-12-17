@@ -497,7 +497,10 @@ export {
   itemOfRoute,
   reservedContextTarget,
   routeAddress,
+  routeName,
   routeOfItem,
+  type RouteBehaviour,
+  type RoutePlacement,
   type OverlayContribution,
   type OverlayPageRect,
   type OverlayProps,
@@ -1023,6 +1026,13 @@ export {
 } from "./registries/command-reasons";
 export { entryApplicability } from "./registries/types";
 export { MenuBar } from "./chrome/menu/MenuBar";
+export {
+  MENU_PLACEMENT,
+  isPlaced,
+  menuPlacements,
+  placed,
+  placementOf,
+} from "./chrome/menu/placement";
 export {
   CONTEXT_MENU_ROOT,
   CORE_MENUS,

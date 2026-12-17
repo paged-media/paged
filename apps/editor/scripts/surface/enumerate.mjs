@@ -29,7 +29,9 @@
 //   panel        host: `BUILT_IN_PANELS`; plugins: manifest `panels`
 //   tool         host: `BUILT_IN_TOOLS` (minus `status: "planned"`);
 //                plugins: manifest `tools`
-//   menu         host: every `{ path, command }` literal; plugins: every
+//   menu         host: every `{ path, command }` literal (a route's,
+//                `{ command, path, label }`, is `path/label`: the
+//                placement tables, editor ADR 1248); plugins: every
 //                `contribute.menu(…)` call, through its loops and tables
 //   keybinding   host: every `{ key, command }` literal; plugins: every
 //                `contribute.keybinding(…)` call
@@ -346,13 +348,23 @@ function scanShapes(ev, root, files, origin, owner) {
         val("path") &&
         val("command")
       ) {
-        for (const [path, command] of valuesOf(
-          ev,
-          [val("path"), val("command")],
-          n,
-        ))
+        // Editor ADR 1248 — a route (`{ command, path, label }`, the
+        // placement tables) sits AT its path; its address, the public id,
+        // is the path and the label. An item's path is its address.
+        const routed = props.has("label") && val("label");
+        const parts = routed
+          ? [val("path"), val("command"), val("label")]
+          : [val("path"), val("command")];
+        for (const [at_, command, label] of valuesOf(ev, parts, n)) {
+          const path = !routed
+            ? at_
+            : typeof at_ === "string" && typeof label === "string"
+              ? at_ === ""
+                ? label
+                : `${at_}/${label}`
+              : null;
           found.menu.push({
-            ...asText(path),
+            ...(path === null ? { unknown: true } : asText(path)),
             command:
               typeof command === "string"
                 ? command
@@ -364,6 +376,7 @@ function scanShapes(ev, root, files, origin, owner) {
             origin,
             owner,
           });
+        }
       }
       if (
         props.has("key") &&

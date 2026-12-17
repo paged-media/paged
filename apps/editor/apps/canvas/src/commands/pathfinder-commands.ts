@@ -48,9 +48,9 @@
 
 import type {
   CommandContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
-import { commandNeeds } from "@paged-media/shell";
+import { commandNeeds, placed } from "@paged-media/shell";
 import type {
   CanvasClient,
   ElementId,
@@ -231,7 +231,6 @@ export async function runRegionVerb(
 interface Verb {
   id: string;
   title: string;
-  menu: string;
   label: string;
   run: (deps: PathfinderDeps, label: string) => Promise<string | null>;
 }
@@ -247,70 +246,60 @@ const VERBS: readonly Verb[] = [
   {
     id: PAGED_PATHFINDER_UNITE,
     title: M.unite,
-    menu: "Unite",
     label: "Unite",
     run: shape("union"),
   },
   {
     id: PAGED_PATHFINDER_SUBTRACT,
     title: M.subtract,
-    menu: "Subtract",
     label: "Subtract",
     run: shape("subtract"),
   },
   {
     id: PAGED_PATHFINDER_INTERSECT,
     title: M.intersect,
-    menu: "Intersect",
     label: "Intersect",
     run: shape("intersect"),
   },
   {
     id: PAGED_PATHFINDER_EXCLUDE,
     title: M.exclude,
-    menu: "Exclude",
     label: "Exclude",
     run: shape("exclude"),
   },
   {
     id: PAGED_PATHFINDER_DIVIDE,
     title: M.divide,
-    menu: "Divide",
     label: "Divide",
     run: region("pathfinderDivide"),
   },
   {
     id: PAGED_PATHFINDER_TRIM,
     title: M.trim,
-    menu: "Trim",
     label: "Trim",
     run: region("pathfinderTrim"),
   },
   {
     id: PAGED_PATHFINDER_MERGE,
     title: M.merge,
-    menu: "Merge",
     label: "Merge",
     run: region("pathfinderMerge"),
   },
   {
     id: PAGED_PATHFINDER_CROP,
     title: M.crop,
-    menu: "Crop",
     label: "Crop",
     run: region("pathfinderCrop"),
   },
   {
     id: PAGED_PATHFINDER_OUTLINE,
     title: M.outline,
-    menu: "Outline",
     label: "Outline",
     run: region("pathfinderOutline"),
   },
   {
     id: PAGED_PATHFINDER_MINUS_BACK,
     title: M.minusBack,
-    menu: "Minus back",
     label: "Minus back",
     run: region("pathfinderMinusBack"),
   },
@@ -338,13 +327,6 @@ export function buildPathfinderCommands(
 }
 
 /** Object > Pathfinder > <verb>, ahead of "Keep or remove faces…". */
-export const PATHFINDER_MENU_ITEMS: MenuItemContribution[] = VERBS.map(
-  (v, i) => ({
-    path: `Object/Pathfinder/${v.menu}`,
-    command: v.id,
-    order: 66 + (i + 1) / 100,
-    group: "path",
-    when: objectVerbApplies,
-    applicability: commandNeeds("outsideContext", "noText", "noPathEdit"),
-  }),
+export const PATHFINDER_MENU_ITEMS: RouteContribution[] = VERBS.map((v) =>
+  placed(v.id, { when: objectVerbApplies }),
 );

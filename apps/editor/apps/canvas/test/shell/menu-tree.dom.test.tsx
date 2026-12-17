@@ -44,6 +44,9 @@ import {
   PagedShell,
   buildMenuTree,
   menuLabel,
+  menuPlacements,
+  routeAddress,
+  routeName,
   useOptionalPaged,
   useRegistries,
   type MenuLeaf,
@@ -253,5 +256,33 @@ describe("the editor's menu tree", () => {
     ].join("\n");
     if (process.env.UPDATE_MENU_TREE === "1") writeFileSync(SNAPSHOT, rendered);
     expect(rendered).toBe(readFileSync(SNAPSHOT, "utf8"));
+  });
+
+  test("every row of the placement tables is registered, and every registered row but the families is a table's", async () => {
+    const { registries } = await mountEditorMenus();
+    const key = (r: { command: string; route?: string; path: string }) =>
+      `${r.command} ${routeName(r)}`;
+    const tables = menuPlacements().map(key);
+    const routes = registries.menus.routes();
+    const live = new Set(routes.map(key));
+    // No orphan: a table row nothing registers would be a dead id.
+    expect(tables.filter((k) => !live.has(k))).toEqual([]);
+    // No stray: what is not a table's row is a family the panels and the
+    // effect catalog derive (named "window", "plugins" or by its address
+    // under Object ▸ Effects).
+    const inTables = new Set(tables);
+    const strays = routes
+      .filter((r) => !inTables.has(key(r)))
+      .filter((r) => {
+        const name = routeName(r);
+        const address = routeAddress(r);
+        return (
+          name !== "window" &&
+          name !== "plugins" &&
+          !(name === address && address.startsWith("Object/Effects/"))
+        );
+      })
+      .map((r) => `${routeAddress(r)} (${r.command}, route ${routeName(r)})`);
+    expect(strays).toEqual([]);
   });
 });

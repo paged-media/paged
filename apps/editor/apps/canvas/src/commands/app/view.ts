@@ -25,6 +25,7 @@ import {
   commandNeeds,
   getViewToggle,
   pageNamed,
+  placed,
   scopeOf,
   toggleViewToggle,
   whenNeeds,
@@ -32,7 +33,7 @@ import {
 import type {
   CommandContribution,
   KeybindingContribution,
-  MenuItemContribution,
+  RouteContribution,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
@@ -271,150 +272,50 @@ export function viewCommands(
 }
 
 /** View, and the Layout rows of the `paged.view.*` page keys. */
-export const VIEW_MENU_ITEMS: MenuItemContribution[] = [
+export const VIEW_MENU_ITEMS: RouteContribution[] = [
   // View menu
-  {
-    path: "View/Zoom in",
-    command: PAGED_VIEW_ZOOM_IN,
-    order: 20,
-    group: "zoom",
-  },
-  {
-    path: "View/Zoom out",
-    command: PAGED_VIEW_ZOOM_OUT,
-    order: 30,
-    group: "zoom",
-  },
-  {
-    path: "View/Zoom to 100%",
-    command: PAGED_VIEW_ZOOM_100,
-    order: 40,
-    group: "zoom",
-  },
+  placed(PAGED_VIEW_ZOOM_IN),
+  placed(PAGED_VIEW_ZOOM_OUT),
+  placed(PAGED_VIEW_ZOOM_100),
   // ADR 1201 D-12 — the named views, after 100 % (which they never
   // redefine) and before the fits.
-  {
-    path: "View/Actual size",
-    command: PAGED_VIEW_ACTUAL_SIZE,
-    order: 41,
-    group: "zoom",
-  },
-  {
-    path: "View/Calibrated size",
-    command: PAGED_VIEW_CALIBRATED_SIZE,
-    order: 41.5,
-    group: "zoom",
-  },
-  {
-    path: "View/Calibrate screen size…",
-    command: PAGED_VIEW_CALIBRATE_SCREEN,
-    order: 51,
-    group: "zoom",
-  },
+  placed(PAGED_VIEW_ACTUAL_SIZE),
+  placed(PAGED_VIEW_CALIBRATED_SIZE),
+  placed(PAGED_VIEW_CALIBRATE_SCREEN),
   // InDesign's View menu order: the three fits, then the whole
   // document (its "Entire pasteboard").
-  {
-    path: "View/Fit page in window",
-    command: PAGED_VIEW_FIT_PAGE,
-    order: 42,
-    group: "zoom",
-  },
-  {
-    path: "View/Fit spread in window",
-    command: PAGED_VIEW_FIT_SPREAD,
-    order: 44,
-    group: "zoom",
-  },
-  {
-    path: "View/Fit selection in window",
-    command: PAGED_VIEW_FIT_SELECTION,
-    order: 46,
-    group: "zoom",
-  },
-  {
-    path: "View/Fit document",
-    command: PAGED_VIEW_ZOOM_FIT,
-    order: 50,
-    group: "zoom",
-  },
+  placed(PAGED_VIEW_FIT_PAGE),
+  placed(PAGED_VIEW_FIT_SPREAD),
+  placed(PAGED_VIEW_FIT_SELECTION),
+  placed(PAGED_VIEW_ZOOM_FIT),
   // Layout ▸ the page keys, as InDesign's Layout menu lists them.
-  {
-    path: "Layout/First page",
-    command: PAGED_VIEW_FIRST_PAGE,
-    order: 20,
-    group: "navigate",
-  },
-  {
-    path: "Layout/Previous page",
-    command: PAGED_VIEW_PREVIOUS_PAGE,
-    order: 21,
-    group: "navigate",
-  },
-  {
-    path: "Layout/Next page",
-    command: PAGED_VIEW_NEXT_PAGE,
-    order: 22,
-    group: "navigate",
-  },
-  {
-    path: "Layout/Last page",
-    command: PAGED_VIEW_LAST_PAGE,
-    order: 23,
-    group: "navigate",
-  },
+  placed(PAGED_VIEW_FIRST_PAGE),
+  placed(PAGED_VIEW_PREVIOUS_PAGE),
+  placed(PAGED_VIEW_NEXT_PAGE),
+  placed(PAGED_VIEW_LAST_PAGE),
   // InDesign's Layout ▸ Go Back / Go Forward, after the page keys.
-  {
-    path: "Layout/Go back",
-    command: PAGED_VIEW_NAVIGATE_BACK,
-    order: 24,
-    group: "navigate",
-  },
-  {
-    path: "Layout/Go forward",
-    command: PAGED_VIEW_NAVIGATE_FORWARD,
-    order: 25,
-    group: "navigate",
-  },
+  placed(PAGED_VIEW_NAVIGATE_BACK),
+  placed(PAGED_VIEW_NAVIGATE_FORWARD),
   // View ▸ Show text threads moved into View ▸ Editing aids ▸ Text threads
   // (view-commands.ts; editor ADR "Editing aids and Proof view"), the
   // same command and toggle.
-  {
-    path: "View/Snap to points",
-    command: PAGED_VIEW_TOGGLE_SNAP_TO_POINTS,
+  placed(PAGED_VIEW_TOGGLE_SNAP_TO_POINTS, {
     checked: (paged) => getViewToggle(scopeOf(paged), "snapToPoints"),
-    order: 70,
-    group: "extras",
-  },
-  {
-    path: "View/Show heading anchors",
-    command: PAGED_VIEW_TOGGLE_HEADING_ANCHORS,
+  }),
+  placed(PAGED_VIEW_TOGGLE_HEADING_ANCHORS, {
     checked: (paged) => getViewToggle(scopeOf(paged), "headingAnchors"),
-    order: 65,
-    group: "extras",
-  },
+  }),
   // View ▸ Show data markers moved into View ▸ Editing aids ▸ Data
   // bindings (view-commands.ts; data ADR 566), the same command and toggle.
-  {
-    path: "View/Show issue markers",
-    command: PAGED_VIEW_TOGGLE_ISSUE_MARKERS,
+  placed(PAGED_VIEW_TOGGLE_ISSUE_MARKERS, {
     checked: (paged) => getViewToggle(scopeOf(paged), "issueMarkers"),
-    order: 67,
-    group: "extras",
-  },
-  {
-    path: "View/X-Ray",
-    command: PAGED_VIEW_TOGGLE_XRAY,
+  }),
+  placed(PAGED_VIEW_TOGGLE_XRAY, {
     checked: (paged) => getViewToggle(scopeOf(paged), "xray"),
-    order: 68,
-    group: "extras",
-  },
-  {
-    path: "View/Typography debugger",
-    command: PAGED_VIEW_TOGGLE_TYPOGRAPHY,
+  }),
+  placed(PAGED_VIEW_TOGGLE_TYPOGRAPHY, {
     checked: (paged) => getViewToggle(scopeOf(paged), "typography"),
-    order: 69,
-    group: "extras",
-  },
+  }),
 ];
 
 export const VIEW_KEYBINDINGS: KeybindingContribution[] = [

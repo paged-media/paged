@@ -41,6 +41,7 @@ import {
 } from "./editor-scope";
 import { editorStorage } from "./storage";
 import { useRegistries } from "./registries-context";
+import { placed } from "../chrome/menu/placement";
 
 export type ContrastPreference = "system" | "standard" | "more";
 export type Contrast = "standard" | "more";
@@ -160,25 +161,21 @@ const is = (preference: ContrastPreference) => (paged: unknown) =>
 export function useContrastCommands(): void {
   const registries = useRegistries();
   useEffect(() => {
-    const rows: Array<[ContrastPreference, string, string, number]> = [
-      ["system", M.system, "As the system", 85],
-      ["standard", M.standard, "Standard", 86],
-      ["more", M.more, "High", 87],
+    const rows: Array<[ContrastPreference, string]> = [
+      ["system", M.system],
+      ["standard", M.standard],
+      ["more", M.more],
     ];
-    const disposables = rows.flatMap(([preference, title, label, order]) => [
+    const disposables = rows.flatMap(([preference, title]) => [
       registries.commands.register({
         id: CONTRAST_COMMANDS[preference],
         title: t(title),
         category: "View",
         handler: to(preference),
       }),
-      registries.menus.register({
-        path: `Edit/Settings/Contrast/${label}`,
-        command: CONTRAST_COMMANDS[preference],
-        checked: is(preference),
-        order,
-        group: "settings",
-      }),
+      registries.menus.register(
+        placed(CONTRAST_COMMANDS[preference], { checked: is(preference) }),
+      ),
     ]);
     return () => {
       for (const d of disposables) d.dispose();

@@ -34,6 +34,7 @@ import {
   ModalDialog,
   ModalDialogTitle,
   operationFeedbackOf,
+  placed,
   scoped,
   scopeOf,
   useEditorScope,
@@ -43,8 +44,8 @@ import {
   whenNeeds,
   type CommandContribution,
   type EditorScope,
-  type MenuItemContribution,
   type PagedEditor,
+  type RouteContribution,
 } from "@paged-media/shell";
 import {
   formatLength,
@@ -164,13 +165,8 @@ export const ADD_CONSTRAINT_COMMAND: CommandContribution = {
 };
 
 /** Object ▸ Add constraint…, after the lock and hide band. */
-export const CONSTRAINT_MENU_ITEMS: MenuItemContribution[] = [
-  {
-    path: "Object/Add constraint…",
-    command: PAGED_OBJECT_ADD_CONSTRAINT,
-    order: 29.6,
-    group: "constraints",
-  },
+export const CONSTRAINT_MENU_ITEMS: RouteContribution[] = [
+  placed(PAGED_OBJECT_ADD_CONSTRAINT),
 ];
 
 defineMessages("menu", {
