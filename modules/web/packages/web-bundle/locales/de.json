@@ -160,6 +160,8 @@
   "web.templateFields.notCssValue": "Der Wert ist kein CSS-Wert: {problem}.",
   "menu.Web": "Web",
   "menu.Insert web frame": "Webrahmen einfügen",
+  "menu.Documents and embeds": "Dokumente und Einbettungen",
+  "menu.Web frame": "Webrahmen",
   "menu.Render frame": "Rahmen rendern",
   "menu.Render flow across frames": "Textfluss über Rahmen rendern",
   "menu.Thread flow into frames": "Textfluss in Rahmen verketten",

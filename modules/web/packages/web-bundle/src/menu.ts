@@ -15,7 +15,6 @@ const C = "media.paged.web.command";
 
 /** `[path, command suffix, group]`. */
 const ENTRIES: [path: string, suffix: string, group: string][] = [
-  ["Object/Insert web frame", "insertWebFrame", "insert-plugin"],
   ["Web/Render frame", "renderWebFrame", "render"],
   ["Web/Render flow across frames", "renderWebFlow", "render"],
   ["Web/Thread flow into frames", "threadWebFlow", "flow"],
@@ -30,6 +29,10 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
 defineMessages("menu", {
   Web: "Web",
   "Insert web frame": "Insert web frame",
+  // The Direct Layout route (editor ADR 1248); the former segment above
+  // stays, search reads the row's old path through it.
+  "Documents and embeds": "Documents and embeds",
+  "Web frame": "Web frame",
   "Render frame": "Render frame",
   "Render flow across frames": "Render flow across frames",
   "Thread flow into frames": "Thread flow into frames",
@@ -37,6 +40,26 @@ defineMessages("menu", {
   "Unthread flow": "Unthread flow",
   "Bake to document": "Bake to document",
 });
+
+/** The rows in the host's own menus, `[path, command suffix, group, order,
+ *  formerPaths]`: Web frame after Spreadsheet… in Insert ▸ Documents and
+ *  embeds (editor ADR 1248; the design brief's chapter 33),
+ *  in the host's content section; the row names the path it had. */
+const HOST_MENU_ROWS: [
+  path: string,
+  suffix: string,
+  group: string,
+  order: number,
+  formerPaths?: readonly string[],
+][] = [
+  [
+    "Insert/Documents and embeds/Web frame",
+    "insertWebFrame",
+    "content",
+    51,
+    ["Object/Insert web frame"],
+  ],
+];
 
 /** Register every entry; one Disposable drops them all. */
 export function contributeMenu(host: BundleHost): Disposable {
@@ -54,6 +77,17 @@ export function contributeMenu(host: BundleHost): Disposable {
       }),
     );
   }
+  for (const [path, suffix, group, order, formerPaths] of HOST_MENU_ROWS) {
+    handles.push(
+      host.contribute.menu({
+        path,
+        command: `${C}.${suffix}`,
+        group,
+        order,
+        formerPaths,
+      }),
+    );
+  }
   host.log.info(`contributed ${handles.length} menu entries`);
   return {
     dispose() {
@@ -63,6 +97,17 @@ export function contributeMenu(host: BundleHost): Disposable {
   };
 }
 
-/** Exported for the bundle's own test. */
-export const MENU_ENTRIES = ENTRIES;
+/** Exported for the bundle's own test: every row, `[path, command suffix,
+ *  group]`, the host menus' last. */
+export const MENU_ENTRIES: readonly (readonly [
+  path: string,
+  suffix: string,
+  group: string,
+])[] = [
+  ...ENTRIES,
+  ...HOST_MENU_ROWS.map(
+    ([path, suffix, group]) => [path, suffix, group] as const,
+  ),
+];
+export const HOST_MENU_ENTRIES = HOST_MENU_ROWS;
 export const MENU_COMMAND_PREFIX = C;
