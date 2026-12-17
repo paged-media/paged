@@ -1,6 +1,7 @@
 # ADR 232 — The canvas context menu is made of commands
 
-- **Status:** Accepted 2026-10-19.
+- **Status:** Accepted 2026-10-19. Amended 2026-12-17: target-typed menus, see
+  [ADR 1248](1248-direct-layout-decisions.md).
 - **Scope:** `packages/shell/src/chrome/CanvasContextMenu.tsx`, `apps/canvas/src/canvas-context-menu.tsx`,
   `packages/shell/src/registries/keybinding.ts` (Alt chords by physical key).
 
@@ -32,3 +33,34 @@ the same `when` predicates as the menus.
   commands that open them. No module contributes a context menu today (none existed inside raster frames
   either); a contribution type for plugin rows is a later, contract-level decision.
 - Panel row context menus are not added: the audit asks for the canvas one.
+
+## Amendment (2026-12-17): a menu for each target
+
+Amended 2026-12-17: the menu is built for what it is about, see
+[ADR 1248](1248-direct-layout-decisions.md) (the brief's 08.13–08.18 and 07.09; Direct Layout
+track MN-3). The rows stay commands (§1).
+
+- **Targets.** `apps/canvas/src/commands/context-menus.ts` holds the rows of six targets: a text
+  range (08.13), a placed picture (08.14), the selected objects, with their count in Delete
+  (08.15), a table cell, its row and column named (08.16), an empty page, its number named
+  (08.17), and the pasteboard, which only changes the view (08.18). A module adds rows under
+  `Context/<target>/…` (the reserved addresses of ADR 1218 as amended); a toggle shows the menu
+  bar's check.
+- **§2 as amended.** A right-click selects what it lands on first, as before. In the text being
+  edited it keeps the text and opens the text's (or the cell's) menu. On an empty spot of a page
+  it opens THAT page's menu (`pagePointAt` names the page) and the selection stays as it was;
+  outside every page it opens the pasteboard's.
+- **§3 as amended.** Shift+F10 builds the menu for the selection's target: for text or a cell it
+  opens below the start of the range (or at the caret), so the menu leaves the text in view;
+  otherwise at the selection's centre; with nothing selected, the page in view's menu at the
+  view's centre. Every opening builds its own rows, and one a newer opening overtook shows
+  nothing.
+- **Select object here** (07.09). Over objects the menu leads with a chooser of the objects
+  under the pointer, front to back, each by its name, its layer and its type, or "Locked"
+  ("Headline · Type · Text frame"), with "Open Layers · N matches". Hovering or focusing a row
+  outlines that object on the canvas (`PICK_PREVIEW`, drawn by `overlays/hover-preselect.tsx`);
+  choosing one reads the objects under the point again and selects it only if it is still there.
+  An answer a newer press or document change overtook is dropped (UXI-OWN-008).
+
+Tests: `apps/canvas/test/unit/commands/context-menus.test.ts` and the release check RC3 under
+`apps/canvas/tests/e2e/direct-layout/menus/`.
