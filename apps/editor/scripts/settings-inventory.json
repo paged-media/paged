@@ -901,6 +901,17 @@
         ["getItem", "AUTHOR_KEY"],
         ["setItem", "AUTHOR_KEY"]
       ]
+    },
+    {
+      "key": "paged.settings.probe",
+      "storage": "localStorage",
+      "reason": "an embedded editor's write test (editor ADR 1252): one key written and removed at once, to tell whether the settings store keeps anything (a sandboxed frame or a full store refuses the write), so the Settings directory can mark the user's changes session-only; nothing is kept.",
+      "source": "apps/editor/apps/canvas/src/embed/host-settings.ts",
+      "marker": "\"paged.settings.probe\"",
+      "sites": [
+        ["setItem", "key"],
+        ["removeItem", "key"]
+      ]
     }
   ]
 }

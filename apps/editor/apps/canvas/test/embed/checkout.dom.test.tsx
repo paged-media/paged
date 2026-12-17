@@ -92,7 +92,8 @@ async function customer(host: ReturnType<typeof shop>) {
     role: () => "filler",
     submit: (r) => host.submit(r),
     submitStatus: (id) => host.status(id),
-    timeoutMs: 80,
+    // Long enough for the assertions on the pending request to run first.
+    timeoutMs: 1_000,
     emit: () => {},
     watch: (listener) => m.client.subscribe(() => listener()),
   });
@@ -146,7 +147,7 @@ describe("the basket and the receipt", () => {
     );
     // The reply never comes: unconfirmed, and the status is asked first.
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 1_100));
     });
     await settle();
     expect(q(m, "[data-checkout-unconfirmed]")).not.toBeNull();
@@ -223,7 +224,7 @@ describe("the basket and the receipt", () => {
     m.unmount();
   });
 
-  test("DL-14.07 (form) — a new price during review is said, and the basket waits for the review again", async () => {
+  test("14.07 at the form: a new price during review is said, and the basket waits for the review again", async () => {
     const host = shop();
     const { m, session } = await customer(host);
     await settle();

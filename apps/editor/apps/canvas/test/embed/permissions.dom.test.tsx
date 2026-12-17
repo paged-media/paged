@@ -272,7 +272,7 @@ describe("one permission check, every door", () => {
     m.unmount();
   });
 
-  test("DL-R07 (part) — permissions the editor does not know cannot enlarge it: ignored and reported", async () => {
+  test("R07, in part: permissions the editor does not know cannot enlarge it: ignored and reported", async () => {
     const m = await mountShell([]);
     // The profile switched export off as a feature.
     await act(async () =>

@@ -53,7 +53,7 @@ describe("template form progress", () => {
     row("e", null, true),
   ];
 
-  test("DL-14.03 (count) — only required fields count toward completion; blank text is empty", () => {
+  test("14.03's count: only required fields count toward completion; blank text is empty", () => {
     expect(rows.map(fieldFilled)).toEqual([true, false, false, true, false]);
     expect(formProgress(rows)).toEqual({
       counts: "required",

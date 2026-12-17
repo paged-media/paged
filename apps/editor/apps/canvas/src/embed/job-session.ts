@@ -148,7 +148,8 @@ export interface JobSessionDoors {
     CanvasClient,
     "templateFields" | "setTemplateFields" | "exportPaged" | "openDocument"
   > &
-    Pick<CanvasClient, "editMark">;
+    Pick<CanvasClient, "editMark"> &
+    Partial<Pick<CanvasClient, "documentRevision">>;
   /** Open bytes as the document; true once the document landed. */
   open(file: { bytes: Uint8Array; name: string }): Promise<boolean>;
   /** A second engine with `bytes` open; null when the editor has none.
@@ -250,7 +251,16 @@ export function mint(prefix: string): string {
 
 export function createJobSession(doors: JobSessionDoors): JobSession {
   const { client } = doors;
-  const revision = () => documentRevision(client);
+  // The engine's revision restarts with each document it opens. A job's
+  // tags only grow, so a job whose document is opened again (put back
+  // after a later job failed) continues from the highest it has named.
+  let lift = 0;
+  let highest = 0;
+  const revision = () => {
+    const now = documentRevision(client) + lift;
+    if (now > highest) highest = now;
+    return now;
+  };
   const model = createJobModel({ revision });
   let quote: (HostQuote & { readonly jobId: string }) | null = null;
   let approved: ReviewState["approved"] = null;
@@ -371,7 +381,10 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
         : null;
     const putBack = async () => {
       if (!keep || !previous) return;
+      const before = highest;
       await doors.open({ bytes: keep, name });
+      lift = 0;
+      lift = before + 1 - revision();
       // The previous job is still the active one; its document is the
       // reopened one.
       model.activate(previous.jobId, client.openDocument);

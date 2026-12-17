@@ -97,6 +97,8 @@ export async function mountShell(
     role?: Role;
     features?: Readonly<Record<string, boolean>>;
     children?: ReactNode;
+    /** Where the host page puts the editor; the page's body by default. */
+    container?: HTMLElement;
   } = {},
 ): Promise<Mounted & { client: CanvasClient }> {
   const { worker } = await headlessEngine();
@@ -111,7 +113,7 @@ export async function mountShell(
   const scope = createEditorScope();
   setEditorStorage(scope, memoryStorage());
   const host = document.createElement("div");
-  document.body.append(host);
+  (options.container ?? document.body).append(host);
   let registries: ShellRegistries | null = null;
   let paged: PagedEditor | null = null;
   let view!: ReturnType<typeof render>;

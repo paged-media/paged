@@ -380,6 +380,7 @@ describe("embedded jobs over the engine", () => {
     const [a, b] = [await templateBytes(CARD), await templateBytes(CARD)];
     const { client, session } = await editor(hostAdapter(), { trial: false });
     await session.load({ bytes: a, jobId: "A", values: { name: "Ada" } });
+    const before = session.tag()!;
     await session
       .load({ bytes: b, jobId: "B", values: { name: "Bartholomew Baxter" } })
       .catch(() => {});
@@ -388,6 +389,10 @@ describe("embedded jobs over the engine", () => {
       kind: "text",
       text: "Ada",
     });
+    // A's document was opened again, and A's tags still only grow: the
+    // host does not take what follows for stale.
+    expect(session.tag()!.jobId).toBe("A");
+    expect(session.tag()!.revision).toBeGreaterThan(before.revision);
   });
 
   test("initial values the template refuses mean no job: a typed invalidValues, with the problems", async () => {

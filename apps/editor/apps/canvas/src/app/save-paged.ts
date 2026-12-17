@@ -57,6 +57,8 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { documentRevision } from "../embed/revision";
+
 const M = defineMessages("app.savePaged", {
   pagedDocument: "Paged document",
 });
@@ -190,6 +192,9 @@ async function runSave(
   // What the bytes hold: an edit landing while they are written out is
   // not part of this save.
   const savedMark = client.editMark;
+  // The revision the host is told these bytes hold: the job tags' number
+  // (editor ADR 1252), read at the same moment as the mark.
+  const savedRevision = documentRevision(client);
   let baseName = ctx.sourceName || "document";
   try {
     const meta = await client.documentMeta();
@@ -211,7 +216,7 @@ async function runSave(
   if (ctx.hostSave) {
     report.dispatch({ type: "sync-started", target: { kind: "host" } });
     try {
-      await ctx.hostSave({ bytes, name: baseName, revision: savedMark });
+      await ctx.hostSave({ bytes, name: baseName, revision: savedRevision });
     } catch (err) {
       report.dispatch({
         type: "sync-failed",

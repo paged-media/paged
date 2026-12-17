@@ -17,20 +17,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The open document's revision, for the job tags of editor ADR 1252. Until
-// the engine answers every mutation, undo and export with its own
-// `{docId, revision}` (engine protocol 91, the Direct Layout plan's EN-1),
-// the revision is the client's edit mark: how many replies that may have
-// changed the document have arrived (`CanvasClient.editMark`). It only
-// grows, so a result read at an older revision is told apart from a newer
-// one. This function is the one place that reads it: when protocol 91 is
-// in, it reads the engine's revision instead and nothing else changes.
+// The open document's revision, for the job tags of editor ADR 1252: the
+// engine's own (protocol 91, engine ADR 1389), which every change reply
+// carries with its document and which only moves forward, an undo
+// included. Before the engine has named a document (no document, or a
+// client that predates protocol 91, as some test doubles do) it is the
+// client's edit mark, which also only grows. This function is the one
+// place that reads it.
 
 import type { CanvasClient } from "@paged-media/client";
 
 /** The revision of the document `client` holds now. */
 export function documentRevision(
-  client: Pick<CanvasClient, "editMark">,
+  client: Pick<CanvasClient, "editMark"> &
+    Partial<Pick<CanvasClient, "documentRevision">>,
 ): number {
-  return client.editMark;
+  return client.documentRevision?.revision ?? client.editMark;
 }

@@ -28,6 +28,7 @@ import { covers } from "@paged-media/test-kit";
 import {
   COMPACT_MAX_WIDTH_PX,
   CockpitLayout,
+  EditorRoot,
   REGION_IDS,
   TOUCH_TARGET_PX,
   chromeRegionsOf,
@@ -121,11 +122,19 @@ const ZOOM_COMMANDS = [
 ];
 
 /** The cockpit's work area of a fill shape, with the form registered. */
-function layout(compact: CompactLayout | null) {
+function layout(compact: CompactLayout | null, { root = false } = {}) {
   const contribution: PanelContribution = {
     id: "test.cockpit",
     title: "Cockpit",
-    component: () => <CockpitLayout canvasComponent={Canvas} />,
+    // `root`: inside the editor's own root element, whose width the
+    // layout measures (a host page's column, not the window).
+    component: root
+      ? () => (
+          <EditorRoot>
+            <CockpitLayout canvasComponent={Canvas} />
+          </EditorRoot>
+        )
+      : () => <CockpitLayout canvasComponent={Canvas} />,
   } as PanelContribution;
   return mountPanel(contribution, {
     chrome: chromeFor(compact),
@@ -213,7 +222,7 @@ describe("a name being typed while the editor is resized (the brief's 14.03)", (
   test("DL-14.03 — through 721, 720, 719 and 390 px the input, its caret and its focus survive, and empty optional artwork does not block review", async () => {
     covers("panel:paged.template.form");
     setWidth(1024);
-    const h = await layout("form-first");
+    const h = await layout("form-first", { root: true });
     await requiredField(h, "name", "text", true, 100);
     await requiredField(h, "artwork", "image", false, 200);
     const input = () =>
@@ -227,10 +236,30 @@ describe("a name being typed while the editor is resized (the brief's 14.03)", (
       await h.user.keyboard("{ArrowLeft}".repeat(6));
     });
     expect([input().selectionStart, input().selectionEnd]).toEqual([3, 3]);
+    // An input method is composing the rest of the name while the editor
+    // (only the editor: the window stays 1024 px wide) is resized.
+    await h.act(async () => {
+      input().dispatchEvent(
+        new CompositionEvent("compositionstart", { bubbles: true, data: "" }),
+      );
+      input().dispatchEvent(
+        new CompositionEvent("compositionupdate", {
+          bubbles: true,
+          data: "a",
+        }),
+      );
+    });
+    const editor = h.root.querySelector<HTMLElement>("[data-paged-editor]")!;
+    expect(editor).not.toBeNull();
+    let editorWidth = 1024;
+    const measure = editor.getBoundingClientRect.bind(editor);
+    editor.getBoundingClientRect = () =>
+      ({ ...measure().toJSON(), width: editorWidth }) as DOMRect;
     const bands: string[] = [];
     for (const px of [721, 720, 719, 390]) {
       await h.act(async () => {
-        setWidth(px);
+        editorWidth = px;
+        // What a ResizeObserver on the editor reports; happy-dom has none.
         window.dispatchEvent(new Event("resize"));
       });
       await h.settle();
@@ -248,6 +277,12 @@ describe("a name being typed while the editor is resized (the brief's 14.03)", (
     // first, folded preview and all.
     expect(bands).toEqual(["medium", "medium", "narrow", "phone"]);
     expect(h.root.querySelector("[data-preview-toggle]")).not.toBeNull();
+    expect(window.innerWidth).toBe(1024);
+    await h.act(async () => {
+      input().dispatchEvent(
+        new CompositionEvent("compositionend", { bubbles: true, data: "a" }),
+      );
+    });
     // Nothing was written yet: the draft is still the customer's.
     const before = await h.client.templateFields();
     expect(before.find((r) => r.field.name === "name")!.value).toEqual({

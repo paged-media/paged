@@ -153,20 +153,23 @@ function PictureInput({
   );
 }
 
+const FIT_SELECTION = "paged.view.fitSelection";
+
 /** The form's drafts and the field that had the caret, per editor: kept
  *  while the form is mounted anew (the brief's 14.03). */
 const FIELD_DRAFTS = scoped("templateForm.drafts", () => {
   const drafts = new Map<string, string>();
-  let focus: FieldCaret | null = null;
+  let held: FieldCaret | null = null;
   return {
     draft: (name: string) => drafts.get(name) ?? null,
     keep(name: string, text: string | null) {
       if (text === null) drafts.delete(name);
       else drafts.set(name, text);
     },
-    caret: () => focus,
-    keepCaret(caret: FieldCaret) {
-      focus = caret;
+    /** The field that had the focus when the form was taken down. */
+    held: () => held,
+    hold(caret: FieldCaret | null) {
+      held = caret;
     },
   };
 });
@@ -211,31 +214,30 @@ function FieldRow({
   };
   const wrapper = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
-    const at = kept.caret();
-    if (at?.name !== field.name) return;
-    // Focus that went to another control stays there.
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
     const input = wrapper.current?.querySelector<
       HTMLInputElement | HTMLTextAreaElement
-    >(`[data-field-input]`);
-    if (!input) return;
-    input.focus();
-    if (at.start !== null)
-      input.setSelectionRange(at.start, at.end ?? at.start);
-  }, [kept, field.name]);
-  const noteCaret = (e: {
-    currentTarget: {
-      selectionStart: number | null;
-      selectionEnd: number | null;
+    >("[data-field-input]");
+    const at = kept.held();
+    if (input && at?.name === field.name) {
+      kept.hold(null);
+      // Focus that went to another control meanwhile stays there.
+      const active = document.activeElement;
+      if (!active || active === document.body) {
+        input.focus();
+        if (at.start !== null)
+          input.setSelectionRange(at.start, at.end ?? at.start);
+      }
+    }
+    return () => {
+      // Taken down with the focus in it: the next mount takes it back.
+      if (input && document.activeElement === input)
+        kept.hold({
+          name: field.name,
+          start: input.selectionStart,
+          end: input.selectionEnd,
+        });
     };
-  }) => {
-    kept.keepCaret({
-      name: field.name,
-      start: e.currentTarget.selectionStart,
-      end: e.currentTarget.selectionEnd,
-    });
-  };
+  }, [kept, field.name]);
   const [message, setMessage] = useState<string | null>(null);
   const label = field.label ?? field.name;
   const max = field.constraints?.maxLength ?? null;
@@ -288,6 +290,19 @@ function FieldRow({
     );
     if (reply.kind === "mutationFailed")
       setMessage(refusalText(reply.payload.error));
+  };
+
+  const { setElementSelection } = useSelection();
+  const registries = useRegistries();
+  const showOnPage = async () => {
+    if (!row.elementId) return;
+    setElementSelection([row.elementId]);
+    const commands = registries.commands;
+    if (
+      commands.get(FIT_SELECTION) &&
+      commands.offered?.(FIT_SELECTION) !== false
+    )
+      await commands.invoke(FIT_SELECTION);
   };
 
   const replacePicture = async () => {
@@ -356,20 +371,8 @@ function FieldRow({
         "data-field-input": field.name,
         // 16 px keeps a phone from zooming the page into the field.
         style: touch ? { ...touchStyle, fontSize: 16 } : undefined,
-        onChange: (e: {
-          currentTarget: {
-            value: string;
-            selectionStart: number | null;
-            selectionEnd: number | null;
-          };
-        }) => {
-          setDraft(e.currentTarget.value);
-          noteCaret(e);
-        },
-        onFocus: noteCaret,
-        onSelect: noteCaret,
-        onKeyUp: noteCaret,
-        onPointerUp: noteCaret,
+        onChange: (e: { currentTarget: { value: string } }) =>
+          setDraft(e.currentTarget.value),
         onBlur: commitText,
       };
       control = multiline ? (
@@ -512,7 +515,18 @@ function FieldRow({
         ) : null}
         {row.overset ? (
           <StatusLine tone="warn" attr="data-field-overset">
-            {strings.t(FORM.overset)}
+            {strings.t(FORM.overset)}{" "}
+            {/* The brief's 14.05: the page shows where it does not fit. */}
+            {row.elementId ? (
+              <button
+                type="button"
+                data-field-show={field.name}
+                style={{ ...touchStyle, color: "var(--pg-link)" }}
+                onClick={() => void showOnPage()}
+              >
+                {strings.t(FORM.showOnPage)}
+              </button>
+            ) : null}
           </StatusLine>
         ) : null}
         <StatusLine tone="error" attr="data-field-problem">
