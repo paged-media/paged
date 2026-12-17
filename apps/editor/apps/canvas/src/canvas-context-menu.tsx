@@ -25,6 +25,8 @@
 // under the pointer; a click on empty canvas keeps the selection. Shift+F10
 // and the context-menu key open it from the keyboard (the command
 // `paged.edit.contextMenu`), at the selection's centre or the view's.
+// Every opening, by either route, builds the menu for its own target: the
+// rows and the objects under the point never carry over from the last one.
 //
 // The rows are commands — the clipboard, Arrange, Group, Lock and Hide
 // (F-41), Delete, Select all — each greyed by its own `when`.
@@ -42,7 +44,9 @@ import {
   ownsEvent,
   queryEditor,
   interactionCoordinatorOf,
+  scoped,
   scopeOf,
+  useEditorScope,
   usePaged,
   type CommandContribution,
   type ContextMenuEntry,
@@ -237,6 +241,12 @@ function keyboardPoint(paged: PagedEditor): [number, number] {
   return [r.left + r.width / 2, r.top + r.height / 2];
 }
 
+/** The keyboard's way in, per editor: the host mounted in it, which builds
+ *  the menu for the keyboard's target before it opens. */
+const KEYBOARD_OPENER = scoped("canvasContextMenuKeyboard", () => ({
+  open: null as (() => void) | null,
+}));
+
 export const CANVAS_CONTEXT_MENU_COMMAND: CommandContribution = {
   id: PAGED_EDIT_CONTEXT_MENU,
   get title() {
@@ -244,8 +254,14 @@ export const CANVAS_CONTEXT_MENU_COMMAND: CommandContribution = {
   },
   category: "Edit",
   handler: (paged) => {
+    const scope = scopeOf(paged);
+    const open = scope.get(KEYBOARD_OPENER).open;
+    if (open) {
+      open();
+      return;
+    }
     const [x, y] = keyboardPoint(paged as PagedEditor);
-    openCanvasContextMenu(scopeOf(paged), x, y);
+    openCanvasContextMenu(scope, x, y);
   },
 };
 
@@ -423,57 +439,102 @@ export function frameSurfaceRows(paged: PagedEditor): ContextMenuEntry[] {
     .concat(VERB_MENU_ROWS);
 }
 
-/** The right-click door and the menu itself. Render inside PagedShell. */
+/** What one opening of the menu shows. */
+interface Opening {
+  entries: readonly ContextMenuEntry[];
+  objects: readonly PickableObject[];
+}
+
+/** The right-click door, the keyboard's, and the menu itself. Render
+ *  inside PagedShell. */
 export function CanvasContextMenuHost() {
   const paged = usePaged();
-  const [entries, setEntries] =
-    useState<readonly ContextMenuEntry[]>(CANVAS_CONTEXT_MENU);
-  const [objects, setObjects] = useState<readonly PickableObject[]>([]);
+  const scope = useEditorScope();
+  const [shown, setShown] = useState<Opening>({
+    entries: CANVAS_CONTEXT_MENU,
+    objects: [],
+  });
   // The live editor for the document listener (ADR 229: written in a
   // layout effect, read in the event).
   const pagedRef = useRef(paged);
   useLayoutEffect(() => {
     pagedRef.current = paged;
   });
+  // The openings begun so far: one still resolving its target (a hit test,
+  // the objects under the pointer) shows nothing once a newer one began.
+  const openings = useRef(0);
   useEffect(() => {
+    // Every opening replaces both the rows and the picker, so nothing of
+    // the last one stays: a frame surface's rows, or the objects under an
+    // earlier pointer, offered again from Shift+F10 over another target.
+    const show = (opening: number, next: Opening, x: number, y: number) => {
+      if (opening !== openings.current) return;
+      setShown(next);
+      openCanvasContextMenu(scope, x, y);
+    };
     const onContextMenu = (e: MouseEvent) => {
       const target = e.target as Element | null;
       const viewport = target?.closest?.(VIEWPORT);
       // This editor's viewport only: a page may hold two.
-      if (!viewport || !ownsEvent(editorRootOf(scopeOf(pagedRef.current)), e))
-        return;
+      if (!viewport || !ownsEvent(editorRootOf(scope), e)) return;
       e.preventDefault();
+      const opening = ++openings.current;
       const { clientX, clientY } = e;
+      const editor = pagedRef.current;
       // Inside a frame surface: its bundle's rows, and no page-item hit
       // test (the surface already chose what the right-click is about).
       if (target?.closest?.(`[${FRAME_SURFACE_ATTR}]`)) {
-        const rows = frameSurfaceRows(pagedRef.current);
+        const rows = frameSurfaceRows(editor);
         if (rows.length === 0) return;
-        setEntries(rows);
-        openCanvasContextMenu(scopeOf(pagedRef.current), clientX, clientY);
+        show(opening, { entries: rows, objects: [] }, clientX, clientY);
         return;
       }
-      setEntries(CANVAS_CONTEXT_MENU);
-      setObjects([]);
-      const editor = pagedRef.current;
       void selectUnder(editor, viewport, clientX, clientY)
         .catch(() => undefined)
         .then(() =>
           pickablesAt(editor, viewport, clientX, clientY).catch(() => []),
         )
-        .then((picks) => {
-          setObjects(picks);
-          openCanvasContextMenu(scopeOf(editor), clientX, clientY);
-        });
+        .then((objects) =>
+          show(
+            opening,
+            { entries: CANVAS_CONTEXT_MENU, objects },
+            clientX,
+            clientY,
+          ),
+        );
     };
+    // Shift+F10 and the context-menu key: the keyboard's target is the
+    // frame surface that holds the focus, else the selection. It has no
+    // point on the canvas, so no objects under one (the stacking commands
+    // step through overlaps from the keyboard).
+    const fromKeyboard = () => {
+      const opening = ++openings.current;
+      const editor = pagedRef.current;
+      const [x, y] = keyboardPoint(editor);
+      const focused = document.activeElement;
+      const viewport = queryEditor(editorRootOf(scope), VIEWPORT);
+      const inSurface =
+        !!focused &&
+        !!viewport?.contains(focused) &&
+        !!focused.closest(`[${FRAME_SURFACE_ATTR}]`);
+      const entries = inSurface
+        ? frameSurfaceRows(editor)
+        : CANVAS_CONTEXT_MENU;
+      if (entries.length === 0) return;
+      show(opening, { entries, objects: [] }, x, y);
+    };
+    const keyboard = scope.get(KEYBOARD_OPENER);
+    keyboard.open = fromKeyboard;
     document.addEventListener("contextmenu", onContextMenu, true);
-    return () =>
+    return () => {
       document.removeEventListener("contextmenu", onContextMenu, true);
-  }, []);
+      if (keyboard.open === fromKeyboard) keyboard.open = null;
+    };
+  }, [scope]);
   return (
     <CanvasContextMenu
-      entries={entries}
-      objects={objects}
+      entries={shown.entries}
+      objects={shown.objects}
       onPick={(id) => void selectIds(pagedRef.current, [id]).catch(() => {})}
     />
   );
