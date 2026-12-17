@@ -304,6 +304,18 @@ const asText = (v) =>
       ? { pattern: v.glob }
       : { unknown: true };
 
+/** A menu row's `formerPaths` (editor ADR 1248): the addresses it had
+ *  before a move, when written as a literal list of strings. */
+function formerPathsOf(node) {
+  const list = unwrap(node);
+  if (list?.type !== "ArrayExpression") return undefined;
+  const paths = list.elements
+    .map((e) => unwrap(e))
+    .filter((e) => e?.type === "StringLiteral")
+    .map((e) => e.value);
+  return paths.length > 0 ? paths : undefined;
+}
+
 // ── host (the editor itself) ─────────────────────────────────────────
 
 const HOST_ROOTS = ["apps/editor/apps/canvas/src", "apps/editor/packages"];
@@ -365,6 +377,7 @@ function scanShapes(ev, root, files, origin, owner) {
               : null;
           found.menu.push({
             ...(path === null ? { unknown: true } : asText(path)),
+            formerPaths: formerPathsOf(val("formerPaths")),
             command:
               typeof command === "string"
                 ? command
@@ -547,7 +560,14 @@ function pluginScan(ev, root, bundle) {
         )) {
           if (typeof path !== "string" || typeof command !== "string")
             out.unresolved.push({ kind: "menu", at, file: f });
-          else out.menu.push({ id: path, command, at, file: f });
+          else
+            out.menu.push({
+              id: path,
+              command,
+              at,
+              file: f,
+              formerPaths: formerPathsOf(v("formerPaths")),
+            });
         }
       } else {
         if (!v("key") || !v("command")) {
@@ -795,6 +815,7 @@ export function enumerateSurface(root) {
           owner: s.owner,
           source: s.at,
           command: s.command,
+          ...(s.formerPaths ? { formerPaths: s.formerPaths } : {}),
         });
       else if (s.pattern !== undefined) patterns.push({ kind, ...s });
       else unresolved.push({ kind, at: s.at, file: s.file });
@@ -863,7 +884,12 @@ export function enumerateSurface(root) {
         });
     const scan = pluginScan(ev, root, b);
     for (const m of scan.menu)
-      add("menu", m.id, { ...rest, source: m.at, command: m.command });
+      add("menu", m.id, {
+        ...rest,
+        source: m.at,
+        command: m.command,
+        ...(m.formerPaths ? { formerPaths: m.formerPaths } : {}),
+      });
     for (const k of scan.keybinding)
       add("keybinding", k.id, { ...rest, source: k.at, command: k.command });
     for (const u of scan.unresolved) unresolved.push(u);
