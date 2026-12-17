@@ -1,6 +1,7 @@
 # ADR 275 — Features gate what is offered, over surface ids
 
-- **Status:** Accepted 2026-10-22.
+- **Status:** Accepted 2026-10-22. Amended 2026-12-17: a `menu:` id is a route's address
+  ([ADR 1248](1248-direct-layout-decisions.md)).
 - **Scope:** `packages/shell/src/state/features.ts`; the feature gate in
   `registries/command.ts` (`offered`, `invoke`), `registries/keybinding.ts`, `registries/types.ts`
   (`entryApplies`), `state/registries-context.tsx` (`ShellRegistries.features`); the surfaces that
@@ -75,3 +76,16 @@ conformance gate does not see them.
 - [ADR 227](227-surface-conformance.md) — the surface ids features reuse
 - [ADR 209](209-command-is-the-action-primitive.md) — the one door the command gate sits in
 - [ADR 249](249-offered-only-where-it-applies.md) — applicability, which features extend
+
+## Amendment (2026-12-17): a `menu:` id is a route's address
+
+Since [ADR 1248](1248-direct-layout-decisions.md) (amending
+[ADR 1218](1218-commands-say-why-they-do-not-apply.md) §5) a menu row is a command's route,
+whose identity is its command and its route name. The `menu:` kind keeps its ids: a `menu:` id
+is the route's address, the path it sits at and its label, which is what the menu gate
+matches and what `feature-ids.json` lists ("menu paths" above). Because the address is no
+longer the row's identity, a row can move; its old id then leaves `feature-ids.json` through a
+deprecation filed from the route's `formerPaths` (`scripts/feature-ids.mjs
+--deprecate-moved`, PM-0013 amendment 2), never by hand. The same deprecation list also names
+renamed profile regions (`region:<id>`); they are places of the profile, not features, and
+`feature-ids.mjs` holds them to the profile's `REGION_IDS`.
