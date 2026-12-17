@@ -185,3 +185,15 @@ resolves; the bridge fails the init with the code; the URL stays lenient and rep
 preset), `apps/canvas/test/panels/runtime-notices.dom.test.tsx` ("the profile notice", in
 English and German) and `packages/shell/test/profile/profile.test.ts` (the closest preset, the
 problem codes).
+
+## Amendment — 2026-12-17: the Direct Layout regions
+
+Two region ids join `REGION_IDS` (`packages/shell/src/profile/types.ts`) and `@paged-media/editor`'s
+`RegionId` (held to it by `test/conformance.ts` in both directions): `shelf`, the Direct Layout
+workspace's bottom shelf, and `document-row`, its row above the canvas
+([ADR 1251](1251-direct-layout-shell.md)). The cockpit has neither and ignores them. For the
+deprecation window two cockpit ids are aliases in the Direct Layout workspace: `mode-bar` set to
+null hides the shelf as well, and `panel-rail` set to null hides the groups' tab strips, each
+group then showing its panel without tabs, so a profile written for the cockpit keeps its meaning
+([ADR 1248](1248-direct-layout-decisions.md), the conflict row of ADRs 259, 274, 283, 284 and
+213). Evidence: `apps/canvas/test/shell/direct-layout.dom.test.tsx` ("aliases").

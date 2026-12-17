@@ -112,3 +112,11 @@ the cockpit adapts to the width it is given: the left dock collapses to a rail w
 laptop-width workspace, and both docks become overlays on a narrow one; the Focus workspace hides
 everything but the canvas and the tool rail. The modes and their slots are unchanged; panels
 still do not float or pop out ([ADR 1208](1208-docks-are-resizable-and-the-workspace-adapts.md)).
+
+## Amendment 2026-12-17
+
+Superseded in part 2026-12-17 by [ADR 1248](1248-direct-layout-decisions.md), Direct Layout
+grouped docks; the cockpit remains until the flip. The Direct Layout workspace
+([ADR 1251](1251-direct-layout-shell.md)) arranges panels in groups with their own tabs, behind
+the profile feature `workspace.directLayout`; this record still describes the cockpit, the
+default until then.
