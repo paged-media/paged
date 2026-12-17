@@ -49,6 +49,7 @@ import { useTextReveal } from "./use-text-reveal";
 import { usePageGoTo } from "./use-page-go-to";
 import { usePageNavigator } from "./use-page-navigator";
 import { registerCanvasCommands } from "../register-commands";
+import { registerHostControls } from "../../control-bar/contributions";
 
 /**
  * Canvas-app integration: legacy keyboard + camera + text-editing
@@ -184,6 +185,8 @@ export function CanvasAppIntegration() {
   // a registry changes. The registries' dedupe-by-id contract means
   // re-registration is safe (the dispose from the previous run drops the
   // stale handler before we add the new one).
+  // Editor ADR 1252 — the host's controls of the Direct Layout bar.
+  useEffect(() => registerHostControls(registries), [registries]);
   useEffect(
     () =>
       registerCanvasCommands({

@@ -396,6 +396,8 @@ export {
   layoutPageRects,
   type ShellPageRect,
 } from "./cockpit/canvas-frame/page-layout";
+// The words for a load's stage (the canvas, the header, the bar's Opening).
+export { loadingWords } from "./cockpit/canvas-frame/LoadingStatus";
 export type {
   ToolOptionsSpec,
   ToolOptionField,
