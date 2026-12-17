@@ -106,6 +106,9 @@
     },
     "packages/ui/src/icons/Icon.tsx": {
       "warnedUnknownIcons": "Warn-once bookkeeping for the console: an unknown icon name is a build problem, said once per page."
+    },
+    "packages/shell/src/state/open-file-handle.ts": {
+      "pending": "The handle each picked File was read through, keyed by that File object until its load lands: a File is produced by one editor's picker and loaded only by that editor, so the entry is per editor by construction, and a WeakMap lets it go with the File."
     }
   }
 }
