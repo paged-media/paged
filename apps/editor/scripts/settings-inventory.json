@@ -164,6 +164,26 @@
       ]
     },
     {
+      "id": "paged.workspace.focusRegions",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.workspace.focusRegions",
+      "scope": "workspace",
+      "default": {
+        "contextToolbar": true,
+        "toolRail": false,
+        "docks": false,
+        "shelf": true
+      },
+      "effect": "View ▸ Focus workspace options… (the Direct Layout body; the brief's 07.12, editor ADR 1208 amendment of 2026-12-17): which regions stay visible while the Focus workspace is on (the context toolbar, the tools on the left, the panel docks, the page and zoom controls of the shelf); the header and the document row always clear. Preview, print simulation and the fit are not part of it. Read field by field (ADR 247) through the editor's storage adapter",
+      "source": "apps/editor/packages/shell/src/layout/direct/focus-regions.ts",
+      "marker": "\"paged.workspace.focusRegions\"",
+      "sites": [
+        ["getItem", "FOCUS_REGIONS_KEY"],
+        ["setItem", "FOCUS_REGIONS_KEY"]
+      ]
+    },
+    {
       "id": "paged.adaptiveWorkspace",
       "kind": "preference",
       "storage": "localStorage",
@@ -361,6 +381,21 @@
         ["getItem", "TAB_HIDES_PANELS_KEY"],
         ["setItem", "TAB_HIDES_PANELS_KEY"],
         ["removeItem", "TAB_HIDES_PANELS_KEY"]
+      ]
+    },
+    {
+      "id": "paged.keyboard.chromeToggleChord",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.keyboard.chromeToggleChord",
+      "default": "absent (Cmd/Ctrl+\\ alone)",
+      "effect": "Edit ▸ Settings ▸ Panel-hide shortcut… (ADR 1201 D-03, amendment of 2026-12-17): a chord of the user's own for paged.view.toggleChrome, written as the registry writes keys (`cmd+shift+h`; cmd is Primary and both twins are bound), beside the host-reserved Cmd/Ctrl+\\, which always stays; refused when it would type, when the host or the browser keeps it, or when another command uses it; removed when the user goes back to the default alone",
+      "source": "apps/editor/packages/shell/src/focus/chrome-chord.ts",
+      "marker": "\"paged.keyboard.chromeToggleChord\"",
+      "sites": [
+        ["getItem", "CHROME_CHORD_KEY"],
+        ["removeItem", "CHROME_CHORD_KEY"],
+        ["setItem", "CHROME_CHORD_KEY"]
       ]
     },
     {

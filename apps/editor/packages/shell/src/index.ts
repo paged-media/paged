@@ -1033,6 +1033,29 @@ export {
   type PanelLock,
   type PanelLocks,
 } from "./layout/direct/PanelLock";
+// The Focus workspace's regions (the brief's 07.12), SH-2.
+export {
+  DEFAULT_FOCUS_REGIONS,
+  FOCUS_REGIONS_KEY,
+  focusRegionsOf,
+  readFocusRegions,
+  setFocusRegions,
+  type FocusRegions,
+} from "./layout/direct/focus-regions";
+export { FOCUS_OPTIONS_COMMAND } from "./layout/direct/FocusOptionsDialog";
+// The panel-hide chord (ADR 1201 D-03, amendment of 2026-12-17).
+export {
+  CHROME_CHORD_KEY,
+  DEFAULT_CHROME_CHORDS,
+  checkChromeChord,
+  chordOfEvent,
+  chromeToggleChord,
+  normalizeChord,
+  setChromeToggleChord,
+  type ChordCheck,
+  type ChordRefusal,
+} from "./focus/chrome-chord";
+export { CHROME_CHORD_COMMAND } from "./shell/registration/useChromeToggles";
 
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {

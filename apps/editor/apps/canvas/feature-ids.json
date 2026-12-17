@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 994,
+    "command": 996,
     "keybinding": 217,
-    "menu": 717,
+    "menu": 719,
     "panel": 153,
     "tool": 123
   },
@@ -4451,6 +4451,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.preferences.chromeToggleChord",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.preferences.modifierHints",
       "kind": "command",
       "owner": "editor"
@@ -4772,6 +4777,11 @@
     },
     {
       "id": "command:paged.view.focusWorkspace",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.view.focusWorkspaceOptions",
       "kind": "command",
       "owner": "editor"
     },
@@ -6772,6 +6782,11 @@
     },
     {
       "id": "menu:Edit/Settings/Models…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings/Panel-hide shortcut…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -9402,6 +9417,11 @@
     },
     {
       "id": "menu:View/Focus workspace",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:View/Focus workspace options…",
       "kind": "menu",
       "owner": "editor"
     },

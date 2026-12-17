@@ -23,6 +23,14 @@ import { MODIFIER_HINTS } from "../../chrome/messages";
 import { placed } from "../../chrome/menu/placement";
 import { canvasHasPointerFocus } from "../../focus/canvas-surface";
 import {
+  chordBindings,
+  checkChromeChord,
+  setChromeToggleChord,
+  useChromeToggleChord,
+} from "../../focus/chrome-chord";
+import { CHORD } from "../../focus/chrome-chord-messages";
+import { openChromeChordDialog } from "../../focus/ChromeChordDialog";
+import {
   TAB_HIDES_PANELS_COMMAND,
   TOGGLE_CHROME_COMMAND,
   setTabHidesPanels,
@@ -40,6 +48,9 @@ import type { PagedEditor } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
 
 /** The chrome hide, as the body reads it. */
+/** Edit ▸ Settings ▸ Panel-hide shortcut… (ADR 1201 D-03, amended). */
+export const CHROME_CHORD_COMMAND = "paged.preferences.chromeToggleChord";
+
 export interface ChromeHide {
   /** The tool rail and the bars around the work area are hidden. */
   railHidden: boolean;
@@ -53,7 +64,9 @@ export interface ChromeHide {
  *  panels only; with the "Tab hides panels (InDesign)" preference on, Tab
  *  and Shift+Tab on a clicked-into canvas run them (ADR 1201, D-03). Pure
  *  state — the fixed slots simply unmount (canvas column stays). Registers
- *  the commands, their Edit ▸ Settings items and their keys. */
+ *  the commands, their Edit ▸ Settings items and their keys. The user may
+ *  add a chord of their own beside the host-reserved Cmd/Ctrl+\ (D-03's
+ *  amendment of 2026-12-17, focus/chrome-chord.ts). */
 export function useChromeToggles(): ChromeHide {
   const scope = useEditorScope();
   const registries = useRegistries();
@@ -160,6 +173,53 @@ export function useChromeToggles(): ChromeHide {
       for (const d of disposables) d.dispose();
     };
   }, [registries, scope]);
+
+  // The user's own panel-hide chord (both Primary twins), beside the
+  // host-reserved default above, re-registered when it changes.
+  const chord = useChromeToggleChord();
+  useEffect(() => {
+    if (chord === null) return;
+    const disposables = chordBindings(chord).map((key) =>
+      registries.keybindings.register({ key, command: TOGGLE_CHROME_COMMAND }),
+    );
+    return () => {
+      for (const d of disposables) d.dispose();
+    };
+  }, [registries, chord]);
+
+  // Edit ▸ Settings ▸ Panel-hide shortcut…: the dialog; with a payload
+  // `{ key }` (a script, a test) the chord is checked and kept at once
+  // (`key: null` goes back to the default alone), answering the check.
+  useEffect(() => {
+    const disposables = [
+      registries.commands.register({
+        id: CHROME_CHORD_COMMAND,
+        title: t(CHORD.command),
+        category: "View",
+        handler: (paged, payload) => {
+          const at = scopeOf(paged);
+          const key = (payload as { key?: unknown } | undefined)?.key;
+          if (key === undefined) {
+            openChromeChordDialog(at);
+            return undefined;
+          }
+          if (key === null) {
+            setChromeToggleChord(at, null);
+            return { ok: true, key: null };
+          }
+          if (typeof key !== "string")
+            return { ok: false, reason: "malformed" };
+          const check = checkChromeChord(key, registries.keybindings.list());
+          if (check.ok) setChromeToggleChord(at, check.key);
+          return check;
+        },
+      }),
+      registries.menus.register(placed(CHROME_CHORD_COMMAND)),
+    ];
+    return () => {
+      for (const d of disposables) d.dispose();
+    };
+  }, [registries]);
 
   return { railHidden, panelsHidden, setPanelsHidden };
 }

@@ -176,3 +176,19 @@ transient drop destination while a tab is dragged. "Adapt the workspace to the w
 nothing. The Fit menu of the shelf adds "Return to previous view" beside "Fit selection in
 window"; in a manual zoom a resize keeps the document point under the canvas centre, as decided
 above.
+## Amendment 2026-12-17: the Focus workspace in the Direct Layout body (the brief's 07.12)
+
+In the Direct Layout body ([ADR 1251](1251-direct-layout-shell.md)) Focus clears the regions the
+user chose instead of everything but the canvas and the tool rail. The header and the document row
+always clear; the context toolbar, the tools on the left, the panel docks and the shelf's page and
+zoom controls each stay or clear by a preference, the brief's defaults keeping the context toolbar
+and the page controls (`layout/direct/focus-regions.ts`, `paged.workspace.focusRegions`, read field
+by field). View ▸ Focus workspace options… chooses them and enters Focus; the Focus command still
+toggles at once. The regions are hidden by style, never unmounted, so the docks return at their
+widths with their panels. Entering records the keyboard focus's owner and leaving hands it back
+once the regions are drawn again (`useFocusOwnerReturn`, `focus/focus-return.ts`); the exit control
+names the shortcut this platform runs Focus with, read from the keybindings
+(`useFocusWorkspaceKey`), in both bodies. Preview (W), print simulation, the proof profile and the
+fit stay independent of Focus. The cockpit's Focus is unchanged. Tests:
+`apps/canvas/test/shell/direct-layout-focus.dom.test.tsx` (DL-07.12),
+`packages/shell/test/direct-layout/focus-regions.test.ts`.

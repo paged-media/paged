@@ -40,6 +40,7 @@ import { NewDocumentDialog } from "../chrome/NewDocumentDialog";
 import { RecoveryPrompt } from "../chrome/RecoveryPrompt";
 import { ReplaceDocumentPrompt } from "../chrome/ReplaceDocumentPrompt";
 import { DemoOverlay, DemoSpotlight } from "../demo/overlay";
+import { ChromeChordDialog } from "../focus/ChromeChordDialog";
 import { DropIntentOverlay } from "../overlays/drop-intent-overlay";
 import { useChromeRegions } from "../state/chrome-regions";
 import { EditContextController } from "../state/edit-context-controller";
@@ -108,6 +109,8 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
       >
         <ReplaceDocumentPrompt />
       </DialogErrorBoundary>
+      {/* ADR 1201 D-03 (amended) — the user's panel-hide chord. */}
+      <ChromeChordDialog />
       {/* Editor ADR 1205 — what a dragged file will do, at the pointer. */}
       <DropIntentOverlay />
       {/* Editor ADR 1203 — the save state follows the open document. */}

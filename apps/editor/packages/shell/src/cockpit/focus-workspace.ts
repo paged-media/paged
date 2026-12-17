@@ -30,8 +30,20 @@
 //
 // The Tab and Cmd+\ chrome toggles are a separate thing (editor ADR 234)
 // and stay as they are.
+//
+// Entering records where the keyboard focus was (focus/focus-return.ts),
+// and a body that hides regions hands it back on leaving
+// (`useFocusOwnerReturn`), once those regions are on screen again: a field
+// in a dock that Focus hid gets the focus back (the brief's 07.12). The
+// exit control shows the shortcut this platform runs it with
+// (`useFocusWorkspaceKey`, read from the keybindings).
 
-import { useEffect, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { defineMessages, t } from "@paged-media/strings";
 
 import {
@@ -43,7 +55,10 @@ import {
   type ValueStore,
 } from "../state/editor-scope";
 import { useRegistries } from "../state/registries-context";
+import { useRegistryView } from "../state/live";
+import { acceleratorLookup } from "../chrome/menu/accelerators";
 import { placed } from "../chrome/menu/placement";
+import { focusReturnOf } from "../focus/focus-return";
 
 export const FOCUS_WORKSPACE_COMMAND = "paged.view.focusWorkspace";
 
@@ -68,14 +83,41 @@ export function isFocusWorkspace(scope: EditorScope): boolean {
   return scope.get(FOCUS).get();
 }
 
+/** The focus-return surface Focus records its opener under. */
+export const FOCUS_WORKSPACE_SURFACE = "focus-workspace";
+
 export function setFocusWorkspace(scope: EditorScope, on: boolean): void {
-  scope.get(FOCUS).set(on);
+  const store = scope.get(FOCUS);
+  // Where the keyboard focus was as Focus starts: it returns there.
+  if (on && !store.get()) focusReturnOf(scope).open(FOCUS_WORKSPACE_SURFACE);
+  store.set(on);
 }
 
 /** Whether this component's editor is in the Focus workspace now. */
 export function useFocusWorkspace(): boolean {
   const store = useScoped(FOCUS);
   return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+/** The shortcut this platform runs Focus with (`⌘.` on a Mac, `Ctrl+.`
+ *  elsewhere), as the keybindings hold it now; null when none is bound. */
+export function useFocusWorkspaceKey(): string | null {
+  const keybindings = useRegistryView(useRegistries().keybindings);
+  return acceleratorLookup(keybindings.list())(FOCUS_WORKSPACE_COMMAND);
+}
+
+/** Hand the keyboard focus back to its owner from before Focus, once the
+ *  editor leaves it and the regions Focus hid are drawn again (a body that
+ *  hides regions calls it). Focus the user moved somewhere while focused
+ *  stays there (focus-return.ts). */
+export function useFocusOwnerReturn(focus: boolean, scope: EditorScope): void {
+  // Whether the last committed render was focused (written after commit).
+  const last = useRef(focus);
+  useLayoutEffect(() => {
+    if (last.current && !focus)
+      focusReturnOf(scope).close(FOCUS_WORKSPACE_SURFACE);
+    last.current = focus;
+  }, [focus, scope]);
 }
 
 /** The words of the command and of its exit button. */
