@@ -356,7 +356,7 @@ describe("Locations (SH-2)", () => {
     expect(chain[chain.length - 1]?.frameId).toBe(r.overset.id as string);
 
     await atB3(r);
-    const undoBefore = (await r.client.undoLog()).entries?.length ?? 0;
+    const undoBefore = (await r.client.undoLog()).undoLen;
     const tabsBefore = r.tabs();
     await visitOverset(r);
     await visitSpread(r);
@@ -393,7 +393,7 @@ describe("Locations (SH-2)", () => {
     expect(r.p().camera.peekCamera().scale).toBeCloseTo(1.25, 6);
     expect(r.p().selection.elementSelection).toEqual([r.overset]);
     // No document change, no extra tab.
-    expect((await r.client.undoLog()).entries?.length ?? 0).toBe(undoBefore);
+    expect((await r.client.undoLog()).undoLen).toBe(undoBefore);
     expect(r.tabs()).toEqual(tabsBefore);
   });
 
