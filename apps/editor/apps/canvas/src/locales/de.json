@@ -2001,7 +2001,7 @@
   "app.openAsTemplate.cancel": "Abbrechen",
   "app.openAsTemplate.command": "Als Vorlage öffnen…",
   "app.openAsTemplate.empty": "In diesem Dokument ist nichts als Feld getaggt.",
-  "app.openAsTemplate.intro": "Die XML-Tags des Dokuments beschreiben diese Felder. Die behaltenen werden die Felder der Vorlage.",
+  "app.openAsTemplate.intro": "Ausgewählte Tags werden zu bearbeitbaren Feldern dieser Vorlage.",
   "app.openAsTemplate.kindImage": "Bild",
   "app.openAsTemplate.kindText": "Text",
   "app.openAsTemplate.kindTextRun": "Text in einem Textabschnitt",
@@ -2015,7 +2015,6 @@
   "app.openAsTemplate.targetRange": "„{text}“ in Textabschnitt {story}",
   "app.openAsTemplate.targetStory": "Textabschnitt von Rahmen {id}",
   "app.openAsTemplate.title": "Als Vorlage öffnen",
-  "app.openAsTemplate.untagged": "{count, plural, one {Bleibt erhalten, obwohl kein Tag es nennt:} other {Bleiben erhalten, obwohl kein Tag sie nennt:}}",
   "app.outlinePanel.unavailable": "Gliederung nicht verfügbar. Laden Sie ein Dokument mit Überschriftenankern, um sie zu füllen.",
   "app.overlaysTemplateFields.alternate": "{label}: {member}",
   "app.overlaysTemplateFields.replace": "Ersetzen…",
@@ -4109,5 +4108,8 @@
   "app.idmlCopy.cancel": "Abbrechen",
   "app.idmlCopy.exportCopy": "Kopie exportieren",
   "app.idmlCopy.action": "IDML-Kopie exportieren",
-  "app.idmlCopy.downloaded": "Download gestartet: {file}"
+  "app.idmlCopy.downloaded": "Download gestartet: {file}",
+  "app.openAsTemplate.toCreate": "Zu erstellende Felder",
+  "app.openAsTemplate.retained": "Aus der Vorlage übernommen",
+  "app.openAsTemplate.existing": "Vorhandenes Feld"
 }
