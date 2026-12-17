@@ -146,9 +146,6 @@ export const DL = defineMessages("shell.directLayout", {
   proofOptions: "Proof options",
   // Shelf
   preflight: "Preflight",
-  preflightClear: "No issues",
-  preflightErrors: "{count, plural, one {# error} other {# errors}}",
-  preflightWarnings: "{count, plural, one {# warning} other {# warnings}}",
   closeDrawer: "Close {panel}",
   pageOf: "Page {current} of {total}",
   noPages: "No pages",
