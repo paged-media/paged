@@ -75,7 +75,8 @@ async function threeStories(
 
 type H = PanelHarness<{ ranges: string[] }>;
 
-const undoLen = async (h: H) => (await h.client.undoLog(0)).undoLen;
+const undoLen = async (h: PanelHarness<unknown>) =>
+  (await h.client.undoLog(0)).undoLen;
 
 describe("DL-11.07 — Checkbox states", () => {
   /** The targets the panel shows: set by the scene, before the mount. */

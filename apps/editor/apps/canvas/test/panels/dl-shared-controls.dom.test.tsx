@@ -43,14 +43,14 @@ import {
 } from "@paged-media/shell";
 import { hexToRgb } from "@paged-media/ui";
 
-import { CharacterPanel } from "../../src/panels/character-panel";
-import { ExportCenterPanel } from "../../src/panels/cockpit/export-center-panel";
+import { CharacterPanel } from "../../src/panels/type/character-panel";
+import { ExportCenterPanel } from "../../src/panels/output/export-center-panel";
 import {
   openViewPreferences,
   ViewPreferencesDialog,
-} from "../../src/panels/view-preferences-dialog";
-import { SwatchesPanel } from "../../src/panels/swatches-panel";
-import { HostColorPicker } from "../../src/plugin-color-picker";
+} from "../../src/panels/view/view-preferences-dialog";
+import { SwatchesPanel } from "../../src/panels/color/swatches-panel";
+import { HostColorPicker } from "../../src/plugins/plugin-color-picker";
 import { richScene, shapesScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { action } from "./support/cockpit";

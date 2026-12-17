@@ -28,7 +28,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { documentUnitStore } from "@paged-media/shell";
 
-import { ParagraphPanel } from "../../src/panels/paragraph-panel";
+import { ParagraphPanel } from "../../src/panels/type/paragraph-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 

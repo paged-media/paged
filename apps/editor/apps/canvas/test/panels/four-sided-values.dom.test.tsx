@@ -24,8 +24,9 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { within } from "@testing-library/react";
+import { documentUnitStore } from "@paged-media/shell";
 
-import { FrameFittingPanel } from "../../src/panels/frame-fitting-panel";
+import { FrameFittingPanel } from "../../src/panels/geometry/frame-fitting-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr, imageScene, type ImageScene } from "./support/frames";
 
@@ -84,6 +85,9 @@ describe("four-sided values keep their physical edges", () => {
       id: "paged.frame-fitting",
       scene: imageScene,
     });
+    // The cells show points: the document unit is a stored preference
+    // another test may have changed.
+    await h.act(() => documentUnitStore(h.scope).set("pt"));
     await h.select([h.scene.imageFrame]);
     const edges = ["top", "left", "bottom", "right"];
     for (const [i, edge] of edges.entries())

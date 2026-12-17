@@ -33,7 +33,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { documentUnitStore } from "@paged-media/shell";
 
-import { PropertiesPanel } from "../../src/panels/properties-panel";
+import { PropertiesPanel } from "../../src/panels/inspector/properties-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 
