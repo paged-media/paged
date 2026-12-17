@@ -69,6 +69,12 @@
       ]
     },
     {
+      "name": "editor / scripts: Direct Layout inventory and coverage",
+      "workflow": "editor-tests.yml",
+      "evidence": "./scripts/direct-layout-inventory.test.mjs",
+      "files": ["apps/editor/scripts/direct-layout-inventory.test.mjs"]
+    },
+    {
       "name": "editor / scripts: the Playwright shard split, the skip summary and the policy reports",
       "workflow": "editor-tests.yml",
       "evidence": "bun run test:ci-scripts",
