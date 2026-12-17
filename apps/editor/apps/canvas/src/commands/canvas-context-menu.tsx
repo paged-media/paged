@@ -70,7 +70,13 @@ import {
 
 import { VERB_MENU_ROWS } from "./verb-commands";
 import { layoutPages } from "../ui/layout";
-import { contextMenuFor, contextRows, type MenuTarget } from "./context-menus";
+import {
+  contextMenuFor,
+  contextRows,
+  type MenuChoices,
+  type MenuTarget,
+} from "./context-menus";
+import { cellStyleChoices, styleChoices } from "./target-commands";
 import { currentPageTarget } from "./insert/geometry";
 import { columnLetters } from "@paged-media/sheet-host-model";
 import { defineMessages, t } from "@paged-media/strings";
@@ -581,6 +587,24 @@ interface Opening {
   at: { pageId: string; point: [number, number] } | null;
 }
 
+/** The document's styles a target's menu offers (Apply style ›, Apply
+ *  cell style ›), read as it opens; none for the other targets. */
+async function choicesFor(
+  paged: PagedEditor,
+  target: MenuTarget,
+): Promise<MenuChoices> {
+  if (target.kind === "text") {
+    const [paragraph, character] = await Promise.all([
+      styleChoices(paged.client, "paragraph"),
+      styleChoices(paged.client, "character"),
+    ]);
+    return { styles: [...paragraph, ...character] };
+  }
+  if (target.kind === "cell")
+    return { cellStyles: await cellStyleChoices(paged.client) };
+  return {};
+}
+
 /** The right-click door, the keyboard's, and the menu itself. Render
  *  inside PagedShell. */
 export function CanvasContextMenuHost() {
@@ -676,9 +700,10 @@ export function CanvasContextMenuHost() {
             : [];
         // Overtaken while the objects were read: nothing of it shows.
         if (objects === null) return;
+        const choices = await choicesFor(editor, menuTarget);
         show(
           opening,
-          { entries: contextMenuFor(editor, menuTarget), objects, at },
+          { entries: contextMenuFor(editor, menuTarget, choices), objects, at },
           clientX,
           clientY,
         );
@@ -710,12 +735,21 @@ export function CanvasContextMenuHost() {
         (menuTarget.kind === "text" || menuTarget.kind === "cell"
           ? textAnchor(editor)
           : null) ?? keyboardPoint(editor);
-      show(
-        opening,
-        { entries: contextMenuFor(editor, menuTarget), objects: [], at: null },
-        x,
-        y,
-      );
+      const open = (choices: MenuChoices) =>
+        show(
+          opening,
+          {
+            entries: contextMenuFor(editor, menuTarget, choices),
+            objects: [],
+            at: null,
+          },
+          x,
+          y,
+        );
+      // Text and cells read the document's styles first; the rest open now.
+      if (menuTarget.kind === "text" || menuTarget.kind === "cell")
+        void choicesFor(editor, menuTarget).then(open, () => open({}));
+      else open({});
     };
     const keyboard = scope.get(KEYBOARD_OPENER);
     keyboard.open = fromKeyboard;

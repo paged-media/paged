@@ -125,7 +125,7 @@ const pickKey = (id: ElementId) =>
   `${id.kind}:${String((id as { id?: unknown }).id)}`;
 
 /** Rows grouped into their submenus, in order: a run of rows with one
- *  `submenu` is one item. */
+ *  `submenu` is one item (a change of group inside it draws a line). */
 type Item<R> = { row: R } | { submenu: string; group: string; rows: R[] };
 
 export function itemsOf<R extends { submenu?: string; group: string }>(
@@ -358,7 +358,14 @@ export function CanvasContextMenu({
                   {item.submenu}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  {item.rows.map(renderRow)}
+                  {item.rows.map((r, j) => (
+                    <Fragment key={`${r.command}:${j}`}>
+                      {j > 0 && item.rows[j - 1]!.group !== r.group && (
+                        <DropdownMenuSeparator />
+                      )}
+                      {renderRow(r)}
+                    </Fragment>
+                  ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             ) : (

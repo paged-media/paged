@@ -112,6 +112,70 @@ describe("each target builds its own menu", () => {
     );
   });
 
+  test("Apply style › and Apply cell style › list the document's styles, each with its payload", () => {
+    const styles = [
+      {
+        styleId: "ps1",
+        name: "Body",
+        payload: { kind: "paragraph" as const, styleId: "ps1" },
+      },
+      {
+        styleId: "cs1",
+        name: "Emphasis",
+        payload: { kind: "character" as const, styleId: "cs1" },
+      },
+    ];
+    const apply = contextRows({ kind: "text" }, { styles }).filter(
+      (r) => r.submenu === "Apply style",
+    );
+    expect(apply.map((r) => [r.command, r.label, r.payload])).toEqual([
+      ["paged.text.applyStyle", "Body", { kind: "paragraph", styleId: "ps1" }],
+      [
+        "paged.text.applyStyle",
+        "Emphasis",
+        { kind: "character", styleId: "cs1" },
+      ],
+    ]);
+    // Paragraph and character styles are two groups of the submenu.
+    expect(apply[0]!.group).not.toBe(apply[1]!.group);
+    const cell = contextRows(
+      { kind: "cell", row: 3, column: "B" },
+      {
+        cellStyles: [
+          { styleId: "c1", name: "Header", payload: { styleId: "c1" } },
+        ],
+      },
+    ).filter((r) => r.submenu === "Apply cell style");
+    expect(cell.map((r) => [r.command, r.label, r.payload])).toEqual([
+      ["paged.table.applyCellStyle", "Header", { styleId: "c1" }],
+    ]);
+    // No styles read: no empty submenu.
+    expect(
+      contextRows({ kind: "text" }).some((r) => r.submenu === "Apply style"),
+    ).toBe(false);
+  });
+
+  test("a row whose command needs engine support that does not exist is not offered (ADR 249 as amended)", () => {
+    const all = (
+      [
+        { kind: "text" },
+        { kind: "picture" },
+        { kind: "objects", count: 2 },
+        { kind: "cell", row: 1, column: "A" },
+        { kind: "page", pageId: "p1", page: 1 },
+        { kind: "pasteboard" },
+      ] as const
+    ).flatMap((target) => commands(target));
+    for (const missing of [
+      "paged.picture.remove",
+      "paged.table.selectRow",
+      "paged.table.selectColumn",
+      "paged.table.selectTable",
+    ])
+      expect(all).not.toContain(missing);
+    expect(all).toContain("paged.table.selectCell");
+  });
+
   test("page (08.17): the page under the pointer, by number and id, never the selection", () => {
     const rows = contextRows({ kind: "page", pageId: "p7", page: 7 });
     const after = rows.find((r) => r.command === "paged.page.addPageAfter");

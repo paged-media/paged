@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1010,
+    "command": 1044,
     "keybinding": 219,
     "menu": 742,
     "panel": 153,
@@ -3691,6 +3691,16 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.comments.commentOnPage",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.comments.commentOnText",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.core.applyOpacityMask",
       "kind": "command",
       "owner": "editor"
@@ -3892,6 +3902,16 @@
     },
     {
       "id": "command:paged.demo.renameLayer",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.documentMap.headings",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.documentMap.objects",
       "kind": "command",
       "owner": "editor"
     },
@@ -4286,6 +4306,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.links.showInLinks",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.object.addConstraint",
       "kind": "command",
       "owner": "editor"
@@ -4307,6 +4332,16 @@
     },
     {
       "id": "command:paged.object.editClippingContents",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.object.editFramePath",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.object.explainSelection",
       "kind": "command",
       "owner": "editor"
     },
@@ -4421,6 +4456,16 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.page.addPageAfter",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.page.applyMaster",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.palette.clearRecents",
       "kind": "command",
       "owner": "editor"
@@ -4491,6 +4536,31 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.picture.crop",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.picture.explain",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.picture.fillFrame",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.picture.fitImage",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.picture.replace",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.preferences.chromeToggleChord",
       "kind": "command",
       "owner": "editor"
@@ -4511,6 +4581,16 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.settings.show.models",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.settings.show.shortcuts",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.stroke.dashDashDot",
       "kind": "command",
       "owner": "editor"
@@ -4527,6 +4607,76 @@
     },
     {
       "id": "command:paged.stroke.dashSolid",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.applyCellStyle",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.cellOptions",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.deleteColumn",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.deleteRow",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.distributeColumns",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.editCellText",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.fitRowToContent",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.formatting",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.insertColumnLeft",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.insertColumnRight",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.insertRowAbove",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.insertRowBelow",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.selectCell",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.template.makeTextEditable",
       "kind": "command",
       "owner": "editor"
     },
@@ -4556,7 +4706,17 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.text.applyStyle",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.text.bold",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.text.clearLocalOverrides",
       "kind": "command",
       "owner": "editor"
     },
@@ -4572,6 +4732,11 @@
     },
     {
       "id": "command:paged.text.decreaseTracking",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.text.explainFormatting",
       "kind": "command",
       "owner": "editor"
     },
@@ -4647,6 +4812,11 @@
     },
     {
       "id": "command:paged.text.underline",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.text.whyThisBreak",
       "kind": "command",
       "owner": "editor"
     },

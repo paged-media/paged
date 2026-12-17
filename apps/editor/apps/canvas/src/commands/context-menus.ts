@@ -24,13 +24,15 @@
 //   text        a text range or caret: explain, comment, clipboard, type;
 //   picture     a frame holding a placed picture: fit, crop, replace, edit;
 //   objects     the selected objects, with their count in Delete;
-//   cell        a table cell: select, insert and delete rows and columns;
+//   cell        a table cell: insert and delete rows and columns, styles;
 //   page        an empty spot on a page — that page, whatever is selected;
 //   pasteboard  outside the pages: the view only, nothing that edits.
 //
 // Every row is a command, greyed by its own `when`; a command the editor
 // does not register (a profile without it, a module not loaded) leaves its
-// row out. The verbs every object answers (ADR 1242) stay a group of each
+// row out. A row whose command needs engine support that does not exist
+// yet is not offered (ADR 249 as amended): Remove picture, and Select ›
+// row, column or table. The verbs every object answers (ADR 1242) stay a group of each
 // object menu. A module's own rows join through the reserved
 // `Context/<target>/…` menu routes.
 
@@ -62,6 +64,7 @@ import {
 } from "./object";
 import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
+import type { CellStyleChoice, StyleChoice } from "./target-commands";
 import { PAGED_OBJECT_ADD_CONSTRAINT } from "../constraints/add-constraint";
 import { OPEN_IN_IMAGE_EDITOR_COMMAND_ID } from "../panels/appearance/picture-adjustments-panel";
 
@@ -70,7 +73,8 @@ const M = defineMessages("app.contextMenus", {
   paragraph: "Paragraph",
   insertReference: "Insert reference",
   arrange: "Arrange",
-  select: "Select",
+  applyStyle: "Apply style",
+  applyCellStyle: "Apply cell style",
   insert: "Insert",
   rotateView: "Rotate view",
   editingAids: "Editing aids",
@@ -103,6 +107,13 @@ export type MenuTarget =
   | { kind: "page"; pageId: string; page: number }
   | { kind: "pasteboard" };
 
+/** The document's styles, read as the menu opens: the rows of Apply
+ *  style › (text) and Apply cell style › (a cell). */
+export interface MenuChoices {
+  styles?: readonly StyleChoice[];
+  cellStyles?: readonly CellStyleChoice[];
+}
+
 type Row = ContextMenuEntry;
 const row = (command: string, group: string, more: Partial<Row> = {}): Row => ({
   command,
@@ -111,7 +122,7 @@ const row = (command: string, group: string, more: Partial<Row> = {}): Row => ({
 });
 
 /** 08.13 — a text range or caret. */
-function textRows(): Row[] {
+function textRows(styles: readonly StyleChoice[]): Row[] {
   return [
     row("paged.text.explainFormatting", "explain"),
     row("paged.text.whyThisBreak", "explain"),
@@ -122,6 +133,18 @@ function textRows(): Row[] {
     row(PAGED_EDIT_SELECT_ALL, "clipboard"),
     row(PANEL("paged.character"), "type", { label: t(M.character) }),
     row(PANEL("paged.paragraph"), "type", { label: t(M.paragraph) }),
+    // Paragraph styles, then character styles, each a group of the submenu.
+    ...styles.map((c) =>
+      row(
+        "paged.text.applyStyle",
+        c.payload.kind === "paragraph" ? "type" : "type.character",
+        {
+          submenu: t(M.applyStyle),
+          label: c.name,
+          payload: c.payload,
+        },
+      ),
+    ),
     row("paged.text.clearLocalOverrides", "type"),
     ...[
       "paged.insert.footnote",
@@ -161,7 +184,6 @@ function pictureRows(): Row[] {
     row(PAGED_EDIT_COPY, "clipboard"),
     ...ARRANGE.map((c) => row(c, "arrange", { submenu: t(M.arrange) })),
     row(PAGED_OBJECT_LOCK, "lock", { label: t(M.lockFrame) }),
-    row("paged.picture.remove", "delete"),
     row(PAGED_OBJECT_DELETE, "delete", { label: t(M.deleteFrame) }),
   ];
 }
@@ -191,21 +213,26 @@ function objectRows(count: number): Row[] {
 }
 
 /** 08.16 — a table cell. */
-function cellRows(target: { row: number; column: string }): Row[] {
+function cellRows(
+  target: { row: number; column: string },
+  cellStyles: readonly CellStyleChoice[],
+): Row[] {
   return [
     row("paged.table.editCellText", "edit"),
-    ...[
-      "paged.table.selectCell",
-      "paged.table.selectRow",
-      "paged.table.selectColumn",
-      "paged.table.selectTable",
-    ].map((c) => row(c, "edit", { submenu: t(M.select) })),
+    row("paged.table.selectCell", "edit"),
     row("paged.table.cellOptions", "options"),
     row("paged.table.formatting", "options"),
     row("paged.table.insertRowAbove", "insert"),
     row("paged.table.insertRowBelow", "insert"),
     row("paged.table.insertColumnLeft", "insert"),
     row("paged.table.insertColumnRight", "insert"),
+    ...cellStyles.map((c) =>
+      row("paged.table.applyCellStyle", "style", {
+        submenu: t(M.applyCellStyle),
+        label: c.name,
+        payload: c.payload,
+      }),
+    ),
     row("paged.table.fitRowToContent", "size"),
     row("paged.table.distributeColumns", "size"),
     row("paged.table.deleteRow", "delete", {
@@ -293,16 +320,19 @@ function pasteboardRows(): Row[] {
 }
 
 /** The host's rows for `target`, before the modules' own. */
-export function contextRows(target: MenuTarget): Row[] {
+export function contextRows(
+  target: MenuTarget,
+  choices: MenuChoices = {},
+): Row[] {
   switch (target.kind) {
     case "text":
-      return textRows();
+      return textRows(choices.styles ?? []);
     case "picture":
       return pictureRows();
     case "objects":
       return objectRows(target.count);
     case "cell":
-      return cellRows(target);
+      return cellRows(target, choices.cellStyles ?? []);
     case "page":
       return pageRows(target);
     case "pasteboard":
@@ -351,10 +381,11 @@ function checkedOf(
 export function contextMenuFor(
   paged: PagedEditor,
   target: MenuTarget,
+  choices: MenuChoices = {},
 ): ContextMenuEntry[] {
   const menus = (paged as unknown as { registries?: { menus?: MenuRoutes } })
     .registries?.menus;
-  const host = contextRows(target).map((r) =>
+  const host = contextRows(target, choices).map((r) =>
     r.checked === undefined || !menus
       ? r
       : { ...r, checked: checkedOf(menus, r.command, paged) ?? false },
