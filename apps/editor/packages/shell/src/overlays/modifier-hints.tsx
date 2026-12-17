@@ -41,9 +41,8 @@ import {
   type ModifierState,
 } from "../hooks/useModifierState";
 import { useEditorScope, type EditorScope } from "../state/editor-scope";
-import { isRecord, parseStored } from "../lib/stored-settings";
+import { isRecord, oneOf, parseStored } from "../lib/stored-settings";
 import {
-  flagCodec,
   liveSetting,
   storedSetting,
   type SettingCodec,
@@ -59,11 +58,26 @@ export const MODIFIER_HINTS_COMMAND = "paged.preferences.modifierHints";
 /** How many times a tool is taken up before its hints recede. */
 export const MODIFIER_HINT_USES = 5;
 
-/** Keep the hints visible: stored as "true"; off removes the key. */
+/** When the hints show: always, for a tool's first five uses (the
+ *  default), or never (Direct Layout 12.11). */
+export type ModifierHintsMode = "always" | "firstFive" | "never";
+
+/** Stored as "true" (always) or "never"; the default removes the key, so
+ *  a choice saved before Never existed reads as it did. */
+const MODE_CODEC: SettingCodec<ModifierHintsMode> = {
+  decode: (raw) =>
+    raw === "true" ? "always" : raw === "never" ? "never" : undefined,
+  encode: (mode) =>
+    mode === "always" ? "true" : mode === "never" ? "never" : null,
+};
+
 export const MODIFIER_HINTS_ALWAYS_SETTING = liveSetting(
-  storedSetting<boolean>(MODIFIER_HINTS_ALWAYS_KEY, false, undefined, {
-    codec: flagCodec("true", null),
-  }),
+  storedSetting<ModifierHintsMode>(
+    MODIFIER_HINTS_ALWAYS_KEY,
+    "firstFive",
+    oneOf("always", "firstFive", "never"),
+    { codec: MODE_CODEC },
+  ),
 );
 
 /** The uses per tool, read field by field (ADR 247): a record of counts,
@@ -88,13 +102,13 @@ export const MODIFIER_HINT_USES_SETTING = liveSetting(
 
 /** Are the hints kept visible past a tool's first uses? */
 export function modifierHintsAlways(scope: EditorScope): boolean {
-  return MODIFIER_HINTS_ALWAYS_SETTING.get(scope);
+  return MODIFIER_HINTS_ALWAYS_SETTING.get(scope) === "always";
 }
 
 /** Keep the hints visible (or let them recede again), remembered; a host
  *  that refuses storage keeps the choice for this session. */
 export function setModifierHintsAlways(scope: EditorScope, on: boolean): void {
-  MODIFIER_HINTS_ALWAYS_SETTING.set(scope, on);
+  MODIFIER_HINTS_ALWAYS_SETTING.set(scope, on ? "always" : "firstFive");
 }
 
 /** Count one more use of `toolId` (it was taken up). */
@@ -186,7 +200,8 @@ export function ModifierHints({ toolId, hints }: ModifierHintsProps) {
   const strings = useStrings();
   const scope = useEditorScope();
   const offered = useChromeRegions().offersTool(toolId);
-  const always = MODIFIER_HINTS_ALWAYS_SETTING.use();
+  const mode = MODIFIER_HINTS_ALWAYS_SETTING.use();
+  const always = mode === "always";
   const uses = MODIFIER_HINT_USES_SETTING.use();
   const mods = useModifierState();
   // Taking a tool up counts one use of it; a tool the rail does not offer
@@ -199,6 +214,7 @@ export function ModifierHints({ toolId, hints }: ModifierHintsProps) {
       ? hints
       : builtInHints(toolId, (m) => strings.t(m));
   const early = (uses[toolId] ?? 0) <= MODIFIER_HINT_USES;
+  if (mode === "never") return null;
   if (!offered || list.length === 0 || (!always && !early)) return null;
   return (
     <div

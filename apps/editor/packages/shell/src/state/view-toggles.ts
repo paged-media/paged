@@ -39,6 +39,7 @@
 import { isRecord } from "../lib/stored-settings";
 import { scoped, type EditorScope } from "./editor-scope";
 import { storedSetting } from "./stored-setting";
+import { bindSetting } from "../settings/bindings";
 
 export type ViewToggle =
   | "textThreads"
@@ -275,3 +276,15 @@ export function resetViewToggles(scope: EditorScope): void {
   if (changed) notify(scope);
   EDITING_AIDS_SETTING.clear(scope);
 }
+
+// The Settings directory reaches each toggle by its inventory id
+// (`view.<toggle>`, scripts/settings-inventory.json): the same value the
+// View menu ticks and the canvas draws.
+for (const which of Object.keys(DEFAULTS) as ViewToggle[])
+  bindSetting<boolean>(`view.${which}`, {
+    get: (scope) => getViewToggle(scope, which),
+    set: (scope, on) => setViewToggle(scope, which, on === true),
+    reset: (scope) => setViewToggle(scope, which, DEFAULTS[which]),
+    subscribe: subscribeViewToggles,
+    defaults: DEFAULTS[which],
+  });

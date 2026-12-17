@@ -33,6 +33,7 @@ import { useSyncExternalStore } from "react";
 import { readStoredShape } from "../lib/stored-settings";
 import { scoped, useScoped, type EditorScope } from "./editor-scope";
 import { storedSetting } from "./stored-setting";
+import { bindSetting } from "../settings/bindings";
 
 export interface ViewPreferences {
   /** "Gridline every", pt. */
@@ -184,3 +185,18 @@ export function useViewPreferences(): ViewPreferences {
 export function gridStep(prefs: ViewPreferences): number {
   return prefs.gridEvery / Math.max(1, Math.round(prefs.gridSubdivisions));
 }
+
+// The Settings directory's binding (settings/bindings.ts): the guides and
+// grid preferences as one value; a reset restores the defaults and forgets
+// the stored choice.
+bindSetting<ViewPreferences>("paged.viewPreferences", {
+  get: viewPreferences,
+  set: (scope, value) => setViewPreferences(scope, value),
+  isSet: (scope) => VIEW_PREFERENCES_SETTING.peek(scope) !== undefined,
+  reset: (scope) => {
+    setViewPreferences(scope, DEFAULT_VIEW_PREFERENCES);
+    VIEW_PREFERENCES_SETTING.clear(scope);
+  },
+  subscribe: subscribeViewPreferences,
+  defaults: DEFAULT_VIEW_PREFERENCES,
+});

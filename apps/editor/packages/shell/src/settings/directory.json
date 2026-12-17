@@ -42,6 +42,16 @@
       "protected": false
     },
     {
+      "id": "paged.textSize",
+      "key": "paged.textSize",
+      "storage": "localStorage",
+      "scope": "app",
+      "section": "density",
+      "label": "Interface text size",
+      "resetGroup": "appearance",
+      "protected": false
+    },
+    {
       "id": "paged.units",
       "key": "paged.units",
       "storage": "localStorage",
@@ -368,6 +378,33 @@
       "scope": "session",
       "section": "inspect",
       "label": "Heading anchors",
+      "resetGroup": "inspect",
+      "protected": false
+    },
+    {
+      "id": "view.issueMarkers",
+      "storage": "memory",
+      "scope": "session",
+      "section": "inspect",
+      "label": "Issue markers",
+      "resetGroup": "inspect",
+      "protected": false
+    },
+    {
+      "id": "view.xray",
+      "storage": "memory",
+      "scope": "session",
+      "section": "inspect",
+      "label": "Document X-Ray",
+      "resetGroup": "inspect",
+      "protected": false
+    },
+    {
+      "id": "view.typography",
+      "storage": "memory",
+      "scope": "session",
+      "section": "inspect",
+      "label": "Typography Debugger",
       "resetGroup": "inspect",
       "protected": false
     },

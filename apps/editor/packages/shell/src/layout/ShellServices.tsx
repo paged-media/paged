@@ -47,6 +47,7 @@ import { LOAD } from "../state/messages";
 import { RecoveryController } from "../state/recovery-controller";
 import { SaveStateController } from "../state/save-state-controller";
 import { SubContextController } from "../state/sub-context-controller";
+import { SettingsDirectory } from "../settings/SettingsDialog";
 import type { ShellSinks } from "../shell/shell-warning";
 
 /** The strip under the bars: what the work area should know about. */
@@ -94,6 +95,13 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
         name={strings.t(DIALOG_NAMES.exportDialog)}
       >
         <ExportPdfDialog />
+      </DialogErrorBoundary>
+      {/* Direct Layout ST — Edit ▸ Settings…, the settings directory. */}
+      <DialogErrorBoundary
+        id="settings"
+        name={strings.t(DIALOG_NAMES.settingsDialog)}
+      >
+        <SettingsDirectory />
       </DialogErrorBoundary>
       {/* Editor ADR 1220 — File ▸ New document…. */}
       <DialogErrorBoundary

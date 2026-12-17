@@ -38,6 +38,7 @@ import {
   type ValueStore,
 } from "./editor-scope";
 import { storedSetting, type SettingCodec } from "./stored-setting";
+import { bindSetting } from "../settings/bindings";
 
 const STORAGE_KEY = "paged.view.calibration";
 
@@ -121,3 +122,13 @@ export function densityFromMeasurement(
   const dpi = (barCssPx * devicePixelRatio) / lengthInches;
   return isDensity(dpi) ? dpi : null;
 }
+
+// The Settings directory's binding: Forget (a reset) clears only the
+// stored measurement.
+bindSetting<ScreenCalibration>("paged.view.calibration", {
+  get: getScreenCalibration,
+  set: setScreenCalibration,
+  reset: (scope) => setScreenCalibration(scope, null),
+  subscribe: (scope, listener) => scope.get(CALIBRATION).subscribe(listener),
+  defaults: null,
+});

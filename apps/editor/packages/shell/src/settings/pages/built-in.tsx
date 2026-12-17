@@ -1,0 +1,725 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The shell's own Settings pages (Direct Layout ST, the brief's 12.04 –
+// 12.32): each row reads and sets its setting through the binding its
+// owner made (../bindings.ts), so the same value the menus, the header
+// and the canvas use changes, as a preview the session can revert. A
+// page the app owns (the interface language, the undo history, the
+// models, the display calibration) is registered by the app.
+
+import type { CSSProperties } from "react";
+import { defineMessages, useStrings } from "@paged-media/strings";
+
+import { useEffectiveTheme } from "../../state/theme-context";
+import { useEditorScope } from "../../state/editor-scope";
+import { useRegistries } from "../../state/registries-context";
+import { workspaceClassOf } from "../../cockpit/workspace-class";
+import { settingBinding } from "../bindings";
+import {
+  directoryEntry,
+  DOCUMENT_ROWS,
+  entriesOfPage,
+  entryLabel,
+  formatSettingValue,
+  VALUE_LABELS as VALUE,
+  type DirectoryEntry,
+  type SettingsPageId,
+} from "../directory";
+import { registerSettingsPage } from "../pages";
+import { useHostSettingsPolicy } from "../host-policy";
+import { closeSettings } from "../session";
+import {
+  buttonStyle,
+  Choices,
+  keepsSettings,
+  OWNER,
+  ownerLabel,
+  PageNote,
+  PageSection,
+  SettingRow,
+  Toggle,
+} from "../rows";
+import { useBindingValue, useSetting } from "../use-bindings";
+import { ShortcutLookup } from "./shortcuts";
+import { GridPage, SmartGuidesPage, SnappingPage } from "./guides";
+
+export const PAGE = defineMessages("settings.pages", {
+  effectiveTheme: "System is {theme} now",
+  headerSwitch: "The theme switch in the header changes this same preference.",
+  sample: "Example",
+  sampleSelected: "Selected row",
+  sampleField: "Field",
+  sampleUnavailable: "Unavailable",
+  textSize: "{size} px",
+  widthNow: "At this width ({width} px)",
+  classWide: "Every dock shows beside the canvas.",
+  classLaptop: "The right dock becomes a drawer; the left rail stays.",
+  classNarrow: "Both docks become drawers; the canvas keeps the width.",
+  fixedNote:
+    "Keep panels docked holds the arrangement at every width. Automatic is always one choice away here.",
+  tabMoveFocus: "Tab moves the focus from one control to the next, everywhere.",
+  tabHides:
+    "After a click on the canvas, Tab hides the tools and panels; Tab again brings them back. In a field, and on a canvas reached by keyboard, Tab still moves the focus.",
+  hintUses: "Uses per tool",
+  hintUsesNone: "No tool has shown its hints yet.",
+  hintUse: "{count, plural, one {# use} other {# uses}}",
+  resetTool: "Reset {tool}",
+  resetAllTools: "Reset all tools",
+  hideAll: "Hide all inspection overlays",
+  inspectNote:
+    "These overlays are temporary diagnostics. Hide all leaves the remembered editing aids as they are.",
+  aidsNote:
+    "Each aid is remembered in this browser. Proof view hides them for a while and shows them again on the way back to Normal.",
+  displayNote:
+    "Pixel Preview and Overprint Preview exclude each other: turning one on turns the other off.",
+  storedNote:
+    "Each choice the editor remembered, its value and whose it is. Saved actions, export presets, the library and recovery drafts are user data and stay.",
+  storedNone: "This editor keeps no choices past this session.",
+  clearRecents: "Clear recent commands",
+  resetChoice: "Reset {name}",
+  embeddedNote:
+    "Each editor on a page keeps its own settings. The host can provide a value and keep it.",
+  hostProvides:
+    "The host provides {count, plural, one {# setting} other {# settings}}.",
+  hostManagesSaving: "The host saves the document.",
+  hostManagesSharing: "The host manages sharing.",
+  launchedWith: "From the launch link",
+  collabNone:
+    "This editor has no collaboration service: there is no Share button, and nothing is sent anywhere. Hand the publication on as a file.",
+  collabHost:
+    "The host provides collaboration. It names the document, the people and their permission before any invitation.",
+  exportPdf: "Export PDF…",
+  saveCopy: "Save a copy…",
+  documentNote:
+    "These belong to the publication. A row opens the editor that owns it, for the active document.",
+  openRow: "Open {name}",
+});
+
+/** A setting's name, translated. */
+function labelOf(strings: ReturnType<typeof useStrings>, id: string): string {
+  const entry = directoryEntry(id);
+  return entry ? entryLabel(strings, entry) : id;
+}
+
+/** The setting rows of a page, each with its plain control (`except`:
+ *  the rows the page draws itself). */
+function RowsOf({
+  page,
+  except = [],
+}: {
+  page: SettingsPageId;
+  except?: readonly string[];
+}) {
+  return (
+    <>
+      {entriesOfPage(page)
+        .filter((e) => !except.includes(e.id))
+        .map((e) => (
+          <BoundRow key={e.id} entry={e} />
+        ))}
+    </>
+  );
+}
+
+/** A row whose control follows from its value: a checkbox for an on/off
+ *  setting, the value for one only its owner edits. */
+function BoundRow({ entry }: { entry: DirectoryEntry }) {
+  const strings = useStrings();
+  const [value, set] = useSetting<unknown>(entry.id);
+  if (value === undefined) return null; // its owner is not loaded here
+  const label = entryLabel(strings, entry);
+  return (
+    <SettingRow id={entry.id}>
+      {typeof value === "boolean" ? (
+        <Toggle
+          id={entry.id}
+          label={label}
+          checked={value}
+          onChange={(on) => set(on)}
+        />
+      ) : (
+        <span data-setting-control={entry.id} tabIndex={-1}>
+          {formatSettingValue(strings, entry.id, value)}
+        </span>
+      )}
+    </SettingRow>
+  );
+}
+
+function AppearancePage() {
+  const strings = useStrings();
+  const [theme, setTheme] = useSetting<string>("paged.theme");
+  const effective = useEffectiveTheme();
+  const t = strings.t;
+  return (
+    <>
+      <SettingRow
+        id="paged.theme"
+        detail={
+          <>
+            <span data-effective-theme={effective}>
+              {t(PAGE.effectiveTheme, {
+                theme: effective === "dark" ? t(VALUE.dark) : t(VALUE.light),
+              })}
+            </span>
+            {" · "}
+            {t(PAGE.headerSwitch)}
+          </>
+        }
+      >
+        <Choices
+          id="paged.theme"
+          label={labelOf(strings, "paged.theme")}
+          value={theme}
+          options={[
+            ["system", t(VALUE.system)],
+            ["light", t(VALUE.light)],
+            ["dark", t(VALUE.dark)],
+          ]}
+          onChoose={setTheme}
+        />
+      </SettingRow>
+    </>
+  );
+}
+
+function DensityPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const [density, setDensity] = useSetting<string>("paged.density");
+  const [contrast, setContrast] = useSetting<string>("paged.contrast");
+  const [size, setSize] = useSetting<number>("paged.textSize");
+  return (
+    <>
+      <SettingRow id="paged.density">
+        <Choices
+          id="paged.density"
+          label={labelOf(strings, "paged.density")}
+          value={density}
+          options={[
+            ["comfortable", t(VALUE.comfortable)],
+            ["professional", t(VALUE.standard)],
+            ["compact", t(VALUE.compact)],
+          ]}
+          onChoose={setDensity}
+        />
+      </SettingRow>
+      {size !== undefined && (
+        <SettingRow id="paged.textSize">
+          <Choices
+            id="paged.textSize"
+            label={labelOf(strings, "paged.textSize")}
+            value={size}
+            options={[13, 14, 15].map(
+              (n) => [n, t(PAGE.textSize, { size: n })] as const,
+            )}
+            onChoose={setSize}
+          />
+        </SettingRow>
+      )}
+      <SettingRow id="paged.contrast">
+        <Choices
+          id="paged.contrast"
+          label={labelOf(strings, "paged.contrast")}
+          value={contrast}
+          options={[
+            ["system", t(VALUE.system)],
+            ["standard", t(VALUE.standard)],
+            ["more", t(VALUE.high)],
+          ]}
+          onChoose={setContrast}
+        />
+      </SettingRow>
+      <PageSection title={t(PAGE.sample)} />
+      <div data-density-sample="" style={sampleStyle}>
+        <div style={sampleSelectedStyle}>{t(PAGE.sampleSelected)}</div>
+        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <span>{t(PAGE.sampleField)}</span>
+          <input
+            data-density-sample-field=""
+            defaultValue="12 pt"
+            style={sampleFieldStyle}
+          />
+        </label>
+        <button type="button" disabled style={buttonStyle}>
+          {t(PAGE.sampleUnavailable)}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function WorkspaceBehaviorPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const [adaptive, setAdaptive] = useSetting<boolean>(
+    "paged.adaptiveWorkspace",
+  );
+  // The editor's own width, not the window's: an embedded editor is often
+  // narrower than its page.
+  const width = Math.round(
+    document.querySelector<HTMLElement>("[data-paged-editor]")?.clientWidth ||
+      window.innerWidth,
+  );
+  const cls = workspaceClassOf(width);
+  return (
+    <>
+      <SettingRow
+        id="paged.adaptiveWorkspace"
+        detail={adaptive === false ? t(PAGE.fixedNote) : undefined}
+      >
+        <Choices
+          id="paged.adaptiveWorkspace"
+          label={labelOf(strings, "paged.adaptiveWorkspace")}
+          value={adaptive !== false}
+          options={[
+            [true, t(VALUE.automatic)],
+            [false, t(VALUE.keepDocked)],
+          ]}
+          onChoose={setAdaptive}
+        />
+      </SettingRow>
+      <div
+        data-workspace-preview={adaptive === false ? "wide" : cls}
+        style={sampleStyle}
+      >
+        <strong>
+          {t(PAGE.widthNow, { width: width.toLocaleString(strings.locale) })}
+        </strong>
+        <span>
+          {adaptive === false || cls === "wide"
+            ? t(PAGE.classWide)
+            : cls === "laptop"
+              ? t(PAGE.classLaptop)
+              : t(PAGE.classNarrow)}
+        </span>
+      </div>
+    </>
+  );
+}
+
+function KeyboardPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const [hides, setHides] = useSetting<boolean>(
+    "paged.keyboard.tabHidesPanels",
+  );
+  return (
+    <SettingRow
+      id="paged.keyboard.tabHidesPanels"
+      detail={hides ? t(PAGE.tabHides) : t(PAGE.tabMoveFocus)}
+    >
+      <Choices
+        id="paged.keyboard.tabHidesPanels"
+        label={labelOf(strings, "paged.keyboard.tabHidesPanels")}
+        value={hides === true}
+        options={[
+          [false, t(VALUE.moveFocus)],
+          [true, t(VALUE.hidePanels)],
+        ]}
+        onChoose={setHides}
+      />
+    </SettingRow>
+  );
+}
+
+function HintsPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const registries = useRegistries();
+  const scope = useEditorScope();
+  const [mode, setMode] = useSetting<string>("paged.modifierHints.always");
+  const [uses, setUses] = useSetting<Record<string, number>>(
+    "paged.modifierHints.uses",
+  );
+  const toolTitle = (id: string) =>
+    registries.tools.list().find((tool) => tool.id === id)?.title ?? id;
+  return (
+    <>
+      <SettingRow id="paged.modifierHints.always">
+        <Choices
+          id="paged.modifierHints.always"
+          label={labelOf(strings, "paged.modifierHints.always")}
+          value={mode}
+          options={[
+            ["always", t(VALUE.always)],
+            ["firstFive", t(VALUE.firstFive)],
+            ["never", t(VALUE.never)],
+          ]}
+          onChoose={setMode}
+        />
+      </SettingRow>
+      <SettingRow id="paged.modifierHints.uses" label={t(PAGE.hintUses)}>
+        {!uses || Object.keys(uses).length === 0 ? (
+          <span data-setting-control="paged.modifierHints.uses" tabIndex={-1}>
+            {t(PAGE.hintUsesNone)}
+          </span>
+        ) : (
+          <>
+            <ul style={{ margin: 0, paddingInlineStart: 16 }}>
+              {Object.entries(uses).map(([tool, count], i) => (
+                <li key={tool} data-hint-uses={tool}>
+                  {toolTitle(tool)} · {t(PAGE.hintUse, { count })}{" "}
+                  <button
+                    type="button"
+                    data-setting-control={
+                      i === 0 ? "paged.modifierHints.uses" : undefined
+                    }
+                    data-reset-tool={tool}
+                    onClick={() => {
+                      const next = { ...uses };
+                      delete next[tool];
+                      setUses(next);
+                    }}
+                    style={buttonStyle}
+                  >
+                    {t(PAGE.resetTool, { tool: toolTitle(tool) })}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              data-reset-all-tools=""
+              onClick={() =>
+                settingBinding("paged.modifierHints.uses")?.reset(scope)
+              }
+              style={{ ...buttonStyle, marginTop: 6 }}
+            >
+              {t(PAGE.resetAllTools)}
+            </button>
+          </>
+        )}
+      </SettingRow>
+      <RowsOf
+        page="hints"
+        except={["paged.modifierHints.always", "paged.modifierHints.uses"]}
+      />
+    </>
+  );
+}
+
+function EditingAidsPage() {
+  const strings = useStrings();
+  return (
+    <>
+      <RowsOf page="editing-aids" except={["paged.view.editingAids"]} />
+      <PageNote>{strings.t(PAGE.aidsNote)}</PageNote>
+    </>
+  );
+}
+
+function TextAidsPage() {
+  const strings = useStrings();
+  return (
+    <>
+      <RowsOf page="text-aids" />
+      <PageNote>{strings.t(PAGE.aidsNote)}</PageNote>
+    </>
+  );
+}
+
+/** Hide every inspection overlay; nothing else (the brief's 12.24). */
+export function hideInspectOverlays(
+  scope: ReturnType<typeof useEditorScope>,
+): string[] {
+  const hidden: string[] = [];
+  for (const e of entriesOfPage("inspect")) {
+    const binding = settingBinding(e.id);
+    if (binding && binding.get(scope) === true) {
+      binding.set(scope, false);
+      hidden.push(e.id);
+    }
+  }
+  return hidden;
+}
+
+function InspectPage() {
+  const strings = useStrings();
+  const scope = useEditorScope();
+  return (
+    <>
+      <RowsOf page="inspect" />
+      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+        <button
+          type="button"
+          data-inspect-hide-all=""
+          onClick={() => hideInspectOverlays(scope)}
+          style={buttonStyle}
+        >
+          {strings.t(PAGE.hideAll)}
+        </button>
+      </div>
+      <PageNote>{strings.t(PAGE.inspectNote)}</PageNote>
+    </>
+  );
+}
+
+function PageDisplayPage() {
+  const strings = useStrings();
+  return (
+    <>
+      <RowsOf page="page-display" />
+      <PageNote>{strings.t(PAGE.displayNote)}</PageNote>
+    </>
+  );
+}
+
+function PixelPreviewPage() {
+  const strings = useStrings();
+  return (
+    <>
+      <RowsOf page="pixel-preview" />
+      <PageNote>{strings.t(PAGE.displayNote)}</PageNote>
+    </>
+  );
+}
+
+/** Stored choices (the brief's 12.30): each remembered choice with its
+ *  value, its owner and a named reset; Clear recent commands. */
+function StoredPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const scope = useEditorScope();
+  if (!keepsSettings(scope)) return <PageNote>{t(PAGE.storedNone)}</PageNote>;
+  return (
+    <>
+      <PageNote>{t(PAGE.storedNote)}</PageNote>
+      {entriesOfPage("stored")
+        .filter((e) => !e.protected)
+        .map((e) => (
+          <StoredRow key={e.id} entry={e} />
+        ))}
+    </>
+  );
+}
+
+function StoredRow({ entry }: { entry: DirectoryEntry }) {
+  const strings = useStrings();
+  const t = strings.t;
+  const scope = useEditorScope();
+  const value = useBindingValue(entry.id);
+  const binding = settingBinding(entry.id);
+  if (!binding) return null;
+  const name = entryLabel(strings, entry);
+  const recents = entry.id === "paged.palette.recents.v1";
+  return (
+    <SettingRow id={entry.id}>
+      <span style={{ marginInlineEnd: 8 }} data-stored-value={entry.id}>
+        {formatSettingValue(strings, entry.id, value)}
+      </span>
+      <button
+        type="button"
+        data-setting-control={entry.id}
+        data-reset-choice={entry.id}
+        onClick={() => binding.reset(scope)}
+        style={buttonStyle}
+      >
+        {recents ? t(PAGE.clearRecents) : t(PAGE.resetChoice, { name })}
+      </button>
+    </SettingRow>
+  );
+}
+
+/** Embedded editor settings (the brief's 12.31): whose each value is,
+ *  what the host provides and manages, and whether anything persists. */
+function EmbeddedPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const scope = useEditorScope();
+  const policy = useHostSettingsPolicy();
+  const provided = Object.keys(policy.provided ?? {});
+  return (
+    <>
+      <PageNote>{t(PAGE.embeddedNote)}</PageNote>
+      <p
+        data-settings-storage={keepsSettings(scope) ? "persistent" : "session"}
+      >
+        {keepsSettings(scope) ? t(OWNER.app) : t(OWNER.sessionOnly)}
+      </p>
+      {provided.length > 0 && (
+        <>
+          <p data-host-provides={provided.length}>
+            {t(PAGE.hostProvides, { count: provided.length })}
+          </p>
+          <ul>
+            {provided.map((id) => {
+              const entry = directoryEntry(id);
+              return (
+                <li key={id} data-host-provided={id}>
+                  {entry ? entryLabel(strings, entry) : id} ·{" "}
+                  {entry ? ownerLabel(strings, scope, entry) : t(OWNER.host)}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {policy.managed?.includes("saving") && <p>{t(PAGE.hostManagesSaving)}</p>}
+      {policy.managed?.includes("sharing") && (
+        <p>{t(PAGE.hostManagesSharing)}</p>
+      )}
+      {entriesOfPage("embedded").map((e) => (
+        <SettingRow key={e.id} id={e.id}>
+          <span data-setting-control={e.id} tabIndex={-1}>
+            {t(PAGE.launchedWith)}
+          </span>
+        </SettingRow>
+      ))}
+    </>
+  );
+}
+
+/** Collaboration (the brief's 12.32): no service, no Share; the file
+ *  routes instead. */
+function CollaborationPage() {
+  const strings = useStrings();
+  const t = strings.t;
+  const scope = useEditorScope();
+  const registries = useRegistries();
+  const policy = useHostSettingsPolicy();
+  const run = (command: string) => {
+    if (!registries.commands.get(command)) return;
+    closeSettings(scope, "keep");
+    void registries.commands.invoke(command);
+  };
+  return (
+    <>
+      <p data-collaboration={policy.collaboration ? "host" : "none"}>
+        {policy.collaboration ? t(PAGE.collabHost) : t(PAGE.collabNone)}
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button
+          type="button"
+          data-collab-route="paged.file.exportPdf"
+          data-setting-control="page.collaboration"
+          onClick={() => run("paged.file.exportPdf")}
+          style={buttonStyle}
+        >
+          {t(PAGE.exportPdf)}
+        </button>
+        <button
+          type="button"
+          data-collab-route="paged.file.savePaged"
+          onClick={() => run("paged.file.savePaged")}
+          style={buttonStyle}
+        >
+          {t(PAGE.saveCopy)}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Publication and proof settings (the brief's 12.25, 12.26): a
+ *  directory of the document's own settings; a row opens their editor. */
+function DocumentPage({ page }: { page: "publication" | "proof" }) {
+  const strings = useStrings();
+  const t = strings.t;
+  const scope = useEditorScope();
+  const registries = useRegistries();
+  return (
+    <>
+      <PageNote>{t(PAGE.documentNote)}</PageNote>
+      {DOCUMENT_ROWS.filter((r) => r.page === page).map((r) => (
+        <div key={r.id} style={documentRowStyle}>
+          <span>{t(r.title)}</span>
+          <button
+            type="button"
+            data-setting-control={r.id}
+            data-document-row={r.id}
+            onClick={() => {
+              const command = `paged.panel.show.${r.panel}`;
+              if (!registries.commands.get(command)) return;
+              closeSettings(scope, "keep");
+              void registries.commands.invoke(command);
+            }}
+            style={buttonStyle}
+          >
+            {t(PAGE.openRow, { name: t(r.title) })}
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function PublicationPage() {
+  return <DocumentPage page="publication" />;
+}
+
+function ProofPage() {
+  return <DocumentPage page="proof" />;
+}
+
+registerSettingsPage("appearance", AppearancePage);
+registerSettingsPage("density", DensityPage);
+registerSettingsPage("workspace-behavior", WorkspaceBehaviorPage);
+registerSettingsPage("keyboard", KeyboardPage);
+registerSettingsPage("shortcuts", ShortcutLookup);
+registerSettingsPage("hints", HintsPage);
+registerSettingsPage("grid", GridPage);
+registerSettingsPage("smart-guides", SmartGuidesPage);
+registerSettingsPage("snapping", SnappingPage);
+registerSettingsPage("pixel-preview", PixelPreviewPage);
+registerSettingsPage("editing-aids", EditingAidsPage);
+registerSettingsPage("text-aids", TextAidsPage);
+registerSettingsPage("page-display", PageDisplayPage);
+registerSettingsPage("inspect", InspectPage);
+registerSettingsPage("stored", StoredPage);
+registerSettingsPage("embedded", EmbeddedPage);
+registerSettingsPage("collaboration", CollaborationPage);
+registerSettingsPage("publication", PublicationPage);
+registerSettingsPage("proof", ProofPage);
+
+const sampleStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+  padding: 12,
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--pg-border)",
+};
+
+const sampleSelectedStyle: CSSProperties = {
+  padding: "0 8px",
+  minHeight: "var(--density-row-h)",
+  display: "flex",
+  alignItems: "center",
+  borderRadius: "var(--radius-md)",
+  background: "var(--pg-selected-ref)",
+  color: "var(--pg-selected-ref-fg)",
+};
+
+const sampleFieldStyle: CSSProperties = {
+  minHeight: "var(--density-row-h)",
+  padding: "0 6px",
+  border: "1px solid var(--pg-field-outline)",
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+};
+
+const documentRowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  padding: "8px 0",
+  borderBottom: "1px solid var(--pg-border)",
+};

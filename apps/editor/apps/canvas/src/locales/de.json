@@ -4047,5 +4047,17 @@
   "app.search.changesParagraphs": "{kind} · ändert die ausgewählten Absätze",
   "app.search.changesText": "{kind} · ändert den ausgewählten Text",
   "app.search.changesObjects": "{kind} · ändert die ausgewählten Objekte",
-  "app.search.insertsAtCaret": "Wird an der Einfügemarke eingefügt"
+  "app.search.insertsAtCaret": "Wird an der Einfügemarke eingefügt",
+  "app.settings.language.browser": "Wie der Browser",
+  "app.settings.language.english": "English",
+  "app.settings.language.german": "Deutsch",
+  "app.settings.language.showing": "Angezeigt: {language}",
+  "app.settings.language.fromUrl": "Aus dem Startlink",
+  "app.settings.language.fromChoice": "Ihre Auswahl",
+  "app.settings.language.fromBrowser": "Die Sprachen des Browsers",
+  "app.settings.language.fromDefault": "Der Standard",
+  "app.settings.language.fromHost": "Vom Host bereitgestellt",
+  "app.settings.language.nextLaunch": "{language} gilt ab dem nächsten Öffnen des Editors. Das geöffnete Dokument bleibt, wie es ist.",
+  "app.settings.language.urlOverrides": "Der Startlink legt die Sprache dieser Sitzung fest; Ihre Auswahl gilt, wenn der Editor ohne ihn öffnet.",
+  "app.settings.language.textLanguage": "Die Sprache eines Textes, für Silbentrennung und Rechtschreibung, wird mit seiner Typografie festgelegt."
 }
