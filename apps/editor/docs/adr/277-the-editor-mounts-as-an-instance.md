@@ -56,3 +56,31 @@ is held by it, and nothing is written outside its element.
 - The active strings catalogue is still one per page: two editors on one page in two languages
   share it.
 - Workers and wasm resolve through `assetBase` / `engineWasm` (E8, PM-0013), not here.
+
+## Amendment 2026-12-17: every reader of the page's storage goes through the adapter
+
+Some readers still reached the page's `localStorage` directly, so an embedded editor read and
+wrote the host page's storage for them: the document unit (`paged.units`, ADR 245) and the
+Guides & Grid preferences (`paged.viewPreferences`, ADR 287), both kept at module scope and so
+shared by every editor on a page; the ML settings (`paged.ml.settings`); the comment author
+(`paged.comments.author`); the demo guide's layout (`paged.demoGuide.v1`); the library switch
+(`paged.library`); the repository sign-in's tokens (`paged.server.<origin>.*`); and the
+fallbacks of the actions library and the remembered grants. Each now takes the editor's storage
+(`editorStorage(scope)`, `useEditorStorage()`), under the same key and the same value shape, so
+a page entry reads what it saved before.
+
+- The document unit and the Guides & Grid preferences are per editor: a store in the editor's
+  scope. `@paged-media/ui` cannot reach the shell, so the shell makes the unit's store over the
+  editor's storage and hands it down (`EditorDocumentUnitProvider`, `DocumentUnitProvider`); a
+  field outside any editor shows points. The length formatter and parser take the unit
+  explicitly.
+- Without a storage, the ML service and the consent backend keep nothing beyond their lifetime;
+  they never fall back to the page's storage.
+- One owner: `apps/canvas/test/unit/settings/storage-inventory.test.ts` fails when code in
+  `apps/canvas/src` or `packages/*/src` names `localStorage` or `sessionStorage` outside the
+  adapter (`packages/shell/src/state/storage.ts`).
+
+Evidence: that test, `apps/canvas/test/unit/settings/document-units.dom.test.tsx` and
+`packages/shell/test/state/view-modes.test.ts` (each editor keeps its own; an embed never
+touches the page's storage), `apps/canvas/test/unit/ml/service.test.ts` and
+`packages/repository/test/signin.test.ts`.

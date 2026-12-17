@@ -34,6 +34,7 @@ import {
   canvasScriptEngine,
   commitSave,
   currentLibraryDocument,
+  editorStorage,
   getLibrary,
   type EditorScope,
 } from "@paged-media/shell";
@@ -248,7 +249,7 @@ export async function connect(
 ): Promise<void> {
   if (connection) return;
   editor = scope;
-  const token = await accessToken(server);
+  const token = await accessToken(server, editorStorage(scope));
   if (!token) throw new Error("Sign in to the server first.");
   const doc = editor ? currentLibraryDocument(editor) : null;
   connection = await connectLive(

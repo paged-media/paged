@@ -24,11 +24,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import {
-  documentUnit,
-  resetDocumentUnit,
-  setDocumentUnit,
-} from "@paged-media/ui";
+import { documentUnitStore } from "@paged-media/shell";
 
 import {
   DocumentSetupPanel,
@@ -451,7 +447,6 @@ describe("Margins and Columns", () => {
 describe("document units", () => {
   afterEach(() => {
     localStorage.clear();
-    resetDocumentUnit();
   });
   const margins = () =>
     mountPanel(MarginsColumnsPanel, {
@@ -471,7 +466,8 @@ describe("document units", () => {
     )!;
     expect(units.value).toBe("pt");
     await setup.choose(units, "mm");
-    expect(documentUnit()).toBe("mm");
+    expect(documentUnitStore(setup.scope).get()).toBe("mm");
+    expect(localStorage.getItem("paged.units")).toBe("mm");
     expect(setup.mutations()).toEqual([]);
     const h = await margins();
     await h.typeInto("pageMarginTop", "36pt");
@@ -480,7 +476,8 @@ describe("document units", () => {
 
   test("in a millimetre document a bare number is millimetres", async () => {
     covers("panel:paged.margins-columns");
-    setDocumentUnit("mm");
+    // The page's stored choice; the editor reads it as it mounts.
+    localStorage.setItem("paged.units", "mm");
     const h = await margins();
     const from = h.mark();
     await h.typeInto("pageMarginTop", "10");

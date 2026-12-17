@@ -47,8 +47,8 @@ import { formatAddress } from "@paged-media/plugin-sdk";
 import type { PageSummary } from "@paged-media/client";
 import {
   DOCUMENT_UNITS,
-  setDocumentUnit,
   useDocumentUnit,
+  useDocumentUnitStore,
 } from "@paged-media/ui";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -209,6 +209,7 @@ export function DocumentSetupPanel() {
 export function UnitsRow() {
   const strings = useStrings();
   const unit = useDocumentUnit();
+  const units = useDocumentUnitStore();
   return (
     <div className="px-3.5 pb-2">
       <CockpitRow label={strings.t(M.units)}>
@@ -216,7 +217,7 @@ export function UnitsRow() {
           data-units-select=""
           className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
           value={unit}
-          onChange={(e) => setDocumentUnit(e.target.value)}
+          onChange={(e) => units.set(e.target.value)}
         >
           {DOCUMENT_UNITS.map(([value, name]) => (
             <option key={value} value={value}>

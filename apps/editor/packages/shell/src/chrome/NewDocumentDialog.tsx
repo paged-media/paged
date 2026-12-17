@@ -37,7 +37,7 @@ import {
   LengthInput,
   NumberInput,
   formatLengthPair,
-  setDocumentUnit,
+  useDocumentUnitStore,
   type LengthUnit,
 } from "@paged-media/ui";
 
@@ -197,6 +197,7 @@ const CATEGORY_WORDS: Record<PresetCategory, string> = {
 export function NewDocumentDialog() {
   const strings = useStrings();
   const storage = useEditorStorage();
+  const documentUnit = useDocumentUnitStore();
   const registries = useRegistries();
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<NewDocumentSetup>(() =>
@@ -246,7 +247,7 @@ export function NewDocumentDialog() {
   const create = () => {
     if (!valid) return;
     remember(storage, setup);
-    setDocumentUnit(setup.unit);
+    documentUnit.set(setup.unit);
     setOpen(false);
     // The one New path: the replace question, then the document.
     void registries.commands.invoke(PAGED_FILE_NEW, setup);

@@ -36,18 +36,15 @@ import {
 import {
   NumericField,
   POINTS_PER_UNIT,
-  resetDocumentUnit,
   type NumericCommitMeta,
 } from "@paged-media/ui";
 
 beforeEach(() => {
   localStorage.clear();
-  resetDocumentUnit();
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  resetDocumentUnit();
   // A StringsProvider makes its strings the active ones; back to English.
   setActiveStrings(createStrings());
 });

@@ -88,18 +88,19 @@ export {
 export type { LengthUnit } from "./inputs/units";
 export { convertLength, POINTS_PER_UNIT } from "./inputs/units";
 export {
+  createDocumentUnitStore,
   DOCUMENT_UNITS,
-  documentUnit,
+  DocumentUnitProvider,
   formatLength,
   formatLengthPair,
   isLengthUnit,
   lengthIn,
   parseLengthText,
-  resetDocumentUnit,
-  setDocumentUnit,
-  subscribeDocumentUnit,
   unitDigits,
   useDocumentUnit,
+  useDocumentUnitStore,
+  type DocumentUnitStore,
+  type UnitStorage,
 } from "./inputs/document-unit";
 
 // Concept 2 — the colour mixer + its helpers.

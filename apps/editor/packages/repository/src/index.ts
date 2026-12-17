@@ -85,6 +85,7 @@ export {
   signedInAs,
   signIn,
   signOut,
+  type SignInStorage,
 } from "./signin.ts";
 export {
   connectLive,

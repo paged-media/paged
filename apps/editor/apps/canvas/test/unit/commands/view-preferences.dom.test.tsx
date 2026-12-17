@@ -30,7 +30,6 @@ import {
   createCommandRegistry,
   createEditorScope,
   EditorScopeProvider,
-  resetViewPreferences,
   setViewPreferences,
 } from "@paged-media/shell";
 
@@ -44,7 +43,6 @@ import { memoryStorage } from "../settings/memory-storage";
 afterEach(() => {
   cleanup();
   unstubAllGlobals();
-  resetViewPreferences();
 });
 
 const dialogs = () =>
@@ -60,9 +58,8 @@ describe("paged.view.guidesAndGridPreferences", () => {
       "setting:paged.viewPreferences",
     );
     stubGlobal("localStorage", memoryStorage());
-    resetViewPreferences();
-    setViewPreferences({ gridSubdivisions: 4, gridColor: "#336699" });
     const scope = createEditorScope();
+    setViewPreferences(scope, { gridSubdivisions: 4, gridColor: "#336699" });
     const registry = createCommandRegistry(() => ({ scope }) as never);
     for (const c of buildViewCommands({
       rotateView: () => {},

@@ -43,6 +43,8 @@ import {
 } from "../../../src/ml/model-store";
 import { fixtureOf, TEST_REGISTRY } from "./fixtures";
 import {
+  adapterSettingsStorage,
+  ML_SETTINGS_KEY,
   MlService,
   readMlSettings,
   type SettingsStorage,
@@ -327,5 +329,55 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
       service.snapshot().models.find((m) => m.entry.id === "qwen-image-2.1")!
         .acknowledged,
     ).toBe(false);
+  });
+
+  test("the settings live in the editor's storage under their key; without one, in memory only", () => {
+    covers("setting:paged.ml.settings");
+    const service = (settings?: SettingsStorage) =>
+      new MlService({
+        backend: createMlRegistry(),
+        registry: TEST_REGISTRY,
+        store: new ModelStore({
+          files: createMemoryModelFiles(),
+          origin: ORIGIN,
+          fetch: fixtureFetch().fetch,
+        }),
+        worker: null,
+        host: fakeHost(),
+        codec,
+        pollMs: 0,
+        ...(settings ? { settings } : {}),
+      });
+    // The editor's storage (an embed's memory, or the page's localStorage
+    // for the page entry): the service reads and writes it, nothing else.
+    const values = new Map<string, string>();
+    const editor = {
+      getItem: (k: string) => values.get(k) ?? null,
+      setItem: (k: string, v: string) => void values.set(k, v),
+    };
+    const kept = service(adapterSettingsStorage(editor));
+    kept.chooseVariant("paged.fixture.matte", "hard");
+    expect([...values.keys()]).toEqual([ML_SETTINGS_KEY]);
+    expect(JSON.parse(values.get(ML_SETTINGS_KEY)!).variants).toEqual({
+      "paged.fixture.matte": "hard",
+    });
+    expect(
+      fixtureOf(service(adapterSettingsStorage(editor)).snapshot()).variant,
+    ).toBe("hard");
+    // Storage that refuses keeps the choice for the session.
+    const refuse = () => {
+      throw new Error("SecurityError");
+    };
+    const blocked = adapterSettingsStorage({
+      getItem: refuse,
+      setItem: refuse,
+    });
+    expect(blocked.get()).toBeNull();
+    expect(() => blocked.set("{}")).not.toThrow();
+    // No storage given: nothing outlives the service.
+    const first = service();
+    first.chooseVariant("paged.fixture.matte", "hard");
+    expect(fixtureOf(first.snapshot()).variant).toBe("hard");
+    expect(fixtureOf(service().snapshot()).variant).toBe("fp32");
   });
 });

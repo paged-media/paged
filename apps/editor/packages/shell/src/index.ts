@@ -1539,6 +1539,11 @@ export {
   zoomTier,
   type ZoomTier,
 } from "./state/semantic-zoom";
+// Editor ADR 245 — each editor's document unit, over its storage.
+export {
+  documentUnitStore,
+  EditorDocumentUnitProvider,
+} from "./state/document-unit";
 export {
   DEFAULT_VIEW_PREFERENCES,
   gridStep,

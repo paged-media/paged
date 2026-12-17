@@ -284,6 +284,7 @@ import {
   createEditorScope,
   migrateProfileIds,
   memoryStorage,
+  editorStorage,
   setEditorStorage,
   type EditorScope,
   type StorageAdapter,
@@ -828,7 +829,9 @@ function PluginBundles() {
     // backend every bundle shares (ml.*@1), Settings ▸ Models reads it, and
     // scripts reach generation through paged.ml.generate / paged.ml.edit.
     const mlBackend = hostOptions.shared.ml;
-    const mlService = mlBackend ? createEditorMlService(mlBackend) : null;
+    const mlService = mlBackend
+      ? createEditorMlService(mlBackend, editorStorage(scope))
+      : null;
     const mlCommands = mlBackend
       ? objects.registry.register({
           plugin: "paged.ml",
@@ -2419,10 +2422,11 @@ export function createEditorInstance(
 
 // ADR 180 — the local library (every document a repository in the
 // origin-private file system). Optional: without OPFS, or with
-// `localStorage["paged.library"] = "off"`, the editor runs exactly as before.
+// `paged.library` = "off" in the editor's storage (the page's
+// `localStorage` for the page entry), the editor runs exactly as before.
 function startLibrary(scope: EditorScope): void {
   try {
-    if (globalThis.localStorage?.getItem("paged.library") === "off") return;
+    if (editorStorage(scope).getItem("paged.library") === "off") return;
   } catch {
     /* storage blocked — the library needs it no more than the check does */
   }

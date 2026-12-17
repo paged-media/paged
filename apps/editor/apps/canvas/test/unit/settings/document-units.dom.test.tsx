@@ -19,61 +19,112 @@
 
 // Setting `paged.units` (packages/ui inputs/document-unit.ts, editor ADR
 // 245): the unit geometry lengths are shown and read in, points by
-// default, persisted under `localStorage["paged.units"]`. One formatter
-// and one parser: a bare number is in the unit, a typed unit converts.
+// default, persisted under `paged.units` in the editor's storage (the
+// page's localStorage for the page entry; the host's for an embed, never
+// the page's). Each editor keeps its own. One formatter and one parser: a
+// bare number is in the unit, a typed unit converts.
 
 import { act, cleanup, renderHook } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 import {
-  documentUnit,
+  createEditorScope,
+  documentUnitStore,
+  EditorDocumentUnitProvider,
+  EditorScopeProvider,
+  memoryStorage,
+  setEditorStorage,
+  type EditorScope,
+} from "@paged-media/shell";
+import {
   formatLength,
   formatLengthPair,
   parseLengthText,
-  resetDocumentUnit,
-  setDocumentUnit,
   useDocumentUnit,
+  useDocumentUnitStore,
 } from "@paged-media/ui";
 
 const KEY = "paged.units";
 
+/** A page entry's editor: its storage is the page's localStorage. */
+let scope: EditorScope;
 beforeEach(() => {
   localStorage.clear();
-  resetDocumentUnit();
+  scope = createEditorScope();
 });
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  resetDocumentUnit();
 });
+
+const within =
+  (s: EditorScope) =>
+  ({ children }: { children: ReactNode }) => (
+    <EditorScopeProvider scope={s}>
+      <EditorDocumentUnitProvider>{children}</EditorDocumentUnitProvider>
+    </EditorScopeProvider>
+  );
 
 describe("setting paged.units", () => {
   test("defaults to points", () => {
     covers("setting:paged.units");
-    expect(documentUnit()).toBe("pt");
-    expect(formatLength(36)).toBe("36 pt");
+    expect(documentUnitStore(scope).get()).toBe("pt");
+    expect(formatLength(36, documentUnitStore(scope).get())).toBe("36 pt");
   });
 
   test("a choice is persisted, survives a reload, and re-renders its readers", () => {
     covers("setting:paged.units");
-    const { result } = renderHook(() => useDocumentUnit());
-    act(() => setDocumentUnit("mm"));
-    expect(result.current).toBe("mm");
+    const { result } = renderHook(
+      () => ({ unit: useDocumentUnit(), store: useDocumentUnitStore() }),
+      { wrapper: within(scope) },
+    );
+    act(() => result.current.store.set("mm"));
+    expect(result.current.unit).toBe("mm");
     expect(localStorage.getItem(KEY)).toBe("mm");
-    resetDocumentUnit(); // what a reload does
-    expect(documentUnit()).toBe("mm");
-    expect(formatLength(72 / 2.54)).toBe("10 mm");
+    // What a reload does: a new editor reads the stored unit.
+    const reloaded = documentUnitStore(createEditorScope()).get();
+    expect(reloaded).toBe("mm");
+    expect(formatLength(72 / 2.54, reloaded)).toBe("10 mm");
   });
 
   test("a stored value that is not a unit reads as points, and is never written", () => {
     covers("setting:paged.units");
     localStorage.setItem(KEY, "furlongs");
-    resetDocumentUnit();
-    expect(documentUnit()).toBe("pt");
-    setDocumentUnit("furlongs");
-    expect(documentUnit()).toBe("pt");
+    const store = documentUnitStore(scope);
+    expect(store.get()).toBe("pt");
+    store.set("furlongs");
+    expect(store.get()).toBe("pt");
     expect(localStorage.getItem(KEY)).toBe("furlongs");
+  });
+
+  test("each editor keeps its own unit; an embedded editor never touches the page's storage", () => {
+    covers("setting:paged.units");
+    const embedded = createEditorScope();
+    setEditorStorage(embedded, memoryStorage());
+    const page = renderHook(() => useDocumentUnit(), {
+      wrapper: within(scope),
+    });
+    const embed = renderHook(
+      () => ({ unit: useDocumentUnit(), store: useDocumentUnitStore() }),
+      { wrapper: within(embedded) },
+    );
+    act(() => embed.result.current.store.set("in"));
+    expect(embed.result.current.unit).toBe("in");
+    expect(page.result.current).toBe("pt");
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  test("a field outside any editor shows points, and a choice there is not kept", () => {
+    covers("setting:paged.units");
+    const { result } = renderHook(() => ({
+      unit: useDocumentUnit(),
+      store: useDocumentUnitStore(),
+    }));
+    act(() => result.current.store.set("mm"));
+    expect(result.current.unit).toBe("pt");
+    expect(localStorage.getItem(KEY)).toBeNull();
   });
 });
 

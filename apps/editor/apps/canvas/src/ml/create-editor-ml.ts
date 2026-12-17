@@ -34,7 +34,7 @@ import {
 import { browserPngCodec } from "./png-codec";
 import { TEST_AFFORDANCES } from "../build-flags";
 import { SHIPPED_REGISTRY, withTestModels } from "./registry";
-import { MlService } from "./service";
+import { adapterSettingsStorage, MlService } from "./service";
 import { workerClient, type MlWorkerClient } from "./worker-protocol";
 // Vite `?worker`: the ML worker as its own chunk, served with the page's
 // COOP/COEP headers. `@paged-media/editor`'s build resolves it to nothing
@@ -42,7 +42,11 @@ import { workerClient, type MlWorkerClient } from "./worker-protocol";
 // and the embedded editor runs no in-browser model (editor ADR 290).
 import MlWorker from "./ml-worker.ts?worker";
 
-export function createEditorMlService(backend: MlBackend): MlService {
+export function createEditorMlService(
+  backend: MlBackend,
+  /** The editor's storage (`editorStorage(scope)`), for its settings. */
+  storage: Parameters<typeof adapterSettingsStorage>[0],
+): MlService {
   const opfs =
     typeof navigator !== "undefined" &&
     typeof navigator.storage?.getDirectory === "function";
@@ -62,6 +66,7 @@ export function createEditorMlService(backend: MlBackend): MlService {
     worker: MlWorker ? () => (worker ??= workerClient(new MlWorker())) : null,
     host: createMlHostClient({ baseUrl: "" }),
     codec: browserPngCodec,
+    settings: adapterSettingsStorage(storage),
     detectGpu: () => detectGpu(),
   });
   const dispose = service.dispose.bind(service);

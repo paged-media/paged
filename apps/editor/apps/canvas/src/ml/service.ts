@@ -101,22 +101,37 @@ export interface SettingsStorage {
   set(value: string): void;
 }
 
-export function localSettingsStorage(): SettingsStorage {
+/** The settings under `ML_SETTINGS_KEY` in a Web-Storage-shaped store:
+ *  the editor's own (`editorStorage(scope)`), so an embedded editor keeps
+ *  them where its host says and never in the host page's `localStorage`. */
+export function adapterSettingsStorage(storage: {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}): SettingsStorage {
   return {
     get() {
       try {
-        return localStorage.getItem(ML_SETTINGS_KEY);
+        return storage.getItem(ML_SETTINGS_KEY);
       } catch {
         return null;
       }
     },
     set(value) {
       try {
-        localStorage.setItem(ML_SETTINGS_KEY, value);
+        storage.setItem(ML_SETTINGS_KEY, value);
       } catch {
         // storage unavailable: the choice lasts this session
       }
     },
+  };
+}
+
+/** Settings for this service's lifetime only. */
+function memorySettingsStorage(): SettingsStorage {
+  let value: string | null = null;
+  return {
+    get: () => value,
+    set: (next) => void (value = next),
   };
 }
 
@@ -177,6 +192,8 @@ export interface MlServiceOptions {
   worker: (() => MlWorkerClient) | null;
   host: MlHostClient;
   codec: MlPngCodec;
+  /** Where the variant choices and licence acknowledgements are kept;
+   *  absent, for the service's lifetime only. */
   settings?: SettingsStorage;
   detectGpu?: () => Promise<GpuInfo>;
   /** Health poll of the local host (ms); 0 polls never. */
@@ -215,7 +232,7 @@ export class MlService {
 
   constructor(options: MlServiceOptions) {
     this.o = options;
-    this.storage = options.settings ?? localSettingsStorage();
+    this.storage = options.settings ?? memorySettingsStorage();
     this.settings = readMlSettings(this.storage.get());
     this.current = this.build();
   }

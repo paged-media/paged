@@ -67,20 +67,12 @@ import {
 
 export const ACTIONS_STORAGE_KEY = "paged.actions.v1";
 
-function storage(): Storage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    // Private-mode / blocked storage. The feature degrades to
-    // in-memory for the session rather than throwing at mount.
-    return null;
-  }
-}
-
-/** The library in `store`: the editor's settings store (the page's
- *  localStorage when none is given). */
+/** The library in `store`: the editor's settings store
+ *  (`editorStorage(scope)`; the page's `localStorage` for the page entry).
+ *  Storage that refuses (a private window, blocked site data) loads as the
+ *  empty library: the feature runs in memory for the session. */
 export function loadLibrary(
-  store: Pick<Storage, "getItem"> | null = storage(),
+  store: Pick<Storage, "getItem"> | null,
 ): ActionLibrary {
   if (!store) return EMPTY_LIBRARY;
   try {
@@ -96,7 +88,7 @@ export function loadLibrary(
  *  so the caller can say so instead of pretending it saved. */
 export function saveLibrary(
   library: ActionLibrary,
-  store: Pick<Storage, "setItem"> | null = storage(),
+  store: Pick<Storage, "setItem"> | null,
 ): boolean {
   if (!store) return false;
   try {

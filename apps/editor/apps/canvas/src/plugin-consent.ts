@@ -100,7 +100,8 @@ export interface EditorConsent {
   controller: ConsentController;
 }
 
-/** Where remembered grants are kept (`localStorage` in the browser). */
+/** Where remembered grants are kept: the editor's storage
+ *  (`editorStorage(scope)`; the page's `localStorage` for the page entry). */
 export interface GrantStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
@@ -111,14 +112,6 @@ export interface GrantStorage {
 export const REMEMBERED_GRANTS_KEY = "paged.consent.grants.v1";
 
 type GrantTable = Record<string, Record<string, string[]>>;
-
-function defaultGrantStorage(): GrantStorage | null {
-  try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Build the editor's consent backend + its UI controller. The backend queues a
@@ -137,8 +130,9 @@ export function createEditorConsentBackend(
   } = {},
 ): EditorConsent {
   const identity = options.identity ?? null;
-  const storage =
-    options.storage === undefined ? defaultGrantStorage() : options.storage;
+  // Without the editor's storage nothing is remembered: the backend never
+  // reaches for the page's own.
+  const storage = options.storage ?? null;
   let seq = 0;
   const queue: PendingConsent[] = [];
   const listeners = new Set<() => void>();
