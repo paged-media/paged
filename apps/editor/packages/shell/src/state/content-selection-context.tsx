@@ -159,7 +159,7 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
   const [pagePin, setPagePin] = useState<PagePin | null>(null);
   // The selection's listeners: one set for the provider's life.
   const [selectionListeners] = useState(() => new Set<() => void>());
-  // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
+  // eslint-disable-next-line no-restricted-syntax -- a member of the context value, an effect dependency of its consumers (ADR 229)
   const subscribeSelection = useCallback(
     (listener: () => void) => {
       selectionListeners.add(listener);
@@ -169,7 +169,7 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
     },
     [selectionListeners],
   );
-  // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
+  // eslint-disable-next-line no-restricted-syntax -- a member of the context value, an effect dependency of its consumers (ADR 229)
   const setTypingStyle = useCallback(
     (style: TypingStyle | null) => {
       heldBy.set(client, style);
@@ -177,22 +177,21 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
     },
     [client],
   );
-  // Written during render on purpose: the caret reader handed to plugins
-  // (`getEditor().contentSelection.contentSelectionRef`) may be read by a
-  // panel while it renders. It keeps this provider uncompiled (ADR 229).
-  contentSelectionRef.current = contentSelection;
-
   // A typed caret's notice to the selection's listeners, held while keys
   // keep coming (F-56): when it was first held, and the timer that sends it.
   const heldNotice = useRef<{
     since: number;
     timer: ReturnType<typeof setTimeout>;
   } | null>(null);
-  // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
+  // eslint-disable-next-line no-restricted-syntax -- a member of the context value, an effect dependency of its consumers (ADR 229)
   const setContentSelection = useCallback(
     (sel: ContentSelection | null, opts?: { typing?: boolean }) => {
       setContentSelectionRaw(sel);
-      // The ref leads the render, so a listener reads the new selection.
+      // The ref leads the render, so a listener reads the new selection,
+      // and so does a panel that reads the caret reader handed to plugins
+      // (`getEditor().contentSelection.contentSelectionRef`) while it
+      // renders. This setter is the only writer of the selection, so the
+      // ref always holds the newest one.
       contentSelectionRef.current = sel;
       const notify = () => {
         const held = heldNotice.current;
@@ -245,7 +244,7 @@ export function ContentSelectionProvider({ children }: PropsWithChildren) {
     [client, setTypingStyle, selectionListeners],
   );
 
-  // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
+  // eslint-disable-next-line no-restricted-syntax -- the context value its consumers compare (ADR 229)
   const value = useMemo<ContentSelectionContextValue>(
     () => ({
       contentSelection,

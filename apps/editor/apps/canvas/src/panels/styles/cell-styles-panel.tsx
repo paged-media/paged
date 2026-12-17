@@ -63,10 +63,10 @@ export function CellStylesPanel() {
           op="createCellStyle"
           label={strings.t(M.newStyleButton)}
           testId="cell-style-new"
-          prefill={{
+          prefill={() => ({
             selfId: `CellStyle/u${Date.now().toString(36)}`,
             name: strings.t(M.newStyle),
-          }}
+          })}
         />
       </div>
       {items.length === 0 ? (

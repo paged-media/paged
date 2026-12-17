@@ -188,41 +188,43 @@ export function ColorWheel({
     return { ...hsv, v: r2(v) };
   };
 
-  const onWheelPointer =
-    (kind: "down" | "move" | "up") =>
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (kind === "down") {
-        e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        draggingRef.current = "wheel";
-        update(hsFromPoint(e.clientX, e.clientY), "change");
-      } else if (kind === "move") {
-        if (draggingRef.current !== "wheel") return;
-        update(hsFromPoint(e.clientX, e.clientY), "change");
-      } else {
-        if (draggingRef.current !== "wheel") return;
-        draggingRef.current = null;
-        update(hsFromPoint(e.clientX, e.clientY), "commit");
-      }
-    };
+  const onWheelPointer = (
+    kind: "down" | "move" | "up",
+    e: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (kind === "down") {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      draggingRef.current = "wheel";
+      update(hsFromPoint(e.clientX, e.clientY), "change");
+    } else if (kind === "move") {
+      if (draggingRef.current !== "wheel") return;
+      update(hsFromPoint(e.clientX, e.clientY), "change");
+    } else {
+      if (draggingRef.current !== "wheel") return;
+      draggingRef.current = null;
+      update(hsFromPoint(e.clientX, e.clientY), "commit");
+    }
+  };
 
-  const onTrackPointer =
-    (kind: "down" | "move" | "up") =>
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (kind === "down") {
-        e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        draggingRef.current = "track";
-        update(vFromPoint(e.clientY), "change");
-      } else if (kind === "move") {
-        if (draggingRef.current !== "track") return;
-        update(vFromPoint(e.clientY), "change");
-      } else {
-        if (draggingRef.current !== "track") return;
-        draggingRef.current = null;
-        update(vFromPoint(e.clientY), "commit");
-      }
-    };
+  const onTrackPointer = (
+    kind: "down" | "move" | "up",
+    e: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (kind === "down") {
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      draggingRef.current = "track";
+      update(vFromPoint(e.clientY), "change");
+    } else if (kind === "move") {
+      if (draggingRef.current !== "track") return;
+      update(vFromPoint(e.clientY), "change");
+    } else {
+      if (draggingRef.current !== "track") return;
+      draggingRef.current = null;
+      update(vFromPoint(e.clientY), "commit");
+    }
+  };
 
   // ── field edits ───────────────────────────────────────────────
   const setRgbChannels = (r: number, g: number, b: number) => {
@@ -271,10 +273,10 @@ export function ColorWheel({
         <div
           ref={wheelRef}
           data-wheel-disc
-          onPointerDown={onWheelPointer("down")}
-          onPointerMove={onWheelPointer("move")}
-          onPointerUp={onWheelPointer("up")}
-          onPointerCancel={onWheelPointer("up")}
+          onPointerDown={(e) => onWheelPointer("down", e)}
+          onPointerMove={(e) => onWheelPointer("move", e)}
+          onPointerUp={(e) => onWheelPointer("up", e)}
+          onPointerCancel={(e) => onWheelPointer("up", e)}
           style={{
             position: "relative",
             width: size,
@@ -348,10 +350,10 @@ export function ColorWheel({
         <div
           ref={trackRef}
           data-wheel-value-track
-          onPointerDown={onTrackPointer("down")}
-          onPointerMove={onTrackPointer("move")}
-          onPointerUp={onTrackPointer("up")}
-          onPointerCancel={onTrackPointer("up")}
+          onPointerDown={(e) => onTrackPointer("down", e)}
+          onPointerMove={(e) => onTrackPointer("move", e)}
+          onPointerUp={(e) => onTrackPointer("up", e)}
+          onPointerCancel={(e) => onTrackPointer("up", e)}
           style={{
             position: "relative",
             width: 14,

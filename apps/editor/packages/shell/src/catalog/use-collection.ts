@@ -238,9 +238,13 @@ export function useDocumentStats(): DocumentStats | null {
     handle?.stats ?? null,
   );
 
-  useEffect(() => {
+  // A new handle brings its load's counts (taken while rendering, React's
+  // "storing information from previous renders").
+  const [statsOf, setStatsOf] = useState(handle);
+  if (statsOf !== handle) {
+    setStatsOf(handle);
     if (handle?.stats) setStats(handle.stats);
-  }, [handle]);
+  }
   const hasDocument = handle != null;
 
   useEffect(() => {

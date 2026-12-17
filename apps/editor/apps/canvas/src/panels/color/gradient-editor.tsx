@@ -51,7 +51,7 @@ import {
   GradientRamp,
   Icon,
   useCanvasClient,
-  useObjectBindings,
+  useObjectBinding,
   type ObjectField,
   type RampStop,
 } from "@paged-media/shell";
@@ -157,7 +157,11 @@ export function GradientEditor() {
   const [selected, setSelected] = useState<number | null>(null);
   const [kind, setKind] = useState<string>("linear");
   const [target, setTarget] = useState<"fill" | "stroke">("fill");
-  const bound = useObjectBindings(APPLY_BINDINGS);
+  const bound = {
+    fill: useObjectBinding(APPLY_BINDINGS.fill),
+    stroke: useObjectBinding(APPLY_BINDINGS.stroke),
+    strokeMode: useObjectBinding(APPLY_BINDINGS.strokeMode),
+  };
   // Finding PN-160 (R15): the ramp follows the gradient when it changes
   // elsewhere (Gradient Options, a script, an undo). Each applied change
   // reloads the active gradient's stops, so the next commit starts from
@@ -184,12 +188,7 @@ export function GradientEditor() {
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const loadDetail = useCallback(
-    (id: string | null) => {
-      if (!id) {
-        setDetail(null);
-        setStops([]);
-        return;
-      }
+    (id: string) => {
       void client
         .gradientDetail(id)
         .then((d) => {
@@ -228,7 +227,15 @@ export function GradientEditor() {
     return off;
   }, [client, refreshLists, loadDetail]);
 
-  useEffect(() => loadDetail(activeId), [activeId, loadDetail]);
+  // No active gradient, no detail (set while rendering, not from the
+  // effect); an active one is read when it changes.
+  if (!activeId && (detail !== null || stops.length > 0)) {
+    setDetail(null);
+    setStops([]);
+  }
+  useEffect(() => {
+    if (activeId) loadDetail(activeId);
+  }, [activeId, loadDetail]);
 
   // Commit the locally edited stop table as ONE editGradient.
   const commit = (nextStops: RampStop[], nextKind: string) => {
