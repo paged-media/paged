@@ -577,14 +577,17 @@ pub fn build() -> Sample {
             LayerDef {
                 self_id: self_id(SAMPLE, "Layer", 0),
                 name: LAYER_BACKGROUND_NAME.to_string(),
+                locked: false,
             },
             LayerDef {
                 self_id: self_id(SAMPLE, "Layer", 1),
                 name: LAYER_CONTENT_NAME.to_string(),
+                locked: false,
             },
             LayerDef {
                 self_id: self_id(SAMPLE, "Layer", 2),
                 name: LAYER_NOTES_NAME.to_string(),
+                locked: false,
             },
         ],
         // Conditional text — designmap children in InDesign's spelling

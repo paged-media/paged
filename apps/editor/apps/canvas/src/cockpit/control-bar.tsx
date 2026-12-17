@@ -125,6 +125,8 @@ const M = defineMessages("app.cockpitControlBar", {
   group: "Group",
   image: "Image",
   object: "Object",
+  // The name of what the bar edits, read first (the brief's "Target").
+  target: "Target",
   objects: "{count, plural, one {# object} other {# objects}}",
   resizeHint:
     "Rotated, sheared, grouped or multiple objects resize through Transform",
@@ -398,6 +400,9 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
     <>
       <span
         className="pg-ui-xs"
+        // What the controls after it edit; announced as it changes.
+        role="status"
+        aria-label={strings.t(M.target)}
         data-control-kind
         style={{
           fontWeight: 600,

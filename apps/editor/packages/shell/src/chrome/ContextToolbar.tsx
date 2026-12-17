@@ -87,6 +87,8 @@ export function ContextToolbar({ paged, right }: ContextToolbarProps) {
 
   return (
     <div
+      role="group"
+      aria-label={strings.t(CONTEXT_TOOLBAR.label)}
       data-context-toolbar
       data-mode={mode}
       data-edit-context={active?.type ?? undefined}

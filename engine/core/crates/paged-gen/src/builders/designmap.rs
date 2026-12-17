@@ -119,6 +119,8 @@ pub struct ColorGroupSpec {
 pub struct LayerDef {
     pub self_id: String,
     pub name: String,
+    /// `Locked` — a locked layer's items cannot be picked on the canvas.
+    pub locked: bool,
 }
 
 /// W4.8 — a document-level `<Bookmark>` (a named anchor pointing at a
@@ -370,7 +372,7 @@ pub fn write_designmap_with_markers(dm: &DesignMap, markers: &MarkerResources) -
                 ("Self", l.self_id.as_str()),
                 ("Name", l.name.as_str()),
                 ("Visible", "true"),
-                ("Locked", "false"),
+                ("Locked", if l.locked { "true" } else { "false" }),
             ],
         );
         b.end("Layer");

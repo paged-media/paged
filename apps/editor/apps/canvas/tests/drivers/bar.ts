@@ -1,0 +1,97 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// THE CONTROL BAR DRIVER. The bar is the group named "Control bar" (a
+// `toolbar` or a `region` of that name in the Direct Layout shell). Its
+// fields are named by what they set, with the unit after it in
+// parentheses ("Leading (pt)"); a spec names the field ("Leading"). Its
+// first field says what the controls edit (the brief's "Target first"):
+// `target` reads it.
+
+import { expect, type Locator } from "@playwright/test";
+
+import { labelled, scopeOf, type Target } from "./scope";
+
+const FIELD_ROLES = ["spinbutton", "textbox", "combobox", "slider"] as const;
+
+/** The control bar. */
+export function region(target: Target): Locator {
+  const scope = scopeOf(target);
+  const name = scope.names.controlBar;
+  return scope.root
+    .getByRole("group", { name, exact: true })
+    .or(scope.root.getByRole("toolbar", { name, exact: true }))
+    .or(scope.root.getByRole("region", { name, exact: true }));
+}
+
+/** The bar's field named `label`. */
+export function field(target: Target, label: string): Locator {
+  const bar = region(target);
+  const name = labelled(label);
+  const [first, ...rest] = FIELD_ROLES.map((role) =>
+    bar.getByRole(role, { name }),
+  );
+  return rest.reduce((acc, l) => acc.or(l), first);
+}
+
+/** What field `label` shows: an input's text, a list's chosen option. */
+export async function read(target: Target, label: string): Promise<string> {
+  const f = field(target, label);
+  await expect(f, `the bar's ${label} field`).toBeVisible();
+  return f.evaluate((el) =>
+    el instanceof HTMLSelectElement
+      ? (el.selectedOptions[0]?.text ?? "")
+      : el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+        ? el.value
+        : (el.textContent ?? "").trim(),
+  );
+}
+
+/** Type `value` into field `label` and commit it with Enter. */
+export async function write(
+  target: Target,
+  label: string,
+  value: string,
+): Promise<void> {
+  const f = field(target, label);
+  await f.fill(value);
+  await f.press("Enter");
+}
+
+/** What the bar edits ("Text frame", "Headline"), or null when it names
+ *  no target (nothing selected). */
+export async function target(target: Target): Promise<string | null> {
+  const scope = scopeOf(target);
+  const bar = region(scope);
+  const name = scope.names.target;
+  const named = bar
+    .getByRole("status", { name, exact: true })
+    .or(bar.getByRole("button", { name, exact: true }))
+    .or(bar.getByRole("combobox", { name, exact: true }))
+    .or(bar.getByRole("textbox", { name, exact: true }));
+  if ((await named.count()) === 0) return null;
+  const text = await named
+    .first()
+    .evaluate((el) =>
+      el instanceof HTMLInputElement || el instanceof HTMLSelectElement
+        ? el.value
+        : (el.textContent ?? ""),
+    );
+  return text.replace(/\s+/g, " ").trim();
+}
