@@ -17,42 +17,50 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Editor ADR 290 — the model registry: the shipped list parses whole, its
-// fixtures are the committed files (bytes, sha256, size), no Tier-A model
-// but the fixtures is enabled, the Tier-B model is user-installed behind a
-// licence acknowledgement, and a bad entry is dropped with its reason.
+// Editor ADR 290 — the model registry: the shipped list parses whole and
+// holds no test model (editor ADR 207, amendment of 2026-12-17), the test
+// model's files are the generator's bytes with its entry's sha256 and size,
+// no Tier-A model is enabled, the Tier-B model is user-installed behind a
+// licence acknowledgement, a test build adds the page's test models, and a
+// bad entry is dropped with its reason.
 
 import { createHash } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 
-import { ML_FIXTURES } from "../../../src/ml/fixtures";
 import {
   parseModelRegistry,
   SHIPPED_REGISTRY,
+  TEST_MODELS_GLOBAL,
   variantBytes,
   variantOf,
+  withTestModels,
 } from "../../../src/ml/registry";
 import shipped from "../../../src/ml/models.json";
-import { readPublic } from "./kit";
+import fixtureModels from "../../fixtures/ml/models.json";
+import {
+  FIXTURE_REGISTRY,
+  ML_FIXTURES,
+  readFixture,
+  TEST_REGISTRY,
+} from "./fixtures";
 
 describe("[plugin-platform.ml-service] model registry", () => {
   test("the shipped registry parses with no problem", () => {
     const { registry, problems } = parseModelRegistry(shipped);
     expect(problems).toEqual([]);
-    expect(registry.models.map((m) => m.id)).toEqual([
-      "paged.fixture.matte",
-      "qwen-image-2.1",
-    ]);
+    expect(registry.models.map((m) => m.id)).toEqual(["qwen-image-2.1"]);
+    expect(registry.models.some((m) => m.fixture)).toBe(false);
   });
 
   test("every fixture file is the generator's bytes, with the registry's sha256 and size", () => {
-    const files = SHIPPED_REGISTRY.models
+    expect(parseModelRegistry(fixtureModels).problems).toEqual([]);
+    const files = FIXTURE_REGISTRY.models
       .filter((m) => m.fixture)
       .flatMap((m) => m.variants.flatMap((v) => v.files));
     expect(files.length).toBe(2);
     for (const f of files) {
       const name = f.url.split("/").pop()!;
-      const committed = readPublic(f.url)!;
+      const committed = readFixture(f.url)!;
       expect(committed).not.toBeNull();
       expect([...committed]).toEqual([...ML_FIXTURES[name]!()]);
       expect(createHash("sha256").update(committed).digest("hex")).toBe(
@@ -62,9 +70,34 @@ describe("[plugin-platform.ml-service] model registry", () => {
     }
   });
 
-  test("no Tier-A model is enabled but the test fixtures", () => {
+  test("the shipped registry enables no Tier-A model", () => {
     for (const m of SHIPPED_REGISTRY.models)
-      if (m.tier === "A" && m.enabled) expect(m.fixture).toBe(true);
+      expect({ id: m.id, enabledTierA: m.tier === "A" && m.enabled }).toEqual({
+        id: m.id,
+        enabledTierA: false,
+      });
+  });
+
+  test("a test build adds the models the page holds; a shipped id wins and a bad entry is dropped", () => {
+    expect(withTestModels(SHIPPED_REGISTRY, undefined)).toBe(SHIPPED_REGISTRY);
+    expect(TEST_REGISTRY.models.map((m) => m.id)).toEqual([
+      "qwen-image-2.1",
+      "paged.fixture.matte",
+    ]);
+    const qwen = SHIPPED_REGISTRY.models[0]!;
+    const page = {
+      version: 1,
+      models: [{ ...qwen, title: "Not the shipped one" }, { id: "Bad Id" }],
+    };
+    expect(withTestModels(SHIPPED_REGISTRY, page)).toBe(SHIPPED_REGISTRY);
+    // The page global is the default source.
+    const g = globalThis as Record<string, unknown>;
+    g[TEST_MODELS_GLOBAL] = fixtureModels;
+    try {
+      expect(withTestModels(SHIPPED_REGISTRY).models.length).toBe(2);
+    } finally {
+      delete g[TEST_MODELS_GLOBAL];
+    }
   });
 
   test("the Tier-B model is never downloaded and asks for its licence", () => {
@@ -86,7 +119,7 @@ describe("[plugin-platform.ml-service] model registry", () => {
   });
 
   test("a bad entry is dropped with its reason; the rest stay", () => {
-    const good = shipped.models[0]!;
+    const good = fixtureModels.models[0]!;
     const { registry, problems } = parseModelRegistry({
       version: 1,
       models: [

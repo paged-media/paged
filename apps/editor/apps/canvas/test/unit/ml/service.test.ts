@@ -41,13 +41,15 @@ import {
   createMemoryModelFiles,
   ModelStore,
 } from "../../../src/ml/model-store";
-import { SHIPPED_REGISTRY } from "../../../src/ml/registry";
+import { fixtureOf, TEST_REGISTRY } from "./fixtures";
 import {
+  adapterSettingsStorage,
+  ML_SETTINGS_KEY,
   MlService,
   readMlSettings,
   type SettingsStorage,
 } from "../../../src/ml/service";
-import { ORIGIN, publicFetch, realWorker } from "./kit";
+import { ORIGIN, fixtureFetch, realWorker } from "./kit";
 
 const MANIFEST: PluginManifest = {
   id: "com.example.ml",
@@ -135,12 +137,12 @@ const codec = {
 
 function setup(settings = memorySettings(), withWorker = true) {
   const backend = createMlRegistry();
-  const net = publicFetch();
+  const net = fixtureFetch();
   const host = fakeHost();
   const worker = realWorker();
   const service = new MlService({
     backend,
-    registry: SHIPPED_REGISTRY,
+    registry: TEST_REGISTRY,
     store: new ModelStore({
       files: createMemoryModelFiles(),
       origin: ORIGIN,
@@ -211,7 +213,7 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
     expect([...r.alpha.data]).toEqual(new Array(16).fill(128)); // sigmoid(0) = 0.5
     const bright = await bundle.ml.matting({ image: grey(255) });
     expect(bright.alpha.data[0]).toBe(Math.round(255 / (1 + Math.exp(-1)))); // sigmoid(1)
-    expect(service.snapshot().models[0]!.detail).toBe("wasm");
+    expect(fixtureOf(service.snapshot()).detail).toBe("wasm");
 
     await service.remove("paged.fixture.matte");
     expect(bundle.supports("ml.matting@1")).toBe(false);
@@ -251,7 +253,7 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
         licenceAcknowledged: false,
       }),
     ).rejects.toThrow(/consent/);
-    const m = service.snapshot().models[0]!;
+    const m = fixtureOf(service.snapshot());
     expect(m.installed).toBeNull();
     expect(m.error).toMatch(/consent/);
     expect(bundle.supports("ml.matting@1")).toBe(false);
@@ -327,5 +329,55 @@ describe("[plugin-platform.ml-service] the editor's ML service", () => {
       service.snapshot().models.find((m) => m.entry.id === "qwen-image-2.1")!
         .acknowledged,
     ).toBe(false);
+  });
+
+  test("the settings live in the editor's storage under their key; without one, in memory only", () => {
+    covers("setting:paged.ml.settings");
+    const service = (settings?: SettingsStorage) =>
+      new MlService({
+        backend: createMlRegistry(),
+        registry: TEST_REGISTRY,
+        store: new ModelStore({
+          files: createMemoryModelFiles(),
+          origin: ORIGIN,
+          fetch: fixtureFetch().fetch,
+        }),
+        worker: null,
+        host: fakeHost(),
+        codec,
+        pollMs: 0,
+        ...(settings ? { settings } : {}),
+      });
+    // The editor's storage (an embed's memory, or the page's localStorage
+    // for the page entry): the service reads and writes it, nothing else.
+    const values = new Map<string, string>();
+    const editor = {
+      getItem: (k: string) => values.get(k) ?? null,
+      setItem: (k: string, v: string) => void values.set(k, v),
+    };
+    const kept = service(adapterSettingsStorage(editor));
+    kept.chooseVariant("paged.fixture.matte", "hard");
+    expect([...values.keys()]).toEqual([ML_SETTINGS_KEY]);
+    expect(JSON.parse(values.get(ML_SETTINGS_KEY)!).variants).toEqual({
+      "paged.fixture.matte": "hard",
+    });
+    expect(
+      fixtureOf(service(adapterSettingsStorage(editor)).snapshot()).variant,
+    ).toBe("hard");
+    // Storage that refuses keeps the choice for the session.
+    const refuse = () => {
+      throw new Error("SecurityError");
+    };
+    const blocked = adapterSettingsStorage({
+      getItem: refuse,
+      setItem: refuse,
+    });
+    expect(blocked.get()).toBeNull();
+    expect(() => blocked.set("{}")).not.toThrow();
+    // No storage given: nothing outlives the service.
+    const first = service();
+    first.chooseVariant("paged.fixture.matte", "hard");
+    expect(fixtureOf(first.snapshot()).variant).toBe("hard");
+    expect(fixtureOf(service().snapshot()).variant).toBe("fp32");
   });
 });

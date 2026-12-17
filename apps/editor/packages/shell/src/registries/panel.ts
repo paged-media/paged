@@ -57,11 +57,18 @@ export interface PanelContribution extends Api.PanelContribution {
    *  tools in a designer's Window menu, indistinguishable from the
    *  ninety real ones.
    *
-   *  It stays REGISTERED and openable — `__canvas.openPanel`, the
-   *  command palette, and any test that wants it — because the panel is
-   *  not the problem; offering it to a designer browsing for a workspace
-   *  is. */
+   *  Since 2026-12-17 (editor ADR 207, amendment; ADR 1248) the app
+   *  registers it only in a development build or when the page asks
+   *  (`?debug=panels`): a production editor has no such panel, so the
+   *  command palette, `openPanel` and a restored layout cannot reach it
+   *  either. Where it is registered it stays out of the Window menu. */
   devOnly?: boolean;
+  /** A product surface with no engine behind it yet (a concept or a
+   *  "coming soon" card). Registered, like `devOnly`, only in a
+   *  development build: a feature without engine support is omitted in
+   *  production (editor ADR 207, amendment of 2026-12-17; ADR 1248,
+   *  DL-D6). */
+  unbacked?: boolean;
   /** UX audit F-18 — where the Window menu lists the panel: one of
    *  InDesign's categories, or `Workspace` for the few panels one click
    *  deep. Absent: derived from `defaultGroup` (PagedShell). */

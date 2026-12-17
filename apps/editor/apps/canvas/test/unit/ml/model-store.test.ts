@@ -32,16 +32,15 @@ import {
   ModelStore,
 } from "../../../src/ml/model-store";
 import { SHIPPED_REGISTRY, type ModelEntry } from "../../../src/ml/registry";
-import { ORIGIN, publicFetch } from "./kit";
+import { FIXTURE_MODEL } from "./fixtures";
+import { fixtureFetch, ORIGIN } from "./kit";
 
-const FIXTURE = SHIPPED_REGISTRY.models.find(
-  (m) => m.id === "paged.fixture.matte",
-)!;
+const FIXTURE: ModelEntry = FIXTURE_MODEL;
 const YES = { consented: true, licenceAcknowledged: false };
 
 function store(override?: (url: URL) => Uint8Array | null) {
   const files = createMemoryModelFiles();
-  const net = publicFetch(override);
+  const net = fixtureFetch(override);
   return {
     files,
     net,

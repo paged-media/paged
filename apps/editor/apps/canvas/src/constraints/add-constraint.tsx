@@ -46,7 +46,12 @@ import {
   type MenuItemContribution,
   type PagedEditor,
 } from "@paged-media/shell";
-import { KitSelect, NumericField } from "@paged-media/ui";
+import {
+  formatLength,
+  KitSelect,
+  NumericField,
+  useDocumentUnit,
+} from "@paged-media/ui";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
@@ -198,6 +203,7 @@ export function AddConstraintDialog() {
 
 function AddConstraintForm({ draft }: { draft: Draft }) {
   const strings = useStrings();
+  const unit = useDocumentUnit();
   const scope = useEditorScope();
   const paged = usePaged();
   const store = useScoped(OPEN);
@@ -246,7 +252,9 @@ function AddConstraintForm({ draft }: { draft: Draft }) {
           action: strings.t(M.addAction),
           outcome: "success",
           title: strings.t(M.added, {
-            title: constraintTitle(result.constraint),
+            title: constraintTitle(result.constraint, (pt) =>
+              formatLength(pt, unit),
+            ),
           }),
           source: "paged.constraints",
           key: "paged.constraints|add",

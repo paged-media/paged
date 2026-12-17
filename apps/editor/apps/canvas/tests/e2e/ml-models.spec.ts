@@ -24,10 +24,17 @@
 //     route answers 503);
 //   · the Tier-A test fixture installs through the consent dialog, runs in
 //     the real ML worker (onnxruntime-web, bundled by Vite) through the ML
-//     doors, and is removed;
+//     doors, and is removed. It is no shipped model (editor ADR 207,
+//     amendment of 2026-12-17): the spec puts its entry on the page for the
+//     test build (`__pagedTestModels`) and answers its file requests from
+//     test/fixtures/ml;
 //   · a fake local host behind /api/ml: "Check again" finds it ready, and
 //     a bundle's `host.ml.generate` (ml.generate@1) is answered by it over
 //     the same-origin route, job events and PNG included.
+
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { PNG } from "pngjs";
@@ -38,6 +45,34 @@ import { clickMenuRow, openShell } from "./harness/shell-surface";
 const panel = (page: Page) => page.locator('[data-models-panel="ready"]');
 const fixture = (page: Page) =>
   panel(page).locator('[data-ml-model="paged.fixture.matte"]');
+
+const FIXTURE_DIR = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "test",
+  "fixtures",
+  "ml",
+);
+
+/** Offer the test model: its registry entry on the page before the editor
+ *  loads (a test build reads it), its files at `/ml/fixtures/`. */
+async function offerTestModel(page: Page) {
+  const models: unknown = JSON.parse(
+    readFileSync(join(FIXTURE_DIR, "models.json"), "utf8"),
+  );
+  await page.addInitScript((registry) => {
+    (globalThis as Record<string, unknown>).__pagedTestModels = registry;
+  }, models);
+  await page.route("**/ml/fixtures/*.onnx", (route: Route) => {
+    const name = new URL(route.request().url()).pathname.split("/").pop()!;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/octet-stream",
+      body: readFileSync(join(FIXTURE_DIR, name)),
+    });
+  });
+}
 
 async function openModels(page: Page) {
   await clickMenuRow(page, "Edit/Settings/Models…");
@@ -110,6 +145,7 @@ test.describe("ML service — Settings ▸ Models and the ML doors", () => {
     page,
   }) => {
     covers("menu:Edit/Settings/Models…", "panel:paged.models");
+    await offerTestModel(page);
     await openShell(page, { doc: false });
     await openModels(page);
     await expect(panel(page).locator("[data-ml-gpu]")).not.toHaveAttribute(

@@ -17,31 +17,23 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Writes the ML service's test fixtures (editor ADR 290): two one-node
-// ONNX models, the two variants of the registry's `paged.fixture.matte`
-// entry, under public/ml/fixtures. Run after changing src/ml/onnx-fixture.ts
-// and paste the printed sha256 and size into src/ml/models.json;
-// test/unit/ml/registry.test.ts fails while they disagree.
+// Writes the ML service's test model (editor ADR 290): two one-node ONNX
+// models, the two variants of the test registry's `paged.fixture.matte`
+// entry, under test/fixtures/ml. Run after changing onnx-fixture.ts and
+// paste the printed sha256 and size into test/fixtures/ml/models.json;
+// registry.test.ts fails while they disagree.
 //
-//   bun scripts/gen-ml-fixtures.ts
+//   bun test/unit/ml/gen-ml-fixtures.ts
 
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
-import { ML_FIXTURES } from "../src/ml/fixtures";
+import { FIXTURE_DIR, ML_FIXTURES } from "./fixtures";
 
-const out = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "public",
-  "ml",
-  "fixtures",
-);
-mkdirSync(out, { recursive: true });
+mkdirSync(FIXTURE_DIR, { recursive: true });
 for (const [name, bytes] of Object.entries(ML_FIXTURES)) {
-  writeFileSync(join(out, name), bytes());
+  writeFileSync(join(FIXTURE_DIR, name), bytes());
   const sha = createHash("sha256").update(bytes()).digest("hex");
   console.log(`${name}  sha256 ${sha}  size ${bytes().length}`);
 }

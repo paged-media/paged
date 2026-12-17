@@ -687,7 +687,7 @@
       "storage": "url",
       "key": "?debug=<flag>[,<flag>…]",
       "default": "absent: no diagnostics",
-      "effect": "turns on per-load developer diagnostics (`debugFlag(name)`): `hits` marks hit tests, `hud` shows the viewport's developer readout (renderer, fps, cache, camera; UX audit F-21)",
+      "effect": "turns on per-load developer diagnostics (`debugFlag(name)`): `hits` marks hit tests, `hud` shows the viewport's developer readout (renderer, fps, cache, camera; UX audit F-21), `panels` registers the developer panels and the panels without an engine behind them in a production build's page entry (editor ADR 207, amendment of 2026-12-17)",
       "source": "apps/editor/apps/canvas/src/debug-flags.ts",
       "marker": "get(\"debug\",)",
       "sites": []

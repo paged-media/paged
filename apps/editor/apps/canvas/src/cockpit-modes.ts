@@ -93,7 +93,9 @@ export const COCKPIT_MODES: ModeContribution[] = [
     },
     // UX audit F-23 — the mode leads with what works: the Stories list on
     // the left, Character and Paragraph in the dock; the story inspector
-    // (a "coming soon" card beside a live story count) is the last tab.
+    // (a "coming soon" card beside a live story count) is the last tab, in
+    // a development build only (`unbacked`; development-panels.ts drops
+    // the tab where the panel is not registered).
     slots: {
       left: "paged.stories",
       tabs: ["paged.character", "paged.paragraph", "paged.story-inspector"],

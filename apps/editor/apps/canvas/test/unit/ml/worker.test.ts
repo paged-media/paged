@@ -24,7 +24,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { tinyOnnxModel } from "../../../src/ml/onnx-fixture";
+import { tinyOnnxModel } from "./onnx-fixture";
 import {
   createMlWorkerHandler,
   inlineClient,

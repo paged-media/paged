@@ -25,7 +25,12 @@
 // button that pretends.
 
 import type { ElementId, PageSummary } from "@paged-media/client";
-import type { PagedEditor, PublicationIssue } from "@paged-media/shell";
+import {
+  documentUnitStore,
+  type PagedEditor,
+  type PublicationIssue,
+} from "@paged-media/shell";
+import { formatLength } from "@paged-media/ui";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { relinkFromPicker } from "./relink";
@@ -157,7 +162,8 @@ async function constraintFixes(
   switch (plan.kind) {
     case "move": {
       if (plan.moves.length === 0) return [];
-      const words = moveFixWords(c, plan);
+      const unit = documentUnitStore(paged.scope).get();
+      const words = moveFixWords(c, plan, (pt) => formatLength(pt, unit));
       return [
         {
           id: "constraint-move",

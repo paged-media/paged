@@ -192,10 +192,11 @@ the clean-room icon system, and the cockpit UI kit
 - **Workflow modes**: six cockpit modes registered through
   `registries/mode.ts` (apps declare `toolbarLeft` + `panelSet`;
   the shell renders ModeSwitcher/ContextToolbar/PanelRail and
-  keeps each mode's dock tabs in `paged.cockpit.v1`). New
-  product surfaces without engine support ship as VISIBLE stubs
-  (`ComingSoon` in `components/cockpit/kit.tsx`), never
-  fake-interactive.
+  keeps each mode's dock tabs in `paged.cockpit.v1`). A product
+  surface without engine support is omitted in production, never
+  fake-interactive: a stub (`ComingSoon` in `components/cockpit/kit.tsx`)
+  is marked `unbacked` and registered in development builds only
+  (ADR 207, amendment of 2026-12-17; ADR 1248, DL-D6).
 
 ## Conventions
 

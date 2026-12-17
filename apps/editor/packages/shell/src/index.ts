@@ -908,10 +908,12 @@ export {
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
 export {
+  nextPdfRun,
   notifyExportPdfDialog,
   onPdfExported,
   PDF_EXPORT_FEEDBACK_KEY,
   type PdfExportFindings,
+  type PdfExportJob,
 } from "./chrome/ExportPdfDialog";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
@@ -1535,6 +1537,11 @@ export {
   zoomTier,
   type ZoomTier,
 } from "./state/semantic-zoom";
+// Editor ADR 245 — each editor's document unit, over its storage.
+export {
+  documentUnitStore,
+  EditorDocumentUnitProvider,
+} from "./state/document-unit";
 export {
   DEFAULT_VIEW_PREFERENCES,
   gridStep,
@@ -1595,6 +1602,8 @@ export {
   filterByRegion,
   railOffersTool,
   resolveProfile,
+  closestPreset,
+  unresolvedPreset,
   validateProfile,
   createIdAliases,
   panelRenames,

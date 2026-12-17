@@ -20,12 +20,13 @@
 // Which build this is, for the few places that leave something in for tests
 // and tools. One module, so "a test build" means the same everywhere.
 //
-//   dev server            TEST_AFFORDANCES and DEV_TOOLS
-//   `--mode e2e` build    TEST_AFFORDANCES and DEV_TOOLS: the production
-//                         build the Playwright suite runs against in CI
-//                         (playwright.config.ts, PAGED_E2E_SERVER=preview)
+//   dev server            TEST_AFFORDANCES, DEV_TOOLS, DEVELOPMENT_PANELS
+//   `--mode e2e` build    TEST_AFFORDANCES, DEV_TOOLS, DEVELOPMENT_PANELS:
+//                         the production build the Playwright suite runs
+//                         against in CI (playwright.config.ts,
+//                         PAGED_E2E_SERVER=preview)
 //   `--mode demo` build   DEV_TOOLS only (the playground deploy)
-//   any other build       neither
+//   any other build       none
 
 /** The build mode the Playwright suite's production build uses. */
 export const E2E_MODE = "e2e";
@@ -39,3 +40,10 @@ export const TEST_AFFORDANCES: boolean =
  *  tools. */
 export const DEV_TOOLS: boolean =
   TEST_AFFORDANCES || import.meta.env.MODE === "demo";
+
+/** The page entry registers the developer panels (`devOnly`: the REPL, the
+ *  schema demos, the data suite's seams) and the panels with no engine
+ *  behind them (`unbacked`). Every other build omits them, as every
+ *  embedded editor does, unless the page asks with `?debug=panels`
+ *  (editor ADR 207, amendment of 2026-12-17; ADR 1248, DL-D6). */
+export const DEVELOPMENT_PANELS: boolean = TEST_AFFORDANCES;

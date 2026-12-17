@@ -27,6 +27,11 @@ import { covers } from "@paged-media/test-kit";
 import { setCockpitPageNavigator } from "@paged-media/shell";
 
 import { PreflightPanel } from "../../src/panels/cockpit/preflight-panel";
+import {
+  beginCheck,
+  recordCheck,
+  recordExportResult,
+} from "../../src/panels/cockpit/preflight-findings";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { action, linksDocument, pill } from "./support/cockpit";
 
@@ -180,5 +185,89 @@ describe("Preflight: findings", () => {
     );
     // The check itself: the 72-ppi placement is the low one.
     expect(h.root.textContent).toContain("1 of 2 placed images below 150 ppi");
+  });
+});
+
+describe("Preflight: a check describes one revision (R05 interim)", () => {
+  test("an edit after a clean check reads Changed since check at once; Recheck makes it current", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount();
+    await validate(h);
+    expect(pill(h.root, "validation-state")?.text).toBe("No findings");
+    const checked = h.root
+      .querySelector("[data-preflight-checked]")!
+      .getAttribute("data-preflight-checked");
+    await h.mutate({
+      op: "createSwatch",
+      args: {
+        spec: {
+          name: "Edit",
+          space: "CMYK",
+          value: [0, 0, 0, 0],
+          model: "Process",
+        },
+      },
+    } as never);
+    await h.settle();
+    // No new run: the clean claim is about the revision before the edit.
+    expect(pill(h.root, "validation-state")).toEqual({
+      text: "Changed since check",
+      tone: "warn",
+    });
+    expect(h.root.querySelector("[data-preflight-clean]")).toBeNull();
+    expect(h.root.querySelector("[data-preflight-stale]")).not.toBeNull();
+    expect(
+      h.root
+        .querySelector("[data-preflight-checked]")!
+        .getAttribute("data-preflight-checked"),
+    ).toBe(checked);
+    expect(action(h.root, "run-validation").textContent).toBe("Recheck");
+    await validate(h);
+    expect(pill(h.root, "validation-state")?.text).toBe("No findings");
+    expect(h.root.querySelector("[data-preflight-stale]")).toBeNull();
+  });
+
+  test("a late reply from an earlier run does not overwrite the newer result", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount(linksDocument());
+    // The panel's run is begun first and answers last.
+    const first = beginCheck(h.scope, h.client);
+    await validate(h);
+    expect(pill(h.root, "validation-state")?.text).toBe("2 findings");
+    await h.act(() => {
+      recordCheck(h.scope, first, { findings: [], diagnostics: [] });
+    });
+    expect(pill(h.root, "validation-state")?.text).toBe("2 findings");
+    expect(h.root.querySelectorAll("[data-preflight-finding]").length).toBe(2);
+  });
+
+  test("an export of one page does not clear the whole document's findings", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount(linksDocument());
+    await validate(h);
+    expect(h.root.querySelectorAll("[data-preflight-finding]").length).toBe(2);
+    const stamp = {
+      docId: h.client.openDocument,
+      editMark: h.client.editMark,
+    };
+    await h.act(() =>
+      recordExportResult(h.scope, {
+        findings: [],
+        diagnostics: [],
+        job: {
+          run: 1000,
+          ...stamp,
+          standard: "pdf17",
+          pageFrom: 0,
+          pageTo: 0,
+          settled: stamp,
+        },
+      }),
+    );
+    expect(pill(h.root, "validation-state")?.text).toBe("2 findings");
+    expect(h.root.querySelectorAll("[data-preflight-finding]").length).toBe(2);
+    expect(h.root.querySelector("[data-preflight-partial]")?.textContent).toBe(
+      "Last export (Page 1 · PDF 1.7): no findings",
+    );
   });
 });

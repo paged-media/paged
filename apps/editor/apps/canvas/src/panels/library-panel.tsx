@@ -43,6 +43,7 @@ import {
   scoped,
   subscribeLibrary,
   transitionWith,
+  useEditorStorage,
   usePaged,
   useScoped,
 } from "@paged-media/shell";
@@ -224,6 +225,8 @@ async function readLibrary(
 export function LibraryPanel() {
   const strings = useStrings();
   const editor = usePaged();
+  // Where the sign-in keeps its tokens: the editor's storage.
+  const auth = useEditorStorage();
   const view = useScoped(LIBRARY_VIEW);
   const { version, library, current } = useSyncExternalStore(
     view.subscribe,
@@ -236,7 +239,7 @@ export function LibraryPanel() {
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const [who, setWho] = useState<string | null>(() =>
-    SERVER ? signedInAs(SERVER) : null,
+    SERVER ? signedInAs(SERVER, auth) : null,
   );
   const [syncNote, setSyncNote] = useState<string | null>(null);
   // The version a release is being named for, and the name typed so far:
@@ -313,7 +316,7 @@ export function LibraryPanel() {
   };
 
   const remoteFor = async (d: DocumentEntry) => {
-    const token = await accessToken(SERVER);
+    const token = await accessToken(SERVER, auth);
     if (!token) {
       setWho(null);
       throw new Error(strings.t(M.signInFirst));
@@ -589,7 +592,7 @@ export function LibraryPanel() {
                 data-library-signout
                 style={button}
                 onClick={() => {
-                  signOut(SERVER);
+                  signOut(SERVER, auth);
                   setWho(null);
                 }}
               >
@@ -601,8 +604,8 @@ export function LibraryPanel() {
                 data-library-signin
                 style={button}
                 onClick={act(async () => {
-                  await signIn(SERVER);
-                  setWho(signedInAs(SERVER));
+                  await signIn(SERVER, auth);
+                  setWho(signedInAs(SERVER, auth));
                 })}
               >
                 {strings.t(M.signIn)}
@@ -690,7 +693,7 @@ export function LibraryPanel() {
                 if (!repo) return;
                 setCloning(false);
                 act(async () => {
-                  const token = await accessToken(SERVER);
+                  const token = await accessToken(SERVER, auth);
                   if (!token) throw new Error(strings.t(M.signInFirst));
                   await open(
                     await library.clone({ url: SERVER, repo, token }, repo),

@@ -46,7 +46,11 @@ import type { LinkSummary, PreflightFinding } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { recordFindings, usePreflightFindings } from "./preflight-findings";
+import {
+  runPreflightCheck,
+  usePreflightFindings,
+  type PreflightRun,
+} from "./preflight-findings";
 
 const M = defineMessages("app.cockpitPreflightPanel", {
   title: "Preflight",
@@ -72,7 +76,40 @@ const M = defineMessages("app.cockpitPreflightPanel", {
   bleedNotChecked: "Bleed coverage is not checked yet.",
   goToPage: "Go to page {page}",
   page: "page {page}",
+  changedSinceCheck: "Changed since check",
+  checkedRevision: "Checked at revision {revision}",
+  recheck: "Recheck",
+  scopeAll: "All pages",
+  scopePages: "Pages {from}–{to}",
+  scopePage: "Page {page}",
+  standardX4: "PDF/X-4",
+  standardPdf17: "PDF 1.7",
+  lastExport:
+    "Last export ({scope}): {count, plural, =0 {no findings} one {# finding} other {# findings}}",
 });
+
+/** "All pages · PDF 1.7", "Pages 3–5 · PDF/X-4": what a run checked. */
+function scopeLabel(
+  strings: ReturnType<typeof useStrings>,
+  run: PreflightRun,
+): string {
+  const from = run.pageFrom;
+  const to = run.pageTo;
+  const pages =
+    from === null && to === null
+      ? strings.t(M.scopeAll)
+      : from !== null && from === to
+        ? strings.t(M.scopePage, { page: from + 1 })
+        : strings.t(M.scopePages, {
+            from: (from ?? 0) + 1,
+            to: to === null ? "…" : to + 1,
+          });
+  const standard =
+    run.standard === "pdfx4"
+      ? strings.t(M.standardX4)
+      : strings.t(M.standardPdf17);
+  return `${pages} · ${standard}`;
+}
 
 type RunState =
   | { state: "idle" }
@@ -86,26 +123,26 @@ export function PreflightPanel() {
   const client = useCanvasClient();
   const meta = useDocumentMeta();
   const links = useCollection<LinkSummary>("links");
-  const { findings, diagnostics, runCount } = usePreflightFindings(client);
+  const { findings, diagnostics, checked, stale, partial } =
+    usePreflightFindings(client);
   const [run, setRun] = useState<RunState>({ state: "idle" });
   const loaded = meta != null && meta.pageCount > 0;
 
-  const validate = async () => {
+  // A REAL dry export: same session wire the dialog drives; the bytes are
+  // discarded, the findings are the point. The run is stamped before it
+  // starts, so a reply that a later run or another document overtook is
+  // dropped (preflight-findings.ts). A promise chain, not try/catch around
+  // an await: the React Compiler compiles it (ADR 229).
+  const validate = () => {
     setRun({ state: "running" });
-    try {
-      // A REAL dry export: same session wire the dialog drives; the
-      // bytes are discarded, the findings are the point. W3.A2 — the
-      // typed export return now carries the structured findings, so we
-      // feed the shared store directly (no broadcast capture).
-      const result = await client.exportPdf({ standard: "pdf17" });
-      recordFindings(scope, result);
-      setRun({ state: "done" });
-    } catch (err) {
-      setRun({
-        state: "error",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    }
+    void runPreflightCheck(scope, client).then(
+      () => setRun({ state: "done" }),
+      (err: unknown) =>
+        setRun({
+          state: "error",
+          message: err instanceof Error ? err.message : String(err),
+        }),
+    );
   };
 
   // Structured findings win; fall back to the legacy flat strings only
@@ -114,7 +151,7 @@ export function PreflightPanel() {
   const errors = structured.filter((f) => f.severity === "error");
   const warnings = structured.filter((f) => f.severity !== "error");
   const total = structured.length || diagnostics.length;
-  const hasRun = run.state === "done" || runCount > 0;
+  const hasRun = checked !== null;
 
   return (
     <div data-preflight-panel style={{ overflowY: "auto", height: "100%" }}>
@@ -124,14 +161,20 @@ export function PreflightPanel() {
         title={strings.t(M.outputCheck)}
         right={
           hasRun && run.state !== "error" ? (
-            <StatusPill
-              tone={total === 0 ? "ok" : errors.length > 0 ? "error" : "warn"}
-              testId="validation-state"
-            >
-              {total === 0
-                ? strings.t(M.noFindings)
-                : strings.t(M.findings, { count: total })}
-            </StatusPill>
+            stale ? (
+              <StatusPill tone="warn" testId="validation-state">
+                {strings.t(M.changedSinceCheck)}
+              </StatusPill>
+            ) : (
+              <StatusPill
+                tone={total === 0 ? "ok" : errors.length > 0 ? "error" : "warn"}
+                testId="validation-state"
+              >
+                {total === 0
+                  ? strings.t(M.noFindings)
+                  : strings.t(M.findings, { count: total })}
+              </StatusPill>
+            )
           ) : undefined
         }
       >
@@ -146,11 +189,32 @@ export function PreflightPanel() {
           >
             {run.state === "running"
               ? strings.t(M.validating)
-              : strings.t(M.validateOutput)}
+              : stale
+                ? strings.t(M.recheck)
+                : strings.t(M.validateOutput)}
           </CockpitBtn>
           <span className="pg-ui-xs">{strings.t(M.validateHint)}</span>
           {run.state === "error" && (
             <StatusPill tone="error">{run.message}</StatusPill>
+          )}
+          {checked && (
+            <span
+              className="pg-ui-xs"
+              data-preflight-checked={checked.editMark}
+              data-preflight-stale={stale ? "" : undefined}
+            >
+              {scopeLabel(strings, checked)}
+              {" · "}
+              {strings.t(M.checkedRevision, { revision: checked.editMark })}
+            </span>
+          )}
+          {partial && (
+            <span className="pg-ui-xs" data-preflight-partial>
+              {strings.t(M.lastExport, {
+                scope: scopeLabel(strings, partial.run),
+                count: partial.findings.length || partial.diagnostics.length,
+              })}
+            </span>
           )}
 
           {hasRun && structured.length > 0 && (
@@ -203,7 +267,7 @@ export function PreflightPanel() {
             </>
           )}
 
-          {hasRun && total === 0 && run.state !== "error" && (
+          {hasRun && total === 0 && !stale && run.state !== "error" && (
             <span className="pg-ui-xs" data-preflight-clean>
               {strings.t(M.clean)}
             </span>

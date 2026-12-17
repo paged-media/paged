@@ -164,6 +164,11 @@ import {
 } from "../plugin-pages";
 import { applyProfile } from "../profiles/apply";
 import { profileFromSearch } from "../profiles/from-url";
+import { refuseUnresolved } from "../profiles/refuse";
+import {
+  registersDevelopmentPanels,
+  withoutDevelopmentPanels,
+} from "../panels/development-panels";
 // ADR 222 — the bundles are NOT imported here: each is a dynamic import()
 // in the table, so each is its own chunk and none sits in the entry.
 import { PLUGIN_BUNDLES } from "../plugin-bundle-table";
@@ -231,6 +236,7 @@ import { TemplateNotice } from "../panels/template/template-notice";
 import {
   CpuRenderingNotice,
   DesktopScreenNotice,
+  ProfileNotice,
 } from "../panels/runtime-notices";
 import {
   buildCoreCommandEntries,
@@ -278,6 +284,7 @@ import {
   createEditorScope,
   migrateProfileIds,
   memoryStorage,
+  editorStorage,
   setEditorStorage,
   type EditorScope,
   type StorageAdapter,
@@ -822,7 +829,9 @@ function PluginBundles() {
     // backend every bundle shares (ml.*@1), Settings ▸ Models reads it, and
     // scripts reach generation through paged.ml.generate / paged.ml.edit.
     const mlBackend = hostOptions.shared.ml;
-    const mlService = mlBackend ? createEditorMlService(mlBackend) : null;
+    const mlService = mlBackend
+      ? createEditorMlService(mlBackend, editorStorage(scope))
+      : null;
     const mlCommands = mlBackend
       ? objects.registry.register({
           plugin: "paged.ml",
@@ -2224,11 +2233,13 @@ function CanvasAppRoot() {
       // furniture with no meaning in a drawing app.
       headerExtras={instance.surfaces.plain ? <CorpusPicker /> : null}
       // A template opened as a document says so and offers "Edit
-      // template" (ADR 293); a canvas drawn on the CPU and a desktop editor
-      // on a phone say so too (runtime-notices.tsx).
+      // template" (ADR 293); a URL profile that names no preset, a canvas
+      // drawn on the CPU and a desktop editor on a phone say so too
+      // (runtime-notices.tsx).
       notices={
         <>
           <TemplateNotice />
+          <ProfileNotice problems={instance.problems} />
           <CpuRenderingNotice />
           <DesktopScreenNotice />
         </>
@@ -2294,11 +2305,14 @@ function CanvasAppRoot() {
 // per mount keeps every list's identity for the editor's lifetime.
 //
 // Resolution is TOTAL: an unknown preset resolves to the ordinary editor and
-// reports a problem.
+// reports a problem. A host's profile (`options.profile`) is refused when it
+// names no preset (editor ADR 274, amendment of 2026-12-17); the URL's stays
+// lenient and the editor says so in its notice strip.
 
 /** How a host mounts an editor (concept §8.1). */
 export interface MountOptions {
-  /** A preset id (`template-fill`) or a profile; else the URL's. */
+  /** A preset id (`template-fill`) or a profile; else the URL's. One that
+   *  extends no preset throws an `EditorError` of code `unknownProfile`. */
   profile?: string | EditorProfile;
   /** The query string a URL-configured editor reads (`?profile=`, `?solo=`). */
   search?: string;
@@ -2355,6 +2369,9 @@ export function createEditorInstance(
             : migrateProfileIds(options.profile, idAliases),
           PRESETS,
         );
+  // A host's profile must resolve: an unknown preset would start the full
+  // editor. A development URL stays lenient and says so (ProfileNotice).
+  if (options.profile !== undefined) refuseUnresolved(resolved.problems);
   const profile = resolved.profile;
   // Namespace the chrome's localStorage before the first read. A solo
   // preset runs the cockpit under the mode id "design", and
@@ -2365,12 +2382,23 @@ export function createEditorInstance(
   // ALLOW-LIST: a profile names what it SHOWS, so a host panel added later
   // is absent from a preset until someone puts it there deliberately
   // (`scripts/profile-presets-guard.mjs` catches a renamed id).
+  // Editor ADR 207, amendment of 2026-12-17: the developer panels and the
+  // panels without an engine behind them are registered only in a
+  // development build's page entry (or with `?debug=panels`).
+  const built = withoutDevelopmentPanels(
+    {
+      // UX audit F-18 — each panel's Window-menu category.
+      panels: withWindowCategories(BUILT_IN_PANELS),
+      modes: COCKPIT_MODES,
+      panelRail: PANEL_RAIL,
+    },
+    registersDevelopmentPanels(options.devTools === true),
+  );
   const surfaces = applyProfile(profile, {
-    // UX audit F-18 — each panel's Window-menu category.
-    panels: withWindowCategories(BUILT_IN_PANELS),
+    panels: built.panels,
     tools: BUILT_IN_TOOLS,
-    panelRail: PANEL_RAIL,
-    modes: COCKPIT_MODES,
+    panelRail: built.panelRail,
+    modes: built.modes,
     bundles: PLUGIN_BUNDLES,
   });
   const problems = [...resolved.problems, ...surfaces.problems];
@@ -2397,10 +2425,11 @@ export function createEditorInstance(
 
 // ADR 180 — the local library (every document a repository in the
 // origin-private file system). Optional: without OPFS, or with
-// `localStorage["paged.library"] = "off"`, the editor runs exactly as before.
+// `paged.library` = "off" in the editor's storage (the page's
+// `localStorage` for the page entry), the editor runs exactly as before.
 function startLibrary(scope: EditorScope): void {
   try {
-    if (globalThis.localStorage?.getItem("paged.library") === "off") return;
+    if (editorStorage(scope).getItem("paged.library") === "off") return;
   } catch {
     /* storage blocked — the library needs it no more than the check does */
   }

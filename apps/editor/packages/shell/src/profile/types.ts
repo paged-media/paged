@@ -201,4 +201,15 @@ export interface ProfileProblem {
   /** A dotted path into the profile, e.g. `regions.menubar.items[2]`. */
   readonly path: string;
   readonly message: string;
+  /**
+   * The problems a host must not start an editor with (ADR 274, amendment
+   * of 2026-12-17): `extends` names no preset, or a preset chain returns to
+   * itself. The chain then ends there and the profile resolves to the base,
+   * the full editor; an embed refuses to mount instead.
+   */
+  readonly code?: "unknownPreset" | "presetCycle";
+  /** The preset named where the chain ended. */
+  readonly preset?: string;
+  /** The closest preset by edit distance, for an unknown one. */
+  readonly suggestion?: string | null;
 }

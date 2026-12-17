@@ -96,3 +96,37 @@ registered and reachable (a profile, `setMode`, a stored mode), and shows on the
 is the active mode. Review is such a mode. The rule for single controls is unchanged: they are
 rendered, disabled, and say so
 ([ADR 1208](1208-docks-are-resizable-and-the-workspace-adapts.md)).
+
+## Amendment 2026-12-17: production omits what the engine does not back
+
+Decision DL-D6 of [ADR 1248](1248-direct-layout-decisions.md) narrows the rule for whole
+surfaces. A feature without engine support is omitted in production, not shown as a
+`ComingSoon` stub; a command that a suitable target would enable stays visible with its reason,
+and the rule for single controls is unchanged. Two kinds of panel are now registered only in a
+development build's page entry, or on a page that asks with `?debug=panels`:
+
+- **Developer panels** (`devOnly`): the REPL, the two schema demos and the data suite's seams
+  (`paged.data-source`, `paged.data-grid`). They were kept out of the Window menu alone (row E6
+  of ADR 1248), so the command palette, `openPanel` and a restored layout still reached them.
+- **Panels without an engine behind them** (the new `unbacked` flag on `PanelContribution`):
+  the components stub (`paged.component-library`), the story status inspector
+  (`paged.story-inspector`) and the export tagging concept (`paged.export-tagging`).
+
+The gate is at registration (`apps/canvas/src/panels/development-panels.ts`, applied in
+`createEditorInstance` before the profile): a panel that is not registered has no palette
+command, `openPanel` ignores its id and the dock drops it from a restored layout. A mode's slots
+and the panel rail lose the ids too, so the content mode's dock opens on Character and Paragraph
+and no slot reads "This panel is unavailable". Development builds are the dev server and the
+`--mode e2e` build (`DEVELOPMENT_PANELS`, `apps/canvas/src/build-flags.ts`); an embedded editor
+never registers them. The panels stay in `BUILT_IN_PANELS`, where the DOM tests mount them.
+
+The model registry no longer ships its test fixture. The sigmoid matte model
+(`paged.fixture.matte`, "Test fixture: sigmoid matte" in Settings ▸ Models) moved from
+`apps/canvas/src/ml/models.json` and `public/ml/fixtures` into `apps/canvas/test/fixtures/ml`,
+with its generator (`test/unit/ml`). The unit and DOM tests add it to the shipped registry
+(`TEST_REGISTRY`); a test build adds the entries a test puts on the page before it loads
+(`withTestModels`, `__pagedTestModels`), which is how `tests/e2e/ml-models.spec.ts` installs it,
+answering its file requests itself.
+
+Evidence: `apps/canvas/test/unit/panels/development-panels.dom.test.ts` and
+`apps/canvas/test/unit/ml/registry.test.ts`.

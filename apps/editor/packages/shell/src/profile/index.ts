@@ -21,7 +21,12 @@
 // region edits and the shape check.
 
 export * from "./types";
-export { resolveProfile, baseProfile } from "./resolve";
+export {
+  resolveProfile,
+  baseProfile,
+  closestPreset,
+  unresolvedPreset,
+} from "./resolve";
 export {
   applyRegionEdit,
   excludedBy,

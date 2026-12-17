@@ -32,6 +32,7 @@ import {
 } from "@paged-media/shell";
 import { color, font } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { formatLength, useDocumentUnit } from "@paged-media/ui";
 
 import {
   openAddConstraint,
@@ -66,6 +67,8 @@ const DOT = {
 
 export function ConstraintsPanel() {
   const strings = useStrings();
+  const unit = useDocumentUnit();
+  const len = (pt: number) => formatLength(pt, unit);
   const scope = useEditorScope();
   const paged = usePaged();
   const { constraints, results, pending } = useConstraintState();
@@ -158,17 +161,17 @@ export function ConstraintsPanel() {
                       onClick={() => activateIssue(scope, issue)}
                       style={linkStyle}
                     >
-                      {constraintTitle(c)}
+                      {constraintTitle(c, len)}
                     </button>
                   ) : (
-                    <span style={{ flex: 1 }}>{constraintTitle(c)}</span>
+                    <span style={{ flex: 1 }}>{constraintTitle(c, len)}</span>
                   )}
                 </div>
                 <span
                   data-constraint-state=""
                   style={{ paddingLeft: 15, color: "var(--pg-muted-fg)" }}
                 >
-                  {r ? resultText(r) : strings.t(M.checking)}
+                  {r ? resultText(r, len) : strings.t(M.checking)}
                 </span>
                 <div style={{ display: "flex", gap: 6, paddingLeft: 15 }}>
                   <button

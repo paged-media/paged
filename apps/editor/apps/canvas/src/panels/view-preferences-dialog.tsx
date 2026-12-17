@@ -33,6 +33,7 @@ import {
   ModalDialogTitle,
   scoped,
   setViewPreferences,
+  useEditorScope,
   useScoped,
   useViewPreferences,
   type EditorScope,
@@ -40,7 +41,12 @@ import {
 } from "@paged-media/shell";
 import { ColorInput, color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { formatLength, NumberInput, parseLengthText } from "@paged-media/ui";
+import {
+  formatLength,
+  NumberInput,
+  parseLengthText,
+  useDocumentUnit,
+} from "@paged-media/ui";
 
 const M = defineMessages("app.viewPreferencesDialog", {
   title: "Guides & grid",
@@ -84,6 +90,8 @@ function Row(props: { label: string; children: ReactNode }) {
 
 function ViewPreferencesForm() {
   const strings = useStrings();
+  const scope = useEditorScope();
+  const unit = useDocumentUnit();
   const store = useScoped(OPEN);
   const prefs = useViewPreferences();
   const close = () => store.set(false);
@@ -110,7 +118,7 @@ function ViewPreferencesForm() {
         type="checkbox"
         data-view-pref={key}
         checked={prefs[key]}
-        onChange={(e) => setViewPreferences({ [key]: e.target.checked })}
+        onChange={(e) => setViewPreferences(scope, { [key]: e.target.checked })}
       />
       <span>{label}</span>
     </label>
@@ -135,12 +143,13 @@ function ViewPreferencesForm() {
         <input
           type="text"
           data-view-pref="gridEvery"
-          key={`every-${prefs.gridEvery}`}
-          defaultValue={formatLength(prefs.gridEvery)}
+          key={`every-${prefs.gridEvery}-${unit}`}
+          defaultValue={formatLength(prefs.gridEvery, unit)}
           onBlur={(e) => {
-            const pt = parseLengthText(e.target.value);
-            if (pt != null && pt > 0) setViewPreferences({ gridEvery: pt });
-            else e.target.value = formatLength(prefs.gridEvery);
+            const pt = parseLengthText(e.target.value, unit);
+            if (pt != null && pt > 0)
+              setViewPreferences(scope, { gridEvery: pt });
+            else e.target.value = formatLength(prefs.gridEvery, unit);
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
@@ -158,7 +167,8 @@ function ViewPreferencesForm() {
           className="w-[96px]"
           onChange={(n) => {
             const v = Math.round(n);
-            if (v >= 1 && v <= 100) setViewPreferences({ gridSubdivisions: v });
+            if (v >= 1 && v <= 100)
+              setViewPreferences(scope, { gridSubdivisions: v });
           }}
         />
       </Row>
@@ -168,7 +178,7 @@ function ViewPreferencesForm() {
           data-view-pref="gridColor"
           ariaLabel={strings.t(M.gridColor)}
           value={prefs.gridColor}
-          onChange={(hex) => setViewPreferences({ gridColor: hex })}
+          onChange={(hex) => setViewPreferences(scope, { gridColor: hex })}
           style={{ ...inputStyle, padding: 0, height: 24 }}
         />
       </Row>
@@ -184,8 +194,8 @@ function ViewPreferencesForm() {
           precision={2}
           inputAttributes={{ "data-view-pref": "customAngle" }}
           className="w-[96px]"
-          onChange={(n) => setViewPreferences({ customAngle: n })}
-          onClear={() => setViewPreferences({ customAngle: null })}
+          onChange={(n) => setViewPreferences(scope, { customAngle: n })}
+          onClear={() => setViewPreferences(scope, { customAngle: null })}
         />
       </Row>
       {check("spacing", strings.t(M.spacing))}
@@ -202,7 +212,7 @@ function ViewPreferencesForm() {
           inputAttributes={{ "data-view-pref": "tolerancePx" }}
           className="w-[96px]"
           onChange={(n) => {
-            if (n > 0 && n <= 20) setViewPreferences({ tolerancePx: n });
+            if (n > 0 && n <= 20) setViewPreferences(scope, { tolerancePx: n });
           }}
         />
       </Row>

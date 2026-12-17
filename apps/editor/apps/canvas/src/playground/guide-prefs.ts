@@ -18,9 +18,12 @@
  */
 
 // The demo guide's per-viewer layout: collapsed or open, which corner it
-// sits in, and whether the script is shown. A convenience only: storage
-// that throws or comes back empty (a private window, blocked site data)
-// leaves the defaults.
+// sits in, and whether the script is shown, kept in the editor's storage
+// (the page's `localStorage` for the page entry). A convenience only:
+// storage that throws or comes back empty (a private window, blocked site
+// data) leaves the defaults.
+
+import type { StorageAdapter } from "@paged-media/shell";
 
 export type GuideSide = "left" | "right";
 
@@ -34,9 +37,11 @@ export const GUIDE_PREFS_KEY = "paged.demoGuide.v1";
 
 /** What this viewer chose last time; fields that were never stored, or
  *  that do not parse, are absent. */
-export function readGuidePrefs(): Partial<GuidePrefs> {
+export function readGuidePrefs(
+  storage: Pick<StorageAdapter, "getItem">,
+): Partial<GuidePrefs> {
   try {
-    const raw = localStorage.getItem(GUIDE_PREFS_KEY);
+    const raw = storage.getItem(GUIDE_PREFS_KEY);
     if (!raw) return {};
     const v = JSON.parse(raw) as Record<string, unknown>;
     const out: Partial<GuidePrefs> = {};
@@ -49,9 +54,12 @@ export function readGuidePrefs(): Partial<GuidePrefs> {
   }
 }
 
-export function writeGuidePrefs(prefs: GuidePrefs): void {
+export function writeGuidePrefs(
+  storage: Pick<StorageAdapter, "setItem">,
+  prefs: GuidePrefs,
+): void {
   try {
-    localStorage.setItem(GUIDE_PREFS_KEY, JSON.stringify(prefs));
+    storage.setItem(GUIDE_PREFS_KEY, JSON.stringify(prefs));
   } catch {
     // Storage refused: the choice lasts for this page only.
   }

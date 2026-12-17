@@ -24,8 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { CANVAS_POINTER } from "@paged-media/shell";
-import { setDocumentUnit } from "@paged-media/ui";
+import { CANVAS_POINTER, documentUnitStore } from "@paged-media/shell";
 import { createBindingProviderRegistry } from "@paged-media/plugin-sdk";
 
 import { InfoPanel } from "../../src/panels/info-panel";
@@ -34,7 +33,7 @@ import { shapesScene } from "./fixtures";
 
 afterEach(() => {
   unmountAll();
-  setDocumentUnit("pt");
+  localStorage.removeItem("paged.units");
 });
 
 const mount = (document?: "none" | "blank") =>
@@ -138,7 +137,7 @@ describe("Info panel", () => {
       "Cursor Y": "144 pt",
       "Cursor page": "Page 1",
     });
-    await h.act(() => setDocumentUnit("in"));
+    await h.act(() => documentUnitStore(h.scope).set("in"));
     expect(rows(h)).toMatchObject({ "Cursor X": "1 in", "Cursor Y": "2 in" });
     // Off the canvas: dashes, never the last position.
     await h.act(() => h.scope.get(CANVAS_POINTER).set(null));

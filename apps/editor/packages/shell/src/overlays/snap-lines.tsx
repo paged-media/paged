@@ -18,7 +18,11 @@
  */
 
 import type { SnapLine } from "@paged-media/client";
-import { formatLength } from "@paged-media/ui";
+import {
+  formatLength,
+  useDocumentUnit,
+  type LengthUnit,
+} from "@paged-media/ui";
 
 import type {
   OverlayContribution,
@@ -126,8 +130,10 @@ function SnapLineShape(props: {
   inv: number;
   labels: boolean;
   target: string | null;
+  /** The editor's document unit, for the distances. */
+  unit: LengthUnit;
 }) {
-  const { line: l, pr, inv, labels, target } = props;
+  const { line: l, pr, inv, labels, target, unit } = props;
   const common = {
     stroke: STROKE,
     strokeWidth: 1,
@@ -145,7 +151,7 @@ function SnapLineShape(props: {
     if (labels && kind === "angle" && l.angle != null) {
       text = `${Math.round(l.angle * 10) / 10}°`;
     } else if (labels && l.distance != null && l.distance > 0.01) {
-      text = formatLength(l.distance);
+      text = formatLength(l.distance, unit);
     }
     // What it snaps to, always; the measure beside it when labels are on.
     if (target) text = text ? `${target} · ${text}` : target;
@@ -220,6 +226,7 @@ function SnapLinesRender(props: OverlayProps) {
   const strings = useStrings();
   const signals = useOptionalOverlaySignals();
   const prefs = useViewPreferences();
+  const unit = useDocumentUnit();
   const lines = signals?.snapLines ?? [];
   if (lines.length === 0) return null;
   const inv = 1 / (props.camera.scale || 1);
@@ -236,6 +243,7 @@ function SnapLinesRender(props: OverlayProps) {
             inv={inv}
             labels={prefs.measurementLabels}
             target={targetWords(strings, l.targetKind)}
+            unit={unit}
           />
         );
       })}
