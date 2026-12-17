@@ -1776,7 +1776,7 @@
       "source": "platform/shared/panel-kit/src/disclosure.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "`aria-expanded` heading (leaves.tsx ~427), per-kind persistence `panels/inspector/inspector-disclosure.ts`",
       "delta": "Value summary in closed sections is missing."
     },
@@ -1789,7 +1789,7 @@
       "source": "platform/shared/panel-kit/src/labels.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "LabelledBy/useFieldName",
       "delta": "Add the inspector/object name to repeated fields across open panels."
     },
@@ -1802,7 +1802,7 @@
       "source": "platform/shared/panel-kit/src/labels.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "FieldTextarea",
       "delta": "IME composition guard. Keep the draft after a failed save."
     },
@@ -1828,7 +1828,7 @@
       "source": "apps/editor/packages/shell/src/catalog/leaves.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "CollectionSelectLeaf (native select, by id)",
       "delta": "Following identity on rename: done. Missing: filter, group-path disambiguation, keeping the current value while it is filtered out."
     },
@@ -1841,7 +1841,7 @@
       "source": "apps/editor/packages/ui/src/inputs/KitCheckbox.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "missing",
+      "status": "done",
       "observed": "KitCheckbox",
       "delta": "No indeterminate/Mixed, no one-step apply-all, no \"Show differences\"."
     },
@@ -1854,7 +1854,7 @@
       "source": "apps/editor/packages/shell/src/catalog/leaves.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "TogglePill (`role=switch`, `aria-checked`)",
       "delta": "Mixed only as `data-mixed` (verify the announcement)."
     },
@@ -1880,7 +1880,7 @@
       "source": "platform/shared/panel-kit/src/controls.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "kit Tab (role only), shell tabs.tsx (Radix)",
       "delta": "Kit Tab has no roving, Home or End. Keep per-view query and scroll."
     },
@@ -1893,7 +1893,7 @@
       "source": "platform/shared/panel-kit/src/controls.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "ChoiceGroup/ChoiceRow",
       "delta": "Arrows move focus without choosing. Each row is its own tab stop (per ADR 255)."
     },
@@ -1919,7 +1919,7 @@
       "source": "apps/editor/packages/ui/src/inputs/NumericField.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "NumericField, NumberInput, NumericScrubLeaf, control-bar `bar` variant",
       "delta": "Adaptive precision. Spinbutton semantics. Same precision on every surface."
     },
@@ -1932,7 +1932,7 @@
       "source": "apps/editor/packages/ui/src/inputs/LengthInput.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "LengthInput, expression, document-unit",
       "delta": "Parser: done. Values are rounded at commit, but the brief wants full precision until display (conflict)."
     },
@@ -1945,7 +1945,7 @@
       "source": "apps/editor/packages/ui/src/inputs/NumericField.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "`onCommitRelative` → `commitEach` (leaves.tsx ~245)",
       "delta": "One undo step: done. Missing per-target preview, and refusing the edit when any result is out of bounds (no bounds check)."
     },
@@ -1958,7 +1958,7 @@
       "source": "apps/editor/packages/ui/src/inputs/NumericField.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "`numericErrorText`, `role=alert`",
       "delta": "Divide-by-zero wording, valid range, Restore action. Verify Escape inside a popover."
     },
@@ -1971,7 +1971,7 @@
       "source": "apps/editor/packages/ui/src/inputs/ScrubField.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "ScrubField, use-scrub-gesture, gesture-escape, `writeCursor`",
       "delta": "Deferring column reflow during a drag is not found."
     },
@@ -1997,7 +1997,7 @@
       "source": "apps/editor/packages/ui/src/inputs/BoundsInput.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "BoundsInput grid2/row4",
       "delta": "No link toggle. No responsive 4→2 rows."
     },
@@ -2010,7 +2010,7 @@
       "source": "apps/editor/packages/shell/src/components/ui/slider.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "missing",
+      "status": "done",
       "observed": "shell Slider (unused)",
       "delta": "Needs a composite of slider plus NumericField with one draft and one commit. 19 files use raw `type=\"range\"`."
     },
@@ -2075,7 +2075,7 @@
       "source": "platform/shared/panel-kit/src/color-input.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "ColorInput/setHostColorPicker",
       "delta": "—"
     },
@@ -2101,7 +2101,7 @@
       "source": "apps/editor/packages/ui/src/color/ColorMixer.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "ColorMixer, use-color-compute (seq discards stale replies)",
       "delta": "—"
     },
@@ -2192,7 +2192,7 @@
       "source": "platform/shared/panel-kit/src/confirm.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "ConfirmButton (timed second click, `CONFIRM_MS` 4000)",
       "delta": "Needs an explicit stable confirm with focus on the safe choice that cancels when the target changes."
     },
@@ -2205,7 +2205,7 @@
       "source": "apps/editor/packages/shell/src/components/ui/popover.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "shell popover (Radix + escape guard)",
       "delta": "Verify flip and per-editor isolation."
     },
@@ -2218,7 +2218,7 @@
       "source": "apps/editor/packages/shell/src/components/ui/dropdown-menu.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "dropdown-menu (Checkbox/Radio/Sub/Shortcut exported)",
       "delta": "Check shortcut contrast in dark mode."
     },

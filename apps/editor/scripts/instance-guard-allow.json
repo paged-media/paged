@@ -101,6 +101,10 @@
     },
     "packages/shell/src/state/open-file-handle.ts": {
       "pending": "The handle each picked File was read through, keyed by that File object until its load lands: a File is produced by one editor's picker and loaded only by that editor, so the entry is per editor by construction, and a WeakMap lets it go with the File."
+    },
+    "packages/shell/src/catalog/property-provenance.ts": {
+      "shared": "The explanations read for each target, keyed by the editor's engine client: each editor has its own client, so the cache is per editor by construction, and a WeakMap lets it go with the client.",
+      "generations": "The document-state counter of each property model, keyed by that model object: a model belongs to one editor, so the counter is per editor by construction, and a WeakMap lets it go with the model."
     }
   }
 }
