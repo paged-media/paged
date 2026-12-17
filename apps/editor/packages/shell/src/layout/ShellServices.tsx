@@ -36,6 +36,8 @@ import { EditContextBreadcrumb } from "../chrome/EditContextBreadcrumb";
 import { EngineFailureNotice } from "../chrome/EngineFailureNotice";
 import { ExportPdfDialog } from "../chrome/export-pdf/ExportPdfDialog";
 import { FeedbackToasts } from "../chrome/FeedbackToasts";
+import { FileConflictDialog } from "../chrome/file-dialogs/FileConflictDialog";
+import { SaveWorkingCopyDialog } from "../chrome/file-dialogs/SaveWorkingCopyDialog";
 import { NewDocumentDialog } from "../chrome/NewDocumentDialog";
 import { RecoveryPrompt } from "../chrome/RecoveryPrompt";
 import { ReplaceDocumentPrompt } from "../chrome/ReplaceDocumentPrompt";
@@ -49,6 +51,7 @@ import { LOAD } from "../state/messages";
 import { RecoveryController } from "../state/recovery-controller";
 import { SaveStateController } from "../state/save-state-controller";
 import { SubContextController } from "../state/sub-context-controller";
+import { SettingsDirectory } from "../settings/SettingsDialog";
 import type { ShellSinks } from "../shell/shell-warning";
 
 /** The strip under the bars: what the work area should know about. */
@@ -97,6 +100,13 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
       >
         <ExportPdfDialog />
       </DialogErrorBoundary>
+      {/* Direct Layout ST — Edit ▸ Settings…, the settings directory. */}
+      <DialogErrorBoundary
+        id="settings"
+        name={strings.t(DIALOG_NAMES.settingsDialog)}
+      >
+        <SettingsDirectory />
+      </DialogErrorBoundary>
       {/* Editor ADR 1220 — File ▸ New document…. */}
       <DialogErrorBoundary
         id="new-document"
@@ -109,6 +119,16 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
         name={strings.t(DIALOG_NAMES.replacePrompt)}
       >
         <ReplaceDocumentPrompt />
+      </DialogErrorBoundary>
+      {/* Direct Layout 13.11 and 13.12 — where a save goes when the
+       *   document has no file of its own, and what happened when its file
+       *   did not take the bytes. */}
+      <DialogErrorBoundary
+        id="save-dialogs"
+        name={strings.t(DIALOG_NAMES.saveDialog)}
+      >
+        <SaveWorkingCopyDialog />
+        <FileConflictDialog />
       </DialogErrorBoundary>
       {/* ADR 1201 D-03 (amended) — the user's panel-hide chord. */}
       <ChromeChordDialog />

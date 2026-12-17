@@ -58,6 +58,7 @@ import {
 import { useOptionalTheme } from "./theme-context";
 import { useDensity } from "./density";
 import { useContrast } from "./contrast";
+import { useTextSize } from "./text-size";
 
 const ROOT = scoped("editorRoot", () => ({
   element: null as HTMLElement | null,
@@ -289,6 +290,9 @@ export function EditorRoot({
   // High contrast (state/contrast.ts): the attribute re-points the theme's
   // tokens to their high-contrast variant, dark or light.
   const contrast = useContrast();
+  // The interface's text size (state/text-size.ts): the attribute sets the
+  // base size and lets rows grow to fit it.
+  const textSize = useTextSize();
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [portals, setPortals] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -301,6 +305,7 @@ export function EditorRoot({
       data-paged-editor=""
       data-density={density}
       data-contrast={contrast}
+      data-text-size={textSize}
       className={dark ? "dark" : undefined}
       tabIndex={-1}
       style={rootStyle}

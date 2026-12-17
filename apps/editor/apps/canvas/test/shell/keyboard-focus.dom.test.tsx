@@ -462,6 +462,69 @@ describe("keyboard focus across the main chrome", () => {
     expect(s.rail()).toBe(true);
   });
 
+  test("DL-12.09 — Settings ▸ Keyboard navigation: Hide tools and panels takes Tab only on a canvas entered by pointer; a field, Shift+Tab and a canvas reached by keyboard keep focus traversal @dl:DL-C-paged.keyboard.tabHidesPanels", async () => {
+    const s = await mountShell();
+    await act(async () => {
+      await s.registries.commands.invoke("paged.settings.open", {
+        page: "keyboard",
+      });
+    });
+    await s.settle();
+    const hide = document.querySelector<HTMLElement>(
+      '[data-setting-row="paged.keyboard.tabHidesPanels"] [data-choice="true"]',
+    )!;
+    await act(async () => hide.click());
+    await act(async () => {
+      document.querySelector<HTMLElement>("[data-settings-done]")!.click();
+    });
+    await s.settle();
+    expect(localStorage.getItem("paged.keyboard.tabHidesPanels")).toBe("true");
+    // The window has closed and handed the focus back.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(document.querySelector("[data-settings-dialog]")).toBeNull();
+    const viewport = s.viewport();
+    // The canvas entered by keyboard: Tab and Shift+Tab are focus
+    // traversal, left to the browser, which moves the focus off it.
+    await act(async () => viewport.focus());
+    for (const shiftKey of [false, true]) {
+      const tab = new KeyboardEvent("keydown", {
+        key: "Tab",
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(async () => viewport.dispatchEvent(tab));
+      expect(tab.defaultPrevented).toBe(false);
+      expect(s.rail()).toBe(true);
+    }
+    // A click in the canvas, then Tab: the tools and panels hide; Tab
+    // again restores them.
+    await act(async () => {
+      viewport.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true, button: 0 }),
+      );
+    });
+    await s.key({ key: "Tab" });
+    expect(s.rail()).toBe(false);
+    await s.key({ key: "Tab" });
+    expect(s.rail()).toBe(true);
+    // In a field Tab moves the focus too.
+    const field = document.createElement("input");
+    document.querySelector("[data-paged-editor]")!.appendChild(field);
+    await act(async () => field.focus());
+    const inField = new KeyboardEvent("keydown", {
+      key: "Tab",
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => field.dispatchEvent(inField));
+    expect(inField.defaultPrevented).toBe(false);
+    expect(s.rail()).toBe(true);
+    field.remove();
+  });
+
   test("Cmd+\\ and Ctrl+\\ hide and show the chrome from anywhere, a field included", async () => {
     covers(
       "keybinding:cmd+\\→paged.view.toggleChrome",

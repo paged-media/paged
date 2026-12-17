@@ -38,6 +38,7 @@ import { useEffect } from "react";
 import { CanvasClient } from "@paged-media/client";
 import {
   createEditorScope,
+  escapeArbiterOf,
   memoryStorage,
   MOVE_PANEL_COMMAND,
   operationFeedbackOf,
@@ -437,10 +438,14 @@ describe("docking by drag (DL-07.02)", () => {
     expect(document.querySelector("[data-dl-drop-label]")?.textContent).toBe(
       "Right · below Styles",
     );
-    // Escape restores: nothing moved, no undo step.
+    // Escape (the Escape arbiter's, at the gesture tier) restores: nothing
+    // moved, no undo step.
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(stroke, { key: "Escape" });
     });
+    expect(escapeArbiterOf(shell.scope).last()?.id).toBe(
+      "paged.workspace.dockDrag",
+    );
     expect(document.querySelector("[data-dl-drop-overlay]")).toBeNull();
     expect(shell.tabs("right.swatches")).toContain("paged.stroke");
     expect(undoState(shell)).toBe("disabled");

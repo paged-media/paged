@@ -36,10 +36,11 @@ import {
   useContentSelection,
   useDocumentMeta,
   useEditorScope,
-  useEditorStorage,
   selectedCommentAddress,
+  storedSetting,
+  TEXT_CODEC,
   useSelection,
-  type StorageAdapter,
+  type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -97,31 +98,32 @@ const M = defineMessages("app.commentsPanel", {
 
 const AUTHOR_KEY = "paged.comments.author";
 
+/** The name as written; an empty one is no name. */
+export const COMMENTS_AUTHOR_SETTING = storedSetting<string>(
+  AUTHOR_KEY,
+  "",
+  (name) => typeof name === "string" && name.length > 0,
+  { codec: TEXT_CODEC },
+);
+
 /** The remembered name, or `fallback` (storage can refuse). */
-function readAuthor(storage: StorageAdapter, fallback: string): string {
-  try {
-    return storage.getItem(AUTHOR_KEY) || fallback;
-  } catch {
-    return fallback;
-  }
+function readAuthor(scope: EditorScope, fallback: string): string {
+  return COMMENTS_AUTHOR_SETTING.peek(scope) ?? fallback;
 }
 
-function writeAuthor(storage: StorageAdapter, name: string): void {
-  try {
-    storage.setItem(AUTHOR_KEY, name);
-  } catch {
-    // The name still works for this session.
-  }
+/** Remember the name (refused: it still works for this session). */
+function writeAuthor(scope: EditorScope, name: string): void {
+  COMMENTS_AUTHOR_SETTING.write(scope, name);
 }
 
 /** The name the panel comments as, remembered in the editor's storage
  *  (this browser, for the page entry; the host's, for an embed). */
 function useReviewer(fallback: string): [Reviewer, (name: string) => void] {
-  const storage = useEditorStorage();
-  const [name, setName] = useState(() => readAuthor(storage, fallback));
+  const scope = useEditorScope();
+  const [name, setName] = useState(() => readAuthor(scope, fallback));
   const set = (next: string) => {
     setName(next);
-    writeAuthor(storage, next);
+    writeAuthor(scope, next);
   };
   return [{ name }, set];
 }

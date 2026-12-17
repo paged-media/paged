@@ -176,7 +176,7 @@ test.describe("WP4.11 — Actions", () => {
     page.on("download", (d) => downloads.push(d.suggestedFilename()));
     await dialog.locator("[data-batch-run]").click();
     await expect(dialog.locator("[data-batch-summary]")).toHaveText(
-      "2 saved, 0 failed",
+      "2 downloads requested · 0 failed",
       { timeout: 60_000 },
     );
     await expect

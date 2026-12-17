@@ -28,6 +28,11 @@ import type * as ImplErrors from "../../../apps/canvas/src/embed/errors";
 import type * as Connect from "../../../apps/canvas/src/embed/connect";
 import type { PRESETS as ImplPresets } from "../../../apps/canvas/src/profiles/presets";
 import type { RegionId as ImplRegionId } from "../../shell/src/profile/types";
+import type {
+  HostManaged as ImplHostManaged,
+  HostProvidedSetting as ImplHostProvided,
+  HostSettingsPolicy as ImplHostPolicy,
+} from "../../shell/src/settings/host-policy";
 import type * as Public from "../src/types";
 
 type Assignable<From, To> = [From] extends [To] ? true : false;
@@ -55,6 +60,43 @@ ok<Assignable<(typeof Impl.BRIDGED_METHODS)[number], Public.BridgedMethod>>();
 ok<Assignable<Public.RegionId, ImplRegionId>>();
 ok<Assignable<ImplRegionId, Public.RegionId>>();
 ok<Assignable<Public.BridgedMethod, (typeof Impl.BRIDGED_METHODS)[number]>>();
+
+// The job model (editor ADR 1253): what a host passes fits, both ways where
+// it is data the host and the editor exchange.
+ok<Assignable<Public.JobRequest, Impl.JobRequest>>();
+ok<Assignable<Public.HostQuote, Impl.HostQuote>>();
+ok<Assignable<Public.SubmitAck, Impl.SubmitAck>>();
+ok<Assignable<Public.SubmitStatus, Impl.SubmitStatus>>();
+ok<Assignable<Impl.SubmitRequest, Public.SubmitRequest>>();
+ok<Assignable<Impl.JobTag, Public.JobTag>>();
+ok<Assignable<Impl.JobToken, Public.JobToken>>();
+ok<Assignable<Impl.JobVerification, Public.JobVerification>>();
+ok<Assignable<Impl.Gate, Public.Gate>>();
+ok<Assignable<Impl.GateName, Public.GateName>>();
+ok<Assignable<Public.GateName, Impl.GateName>>();
+ok<Assignable<Impl.SubmissionPause, Public.SubmissionPause>>();
+ok<Assignable<Public.SubmissionPause, Impl.SubmissionPause>>();
+ok<Assignable<Impl.ReviewState, Public.ReviewState>>();
+ok<Assignable<Impl.ProofCheck, Public.ProofCheck>>();
+ok<Assignable<Impl.Submission, Public.Submission>>();
+ok<Assignable<Impl.Diagnostic, Public.Diagnostic>>();
+ok<Assignable<Impl.DiagnosticCode, Public.DiagnosticCode>>();
+ok<Assignable<Public.DiagnosticCode, Impl.DiagnosticCode>>();
+ok<Assignable<Impl.IntegrationReport, Public.IntegrationReport>>();
+// The host's permissions, both ways.
+ok<Assignable<Public.EditorPermissions, Impl.EditorPermissions>>();
+ok<Assignable<Impl.EditorPermissions, Public.EditorPermissions>>();
+ok<Assignable<Public.MountOptions, Impl.MountOptions>>();
+// The host's settings (the brief's 12.31): the shell's host policy, both
+// ways.
+ok<Assignable<Public.HostSettings, Impl.HostSettings>>();
+ok<Assignable<Impl.HostSettings, Public.HostSettings>>();
+ok<Assignable<Public.HostSettings, ImplHostPolicy>>();
+ok<Assignable<ImplHostPolicy, Public.HostSettings>>();
+ok<Assignable<Public.HostProvidedSetting, ImplHostProvided>>();
+ok<Assignable<ImplHostProvided, Public.HostProvidedSetting>>();
+ok<Assignable<Public.HostManaged, ImplHostManaged>>();
+ok<Assignable<ImplHostManaged, Public.HostManaged>>();
 
 // The functions the build's virtual modules stand for (src/virtual.d.ts).
 type Runtime = typeof import("virtual:paged-editor/runtime");

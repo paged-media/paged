@@ -395,7 +395,9 @@ test("reduceValues: one state per field, never a picked winner", () => {
     state: "value",
     value: [1, 2],
   });
-  assert.deepEqual(M.reduceValues([v(2), v(3)]), { state: "mixed" });
+  // Two values that differ: mixed, with how many members disagree (the field
+  // states' mixed{count}, the Direct Layout plan's field semantics).
+  assert.deepEqual(M.reduceValues([v(2), v(3)]), { state: "mixed", count: 2 });
   assert.deepEqual(M.reduceValues([v(2), { kind: "mixed" }]), {
     state: "mixed",
   });

@@ -32,282 +32,23 @@
 // A5: an imported source (an IDML package) is never written: its first save
 // asks for a `.paged` destination, which every later save writes to.
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
-import { useEffect } from "react";
 
-import { CanvasClient } from "@paged-media/client";
-import {
-  PagedShell,
-  createEditorScope,
-  documentSaver,
-  getOpenFileHandle,
-  setDocumentSaver,
-  setDocumentSourceSink,
-  useRegistries,
-  type DestinationChoice,
-  type DocumentSource,
-  type EditorScope,
-  type ModeContribution,
-  type ShellRegistries,
-} from "@paged-media/shell";
+import type { DocumentSource } from "@paged-media/shell";
 import { covers, gestureFixture } from "@paged-media/test-kit";
 
-import { savePagedFile } from "../../src/app/save-paged";
-import { EngineWorker, headlessEngine } from "../panels/engine-worker";
+import {
+  countingHandle,
+  disposeFileShell,
+  mountFileShell as mountShell,
+  withEditedA,
+} from "./support/file-shell";
 
-const MODES: ModeContribution[] = [
-  {
-    id: "design",
-    title: "Design",
-    icon: "mode-design",
-    order: 0,
-    slots: { left: "test.left" },
-  },
-];
-
-const OPEN = "paged.file.openIdml";
-
-function Capture({ onRegistries }: { onRegistries(r: ShellRegistries): void }) {
-  const registries = useRegistries();
-  useEffect(() => {
-    onRegistries(registries);
-  }, [registries, onRegistries]);
-  return null;
-}
-
-const disposers: Array<() => void> = [];
 afterEach(() => {
-  for (const d of disposers.splice(0)) d();
+  disposeFileShell();
   cleanup();
 });
-
-async function settle() {
-  for (let i = 0; i < 8; i++) {
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
-    });
-  }
-}
-
-/** A file handle as `showOpenFilePicker` / `showSaveFilePicker` hand them
- *  out, counting every write it is asked for. */
-interface CountingHandle {
-  readonly name: string;
-  /** `createWritable` calls: a write was begun. */
-  opened: number;
-  /** `write` calls: bytes reached the file. */
-  writes: number;
-  getFile(): Promise<File>;
-  queryPermission(): Promise<PermissionState>;
-  createWritable(): Promise<{
-    write(data: BufferSource | Blob): Promise<void>;
-    close(): Promise<void>;
-  }>;
-  isSameEntry(other: unknown): Promise<boolean>;
-}
-
-function countingHandle(name: string, bytes: Uint8Array): CountingHandle {
-  const h: CountingHandle = {
-    name,
-    opened: 0,
-    writes: 0,
-    getFile: async () => new File([bytes.slice()], name),
-    queryPermission: async () => "granted",
-    createWritable: async () => {
-      h.opened += 1;
-      return {
-        write: async () => {
-          h.writes += 1;
-        },
-        close: async () => undefined,
-      };
-    },
-    isSameEntry: async (other) => other === h,
-  };
-  return h;
-}
-
-/** What the platform's open picker answers next: a handle, a cancel
- *  (`AbortError`), or a picker that cannot run (the input fallback). */
-type PickerAnswer = CountingHandle | "abort" | "unusable";
-
-/** The platform's open picker, answering `next()`; happy-dom reports
- *  automation, under which the shell never calls a native picker, so the
- *  test says it is a person's browser. */
-function stubOpenPicker(next: () => PickerAnswer): void {
-  const g = globalThis as { showOpenFilePicker?: unknown };
-  const before = g.showOpenFilePicker;
-  g.showOpenFilePicker = async () => {
-    const answer = next();
-    if (answer === "abort")
-      throw new DOMException("The user aborted a request.", "AbortError");
-    if (answer === "unusable")
-      throw new DOMException(
-        "Must be handling a user gesture.",
-        "SecurityError",
-      );
-    return [answer];
-  };
-  Object.defineProperty(navigator, "webdriver", {
-    configurable: true,
-    value: false,
-  });
-  disposers.push(() => {
-    g.showOpenFilePicker = before;
-    delete (navigator as unknown as { webdriver?: boolean }).webdriver;
-  });
-}
-
-async function mountShell() {
-  const { worker } = await headlessEngine();
-  const engine = new EngineWorker(worker);
-  const client = new CanvasClient({
-    workerFactory: () => engine as unknown as Worker,
-  });
-  // The bytes of two `.paged` files: A of one page, B of two.
-  await client.newBlankDocument(612, 792, undefined, { pages: 2 });
-  const bBytes = await client.exportPaged();
-  await client.newBlankDocument(612, 792);
-  const aBytes = await client.exportPaged();
-
-  const scope: EditorScope = createEditorScope();
-  // The identity store (editor ADR 264): which source each landed load
-  // declared.
-  const declared: DocumentSource[] = [];
-  setDocumentSourceSink(scope, {
-    declare: (_docId, source) => void declared.push(source),
-    written: () => undefined,
-  });
-  // The app's save, as the replace question's Save and Cmd+S run it.
-  const downloads: string[] = [];
-  let choose: (name: string) => Promise<DestinationChoice> = async () => ({
-    kind: "unavailable",
-  });
-  const asked: string[] = [];
-  disposers.push(
-    setDocumentSaver(scope, () =>
-      savePagedFile({
-        scope,
-        client,
-        willSave: { run: async () => ({ failed: [], timedOut: [] }) },
-        sourceName: null,
-        download: (_bytes, name) => void downloads.push(name),
-        chooseDestination: (name) => {
-          asked.push(name);
-          return choose(name);
-        },
-      }),
-    ),
-  );
-
-  let registries: ShellRegistries | null = null;
-  let view!: ReturnType<typeof render>;
-  await act(async () => {
-    view = render(
-      <PagedShell
-        client={client}
-        scope={scope}
-        panels={[
-          { id: "test.left", title: "Left", component: () => <p>left</p> },
-        ]}
-        modes={MODES}
-        initialMode="design"
-        canvasComponent={() => <div data-test-canvas />}
-      >
-        <Capture onRegistries={(r) => (registries = r)} />
-      </PagedShell>,
-    );
-  });
-  await settle();
-  if (!registries) throw new Error("PagedShell did not publish registries");
-  const r: ShellRegistries = registries;
-
-  let answer: PickerAnswer = "abort";
-  stubOpenPicker(() => answer);
-
-  const s = {
-    client,
-    scope,
-    view,
-    declared,
-    downloads,
-    asked,
-    a: countingHandle("A.paged", aBytes),
-    b: countingHandle("B.paged", bBytes),
-    /** The file the open document saves to. */
-    destination: () => getOpenFileHandle(scope),
-    pageCount: async () => (await client.documentMeta()).pageCount,
-    dirty: async () => (await client.documentMeta()).dirty,
-    answerSaveQuestion(next: (name: string) => Promise<DestinationChoice>) {
-      choose = next;
-    },
-    /** File ▸ Open…, the picker answering `next`; resolves once the open
-     *  is over. Its replace question is answered by `whileOpen`. */
-    async open(next: PickerAnswer, whileOpen?: () => Promise<void>) {
-      answer = next;
-      let done = false;
-      let invocation!: Promise<unknown>;
-      await act(async () => {
-        invocation = r.commands.invoke(OPEN).finally(() => {
-          done = true;
-        });
-      });
-      await settle();
-      if (whileOpen) await whileOpen();
-      await act(async () => {
-        await invocation;
-      });
-      await settle();
-      expect(done).toBe(true);
-    },
-    /** An edit: the document now has unsaved changes. */
-    async edit() {
-      const handle = await client.documentMeta();
-      const pages = (await client.collection("pages")) as Array<{
-        selfId: string;
-      }>;
-      const reply = await client.mutate({
-        op: "insertFrame",
-        args: { pageId: pages[0]!.selfId, bounds: [20, 20, 80, 80] },
-      } as never);
-      expect(reply.kind).toBe("mutationApplied");
-      expect(handle.pageCount).toBeGreaterThan(0);
-      expect(await s.dirty()).toBe(true);
-    },
-    /** Cmd+S: the save the editor registered. */
-    async save() {
-      await act(async () => {
-        await documentSaver(scope)!();
-      });
-      await settle();
-    },
-    dialog: () =>
-      document.querySelector('[data-testid="replace-document-dialog"]'),
-    async click(id: string) {
-      const b = document.querySelector<HTMLButtonElement>(
-        `[data-testid="${id}"]`,
-      );
-      if (!b) throw new Error(`no ${id} button`);
-      await act(async () => {
-        fireEvent.click(b);
-      });
-      await settle();
-    },
-  };
-  return s;
-}
-
-/** The shell with file A (`A.paged`, one page) open from its handle and
- *  edited: A is the destination, and the document has unsaved edits. */
-async function withEditedA() {
-  const s = await mountShell();
-  await s.open(s.a);
-  expect(s.destination()).toBe(s.a);
-  expect(await s.pageCount()).toBe(1);
-  await s.edit();
-  return s;
-}
 
 const declaredHandles = (declared: readonly DocumentSource[]) =>
   declared.flatMap((d) => (d.kind === "fileHandle" ? [d.handle] : []));
@@ -405,7 +146,9 @@ describe("Direct Layout A5: Save never overwrites an imported source", () => {
     const chosen = countingHandle("Targets.paged", new Uint8Array());
     s.answerSaveQuestion(async () => ({ kind: "picked", handle: chosen }));
     await s.edit();
-    await s.save();
+    // Save a working copy (Direct Layout 13.11) asks, and its button asks
+    // the platform's picker.
+    await s.save(() => s.click("working-copy-choose"));
     expect(s.asked).toEqual(["Targets.paged"]);
     expect([source.opened, source.writes, chosen.writes]).toEqual([0, 0, 1]);
     expect(s.destination()).toBe(chosen);
@@ -413,6 +156,7 @@ describe("Direct Layout A5: Save never overwrites an imported source", () => {
     // The second save asks nothing and writes the chosen file again.
     await s.edit();
     await s.save();
+    expect(s.workingCopy()).toBeNull();
     expect(s.asked).toHaveLength(1);
     expect([source.writes, chosen.writes]).toEqual([0, 2]);
     expect(s.downloads).toEqual([]);
@@ -425,7 +169,10 @@ describe("Direct Layout A5: Save never overwrites an imported source", () => {
     await s.open(source);
     s.answerSaveQuestion(async () => ({ kind: "cancelled" }));
     await s.edit();
-    await s.save();
+    await s.save(async () => {
+      await s.click("working-copy-choose");
+      await s.click("working-copy-cancel");
+    });
     expect(s.asked).toHaveLength(1);
     expect([source.opened, source.writes]).toEqual([0, 0]);
     expect(s.downloads).toEqual([]);
@@ -439,8 +186,12 @@ describe("Direct Layout A5: Save never overwrites an imported source", () => {
     const source = idml();
     await s.open(source);
     await s.edit();
-    await s.save();
-    expect(s.asked).toHaveLength(1);
+    await s.save(async () => {
+      // The dialog names the download for what it is.
+      expect(s.query("working-copy-download-only")).not.toBeNull();
+      await s.click("working-copy-choose");
+    });
+    expect(s.asked).toHaveLength(0);
     expect([source.opened, source.writes]).toEqual([0, 0]);
     expect(s.downloads).toHaveLength(1);
     expect(s.downloads[0]).toMatch(/\.paged$/);

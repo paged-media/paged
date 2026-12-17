@@ -58,8 +58,9 @@ import {
   createEditorScope,
   migrateProfileIds,
   memoryStorage,
-  editorStorage,
+  flagCodec,
   setEditorStorage,
+  storedSetting,
   directLayoutRequest,
   type EditorScope,
   type StorageAdapter,
@@ -79,6 +80,10 @@ import {
   type HostActions,
 } from "./instance";
 import { PRESETS } from "../profiles/presets";
+import {
+  permissionDenials,
+  type EditorPermissions,
+} from "../embed/permissions";
 import { CanvasAppRoot } from "./root";
 
 // The editor's panels and the built-ins' sections share one colour input
@@ -110,6 +115,9 @@ export interface MountOptions {
   search?: string;
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
+  /** What the customer may do beyond filling the document (editor ADR
+   *  1253): a permission set to false is withheld at every door. */
+  permissions?: EditorPermissions;
   /** Start the local document library (OPFS). Default: the plain editor only. */
   library?: boolean;
   /** Keep a recovery journal of unsaved work (OPFS; editor ADR 1204) and
@@ -201,6 +209,7 @@ export function createEditorInstance(
     profile,
     surfaces,
     actions: options.actions ?? {},
+    denials: permissionDenials(options.permissions).denials,
     problems,
     onClient: options.onClient,
     onShell: options.onShell,
@@ -228,12 +237,16 @@ export function createEditorInstance(
 // origin-private file system). Optional: without OPFS, or with
 // `paged.library` = "off" in the editor's storage (the page's
 // `localStorage` for the page entry), the editor runs exactly as before.
+// Storage blocked: on, the library needs it no more than the check does.
+export const LIBRARY_SETTING = storedSetting<boolean>(
+  "paged.library",
+  true,
+  undefined,
+  { codec: flagCodec("on", "off") },
+);
+
 function startLibrary(scope: EditorScope): void {
-  try {
-    if (editorStorage(scope).getItem("paged.library") === "off") return;
-  } catch {
-    /* storage blocked — the library needs it no more than the check does */
-  }
+  if (!LIBRARY_SETTING.read(scope)) return;
   const storage = navigator.storage as StorageManager & {
     getDirectory?: unknown;
   };
@@ -266,7 +279,16 @@ export function mountEditor(
   // The words of what is built before the first render (the profile's
   // panels and modes) follow the editor's locale too.
   setActiveStrings(strings);
-  const instance = createEditorInstance(options);
+  // The editor's engine client, once it exists: whether its engine stopped
+  // decides how the recovery session closes.
+  let client: CanvasClient | null = null;
+  const instance = createEditorInstance({
+    ...options,
+    onClient: (c) => {
+      client = c;
+      options.onClient?.(c);
+    },
+  });
   const library = options.library ?? instance.surfaces.plain;
   if (library) startLibrary(instance.scope);
   // Editor ADR 1204 — the recovery journal, this editor's own session.
@@ -293,8 +315,12 @@ export function mountEditor(
     instance,
     dispose: () => {
       root.unmount();
-      // A clean close: this session's checkpoints go with it.
-      void recovery.then((stop) => stop?.());
+      // A clean close: this session's checkpoints go with it. An editor
+      // whose engine stopped keeps them: its host restarts it (or the page
+      // is reloaded), and the next start offers the work back (Direct
+      // Layout 13.25).
+      const keep = (client as CanvasClient | null)?.failure != null;
+      void recovery.then((stop) => stop?.({ keep }));
     },
   };
 }

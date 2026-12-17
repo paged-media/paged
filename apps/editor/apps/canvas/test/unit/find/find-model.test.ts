@@ -36,6 +36,7 @@ import {
   DEFAULT_FIND_OPTIONS,
   findSpecOf,
   nextHitIndex,
+  goToMatches,
   pageIndexOf,
   replacementFor,
 } from "../../../src/find/find-model";
@@ -122,6 +123,56 @@ describe("find-model", () => {
     expect(pageIndexOf("0", 3)).toBeNull();
     expect(pageIndexOf("4", 3)).toBeNull();
     expect(pageIndexOf("x", 3)).toBeNull();
+  });
+
+  test("Go To reads a printed label first, by section, and +N by position", () => {
+    // Front matter i–iv, then a body that numbers from 1 again.
+    const pages = ["i", "ii", "iii", "iv", "1", "2", "3", "4"].map(
+      (name, i) => ({ selfId: `p${i + 1}`, index: i + 1, name }),
+    );
+    const sections = [
+      { prefix: "", labelStyle: "lowerRoman", startPageIndex: 0 },
+      { prefix: "", labelStyle: "arabic", startPageIndex: 4 },
+    ];
+    const iv = goToMatches("iv", pages, sections);
+    expect(iv.map((m) => [m.pageId, m.section?.order])).toEqual([["p4", 1]]);
+    // "1" is a label in the body, not page 1.
+    expect(goToMatches("1", pages, sections).map((m) => m.pageId)).toEqual([
+      "p5",
+    ]);
+    // "+1" is the first page, whatever it is labelled.
+    expect(goToMatches("+1", pages, sections)[0]).toMatchObject({
+      pageId: "p1",
+      label: "i",
+      position: 1,
+    });
+    // A number no page is labelled with is a position.
+    expect(goToMatches("7", pages, sections)[0]!.pageId).toBe("p7");
+    expect(goToMatches("IV", pages, sections)[0]!.pageId).toBe("p4");
+    expect(goToMatches("9", pages, sections)).toEqual([]);
+    expect(goToMatches(" ", pages, sections)).toEqual([]);
+    // Two sections that both start at 1: both pages, each with its section.
+    const twice = ["1", "2", "1", "2"].map((name, i) => ({
+      selfId: `q${i + 1}`,
+      index: i + 1,
+      name,
+    }));
+    const two = [
+      { prefix: "", labelStyle: "arabic", startPageIndex: 0 },
+      { prefix: "B-", labelStyle: "arabic", startPageIndex: 2 },
+    ];
+    expect(
+      goToMatches("1", twice, two).map((m) => [m.pageId, m.section]),
+    ).toEqual([
+      ["q1", { order: 1, prefix: "", labelStyle: "arabic" }],
+      ["q3", { order: 2, prefix: "B-", labelStyle: "arabic" }],
+    ]);
+    // Pages before the first named section are the document's first.
+    expect(
+      goToMatches("1", twice, [two[1]!]).map((m) => m.section?.order),
+    ).toEqual([1, 2]);
+    // No sections: no section named.
+    expect(goToMatches("2", twice, [])[0]!.section).toBeNull();
   });
 });
 

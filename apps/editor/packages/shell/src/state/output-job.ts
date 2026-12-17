@@ -55,7 +55,6 @@ import {
   type EditorScope,
   type ValueStore,
 } from "./editor-scope";
-import { editorStorage } from "./storage";
 
 /** The job the editor exports and checks a PDF for. */
 export interface OutputJob {
@@ -72,7 +71,7 @@ const OUTPUT_JOB = scoped("outputJob", (scope): ValueStore<OutputJob> =>
   createValueStore<OutputJob>({
     preset: "custom",
     name: null,
-    form: loadPdfForm(editorStorage(scope)),
+    form: loadPdfForm(scope),
   }),
 );
 
@@ -84,7 +83,7 @@ export function readOutputJob(scope: EditorScope): OutputJob {
 /** Make `job` the output job (the dialog's choices, a job switcher). Its
  *  form is stored as the dialog's last-used options. */
 export function setOutputJob(scope: EditorScope, job: OutputJob): void {
-  storePdfForm(editorStorage(scope), job.form);
+  storePdfForm(scope, job.form);
   scope.get(OUTPUT_JOB).set(job);
 }
 
@@ -94,7 +93,7 @@ export function outputJobChoices(
   scope: EditorScope,
   t: (key: string) => string,
 ): Preset[] {
-  return presetChoices(t, loadPdfPresets(editorStorage(scope)));
+  return presetChoices(t, loadPdfPresets(scope));
 }
 
 /** Make the preset `id` the output job, its fields over the job's options;

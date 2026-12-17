@@ -79,7 +79,7 @@ export interface KeybindingRegistry extends Api.KeybindingRegistry {
   /** (Re-)install the global keydown listener. Idempotent — the
    * provider calls this from a mount effect so StrictMode's
    * mount→unmount→mount cycle re-attaches what `detach` removed
-   * (the registry instance itself survives in a ref). */
+   * (the registry instance itself survives in the provider's state). */
   attach(): void;
   /** Remove the global keydown listener, keeping the bindings. */
   detach(): void;
@@ -599,6 +599,11 @@ export function createKeybindingRegistry(
   /** Whether a key event is this editor's (plan task E1: the editor's
    *  root, `state/editor-root.tsx`). Absent: every key on the page. */
   owns?: (event: KeyboardEvent) => boolean,
+  /** `listen: false` creates the registry without its window listener;
+   *  `attach()` installs it. The shell's provider creates the registry in
+   *  a state initializer (which React may call twice) and attaches it from
+   *  its mount effect. Absent: it listens from creation. */
+  options: { listen?: boolean } = {},
 ): KeybindingRegistry & Disposable {
   const offered = (b: KeybindingContribution) =>
     commands.offered?.(b.command) !== false &&
@@ -685,7 +690,7 @@ export function createKeybindingRegistry(
     window.removeEventListener("keydown", onKeyDown);
     listening = false;
   };
-  attach();
+  if (options.listen !== false) attach();
 
   return {
     register(contribution) {

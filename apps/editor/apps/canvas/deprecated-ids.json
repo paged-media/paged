@@ -66,6 +66,12 @@
       "replacement": null,
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Package…",
+      "replacement": null,
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

@@ -20,13 +20,9 @@
 // The Export PDF dialog's options: the form's shape and defaults, and the
 // last-used options as stored (`paged.exportPdf.options.v1`).
 
-import {
-  isRecord,
-  oneOf,
-  parseStored,
-  readStoredShape,
-} from "../../lib/stored-settings";
-import type { StorageAdapter } from "../../state/storage";
+import { isRecord, oneOf, parseStored } from "../../lib/stored-settings";
+import type { EditorScope } from "../../state/editor-scope";
+import { storedSetting, type SettingCodec } from "../../state/stored-setting";
 
 /** Persisted last-used options (schema drift falls back to defaults). */
 const OPTIONS_KEY = "paged.exportPdf.options.v1";
@@ -84,29 +80,39 @@ export const FORM_CHECKS = {
   downsample: oneOf("off", "300", "150"),
 } as const;
 
-/** The stored form, field by field: a value the dialog does not offer
- *  (`standard: "bogus"`) reads as the default rather than reaching the
- *  export (SH-103, ADR 247). A form stored before the page scope existed
- *  (`allPages: false`) reads as a range. */
-export function loadPdfForm(storage: StorageAdapter): PdfFormState {
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(OPTIONS_KEY);
-  } catch {
-    return PDF_FORM_DEFAULTS;
-  }
-  const stored = parseStored(raw);
-  const form = readStoredShape(stored, PDF_FORM_DEFAULTS, FORM_CHECKS);
-  if (isRecord(stored) && !("pageScope" in stored) && stored.allPages === false)
-    return { ...form, pageScope: "range" };
-  return form;
+/** A form stored before the page scope existed (`allPages: false`) reads
+ *  as a range. */
+const FORM_CODEC: SettingCodec<PdfFormState> = {
+  decode(raw) {
+    const stored = parseStored(raw);
+    if (
+      isRecord(stored) &&
+      !("pageScope" in stored) &&
+      stored.allPages === false
+    )
+      return { ...stored, pageScope: "range" };
+    return stored;
+  },
+  encode: (form) => JSON.stringify(form),
+};
+
+/** The last-used options, field by field: a value the dialog does not
+ *  offer (`standard: "bogus"`) reads as the default rather than reaching
+ *  the export (SH-103, ADR 247). */
+export const PDF_OPTIONS_SETTING = storedSetting<PdfFormState>(
+  OPTIONS_KEY,
+  PDF_FORM_DEFAULTS,
+  FORM_CHECKS,
+  { codec: FORM_CODEC },
+);
+
+/** `scope`'s stored form, or the defaults. */
+export function loadPdfForm(scope: EditorScope): PdfFormState {
+  return PDF_OPTIONS_SETTING.read(scope);
 }
 
 /** Store `form` as the last-used options. */
-export function storePdfForm(storage: StorageAdapter, form: PdfFormState) {
-  try {
-    storage.setItem(OPTIONS_KEY, JSON.stringify(form));
-  } catch {
-    /* quota — last-used options are a convenience only */
-  }
+export function storePdfForm(scope: EditorScope, form: PdfFormState) {
+  // A quota refusal drops it: last-used options are a convenience only.
+  PDF_OPTIONS_SETTING.write(scope, form);
 }

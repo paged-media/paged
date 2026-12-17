@@ -24,7 +24,7 @@
 //   Recent locations
 //   Current view    pp. 6–7 · Fit spread · 61%
 //   Back to         p. 9 · Final frame · 125%
-//                   p. 8 · Cell B3 · 180%
+//                   p. 8 · Row 3, Column 2 · 180%
 //   Forward to      …
 //   Return to the object, selection and view you left.   [Back to p. 9]
 //

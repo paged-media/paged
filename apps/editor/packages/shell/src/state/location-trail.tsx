@@ -73,7 +73,7 @@ import {
 export const LOCATIONS = defineMessages("shell.locations", {
   page: "p. {page}",
   pages: "pp. {first}–{last}",
-  cell: "Cell {address}",
+  cell: "Row {row}, Column {col}",
   objects: "{count, plural, one {# object} other {# objects}}",
   fitPage: "Fit page",
   fitSpread: "Fit spread",
@@ -92,15 +92,6 @@ export const REVEAL_WINDOW_MS = 400;
 const EMPTY_SELECTION: LocationSelection = { elements: [], cell: null };
 
 // ── words ──────────────────────────────────────────────────────────────
-
-/** A table cell's address as a spreadsheet names it: column letters, then
- *  the row from 1 ("B3" for row 2, column 1). */
-export function cellAddress(row: number, col: number): string {
-  let letters = "";
-  for (let n = col + 1; n > 0; n = Math.floor((n - 1) / 26))
-    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
-  return `${letters}${row + 1}`;
-}
 
 /** The type of a page item, in words. */
 export function kindNoun(kind: string): string {
@@ -124,15 +115,17 @@ export function kindNoun(kind: string): string {
 
 const keyOf = (id: ElementId) => `${id.kind}:${JSON.stringify(id.id)}`;
 
-/** A selection in words: the cell, the one object's name (or its type),
- *  or a count; "" when nothing is selected. */
+/** A selection in words: the cell (by its row and column from 1, as the
+ *  Table panel names it), the one object's name (or its type), or a count;
+ *  "" when nothing is selected. */
 export function selectionLabel(
   selection: LocationSelection,
   names: ReadonlyMap<string, string>,
 ): string {
   if (selection.cell)
     return t(LOCATIONS.cell, {
-      address: cellAddress(selection.cell.row, selection.cell.col),
+      row: selection.cell.row + 1,
+      col: selection.cell.col + 1,
     });
   const { elements } = selection;
   if (elements.length === 0) return "";

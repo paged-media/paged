@@ -101,7 +101,7 @@ export interface Location {
   readonly selection: LocationSelection;
   /** The query that led here (a search), null otherwise. */
   readonly query: string | null;
-  /** What was selected, in words ("Cell B3", "Final frame"); "" for none. */
+  /** What was selected, in words ("Row 3, Column 2", "Final frame"); "" for none. */
   readonly label: string;
 }
 

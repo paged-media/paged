@@ -140,9 +140,7 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "File/Package for handoff…",
     { reserved: true },
   ),
-  row("File/Print…", "paged.soon.file-print-", "File/Print…", {
-    reserved: true,
-  }),
+  row("File/Print…", "paged.file.print", "File/Print…"),
   row(
     "File/Save as template…",
     "media.paged.slide.command.saveAsTemplate",
@@ -516,9 +514,8 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
   ),
   row(
     "Layout/Create guides…",
-    "paged.soon.layout-create-guides-",
+    "paged.layout.createGuides",
     "Layout/Create guides…",
-    { reserved: true },
   ),
   row(
     "Layout/Numbering and section options…",
@@ -1194,10 +1191,20 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
   ),
 ];
 
-/** The whole table: the entries, then the details. */
+/** Rows the editor added after chapter 33, each at the address its own
+ *  decision gives it. */
+export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
+  // The Settings window (editor ADR 1252; the brief's 12.01).
+  row("Edit/Settings…", "paged.settings.open", "Edit/Settings…"),
+  // Direct Layout 13.11 — Save a working copy; the studies call it "Save a copy…".
+  row("File/Save a copy…", "paged.file.saveCopy", "File/Save a copy…"),
+];
+
+/** The whole table: the entries, the details, then the editor's additions. */
 export const MENU_MIGRATION: readonly MenuMove[] = [
   ...BRIEF_MENU_ENTRIES,
   ...BRIEF_MENU_DETAILS,
+  ...HOST_MENU_ADDITIONS,
 ];
 
 const byFrom = new Map(MENU_MIGRATION.map((m) => [m.from, m]));

@@ -111,34 +111,35 @@ export function SmartDialMicro({
   const fr = (v - min) / (max - min);
   const hp = pol(13, 13, 10, START + Math.max(0.001, fr) * SWEEP);
 
-  const onPointer =
-    (kind: "down" | "move" | "up") =>
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (inert) return;
-      if (kind === "down") {
-        e.preventDefault();
-        // A press focuses the dial (the wheel and the keys then reach it).
-        e.currentTarget.focus();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        dragRef.current = { y0: e.clientY, v0: v, last: v };
-      } else if (kind === "move") {
-        const drag = dragRef.current;
-        if (!drag) return;
-        const mult = e.shiftKey ? 0.25 : e.altKey ? 4 : 1;
-        const next = clamp(
-          drag.v0 + (-(e.clientY - drag.y0) / 120) * (max - min) * mult,
-        );
-        drag.last = next;
-        setLive(next);
-        onChange?.(next);
-      } else {
-        const drag = dragRef.current;
-        if (!drag) return;
-        dragRef.current = null;
-        setLive(null);
-        if (drag.last !== drag.v0) onCommit?.(clamp(drag.last));
-      }
-    };
+  const onPointer = (
+    kind: "down" | "move" | "up",
+    e: ReactPointerEvent<HTMLDivElement>,
+  ) => {
+    if (inert) return;
+    if (kind === "down") {
+      e.preventDefault();
+      // A press focuses the dial (the wheel and the keys then reach it).
+      e.currentTarget.focus();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dragRef.current = { y0: e.clientY, v0: v, last: v };
+    } else if (kind === "move") {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const mult = e.shiftKey ? 0.25 : e.altKey ? 4 : 1;
+      const next = clamp(
+        drag.v0 + (-(e.clientY - drag.y0) / 120) * (max - min) * mult,
+      );
+      drag.last = next;
+      setLive(next);
+      onChange?.(next);
+    } else {
+      const drag = dragRef.current;
+      if (!drag) return;
+      dragRef.current = null;
+      setLive(null);
+      if (drag.last !== drag.v0) onCommit?.(clamp(drag.last));
+    }
+  };
 
   // Wheel steps need a non-passive listener (preventDefault).
   const dialRef = useRef<HTMLDivElement | null>(null);
@@ -226,10 +227,10 @@ export function SmartDialMicro({
         aria-disabled={inert || undefined}
         onKeyDown={onKeyDown}
         onBlur={settle}
-        onPointerDown={onPointer("down")}
-        onPointerMove={onPointer("move")}
-        onPointerUp={onPointer("up")}
-        onPointerCancel={onPointer("up")}
+        onPointerDown={(e) => onPointer("down", e)}
+        onPointerMove={(e) => onPointer("move", e)}
+        onPointerUp={(e) => onPointer("up", e)}
+        onPointerCancel={(e) => onPointer("up", e)}
         title={inert ? undefined : strings.t(INPUT.dragToAdjust)}
         className="w-[26px] h-[26px] shrink-0"
         style={{

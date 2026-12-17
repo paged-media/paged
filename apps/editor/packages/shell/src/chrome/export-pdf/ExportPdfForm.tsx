@@ -54,7 +54,6 @@ import {
 } from "../../catalog/use-collection";
 import { EXPORT_PDF } from "../messages";
 import { useEditorScope } from "../../state/editor-scope";
-import { useEditorStorage } from "../../state/storage";
 import { operationFeedbackOf } from "../../state/operation-feedback";
 import { PDF_EXPORT_FEEDBACK_KEY } from "./dialog-events";
 import {
@@ -97,7 +96,6 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   const scope = useEditorScope();
   const client = useCanvasClient();
   const { handle } = useDocument();
-  const storage = useEditorStorage();
   const meta = useDocumentMeta();
   const stats = useDocumentStats();
   const fonts = useCollection<FontSummary>("fonts");
@@ -106,13 +104,13 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   // The form is the output job's (state/output-job.ts): Prepress, the
   // Export bar and Preflight check the job the dialog exports. Every change
   // of the job stores its form, so the stored options are the job's.
-  const [form, setForm] = useState<PdfFormState>(() => loadPdfForm(storage));
-  const [presets, setPresets] = useState(() => loadPdfPresets(storage));
+  const [form, setForm] = useState<PdfFormState>(() => loadPdfForm(scope));
+  const [presets, setPresets] = useState(() => loadPdfPresets(scope));
   // The job's preset, while the stored options are still its form.
   const [presetId, setPresetId] = useState(() => {
     const job = readOutputJob(scope);
     return job.preset !== "custom" &&
-      JSON.stringify(job.form) === JSON.stringify(loadPdfForm(storage))
+      JSON.stringify(job.form) === JSON.stringify(loadPdfForm(scope))
       ? job.preset
       : "";
   });
@@ -194,7 +192,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     if (!clean) return;
     const next = withSavedPreset(presets, clean, form);
     setPresets(next);
-    storePdfPresets(storage, next);
+    storePdfPresets(scope, next);
     setPresetId(`user:${clean}`);
     setNaming(null);
   };

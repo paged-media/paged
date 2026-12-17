@@ -42,7 +42,9 @@ import {
 } from "../components/ui/popover";
 import { useDocument } from "../state/document-context";
 import { useEditorScope } from "../state/editor-scope";
+import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { documentSaver } from "../state/replace-guard";
+import { openFileConflict, saveDoorsOf } from "../state/save-dialogs";
 import { useSaveState } from "../state/save-status";
 import { useCompactLayout, useEditorWidth } from "../state/compact";
 import { SAVE_STATUS } from "./messages";
@@ -104,6 +106,7 @@ const REASON: Record<SaveFailureCode, keyof typeof SAVE_STATUS> = {
   "export-failed": "exportFailed",
   "host-refused": "hostRefused",
   "remote-failed": "remoteFailed",
+  "changed-on-disk": "changedOnDisk",
   unknown: "unknown",
 };
 
@@ -145,9 +148,15 @@ function note(n: SaveNote, strings: Strings): string {
 
 /** Retry runs the save the replace question's Save runs (the app's Cmd+S):
  *  the whole save again, which re-commits nothing that did not change and
- *  writes the file again. */
-function retrySave(scope: ReturnType<typeof useEditorScope>): void {
-  const save = documentSaver(scope);
+ *  writes the file again. For a file that did not take the save it is
+ *  Couldn't update file's Retry access (Direct Layout 13.12), which asks
+ *  the file for access again first. */
+function retrySave(
+  scope: ReturnType<typeof useEditorScope>,
+  file: boolean,
+): void {
+  const doors = file ? saveDoorsOf(scope) : null;
+  const save = doors ? doors.retry : documentSaver(scope);
   if (save) void Promise.resolve(save()).catch(() => undefined);
 }
 
@@ -163,6 +172,7 @@ export function SaveStatus() {
   const scope = useEditorScope();
   const state = useSaveState();
   const { handle } = useDocument();
+  const client = useOptionalCanvasClient();
   // The label needs room the header has from LABEL_MIN_WIDTH on; below it
   // the dot carries the state (and the label is its name and tooltip), so
   // nothing in the header is cut.
@@ -178,6 +188,9 @@ export function SaveStatus() {
     state.failure ?? (state.kind === "not-synced" ? state.missed : null);
   const reason = problem ? strings.t(SAVE_STATUS[REASON[problem.code]]) : "";
   const canRetry = state.kind === "failed" || state.kind === "not-synced";
+  // Direct Layout 13.12 — a file that did not take the save: Couldn't
+  // update file says where the work is.
+  const fileProblem = problem?.target?.kind === "file";
   const origin = state.document?.origin ?? null;
   return (
     <Popover>
@@ -286,13 +299,26 @@ export function SaveStatus() {
             </code>
           </details>
         )}
+        {canRetry && fileProblem && (
+          <Button
+            type="button"
+            size="sm"
+            data-save-review
+            style={{ marginTop: 8 }}
+            onClick={() =>
+              openFileConflict(scope, client?.editsSinceOpen ?? null)
+            }
+          >
+            {strings.t(SAVE_STATUS.review)}
+          </Button>
+        )}
         {canRetry && (
           <Button
             type="button"
             size="sm"
             data-save-retry
             style={{ marginTop: 8 }}
-            onClick={() => retrySave(scope)}
+            onClick={() => retrySave(scope, fileProblem)}
           >
             {strings.t(SAVE_STATUS.retry)}
           </Button>

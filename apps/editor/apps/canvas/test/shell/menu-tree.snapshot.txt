@@ -12,6 +12,7 @@
   ---
   Close  {paged.file.close, order 30, group save}
   Save (.paged)  {paged.file.savePaged, order 31, group save}
+  Save a copy…  {paged.file.saveCopy, order 32, group save}
   Save As IDML…  {paged.file.saveAsIdml, order 33, group save}
   ---
   Place…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
@@ -23,8 +24,7 @@
     SVG (page)…  (when)  {paged.file.exportSvgPage, order 59, group produce}
     SVG (selection)…  (when)  {paged.file.exportSvgSelection, order 60, group produce}
     Asset Export…  (when)  {paged.file.assetExport, order 61, group produce}
-  Package…  (soon)  {paged.soon.file-package-, order 60, group produce}
-  Print…  (soon)  {paged.soon.file-print-, order 61, group produce}
+  Print…  {paged.file.print, order 61, group produce}
   > Automate  {order 62, group produce}
     Batch…  {paged.actions.batch, order 62, group produce}
 # Edit
@@ -47,6 +47,7 @@
   Find previous  {paged.edit.findPrevious, order 23, group find}
   Go to page…  {paged.edit.goTo, order 24, group find}
   ---
+  Settings…  {paged.settings.open, order 75, group settings}
   > Settings  {order 76, group settings}
     > Appearance  {order 76, group settings}
       As the system  [x]  {paged.view.theme.system, order 76, group settings}
@@ -282,7 +283,7 @@
   Margins and columns…  {paged.panel.show.paged.margins-columns, order 20, group page-setup}
   ---
   Ruler guides…  {paged.panel.show.paged.guides, order 30, group guides}
-  Create guides…  (soon)  {paged.soon.layout-create-guides-, order 31, group guides}
+  Create guides…  {paged.layout.createGuides, order 31, group guides}
   ---
   Numbering and section options…  {paged.panel.show.paged.section-options, order 40, group numbering}
 # View
@@ -472,6 +473,7 @@
   ---
   Schließen  {paged.file.close, order 30, group save}
   Speichern (.paged)  {paged.file.savePaged, order 31, group save}
+  Kopie speichern…  {paged.file.saveCopy, order 32, group save}
   Als IDML speichern…  {paged.file.saveAsIdml, order 33, group save}
   ---
   Platzieren…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
@@ -483,8 +485,7 @@
     SVG (Seite)…  (when)  {paged.file.exportSvgPage, order 59, group produce}
     SVG (Auswahl)…  (when)  {paged.file.exportSvgSelection, order 60, group produce}
     Export von Elementen…  (when)  {paged.file.assetExport, order 61, group produce}
-  Verpacken…  (soon)  {paged.soon.file-package-, order 60, group produce}
-  Drucken…  (soon)  {paged.soon.file-print-, order 61, group produce}
+  Drucken…  {paged.file.print, order 61, group produce}
   > Automatisieren  {order 62, group produce}
     Stapelverarbeitung…  {paged.actions.batch, order 62, group produce}
 # Bearbeiten
@@ -507,6 +508,7 @@
   Rückwärts suchen  {paged.edit.findPrevious, order 23, group find}
   Gehe zu Seite…  {paged.edit.goTo, order 24, group find}
   ---
+  Einstellungen…  {paged.settings.open, order 75, group settings}
   > Einstellungen  {order 76, group settings}
     > Aussehen  {order 76, group settings}
       Wie das System  [x]  {paged.view.theme.system, order 76, group settings}
@@ -742,7 +744,7 @@
   Ränder und Spalten…  {paged.panel.show.paged.margins-columns, order 20, group page-setup}
   ---
   Linealhilfslinien…  {paged.panel.show.paged.guides, order 30, group guides}
-  Hilfslinien erstellen…  (soon)  {paged.soon.layout-create-guides-, order 31, group guides}
+  Hilfslinien erstellen…  {paged.layout.createGuides, order 31, group guides}
   ---
   Nummerierungs- und Abschnittsoptionen…  {paged.panel.show.paged.section-options, order 40, group numbering}
 # Ansicht

@@ -175,6 +175,39 @@ test("a save purges, a clean close ends: nothing is offered after either", async
   assert.deepEqual(await fs.list(""), []);
 });
 
+test("leaving a session keeps its checkpoints for the next start; it writes no more", async () => {
+  const fs = memoryFs();
+  const locks = memoryLiveness();
+  const journal = tab(fs, locks);
+  const session = await journal.begin();
+  await session.write({
+    document: doc,
+    bytes: bytes(4),
+    reason: "idle",
+    edits: 7,
+    pages: 2,
+  });
+  // The engine stopped: the editor leaves, its lock goes, its copy stays.
+  await session.leave();
+  assert.equal(
+    await session.write({
+      document: doc,
+      bytes: bytes(4),
+      reason: "idle",
+      edits: 8,
+      pages: 2,
+    }),
+    null,
+  );
+  // The editor started again (a new journal, the same storage) is offered it.
+  const offered = await tab(fs, locks).orphans();
+  assert.equal(offered.length, 1);
+  assert.equal(offered[0]!.session, session.id);
+  assert.equal(offered[0]!.edits, 7);
+  // Even the journal that began it offers it once it was left.
+  assert.equal((await journal.orphans()).length, 1);
+});
+
 test("a checkpoint too large to keep is not kept", async () => {
   const fs = memoryFs();
   const journal = tab(fs, memoryLiveness(), { maxCheckpointBytes: 5 });

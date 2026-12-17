@@ -56,6 +56,72 @@ export {
   type StorageAdapter,
 } from "./state/storage";
 export {
+  flagCodec,
+  JSON_CODEC,
+  liveSetting,
+  NUMBER_CODEC,
+  storedSetting,
+  TEXT_CODEC,
+  type LiveSetting,
+  type LiveSettingOptions,
+  type SettingChecks,
+  type SettingCodec,
+  type StoredSetting,
+  type StoredSettingOptions,
+} from "./state/stored-setting";
+export {
+  bindSetting,
+  boundSettingIds,
+  settingBinding,
+  type SettingBinding,
+} from "./settings/bindings";
+// Direct Layout ST — the Settings directory: its window, its pages, the
+// host's settings policy and the reset contract.
+export {
+  closeSettings,
+  openSettings,
+  revertSettings,
+  settingsView,
+  type SettingsTarget,
+  type SettingsView,
+} from "./settings/session";
+export {
+  applyHostSettingsPolicy,
+  hostProvided,
+  hostSettingsPolicy,
+  isHostLocked,
+  setHostSettingsPolicy,
+  useHostSettingsPolicy,
+  type HostManaged,
+  type HostProvidedSetting,
+  type HostSettingsPolicy,
+} from "./settings/host-policy";
+export { applyReset, planReset, type ResetPlan } from "./settings/reset";
+export { registerSettingsPage } from "./settings/pages";
+export {
+  Choices as SettingsChoices,
+  PageNote as SettingsNote,
+  SettingRow,
+  Toggle as SettingsToggle,
+} from "./settings/rows";
+export {
+  DIRECTORY_ENTRIES,
+  directoryEntry,
+  type DirectoryEntry,
+  type SettingsPageId,
+} from "./settings/directory";
+export { SETTINGS_COMMAND } from "./settings/SettingsDialog";
+export { useSetting } from "./settings/use-bindings";
+export {
+  DEFAULT_TEXT_SIZE,
+  getTextSize,
+  setTextSize,
+  TEXT_SIZE_SETTING,
+  TEXT_SIZES,
+  useTextSize,
+  type TextSize,
+} from "./state/text-size";
+export {
   EditorRoot,
   editorRootOf,
   listenForEditorKeys,
@@ -226,7 +292,6 @@ export {
 } from "./state/style-impact";
 export {
   bindLocationCamera,
-  cellAddress,
   locationText,
   type LocationCamera,
 } from "./state/location-trail";
@@ -944,11 +1009,15 @@ export {
   purgeCheckpoints,
   recoveryAttached,
   recoveryOffers,
+  recoveryPoint,
   restoreCheckpoint,
   savedVersionOf,
   writeCheckpoint,
   type RecoveryAttachment,
+  type RecoveryClose,
   type RecoveryOffers,
+  type RecoveryPoint,
+  type RecoveryPointView,
   type SavedVersion,
 } from "./state/recovery";
 export {
@@ -1584,7 +1653,7 @@ export {
 export {
   ObjectFieldFrame,
   scopedBindTarget,
-  useObjectBindings,
+  useObjectBinding,
   useObjectField,
   wireTypeFor,
   type BindScope,
@@ -1685,20 +1754,51 @@ export { ObjectModelError, buildObjectAutomation } from "./demo";
 export * from "./actions";
 
 export {
+  canChooseSaveLocation,
   commitOpenedFile,
+  fileRevisionOf,
   getOpenFileHandle,
   importedSourceName,
   pendWriteBackHandle,
   pickPagedDestination,
+  savesToLibraryOnly,
+  setLibraryDestination,
   setOpenFileHandle,
   supportsFileHandles,
   writeBackToOpenFile,
+  writeToChosenFile,
   writeToOpenFile,
   type DestinationChoice,
+  type FileRevision,
   type OpenedFile,
   type WritableFileHandle,
+  type WriteBackOptions,
   type WriteBackResult,
+  type WriteFailureCode,
 } from "./state/open-file-handle";
+// Direct Layout 13.11 and 13.12 — Save a working copy and Couldn't update
+// file: the questions the save asks and the doors the app answers with.
+export {
+  askWorkingCopy,
+  closeFileConflict,
+  fileConflictOf,
+  currentFileConflict,
+  lastDownloadRequest,
+  noteDownloadRequested,
+  openFileConflict,
+  saveDoorsOf,
+  saveTargetOf,
+  setSaveDoors,
+  type FileConflict,
+  type SaveTarget,
+  type PendingWorkingCopy,
+  type SaveDoors,
+  type WorkingCopyAnswer,
+  type WorkingCopyPurpose,
+  type WorkingCopyRequest,
+} from "./state/save-dialogs";
+export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
+export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
 
 export {
   attachFileSource,
@@ -1862,11 +1962,15 @@ export {
 export {
   COMPACT_MAX_WIDTH_PX,
   TOUCH_TARGET_PX,
+  WIDTH_BAND_MIN_PX,
   isCompactWidth,
   touchTargetStyle,
   useCompactLayout,
   useEditorWidth,
   useTouchSized,
+  useWidthBand,
+  widthBand,
+  type WidthBand,
 } from "./state/compact";
 export {
   CHROME_FEATURES,

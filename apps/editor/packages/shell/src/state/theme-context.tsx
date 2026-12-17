@@ -27,18 +27,11 @@ import {
 } from "react";
 import { defineMessages, t } from "@paged-media/strings";
 
-import {
-  createValueStore,
-  scopeOf,
-  scoped,
-  useEditorScope,
-  useScoped,
-  type EditorScope,
-  type ValueStore,
-} from "./editor-scope";
+import { scopeOf, useEditorScope, type EditorScope } from "./editor-scope";
 import { placed } from "../chrome/menu/placement";
+import { oneOf } from "../lib/stored-settings";
 import { useRegistries } from "./registries-context";
-import { editorStorage } from "./storage";
+import { liveSetting, storedSetting, TEXT_CODEC } from "./stored-setting";
 
 // Design system — the editor theme. Both themes are ONE token set
 // (styles/theme.css `:root, [data-paged-editor]` + `.dark`); switching is
@@ -73,23 +66,20 @@ function isPreference(value: unknown): value is ThemePreference {
   return THEME_PREFERENCES.includes(value as ThemePreference);
 }
 
-/** The stored preference, or the default for a missing or unknown one. */
-function loadPreference(scope: EditorScope): ThemePreference {
-  try {
-    const raw = editorStorage(scope).getItem(STORAGE_KEY);
-    if (isPreference(raw)) return raw;
-  } catch {
-    /* storage unavailable (iframe sandbox) — the default */
-  }
-  return DEFAULT_THEME;
-}
-
-const THEME = scoped("theme", (scope): ValueStore<ThemePreference> =>
-  createValueStore(loadPreference(scope)),
+/** The preference, per editor: a missing or unknown stored value is the
+ *  default (state/stored-setting.ts). */
+export const THEME_SETTING = liveSetting(
+  storedSetting<ThemePreference>(
+    STORAGE_KEY,
+    DEFAULT_THEME,
+    oneOf(...THEME_PREFERENCES),
+    { codec: TEXT_CODEC },
+  ),
+  { accepts: isPreference },
 );
 
 export function getThemePreference(scope: EditorScope): ThemePreference {
-  return scope.get(THEME).get();
+  return THEME_SETTING.get(scope);
 }
 
 /** Switch the preference and remember it. */
@@ -97,13 +87,7 @@ export function setThemePreference(
   scope: EditorScope,
   preference: ThemePreference,
 ): void {
-  if (!isPreference(preference)) return;
-  scope.get(THEME).set(preference);
-  try {
-    editorStorage(scope).setItem(STORAGE_KEY, preference);
-  } catch {
-    /* persistence is a convenience only */
-  }
+  THEME_SETTING.set(scope, preference);
 }
 
 /** The theme a preference means under the platform's colour scheme. */
@@ -131,8 +115,7 @@ const systemDark = (): boolean => mediaQuery()?.matches === true;
 
 /** This component's editor's theme preference. */
 export function useThemePreference(): ThemePreference {
-  const store = useScoped(THEME);
-  return useSyncExternalStore(store.subscribe, store.get, store.get);
+  return THEME_SETTING.use();
 }
 
 /** This component's editor's theme now: the preference, with System
