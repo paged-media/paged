@@ -160,7 +160,8 @@ async function mount() {
   });
   await settle();
   const root = view.container;
-  const q = (selector: string) => root.querySelector<HTMLElement>(selector);
+  const q = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    root.querySelector<T>(selector);
   const picker = () =>
     document.querySelector<HTMLElement>("[data-panel-picker]");
   return {
