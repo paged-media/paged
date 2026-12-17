@@ -178,6 +178,16 @@ the clean-room icon system, and the cockpit UI kit
   hardcode hexes in chrome/panels; swatch/ink CONTENT colours stay
   literal by design. **Dark is the default theme** (ThemeProvider,
   `paged.theme`).
+- **Direct Layout roles** (ADR 1248 DL-D1, ADR 210 amendment of
+  2026-12-17): `--pg-dock-bed`, `--pg-panel`, `--pg-panel-header`,
+  `--pg-bar`, `--pg-text-primary`/`-secondary`, `--pg-field`,
+  `--pg-field-outline`, `--pg-group-perimeter`, `--pg-focus`/`--pg-link`,
+  `--pg-selected-ref`(`-fg`), `--pg-tool-active`(`-fg`),
+  `--pg-warning-*`, `--pg-success-*`, `--shadow-contact`/`-floating`.
+  The interface accent is their **blue**: the focus ring, links, the
+  primary action, the selection in the chrome and the active tool. The
+  brand violet is for brand marks only. `docs/theme-tokens.json` (the
+  public `setTheme` contract) takes additions only.
 - **SVG overlays** author `stroke="var(--overlay-*)"` attributes;
   presentation attributes can't resolve `var()`, so globals.css
   re-applies each token through attribute-selector rules

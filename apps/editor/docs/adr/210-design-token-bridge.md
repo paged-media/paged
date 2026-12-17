@@ -104,6 +104,42 @@ redefine them), with a darker ink and rule in high contrast. The panel kit expos
 these. `test/styles/theme-contrast.test.ts` holds the ink and the selection to the text
 ratios on `--paper`, and the rule to 4.5:1 in high contrast.
 
+## Amendment (2026-12-17): the interface accent is blue; the Direct Layout roles
+
+Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(DL-D1, and the row "ADR 210, editor `CLAUDE.md` design system").
+
+1. **The Direct Layout roles are tokens.** The brief's semantic roles (§04, "Depth and color";
+   reference values in [`tokens.css`](../design/direct-layout/tokens.css)) are resolved tokens of
+   both themes, with their exact light and dark values: `--pg-dock-bed`, `--pg-panel`,
+   `--pg-panel-header`, `--pg-bar`, `--pg-text-primary`, `--pg-text-secondary`, `--pg-field`,
+   `--pg-field-outline`, `--pg-group-perimeter`, `--pg-focus`, `--pg-link`, `--pg-selected-ref`,
+   `--pg-selected-ref-fg`, `--pg-tool-active`, `--pg-tool-active-fg`, `--pg-warning-fg`,
+   `--pg-warning-bed`, `--pg-success-fg` and `--pg-success-bed`, and the two depths
+   `--shadow-contact` (a docked group; none in dark) and `--shadow-floating`. theme.css lists the
+   mapping from each role to its token. Each has a high-contrast value in both variants
+   ([ADR 1231](1231-high-contrast-and-aa.md)): text 7:1, the field outline, the group perimeter
+   and the focus ring 4.5:1.
+2. **The interaction accent is the brief's blue.** The focus ring (`--paged-ring`, so `--ring`),
+   the primary action and links (`--paged-primary`, `--pg-primary` and its hover), the selection
+   in the chrome (`--pg-primary-soft`, so `--selected-bg`, is the selected-reference tint), the
+   active tool (`--chrome-slot-active`) and the selection on paper (`--paper-selection`) take the
+   focus, selected-reference and selected-tool roles in both themes and in high contrast. Light
+   draws the active tool as a filled blue target with a white glyph, where it was gray-800.
+3. **What stays violet.** The brand violet stays with the brand's marks and the website. The
+   canvas overlays keep their print cues (selection magenta, guides violet): §04 keeps paper,
+   imagery and print values independent of the interface palette and asks nothing else of the
+   overlays. `--status-progress` stays violet too: it is one hue of the status palette, whose
+   blue is already `--status-info`.
+4. **The token contract grows by additions only.** `docs/theme-tokens.json` gains the 21 tokens
+   above; no token is renamed or removed, and a host's overrides keep working. Values change for
+   the re-pointed accent tokens.
+5. **Tests.** `test/styles/theme-contrast.test.ts` holds the roles to the brief's values in both
+   themes and holds the role pairs (text 4.5:1, 7:1 in high contrast; the focus ring and the field
+   outline 3:1, 4.5:1 in high contrast; the group perimeter 4.5:1 in high contrast) on the
+   surfaces they are drawn on; `test/styles/panel-kit-tokens.test.ts` holds the panel kit's
+   fallbacks to the new values.
+
 ## Related
 
 - [ADR 002](002-cockpit-over-dockview.md) — the layout substrate that replaced dockview

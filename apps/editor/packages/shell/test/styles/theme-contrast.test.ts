@@ -24,6 +24,10 @@
 // control meet 3:1 (4.5:1 in high contrast, where the panels' hairlines do
 // too). Computed from theme.css itself (WCAG's relative luminance), so a
 // token change that breaks a pair fails here before any page renders.
+//
+// The Direct Layout roles (the brief, §04; editor ADR 1248 DL-D1) are held
+// to the same bars on the surfaces they are drawn on, and to the brief's
+// reference values (docs/design/direct-layout/tokens.css) in both themes.
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -141,6 +145,27 @@ const TEXT: Array<[string, string]> = [
   // Paper (document content inside a panel): the same in every theme.
   ["--paper-fg", "--paper"],
   ["--paper-selection", "--paper"],
+  // The Direct Layout roles: text on the surfaces of the docks and the bar.
+  ...(["--pg-text-primary", "--pg-text-secondary"] as const).flatMap((fg) =>
+    (
+      [
+        "--pg-dock-bed",
+        "--pg-panel",
+        "--pg-panel-header",
+        "--pg-bar",
+        "--pg-field",
+      ] as const
+    ).map((bg): [string, string] => [fg, bg]),
+  ),
+  ["--pg-link", "--pg-panel"],
+  ["--pg-link", "--pg-panel-header"],
+  ["--pg-link", "--pg-bar"],
+  ["--pg-link", "--pg-field"],
+  ["--pg-text-primary", "--pg-selected-ref"],
+  ["--pg-selected-ref-fg", "--pg-selected-ref"],
+  ["--pg-tool-active-fg", "--pg-tool-active"],
+  ["--pg-warning-fg", "--pg-warning-bed"],
+  ["--pg-success-fg", "--pg-success-bed"],
 ];
 
 /** Non-text: glyphs and the focus ring (3:1, AA's 1.4.11); in high
@@ -151,6 +176,12 @@ const GLYPHS: Array<[string, string]> = [
   ["--chrome-icon", "--chrome-rail-bg"],
   ["--chrome-icon", "--chrome-panel-bg"],
   ["--chrome-icon-active", "--chrome-slot-active"],
+  // The Direct Layout focus ring on every surface it can be drawn on.
+  ["--pg-focus", "--pg-dock-bed"],
+  ["--pg-focus", "--pg-panel"],
+  ["--pg-focus", "--pg-panel-header"],
+  ["--pg-focus", "--pg-bar"],
+  ["--pg-focus", "--pg-field"],
 ];
 /** The boundaries that identify a control — a field's outline, a select, a
  *  checkbox, an outlined button — on every surface a control sits on: 3:1
@@ -166,6 +197,11 @@ const CONTROLS: Array<[string, string]> = [
   ["--pg-control-border", "--elevated"],
   ["--pg-control-border", "--chrome-panel-bg"],
   ["--pg-control-border", "--chrome-rail-bg"],
+  // A Direct Layout field's outline, on the field and around it.
+  ["--pg-field-outline", "--pg-field"],
+  ["--pg-field-outline", "--pg-panel"],
+  ["--pg-field-outline", "--pg-panel-header"],
+  ["--pg-field-outline", "--pg-bar"],
 ];
 /** Hairlines that separate surfaces (decorative in the standard themes,
  *  4.5:1 in high contrast). */
@@ -174,6 +210,10 @@ const BOUNDARIES: Array<[string, string]> = [
   ["--paper-rule", "--paper"],
   ["--chrome-divider", "--chrome-panel-bg"],
   ["--chrome-border", "--chrome-panel-bg"],
+  // The Direct Layout group perimeter: structural, 4.5:1 in high contrast.
+  ["--pg-group-perimeter", "--pg-dock-bed"],
+  ["--pg-group-perimeter", "--pg-panel"],
+  ["--pg-group-perimeter", "--pg-panel-header"],
 ];
 
 describe("the theme's contrast", () => {
@@ -205,6 +245,83 @@ describe("the theme's contrast", () => {
       expect(below).toEqual([]);
     });
   }
+
+  test("the Direct Layout roles carry the brief's reference values in both themes", () => {
+    const brief = readFileSync(
+      join(
+        import.meta.dir,
+        ..."../../../../docs/design/direct-layout/tokens.css".split("/"),
+      ),
+      "utf8",
+    );
+    const briefBlock = (head: string): Map<string, string> => {
+      const at = brief.indexOf(head);
+      if (at < 0) throw new Error(`no ${head} block in tokens.css`);
+      const body = brief.slice(
+        brief.indexOf("{", at) + 1,
+        brief.indexOf("}", at),
+      );
+      return new Map(
+        [...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [
+          m[1]!,
+          m[2]!.trim(),
+        ]),
+      );
+    };
+    const briefLight = briefBlock("[data-paged-direct-layout] {");
+    const briefDark = new Map([
+      ...briefLight,
+      ...briefBlock('[data-paged-direct-layout][data-theme="dark"] {'),
+    ]);
+    /** The brief's role → the token it is mapped to (theme.css). */
+    const ROLES: Array<[string, string]> = [
+      ["--dl-dock-bed", "--pg-dock-bed"],
+      ["--dl-panel", "--pg-panel"],
+      ["--dl-header", "--pg-panel-header"],
+      ["--dl-bar", "--pg-bar"],
+      ["--dl-primary", "--pg-text-primary"],
+      ["--dl-secondary", "--pg-text-secondary"],
+      ["--dl-field", "--pg-field"],
+      ["--dl-outline", "--pg-field-outline"],
+      ["--dl-perimeter", "--pg-group-perimeter"],
+      ["--dl-focus", "--pg-focus"],
+      ["--dl-focus", "--pg-link"],
+      ["--dl-selection", "--pg-selected-ref"],
+      ["--dl-selection-text", "--pg-selected-ref-fg"],
+      ["--dl-active-tool", "--pg-tool-active"],
+      ["--dl-active-text", "--pg-tool-active-fg"],
+      ["--dl-warning", "--pg-warning-fg"],
+      ["--dl-warning-bed", "--pg-warning-bed"],
+      ["--dl-success", "--pg-success-fg"],
+      ["--dl-success-bed", "--pg-success-bed"],
+    ];
+    for (const [theme, ours, theirs] of [
+      ["light", light, briefLight],
+      ["dark", dark, briefDark],
+    ] as const) {
+      const differ = ROLES.filter(
+        ([role, token]) =>
+          colour(ours, token).join() !== colour(theirs, role).join(),
+      ).map(([role, token]) => `${theme}: ${token} ≠ ${role}`);
+      expect(differ).toEqual([]);
+    }
+    // The interaction accent is the focus role (DL-D1).
+    for (const tokens of [light, dark]) {
+      // --ring is HSL channels: within rounding of the hex.
+      const ring = colour(tokens, "--ring");
+      const focus = colour(tokens, "--pg-focus");
+      expect(ring.every((c, i) => Math.abs(c - focus[i]!) <= 2)).toBe(true);
+      expect(colour(tokens, "--pg-primary")).toEqual(
+        colour(tokens, "--pg-focus"),
+      );
+      expect(colour(tokens, "--chrome-slot-active")).toEqual(
+        colour(tokens, "--pg-tool-active"),
+      );
+      expect(colour(tokens, "--selected-bg")).toEqual(
+        colour(tokens, "--pg-selected-ref"),
+      );
+    }
+  });
 
   test("the high-contrast variants set only tokens the default defines", () => {
     for (const head of [
