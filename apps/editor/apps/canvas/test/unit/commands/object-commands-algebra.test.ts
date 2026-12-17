@@ -19,7 +19,7 @@
 
 // `paged.object.*` — the ORDERING ALGEBRA, tested in the open.
 //
-// These need no browser: `object-commands.ts` imports only
+// These need no browser: `commands/object/` imports only
 // TYPES, so its pure half (`zSlots`, `arrangePlan`, `parentGroupOf`,
 // `groupMembersOf`) is directly importable here. The engine half is
 // proven against the real wasm in `tests/e2e/object-commands.spec.ts`; this
@@ -77,7 +77,7 @@ import {
   zSlots,
   type ArrangeTarget,
   type ObjectCommandDeps,
-} from "../../../src/object-commands";
+} from "../../../src/commands/object";
 import { targetOwnsKey } from "../../../../../packages/shell/src/registries/keybinding";
 
 const rect = (id: string): ElementId => ({ kind: "rectangle", id });

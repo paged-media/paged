@@ -30,11 +30,11 @@ import {
   BARCODE_MENU_ITEMS,
   PAGED_INSERT_BARCODE,
   buildBarcodeCommands,
-} from "../../src/barcode-commands";
+} from "../../src/commands/barcode-commands";
 import {
   BarcodeDialog,
   openBarcodeDialog,
-} from "../../src/panels/barcode-dialog";
+} from "../../src/panels/geometry/barcode-dialog";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

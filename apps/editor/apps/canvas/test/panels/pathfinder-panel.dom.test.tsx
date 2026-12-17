@@ -27,8 +27,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type { ElementId, SceneTreeNode } from "@paged-media/client";
 
-import { CoreCommandDialog } from "../../src/core-command-dialog";
-import { PathfinderPanel } from "../../src/panels/pathfinder-panel";
+import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
+import { PathfinderPanel } from "../../src/panels/geometry/pathfinder-panel";
 import {
   apply,
   richScene,

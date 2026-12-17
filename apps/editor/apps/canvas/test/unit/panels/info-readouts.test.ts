@@ -33,11 +33,11 @@ import {
   samplePixel,
   selectionReadout,
   srgbToLab,
-} from "../../../src/panels/info-readouts";
+} from "../../../src/panels/inspector/info-readouts";
 import {
   createPageSampler,
   SAMPLE_WIDTH_PX,
-} from "../../../src/panels/info-sampler";
+} from "../../../src/panels/inspector/info-sampler";
 
 const item = (
   bounds: [number, number, number, number],

@@ -36,13 +36,13 @@ import {
   transformEachMatrix,
   transformEachParams,
   type TransformEachParams,
-} from "../../../src/transform-each-plan";
-import { buildTransformCommands } from "../../../src/transform-commands";
+} from "../../../src/commands/transform-each-plan";
+import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import {
   apply,
   type Affine,
   type SpreadTarget,
-} from "../../../src/transform-targets";
+} from "../../../src/commands/transform-targets";
 
 const box = (
   address: string,

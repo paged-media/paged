@@ -1,68 +1,70 @@
 {
-  "apps/editor/apps/canvas/src/app/mount.tsx": {
+  "apps/editor/apps/canvas/src/app/plugin-bundles.tsx": {
     "react-hooks/refs": {
       "count": 4
-    },
+    }
+  },
+  "apps/editor/apps/canvas/src/app/root.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/core-command-dialog.tsx": {
+  "apps/editor/apps/canvas/src/commands/core-command-dialog.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/cell-styles-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/styles/cell-styles-panel.tsx": {
     "react-hooks/purity": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/cockpit/document-map-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/pages/document-map-panel.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/cockpit/separations-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/output/separations-panel.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/cockpit/stories-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/structure/stories-panel.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/color-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/color/color-panel.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/concept/anchored-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/geometry/anchored-panel.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/concept/tabs-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/type/tabs-panel.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/gradient-editor.tsx": {
+  "apps/editor/apps/canvas/src/panels/color/gradient-editor.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/gradients-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/color/gradients-panel.tsx": {
     "react-hooks/purity": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/inspector-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/inspector/inspector-panel.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 2
     }
   },
-  "apps/editor/apps/canvas/src/panels/object-options-panels.tsx": {
+  "apps/editor/apps/canvas/src/panels/options/object-options-panels.tsx": {
     "react-hooks/purity": {
       "count": 1
     },
@@ -70,27 +72,27 @@
       "count": 3
     }
   },
-  "apps/editor/apps/canvas/src/panels/page-position.ts": {
+  "apps/editor/apps/canvas/src/panels/geometry/page-position.ts": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/schema-sections.tsx": {
+  "apps/editor/apps/canvas/src/panels/options/schema-sections.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/style-options-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/styles/style-options-panel.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/swatch-row.tsx": {
+  "apps/editor/apps/canvas/src/panels/color/swatch-row.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
-  "apps/editor/apps/canvas/src/panels/table-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/tables/table-panel.tsx": {
     "react-hooks/rules-of-hooks": {
       "count": 1
     },
@@ -98,7 +100,7 @@
       "count": 2
     }
   },
-  "apps/editor/apps/canvas/src/panels/table-styles-panel.tsx": {
+  "apps/editor/apps/canvas/src/panels/styles/table-styles-panel.tsx": {
     "react-hooks/purity": {
       "count": 1
     }

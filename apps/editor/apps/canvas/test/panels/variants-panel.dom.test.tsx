@@ -30,7 +30,7 @@ import {
   setLibrary,
 } from "@paged-media/shell";
 
-import { VariantsPanel } from "../../src/panels/variants-panel";
+import { VariantsPanel } from "../../src/panels/pages/variants-panel";
 import { mountPanel, unmountAll } from "./harness";
 
 afterEach(unmountAll);

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Setting `paged.export.image.v1` (panels/cockpit/export-targets.ts): the
+// Setting `paged.export.image.v1` (panels/output/export-targets.ts): the
 // image output's DPI, page scope, range, format and JPEG quality. Read
 // once when the module loads (a page load), merged over the defaults, and
 // written back on every change; `runImageExport` is where a value takes
@@ -31,10 +31,9 @@ import { createEditorScope, type EditorScope } from "@paged-media/shell";
 
 import { memoryStorage, type MemoryStorage } from "./memory-storage";
 
-type ExportTargets =
-  typeof import("../../../src/panels/cockpit/export-targets");
+type ExportTargets = typeof import("../../../src/panels/output/export-targets");
 type ImageSettings =
-  import("../../../src/panels/cockpit/export-targets").ImageSettings;
+  import("../../../src/panels/output/export-targets").ImageSettings;
 
 const KEY = "paged.export.image.v1";
 const DEFAULTS = {
@@ -54,7 +53,7 @@ async function load(
   stubGlobal("localStorage", storage);
   loads++;
   const mod = (await import(
-    `../../../src/panels/cockpit/export-targets.ts?load=${loads}`
+    `../../../src/panels/output/export-targets.ts?load=${loads}`
   )) as ExportTargets;
   return { ...mod, scope: createEditorScope() };
 }

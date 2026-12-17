@@ -26,7 +26,10 @@ import { describe, expect, test } from "bun:test";
 import type { ElementId } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
-import { applyGuideColor, readGuideBase } from "../../src/color-guide";
+import {
+  applyGuideColor,
+  readGuideBase,
+} from "../../src/panels/color/color-guide";
 
 const A = { kind: "rectangle", id: "a" } as unknown as ElementId;
 const B = { kind: "oval", id: "b" } as unknown as ElementId;

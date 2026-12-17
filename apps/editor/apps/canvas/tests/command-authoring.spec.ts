@@ -19,7 +19,7 @@
 
 // U7 — `paged.insert.*`: click-free object authoring through the
 // command surface (palette / menus / Cmd+D), the layer
-// `insert-commands.ts` adds. The U7 repro this kills: ask the palette
+// `commands/insert/` adds. The U7 repro this kills: ask the palette
 // for "text frame" and NOTHING answered — every engine insert op was
 // reachable only through a tool-rail drag.
 //
@@ -31,7 +31,7 @@
 //     halves and unwind in TWO undo steps — sequential by measurement,
 //     not by choice: wire v61's batch executor has no story-handle
 //     door and no PlaceImage/ReplaceImageBytes dispatch (see
-//     insert-commands.ts fact 3), so the specs pin the honest shape;
+//     commands/insert/index.ts fact 3), so the specs pin the honest shape;
 //   · the ADR-024 when-gate: no document / inside an edit context ⇒
 //     the palette HIDES the verbs and `invoke` refuses cleanly;
 //   · File ▸ Place… is a REAL, enabled menu item (the `soon` seam is
@@ -432,7 +432,7 @@ test.describe("U7 — paged.insert.* command authoring", () => {
     // from two placements and requires the two answers to agree.
     expect(Math.abs(left - (pageW - 40) / 2)).toBeGreaterThan(2);
 
-    // Sequential compound (insert-commands.ts fact 3): undo #1 pops
+    // Sequential compound (commands/insert/index.ts fact 3): undo #1 pops
     // the bytes (the frame survives, image-less); undo #2 removes the
     // frame.
     await undoOnce(page);

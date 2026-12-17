@@ -30,7 +30,7 @@ import { CanvasClient, PROTOCOL_VERSION } from "@paged-media/client";
 import type { ObjectRegistry } from "@paged-media/plugin-sdk";
 import type { PagedEditor } from "@paged-media/plugin-api";
 
-import { historyOrdered } from "../../../src/object-model";
+import { historyOrdered } from "../../../src/document/object-model";
 
 type Listener = (event: { data: unknown }) => void;
 

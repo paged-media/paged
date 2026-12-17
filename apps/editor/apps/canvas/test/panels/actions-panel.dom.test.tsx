@@ -27,7 +27,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { notifyImported } from "@paged-media/shell";
 
-import { ActionsPanel } from "../../src/panels/actions-panel";
+import { ActionsPanel } from "../../src/panels/automation/actions-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 beforeEach(() => {

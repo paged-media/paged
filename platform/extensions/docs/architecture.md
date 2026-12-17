@@ -234,7 +234,7 @@ the door; a backend given there replaces the engine's.
   backends: `shell`, `widgets`, `assetSource`, `blobStore`, `clipboard`, `textCaret`,
   `workers`, `dataProviders`, `bindingProviders`, `consent`, `secrets`, `nativeDocument`,
   `diagnosticsSink`, `schemaPanelRenderer` and a per-plugin `console`
-  (`editor: apps/canvas/src/main.tsx:1251-1285`). `editor: apps/canvas/src/plugin-api-compat.ts`
+  (`editor: apps/canvas/src/main.tsx:1251-1285`). `editor: apps/canvas/src/plugins/plugin-api-compat.ts`
   asserts at type level that the editor's real handle and registries satisfy
   `packages/plugin-api/src/editor.ts`; the editor's contribution types are this package's,
   extended rather than copied (editor ADR 226).

@@ -30,7 +30,7 @@ import { lazy, Suspense } from "react";
 import { PanelErrorBoundary } from "@paged-media/shell";
 
 import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
-import { JournalPanel as EagerJournalPanel } from "../../src/panels/journal-panel";
+import { JournalPanel as EagerJournalPanel } from "../../src/panels/review/journal-panel";
 import { mountPanel, unmountAll } from "./harness";
 
 afterEach(() => {

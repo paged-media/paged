@@ -27,7 +27,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { TablePanel } from "../../src/panels/table-panel";
+import { TablePanel } from "../../src/panels/tables/table-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

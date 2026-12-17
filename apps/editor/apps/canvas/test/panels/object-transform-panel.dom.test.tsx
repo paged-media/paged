@@ -34,8 +34,8 @@ import {
 } from "@paged-media/shell";
 
 import { appCatalogRegistry } from "../../src/panels/catalog-registry";
-import { ObjectTransformPanel } from "../../src/panels/object-transform-panel";
-import { objectTransformComposition } from "../../src/panels/object-transform.composition";
+import { ObjectTransformPanel } from "../../src/panels/geometry/object-transform-panel";
+import { objectTransformComposition } from "../../src/panels/geometry/object-transform.composition";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {

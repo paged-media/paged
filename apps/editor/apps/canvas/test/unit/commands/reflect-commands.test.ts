@@ -48,8 +48,11 @@ import {
   reflectPayloadOf,
   REFLECT_MENU_ITEMS,
   spreadPivotOf,
-} from "../../../src/reflect-commands";
-import { apply, type SpreadTarget } from "../../../src/transform-targets";
+} from "../../../src/commands/reflect-commands";
+import {
+  apply,
+  type SpreadTarget,
+} from "../../../src/commands/transform-targets";
 
 const near = (got: readonly number[], want: readonly number[]) => {
   expect(got).toHaveLength(want.length);

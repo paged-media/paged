@@ -56,33 +56,33 @@ import {
   createDocumentIdentity,
   indexedDbHandleStore,
   type DocumentIdentity,
-} from "../document-identity";
-import { editorObjectsOf, type EditorObjects } from "../object-model";
+} from "../document/document-identity";
+import { editorObjectsOf, type EditorObjects } from "../document/object-model";
 import {
   createBootGate,
   type BootGate,
   type BundleActivator,
   type BundleEntry,
-} from "../plugin-bundle-loader";
+} from "../plugins/plugin-bundle-loader";
 import {
   createEditorConsentBackend,
   type EditorConsent,
-} from "../plugin-consent";
+} from "../plugins/plugin-consent";
 import {
   createEditorDocuments,
   type EditorDocuments,
-} from "../plugin-documents";
-import type { EditorHostOptions } from "../plugin-host-options";
-import { pageDoorsOf, type PageDoors } from "../plugin-pages";
+} from "../plugins/plugin-documents";
+import type { EditorHostOptions } from "../plugins/plugin-host-options";
+import { pageDoorsOf, type PageDoors } from "../plugins/plugin-pages";
 import {
   createEditorSecretStore,
   type EditorSecretStore,
-} from "../plugin-secret-store";
+} from "../plugins/plugin-secret-store";
 import {
   createWillSaveRegistry,
   type WillSaveRegistry,
-} from "../plugin-will-save";
-import type { PluginBundle } from "../plugin-bundle-table";
+} from "../plugins/plugin-will-save";
+import type { PluginBundle } from "../plugins/plugin-bundle-table";
 import type { AppSurfaces } from "../profiles/apply";
 
 /** The surfaces a profile registers in this app. */

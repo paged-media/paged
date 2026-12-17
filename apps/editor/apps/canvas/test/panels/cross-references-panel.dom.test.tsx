@@ -23,7 +23,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { CrossReferencesPanel } from "../../src/panels/cross-references-panel";
+import { CrossReferencesPanel } from "../../src/panels/structure/cross-references-panel";
 import { mountPanel, unmountAll } from "./harness";
 import { rows, structureIdml, STRUCTURE } from "./support/structure";
 

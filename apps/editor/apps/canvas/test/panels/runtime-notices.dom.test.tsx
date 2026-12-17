@@ -40,17 +40,17 @@ import {
   type ResolvedRegion,
 } from "@paged-media/shell";
 
-import "../../src/strings";
+import "../../src/app/strings";
 import {
   EditorInstanceProvider,
   type EditorInstance,
 } from "../../src/app/instance";
-import { EmptyCanvas, PrivacyLine } from "../../src/panels/empty-canvas";
+import { EmptyCanvas, PrivacyLine } from "../../src/panels/canvas/empty-canvas";
 import {
   CpuRenderingNotice,
   DesktopScreenNotice,
   ProfileNotice,
-} from "../../src/panels/runtime-notices";
+} from "../../src/app/runtime-notices";
 import { profileFromSearch } from "../../src/profiles/from-url";
 import { mountPanel, unmountAll } from "./harness";
 

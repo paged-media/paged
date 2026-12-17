@@ -33,19 +33,19 @@ import {
   removeAnchorsOps,
   summarizePoints,
   toInner,
-} from "../../../src/panels/anchor-points";
+} from "../../../src/panels/inspector/anchor-points";
 import {
   SIMPLIFY_FROM_ANCHORS,
   isComplexShape,
   smoothCornerOps,
   suggestShapeActions,
-} from "../../../src/panels/shape-suggestions";
+} from "../../../src/panels/inspector/shape-suggestions";
 import {
   operandPreview,
   resultPreview,
   specialRole,
   type OperandBox,
-} from "../../../src/panels/pathfinder-preview";
+} from "../../../src/panels/geometry/pathfinder-preview";
 
 const corner = (x: number, y: number) => ({
   anchor: [x, y] as [number, number],

@@ -24,10 +24,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { AttributesPanel } from "../../src/panels/attributes-panel";
+import { AttributesPanel } from "../../src/panels/output/attributes-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { REVERSE_PATH_COMMAND_ID } from "../../src/panels/attributes-panel";
+import { REVERSE_PATH_COMMAND_ID } from "../../src/panels/output/attributes-panel";
 import { addr, batch, bool, set, state, text } from "./support/frames";
 
 afterEach(unmountAll);

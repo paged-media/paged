@@ -26,7 +26,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { AnchoredPanel } from "../../src/panels/concept/anchored-panel";
+import { AnchoredPanel } from "../../src/panels/geometry/anchored-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { anchoredScene, type AnchoredScene } from "./support/options";

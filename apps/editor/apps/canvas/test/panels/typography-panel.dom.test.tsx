@@ -27,7 +27,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { TypographyPanel } from "../../src/panels/typography-panel";
+import { TypographyPanel } from "../../src/panels/type/typography-panel";
 import { mountPanel, unmountAll } from "./harness";
 import { XRAY, xrayFixture } from "../../tests/e2e/harness/xray-idml";
 

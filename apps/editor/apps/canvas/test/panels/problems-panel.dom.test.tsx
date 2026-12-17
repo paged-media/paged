@@ -25,8 +25,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ProblemsPanel } from "../../src/panels/problems-panel";
-import { problemsOf } from "../../src/panels/problems-store";
+import { ProblemsPanel } from "../../src/panels/review/problems-panel";
+import { problemsOf } from "../../src/panels/review/problems-store";
 import { operationFeedbackOf } from "@paged-media/shell";
 import { richScene } from "./fixtures";
 import { structureIdml } from "./support/structure";

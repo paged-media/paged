@@ -31,7 +31,7 @@ import {
 } from "@paged-media/catalog";
 import { registerBuiltInCatalogEntries } from "@paged-media/shell";
 
-import { pageBoundsEntry } from "./page-bounds-leaf";
+import { pageBoundsEntry } from "./geometry/page-bounds-leaf";
 
 let singleton: CatalogRegistry | null = null;
 

@@ -49,7 +49,7 @@ import {
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { pageDoorsOf } from "../plugin-pages";
+import { pageDoorsOf } from "../plugins/plugin-pages";
 import {
   contextParts,
   pageIndexOf,

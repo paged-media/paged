@@ -31,12 +31,12 @@ import { covers } from "@paged-media/test-kit";
 import {
   DEMO_APPLY_STROKE_COMMAND,
   SchemaListDemoPanel,
-} from "../../src/panels/schema-list-demo-panel";
+} from "../../src/panels/dev/schema-list-demo-panel";
 import {
   DEMO_MOVE_LAYER_COMMAND,
   DEMO_RENAME_LAYER_COMMAND,
   SchemaTreeDemoPanel,
-} from "../../src/panels/schema-tree-demo-panel";
+} from "../../src/panels/dev/schema-tree-demo-panel";
 import { apply, richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

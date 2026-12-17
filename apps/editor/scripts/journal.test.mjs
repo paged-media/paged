@@ -48,12 +48,28 @@ const {
 } = await import(`${CLIENT}/export.ts`);
 const { createGuardedLoader } = await import(
   pathToFileURL(
-    resolvePath(here, "..", "apps", "canvas", "src", "plugin-load-guard.ts"),
+    resolvePath(
+      here,
+      "..",
+      "apps",
+      "canvas",
+      "src",
+      "plugins",
+      "plugin-load-guard.ts",
+    ),
   ).href
 );
 const { createBundleActivator } = await import(
   pathToFileURL(
-    resolvePath(here, "..", "apps", "canvas", "src", "plugin-bundle-loader.ts"),
+    resolvePath(
+      here,
+      "..",
+      "apps",
+      "canvas",
+      "src",
+      "plugins",
+      "plugin-bundle-loader.ts",
+    ),
   ).href
 );
 

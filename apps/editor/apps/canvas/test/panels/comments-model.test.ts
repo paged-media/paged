@@ -41,7 +41,7 @@ import {
   resolveMutation,
   textCommentMutation,
   whereOf,
-} from "../../src/panels/comments-model";
+} from "../../src/panels/review/comments-model";
 
 const row = (over: Partial<CommentSummary>): CommentSummary =>
   ({

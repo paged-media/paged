@@ -33,10 +33,10 @@
 
 import { afterEach, expect, test } from "bun:test";
 
-import { LayersPanel } from "../../src/panels/layers-panel";
-import { NavigatorPanel } from "../../src/panels/navigator-panel";
-import { PropertiesPanel } from "../../src/panels/properties-panel";
-import { SwatchesPanel } from "../../src/panels/swatches-panel";
+import { LayersPanel } from "../../src/panels/structure/layers-panel";
+import { NavigatorPanel } from "../../src/panels/pages/navigator-panel";
+import { PropertiesPanel } from "../../src/panels/inspector/properties-panel";
+import { SwatchesPanel } from "../../src/panels/color/swatches-panel";
 import type { RenderCounter } from "../../tests/perf/render-counter";
 import { richScene, type RichScene } from "../panels/fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";

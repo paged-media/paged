@@ -34,8 +34,8 @@ import {
   summarizeLosses,
   summaryLine,
   type CompatReport,
-} from "../../../src/panels/compatibility-report";
-import { reportsFromProblems } from "../../../src/panels/compatibility-report-store";
+} from "../../../src/panels/review/compatibility-report";
+import { reportsFromProblems } from "../../../src/panels/review/compatibility-report-store";
 
 const FONT: LossEntry = {
   code: "pptx.font.embedded",

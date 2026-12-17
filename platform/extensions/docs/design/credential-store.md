@@ -19,7 +19,7 @@ of plugin-readable persistent storage. D-11 is the id this door carries in
 _Status note (2026-10-02): this section predates the implementation; see `DESIGN.md` §16.
 Layer 1 ships as written, except that a bundle passes the value to `set` and the editor asks
 the user to confirm it before storing. Of layer 2 the editor ships the WebCrypto-wrapped
-IndexedDB tier and the session-only fallback (`editor: apps/canvas/src/plugin-secret-store.ts`);
+IndexedDB tier and the session-only fallback (`editor: apps/canvas/src/plugins/plugin-secret-store.ts`);
 the OS-keychain tier is not built. The host-side door that would resolve a `credentialRef` and
 inject the material is not built, and no shipped bundle declares `capabilities.secrets`._
 

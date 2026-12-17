@@ -26,7 +26,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { ColorWheelPanel } from "../../src/panels/color-wheel-panel";
+import { ColorWheelPanel } from "../../src/panels/color/color-wheel-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);

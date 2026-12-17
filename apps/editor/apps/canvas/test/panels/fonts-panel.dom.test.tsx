@@ -26,7 +26,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
 
-import { FontsPanel } from "../../src/panels/fonts-panel";
+import { FontsPanel } from "../../src/panels/type/fonts-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { rows, structureIdml, STRUCTURE } from "./support/structure";
 

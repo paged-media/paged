@@ -22,7 +22,7 @@
 // host's calls. Only a parent on an allowed origin is heard; the first
 // init fixes the origin every later message must come from.
 
-import { DEV_TOOLS } from "../build-flags";
+import { DEV_TOOLS } from "../app/build-flags";
 import type { EditorConfig, EditorHandle } from "./create-editor";
 import { isEditorError, notCrossOriginIsolated } from "./errors";
 import {

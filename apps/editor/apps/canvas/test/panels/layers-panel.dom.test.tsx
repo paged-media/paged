@@ -30,7 +30,7 @@ import { fireEvent } from "@testing-library/react";
 import type { ElementId, Mutation, SceneTreeNode } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
-import { LayersPanel } from "../../src/panels/layers-panel";
+import { LayersPanel } from "../../src/panels/structure/layers-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr, set, text } from "./support/frames";

@@ -41,7 +41,7 @@ import {
   stackValue,
   suffixOf,
   type StackEntry,
-} from "../../src/panels/effect-stack";
+} from "../../src/panels/appearance/effect-stack";
 import { withFutureKind } from "./support/future-effect-kind";
 
 const s: StackEntry[] = [

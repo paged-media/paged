@@ -32,7 +32,7 @@ import {
   OPEN_AS_TEMPLATE_COMMANDS,
   OPEN_AS_TEMPLATE_MENU_ITEMS,
   OpenAsTemplateDialog,
-} from "../../src/panels/template/open-as-template-dialog";
+} from "../../src/panels/data/template/open-as-template-dialog";
 import { shapesScene, textScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 

@@ -35,7 +35,7 @@ import type {
 import { createDataRegistry } from "@paged-media/plugin-sdk";
 import { createEditorScope, setDataDoorSource } from "@paged-media/shell";
 
-import { DataPanel } from "../../src/panels/data-panel";
+import { DataPanel } from "../../src/panels/data/data-panel";
 import { shapesScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 

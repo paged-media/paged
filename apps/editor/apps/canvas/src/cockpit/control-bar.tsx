@@ -98,9 +98,9 @@ import {
   useDocumentUnit,
 } from "@paged-media/ui";
 
-import { ALIGN_COMMAND, type AlignKind } from "../align-plan";
+import { ALIGN_COMMAND, type AlignKind } from "../commands/align-plan";
 import { focusInspectorField, INSPECTOR_TARGET } from "./inspector-focus";
-import { usePagePosition } from "../panels/page-position";
+import { usePagePosition } from "../panels/geometry/page-position";
 import { layoutPages } from "../ui/layout";
 import { Chip, Sep, ToolPill } from "./toolbars";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";

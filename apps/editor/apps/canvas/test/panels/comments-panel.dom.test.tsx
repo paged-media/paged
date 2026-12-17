@@ -26,7 +26,7 @@ import { createCommentAnchorRegistry } from "@paged-media/plugin-sdk";
 import { focusThread, setCommentAnchorLookup } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
-import { CommentsPanel } from "../../src/panels/comments-panel";
+import { CommentsPanel } from "../../src/panels/review/comments-panel";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 

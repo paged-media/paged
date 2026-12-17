@@ -20,7 +20,7 @@
 // E2E — schema v1.2: TREE ROWS + DRAG-REORDER + INLINE RENAME through
 // the REAL editor (the consumer-proof spec for ADR 023 phase B).
 //
-// The demo panel (src/panels/schema-tree-demo-panel.tsx) declares two
+// The demo panel (src/panels/dev/schema-tree-demo-panel.tsx) declares two
 // lists as pure SCHEMA data, and this spec drives them end to end:
 //
 //   AC-TREE-1  the Structure list renders the REAL scene outline as a

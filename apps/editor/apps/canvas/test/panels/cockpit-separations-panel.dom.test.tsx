@@ -27,7 +27,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { SeparationsPanel } from "../../src/panels/cockpit/separations-panel";
+import { SeparationsPanel } from "../../src/panels/output/separations-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { inkSwatches, pill } from "./support/cockpit";
 

@@ -24,7 +24,7 @@
 
 import { createMlHostClient, type MlBackend } from "@paged-media/plugin-sdk";
 
-import { reachableOrigin } from "../plugin-consent";
+import { reachableOrigin } from "../plugins/plugin-consent";
 import { detectGpu } from "./gpu";
 import {
   createMemoryModelFiles,
@@ -32,7 +32,7 @@ import {
   ModelStore,
 } from "./model-store";
 import { browserPngCodec } from "./png-codec";
-import { TEST_AFFORDANCES } from "../build-flags";
+import { TEST_AFFORDANCES } from "../app/build-flags";
 import { SHIPPED_REGISTRY, withTestModels } from "./registry";
 import { adapterSettingsStorage, MlService } from "./service";
 import { workerClient, type MlWorkerClient } from "./worker-protocol";

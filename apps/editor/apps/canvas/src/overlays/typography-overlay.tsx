@@ -43,7 +43,7 @@ import {
   useLineEvidence,
   useTypographyTarget,
   whyThisBreak,
-} from "../typography-evidence";
+} from "../issues/typography-evidence";
 
 function TypographyRender(props: OverlayProps) {
   const scope = useEditorScope();

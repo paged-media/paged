@@ -25,7 +25,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { dumpDiff } from "@paged-media/test-kit/headless";
 
-import { textDoorOf } from "../../src/text-format-commands";
+import { textDoorOf } from "../../src/commands/text-format-commands";
 import { createHeadlessEditor, type HeadlessEditor } from "./harness";
 
 let ed: HeadlessEditor | null = null;

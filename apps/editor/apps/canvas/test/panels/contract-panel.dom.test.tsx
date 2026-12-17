@@ -36,7 +36,7 @@ import {
 import { contractOfMeta } from "../../src/contract/model";
 import { SignOffDialog } from "../../src/contract/sign-off-dialog";
 import { usePublicationContractSource } from "../../src/contract/source";
-import { ContractPanel } from "../../src/panels/contract-panel";
+import { ContractPanel } from "../../src/panels/output/contract-panel";
 import { mountPanel, unmountAll } from "./harness";
 
 beforeAll(() => {

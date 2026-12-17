@@ -36,7 +36,7 @@ import {
 import type { MlImage } from "@paged-media/plugin-api";
 import { createEditorScope } from "@paged-media/shell";
 
-import { buildInsertCommands } from "../../src/insert-commands";
+import { buildInsertCommands } from "../../src/commands/insert";
 import {
   generateImageHandler,
   generationSize,
@@ -45,7 +45,7 @@ import { createMemoryModelFiles, ModelStore } from "../../src/ml/model-store";
 import { TEST_REGISTRY } from "../unit/ml/fixtures";
 import { setMlService } from "../../src/ml/scope";
 import { MlService } from "../../src/ml/service";
-import { GenerateImagePanel } from "../../src/panels/generate-image-panel";
+import { GenerateImagePanel } from "../../src/panels/ml/generate-image-panel";
 import { ORIGIN, fixtureFetch } from "../unit/ml/kit";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
