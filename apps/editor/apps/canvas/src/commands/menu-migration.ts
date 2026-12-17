@@ -1194,10 +1194,18 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
   ),
 ];
 
-/** The whole table: the entries, then the details. */
+/** Rows the editor added after chapter 33, each at the address its own
+ *  decision gives it. */
+export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
+  // The Settings window (editor ADR 1252; the brief's 12.01).
+  row("Edit/Settings…", "paged.settings.open", "Edit/Settings…"),
+];
+
+/** The whole table: the entries, the details, then the editor's additions. */
 export const MENU_MIGRATION: readonly MenuMove[] = [
   ...BRIEF_MENU_ENTRIES,
   ...BRIEF_MENU_DETAILS,
+  ...HOST_MENU_ADDITIONS,
 ];
 
 const byFrom = new Map(MENU_MIGRATION.map((m) => [m.from, m]));

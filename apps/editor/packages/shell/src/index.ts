@@ -56,6 +56,72 @@ export {
   type StorageAdapter,
 } from "./state/storage";
 export {
+  flagCodec,
+  JSON_CODEC,
+  liveSetting,
+  NUMBER_CODEC,
+  storedSetting,
+  TEXT_CODEC,
+  type LiveSetting,
+  type LiveSettingOptions,
+  type SettingChecks,
+  type SettingCodec,
+  type StoredSetting,
+  type StoredSettingOptions,
+} from "./state/stored-setting";
+export {
+  bindSetting,
+  boundSettingIds,
+  settingBinding,
+  type SettingBinding,
+} from "./settings/bindings";
+// Direct Layout ST — the Settings directory: its window, its pages, the
+// host's settings policy and the reset contract.
+export {
+  closeSettings,
+  openSettings,
+  revertSettings,
+  settingsView,
+  type SettingsTarget,
+  type SettingsView,
+} from "./settings/session";
+export {
+  applyHostSettingsPolicy,
+  hostProvided,
+  hostSettingsPolicy,
+  isHostLocked,
+  setHostSettingsPolicy,
+  useHostSettingsPolicy,
+  type HostManaged,
+  type HostProvidedSetting,
+  type HostSettingsPolicy,
+} from "./settings/host-policy";
+export { applyReset, planReset, type ResetPlan } from "./settings/reset";
+export { registerSettingsPage } from "./settings/pages";
+export {
+  Choices as SettingsChoices,
+  PageNote as SettingsNote,
+  SettingRow,
+  Toggle as SettingsToggle,
+} from "./settings/rows";
+export {
+  DIRECTORY_ENTRIES,
+  directoryEntry,
+  type DirectoryEntry,
+  type SettingsPageId,
+} from "./settings/directory";
+export { SETTINGS_COMMAND } from "./settings/SettingsDialog";
+export { useSetting } from "./settings/use-bindings";
+export {
+  DEFAULT_TEXT_SIZE,
+  getTextSize,
+  setTextSize,
+  TEXT_SIZE_SETTING,
+  TEXT_SIZES,
+  useTextSize,
+  type TextSize,
+} from "./state/text-size";
+export {
   EditorRoot,
   editorRootOf,
   listenForEditorKeys,

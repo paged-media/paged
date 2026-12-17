@@ -33,6 +33,8 @@ import {
 
 const storage = (value: string | null) => ({
   getItem: (key: string) => (key === LOCALE_KEY ? value : null),
+  setItem: () => {},
+  removeItem: () => {},
 });
 const base = {
   search: "",
@@ -76,6 +78,8 @@ describe("the page's language", () => {
           getItem: () => {
             throw new Error("SecurityError");
           },
+          setItem: () => {},
+          removeItem: () => {},
         },
         languages: ["de"],
       }),

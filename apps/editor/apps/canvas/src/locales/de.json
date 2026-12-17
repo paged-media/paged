@@ -4056,5 +4056,17 @@
   "app.deletePages.cancel": "Abbrechen",
   "app.deletePages.changed": "Die Seiten haben sich geändert, seit dieser Dialog geöffnet wurde. Es wurde nichts gelöscht.",
   "app.deletePages.keepOne": "Ein Dokument behält mindestens eine Seite.",
-  "app.deletePages.refused": "Nicht gelöscht: {reason}"
+  "app.deletePages.refused": "Nicht gelöscht: {reason}",
+  "app.settings.language.browser": "Wie der Browser",
+  "app.settings.language.english": "English",
+  "app.settings.language.german": "Deutsch",
+  "app.settings.language.showing": "Angezeigt: {language}",
+  "app.settings.language.fromUrl": "Aus dem Startlink",
+  "app.settings.language.fromChoice": "Ihre Auswahl",
+  "app.settings.language.fromBrowser": "Die Sprachen des Browsers",
+  "app.settings.language.fromDefault": "Der Standard",
+  "app.settings.language.fromHost": "Vom Host bereitgestellt",
+  "app.settings.language.nextLaunch": "{language} gilt ab dem nächsten Öffnen des Editors. Das geöffnete Dokument bleibt, wie es ist.",
+  "app.settings.language.urlOverrides": "Der Startlink legt die Sprache dieser Sitzung fest; Ihre Auswahl gilt, wenn der Editor ohne ihn öffnet.",
+  "app.settings.language.textLanguage": "Die Sprache eines Textes, für Silbentrennung und Rechtschreibung, wird mit seiner Typografie festgelegt."
 }

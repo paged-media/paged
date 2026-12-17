@@ -17,24 +17,25 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The header's collaboration seam: one Share button, disabled with an
-// honest tooltip until there is a multiplayer backend. Quiet while it is
-// disabled (UX audit F-24): a ghost button in the muted text colour, not
-// the brand fill — at 45 % opacity on the dark header the filled one still
-// read as the primary call to action.
-//
-// It used to be the kit's whole cluster — three placeholder avatar
-// seats, Share, Comments and Notifications — every control inert. Four
-// dead controls on the most valuable strip of the screen cost the width
-// that pushed the header off a 1440 px display, and taught nothing a
-// single Share seam does not. The others return with their backend.
+// The header's collaboration seam: one Share button, shown only while the
+// host provides a collaboration service (Direct Layout 12.32, the host's
+// settings policy: settings/host-policy.ts). Without one there is no
+// Share, no placeholder avatars and no invitation control: Settings ▸
+// Collaboration says so and offers the file routes (Export PDF, Save a
+// copy) instead. With one, the host's own flow names the document, the
+// people and their permission before any invitation; until that flow is
+// wired the button stays disabled with an honest tooltip, quiet in the
+// muted text colour (UX audit F-24).
 
 import { useStrings } from "@paged-media/strings";
 
+import { useHostSettingsPolicy } from "../settings/host-policy";
 import { COLLAB } from "./messages";
 
 export function ShareButton() {
   const strings = useStrings();
+  const policy = useHostSettingsPolicy();
+  if (!policy.collaboration) return null;
   return (
     <button
       type="button"

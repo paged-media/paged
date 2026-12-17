@@ -47,6 +47,11 @@ import {
   type MlProviderHandle,
 } from "@paged-media/plugin-sdk";
 
+import {
+  storedSetting,
+  TEXT_CODEC,
+  type EditorScope,
+} from "@paged-media/shell";
 import type { GpuInfo } from "./gpu";
 import type {
   InstallProgress,
@@ -101,27 +106,25 @@ export interface SettingsStorage {
   set(value: string): void;
 }
 
-/** The settings under `ML_SETTINGS_KEY` in a Web-Storage-shaped store:
- *  the editor's own (`editorStorage(scope)`), so an embedded editor keeps
- *  them where its host says and never in the host page's `localStorage`. */
-export function adapterSettingsStorage(storage: {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}): SettingsStorage {
+/** The settings' text as stored; `readMlSettings` reads it field by
+ *  field. */
+export const ML_SETTINGS_SETTING = storedSetting<string>(
+  ML_SETTINGS_KEY,
+  "",
+  (v) => typeof v === "string",
+  { codec: TEXT_CODEC },
+);
+
+/** The settings under `ML_SETTINGS_KEY` in `scope`'s editor storage
+ *  (`editorStorage(scope)`), so an embedded editor keeps them where its
+ *  host says and never in the host page's `localStorage`. Storage that
+ *  refuses reads as nothing kept; a refused write keeps the choice for
+ *  this session. */
+export function adapterSettingsStorage(scope: EditorScope): SettingsStorage {
   return {
-    get() {
-      try {
-        return storage.getItem(ML_SETTINGS_KEY);
-      } catch {
-        return null;
-      }
-    },
+    get: () => ML_SETTINGS_SETTING.peek(scope) ?? null,
     set(value) {
-      try {
-        storage.setItem(ML_SETTINGS_KEY, value);
-      } catch {
-        // storage unavailable: the choice lasts this session
-      }
+      ML_SETTINGS_SETTING.write(scope, value);
     },
   };
 }

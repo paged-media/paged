@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1002,
-    "keybinding": 217,
-    "menu": 724,
+    "command": 1003,
+    "keybinding": 219,
+    "menu": 725,
     "panel": 153,
     "tool": 123
   },
@@ -4471,6 +4471,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.settings.open",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.stroke.dashDashDot",
       "kind": "command",
       "owner": "editor"
@@ -5206,6 +5211,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+,→paged.settings.open",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+-→paged.view.zoomOut",
       "kind": "keybinding",
       "owner": "editor"
@@ -5607,6 +5617,11 @@
     },
     {
       "id": "keybinding:ctrl+'→paged.view.showGrid",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+,→paged.settings.open",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -6822,6 +6837,11 @@
     },
     {
       "id": "menu:Edit/Settings/Tab hides panels (InDesign)",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings…",
       "kind": "menu",
       "owner": "editor"
     },

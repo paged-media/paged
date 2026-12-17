@@ -625,6 +625,19 @@
       "patterns": ["b\"PGIL\"", "0x50, 0x47, 0x49, 0x4c"],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
       "baseline": []
+    },
+    {
+      "name": "raw-localstorage",
+      "description": "keep a setting through storedSetting (packages/shell/src/state/stored-setting.ts) over the editor's StorageAdapter (editorStorage(scope): the page's storage for the page entry, the host's for an embed); only state/storage.ts names the page's Web Storage; the patterns are a call, an index or a property read of localStorage or sessionStorage in the editor's sources",
+      "owner": ["apps/editor/packages/shell/src/state/storage.ts"],
+      "paths": ["apps/editor/apps/*/src/", "apps/editor/packages/*/src/"],
+      "patterns": [
+        "\\b(localStorage|sessionStorage)(\\?\\.|\\.)(getItem|setItem|removeItem|key|clear|length)\\b",
+        "\\b(localStorage|sessionStorage)\\[",
+        "\\.(localStorage|sessionStorage)\\b"
+      ],
+      "extensions": [".ts", ".tsx"],
+      "baseline": []
     }
   ]
 }

@@ -31,17 +31,35 @@
 // host may serve its catalogue beside the app); the browser's languages
 // only ever pick a catalogue the editor ships.
 
+import {
+  createEditorScope,
+  setEditorStorage,
+  storedSetting,
+  TEXT_CODEC,
+  type StorageAdapter,
+} from "@paged-media/shell";
+
 /** The user's language choice, in the page's storage. */
 export const LOCALE_KEY = "paged.locale";
 
 const TAG = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
 const isEnglish = (tag: string) => /^en(-|$)/i.test(tag);
 
+/** The choice as its tag (`de`); a value that is no language tag is no
+ *  choice. */
+export const LOCALE_SETTING = storedSetting<string>(
+  LOCALE_KEY,
+  "",
+  (tag) => typeof tag === "string" && TAG.test(tag),
+  { codec: TEXT_CODEC },
+);
+
 export interface LocaleSources {
   /** The URL's query string. */
   search: string;
-  /** The page's storage; a blocked one reads as no choice. */
-  storage: { getItem(key: string): string | null } | null;
+  /** The page's storage (read, never written here); a blocked one reads
+   *  as no choice. */
+  storage: StorageAdapter | null;
   /** The browser's languages, most wanted first. */
   languages: readonly string[];
   /** The languages the editor ships a catalogue for (`de`). */
@@ -68,15 +86,14 @@ export function chooseLocale(sources: LocaleSources): {
   return { locale: "en", from: "default" };
 }
 
+/** The stored choice. The language is chosen before any editor mounts,
+ *  so the setting is read over `storage` alone. Storage blocked: no choice
+ *  was kept. */
 function storedLocale(storage: LocaleSources["storage"]): string | null {
   if (!storage) return null;
-  try {
-    const value = storage.getItem(LOCALE_KEY);
-    return value && TAG.test(value) ? value : null;
-  } catch {
-    // Storage blocked: no choice was kept.
-    return null;
-  }
+  const page = createEditorScope();
+  setEditorStorage(page, storage);
+  return LOCALE_SETTING.peek(page) ?? null;
 }
 
 /** Does `locale` need a catalogue (anything but English)? */

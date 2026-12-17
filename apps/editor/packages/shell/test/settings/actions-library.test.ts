@@ -39,9 +39,21 @@ import {
   saveLibrary,
   serializeForExport,
 } from "../../src/actions/store";
+import {
+  createEditorScope,
+  type EditorScope,
+} from "../../src/state/editor-scope";
+import { setEditorStorage, type StorageAdapter } from "../../src/state/storage";
 import { memoryStorage, type MemoryStorage } from "./memory-storage";
 
 let ls: MemoryStorage;
+
+/** The editor whose settings store is `storage` (`ls` by default). */
+const editor = (storage: StorageAdapter = ls): EditorScope => {
+  const scope = createEditorScope();
+  setEditorStorage(scope, storage);
+  return scope;
+};
 
 const action = (over: Partial<PagedAction> = {}): PagedAction => ({
   id: "act_1",
@@ -81,8 +93,8 @@ describe("setting paged.actions.v1", () => {
 
   test("default: nothing stored → the empty library", () => {
     covers("setting:paged.actions.v1");
-    expect(loadLibrary(ls)).toEqual({ schema: 1, actions: [] });
-    expect(loadLibrary(ls)).toEqual(EMPTY_LIBRARY);
+    expect(loadLibrary(editor())).toEqual({ schema: 1, actions: [] });
+    expect(loadLibrary(editor())).toEqual(EMPTY_LIBRARY);
   });
 
   test("a saved library loads back intact (a reload)", () => {
@@ -91,9 +103,9 @@ describe("setting paged.actions.v1", () => {
       schema: 1,
       actions: [action(), action({ id: "act_2", name: "Two" })],
     };
-    expect(saveLibrary(library, ls)).toBe(true);
+    expect(saveLibrary(library, editor())).toBe(true);
     expect(JSON.parse(ls.getItem(ACTIONS_STORAGE_KEY)!)).toEqual(library);
-    expect(loadLibrary(ls)).toEqual(library);
+    expect(loadLibrary(editor())).toEqual(library);
   });
 
   test("another schema version is dropped, not repaired", () => {
@@ -103,7 +115,7 @@ describe("setting paged.actions.v1", () => {
         ACTIONS_STORAGE_KEY,
         JSON.stringify({ schema, actions: [action()] }),
       );
-      expect({ schema, lib: loadLibrary(ls) }).toEqual({
+      expect({ schema, lib: loadLibrary(editor()) }).toEqual({
         schema,
         lib: EMPTY_LIBRARY,
       });
@@ -130,14 +142,14 @@ describe("setting paged.actions.v1", () => {
       ACTIONS_STORAGE_KEY,
       JSON.stringify({ schema: 1, actions: [action({ id: "ok" }), ...bad] }),
     );
-    expect(loadLibrary(ls).actions.map((a) => a.id)).toEqual(["ok"]);
+    expect(loadLibrary(editor()).actions.map((a) => a.id)).toEqual(["ok"]);
   });
 
   test("unreadable values load as the empty library", () => {
     covers("setting:paged.actions.v1");
     for (const raw of ["{nope", "null", "[]", "42", '{"schema":1}']) {
       ls.setItem(ACTIONS_STORAGE_KEY, raw);
-      expect({ raw, lib: loadLibrary(ls) }).toEqual({
+      expect({ raw, lib: loadLibrary(editor()) }).toEqual({
         raw,
         lib: EMPTY_LIBRARY,
       });
@@ -150,7 +162,11 @@ describe("setting paged.actions.v1", () => {
     const refuse = () => {
       throw new Error("SecurityError");
     };
-    const blocked = { getItem: refuse, setItem: refuse };
+    const blocked = editor({
+      getItem: refuse,
+      setItem: refuse,
+      removeItem: refuse,
+    });
     expect(loadLibrary(blocked)).toEqual(EMPTY_LIBRARY);
     expect(saveLibrary({ schema: 1, actions: [action()] }, blocked)).toBe(
       false,
@@ -165,7 +181,9 @@ describe("setting paged.actions.v1", () => {
     ls.setItem = () => {
       throw new Error("QuotaExceededError");
     };
-    expect(saveLibrary({ schema: 1, actions: [action()] }, ls)).toBe(false);
+    expect(saveLibrary({ schema: 1, actions: [action()] }, editor())).toBe(
+      false,
+    );
   });
 
   test("export and import share the stored schema", () => {
