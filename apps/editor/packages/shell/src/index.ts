@@ -964,6 +964,27 @@ export {
 // ── Shell root ─────────────────────────────────────────────────
 export { PagedShell, type PagedShellProps } from "./PagedShell";
 
+// ── Direct Layout workspace (editor ADR 1251; the preview until the flip)
+export {
+  DIRECT_LAYOUT_COMMAND,
+  DIRECT_LAYOUT_FEATURE,
+  DIRECT_LAYOUT_PARAM,
+  DIRECT_LAYOUT_VALUE,
+  directLayoutChosen,
+  directLayoutRequest,
+  directLayoutSetting,
+  isDirectLayout,
+  profileDirectLayout,
+  setDirectLayoutSetting,
+  urlAsksForDirectLayout,
+  type DirectLayoutInputs,
+  type DirectLayoutRequest,
+} from "./layout/direct/flag";
+export {
+  WORKSPACE_REDO_COMMAND,
+  WORKSPACE_UNDO_COMMAND,
+} from "./layout/direct/direct-layout-state";
+
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {
   CockpitLayout,

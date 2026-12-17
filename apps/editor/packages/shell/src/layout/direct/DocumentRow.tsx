@@ -1,0 +1,305 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The Direct Layout document row (brief ch03, "Middle"): where the user
+// is, and what the document's state is.
+//
+//   [document tabs] · document › page › selection · save · Undo Redo · Proof ▾
+//
+// · The breadcrumb opens with the cockpit's document chip (the name, the
+//   load's stage, the engine's state), then the page in view, then the
+//   selection.
+// · The save status is the editor's one SaveStatus (editor ADR 1203).
+// · Undo and Redo run the document's history (`paged.editor.undo`,
+//   `.redo`), never the workspace's (Window ▸ Undo workspace change).
+// · Proof ▾ lists the View menu's screen modes (its "modes" group: Proof
+//   view, Outline, Overprint and Pixel Preview), checked as the menu
+//   checks them.
+// · The document tabs' slot is empty until several documents open in one
+//   window (editor ADR 1250).
+
+import { useStrings } from "@paged-media/strings";
+import type { CSSProperties } from "react";
+
+import { DocumentChip } from "../../chrome/Header";
+import { menuLabel } from "../../chrome/messages";
+import { SaveStatus } from "../../chrome/SaveStatus";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { Icon } from "../../icons";
+import { entryApplies } from "../../registries/types";
+import { useRegistryView } from "../../state/live";
+import { useOptionalPaged } from "../../state/paged-editor";
+import { useRegistries } from "../../state/registries-context";
+import { useSelection } from "../../state/selection-context";
+import { useCurrentPage } from "../../state/use-current-page";
+import { DL } from "./messages";
+
+export const DOCUMENT_UNDO = "paged.editor.undo";
+export const DOCUMENT_REDO = "paged.editor.redo";
+
+export function DocumentRow({ status }: { status?: string }) {
+  const strings = useStrings();
+  return (
+    <div
+      data-dl-region="document-row"
+      role="group"
+      aria-label={strings.t(DL.documentRow)}
+      style={rowStyle}
+    >
+      <div
+        data-dl-slot="document-tabs"
+        aria-label={strings.t(DL.documentTabs)}
+        style={{ display: "contents" }}
+      />
+      <Breadcrumb status={status} />
+      <span style={{ flex: 1 }} />
+      <SaveStatus />
+      <span style={dividerStyle} aria-hidden />
+      <HistoryButtons />
+      <ProofChooser />
+    </div>
+  );
+}
+
+function Breadcrumb({ status }: { status?: string }) {
+  const strings = useStrings();
+  const page = useCurrentPage();
+  const { elementSelection } = useSelection();
+  const selected = elementSelection.length;
+  return (
+    <nav aria-label={strings.t(DL.breadcrumb)} data-dl-breadcrumb>
+      <ol style={crumbsStyle}>
+        <li style={crumbStyle}>
+          <DocumentChip status={status} />
+        </li>
+        {page.count > 0 && page.index >= 0 && (
+          <li style={crumbStyle} data-dl-crumb="page">
+            <Separator />
+            <span className="pg-value">
+              {strings.t(DL.page, { number: page.index + 1 })}
+            </span>
+          </li>
+        )}
+        {selected > 0 && (
+          <li style={crumbStyle} data-dl-crumb="selection">
+            <Separator />
+            <span aria-current="location">
+              {strings.t(DL.selectedItems, { count: selected })}
+            </span>
+          </li>
+        )}
+      </ol>
+    </nav>
+  );
+}
+
+function Separator() {
+  return (
+    <Icon
+      name="ui-chevron-right"
+      size={12}
+      aria-hidden
+      style={{ color: "var(--pg-text-secondary)", flexShrink: 0 }}
+    />
+  );
+}
+
+/** The document's Undo and Redo. */
+function HistoryButtons() {
+  const commands = useRegistryView(useRegistries().commands);
+  const paged = useOptionalPaged();
+  return (
+    <div role="group" style={{ display: "inline-flex", gap: 2 }}>
+      {(
+        [
+          [DOCUMENT_UNDO, "ui-undo"],
+          [DOCUMENT_REDO, "ui-redo"],
+        ] as const
+      ).map(([id, icon]) => {
+        const command = commands.get(id);
+        if (!command || commands.offered?.(id) === false) return null;
+        return (
+          <button
+            key={id}
+            type="button"
+            data-dl-history={id}
+            aria-label={command.title}
+            title={command.title}
+            disabled={!entryApplies(undefined, id, commands, () => paged)}
+            onClick={() => void commands.invoke(id)}
+            style={iconButtonStyle}
+          >
+            <Icon name={icon} size={16} />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Proof ▾: the View menu's screen modes. */
+function ProofChooser() {
+  const strings = useStrings();
+  const registries = useRegistries();
+  const menus = useRegistryView(registries.menus);
+  const commands = useRegistryView(registries.commands);
+  const items = menus
+    .list()
+    .filter(
+      (m) =>
+        m.group === "modes" &&
+        m.path.startsWith("View/") &&
+        m.path.split("/").length === 2 &&
+        m.command !== undefined &&
+        commands.get(m.command) !== undefined &&
+        commands.offered?.(m.command) !== false,
+    )
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (items.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-dl-proof
+        aria-label={strings.t(DL.proofOptions)}
+        style={chooserStyle}
+      >
+        {strings.t(DL.proof)}
+        <Icon name="ui-chevron-down" size={12} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={4}>
+        <ProofItems items={items} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The menu's rows. Mounted when the menu opens, so each opening reads
+ *  the screen mode as it is then. */
+function ProofItems({
+  items,
+}: {
+  items: readonly {
+    path: string;
+    command?: string;
+    checked?: (state: unknown) => boolean;
+  }[];
+}) {
+  const strings = useStrings();
+  const commands = useRegistryView(useRegistries().commands);
+  const paged = useOptionalPaged();
+  return (
+    <>
+      {items.map((m) => (
+        <DropdownMenuCheckboxItem
+          key={m.path}
+          data-dl-proof-item={m.command}
+          checked={isChecked(m.checked, paged)}
+          onSelect={() => void commands.invoke(m.command!)}
+        >
+          {menuLabel(strings, m.path.slice("View/".length))}
+        </DropdownMenuCheckboxItem>
+      ))}
+    </>
+  );
+}
+
+function isChecked(
+  checked: ((state: unknown) => boolean) | undefined,
+  paged: unknown,
+): boolean {
+  if (!checked) return false;
+  try {
+    return checked(paged);
+  } catch {
+    return false;
+  }
+}
+
+// ── visuals: theme roles and density variables only ──────────────────
+
+const rowStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  flexShrink: 0,
+  height: "calc(var(--density-control-h) + 4px)",
+  padding: "0 12px",
+  background: "var(--pg-panel-header)",
+  color: "var(--pg-text-primary)",
+  borderBottom: "1px solid var(--pg-group-perimeter)",
+  fontSize: 13,
+};
+
+const crumbsStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  margin: 0,
+  padding: 0,
+  listStyle: "none",
+  minWidth: 0,
+};
+
+const crumbStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  minWidth: 0,
+  whiteSpace: "nowrap",
+};
+
+const dividerStyle: CSSProperties = {
+  width: 1,
+  height: 18,
+  background: "var(--pg-group-perimeter)",
+};
+
+const iconButtonStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 28,
+  height: 28,
+  padding: 0,
+  border: "none",
+  borderRadius: "var(--density-field-radius)",
+  background: "transparent",
+  color: "var(--pg-text-primary)",
+  cursor: "pointer",
+};
+
+const chooserStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  height: 28,
+  padding: "0 10px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: "var(--density-field-radius)",
+  background: "transparent",
+  color: "var(--pg-text-primary)",
+  fontFamily: "var(--font-sans)",
+  fontSize: 13,
+  cursor: "pointer",
+};

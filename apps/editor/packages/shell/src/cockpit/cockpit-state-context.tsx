@@ -110,8 +110,10 @@ export function cockpitActionsOf(scope: EditorScope): CockpitActions {
   return scope.get(COCKPIT_ACTIONS);
 }
 
-/** Point `scope`'s actions at a mounted cockpit; returns the unbind. */
-function bindCockpitActions(
+/** Point `scope`'s actions at a mounted cockpit (or the Direct Layout
+ *  workspace's docks, layout/direct/direct-layout-state.tsx); returns the
+ *  unbind. */
+export function bindCockpitActions(
   scope: EditorScope,
   live: {
     openPanel: NonNullable<CockpitActions["openPanel"]>;
@@ -141,6 +143,21 @@ function seedTabs(
   const slots = modes.get(mode)?.slots;
   const tabs = slots?.tabs ?? (slots?.inspector ? [slots.inspector] : []);
   return { rightTabs: [...tabs], activeTab: tabs[0] ?? null };
+}
+
+/** Provide a cockpit state another arrangement keeps (the Direct Layout
+ *  workspace's docks, layout/direct/direct-layout-state.tsx), so what
+ *  reads it (the context toolbar's raise pills, the Properties panel's
+ *  steer) works there as here. */
+export function CockpitStateBridge({
+  value,
+  children,
+}: PropsWithChildren<{ value: CockpitState }>) {
+  return (
+    <CockpitStateContext.Provider value={value}>
+      {children}
+    </CockpitStateContext.Provider>
+  );
 }
 
 export function CockpitStateProvider({ children }: PropsWithChildren) {

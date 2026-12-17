@@ -1,0 +1,423 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The Direct Layout bottom shelf (brief ch03, about 40 px closed):
+//
+//   Preflight · Links · Data · Find results | ‹ page / total › | Fit ▾ zoom · full screen · All panels
+//
+// Its drawers open upward over the work area, so a long list or a
+// comparison does not replace the spread; one is open at a time, Escape
+// or its button closes it. A drawer shows its registered panel through
+// PanelHost; one the editor does not offer has no button. Preflight's
+// button carries the publication's state (its errors, else its warnings,
+// else "No issues").
+//
+// "All panels" is a plain list for now: choosing a panel opens it in its
+// group, or as a temporary tab (direct-layout-state.tsx). The searchable
+// picker with locations is SH-2's.
+
+import { useStrings } from "@paged-media/strings";
+import { useId, useState, type CSSProperties } from "react";
+
+import { cockpitActionsOf } from "../../cockpit/cockpit-state-context";
+import { FOCUS_WORKSPACE_COMMAND } from "../../cockpit/focus-workspace";
+import { PanelHost } from "../../cockpit/PanelHost";
+import { ZOOM } from "../../chrome/messages";
+import { ZoomControl } from "../../chrome/ZoomControl";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
+import { Icon } from "../../icons";
+import { useEditorScope } from "../../state/editor-scope";
+import { useRegistryView } from "../../state/live";
+import { usePublicationIssues } from "../../state/publication-issues";
+import { useRegistries } from "../../state/registries-context";
+import { useCurrentPage } from "../../state/use-current-page";
+import { SHELF_DRAWERS, type ShelfDrawerId } from "./composition";
+import { DL } from "./messages";
+
+const FIT_COMMANDS: readonly (readonly [string, string])[] = [
+  [ZOOM.fitPage, "paged.view.fitPage"],
+  [ZOOM.fitSpread, "paged.view.fitSpread"],
+  [ZOOM.fitSelection, "paged.view.fitSelection"],
+  [ZOOM.fitDocument, "paged.view.zoomFit"],
+];
+
+const DRAWER_ICON: Record<ShelfDrawerId, string> = {
+  preflight: "ui-shield",
+  links: "ui-linked",
+  data: "ui-database",
+  find: "ui-search",
+};
+
+export function Shelf() {
+  const strings = useStrings();
+  const registries = useRegistries();
+  const panels = useRegistryView(registries.panels);
+  const features = useRegistryView(registries.features);
+  const [open, setOpen] = useState<ShelfDrawerId | null>(null);
+  const ids = useId();
+  const drawers = SHELF_DRAWERS.filter(
+    (d) =>
+      panels.get(d.panel) !== undefined && features.allows("panel", d.panel),
+  );
+  const openDrawer = drawers.find((d) => d.id === open);
+  const drawerDomId = `${ids}-drawer`;
+  return (
+    <footer
+      data-dl-region="shelf"
+      aria-label={strings.t(DL.shelf)}
+      style={shelfStyle}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && open !== null) {
+          e.stopPropagation();
+          setOpen(null);
+        }
+      }}
+    >
+      {openDrawer && (
+        <section
+          id={drawerDomId}
+          data-dl-drawer={openDrawer.id}
+          aria-label={panels.get(openDrawer.panel)?.title}
+          style={drawerStyle}
+        >
+          <div style={drawerHeaderStyle}>
+            <span style={{ fontWeight: 600 }}>
+              {panels.get(openDrawer.panel)?.title}
+            </span>
+            <span style={{ flex: 1 }} />
+            <button
+              type="button"
+              aria-label={strings.t(DL.closeDrawer, {
+                panel: panels.get(openDrawer.panel)?.title ?? "",
+              })}
+              onClick={() => setOpen(null)}
+              style={iconButtonStyle}
+            >
+              <Icon name="ui-x" size={14} />
+            </button>
+          </div>
+          <div
+            data-dl-id={openDrawer.panel}
+            data-dl-content=""
+            style={drawerBodyStyle}
+          >
+            <PanelHost id={openDrawer.panel} />
+          </div>
+        </section>
+      )}
+      <div role="group" style={clusterStyle}>
+        {drawers.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            data-dl-shelf-drawer={d.id}
+            data-dl-id={d.panel}
+            aria-expanded={open === d.id}
+            aria-controls={open === d.id ? drawerDomId : undefined}
+            onClick={() => setOpen(open === d.id ? null : d.id)}
+            style={shelfButtonStyle(open === d.id)}
+          >
+            <Icon name={DRAWER_ICON[d.id]} size={14} />
+            {panels.get(d.panel)?.title}
+            {d.id === "preflight" && <PreflightState />}
+          </button>
+        ))}
+      </div>
+      <span style={{ flex: 1 }} />
+      <PageNavigator />
+      <span style={dividerStyle} aria-hidden />
+      <FitMenu />
+      <ZoomControl side="top" />
+      <FullScreenButton />
+      <AllPanels />
+    </footer>
+  );
+}
+
+/** The publication's state, on Preflight's button. */
+function PreflightState() {
+  const strings = useStrings();
+  const { issues } = usePublicationIssues();
+  const errors = issues.filter((i) => i.severity === "error").length;
+  const warnings = issues.filter((i) => i.severity === "warning").length;
+  const [text, tone] =
+    errors > 0
+      ? [strings.t(DL.preflightErrors, { count: errors }), "error"]
+      : warnings > 0
+        ? [strings.t(DL.preflightWarnings, { count: warnings }), "warning"]
+        : [strings.t(DL.preflightClear), "clear"];
+  return (
+    <span
+      data-dl-preflight={tone}
+      className="pg-value"
+      style={{
+        padding: "1px 6px",
+        borderRadius: "var(--density-field-radius)",
+        fontSize: 11.5,
+        background:
+          tone === "clear" ? "var(--pg-success-bed)" : "var(--pg-warning-bed)",
+        color:
+          tone === "clear" ? "var(--pg-success-fg)" : "var(--pg-warning-fg)",
+      }}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** ‹ current / total ›: the page in view, and the page commands. */
+function PageNavigator() {
+  const strings = useStrings();
+  const commands = useRegistryView(useRegistries().commands);
+  const page = useCurrentPage();
+  const known = page.count > 0 && page.index >= 0;
+  const step = (id: string, icon: string, disabled: boolean) => {
+    const command = commands.get(id);
+    if (!command) return null;
+    return (
+      <button
+        type="button"
+        data-dl-page-step={id}
+        aria-label={command.title}
+        title={command.title}
+        disabled={disabled}
+        onClick={() => void commands.invoke(id)}
+        style={iconButtonStyle}
+      >
+        <Icon name={icon} size={14} />
+      </button>
+    );
+  };
+  return (
+    <div role="group" data-dl-pages style={clusterStyle}>
+      {step(
+        "paged.view.previousPage",
+        "ui-chevron-left",
+        !known || page.index <= 0,
+      )}
+      <span
+        className="pg-value"
+        aria-live="polite"
+        style={{ minWidth: 56, textAlign: "center" }}
+      >
+        {known
+          ? strings.t(DL.pageOf, {
+              current: page.index + 1,
+              total: page.count,
+            })
+          : strings.t(DL.noPages)}
+      </span>
+      {step(
+        "paged.view.nextPage",
+        "ui-chevron-right",
+        !known || page.index >= page.count - 1,
+      )}
+    </div>
+  );
+}
+
+function FitMenu() {
+  const strings = useStrings();
+  const commands = useRegistryView(useRegistries().commands);
+  const fits = FIT_COMMANDS.filter(([, id]) => commands.get(id));
+  if (fits.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-dl-fit
+        aria-label={strings.t(DL.fitOptions)}
+        style={shelfButtonStyle(false)}
+      >
+        {strings.t(DL.fit)}
+        <Icon name="ui-chevron-down" size={12} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" sideOffset={4}>
+        {fits.map(([label, id]) => (
+          <DropdownMenuItem
+            key={id}
+            data-dl-fit-item={id}
+            onSelect={() => void commands.invoke(id)}
+          >
+            {strings.t(label)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Full screen: the Focus workspace (only the canvas and the tool rail). */
+function FullScreenButton() {
+  const commands = useRegistryView(useRegistries().commands);
+  const command = commands.get(FOCUS_WORKSPACE_COMMAND);
+  if (!command) return null;
+  return (
+    <button
+      type="button"
+      data-dl-full-screen
+      aria-label={command.title}
+      title={command.title}
+      onClick={() => void commands.invoke(FOCUS_WORKSPACE_COMMAND)}
+      style={iconButtonStyle}
+    >
+      <Icon name="ui-expand" size={14} />
+    </button>
+  );
+}
+
+/** Every panel the editor offers; choosing one opens it. */
+function AllPanels() {
+  const strings = useStrings();
+  const scope = useEditorScope();
+  const registries = useRegistries();
+  const panels = useRegistryView(registries.panels);
+  const features = useRegistryView(registries.features);
+  const list = panels
+    .list()
+    .filter((p) => !p.devOnly && features.allows("panel", p.id))
+    .sort((a, b) => a.title.localeCompare(b.title));
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-dl-all-panels
+        aria-label={strings.t(DL.allPanels)}
+        style={shelfButtonStyle(false)}
+      >
+        <Icon name="ui-grid" size={14} />
+        {strings.t(DL.allPanels)}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        side="top"
+        sideOffset={4}
+        aria-label={strings.t(DL.findPanel)}
+        style={{ maxHeight: 420, overflowY: "auto" }}
+      >
+        {list.map((p) => (
+          <DropdownMenuItem
+            key={p.id}
+            data-dl-all-panels-item={p.id}
+            onSelect={() => cockpitActionsOf(scope).openPanel?.(p.id)}
+          >
+            {p.title}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// ── visuals: theme roles and density variables only ──────────────────
+
+const shelfStyle: CSSProperties = {
+  position: "relative",
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  flexShrink: 0,
+  height: 40,
+  padding: "0 8px",
+  background: "var(--pg-bar)",
+  color: "var(--pg-text-primary)",
+  borderTop: "1px solid var(--pg-group-perimeter)",
+  fontSize: 12.5,
+};
+
+const clusterStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 2,
+};
+
+function shelfButtonStyle(on: boolean): CSSProperties {
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    height: 28,
+    padding: "0 8px",
+    border: "none",
+    borderRadius: "var(--density-field-radius)",
+    boxShadow: on ? "inset 0 -2px 0 var(--pg-text-primary)" : "none",
+    background: "transparent",
+    color: on ? "var(--pg-text-primary)" : "var(--pg-text-secondary)",
+    fontFamily: "var(--font-sans)",
+    fontSize: 12.5,
+    fontWeight: on ? 600 : 400,
+    cursor: "pointer",
+  };
+}
+
+const iconButtonStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 26,
+  height: 26,
+  padding: 0,
+  border: "none",
+  borderRadius: "var(--density-field-radius)",
+  background: "transparent",
+  color: "var(--pg-text-primary)",
+  cursor: "pointer",
+};
+
+const dividerStyle: CSSProperties = {
+  width: 1,
+  height: 18,
+  background: "var(--pg-group-perimeter)",
+};
+
+const drawerStyle: CSSProperties = {
+  position: "absolute",
+  left: "var(--density-dock-gutter)",
+  right: "var(--density-dock-gutter)",
+  bottom: "calc(100% + var(--density-dock-gutter))",
+  height: "min(42vh, 420px)",
+  zIndex: 20,
+  display: "flex",
+  flexDirection: "column",
+  background: "var(--pg-panel)",
+  border: "1px solid var(--pg-group-perimeter)",
+  borderRadius: "var(--density-panel-radius)",
+  boxShadow: "var(--shadow-floating)",
+  overflow: "hidden",
+};
+
+const drawerHeaderStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  flexShrink: 0,
+  height: "var(--density-panel-header-h)",
+  padding: "0 8px 0 12px",
+  background: "var(--pg-panel-header)",
+  borderBottom: "1px solid var(--pg-group-perimeter)",
+};
+
+const drawerBodyStyle: CSSProperties = {
+  flex: 1,
+  minHeight: 0,
+  overflow: "auto",
+};

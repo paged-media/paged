@@ -27,6 +27,7 @@ import type * as Impl from "../../../apps/canvas/src/embed/index";
 import type * as ImplErrors from "../../../apps/canvas/src/embed/errors";
 import type * as Connect from "../../../apps/canvas/src/embed/connect";
 import type { PRESETS as ImplPresets } from "../../../apps/canvas/src/profiles/presets";
+import type { RegionId as ImplRegionId } from "../../shell/src/profile/types";
 import type * as Public from "../src/types";
 
 type Assignable<From, To> = [From] extends [To] ? true : false;
@@ -49,6 +50,10 @@ ok<
   Assignable<typeof ImplPresets, Readonly<Record<string, Public.EditorProfile>>>
 >();
 ok<Assignable<(typeof Impl.BRIDGED_METHODS)[number], Public.BridgedMethod>>();
+// The region ids, both ways (the Direct Layout `shelf` and `document-row`
+// joined them; editor ADR 274, amendment of 2026-12-17).
+ok<Assignable<Public.RegionId, ImplRegionId>>();
+ok<Assignable<ImplRegionId, Public.RegionId>>();
 ok<Assignable<Public.BridgedMethod, (typeof Impl.BRIDGED_METHODS)[number]>>();
 
 // The functions the build's virtual modules stand for (src/virtual.d.ts).

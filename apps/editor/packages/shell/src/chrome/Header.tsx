@@ -183,8 +183,9 @@ export function engineStatusOf(
 }
 
 /** What is open, and the engine's state while it is busy or failed. The
- *  save state is `SaveStatus`'s, after the menus. */
-function DocumentChip({ status }: { status?: string }) {
+ *  save state is `SaveStatus`'s, after the menus. The Direct Layout
+ *  workspace's document row opens its breadcrumb with it. */
+export function DocumentChip({ status }: { status?: string }) {
   const strings = useStrings();
   const { handle, sourceName, loading } = useDocument();
   const meta = useDocumentMeta();
@@ -280,7 +281,8 @@ function usePageTitle(name: string | null) {
   }, [scope, title]);
 }
 
-function Brand() {
+/** The wordmark (the Direct Layout header shows it too). */
+export function Brand() {
   return (
     <span
       className="pg-wordmark"

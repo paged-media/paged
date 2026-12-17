@@ -51,10 +51,18 @@ import type { ShellObjectModelHost } from "./catalog/object-model-types";
 import type { PanelRailItem } from "./chrome/PanelRail";
 import { ActionsProvider } from "./actions/actions-context";
 import { CockpitStateProvider } from "./cockpit/cockpit-state-context";
+import { DirectBody } from "./layout/direct/DirectBody";
+import { DirectLayoutProvider } from "./layout/direct/direct-layout-state";
+import {
+  chooseDirectLayout,
+  useDirectLayoutSettingCommand,
+  type DirectLayoutRequest,
+} from "./layout/direct/flag";
 import { useFocusWorkspaceCommand } from "./cockpit/focus-workspace";
 import { useAdaptiveWorkspaceCommand } from "./cockpit/workspace-class";
 import { InteractionProvider } from "./interaction/interaction-provider";
 import { CockpitBody } from "./layout/CockpitBody";
+import type { ShellBodyProps } from "./layout/shell-body";
 import type { ModeContribution } from "./registries/mode";
 import type { OverlayContribution } from "./registries/overlay";
 import type { PanelContribution, PanelProps } from "./registries/panel";
@@ -228,6 +236,12 @@ export interface PagedShellProps {
   /** Ask before the page unloads with unsaved edits (`beforeunload`).
    *  Default true; an embedding host decides for its own page. */
   guardUnload?: boolean;
+  /** The Direct Layout workspace's preview (editor ADR 1251): whether this
+   *  build offers it, and whether the page asked for it. The profile's
+   *  `chrome:workspace.directLayout` (in `features`) decides in every
+   *  build; omitted, a preview build's request and stored toggle are not
+   *  honoured either. Read once, when the shell mounts. */
+  directLayout?: DirectLayoutRequest;
 }
 
 /**
@@ -259,6 +273,7 @@ export function PagedShell({
   scope,
   ownsPage = true,
   guardUnload = true,
+  directLayout,
   children,
 }: PropsWithChildren<PagedShellProps>) {
   const chromeRegions = chromeRegionsOf(
@@ -270,6 +285,12 @@ export function PagedShell({
     new Set((tools ?? []).map((t) => t.id)),
   );
   const [ownScope] = useState(createEditorScope);
+  // Which body lays the chrome out, decided once (layout/direct/flag.ts):
+  // the canvas hands its surface to the worker once, so the body never
+  // changes under a mounted editor.
+  const [direct] = useState(() =>
+    chooseDirectLayout(scope ?? ownScope, features, directLayout),
+  );
   return (
     <EditorScopeProvider scope={scope ?? ownScope}>
       <DebugErrorBoundary label="paged-shell" scope={scope ?? ownScope}>
@@ -376,6 +397,11 @@ export function PagedShell({
                                                               guardUnload={
                                                                 guardUnload
                                                               }
+                                                              direct={direct}
+                                                              preview={
+                                                                directLayout?.preview ===
+                                                                true
+                                                              }
                                                             >
                                                               {children}
                                                             </ShellChrome>
@@ -426,6 +452,8 @@ function ShellChrome({
   canvasComponent,
   initialDocumentSizePt,
   guardUnload,
+  direct,
+  preview,
   children,
 }: PropsWithChildren<{
   panels: PanelContribution[];
@@ -438,6 +466,10 @@ function ShellChrome({
   canvasComponent: ComponentType<PanelProps>;
   initialDocumentSizePt?: readonly [number, number];
   guardUnload: boolean;
+  /** The Direct Layout workspace's body, not the cockpit's. */
+  direct: boolean;
+  /** The build offers unfinished surfaces: the Settings toggle shows. */
+  preview: boolean;
 }>) {
   // The workspace's own commands: the Focus workspace
   // (cockpit/focus-workspace.ts), Edit ▸ Settings ▸ Theme
@@ -449,6 +481,9 @@ function ShellChrome({
   useDensityCommands();
   useContrastCommands();
   useAdaptiveWorkspaceCommand();
+  // Edit ▸ Settings ▸ Direct Layout workspace (preview), in a build that
+  // offers unfinished surfaces (layout/direct/flag.ts).
+  useDirectLayoutSettingCommand(preview);
   const paged = useOptionalPaged();
 
   // Concept 1 (T2) — Space → Hand, Cmd → Direct Selection, Cmd+Space →
@@ -509,30 +544,44 @@ function ShellChrome({
     void dropFile(paged as PagedEditor, file, at ?? null, sinks);
   };
 
-  return (
-    <CockpitStateProvider>
+  const body: ShellBodyProps = {
+    onFile,
+    status,
+    sinks: { setStatus, pushWarning },
+    hostToolIds,
+    chromeHide,
+    headerExtras,
+    notices,
+    modes,
+    panelRail,
+    canvasComponent,
+  };
+  const services = (
+    <>
       {guardUnload && <UnsavedChangesGuard />}
       {debugHandlesEnabled() && (
         <DebugContextProbe targetRef={debugContextRef} />
       )}
-      {/* The body: the one place that chooses how the chrome is laid out
-       *  around the work area. Every body takes the same props
-       *  (layout/shell-body.ts) over the same registries, commands,
-       *  selection and engine client. */}
-      <CockpitBody
-        onFile={onFile}
-        status={status}
-        sinks={{ setStatus, pushWarning }}
-        hostToolIds={hostToolIds}
-        chromeHide={chromeHide}
-        headerExtras={headerExtras}
-        notices={notices}
-        modes={modes}
-        panelRail={panelRail}
-        canvasComponent={canvasComponent}
-      >
-        {children}
-      </CockpitBody>
+    </>
+  );
+  // The body: the one place that chooses how the chrome is laid out
+  // around the work area. Every body takes the same props
+  // (layout/shell-body.ts) over the same registries, commands, selection
+  // and engine client: the cockpit, or the Direct Layout workspace when
+  // its flag is on (layout/direct/flag.ts, editor ADR 1251). Each brings
+  // the panel placement its docks answer (`cockpitActionsOf`).
+  if (direct) {
+    return (
+      <DirectLayoutProvider>
+        {services}
+        <DirectBody {...body}>{children}</DirectBody>
+      </DirectLayoutProvider>
+    );
+  }
+  return (
+    <CockpitStateProvider>
+      {services}
+      <CockpitBody {...body}>{children}</CockpitBody>
     </CockpitStateProvider>
   );
 }

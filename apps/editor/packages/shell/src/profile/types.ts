@@ -42,6 +42,13 @@ export const REGION_IDS = [
   "context-menu",
   "form",
   "actions-bar",
+  // The Direct Layout workspace's (editor ADR 1251; ADR 274, amendment of
+  // 2026-12-17): its bottom shelf and the document row above the canvas.
+  // The cockpit has neither. `mode-bar` stays an alias of the shelf and
+  // `panel-rail` of the groups' tab strips: a profile that hides either
+  // hides the Direct Layout counterpart too.
+  "shelf",
+  "document-row",
 ] as const;
 
 export type RegionId = (typeof REGION_IDS)[number];

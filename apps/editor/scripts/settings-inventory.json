@@ -148,6 +148,22 @@
       ]
     },
     {
+      "id": "paged.workspace.directLayout",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.workspace.directLayout",
+      "scope": "workspace",
+      "default": "off (absent)",
+      "values": ["on", "off"],
+      "effect": "Edit ▸ Settings ▸ Direct Layout workspace (preview): \"on\" starts the Direct Layout workspace instead of the cockpit at the next start, in a development or test build only (editor ADR 1251; a production build ignores it and does not offer the toggle); read through the editor's storage adapter",
+      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
+      "marker": "\"paged.workspace.directLayout\"",
+      "sites": [
+        ["getItem", "SETTING_KEY"],
+        ["setItem", "SETTING_KEY"]
+      ]
+    },
+    {
       "id": "paged.adaptiveWorkspace",
       "kind": "preference",
       "storage": "localStorage",
@@ -680,6 +696,19 @@
       "effect": "boots a single-plugin application; its chrome storage keys are scoped `.solo.<profile>`",
       "source": "apps/editor/apps/canvas/src/profiles/from-url.ts",
       "marker": "get(\"solo\")",
+      "sites": []
+    },
+    {
+      "id": "url.workspace",
+      "kind": "url-flag",
+      "storage": "url",
+      "key": "?workspace=direct",
+      "scope": "workspace",
+      "default": "absent: the cockpit",
+      "values": ["direct"],
+      "effect": "starts the Direct Layout workspace instead of the cockpit, in a development or test build and when no host profile is given (editor ADR 1251); a production build ignores it, and a host's profile decides through chrome:workspace.directLayout",
+      "source": "apps/editor/packages/shell/src/layout/direct/flag.ts",
+      "marker": "get(DIRECT_LAYOUT_PARAM)",
       "sites": []
     },
     {

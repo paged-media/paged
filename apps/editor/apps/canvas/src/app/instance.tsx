@@ -29,6 +29,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { CanvasClient, Role } from "@paged-media/client";
 import type {
   CommandContribution,
+  DirectLayoutRequest,
   IdAliases,
   PagedEditor,
   PanelContribution,
@@ -318,6 +319,9 @@ export interface EditorInstance {
   /** Where the engine's wasm is served, when the host names it; else the
    *  build's own asset. */
   readonly engineWasm?: string;
+  /** The Direct Layout workspace's preview: whether this build offers it
+   *  and whether the page's URL asked for it (editor ADR 1251). */
+  readonly directLayout: DirectLayoutRequest;
 }
 
 const InstanceContext = createContext<EditorInstance | null>(null);
