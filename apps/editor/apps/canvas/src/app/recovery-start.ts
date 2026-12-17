@@ -40,6 +40,7 @@ import {
   flagCodec,
   storedSetting,
   type EditorScope,
+  type RecoveryClose,
 } from "@paged-media/shell";
 
 const RECOVERY_FLAG = "paged.recovery";
@@ -89,7 +90,7 @@ export async function startRecovery(
   scope: EditorScope,
   identify: () => { key: string; stable: boolean },
   platform: RecoveryPlatform = browserPlatform(),
-): Promise<(() => Promise<void>) | null> {
+): Promise<RecoveryClose | null> {
   if (!RECOVERY_SETTING.read(scope)) return null;
   // Without locks a live editor in another tab would read as crashed:
   // keeping no journal is the safe answer.
@@ -113,7 +114,7 @@ async function begin(
   scope: EditorScope,
   journal: RecoveryJournal,
   identify: () => { key: string; stable: boolean },
-): Promise<() => Promise<void>> {
+): Promise<RecoveryClose> {
   const session = await journal.begin();
   const offers = [];
   // One pass: the retention bounds, then what is left to offer.

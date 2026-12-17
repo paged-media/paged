@@ -22,6 +22,13 @@
 // subset, and resolves the SDK door. Dismissing (Esc / backdrop / Deny) denies
 // every origin — default-deny is the dismissal, never a hidden grant.
 //
+// Direct Layout 13.24: it names the requester, each origin and how long a
+// grant lasts (until the document closes, or remembered for the document
+// where the editor can know it again). Every origin starts unchecked and
+// Deny starts with focus, so Enter on an unread prompt denies. The prompt
+// is the requesting editor's: its Escape answers it, and another editor on
+// the page keeps its own prompt and its own grants.
+//
 // Self-contained on purpose: the backend lives at the app layer (main.tsx wires
 // `hostOptions.consent`), so the prompt does too, styled with the brand tokens
 // the rest of the app uses rather than reaching across into shell-internal UI.
@@ -48,6 +55,10 @@ const M = defineMessages("app.consentDialog", {
     "This editor's network policy does not admit this origin. Allowing it " +
     "records your consent, but requests to it stay blocked until the " +
     "deployment lists it.",
+  requester: "Requested by {requester}",
+  unknownRequester: "a plugin",
+  duration: "Duration",
+  forSession: "Until this document closes",
   remember: "Remember for this document",
   rememberWhy:
     "This document was not opened from a file or the library, so the " +
@@ -102,6 +113,16 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
       onClose={deny}
       dismissOnOutside
       data-testid="consent-dialog"
+      onOpenAutoFocus={(e) => {
+        // Deny starts with focus (13.24): nothing is granted by a reflex.
+        const target = (
+          e.currentTarget as HTMLElement
+        ).querySelector<HTMLElement>('[data-testid="consent-deny"]');
+        if (target) {
+          e.preventDefault();
+          target.focus();
+        }
+      }}
       style={{
         font: `13px/1.5 ${font.sans}`,
         width: "min(440px, 92vw)",
@@ -121,9 +142,17 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
-      <p style={{ margin: "0 0 14px", color: color.mutedFg }}>
+      <p style={{ margin: "0 0 4px", color: color.mutedFg }}>
         {strings.t(M.intro)}{" "}
         <strong style={{ color: color.fg }}>{pending.purpose}</strong>
+      </p>
+      <p
+        data-testid="consent-requester"
+        style={{ margin: "0 0 14px", color: color.mutedFg }}
+      >
+        {strings.t(M.requester, {
+          requester: pending.requester || strings.t(M.unknownRequester),
+        })}
       </p>
 
       <ul
@@ -176,27 +205,38 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
         ))}
       </ul>
 
-      <label
-        style={{
-          display: "flex",
-          gap: 8,
-          alignItems: "center",
-          margin: "0 0 16px",
-          color: color.mutedFg,
-        }}
+      <fieldset
+        data-testid="consent-duration"
+        style={{ border: "none", margin: "0 0 16px", padding: 0 }}
       >
-        <input
-          type="checkbox"
-          data-testid="consent-remember"
-          checked={remember && pending.rememberable}
-          disabled={!pending.rememberable}
-          aria-describedby={
-            pending.rememberable ? undefined : "consent-remember-why"
-          }
-          onChange={(e) => setRemember(e.target.checked)}
-        />
-        {strings.t(M.remember)}
-      </label>
+        <legend style={{ padding: 0, marginBottom: 4, fontWeight: 600 }}>
+          {strings.t(M.duration)}
+        </legend>
+        <label style={durationStyle}>
+          <input
+            type="radio"
+            name={`consent-duration-${pending.id}`}
+            data-testid="consent-session"
+            checked={!(remember && pending.rememberable)}
+            onChange={() => setRemember(false)}
+          />
+          {strings.t(M.forSession)}
+        </label>
+        <label style={durationStyle}>
+          <input
+            type="radio"
+            name={`consent-duration-${pending.id}`}
+            data-testid="consent-remember"
+            checked={remember && pending.rememberable}
+            disabled={!pending.rememberable}
+            aria-describedby={
+              pending.rememberable ? undefined : "consent-remember-why"
+            }
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          {strings.t(M.remember)}
+        </label>
+      </fieldset>
       {pending.rememberable ? null : (
         // Editor ADR 264: a grant is remembered under the identity the
         // editor gives a document it can recognise again.
@@ -233,6 +273,13 @@ function ConsentPrompt({ pending }: { pending: PendingConsent }) {
     </ModalDialog>
   );
 }
+
+const durationStyle: CSSProperties = {
+  display: "flex",
+  gap: 8,
+  alignItems: "center",
+  color: color.mutedFg,
+};
 
 function btnStyle(primary: boolean, disabled = false): CSSProperties {
   return {

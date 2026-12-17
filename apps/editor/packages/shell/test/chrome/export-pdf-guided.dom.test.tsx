@@ -342,7 +342,7 @@ describe("guided export: stages, Cancel and the result (UXI-FBK-004, UXI-FIL-005
       .snapshot()
       .toasts.find((x) => x.key === "paged.export.pdf");
     expect(toast?.text.headline).toBe(
-      "Exported brochure.pdf · 2 pages · in your downloads",
+      "Download started: brochure.pdf · 2 pages",
     );
   });
 });

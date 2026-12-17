@@ -33,7 +33,11 @@ import {
 import { importReplaceAllowed, setPendingImportSource } from "../import-source";
 import { notifyImported } from "../import-hooks";
 import { pageForPicture, pictureSize } from "../picture-size";
-import { confirmDiscard, isReplaceDeclined } from "../replace-guard";
+import {
+  confirmDiscard,
+  confirmReplace,
+  isReplaceDeclined,
+} from "../replace-guard";
 import { setCurrentLibraryDocument } from "../library-document";
 import { setOpenFileHandle } from "../open-file-handle";
 import { setupFromPayload } from "../new-document-presets";
@@ -170,7 +174,10 @@ export function buildOpenIdmlCommand(options: {
     handler: async (paged) => {
       const file = await options.pickFile();
       if (!file) return;
-      await openFile(paged as PagedEditor, file, options);
+      await openFile(paged as PagedEditor, file, {
+        ...options,
+        from: t(COMMANDS.open),
+      });
     },
   };
 }
@@ -195,6 +202,9 @@ export async function openFile(
   sinks: {
     setStatus: (s: string) => void;
     pushWarning: (w: string) => void;
+    /** Where the open was asked for ("Open recent"): the replace question
+     *  names it (Direct Layout 13.14). */
+    from?: string;
   },
 ): Promise<void> {
   const nothingOpen = !hasDocument(editor);
@@ -272,7 +282,13 @@ export async function openFile(
   // gesture the user may abandon anyway, and a plugin importer does
   // not necessarily replace the document — paged.sheet's .xlsx adds
   // a frame. This branch is the one that always replaces.
-  if (!(await confirmDiscard(editor, t(REPLACE.opening, { name: file.name }))))
+  if (
+    !(await confirmReplace(editor.scope, editor.client, {
+      action: t(REPLACE.opening, { name: file.name }),
+      documentName: file.name,
+      from: sinks.from ?? null,
+    }))
+  )
     return;
   const before = editor.client.openDocument;
   await openDocumentFile(editor, file, sinks);

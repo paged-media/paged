@@ -2672,7 +2672,7 @@
       "source": "apps/editor/packages/shell/src/chrome/NewDocumentDialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`chrome/NewDocumentDialog.tsx` (ADR 1220: purposes, facing pages, `columnsTooNarrow`)",
       "delta": "Name the available width beside the gutter field; check a unit change keeps the physical page."
     },
@@ -2698,7 +2698,7 @@
       "source": "apps/editor/packages/shell/src/chrome/RecoveryPrompt.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`chrome/RecoveryPrompt.tsx`, `state/recovery.ts` (ADR 1204: Restore / Compare / Discard / Not now)",
       "delta": "Discard is one click. Needs a second explicit step naming the change count, plus the restored document's name."
     },
@@ -2737,7 +2737,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ZoomControl.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`app-commands.ts:488` (`pageNamed`); Go To dialog in `find/find-ui.tsx`",
       "delta": "Section-aware folio resolution; repeated label lists sections. Today the first match wins (unverified)."
     },
@@ -2802,7 +2802,7 @@
       "source": "apps/editor/packages/shell/src/state/commands/file-commands.ts",
       "track": "DG",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "**none**. No `showSaveFilePicker`; Cmd+Shift+S is Save As IDML; `writesBackTo` (`state/picker-types.ts:94`) lets Save write `.paged` bytes over an opened **`.idml`**",
       "delta": "Needs a Save As `.paged` / Save a copy door in `open-file-handle.ts` (FSA save picker; name the download fallback). The first save of an imported source asks for a destination. Commit the destination only after the write succeeds."
     },
@@ -2815,7 +2815,7 @@
       "source": "apps/editor/packages/shell/src/chrome/SaveStatus.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`SaveStatus.tsx` \"Saved locally · Not synced\" + Retry (ADR 1203); `save-paged.ts` falls back to an automatic download and `saved()` clears dirty",
       "delta": "Failure dialog plus a Problems entry showing library revision vs file revision vs download request; Save a copy; Retry asks for permission. No detection of an on-disk change made elsewhere at save time (only `document-identity.ts` at open, ADR 264)."
     },
@@ -2841,7 +2841,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ReplaceDocumentPrompt.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ReplaceDocumentPrompt.tsx`",
       "delta": "Focus Cancel (conflicts with ADR 230). Name the edit count, destination and next document."
     },
@@ -2932,7 +2932,7 @@
       "source": "apps/editor/packages/shell/src/state/commands/export-commands.ts",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`mount.tsx:1397`: exports, records the compatibility report, **downloads immediately**",
       "delta": "Prepare, then review (approximated vs omitted), then download. The working handle is already untouched."
     },
@@ -2958,7 +2958,7 @@
       "source": "apps/editor/apps/canvas/src/panels/batch-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/batch-dialog.tsx`, `shell/src/actions/batch.ts`",
       "delta": "One replace prompt up front; log split into open / action / export / download."
     },
@@ -2971,7 +2971,7 @@
       "source": "apps/editor/apps/canvas/src/panels/script-editor.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ConsentDialog.tsx` (nothing pre-checked, blocked origins, remember per ADR 264), `plugin-consent.ts` (per-editor backend)",
       "delta": "Explicit initial focus on Deny (none today); show duration and requester."
     },

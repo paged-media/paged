@@ -93,9 +93,9 @@ describe("runBatch [editor-shell.actions-batch]", () => {
       { name: "two.idml", body: "second" },
     ];
     const ed = editor(files);
-    const progress: number[] = [];
+    const progress: string[] = [];
     const r = await runBatch(files, ACTION, "pdf", ed.deps, {
-      onProgress: (p) => progress.push(p.done),
+      onProgress: (p) => progress.push(`${p.done}:${p.stage ?? "done"}`),
     });
     expect(r.succeeded).toBe(2);
     expect(r.failed).toBe(0);
@@ -106,7 +106,18 @@ describe("runBatch [editor-shell.actions-batch]", () => {
     // The stop was passed by (nobody to answer it) and logged.
     expect(r.log[0].passedStops).toEqual(["Look at it"]);
     expect(r.log[0].ran).toBe(2);
-    expect(progress).toEqual([0, 1, 2]);
+    // Each file names its stage as it reaches it, then the batch ends.
+    expect(progress).toEqual([
+      "0:open",
+      "0:play",
+      "0:export",
+      "0:deliver",
+      "1:open",
+      "1:play",
+      "1:export",
+      "1:deliver",
+      "2:done",
+    ]);
   });
 
   test("a file that fails to open is logged with its stage, and the batch goes on", async () => {

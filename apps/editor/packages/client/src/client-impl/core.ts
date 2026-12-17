@@ -90,6 +90,8 @@ export class ClientCore {
    *  the load). */
   editCount = 0;
   savedAtEdit: number | null = null;
+  /** `editCount` when the open document landed. */
+  openedAtEdit = 0;
   readonly savedListeners = new Set<() => void>();
   /** See {@link onFatal}. */
   readonly fatalListeners = new Set<(error: Error) => void>();
@@ -321,6 +323,7 @@ export class ClientCore {
       case "documentLoaded":
         // A fresh document starts clean in the engine; forget the old save.
         this.savedAtEdit = null;
+        this.openedAtEdit = this.editCount;
         this.lastSelection = null;
         this.openDocId = msg.payload.docId;
         this.revision = {
