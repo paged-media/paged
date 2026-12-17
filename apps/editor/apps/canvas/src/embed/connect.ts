@@ -28,14 +28,17 @@
 
 import type { EditorEvent, EditorHandle } from "./create-editor";
 import type { HostActions } from "../app/instance";
-import { editorError } from "./errors";
+import type { Diagnostic } from "./diagnostics";
+import { editorError, type EditorErrorCode } from "./errors";
+import type { JobTag } from "./job";
 import {
   BRIDGED_METHODS,
+  HOST_ACTIONS,
   SCRIPT_METHOD,
+  checkFrameMessage,
   transferables,
   type BridgedMethod,
   type FrameConfig,
-  type FrameToHost,
   type HostToFrame,
 } from "./protocol";
 
@@ -53,6 +56,12 @@ export type RemoteEditorHandle = {
     source: string,
   ): Promise<{ output: string[]; error: string | null }>;
   on(listener: (event: EditorEvent) => void): () => void;
+  /** What the bridge refused or the editor reported (editor ADR 1252):
+   *  malformed messages either way, missing handlers, an acknowledgement
+   *  of another request. The integrator's, never the customer's. */
+  onDiagnostic(listener: (diagnostic: Diagnostic) => void): () => void;
+  /** The job and revision of the editor's latest answer or event. */
+  job(): JobTag | null;
   dispose(): void;
 };
 
@@ -120,6 +129,28 @@ export function connectEditor(
     { resolve(v: unknown): void; reject(e: Error): void }
   >();
   const listeners = new Set<(event: EditorEvent) => void>();
+  const diagnosticListeners = new Set<(d: Diagnostic) => void>();
+  const diagnose = (d: Diagnostic) => {
+    for (const l of [...diagnosticListeners]) l(d);
+  };
+  // The newest job and revision the editor has named. An event about an
+  // older revision of the same job, or about a job the editor has since
+  // replaced, is stale and dropped (editor ADR 1252).
+  let latest: JobTag | null = null;
+  let activeJob: string | null = null;
+  const stale = (event: EditorEvent): boolean => {
+    const tag = event.job;
+    if (event.type === "jobStatus") {
+      activeJob = event.verification.active?.jobId ?? activeJob;
+      return false;
+    }
+    if (!tag) return false;
+    if (activeJob !== null && tag.jobId !== activeJob) return true;
+    if (latest && latest.jobId === tag.jobId && tag.revision < latest.revision)
+      return true;
+    latest = tag;
+    return false;
+  };
 
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -131,16 +162,22 @@ export function connectEditor(
       );
     }, timeout);
     const onMessage = (e: MessageEvent) => {
+      // Only this iframe's window on its origin: a sibling frame on the
+      // same origin is not this editor.
       if (e.source !== frame() || e.origin !== origin) return;
-      const msg = e.data as FrameToHost;
-      if (!msg || typeof msg !== "object") return;
+      const checked = checkFrameMessage(e.data);
+      if (!checked.ok) {
+        diagnose(checked.diagnostic);
+        return;
+      }
+      const msg = checked.message;
       switch (msg.type) {
         case "paged:loaded":
           send({
             type: "paged:init",
             config: {
               ...rest,
-              actions: (Object.keys(actions) as (keyof HostActions)[]).filter(
+              actions: HOST_ACTIONS.filter(
                 (k) => typeof actions[k] === "function",
               ),
             } as FrameConfig,
@@ -156,31 +193,59 @@ export function connectEditor(
           // A refusal the editor names keeps its code (EditorError).
           reject(
             msg.code
-              ? editorError(msg.code, `connectEditor: ${msg.error}`)
+              ? editorError(
+                  msg.code as EditorErrorCode,
+                  `connectEditor: ${msg.error}`,
+                )
               : new Error(`connectEditor: ${msg.error}`),
           );
           return;
         case "paged:reply": {
           const call = calls.get(msg.id);
           calls.delete(msg.id);
+          if (msg.job) latest = msg.job;
           if (msg.ok) call?.resolve(msg.value);
           else call?.reject(new Error(msg.error ?? "the call failed"));
           return;
         }
         case "paged:event":
+          if (stale(msg.event)) return;
+          if (msg.event.type === "diagnostic") diagnose(msg.event.diagnostic);
           for (const l of [...listeners]) l(msg.event);
           return;
+        case "paged:diagnostic":
+          diagnose(msg.diagnostic);
+          return;
         case "paged:action": {
-          const fn = actions[msg.action] as
-            | ((file?: { bytes: Uint8Array; name: string }) => unknown)
-            | undefined;
-          const file = msg.bytes
-            ? { bytes: msg.bytes, name: msg.name ?? "document.paged" }
-            : undefined;
+          const answer = () => {
+            switch (msg.action) {
+              case "save":
+                return actions.save?.({
+                  bytes: msg.bytes ?? new Uint8Array(),
+                  name: msg.name ?? "document.paged",
+                  ...(msg.jobId !== undefined ? { jobId: msg.jobId } : {}),
+                  ...(msg.revision !== undefined
+                    ? { revision: msg.revision }
+                    : {}),
+                });
+              case "submit":
+                return actions.submit?.(msg.request);
+              case "submitStatus":
+                return actions.submitStatus?.(msg.requestId ?? "");
+              default:
+                return actions[msg.action]?.();
+            }
+          };
           Promise.resolve()
-            .then(() => fn?.(file))
+            .then(answer)
             .then(
-              () => send({ type: "paged:action-reply", id: msg.id, ok: true }),
+              (value) =>
+                send({
+                  type: "paged:action-reply",
+                  id: msg.id,
+                  ok: true,
+                  ...(value !== undefined ? { value } : {}),
+                }),
               (err: unknown) =>
                 send({
                   type: "paged:action-reply",
@@ -210,9 +275,15 @@ export function connectEditor(
         listeners.add(listener);
         return () => listeners.delete(listener);
       },
+      onDiagnostic(listener: (d: Diagnostic) => void) {
+        diagnosticListeners.add(listener);
+        return () => diagnosticListeners.delete(listener);
+      },
+      job: () => latest,
       dispose() {
         window.removeEventListener("message", onMessage);
         listeners.clear();
+        diagnosticListeners.clear();
         for (const c of calls.values()) c.reject(new Error("disposed"));
         calls.clear();
       },

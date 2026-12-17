@@ -56,6 +56,29 @@ ok<Assignable<Public.RegionId, ImplRegionId>>();
 ok<Assignable<ImplRegionId, Public.RegionId>>();
 ok<Assignable<Public.BridgedMethod, (typeof Impl.BRIDGED_METHODS)[number]>>();
 
+// The job model (editor ADR 1252): what a host passes fits, both ways where
+// it is data the host and the editor exchange.
+ok<Assignable<Public.JobRequest, Impl.JobRequest>>();
+ok<Assignable<Public.HostQuote, Impl.HostQuote>>();
+ok<Assignable<Public.SubmitAck, Impl.SubmitAck>>();
+ok<Assignable<Public.SubmitStatus, Impl.SubmitStatus>>();
+ok<Assignable<Impl.SubmitRequest, Public.SubmitRequest>>();
+ok<Assignable<Impl.JobTag, Public.JobTag>>();
+ok<Assignable<Impl.JobToken, Public.JobToken>>();
+ok<Assignable<Impl.JobVerification, Public.JobVerification>>();
+ok<Assignable<Impl.Gate, Public.Gate>>();
+ok<Assignable<Impl.GateName, Public.GateName>>();
+ok<Assignable<Public.GateName, Impl.GateName>>();
+ok<Assignable<Impl.SubmissionPause, Public.SubmissionPause>>();
+ok<Assignable<Public.SubmissionPause, Impl.SubmissionPause>>();
+ok<Assignable<Impl.ReviewState, Public.ReviewState>>();
+ok<Assignable<Impl.ProofCheck, Public.ProofCheck>>();
+ok<Assignable<Impl.Submission, Public.Submission>>();
+ok<Assignable<Impl.Diagnostic, Public.Diagnostic>>();
+ok<Assignable<Impl.DiagnosticCode, Public.DiagnosticCode>>();
+ok<Assignable<Public.DiagnosticCode, Impl.DiagnosticCode>>();
+ok<Assignable<Impl.IntegrationReport, Public.IntegrationReport>>();
+
 // The functions the build's virtual modules stand for (src/virtual.d.ts).
 type Runtime = typeof import("virtual:paged-editor/runtime");
 type Iframe = typeof import("virtual:paged-editor/iframe");

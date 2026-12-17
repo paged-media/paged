@@ -203,12 +203,28 @@ export interface FeatureStore {
 
 // ── The host ────────────────────────────────────────────────────────────
 
-/** What the host decides (docs/composable-editor.md §8.3). */
+/** What the host decides (docs/composable-editor.md §8.3). Each answer
+ *  that takes longer than `EditorConfig.hostTimeoutMs` counts as none: an
+ *  `EditorError` of code `hostTimeout`. */
 export interface HostActions {
-  /** Save: the `.paged` bytes, instead of a file write or a download. */
-  save?(file: { bytes: Uint8Array; name: string }): Promise<void> | void;
-  /** The actions bar's primary button (`paged.host.submit`). */
-  submit?(): Promise<void> | void;
+  /** Save: the `.paged` bytes, instead of a file write or a download, with
+   *  the job and the revision they hold. Only that revision counts as
+   *  saved once it resolves. */
+  save?(file: {
+    bytes: Uint8Array;
+    name: string;
+    jobId?: string;
+    revision?: number;
+  }): Promise<void> | void;
+  /** The actions bar's primary button (`paged.host.submit`). With a job,
+   *  the request the customer approved: answer with its acknowledgement,
+   *  or nothing and call `EditorHandle.acknowledge` later. */
+  submit?(
+    request?: SubmitRequest,
+  ): Promise<SubmitAck | void> | SubmitAck | void;
+  /** What became of an earlier request: asked before a retry, so an
+   *  unanswered submit is never sent twice. */
+  submitStatus?(requestId: string): Promise<SubmitStatus> | SubmitStatus;
   /** Leave the editor (`paged.host.close`). */
   close?(): void;
   /** Go back in the host (`paged.host.back`). */
@@ -253,8 +269,18 @@ export interface EditorConfig {
   samplesUrl?: string;
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
-  /** Field values to set once the document is open. */
+  /** Field values to set once the document is open. One the template
+   *  refuses means no `ready`: the editor refuses with an `EditorError` of
+   *  code `invalidValues`, whose `problems` say which. */
   values?: Readonly<Record<string, FieldInput>>;
+  /** The host's id for the job the config's document is; one is made when
+   *  absent. Every event and reply names it. */
+  jobId?: string;
+  /** The host's product the job is for: part of the proof's id. */
+  product?: string;
+  /** How long a host action (save, submit, its status) may take before it
+   *  counts as unanswered, in ms (default 30 s). */
+  hostTimeoutMs?: number;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -309,7 +335,10 @@ export interface IdDeprecation {
   readonly removeIn: string;
 }
 
-export type EditorEvent =
+export type EditorEvent = {
+  /** The job and revision the event is about; null before any job. */
+  readonly job: JobTag | null;
+} & (
   | { type: "ready" }
   | { type: "change" }
   | { type: "fieldChange"; fields: readonly TemplateFieldSummary[] }
@@ -319,7 +348,226 @@ export type EditorEvent =
   | { type: "engineFailure"; message: string }
   /** Once per old id, to every listener (also for ids met before it
    *  subscribed: the config's profile). */
-  | ({ type: "idDeprecated" } & IdDeprecation);
+  | ({ type: "idDeprecated" } & IdDeprecation)
+  /** A gate of a job moved (`EditorHandle.verify`). */
+  | { type: "jobStatus"; verification: JobVerification }
+  /** The customer's submission moved. */
+  | { type: "submission"; submission: Submission }
+  /** Something for the integrator: a host-policy problem or a document
+   *  problem, kept apart by `scope`. */
+  | { type: "diagnostic"; diagnostic: Diagnostic }
+);
+
+// ── Jobs ────────────────────────────────────────────────────────────────
+
+/** Which job, at which revision, a message is about. An event or reply of
+ *  an older job or revision is stale: a host drops it. */
+export interface JobTag {
+  readonly jobId: string;
+  readonly revision: number;
+}
+
+/** The gates a job passes before it can be submitted, in order. */
+export type GateName = "ready" | "document" | "values" | "proof";
+
+/** How far a job has come at one gate. `stale` is a proof checked at an
+ *  older revision. */
+export type Gate =
+  | { readonly state: "pending" }
+  | {
+      readonly state: "passed";
+      readonly revision: number;
+      readonly id: string | null;
+    }
+  | {
+      readonly state: "stale";
+      readonly revision: number;
+      readonly id: string | null;
+    }
+  | {
+      readonly state: "failed";
+      readonly reason: string;
+      readonly problems?: readonly TemplateFieldProblem[];
+    };
+
+/** One job, as the host verifies it. */
+export interface JobStatus {
+  readonly jobId: string;
+  readonly product: string | null;
+  /** The document on screen is this job's. */
+  readonly active: boolean;
+  readonly docId: string | null;
+  readonly revision: number;
+  readonly gates: Readonly<Record<GateName, Gate>>;
+}
+
+/** Why a submission cannot start now. `jobFailed`: the host asked for
+ *  another job and it failed; the active job stays, paused until the host
+ *  retries or calls `returnTo`. */
+export type SubmissionPause =
+  "noJob" | "jobPending" | "jobFailed" | "notReady" | "proofStale";
+
+/** What the host checks before it accepts anything from the editor. */
+export interface JobVerification {
+  /** The job the host asked for last. */
+  readonly requested: JobStatus | null;
+  /** The job whose document is open. */
+  readonly active: JobStatus | null;
+  readonly submission:
+    | { readonly open: true }
+    | { readonly open: false; readonly reason: SubmissionPause };
+}
+
+/** What `load` answers: the job that is now on screen. */
+export interface JobToken {
+  readonly jobId: string;
+  readonly docId: string | null;
+  readonly revision: number;
+}
+
+/** What the host asks the editor to open. */
+export interface JobRequest {
+  readonly bytes: Uint8Array;
+  readonly name?: string;
+  /** The host's id for the job; one is made when absent. */
+  readonly jobId?: string;
+  /** Values to fill in before the job becomes active. */
+  readonly values?: Readonly<Record<string, FieldInput>>;
+  /** The host's product the job is for. */
+  readonly product?: string;
+}
+
+/** The host's price for the active job; the host formats it. */
+export interface HostQuote {
+  /** The job it prices; absent, the active one. */
+  readonly jobId?: string;
+  readonly quoteId: string;
+  readonly quantity: number;
+  readonly unit?: string;
+  readonly stock?: string;
+  /** The total as the host formats it (`€39.00`). */
+  readonly total: string;
+  readonly currency: string;
+  readonly terms?: string;
+  readonly allowDownload?: boolean;
+}
+
+/** Where the customer's review is. */
+export interface ReviewState {
+  readonly proofId: string | null;
+  readonly quote: HostQuote | null;
+  readonly approved: {
+    readonly proofId: string;
+    readonly quoteId: string;
+  } | null;
+  /** What changed since the approval, so it must be reviewed again. */
+  readonly changed: "proof" | "quote" | null;
+}
+
+/** A proof check's outcome. A proof id names the document, its revision,
+ *  the values, the pages and the product. */
+export type ProofCheck =
+  | { readonly ok: true; readonly proofId: string }
+  | {
+      readonly ok: false;
+      readonly reason: "noJob" | "stale" | "requiredMissing" | "overset";
+    };
+
+/** What the editor asks the host to accept. */
+export interface SubmitRequest {
+  readonly jobId: string;
+  readonly requestId: string;
+  readonly proofId: string;
+  readonly quoteId: string;
+  /** Equal for every request of the same job, proof and quote: keep one
+   *  line per key and the design is never added twice. */
+  readonly idempotencyKey: string;
+  readonly revision: number;
+}
+
+/** The host's answer to a request; one naming another request is
+ *  ignored. */
+export interface SubmitAck {
+  readonly requestId: string;
+  readonly accepted: boolean;
+  readonly proofId?: string;
+  readonly quantity?: number;
+  readonly unit?: string;
+  readonly total?: string;
+  readonly currency?: string;
+  readonly reference?: string;
+  readonly reason?: string;
+}
+
+/** What the host says about an earlier request. `unknown`: it never
+ *  arrived, so a retry is safe. */
+export interface SubmitStatus {
+  readonly requestId: string;
+  readonly state: "accepted" | "refused" | "pending" | "unknown";
+  readonly ack?: SubmitAck;
+}
+
+/** Where a submission is. */
+export type Submission =
+  | { readonly state: "idle" }
+  | { readonly state: "pending"; readonly request: SubmitRequest }
+  | {
+      readonly state: "unconfirmed";
+      readonly request: SubmitRequest;
+      readonly reason: "timeout" | "error";
+      readonly message: string;
+      readonly retryable: boolean;
+    }
+  | { readonly state: "checking"; readonly request: SubmitRequest }
+  | {
+      readonly state: "confirmed";
+      readonly request: SubmitRequest;
+      readonly ack: SubmitAck;
+    }
+  | {
+      readonly state: "refused";
+      readonly request: SubmitRequest;
+      readonly reason: string;
+    };
+
+// ── Diagnostics ─────────────────────────────────────────────────────────
+
+export type DiagnosticCode =
+  | "malformedMessage"
+  | "unknownMessage"
+  | "missingHandler"
+  | "unknownPermission"
+  | "ackMismatch"
+  | "hostTimeout"
+  | "jobRefused";
+
+/** Something for the integrator. `host`: the integration's (a refused
+ *  message, a missing handler, an unknown permission); `document`: the
+ *  job's document or values. */
+export interface Diagnostic {
+  readonly code: DiagnosticCode;
+  readonly scope: "host" | "document";
+  readonly severity: "error" | "warning";
+  readonly message: string;
+  readonly detail?: Readonly<Record<string, string | number | boolean>>;
+}
+
+/** How an embedded editor is set up (`EditorHandle.diagnose`). */
+export interface IntegrationReport {
+  readonly transport: "direct" | "iframe";
+  readonly crossOriginIsolated: boolean;
+  readonly engine: "ready" | "failed";
+  readonly profile: string;
+  readonly role: string;
+  readonly storage: "memory" | "local" | "none" | "host";
+  readonly handlers: Readonly<
+    Record<
+      "save" | "submit" | "submitStatus" | "close" | "back" | "restart",
+      boolean
+    >
+  >;
+  readonly diagnostics: readonly Diagnostic[];
+}
 
 /** Why `createEditor`, `mountEditor` or `connectEditor` refused. */
 export type EditorErrorCode =
@@ -336,18 +584,50 @@ export type EditorErrorCode =
    *  or its presets extend each other in a circle. Nothing is mounted: the
    *  editor never falls back to the full editor for a misspelt preset. The
    *  message names the closest preset and lists them all. */
-  | "unknownProfile";
+  | "unknownProfile"
+  /** The initial values, or a job's, were refused by the template; the
+   *  error's `problems` say which. No `ready` follows. */
+  | "invalidValues"
+  /** A job's document did not open. */
+  | "documentRejected"
+  /** A host action did not answer within `hostTimeoutMs`. */
+  | "hostTimeout"
+  /** The editor's permissions do not allow what was asked. */
+  | "notPermitted";
 
 /** An error the editor refuses with; `isEditorError` tells it apart. */
 export interface EditorError extends Error {
   readonly name: "EditorError";
   readonly code: EditorErrorCode;
+  /** `invalidValues`: the fields refused and why. */
+  readonly problems?: readonly TemplateFieldProblem[];
 }
 
 /** A mounted editor, as the host drives it (docs/composable-editor.md §8.2). */
 export interface EditorHandle {
-  /** Open a document (replaces the open one). */
-  load(document: { bytes: Uint8Array; name?: string }): Promise<void>;
+  /** Open a job: it replaces the open one once its document opened and its
+   *  values were accepted. A job that fails rejects (`documentRejected`,
+   *  `invalidValues`); the open job stays, paused until a retry or
+   *  `returnTo`. */
+  load(document: JobRequest): Promise<JobToken>;
+  /** The jobs as the host verifies them before accepting anything. */
+  verify(): JobVerification;
+  /** Go on with the active job after a failed `load`. */
+  returnTo(jobId: string): boolean;
+  /** Check the active job's proof at the current revision. */
+  checkProof(): Promise<ProofCheck>;
+  /** The host's price for the active job; false when it names another
+   *  job. A new quote asks the customer to review again. */
+  setQuote(quote: HostQuote | null): boolean;
+  /** The customer's review: the proof, the quote, the approval. */
+  review(): ReviewState;
+  /** The customer's submission now. */
+  submission(): Submission;
+  /** An acknowledgement the host sends on its own; true when it named the
+   *  pending request. */
+  acknowledge(ack: SubmitAck): boolean;
+  /** How this editor is set up, for the integrator. */
+  diagnose(): IntegrationReport;
   /** Start a blank one-page document of this size, in points. */
   newDocument(widthPt: number, heightPt: number): Promise<void>;
   /** The open document as `.paged` bytes. */
@@ -373,10 +653,13 @@ export interface EditorHandle {
   /** The template's values by field name. */
   getFieldValues(): Promise<Record<string, FieldValue>>;
   /** Fill fields: one undo step, checked against the session's role. */
-  setFieldValues(
-    values: Readonly<Record<string, FieldInput>>,
-  ): Promise<
-    { ok: true } | { ok: false; problems: readonly TemplateFieldProblem[] }
+  setFieldValues(values: Readonly<Record<string, FieldInput>>): Promise<
+    | { ok: true; job: JobTag | null }
+    | {
+        ok: false;
+        problems: readonly TemplateFieldProblem[];
+        job: JobTag | null;
+      }
   >;
   /** Change the session's role (the engine's and the UI's). */
   setRole(role: Role): Promise<void>;
@@ -430,7 +713,15 @@ export type BridgedMethod =
   | "getFieldValues"
   | "setFieldValues"
   | "setRole"
-  | "setTheme";
+  | "setTheme"
+  | "verify"
+  | "returnTo"
+  | "checkProof"
+  | "setQuote"
+  | "review"
+  | "submission"
+  | "acknowledge"
+  | "diagnose";
 
 type Async<F> = F extends (...a: infer A) => infer R
   ? (...a: A) => Promise<Awaited<R>>
@@ -446,6 +737,10 @@ export type RemoteEditorHandle = {
     source: string,
   ): Promise<{ output: string[]; error: string | null }>;
   on(listener: (event: EditorEvent) => void): () => void;
+  /** What the bridge refused or the editor reported for the integrator. */
+  onDiagnostic(listener: (diagnostic: Diagnostic) => void): () => void;
+  /** The job and revision of the editor's latest answer or event. */
+  job(): JobTag | null;
   dispose(): void;
 };
 

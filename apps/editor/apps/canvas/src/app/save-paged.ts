@@ -78,8 +78,14 @@ export interface SavePagedContext {
       format: "paged";
     }): Promise<{ failed: readonly string[]; timedOut: readonly string[] }>;
   };
-  /** The embedding host's save action (concept §8.3), if it has one. */
-  hostSave?: (file: { bytes: Uint8Array; name: string }) => unknown;
+  /** The embedding host's save action (concept §8.3), if it has one: the
+   *  bytes and the revision they hold (editor ADR 1252). Only its
+   *  resolution marks that revision saved. */
+  hostSave?: (file: {
+    bytes: Uint8Array;
+    name: string;
+    revision: number;
+  }) => unknown;
   sourceName: string | null | undefined;
   /** Hands the bytes to the browser as a download (a DOM `<a download>`
    *  in the app). */
@@ -205,7 +211,7 @@ async function runSave(
   if (ctx.hostSave) {
     report.dispatch({ type: "sync-started", target: { kind: "host" } });
     try {
-      await ctx.hostSave({ bytes, name: baseName });
+      await ctx.hostSave({ bytes, name: baseName, revision: savedMark });
     } catch (err) {
       report.dispatch({
         type: "sync-failed",

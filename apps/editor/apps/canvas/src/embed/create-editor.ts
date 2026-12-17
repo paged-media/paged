@@ -50,8 +50,41 @@ import {
 import { loadLocale } from "@paged-media/strings";
 
 import type { HostActions, ShellAccess } from "../app/instance";
+import { openSideDocument } from "../compare/side-engine";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
-import { assertEmbeddable, unknownSample, unknownSeed } from "./errors";
+import {
+  assertEmbeddable,
+  isEditorError,
+  unknownSample,
+  unknownSeed,
+  type EditorError,
+} from "./errors";
+import {
+  diagnostic as makeDiagnostic,
+  missingHandlers,
+  type Diagnostic,
+  type IntegrationReport,
+} from "./diagnostics";
+import type { JobTag, JobToken, JobVerification } from "./job";
+import { setJobSession } from "./job-scope";
+import {
+  createJobSession,
+  mint,
+  problemsOf,
+  toValues,
+  type FieldInput,
+  type HostQuote,
+  type JobRequest,
+  type JobSession,
+  type ProofCheck,
+  type ReviewState,
+} from "./job-session";
+import {
+  HOST_TIMEOUT_MS,
+  withHostTimeout,
+  type Submission,
+  type SubmitAck,
+} from "./submission";
 import { assertProfileResolves } from "../profiles/refuse";
 import {
   catalogUrl,
@@ -97,8 +130,18 @@ export interface EditorConfig {
   samplesUrl?: string;
   /** What the host decides: save, submit, close, back. */
   actions?: HostActions;
-  /** Field values to set once the document is open. */
-  values?: Readonly<Record<string, FieldValue | string | boolean>>;
+  /** Field values to set once the document is open. One the template
+   *  refuses means no `ready`: `createEditor` rejects with an
+   *  `EditorError` of code `invalidValues` (editor ADR 1252). */
+  values?: Readonly<Record<string, FieldInput>>;
+  /** The host's id for the job the config's document is (editor ADR
+   *  1252); one is made when absent. Every event and reply names it. */
+  jobId?: string;
+  /** The host's product the job is for: part of the proof's id. */
+  product?: string;
+  /** How long a host action (save, submit, its status) may take before it
+   *  counts as unanswered, in ms (default 30 s): a `hostTimeout`. */
+  hostTimeoutMs?: number;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -127,6 +170,13 @@ export interface EditorConfig {
 /** A host's settings store for the editor (`EditorConfig.storage`). */
 export type EditorStorage = StorageAdapter;
 
+function storageKind(
+  choice: EditorConfig["storage"],
+): IntegrationReport["storage"] {
+  if (choice === undefined) return "memory";
+  return typeof choice === "string" ? choice : "host";
+}
+
 function storageOf(choice: EditorConfig["storage"]): StorageAdapter {
   if (choice === "local") return pageStorage();
   if (choice === "none") return noStorage();
@@ -134,7 +184,9 @@ function storageOf(choice: EditorConfig["storage"]): StorageAdapter {
   return choice;
 }
 
-export type EditorEvent =
+/** Every event names the job and the revision it is about (editor ADR
+ *  1252): `job` is null only before the first job opened. */
+export type EditorEvent = { readonly job: JobTag | null } & (
   | { type: "ready" }
   | { type: "change" }
   | { type: "fieldChange"; fields: readonly TemplateFieldSummary[] }
@@ -142,11 +194,47 @@ export type EditorEvent =
    *  disposes it and creates it again (its `actions.restart` is what the
    *  editor's own notice offers). */
   | { type: "engineFailure"; message: string }
-  | ({ type: "idDeprecated" } & IdDeprecation);
+  | ({ type: "idDeprecated" } & IdDeprecation)
+  /** A gate of a job moved: what the host verifies before it accepts
+   *  anything (`EditorHandle.verify`). */
+  | { type: "jobStatus"; verification: JobVerification }
+  /** The customer's submission moved (pending, unconfirmed, confirmed). */
+  | { type: "submission"; submission: Submission }
+  /** Something for the integrator (editor ADR 1252): a host-policy
+   *  problem or a document problem, kept apart by `scope`. */
+  | { type: "diagnostic"; diagnostic: Diagnostic }
+);
 
 export interface EditorHandle {
-  /** Open a document (replaces the open one). */
-  load(document: { bytes: Uint8Array; name?: string }): Promise<void>;
+  /**
+   * Open a job: its document, and its values (editor ADR 1252). Resolves
+   * with the job's token once it is the active job; until then the open
+   * job stays as it is. A document that does not open rejects with
+   * `documentRejected`, refused values with `invalidValues`, and the open
+   * job stays active, its submission paused until a retry or `returnTo`.
+   */
+  load(document: JobRequest): Promise<JobToken>;
+  /** What each gate of the requested and the active job says. */
+  verify(): JobVerification;
+  /** Go on with the active job after a failed `load`: drops the failed
+   *  request. False when `jobId` is not the active job. */
+  returnTo(jobId: string): boolean;
+  /** Check the active job's proof now. */
+  checkProof(): Promise<ProofCheck>;
+  /** The host's price for the active job; false when it names another
+   *  job. A new quote asks the customer to review again. */
+  setQuote(quote: HostQuote | null): boolean;
+  /** The customer's review: the current proof, the quote, the approval. */
+  review(): ReviewState;
+  /** The customer's submission now. */
+  submission(): Submission;
+  /** An acknowledgement the host sends on its own; true when it named the
+   *  pending request. Another request's is ignored. */
+  acknowledge(ack: SubmitAck): boolean;
+  /** How this editor is set up, for the integrator: transport, isolation,
+   *  engine, profile and role, storage, the host actions it answers and
+   *  what needs attention (a region command without a handler). */
+  diagnose(): IntegrationReport;
   /** Start a blank one-page document of this size, in points. */
   newDocument(widthPt: number, heightPt: number): Promise<void>;
   /** The open document as `.paged` bytes. */
@@ -172,11 +260,15 @@ export interface EditorHandle {
   }): void;
   /** The template's values by field name. */
   getFieldValues(): Promise<Record<string, FieldValue>>;
-  /** Fill fields: one undo step, checked against the session's role. */
-  setFieldValues(
-    values: Readonly<Record<string, FieldValue | string | boolean>>,
-  ): Promise<
-    { ok: true } | { ok: false; problems: readonly TemplateFieldProblem[] }
+  /** Fill fields: one undo step, checked against the session's role. The
+   *  answer names the job and the revision it reached. */
+  setFieldValues(values: Readonly<Record<string, FieldInput>>): Promise<
+    | { ok: true; job: JobTag | null }
+    | {
+        ok: false;
+        problems: readonly TemplateFieldProblem[];
+        job: JobTag | null;
+      }
   >;
   /** Change the session's role (the engine's and the UI's). */
   setRole(role: Role): Promise<void>;
@@ -201,20 +293,6 @@ export interface EditorHandle {
   readonly objects: ShellObjectsSurface;
   /** Unmount the editor and release its worker. */
   dispose(): void;
-}
-
-function toValues(
-  values: Readonly<Record<string, FieldValue | string | boolean>>,
-): TemplateFieldValue[] {
-  return Object.entries(values).map(([name, v]) => ({
-    name,
-    value:
-      typeof v === "string"
-        ? { kind: "text", text: v }
-        : typeof v === "boolean"
-          ? { kind: "visible", visible: v }
-          : v,
-  }));
 }
 
 /** The feature store with a host's deprecated ids read as their
@@ -294,9 +372,26 @@ export async function createEditor(
   const { mountEditor } = await import("../main");
   let resolveShell!: (shell: ShellAccess) => void;
   const shellReady = new Promise<ShellAccess>((r) => (resolveShell = r));
+  const timeoutMs = config.hostTimeoutMs ?? HOST_TIMEOUT_MS;
+  // The session exists once the shell is up; the host's save reads it
+  // when it runs.
+  let session: JobSession | null = null;
+  let emitLater: ((event: EditorEvent) => void) | null = null;
   const mounted = mountEditor(element, {
     profile,
-    actions: config.actions ?? {},
+    actions: timedActions(
+      config.actions ?? {},
+      timeoutMs,
+      () => session?.tag(),
+      (error) =>
+        emitLater?.({
+          type: "diagnostic",
+          diagnostic: makeDiagnostic("hostTimeout", error.message, {
+            action: "save",
+          }),
+          job: session?.tag() ?? null,
+        }),
+    ),
     library: false,
     strings,
     onShell: (shell) => resolveShell(shell),
@@ -313,40 +408,160 @@ export async function createEditor(
   const emit = (event: EditorEvent) => {
     for (const l of [...listeners]) l(event);
   };
+  emitLater = emit;
   const offAliases = aliases.subscribe((d) =>
-    emit({ type: "idDeprecated", ...d }),
+    emit({ type: "idDeprecated", ...d, job: session?.tag() ?? null }),
   );
-  let lastFields = "";
-  // Every change of the document: a gesture's or a script's as much as a
-  // panel's.
-  const offClient = onDocumentChange(client, () => {
-    emit({ type: "change" });
-    void client.templateFields().then((rows) => {
-      const key = JSON.stringify(rows.map((r) => [r.field.name, r.value]));
-      if (key === lastFields) return;
-      lastFields = key;
-      emit({ type: "fieldChange", fields: rows });
-    });
-  });
-
-  const offFatal = client.onFatal((error) =>
-    emit({ type: "engineFailure", message: error.message }),
-  );
-
   const sinks = {
     setStatus: () => {},
     pushWarning: (w: string) => console.warn(`[paged editor] ${w}`),
   };
+  const jobs = createJobSession({
+    client,
+    async open(file) {
+      // A load that does not land leaves the open document as it was
+      // (document-loader.ts); only a `documentLoaded` says it landed.
+      let landed = false;
+      const off = onDocumentChange(client, (c) => {
+        if (c.replaced) landed = true;
+      });
+      try {
+        await openDocumentFile(
+          paged,
+          new File([file.bytes.slice()], file.name),
+          sinks,
+        );
+      } finally {
+        off();
+      }
+      return landed;
+    },
+    async trial(bytes) {
+      const side = await openSideDocument(mounted.instance.scope, bytes);
+      return side ? { client: side.client, dispose: side.dispose } : null;
+    },
+    pages: () => paged.document.handle?.pageIds ?? [],
+    role: () => mounted.instance.role.get(),
+    ...(config.actions?.submit
+      ? { submit: (request) => config.actions!.submit!(request) }
+      : {}),
+    ...(config.actions?.submitStatus
+      ? {
+          submitStatus: (requestId) => config.actions!.submitStatus!(requestId),
+        }
+      : {}),
+    timeoutMs,
+    emit(event) {
+      emit(event);
+      const s = event.type === "submission" ? event.submission : null;
+      if (s?.state === "unconfirmed" && s.reason === "timeout")
+        emit({
+          type: "diagnostic",
+          diagnostic: makeDiagnostic("hostTimeout", s.message, {
+            action: "submit",
+            requestId: s.request.requestId,
+          }),
+          job: event.job,
+        });
+    },
+    watch: (listener) => onDocumentChange(client, listener),
+  });
+  session = jobs;
+  setJobSession(mounted.instance.scope, jobs);
+  const report = (): IntegrationReport => {
+    const actions = config.actions ?? {};
+    const has = (name: keyof HostActions) =>
+      typeof actions[name] === "function";
+    let framed = false;
+    try {
+      framed = globalThis.top !== globalThis.self;
+    } catch {
+      framed = true;
+    }
+    const resolved = mounted.instance.profile;
+    return {
+      transport: framed ? "iframe" : "direct",
+      crossOriginIsolated:
+        (globalThis as { crossOriginIsolated?: unknown })
+          .crossOriginIsolated === true,
+      engine: client.failure ? "failed" : "ready",
+      profile: resolved.title ?? resolved.chain.at(-1) ?? "full",
+      role: mounted.instance.role.get(),
+      storage: storageKind(config.storage),
+      handlers: {
+        save: has("save"),
+        submit: has("submit"),
+        submitStatus: has("submitStatus"),
+        close: has("close"),
+        back: has("back"),
+        restart: has("restart"),
+      },
+      diagnostics: [
+        ...missingHandlers(
+          resolved.regions,
+          actions as Record<string, unknown>,
+        ),
+      ],
+    };
+  };
+  jobs.ready();
+  const tag = () => jobs.tag();
+
+  let lastFields = "";
+  // Every change of the document: a gesture's or a script's as much as a
+  // panel's. The fields are read after the change; a read that settles
+  // once another edit or another job has come is dropped.
+  const offClient = onDocumentChange(client, () => {
+    const at = tag();
+    emit({ type: "change", job: at });
+    void client.templateFields().then((rows) => {
+      if (at && !jobs.model.isCurrent(at)) return;
+      const key = JSON.stringify(rows.map((r) => [r.field.name, r.value]));
+      if (key === lastFields) return;
+      lastFields = key;
+      emit({ type: "fieldChange", fields: rows, job: at });
+    });
+  });
+
+  const offFatal = client.onFatal((error) =>
+    emit({ type: "engineFailure", message: error.message, job: tag() }),
+  );
 
   const handle: EditorHandle = {
-    async load(document) {
-      const name = document.name ?? "document.paged";
-      await openDocumentFile(
-        paged,
-        new File([document.bytes.slice()], name),
-        sinks,
-      );
+    load: (request) =>
+      jobs.load(request).catch((error: unknown) => {
+        if (isEditorError(error))
+          emit({
+            type: "diagnostic",
+            diagnostic: makeDiagnostic("jobRefused", error.message, {
+              jobId: request.jobId ?? "",
+              code: error.code,
+            }),
+            job: tag(),
+          });
+        throw error;
+      }),
+    verify: () => jobs.verification(),
+    returnTo: (jobId) => jobs.returnTo(jobId),
+    checkProof: () => jobs.checkProof(),
+    setQuote: (quote) => jobs.setQuote(quote),
+    review: () => jobs.review(),
+    submission: () => jobs.submission(),
+    acknowledge(ack) {
+      const kept = jobs.acknowledge(ack);
+      if (!kept)
+        emit({
+          type: "diagnostic",
+          diagnostic: makeDiagnostic(
+            "ackMismatch",
+            `An acknowledgement for request "${ack.requestId}" was ignored: it is not the pending request.`,
+            { requestId: ack.requestId },
+          ),
+          job: tag(),
+        });
+      return kept;
     },
+    diagnose: () => report(),
     async newDocument(widthPt, heightPt) {
       await mintBlankDocument(paged, [widthPt, heightPt], sinks);
     },
@@ -368,14 +583,8 @@ export async function createEditor(
     },
     async setFieldValues(values) {
       const result = await client.setTemplateFields(toValues(values));
-      if (result.ok) return { ok: true };
-      if ("problems" in result) return { ok: false, problems: result.problems };
-      const reply = result.reply;
-      const problem =
-        reply.kind === "mutationFailed"
-          ? JSON.stringify(reply.payload.error)
-          : reply.kind;
-      return { ok: false, problems: [{ name: "*", problem }] };
+      if (result.ok) return { ok: true, job: tag() };
+      return { ok: false, problems: problemsOf(result), job: tag() };
     },
     async setRole(role) {
       mounted.instance.role.set(role);
@@ -384,12 +593,18 @@ export async function createEditor(
     features: aliasedFeatures(registries.features, aliases),
     on(listener) {
       listeners.add(listener);
-      // Sticky: the old ids met before this listener (the config's profile).
+      // Sticky: the old ids met before this listener (the config's
+      // profile), and what the integrator must fix in the setup (a region
+      // command without a handler).
       const past = [...aliases.used()];
-      if (past.length)
+      const setup = report().diagnostics;
+      if (past.length || setup.length)
         queueMicrotask(() => {
           if (!listeners.has(listener)) return;
-          for (const d of past) listener({ type: "idDeprecated", ...d });
+          for (const d of past)
+            listener({ type: "idDeprecated", ...d, job: tag() });
+          for (const d of setup)
+            listener({ type: "diagnostic", diagnostic: d, job: tag() });
         });
       return () => listeners.delete(listener);
     },
@@ -421,33 +636,80 @@ export async function createEditor(
       offClient();
       offFatal();
       offAliases();
+      jobs.dispose();
+      setJobSession(mounted.instance.scope, null);
       listeners.clear();
       for (const name of themed) shell.root.style.removeProperty(name);
       mounted.dispose();
     },
   };
 
+  const jobId = config.jobId ?? null;
   try {
-    if (config.document) await handle.load(config.document);
-    else if (sample)
-      await openSample(paged, sample, sinks, {
-        base: config.samplesUrl ?? catalogUrl(),
+    if (config.document) {
+      // The config's document is the first job: its values are tried with
+      // it, and a refusal means no `ready`.
+      await jobs.load({
+        ...config.document,
+        ...(jobId ? { jobId } : {}),
+        ...(config.values ? { values: config.values } : {}),
+        ...(config.product ? { product: config.product } : {}),
       });
-    else if (config.seed !== undefined && isSeedId(config.seed))
-      await seedDocument(
-        handle,
-        client,
-        SEEDS[config.seed].prelude,
-        mounted.instance.role.get(),
-      );
-    if (config.values) await handle.setFieldValues(config.values);
+    } else {
+      if (sample)
+        await openSample(paged, sample, sinks, {
+          base: config.samplesUrl ?? catalogUrl(),
+        });
+      else if (config.seed !== undefined && isSeedId(config.seed))
+        await seedDocument(
+          handle,
+          client,
+          SEEDS[config.seed].prelude,
+          mounted.instance.role.get(),
+        );
+      await jobs.adopt(jobId ?? mint("job"), config.product, config.values);
+    }
   } catch (error) {
     // Nothing is left mounted behind a refusal.
     handle.dispose();
     throw error;
   }
-  emit({ type: "ready" });
+  emit({ type: "ready", job: tag() });
   return handle;
+}
+
+/**
+ * The host's actions with their deadlines (editor ADR 1252): a save that
+ * does not answer in time fails as `hostTimeout`, so the edit stays
+ * unsaved and the customer is told, instead of the editor waiting for ever.
+ * The save also says which job and revision its bytes hold. Submit and its
+ * status lookup get their deadline in the session (submission.ts).
+ */
+export function timedActions(
+  actions: HostActions,
+  timeoutMs: number,
+  job: () => JobTag | null | undefined,
+  timedOut?: (error: EditorError) => void,
+): HostActions {
+  const save = actions.save;
+  if (!save) return actions;
+  return {
+    ...actions,
+    save: (file) => {
+      const at = job();
+      return withHostTimeout(
+        Promise.resolve().then(() =>
+          save({ ...file, ...(at ? { jobId: at.jobId } : {}) }),
+        ),
+        timeoutMs,
+        "save",
+      ).catch((error: unknown) => {
+        if (isEditorError(error) && error.code === "hostTimeout")
+          timedOut?.(error);
+        throw error;
+      });
+    },
+  };
 }
 
 /**

@@ -33,7 +33,7 @@ export function useHostWiring(
   // only when the host supplies them, so a profile can place them in a
   // region (the actions bar, the header) and a feature can switch them off.
   useEffect(() => {
-    const host = hostCommands(instance.actions);
+    const host = hostCommands(instance.actions, instance.scope);
     const disposables = host.map((c) => registries.commands.register(c));
     return () => {
       for (const d of disposables) d.dispose();
