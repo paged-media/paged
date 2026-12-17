@@ -360,6 +360,7 @@
         "apps/editor/apps/canvas/test/panels/open-as-template-dialog.dom.test.tsx",
         "apps/editor/packages/shell/src/chrome/NewDocumentDialog.tsx",
         "apps/editor/packages/shell/src/chrome/ToolOptionsPopover.tsx",
+        "apps/editor/packages/shell/src/chrome/file-dialogs/SaveWorkingCopyDialog.tsx",
         "apps/editor/packages/shell/src/layout/direct/FocusOptionsDialog.tsx",
         "apps/editor/packages/shell/src/layout/direct/MovePanelDialog.tsx",
         "apps/editor/packages/shell/src/layout/direct/WorkspaceDialogs.tsx",
