@@ -1361,6 +1361,7 @@ jobs:
     needs: [checks, surface, playwright, publish]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
+      actions: read
       issues: write
     uses: ./.github/workflows/scheduled-failure-issue.yml
     with:

@@ -9,14 +9,23 @@ name: scheduled run / issue
 #     needs: [<every other job>]
 #     if: ${{ always() && github.event_name == 'schedule' }}
 #     permissions:
+#       actions: read
 #       issues: write
 #     uses: ./.github/workflows/scheduled-failure-issue.yml
 #     with:
 #       failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
 #
-# Failed: it opens the issue "Scheduled workflow failing: <workflow>", or adds
-# a comment to the open one (one issue per workflow, however many nights).
-# Green again: it comments and closes that issue. Only GITHUB_TOKEN, with
+# How the night ended is read from the run itself, through the Actions API
+# (how each of its other jobs ended), and not from `failed` alone: a job no
+# runner picked up ends `cancelled` there, yet its caller's `needs` did not
+# report it so, and that night closed the open issue as green (December 2026).
+#
+# Failed (`failed`, or a job that ended neither `success` nor `skipped`): it
+# opens the issue "Scheduled workflow failing: <workflow>", or adds a comment
+# to the open one (one issue per workflow, however many nights), naming the
+# jobs and how they ended. Green (every other job ended `success` or
+# `skipped`): it comments and closes that issue. A run whose jobs cannot be
+# read closes nothing. Only GITHUB_TOKEN, with `actions: read` and
 # `issues: write` and nothing else; no label is assumed to exist.
 on:
   workflow_call:
@@ -34,6 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       issues: write
     steps:
       - name: open, update or close "Scheduled workflow failing"
@@ -45,25 +55,54 @@ jobs:
         run: |
           set -euo pipefail
           TITLE="Scheduled workflow failing: ${WORKFLOW}"
+          NOW=$(date -u +%Y-%m-%dT%H:%MZ)
+          # How the run's other jobs ended, as the Actions API records them
+          # ("<job>: <conclusion>"). This job is still running, so it is not
+          # among the completed ones.
+          ENDED=""
+          READ=false
+          if ENDED=$(gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100" \
+            --jq '.jobs[] | select(.status == "completed") | "\(.name): \(.conclusion)"'); then
+            READ=true
+            printf '%s\n' "$ENDED"
+          else
+            ENDED=""
+            echo "::warning::The run's jobs could not be read: this run closes no issue."
+          fi
+          # Every job that ended other than `success` or `skipped`: a failure,
+          # a timeout, a cancellation (a job no runner picked up is one).
+          BAD=$(printf '%s\n' "$ENDED" | grep -vE ': (success|skipped)$' | grep -v '^$' || true)
+          JOBS=""
+          if [ -n "$BAD" ]; then
+            JOBS=$(printf '%s\n' "$BAD" | sed 's/^/- /')
+          fi
           # The open issue with exactly this title, if there is one.
           NUMBER=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
             --json number,title \
             | jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')
-          NOW=$(date -u +%Y-%m-%dT%H:%MZ)
-          if [ "$FAILED" = "true" ]; then
+          if [ "$FAILED" = "true" ] || [ -n "$BAD" ]; then
             if [ -n "$NUMBER" ]; then
-              gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" \
-                --body "Failed again at ${NOW} (commit ${GITHUB_SHA}): ${RUN_URL}"
+              BODY="Failed again at ${NOW} (commit ${GITHUB_SHA}): ${RUN_URL}"
+              if [ -n "$JOBS" ]; then
+                BODY=$(printf '%s\n\n%s' "$BODY" "$JOBS")
+              fi
+              gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body "$BODY"
               echo "commented on #$NUMBER"
             else
               BODY=$(printf '%s\n' \
                 "The scheduled run of **${WORKFLOW}** failed at ${NOW} on commit ${GITHUB_SHA}." \
                 "" \
-                "Run: ${RUN_URL}" \
-                "" \
+                "Run: ${RUN_URL}")
+              if [ -n "$JOBS" ]; then
+                BODY=$(printf '%s\n\n%s' "$BODY" "$JOBS")
+              fi
+              BODY=$(printf '%s\n\n%s' "$BODY" \
                 "Nothing was pushed, so no commit shows this failure. This issue is opened by the workflow itself (.github/workflows/scheduled-failure-issue.yml); each further failing night adds a comment, and the first green scheduled run closes it.")
               gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY"
             fi
+          elif [ "$READ" != "true" ] || [ -z "$ENDED" ]; then
+            echo "not shown failed, and not shown green either: no issue is closed"
           elif [ -n "$NUMBER" ]; then
             gh issue close "$NUMBER" --repo "$GITHUB_REPOSITORY" \
               --comment "The scheduled run is green again at ${NOW}: ${RUN_URL}"

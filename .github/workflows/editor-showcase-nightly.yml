@@ -196,6 +196,7 @@ jobs:
     needs: [build-annual]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
+      actions: read
       issues: write
     uses: ./.github/workflows/scheduled-failure-issue.yml
     with:

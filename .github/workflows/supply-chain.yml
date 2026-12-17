@@ -123,6 +123,7 @@ jobs:
     needs: [rust, js, renovate]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
+      actions: read
       issues: write
     uses: ./.github/workflows/scheduled-failure-issue.yml
     with:
