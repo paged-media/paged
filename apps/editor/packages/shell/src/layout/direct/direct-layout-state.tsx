@@ -110,6 +110,12 @@ import { openWorkspaceDialog } from "./workspace-dialog-store";
 defineMessages("menu", {
   "Undo workspace change": "Undo workspace change",
   "Redo workspace change": "Redo workspace change",
+  "All panels…": "All panels…",
+  "Move panel…": "Move panel…",
+  "Save workspace as…": "Save workspace as…",
+  "Rename workspace…": "Rename workspace…",
+  "Delete workspace": "Delete workspace",
+  "Reset workspace…": "Reset workspace…",
 });
 
 export const WORKSPACE_UNDO_COMMAND = "paged.workspace.undo";
