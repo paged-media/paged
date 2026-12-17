@@ -1,5 +1,10 @@
 {
   "ui.bounds.linkSides": "Alle vier Seiten verbinden",
+  "ui.code.errors": "{count, plural, one {# Fehler} other {# Fehler}}",
+  "ui.code.goTo": "Zeile {line}: {message}",
+  "ui.code.notes": "{count, plural, one {# Hinweis} other {# Hinweise}}",
+  "ui.code.problems": "Probleme",
+  "ui.code.warnings": "{count, plural, one {# Warnung} other {# Warnungen}}",
   "ui.color.addToSwatches": "+ Zu Farbfeldern hinzufügen",
   "ui.color.apply": "Anwenden",
   "ui.color.black": "Schwarz",
