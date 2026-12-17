@@ -23,17 +23,37 @@
 // "Blend: Expand" first (e·x·p from the title, o·r·t from the id) and a
 // long plugin id matched almost any word. Ranking here is by what the
 // command is CALLED: every word of the query must start a word of the
-// title, the category or the id, or sit inside the title; the title
-// counts most and the id least. No scattered-letter matching.
+// title, the category, an alias or the id, or sit inside the title; the
+// title counts most and the id least. No scattered-letter matching.
+//
+// Aliases (Direct Layout MN-2) are the words a command is also known by:
+// its keywords, its menu path and the paths it had before it moved, in
+// English and in the editor's language ("Window › Utilities › Script",
+// "Fenster › Hilfsprogramme › Skript"). A query that opens an alias ranks
+// like one that opens the title. Words compare without case or accents.
 
-/** Split into lowercase words: spaces, punctuation, dots and camelCase
- *  humps are all boundaries (`blendExpand` → blend, expand). */
+/** Lower-cased, accents dropped (`Übersicht` → `ubersicht`). */
+function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/** Split into words: spaces, punctuation, dots and camelCase humps are all
+ *  boundaries (`blendExpand` → blend, expand), in any script. */
 function words(text: string): string[] {
-  return text
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
+  return fold(text.replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2"))
+    .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
+}
+
+/** `scripts` for `script`, `skripte` for `skript`: a plural or an inflected
+ *  ending of a word the query spells whole. */
+function inflected(token: string, word: string): boolean {
+  return (
+    token.length >= 4 &&
+    word.length >= 3 &&
+    token.length - word.length <= 2 &&
+    token.startsWith(word)
+  );
 }
 
 /** How well one query word matches. 0 = not at all. */
@@ -42,19 +62,39 @@ function tokenScore(
   title: string,
   titleWords: string[],
   categoryWords: string[],
+  aliasWords: string[],
   idWords: string[],
 ): number {
   if (titleWords.includes(token)) return 1;
   if (titleWords.some((w) => w.startsWith(token))) return 0.85;
+  if (titleWords.some((w) => inflected(token, w))) return 0.8;
   if (token.length >= 3 && title.includes(token)) return 0.6;
+  if (aliasWords.includes(token)) return 0.55;
+  if (aliasWords.some((w) => w.startsWith(token) || inflected(token, w)))
+    return 0.5;
   if (categoryWords.some((w) => w.startsWith(token))) return 0.4;
   if (idWords.some((w) => w.startsWith(token))) return 0.25;
   return 0;
 }
 
+/** Whether the query's words open `text`'s words, in order. */
+function opens(queryWords: string[], text: string): boolean {
+  const w = words(text);
+  return (
+    queryWords.length > 0 &&
+    queryWords.length <= w.length &&
+    queryWords.every(
+      (q, i) =>
+        w[i] === q ||
+        (i === queryWords.length - 1 && w[i].startsWith(q)) ||
+        inflected(q, w[i]),
+    )
+  );
+}
+
 /**
  * cmdk filter: `value` is the command id, `keywords` are
- * `[title, category]`. Returns 0 (hidden) to 1 (best).
+ * `[title, category, ...aliases]`. Returns 0 (hidden) to 1 (best).
  */
 export function paletteScore(
   value: string,
@@ -63,13 +103,22 @@ export function paletteScore(
 ): number {
   const tokens = words(search);
   if (tokens.length === 0) return 1;
-  const title = (keywords?.[0] ?? "").toLowerCase();
+  const title = fold(keywords?.[0] ?? "");
   const titleWords = words(keywords?.[0] ?? "");
   const categoryWords = words(keywords?.[1] ?? "");
+  const aliases = keywords?.slice(2) ?? [];
+  const aliasWords = aliases.flatMap(words);
   const idWords = words(value);
   let sum = 0;
   for (const token of tokens) {
-    const s = tokenScore(token, title, titleWords, categoryWords, idWords);
+    const s = tokenScore(
+      token,
+      title,
+      titleWords,
+      categoryWords,
+      aliasWords,
+      idWords,
+    );
     if (s === 0) return 0;
     sum += s;
   }
@@ -77,9 +126,14 @@ export function paletteScore(
   // nudge below never push two scores into the cap of 1 together (a tie
   // there would lose the "fewer words edge ahead" rule).
   let score = (sum / tokens.length) * 0.9;
-  // The whole query opening the title ("export" → "Export PDF…") is the
+  // The whole query opening the title ("export" → "Export PDF…"), or one
+  // of the names the command is also known by (an old menu path), is the
   // strongest single signal there is.
-  if (title.startsWith(search.trim().toLowerCase())) score += 0.09;
+  if (
+    title.startsWith(fold(search.trim())) ||
+    aliases.some((a) => opens(tokens, a))
+  )
+    score += 0.09;
   // Fewer words in the title = a more specific hit, a hair ahead.
   score -= Math.min(titleWords.length, 10) * 0.002;
   return Math.max(0.0001, Math.min(1, score));

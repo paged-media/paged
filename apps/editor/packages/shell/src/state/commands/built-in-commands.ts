@@ -24,6 +24,7 @@
 import { t } from "@paged-media/strings";
 import { COMMANDS } from "../messages";
 import { notifyPalette } from "../../chrome/CommandPalette";
+import { paletteRecentsOf } from "../../chrome/palette-recents";
 import { scopeOf } from "../editor-scope";
 import { cockpitActionsOf } from "../../cockpit/cockpit-state-context";
 import type { PanelContribution, CommandContribution } from "../../registries";
@@ -42,6 +43,24 @@ export const PALETTE_TOGGLE_COMMAND: CommandContribution = {
   category: "View",
   handler: (paged) => {
     notifyPalette(scopeOf(paged), "toggle");
+  },
+};
+
+export const PAGED_PALETTE_CLEAR_RECENTS = "paged.palette.clearRecents";
+
+/**
+ * Forgets the palette's recent commands (Direct Layout 12.30): the one
+ * key `paged.palette.recents.v1`, so saved actions, presets, the library
+ * and the document's history stay as they are.
+ */
+export const PALETTE_CLEAR_RECENTS_COMMAND: CommandContribution = {
+  id: PAGED_PALETTE_CLEAR_RECENTS,
+  get title() {
+    return t(COMMANDS.clearPaletteRecents);
+  },
+  category: "View",
+  handler: (paged) => {
+    paletteRecentsOf(scopeOf(paged)).clear();
   },
 };
 

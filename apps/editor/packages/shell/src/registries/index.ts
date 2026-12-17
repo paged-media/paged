@@ -184,3 +184,15 @@ export {
   type ImporterRegistryEvent,
   type ExporterRegistryEvent,
 } from "./document-io";
+
+// Direct Layout MN-2 — what search finds besides commands.
+export {
+  createSearchProviderRegistry,
+  resultOffered,
+  type SearchAction,
+  type SearchContext,
+  type SearchProviderContribution,
+  type SearchProviderRegistry,
+  type SearchResult,
+  type SearchRunContext,
+} from "./search";

@@ -100,3 +100,46 @@ files the old id as a deprecation (PM-0013, amendment 2). Tests:
 `apps/canvas/test/shell/menu-tree.dom.test.tsx` (the rendered menu tree, unchanged by the move
 into the tables), `apps/canvas/test/unit/commands/menu-migration.test.ts` and
 `scripts/menu-moves.test.mjs`.
+
+## Amendment (2026-12-17): command search finds more than commands
+
+[ADR 1248](1248-direct-layout-decisions.md) makes the palette the editor's command search
+(Direct Layout track MN-2 of [`direct-layout-plan.md`](../direct-layout-plan.md); the brief's
+chapter 02, task 2, and studies 08.10, 11.37 and 13.05). The reasons above stay as decided; what
+the palette finds and what a row shows grow:
+
+- **Search providers.** Everything the palette finds besides commands comes from a search
+  provider (`packages/shell/src/registries/search.ts`, `registries.searchProviders`): a heading,
+  the results asked for each time the palette opens, and words a command is also found by. The
+  editor registers the inspector's fields ("Reveal control" focuses the field in Properties
+  through `focusInspectorField`, its value untouched; "Pin to bar" goes through the control
+  bar's pin door, `state/bar-pins.ts`, and is offered only while a bar takes pins), the
+  document's paragraph, character and object styles (applied where the user is, saying what
+  they change), named glyphs, the Help commands, the Edit ▸ Settings rows (the shell's), and the
+  menu migration table's old paths (`apps/canvas/src/search/`). A result that names its command
+  stands for it and takes its row. Providers are the editor's own surface, not the extension
+  contract; a plug-in's provider would be a contract change of its own.
+- **Rows.** A row shows its route in the menus in the editor's language ("View ▸ Editing aids ▸
+  Text threads"), its chord for this platform as the menus spell it (only a binding the host
+  offers), and, where it cannot run, its reason. "Show in menu" (a button on the row and
+  Shift+Enter) closes the palette and asks the menu bar to open the row's menu and submenus,
+  focus the row and mark it (`chrome/menu/reveal.ts`); nothing is chosen. Rows that can run
+  rank above rows that cannot, and the groups are ordered by their best match.
+- **Old paths.** An address the migration table moves a command away from finds the command, in
+  English and in German ("Window ▸ Utilities ▸ Scripts", "Fenster ▸ Hilfsprogramme ▸ Skript");
+  a plural or an inflected ending still matches.
+- **What the host offers.** A result whose features or command the host does not offer is not
+  found, as a command is not (ADR 275); the same holds for recents and for a result's further
+  actions (a style's "Style options…"). A pin keeps the features its field needs, and
+  `pinOffered` gives the control bar the same test for the pins it stores.
+- **Behaviour.** Escape closes the palette, focus goes back to the opener and the selection to
+  what it was when the palette opened. Asking the assistant is the footer's explicit action
+  (Mod+Enter), never a result and never what "No results." falls back to; "No results." offers
+  "Clear search". Enter inside an input method's composition completes it and runs nothing (R10).
+  "Clear recents" (and the command `paged.palette.clearRecents`) removes the one key
+  `paged.palette.recents.v1` from the editor's storage.
+
+Tests: `packages/shell/test/chrome/command-search.dom.test.tsx`,
+`apps/canvas/test/panels/command-search.dom.test.tsx` (DL-11.37 over the real inspector and
+engine), `apps/canvas/test/shell/command-search.dom.test.tsx` (DL-08.10 over the real menus) and
+`apps/canvas/test/unit/search/menu-paths.test.ts`.

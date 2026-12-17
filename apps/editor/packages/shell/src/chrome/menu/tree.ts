@@ -331,6 +331,57 @@ export function someLeaf(
   );
 }
 
+/** Where a command's row sits in a built tree: the menu, then each
+ *  submenu (`["View", "Editing aids"]`), and the row. */
+export interface MenuLeafPlace {
+  readonly path: readonly string[];
+  readonly leaf: MenuLeaf;
+}
+
+/**
+ * The row of `command` in `menus` (the bar's model). When the command has
+ * several rows, the one whose path is `prefer` (an address's segments,
+ * `["View", "Editing aids"]`) wins, else the first in menu order. Null
+ * when no menu holds it.
+ */
+export function findMenuLeaf(
+  menus: ReadonlyArray<readonly [string, MenuNode[]]>,
+  command: string,
+  prefer?: readonly string[],
+): MenuLeafPlace | null {
+  const found: MenuLeafPlace[] = [];
+  const walk = (nodes: MenuNode[], path: string[]) => {
+    for (const n of nodes) {
+      if (n.type === "leaf") {
+        if (n.command === command && n.kind !== "label")
+          found.push({ path, leaf: n });
+      } else walk(n.children, [...path, n.label]);
+    }
+  };
+  for (const [top, nodes] of menus) walk(nodes, [top]);
+  if (found.length === 0) return null;
+  const same = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((s, i) => s === b[i]);
+  return (prefer && found.find((f) => same(f.path, prefer))) ?? found[0];
+}
+
+/** Every command's first row in `menus`, in menu order: one walk for a
+ *  surface that asks for many commands (search's routes). */
+export function indexMenuLeaves(
+  menus: ReadonlyArray<readonly [string, MenuNode[]]>,
+): Map<string, MenuLeafPlace> {
+  const out = new Map<string, MenuLeafPlace>();
+  const walk = (nodes: MenuNode[], path: string[]) => {
+    for (const n of nodes) {
+      if (n.type === "submenu") walk(n.children, [...path, n.label]);
+      else if (n.kind !== "label" && !out.has(n.command))
+        out.set(n.command, { path, leaf: n });
+    }
+  };
+  for (const [top, nodes] of menus) walk(nodes, [top]);
+  return out;
+}
+
 /** Core menus keep their fixed order; context menus append after them,
  *  alphabetically. */
 function topLevelOrder(label: string): number {
