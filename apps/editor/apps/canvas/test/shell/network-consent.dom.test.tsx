@@ -27,14 +27,16 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { createEditorScope, EditorScopeProvider } from "@paged-media/shell";
+import {
+  createEditorScope,
+  EditorScopeProvider,
+  setEditorStorage,
+  type StorageAdapter,
+} from "@paged-media/shell";
 import type { ConsentResult } from "@paged-media/plugin-api";
 
 import { ConsentDialog } from "../../src/plugins/ConsentDialog";
-import {
-  createEditorConsentBackend,
-  type GrantStorage,
-} from "../../src/plugins/plugin-consent";
+import { createEditorConsentBackend } from "../../src/plugins/plugin-consent";
 
 afterEach(() => cleanup());
 
@@ -42,24 +44,34 @@ const PLUGIN = "media.paged.data";
 const OPEN = "https://data.example.org";
 const BLOCKED = "https://tracker.example.net";
 
-function memoryStorage(): GrantStorage & { map: Map<string, string> } {
+/** This browser's storage, shared by the editors on the page. */
+function memoryStorage(): StorageAdapter & { map: Map<string, string> } {
   const map = new Map<string, string>();
   return {
     map,
     getItem: (k) => map.get(k) ?? null,
     setItem: (k, v) => void map.set(k, v),
+    removeItem: (k) => void map.delete(k),
   };
+}
+
+/** An editor's scope over the page's storage. */
+function scopeOver(storage: StorageAdapter) {
+  const scope = createEditorScope();
+  setEditorStorage(scope, storage);
+  return scope;
 }
 
 /** An editor on the page: its scope, its consent backend, its prompt in
  *  its own root. */
-function editor(storage: GrantStorage, name: string) {
-  const consent = createEditorConsentBackend({ storage });
+function editor(storage: StorageAdapter, name: string) {
+  const scope = scopeOver(storage);
+  const consent = createEditorConsentBackend({ scope });
   const root = document.createElement("div");
   root.dataset.editor = name;
   document.body.append(root);
   render(
-    <EditorScopeProvider scope={createEditorScope()}>
+    <EditorScopeProvider scope={scope}>
       <ConsentDialog controller={consent.controller} />
     </EditorScopeProvider>,
     { container: root },
@@ -155,7 +167,9 @@ describe("Direct Layout 13.24: Allow network access?", () => {
     expect(first.consent.backend.grants!(PLUGIN)).toEqual([OPEN]);
 
     // A reopened session holds nothing, and nothing was stored.
-    const reopened = createEditorConsentBackend({ storage });
+    const reopened = createEditorConsentBackend({
+      scope: scopeOver(storage),
+    });
     expect(reopened.backend.grants!(PLUGIN)).toEqual([]);
     expect(storage.map.size).toBe(0);
   });

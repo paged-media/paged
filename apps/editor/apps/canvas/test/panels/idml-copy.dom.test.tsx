@@ -24,7 +24,6 @@
 // and its save destination as they were.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { fireEvent } from "@testing-library/react";
 
 import { saveTargetOf } from "@paged-media/shell";
 

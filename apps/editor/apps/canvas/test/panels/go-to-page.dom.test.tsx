@@ -34,6 +34,7 @@ import {
   useEditorScope,
 } from "@paged-media/shell";
 
+import type { NavigateCamera } from "../../src/app/integration/types";
 import { usePageGoTo } from "../../src/app/integration/use-page-go-to";
 import { findStoreOf, patchFind } from "../../src/find/find-state";
 import { GoToDialog } from "../../src/find/find-ui";
@@ -50,7 +51,11 @@ function GoToWithCamera() {
   const scope = useEditorScope();
   const { camera, setCamera, peekViewportSize } = useCamera();
   const { handle } = useDocument();
-  const navigateCamera = useAnimatedCamera(camera, setCamera);
+  const animate = useAnimatedCamera(camera, setCamera);
+  // The app's explicit navigation: the tween that records the place it
+  // leaves (canvas-app-integration's `navigateCamera`).
+  const navigateCamera: NavigateCamera = (target, arrival) =>
+    animate(target, { arrival });
   usePageGoTo({
     client,
     peekViewportSize,
