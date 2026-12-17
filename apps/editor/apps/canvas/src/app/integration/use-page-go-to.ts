@@ -91,7 +91,10 @@ export function usePageGoTo({
         vh,
       );
       if (!cam) return false;
-      navigateCamera(cam);
+      navigateCamera(cam, {
+        strategy: fit === "page" ? "fitPage" : "manual",
+        pageIds: [pageId],
+      });
       return true;
     });
     return () => pages.setPageGoTo(null);

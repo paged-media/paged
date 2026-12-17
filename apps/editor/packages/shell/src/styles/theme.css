@@ -327,6 +327,45 @@
   --chrome-modebar-h: 42px;
 }
 
+/* The interface's text size (state/text-size.ts): 13 px is the reference;
+   14 and 15 px raise the base size of the chrome's text, and the row and
+   control heights of each density grow with it so a label still fits. */
+[data-paged-editor][data-text-size="14"] {
+  font-size: 14px;
+  --density-row-h: 30px;
+  --density-control-h: 34px;
+}
+
+[data-paged-editor][data-text-size="15"] {
+  font-size: 15px;
+  --density-row-h: 32px;
+  --density-control-h: 36px;
+}
+
+[data-paged-editor][data-density="comfortable"][data-text-size="14"] {
+  font-size: 14px;
+  --density-row-h: 34px;
+  --density-control-h: 38px;
+}
+
+[data-paged-editor][data-density="comfortable"][data-text-size="15"] {
+  font-size: 15px;
+  --density-row-h: 36px;
+  --density-control-h: 40px;
+}
+
+[data-paged-editor][data-density="compact"][data-text-size="14"] {
+  font-size: 14px;
+  --density-row-h: 27px;
+  --density-control-h: 30px;
+}
+
+[data-paged-editor][data-density="compact"][data-text-size="15"] {
+  font-size: 15px;
+  --density-row-h: 29px;
+  --density-control-h: 32px;
+}
+
 /* ── DARK — deep zinc, the lifted blue accent, a near-black canvas
  *    surround so the pages pop. ─────────────────────────────────── */
 .dark {

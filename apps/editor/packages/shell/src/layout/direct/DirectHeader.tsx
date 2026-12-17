@@ -25,7 +25,8 @@
 // The menus are the editor's one MenuBar (chrome/menu); the search entry
 // opens the command palette; the workspace selector chooses among the
 // registered workflow modes (a placeholder mode is not offered, as in the
-// mode switcher); Export runs the PDF export and lists the other export
+// mode switcher) and the user's saved workspaces, and saves, renames,
+// deletes and resets them (WorkspaceDialogs.tsx); Export runs the PDF export and lists the other export
 // commands the File ▸ Export menu holds. A profile that lists the
 // header's items replaces the right-hand cluster with them, as in the
 // cockpit's header.
@@ -44,8 +45,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
@@ -56,7 +59,10 @@ import { useRegistryView } from "../../state/live";
 import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
 import { useWorkflowMode } from "../../state/workflow-mode-context";
+import { useDirectLayout } from "./direct-layout-state";
+import { isNamed, namedWorkspaces } from "./layout-model";
 import { DL } from "./messages";
+import { openWorkspaceDialog } from "./workspace-dialog-store";
 
 /** The export the split button's face runs. */
 export const PRIMARY_EXPORT = "paged.file.exportPdf";
@@ -125,18 +131,25 @@ function SearchEntry() {
   );
 }
 
-/** The workflow modes, as workspaces (named workspaces arrive in SH-2). */
+/** The workspaces: the workflow modes' own and the user's saved ones
+ *  (07.04), with Save as…, Rename…, Delete and Reset…. Choosing one is not
+ *  an undo step; the others are. */
 function WorkspaceSelector() {
   const strings = useStrings();
+  const scope = useEditorScope();
   const modes = useRegistryView(useRegistries().modes);
-  const { mode, setMode } = useWorkflowMode();
+  const layout = useDirectLayout();
+  const { mode } = useWorkflowMode();
   const list = modes.list().filter((m) => !m.placeholder || m.id === mode);
-  if (list.length < 2) return null;
-  const current = modes.get(mode)?.title ?? mode;
+  const saved = namedWorkspaces(layout.layout);
+  if (list.length < 2 && saved.length === 0) return null;
+  const key = layout.name;
+  const named = isNamed(layout.layout.workspaces[key]);
+  const current = named ? key : (modes.get(key)?.title ?? key);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        data-dl-workspace={mode}
+        data-dl-workspace={key}
         aria-label={strings.t(DL.workspace, { name: current })}
         style={selectorStyle}
       >
@@ -146,10 +159,11 @@ function WorkspaceSelector() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={4}>
         <DropdownMenuRadioGroup
-          value={mode}
-          onValueChange={(id) => setMode(id)}
+          value={key}
+          onValueChange={(id) => layout.chooseWorkspace(id)}
           aria-label={strings.t(DL.workspaces)}
         >
+          <DropdownMenuLabel>{strings.t(DL.modesHeading)}</DropdownMenuLabel>
           {list.map((m) => (
             <DropdownMenuRadioItem
               key={m.id}
@@ -159,7 +173,46 @@ function WorkspaceSelector() {
               {m.title}
             </DropdownMenuRadioItem>
           ))}
+          {saved.length > 0 && (
+            <DropdownMenuLabel>{strings.t(DL.savedHeading)}</DropdownMenuLabel>
+          )}
+          {saved.map((w) => (
+            <DropdownMenuRadioItem
+              key={w.name}
+              value={w.name}
+              data-dl-workspace-option={w.name}
+            >
+              {w.name}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          data-dl-workspace-action="save"
+          onSelect={() => openWorkspaceDialog(scope, "save")}
+        >
+          {strings.t(DL.saveWorkspaceAs)}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          data-dl-workspace-action="rename"
+          disabled={!named}
+          onSelect={() => openWorkspaceDialog(scope, "rename")}
+        >
+          {strings.t(DL.renameWorkspace)}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          data-dl-workspace-action="delete"
+          disabled={!named}
+          onSelect={() => layout.deleteWorkspace(key)}
+        >
+          {strings.t(DL.deleteWorkspace)}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          data-dl-workspace-action="reset"
+          onSelect={() => openWorkspaceDialog(scope, "reset")}
+        >
+          {strings.t(DL.resetWorkspace)}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

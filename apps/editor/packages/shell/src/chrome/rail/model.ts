@@ -22,7 +22,7 @@
 // the persisted "last used" face of each group. Pure: no React.
 
 import { t } from "@paged-media/strings";
-import { isRecord, parseStored } from "../../lib/stored-settings";
+import { isRecord } from "../../lib/stored-settings";
 import {
   BUILT_IN_TOOL_CLUSTERS,
   type ToolClusterId,
@@ -31,7 +31,8 @@ import {
   type ToolSectionId,
 } from "../../registries/tool";
 import type { EditContextContribution } from "../../registries/edit-context";
-import type { StorageAdapter } from "../../state/storage";
+import type { EditorScope } from "../../state/editor-scope";
+import { storedSetting } from "../../state/stored-setting";
 import { TOOL_RAIL } from "../messages";
 
 export const SECTION_ORDER: ToolSectionId[] = [
@@ -206,39 +207,34 @@ export function deriveSections(
   }));
 }
 
-/** The persisted "last used" faces (a module function: the React Compiler
- *  does not compile a component with a conditional inside a `try`). */
-export function readLastUsed(
-  storage: StorageAdapter,
-): Record<ToolGroupId, string> {
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(LAST_USED_STORAGE_KEY);
-  } catch {
-    return {};
-  }
-  // Shape-checked (SH-104, ADR 247): valid JSON that is not an object
-  // (`null`, a number) or a face that is not a tool id reads as unset,
-  // so the group shows its default face instead of breaking the rail.
-  const stored = parseStored(raw);
-  if (!isRecord(stored)) return {};
+/** The persisted "last used" face of each group: a record of tool ids. */
+export const TOOL_RAIL_LAST_USED_SETTING = storedSetting<
+  Record<string, unknown>
+>(LAST_USED_STORAGE_KEY, {}, isRecord);
+
+/** The persisted "last used" faces of `scope`'s editor (a module function:
+ *  the React Compiler does not compile a component with a conditional
+ *  inside a `try`). Shape-checked (SH-104, ADR 247): valid JSON that is
+ *  not an object (`null`, a number) or a face that is not a tool id reads
+ *  as unset, so the group shows its default face instead of breaking the
+ *  rail. */
+export function readLastUsed(scope: EditorScope): Record<ToolGroupId, string> {
   const out: Record<string, string> = {};
-  for (const [group, tool] of Object.entries(stored)) {
+  for (const [group, tool] of Object.entries(
+    TOOL_RAIL_LAST_USED_SETTING.read(scope),
+  )) {
     if (typeof tool === "string") out[group] = tool;
   }
   return out as Record<ToolGroupId, string>;
 }
 
-/** Persist the faces, after each change. */
+/** Persist the faces, after each change (storage unavailable, private
+ *  mode: the faces reset on reload). */
 export function writeLastUsed(
-  storage: StorageAdapter,
+  scope: EditorScope,
   lastUsed: Record<ToolGroupId, string>,
 ): void {
-  try {
-    storage.setItem(LAST_USED_STORAGE_KEY, JSON.stringify(lastUsed));
-  } catch {
-    // Storage unavailable (private mode) — faces just reset on reload.
-  }
+  TOOL_RAIL_LAST_USED_SETTING.write(scope, lastUsed);
 }
 
 /** "shift+p" → "⇧P", "=" → "=". Display only. */

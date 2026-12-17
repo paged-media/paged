@@ -56,6 +56,72 @@ export {
   type StorageAdapter,
 } from "./state/storage";
 export {
+  flagCodec,
+  JSON_CODEC,
+  liveSetting,
+  NUMBER_CODEC,
+  storedSetting,
+  TEXT_CODEC,
+  type LiveSetting,
+  type LiveSettingOptions,
+  type SettingChecks,
+  type SettingCodec,
+  type StoredSetting,
+  type StoredSettingOptions,
+} from "./state/stored-setting";
+export {
+  bindSetting,
+  boundSettingIds,
+  settingBinding,
+  type SettingBinding,
+} from "./settings/bindings";
+// Direct Layout ST — the Settings directory: its window, its pages, the
+// host's settings policy and the reset contract.
+export {
+  closeSettings,
+  openSettings,
+  revertSettings,
+  settingsView,
+  type SettingsTarget,
+  type SettingsView,
+} from "./settings/session";
+export {
+  applyHostSettingsPolicy,
+  hostProvided,
+  hostSettingsPolicy,
+  isHostLocked,
+  setHostSettingsPolicy,
+  useHostSettingsPolicy,
+  type HostManaged,
+  type HostProvidedSetting,
+  type HostSettingsPolicy,
+} from "./settings/host-policy";
+export { applyReset, planReset, type ResetPlan } from "./settings/reset";
+export { registerSettingsPage } from "./settings/pages";
+export {
+  Choices as SettingsChoices,
+  PageNote as SettingsNote,
+  SettingRow,
+  Toggle as SettingsToggle,
+} from "./settings/rows";
+export {
+  DIRECTORY_ENTRIES,
+  directoryEntry,
+  type DirectoryEntry,
+  type SettingsPageId,
+} from "./settings/directory";
+export { SETTINGS_COMMAND } from "./settings/SettingsDialog";
+export { useSetting } from "./settings/use-bindings";
+export {
+  DEFAULT_TEXT_SIZE,
+  getTextSize,
+  setTextSize,
+  TEXT_SIZE_SETTING,
+  TEXT_SIZES,
+  useTextSize,
+  type TextSize,
+} from "./state/text-size";
+export {
   EditorRoot,
   editorRootOf,
   listenForEditorKeys,
@@ -184,9 +250,47 @@ export {
   createNavigationHistory,
   NAVIGATION_HISTORY_LIMIT,
   sameView,
+  type Arrival,
+  type Location,
+  type LocationDoor,
+  type LocationSelection,
+  type NavigationEntry,
   type NavigationHistory,
   type NavigationHistoryState,
+  type NavigationTrail,
+  type ZoomStrategy,
 } from "./state/navigation-history";
+export {
+  elementAddress,
+  objectTarget,
+  rangeTarget,
+  requestFor,
+  sameTarget,
+  targetKey,
+  type ObjectIdentity,
+  type RangeIdentity,
+  type TargetIdentity,
+  type TargetRequest,
+} from "./state/target-identity";
+export {
+  bindLocationCamera,
+  locationText,
+  type LocationCamera,
+} from "./state/location-trail";
+// The page selection: the pages picked in the Pages panel, apart from the
+// viewed spread and the object selection.
+export {
+  clearPageSelection,
+  getPageSelection,
+  pageRange,
+  pageSelectionIn,
+  pagesPhrase,
+  pickPage,
+  setPageSelection,
+  subscribePageSelection,
+  usePageSelection,
+  type PagePick,
+} from "./state/page-selection";
 export {
   currentPageIndex,
   pageAtDocumentPoint,
@@ -1011,9 +1115,54 @@ export {
   type DirectLayoutRequest,
 } from "./layout/direct/flag";
 export {
+  MOVE_PANEL_COMMAND,
   WORKSPACE_REDO_COMMAND,
   WORKSPACE_UNDO_COMMAND,
 } from "./layout/direct/direct-layout-state";
+export {
+  allocateWorkspace,
+  groupMinHeight,
+  NOTHING_HIDDEN,
+  type Allocation,
+  type AllocatorInput,
+  type BarAllocation,
+} from "./layout/direct/allocator";
+export {
+  followSelection,
+  lockPanel,
+  panelLocksOf,
+  type PanelLock,
+  type PanelLocks,
+} from "./layout/direct/PanelLock";
+// The Focus workspace's regions (the brief's 07.12) and the shelf's
+// check status (07.11), SH-2.
+export {
+  DEFAULT_FOCUS_REGIONS,
+  FOCUS_REGIONS_KEY,
+  focusRegionsOf,
+  readFocusRegions,
+  setFocusRegions,
+  type FocusRegions,
+} from "./layout/direct/focus-regions";
+export { FOCUS_OPTIONS_COMMAND } from "./layout/direct/FocusOptionsDialog";
+export {
+  checkStatusOf,
+  type CheckStatus,
+  type CheckTone,
+} from "./layout/direct/check-status";
+// The panel-hide chord (ADR 1201 D-03, amendment of 2026-12-17).
+export {
+  CHROME_CHORD_KEY,
+  DEFAULT_CHROME_CHORDS,
+  checkChromeChord,
+  chordOfEvent,
+  chromeToggleChord,
+  normalizeChord,
+  setChromeToggleChord,
+  type ChordCheck,
+  type ChordRefusal,
+} from "./focus/chrome-chord";
+export { CHROME_CHORD_COMMAND } from "./shell/registration/useChromeToggles";
 
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {

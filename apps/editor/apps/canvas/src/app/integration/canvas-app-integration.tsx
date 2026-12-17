@@ -19,6 +19,7 @@
 
 import { useCallback, useEffect, useEffectEvent } from "react";
 import {
+  bindLocationCamera,
   useCamera,
   useCanvasClient,
   useContentSelection,
@@ -26,6 +27,7 @@ import {
   useRegistries,
   useSelection,
   useEditContextStack,
+  type Arrival,
 } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
 import { problemsOf } from "../../panels/review/problems-store";
@@ -113,8 +115,18 @@ export function CanvasAppIntegration() {
   // (UXI-CAM-016, editor ADR "Navigation history and one current page").
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const navigateCamera = useCallback(
-    (target: Camera) => animateCamera(target, { record: true }),
+    (target: Camera, arrival?: Arrival) =>
+      animateCamera(target, { record: true, arrival }),
     [animateCamera],
+  );
+  // The location trail's returns animate as every navigation does.
+  useEffect(
+    () =>
+      bindLocationCamera(instance.scope, {
+        animate: (target) => animateCamera(target),
+        destination: cameraDestination,
+      }),
+    [instance.scope, animateCamera, cameraDestination],
   );
   // Back and Forward places belong to one document: a new one starts
   // with none.

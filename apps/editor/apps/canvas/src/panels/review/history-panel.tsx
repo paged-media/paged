@@ -51,10 +51,12 @@ import {
   PanelToolbar,
   ToolbarBtn,
   currentLibraryDocument,
-  editorStorage,
   getLibrary,
+  NUMBER_CODEC,
+  storedSetting,
   useOptionalEditContextStack,
   usePaged,
+  type EditorScope,
   type PanelProps,
 } from "@paged-media/shell";
 import type { EditContextHistory } from "@paged-media/plugin-api";
@@ -740,33 +742,34 @@ function ContextSteps({ history }: { history: EditContextHistory }) {
   );
 }
 
-function readDepthPref(
-  scope: Parameters<typeof editorStorage>[0],
-): number | null {
-  try {
-    const raw = Number(editorStorage(scope).getItem(HISTORY_DEPTH_KEY));
-    return Number.isInteger(raw) && raw >= 1 && raw <= 10000 ? raw : null;
-  } catch {
-    return null;
-  }
+/** The undo depth the engine applied last, as its decimal text; unset
+ *  (nothing sent to the worker) until the user picks one. */
+export const HISTORY_DEPTH_SETTING = storedSetting<number>(
+  HISTORY_DEPTH_KEY,
+  10000,
+  (depth) =>
+    typeof depth === "number" &&
+    Number.isInteger(depth) &&
+    depth >= 1 &&
+    depth <= 10000,
+  { codec: NUMBER_CODEC },
+);
+
+function readDepthPref(scope: EditorScope): number | null {
+  return HISTORY_DEPTH_SETTING.peek(scope) ?? null;
 }
 
-function writeDepthPref(
-  scope: Parameters<typeof editorStorage>[0],
-  depth: number,
-): void {
-  try {
-    editorStorage(scope).setItem(HISTORY_DEPTH_KEY, String(depth));
-  } catch {
-    /* storage refused: the depth still applies for this session */
-  }
+/** Keep `depth` (storage refused: the depth still applies for this
+ *  session). */
+function writeDepthPref(scope: EditorScope, depth: number): void {
+  HISTORY_DEPTH_SETTING.write(scope, depth);
 }
 
 /** Ask the engine for history depth `depth`, and keep the depth it applied
  *  as the preference. A refusal or a failure stores nothing: `applied` is
  *  null and `reason` says why. */
 async function applyDepth(
-  scope: Parameters<typeof editorStorage>[0],
+  scope: EditorScope,
   store: { setDepth(depth: number): Promise<number> },
   depth: number,
 ): Promise<{ applied: number | null; reason: string }> {
@@ -786,7 +789,7 @@ async function applyDepth(
  *  keeps it across document loads. The app calls it once when its client
  *  is up; nothing is sent while the preference is unset. */
 export function applyHistoryDepthPreference(
-  scope: Parameters<typeof editorStorage>[0],
+  scope: EditorScope,
   client: { setHistoryDepth(depth: number): Promise<number> },
 ): void {
   const depth = readDepthPref(scope);

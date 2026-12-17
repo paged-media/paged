@@ -82,7 +82,7 @@ import {
   setDataDropHandler,
 } from "@paged-media/shell";
 import { placeDropped } from "../document/data-drop";
-import { cockpitActionsOf, editorStorage } from "@paged-media/shell";
+import { cockpitActionsOf } from "@paged-media/shell";
 import { referenceTypedCommands } from "@paged-media/helpers";
 import { referenceDoorOf } from "../commands/reference-commands";
 import { appCatalogRegistry } from "../panels/catalog-registry";
@@ -392,7 +392,7 @@ export function PluginBundles() {
     // scripts reach generation through paged.ml.generate / paged.ml.edit.
     const mlBackend = hostOptions.shared.ml;
     const mlService = mlBackend
-      ? createEditorMlService(mlBackend, editorStorage(scope))
+      ? createEditorMlService(mlBackend, scope)
       : null;
     const mlCommands = mlBackend
       ? objects.registry.register({

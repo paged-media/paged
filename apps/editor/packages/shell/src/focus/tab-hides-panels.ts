@@ -32,16 +32,8 @@
 // page's localStorage on its own page, the host's storage when embedded:
 // `apps/editor/scripts/settings-inventory.json`).
 
-import { useSyncExternalStore } from "react";
-
-import {
-  createValueStore,
-  scoped,
-  useScoped,
-  type EditorScope,
-  type ValueStore,
-} from "../state/editor-scope";
-import { editorStorage } from "../state/storage";
+import type { EditorScope } from "../state/editor-scope";
+import { flagCodec, liveSetting, storedSetting } from "../state/stored-setting";
 
 /** The storage key (settings-inventory.json, `paged.keyboard.tabHidesPanels`). */
 export const TAB_HIDES_PANELS_KEY = "paged.keyboard.tabHidesPanels";
@@ -52,37 +44,25 @@ export const TOGGLE_CHROME_COMMAND = "paged.view.toggleChrome";
 /** The command that flips the preference. */
 export const TAB_HIDES_PANELS_COMMAND = "paged.preferences.tabHidesPanels";
 
-function stored(scope: EditorScope): boolean {
-  try {
-    return editorStorage(scope).getItem(TAB_HIDES_PANELS_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-const PREFERENCE = scoped("tabHidesPanels", (scope): ValueStore<boolean> =>
-  createValueStore(stored(scope)),
+/** On is stored as "true"; off removes the stored value. */
+export const TAB_HIDES_PANELS_SETTING = liveSetting(
+  storedSetting<boolean>(TAB_HIDES_PANELS_KEY, false, undefined, {
+    codec: flagCodec("true", null),
+  }),
 );
 
 /** Does Tab on a clicked-into canvas hide the chrome in `scope`'s editor? */
 export function tabHidesPanels(scope: EditorScope): boolean {
-  return scope.get(PREFERENCE).get();
+  return TAB_HIDES_PANELS_SETTING.get(scope);
 }
 
-/** Set the preference (persisted; off removes the stored value). */
+/** Set the preference (persisted; off removes the stored value). A
+ *  sandbox that refuses storage keeps the value for this session. */
 export function setTabHidesPanels(scope: EditorScope, on: boolean): void {
-  scope.get(PREFERENCE).set(on);
-  try {
-    const storage = editorStorage(scope);
-    if (on) storage.setItem(TAB_HIDES_PANELS_KEY, "true");
-    else storage.removeItem(TAB_HIDES_PANELS_KEY);
-  } catch {
-    // A sandbox that refuses storage keeps the value for this session.
-  }
+  TAB_HIDES_PANELS_SETTING.set(scope, on);
 }
 
 /** The preference, read during render. */
 export function useTabHidesPanels(): boolean {
-  const store = useScoped(PREFERENCE);
-  return useSyncExternalStore(store.subscribe, store.get, store.get);
+  return TAB_HIDES_PANELS_SETTING.use();
 }

@@ -21,16 +21,21 @@
 // ones as stored (`paged.exportPdf.presets.v1`).
 
 import { EXPORT_PDF } from "../messages";
-import {
-  isRecord,
-  parseStored,
-  readStoredShape,
-} from "../../lib/stored-settings";
-import type { StorageAdapter } from "../../state/storage";
+import { isRecord, readStoredShape } from "../../lib/stored-settings";
+import type { EditorScope } from "../../state/editor-scope";
+import { storedSetting } from "../../state/stored-setting";
 import { FORM_CHECKS, PDF_FORM_DEFAULTS, type PdfFormState } from "./options";
 
 /** The user's named presets (ADR 247 shape check, entry by entry). */
 const PRESETS_KEY = "paged.exportPdf.presets.v1";
+
+/** The stored list; each entry is checked as it is read
+ *  (`loadPdfPresets`). */
+export const PDF_PRESETS_SETTING = storedSetting<unknown[]>(
+  PRESETS_KEY,
+  [],
+  Array.isArray,
+);
 
 /** The fields a preset sets: everything but the pages and the profile,
  *  which belong to the document at hand. */
@@ -116,17 +121,9 @@ export function presetChoices(
 
 /** The user's presets as stored: an entry without a name, or with a field
  *  the dialog does not offer, keeps only what it may (ADR 247). */
-export function loadPdfPresets(storage: StorageAdapter): StoredPreset[] {
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(PRESETS_KEY);
-  } catch {
-    return [];
-  }
-  const stored = parseStored(raw);
-  if (!Array.isArray(stored)) return [];
+export function loadPdfPresets(scope: EditorScope): StoredPreset[] {
   const out: StoredPreset[] = [];
-  for (const entry of stored.slice(0, MAX_PRESETS)) {
+  for (const entry of PDF_PRESETS_SETTING.read(scope).slice(0, MAX_PRESETS)) {
     if (!isRecord(entry) || typeof entry.name !== "string") continue;
     const name = entry.name.trim();
     if (!name) continue;
@@ -156,14 +153,11 @@ export function withSavedPreset(
 
 /** Store the user's presets. */
 export function storePdfPresets(
-  storage: StorageAdapter,
+  scope: EditorScope,
   presets: readonly StoredPreset[],
 ) {
-  try {
-    storage.setItem(PRESETS_KEY, JSON.stringify(presets));
-  } catch {
-    /* quota — a preset is a convenience only */
-  }
+  // A quota refusal drops it: a preset is a convenience only.
+  PDF_PRESETS_SETTING.write(scope, [...presets]);
 }
 
 const MAX_PRESETS = 20;

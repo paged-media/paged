@@ -34,19 +34,21 @@ import {
   createValueStore,
   currentLibraryDocument,
   documentLoadsBegun,
-  editorStorage,
   getLibrary,
   libraryVersion,
   openFile,
   openLibraryDocument,
+  parseStored,
   recoveryOffers,
   pendWriteBackHandle,
   scoped,
+  storedSetting,
   subscribeLibrary,
   useEditorScope,
   usePaged,
   type EditorScope,
   type PagedEditor,
+  type SettingCodec,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -61,29 +63,31 @@ const M = defineMessages("app.sessionContinuity", {
   noPermission: "the browser did not allow reading the file",
 });
 
-/** The library document stored as open last, by a shape check (ADR 247). */
+/** Kept as `{ "id": "<library id>" }`; nothing to reopen, by the key's
+ *  absence. */
+const LAST_DOCUMENT_CODEC: SettingCodec<string | null> = {
+  decode: (raw) => (parseStored(raw) as { id?: unknown } | null)?.id,
+  encode: (id) => (id === null ? null : JSON.stringify({ id })),
+};
+
+/** The library document open last, by a shape check (ADR 247): storage
+ *  unreadable or the entry malformed, there is no document to reopen. */
+export const LAST_DOCUMENT_SETTING = storedSetting<string | null>(
+  LAST_DOCUMENT_KEY,
+  null,
+  (id) => typeof id === "string" && id.length > 0,
+  { codec: LAST_DOCUMENT_CODEC },
+);
+
+/** The library document stored as open last. */
 export function readLastDocument(scope: EditorScope): string | null {
-  try {
-    const raw = editorStorage(scope).getItem(LAST_DOCUMENT_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    const id = (parsed as { id?: unknown } | null)?.id;
-    return typeof id === "string" && id.length > 0 ? id : null;
-  } catch {
-    // Storage unreadable or the entry malformed: there is no document to
-    // reopen.
-    return null;
-  }
+  return LAST_DOCUMENT_SETTING.read(scope);
 }
 
+/** Remember `id` (null forgets it); storage blocked, the next start opens
+ *  nothing, as before. */
 function writeLastDocument(scope: EditorScope, id: string | null): void {
-  try {
-    const storage = editorStorage(scope);
-    if (id === null) storage.removeItem(LAST_DOCUMENT_KEY);
-    else storage.setItem(LAST_DOCUMENT_KEY, JSON.stringify({ id }));
-  } catch {
-    /* storage blocked: the next start opens nothing, as before */
-  }
+  LAST_DOCUMENT_SETTING.write(scope, id);
 }
 
 /** Whether the start is decided: the recovery journal has said what it

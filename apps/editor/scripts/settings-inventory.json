@@ -1,11 +1,16 @@
 {
-  "description": "Every configuration option the editor declares: persisted preferences and UI state, export options, feature flags, in-memory view options and URL flags. The source of truth for the setting: surface ids (setting:<id>). apps/canvas/test/unit/settings/storage-inventory.test.ts keeps it honest: every browser-storage call site in apps/editor (localStorage/sessionStorage getItem/setItem/removeItem/key/clear, indexedDB.open, navigator.storage.getDirectory) must be claimed by exactly one entry below (settings or excluded), and every entry's source must still hold its marker and its call sites. Tool options (<toolId>.<key>) are not listed: the gate enumerates them from the tool declarations. `sites` lists [method, first-argument expression] as written at the call site, comments ignored, whitespace collapsed.",
+  "description": "Every configuration option the editor declares: persisted preferences and UI state, export options, feature flags, in-memory view options and URL flags. The source of truth for the setting: surface ids (setting:<id>). apps/canvas/test/unit/settings/storage-inventory.test.ts keeps it honest: every browser-storage call site in apps/editor (localStorage/sessionStorage getItem/setItem/removeItem/key/clear, indexedDB.open, navigator.storage.getDirectory) must be claimed by exactly one entry below (settings or excluded), and every entry's source must still hold its marker and its call sites. Tool options (<toolId>.<key>) are not listed: the gate enumerates them from the tool declarations. `sites` lists [method, first-argument expression] as written at the call site, comments ignored, whitespace collapsed. The directory fields (Direct Layout ST, the brief's ch12 and ch34): `scope` is whose the value is (app: this browser's personal preference; workspace: the current workspace's arrangement; publication: the active document; session: the temporary view, gone at the end of the session; host: set by the launch link or the embedding host, never by a local reset); `section` the Settings page that shows it (null: no Settings row, its owner shows it); `label` the row's name; `resetGroup` the reset that restores it (null: none does); `protected` user data a reset never deletes (actions, export presets, recovery drafts, the library, licences). packages/shell/src/settings/directory.json is generated from these fields (scripts/settings-directory.mjs).",
   "settings": [
     {
       "id": "paged.ml.settings",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.ml.settings",
+      "scope": "app",
+      "section": "models",
+      "label": "Models and processing",
+      "resetGroup": null,
+      "protected": true,
       "default": {
         "variants": {},
         "acknowledged": {}
@@ -13,70 +18,92 @@
       "effect": "Settings ▸ Models (editor ADR 290): the quantisation chosen per model and the licences acknowledged, by licence id (a changed licence asks again); read field by field (ADR 247)",
       "source": "apps/editor/apps/canvas/src/ml/service.ts",
       "marker": "\"paged.ml.settings\"",
-      "sites": [
-        ["getItem", "ML_SETTINGS_KEY"],
-        ["setItem", "ML_SETTINGS_KEY"]
-      ]
+      "sites": [["storedSetting", "ML_SETTINGS_KEY"]]
     },
     {
       "id": "paged.theme",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.theme",
+      "scope": "app",
+      "section": "appearance",
+      "label": "Interface appearance",
+      "resetGroup": "appearance",
+      "protected": false,
       "default": "system",
       "values": ["system", "light", "dark"],
       "effect": "the `dark` class on the editor's root element ([data-paged-editor]); System follows `prefers-color-scheme` as it changes and is not written until a choice is made (Edit ▸ Settings ▸ Theme, the header's toggle; editor ADR 1248 DL-D4)",
       "source": "apps/editor/packages/shell/src/state/theme-context.tsx",
       "marker": "\"paged.theme\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.density",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.density",
+      "scope": "app",
+      "section": "density",
+      "label": "Interface density",
+      "resetGroup": "appearance",
+      "protected": false,
       "default": "professional",
       "values": ["comfortable", "professional", "compact"],
       "effect": "the interface density: `data-density` on the editor's root element, which re-points the density tokens (control and row heights, icon size, panel padding and gaps, radii, the dock gutter, the chrome bars' heights); never the canvas zoom or the document (Edit ▸ Settings ▸ Interface density; editor ADR \"Density presets\"). `professional` is labelled Standard, the Direct Layout reference density (editor ADR 1248 DL-D3)",
       "source": "apps/editor/packages/shell/src/state/density.ts",
       "marker": "\"paged.density\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.contrast",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.contrast",
+      "scope": "app",
+      "section": "density",
+      "label": "Contrast",
+      "resetGroup": "appearance",
+      "protected": false,
       "default": "system",
       "values": ["system", "standard", "more"],
       "effect": "high contrast: `data-contrast` on the editor's root element (\"more\" for High, or for System while the operating system asks for more contrast), which re-points the theme's tokens to their high-contrast variant and draws the canvas overlays with a two-tone halo; never the document (Edit ▸ Settings ▸ Contrast; editor ADR \"High contrast and AA\")",
       "source": "apps/editor/packages/shell/src/state/contrast.ts",
       "marker": "\"paged.contrast\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
+    },
+    {
+      "id": "paged.textSize",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.textSize",
+      "scope": "app",
+      "section": "density",
+      "label": "Interface text size",
+      "resetGroup": "appearance",
+      "protected": false,
+      "default": 13,
+      "values": [13, 14, 15],
+      "effect": "the base size of the interface's text, in px: `data-text-size` on the editor's root element raises the chrome's font size and the row and control heights of each density with it (Settings ▸ Density and contrast, Direct Layout 12.05); never the canvas zoom or the document",
+      "source": "apps/editor/packages/shell/src/state/text-size.ts",
+      "marker": "\"paged.textSize\"",
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.units",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.units",
+      "scope": "app",
+      "section": "units",
+      "label": "Geometry",
+      "resetGroup": "units",
+      "protected": false,
       "default": "pt",
       "values": ["pt", "pc", "in", "mm", "cm", "px"],
       "effect": "the unit every geometry length is shown and read in (editor ADR 245); a typed unit converts",
-      "source": "apps/editor/packages/ui/src/inputs/document-unit.ts",
+      "source": "apps/editor/packages/shell/src/state/document-unit.tsx",
       "marker": "\"paged.units\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "\"paged.units\""]]
     },
     {
       "id": "paged.workflowMode",
@@ -84,15 +111,17 @@
       "storage": "localStorage",
       "key": "paged.workflowMode",
       "scoped": true,
+      "scope": "workspace",
+      "section": "stored",
+      "label": "Last workspace",
+      "resetGroup": "workspace",
+      "protected": false,
       "default": "design",
       "values": ["design", "content", "prepress", "data", "review", "export"],
       "effect": "the active workflow mode (cockpit slots, context toolbar, panel sets); any id an editor profile registers, else the first registered mode",
       "source": "apps/editor/packages/shell/src/state/workflow-mode-context.tsx",
       "marker": "\"paged.workflowMode\"",
-      "sites": [
-        ["getItem", "storageKey(scope)"],
-        ["setItem", "storageKey(scope)"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY_BASE"]]
     },
     {
       "id": "paged.cockpit.v1",
@@ -100,14 +129,16 @@
       "storage": "localStorage",
       "key": "paged.cockpit.v1",
       "scoped": true,
+      "scope": "workspace",
+      "section": "reset-workspace",
+      "label": "Panel groups and order",
+      "resetGroup": "workspace",
+      "protected": false,
       "default": {},
       "effect": "per mode: the right dock's open tabs and the active tab",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.v1\"",
-      "sites": [
-        ["getItem", "KEY(scope)"],
-        ["setItem", "KEY(scope)"]
-      ]
+      "sites": [["storedSetting", "KEY_BASE"]]
     },
     {
       "id": "paged.cockpit.docks.v1",
@@ -115,14 +146,16 @@
       "storage": "localStorage",
       "key": "paged.cockpit.docks.v1",
       "scoped": true,
+      "scope": "workspace",
+      "section": "reset-workspace",
+      "label": "Dock widths and open tabs",
+      "resetGroup": "workspace",
+      "protected": false,
       "default": {},
       "effect": "per workflow mode: the widths the left dock, the right dock and the form column were dragged to (240–480 px; a missing one is its default, 262 / 320 / 340) and whether the left dock stays pinned open on a laptop-width workspace (editor ADR \"Docks are resizable and the workspace adapts\")",
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "marker": "\"paged.cockpit.docks.v1\"",
-      "sites": [
-        ["getItem", "DOCKS_KEY(scope)"],
-        ["setItem", "DOCKS_KEY(scope)"]
-      ]
+      "sites": [["storedSetting", "DOCKS_KEY_BASE"]]
     },
     {
       "id": "paged.layout.v2",
@@ -131,6 +164,10 @@
       "key": "paged.layout.v2",
       "scoped": true,
       "scope": "workspace",
+      "section": "reset-workspace",
+      "label": "Direct Layout arrangement",
+      "resetGroup": "workspace",
+      "protected": false,
       "default": {
         "schemaVersion": 2,
         "workspaces": {},
@@ -153,6 +190,10 @@
       "storage": "localStorage",
       "key": "paged.workspace.directLayout",
       "scope": "workspace",
+      "section": "workspace-behavior",
+      "label": "Direct Layout workspace (preview)",
+      "resetGroup": "workspace",
+      "protected": false,
       "default": "off (absent)",
       "values": ["on", "off"],
       "effect": "Edit ▸ Settings ▸ Direct Layout workspace (preview): \"on\" starts the Direct Layout workspace instead of the cockpit at the next start, in a development or test build only (editor ADR 1251; a production build ignores it and does not offer the toggle); read through the editor's storage adapter",
@@ -164,39 +205,72 @@
       ]
     },
     {
+      "id": "paged.workspace.focusRegions",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.workspace.focusRegions",
+      "scope": "workspace",
+      "default": {
+        "contextToolbar": true,
+        "toolRail": false,
+        "docks": false,
+        "shelf": true
+      },
+      "effect": "View ▸ Focus workspace options… (the Direct Layout body; the brief's 07.12, editor ADR 1208 amendment of 2026-12-17): which regions stay visible while the Focus workspace is on (the context toolbar, the tools on the left, the panel docks, the page and zoom controls of the shelf); the header and the document row always clear. Preview, print simulation and the fit are not part of it. Read field by field (ADR 247) through the editor's storage adapter",
+      "source": "apps/editor/packages/shell/src/layout/direct/focus-regions.ts",
+      "marker": "\"paged.workspace.focusRegions\"",
+      "sites": [
+        ["getItem", "FOCUS_REGIONS_KEY"],
+        ["setItem", "FOCUS_REGIONS_KEY"]
+      ],
+      "section": "workspace-behavior",
+      "label": "Focus workspace regions",
+      "resetGroup": "workspace",
+      "protected": false
+    },
+    {
       "id": "paged.adaptiveWorkspace",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.adaptiveWorkspace",
+      "scope": "workspace",
+      "section": "workspace-behavior",
+      "label": "Window layout",
+      "resetGroup": "workspace",
+      "protected": false,
       "default": "on",
       "values": ["on", "off"],
       "effect": "whether the cockpit adapts to the width it is given (wide, laptop, narrow: the left dock a rail with a flyout, the docks overlays) or keeps its docks docked at every width (Edit ▸ Settings ▸ Adapt the workspace to the window; editor ADR \"Docks are resizable and the workspace adapts\")",
       "source": "apps/editor/packages/shell/src/cockpit/workspace-class.ts",
       "marker": "\"paged.adaptiveWorkspace\"",
-      "sites": [
-        ["getItem", "ADAPTIVE_KEY"],
-        ["setItem", "ADAPTIVE_KEY"]
-      ]
+      "sites": [["storedSetting", "ADAPTIVE_KEY"]]
     },
     {
       "id": "paged.toolRail.lastUsed",
       "kind": "persisted-ui-state",
       "storage": "localStorage",
       "key": "paged.toolRail.lastUsed",
+      "scope": "workspace",
+      "section": "stored",
+      "label": "Tool groups",
+      "resetGroup": "stored",
+      "protected": false,
       "default": {},
       "effect": "per tool group: the tool its rail slot shows",
       "source": "apps/editor/packages/shell/src/chrome/rail/model.ts",
       "marker": "\"paged.toolRail.lastUsed\"",
-      "sites": [
-        ["getItem", "LAST_USED_STORAGE_KEY"],
-        ["setItem", "LAST_USED_STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "LAST_USED_STORAGE_KEY"]]
     },
     {
       "id": "paged.palette.recents.v1",
       "kind": "persisted-ui-state",
       "storage": "localStorage",
       "key": "paged.palette.recents.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "Recent commands",
+      "resetGroup": "stored",
+      "protected": false,
       "default": [],
       "effect": "the command palette's Recent group (at most five ids, newest first); Clear recents removes it",
       "source": "apps/editor/packages/shell/src/chrome/palette-recents.ts",
@@ -212,20 +286,27 @@
       "kind": "persisted-ui-state",
       "storage": "localStorage",
       "key": "paged.inspector.disclosure.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "Inspector sections",
+      "resetGroup": "stored",
+      "protected": false,
       "default": {},
       "effect": "Properties' sections opened or collapsed by the user, per inspector kind (text, image, frame, page); a section not listed is open when common and collapsed when advanced (editor ADR 1217); read with a shape check (ADR 247)",
       "source": "apps/editor/apps/canvas/src/panels/inspector/inspector-disclosure.ts",
       "marker": "\"paged.inspector.disclosure.v1\"",
-      "sites": [
-        ["getItem", "DISCLOSURE_KEY"],
-        ["setItem", "DISCLOSURE_KEY"]
-      ]
+      "sites": [["storedSetting", "DISCLOSURE_KEY"]]
     },
     {
       "id": "paged.demoGuide.v1",
       "kind": "persisted-ui-state",
       "storage": "localStorage",
       "key": "paged.demoGuide.v1",
+      "scope": "app",
+      "section": "hints",
+      "label": "Demo guide",
+      "resetGroup": "keyboard",
+      "protected": false,
       "default": {
         "collapsed": false,
         "side": "left",
@@ -234,16 +315,18 @@
       "effect": "the live-demo guide: collapsed to its pill or open, the bottom corner it docks to, and whether its script shows",
       "source": "apps/editor/apps/canvas/src/playground/guide-prefs.ts",
       "marker": "\"paged.demoGuide.v1\"",
-      "sites": [
-        ["getItem", "GUIDE_PREFS_KEY"],
-        ["setItem", "GUIDE_PREFS_KEY"]
-      ]
+      "sites": [["storedSetting", "GUIDE_PREFS_KEY"]]
     },
     {
       "id": "paged.exportPdf.options.v1",
       "kind": "export-option",
       "storage": "localStorage",
       "key": "paged.exportPdf.options.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "PDF export choices",
+      "resetGroup": "stored",
+      "protected": false,
       "default": {
         "standard": "pdfx4",
         "outputIntentProfile": "",
@@ -265,59 +348,66 @@
       "effect": "the Export PDF dialog's form, and the options the export sends (a form stored with allPages: false reads as a range; editor ADR 1221)",
       "source": "apps/editor/packages/shell/src/chrome/export-pdf/options.ts",
       "marker": "\"paged.exportPdf.options.v1\"",
-      "sites": [
-        ["getItem", "OPTIONS_KEY"],
-        ["setItem", "OPTIONS_KEY"]
-      ]
+      "sites": [["storedSetting", "OPTIONS_KEY"]]
     },
     {
       "id": "paged.exportPdf.presets.v1",
       "kind": "export-option",
       "storage": "localStorage",
       "key": "paged.exportPdf.presets.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "PDF export presets",
+      "resetGroup": null,
+      "protected": true,
       "default": [],
       "effect": "the Export PDF dialog's named presets (editor ADR 1221): up to 20 entries of a name and the options a preset sets (not the pages or the profile), read entry by entry with the form's shape check (ADR 247)",
       "source": "apps/editor/packages/shell/src/chrome/export-pdf/presets.ts",
       "marker": "\"paged.exportPdf.presets.v1\"",
-      "sites": [
-        ["getItem", "PRESETS_KEY"],
-        ["setItem", "PRESETS_KEY"]
-      ]
+      "sites": [["storedSetting", "PRESETS_KEY"]]
     },
     {
       "id": "paged.newDocument.v1",
       "kind": "persisted-ui-state",
       "storage": "localStorage",
       "key": "paged.newDocument.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "New document preset",
+      "resetGroup": "stored",
+      "protected": false,
       "default": null,
       "effect": "File ▸ New document… opens with the setup last created (preset, size, pages, unit, bleed, margins, columns, gutter), read field by field (editor ADR 1220, ADR 247); with none stored, one page of the locale's paper",
       "source": "apps/editor/packages/shell/src/chrome/NewDocumentDialog.tsx",
       "marker": "\"paged.newDocument.v1\"",
-      "sites": [
-        ["getItem", "NEW_DOCUMENT_KEY"],
-        ["setItem", "NEW_DOCUMENT_KEY"]
-      ]
+      "sites": [["storedSetting", "NEW_DOCUMENT_KEY"]]
     },
     {
       "id": "paged.session.lastDocument.v1",
       "kind": "persisted-ui-state",
       "storage": "localStorage",
       "key": "paged.session.lastDocument.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "Last library file",
+      "resetGroup": "stored",
+      "protected": false,
       "default": null,
       "effect": "the library document open last ({ id }), reopened at the next start when the recovery journal offers nothing and nothing else opened a document; forgotten when the document is closed (UX audit F-06, editor ADR 1224; read with a shape check, ADR 247)",
       "source": "apps/editor/apps/canvas/src/document/session-continuity.ts",
       "marker": "\"paged.session.lastDocument.v1\"",
-      "sites": [
-        ["getItem", "LAST_DOCUMENT_KEY"],
-        ["setItem", "LAST_DOCUMENT_KEY"],
-        ["removeItem", "LAST_DOCUMENT_KEY"]
-      ]
+      "sites": [["storedSetting", "LAST_DOCUMENT_KEY"]]
     },
     {
       "id": "paged.export.image.v1",
       "kind": "export-option",
       "storage": "localStorage",
       "key": "paged.export.image.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "Image export choices",
+      "resetGroup": "stored",
+      "protected": false,
       "default": {
         "dpi": 150,
         "scope": "all",
@@ -328,77 +418,105 @@
       "effect": "the image output's resolution, page scope, format and quality",
       "source": "apps/editor/apps/canvas/src/panels/output/export-targets.ts",
       "marker": "\"paged.export.image.v1\"",
-      "sites": [
-        ["getItem", "IMAGE_KEY"],
-        ["setItem", "IMAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "IMAGE_KEY"]]
     },
     {
       "id": "paged.history.depth",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.history.depth",
+      "scope": "app",
+      "section": "history",
+      "label": "Maximum undo steps",
+      "resetGroup": "history",
+      "protected": false,
       "default": 10000,
       "values": [50, 100, 500, 1000, 10000],
       "effect": "how many undo steps the engine keeps (engine ADR 1030, editor ADR 285); set from the History panel, kept by the worker across loads",
       "source": "apps/editor/apps/canvas/src/panels/review/history-panel.tsx",
       "marker": "\"paged.history.depth\"",
-      "sites": [
-        ["getItem", "HISTORY_DEPTH_KEY"],
-        ["setItem", "HISTORY_DEPTH_KEY"]
-      ]
+      "sites": [["storedSetting", "HISTORY_DEPTH_KEY"]]
     },
     {
       "id": "paged.keyboard.tabHidesPanels",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.keyboard.tabHidesPanels",
+      "scope": "app",
+      "section": "keyboard",
+      "label": "Tab after clicking the canvas",
+      "resetGroup": "keyboard",
+      "protected": false,
       "default": false,
       "values": [false, true],
       "effect": "Edit ▸ Settings ▸ Tab hides panels (InDesign) (ADR 1201, D-03): Tab and Shift+Tab on a canvas the user clicked into toggle the panels and the tool rail instead of moving focus; stored as \"true\" while on, removed when off",
       "source": "apps/editor/packages/shell/src/focus/tab-hides-panels.ts",
       "marker": "\"paged.keyboard.tabHidesPanels\"",
+      "sites": [["storedSetting", "TAB_HIDES_PANELS_KEY"]]
+    },
+    {
+      "id": "paged.keyboard.chromeToggleChord",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.keyboard.chromeToggleChord",
+      "default": "absent (Cmd/Ctrl+\\ alone)",
+      "effect": "Edit ▸ Settings ▸ Panel-hide shortcut… (ADR 1201 D-03, amendment of 2026-12-17): a chord of the user's own for paged.view.toggleChrome, written as the registry writes keys (`cmd+shift+h`; cmd is Primary and both twins are bound), beside the host-reserved Cmd/Ctrl+\\, which always stays; refused when it would type, when the host or the browser keeps it, or when another command uses it; removed when the user goes back to the default alone",
+      "source": "apps/editor/packages/shell/src/focus/chrome-chord.ts",
+      "marker": "\"paged.keyboard.chromeToggleChord\"",
       "sites": [
-        ["getItem", "TAB_HIDES_PANELS_KEY"],
-        ["setItem", "TAB_HIDES_PANELS_KEY"],
-        ["removeItem", "TAB_HIDES_PANELS_KEY"]
-      ]
+        ["getItem", "CHROME_CHORD_KEY"],
+        ["removeItem", "CHROME_CHORD_KEY"],
+        ["setItem", "CHROME_CHORD_KEY"]
+      ],
+      "scope": "app",
+      "section": "keyboard",
+      "label": "Panel-hide shortcut",
+      "resetGroup": "keyboard",
+      "protected": false
     },
     {
       "id": "paged.modifierHints.always",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.modifierHints.always",
-      "default": false,
-      "values": [false, true],
-      "effect": "Edit ▸ Settings ▸ Keep modifier hints visible (IC10): the canvas's modifier hint strip stays past a tool's first uses; stored as \"true\" while on, removed when off",
+      "scope": "app",
+      "section": "hints",
+      "label": "Modifier hints",
+      "resetGroup": "keyboard",
+      "protected": false,
+      "default": "firstFive",
+      "values": ["always", "firstFive", "never"],
+      "effect": "When the canvas's modifier hint strip shows: Always, for a tool's first five uses (the default) or Never (Settings ▸ Hints and learning, Direct Layout 12.11; Edit ▸ Settings ▸ Keep modifier hints visible switches Always on and off, IC10); stored as \"true\" for Always and \"never\" for Never, removed for the default",
       "source": "apps/editor/packages/shell/src/overlays/modifier-hints.tsx",
       "marker": "\"paged.modifierHints.always\"",
-      "sites": [
-        ["getItem", "MODIFIER_HINTS_ALWAYS_KEY"],
-        ["setItem", "MODIFIER_HINTS_ALWAYS_KEY"],
-        ["removeItem", "MODIFIER_HINTS_ALWAYS_KEY"]
-      ]
+      "sites": [["storedSetting", "MODIFIER_HINTS_ALWAYS_KEY"]]
     },
     {
       "id": "paged.modifierHints.uses",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.modifierHints.uses",
+      "scope": "app",
+      "section": "hints",
+      "label": "Hint uses per tool",
+      "resetGroup": "keyboard",
+      "protected": false,
       "default": {},
       "effect": "how many times each tool was taken up (IC10): the modifier hint strip shows for a tool's first five uses, then recedes; read field by field (ADR 247)",
       "source": "apps/editor/packages/shell/src/overlays/modifier-hints.tsx",
       "marker": "\"paged.modifierHints.uses\"",
-      "sites": [
-        ["getItem", "MODIFIER_HINTS_USES_KEY"],
-        ["setItem", "MODIFIER_HINTS_USES_KEY"]
-      ]
+      "sites": [["storedSetting", "MODIFIER_HINTS_USES_KEY"]]
     },
     {
       "id": "paged.actions.v1",
       "kind": "user-library",
       "storage": "localStorage",
       "key": "paged.actions.v1",
+      "scope": "app",
+      "section": "stored",
+      "label": "Saved actions",
+      "resetGroup": null,
+      "protected": true,
       "default": {
         "schema": 1,
         "actions": []
@@ -407,50 +525,67 @@
       "migration": "a library of another schema version is dropped, not repaired; invalid actions are filtered out",
       "source": "apps/editor/packages/shell/src/actions/store.ts",
       "marker": "\"paged.actions.v1\"",
-      "sites": [
-        ["getItem", "ACTIONS_STORAGE_KEY"],
-        ["setItem", "ACTIONS_STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "ACTIONS_STORAGE_KEY"]]
     },
     {
       "id": "paged.library",
       "kind": "feature-flag",
       "storage": "localStorage",
       "key": "paged.library",
+      "scope": "app",
+      "section": "stored",
+      "label": "Document library",
+      "resetGroup": null,
+      "protected": true,
       "default": "on (absent)",
       "values": ["off"],
       "effect": "\"off\" keeps the local document library (origin-private file system) from starting",
       "source": "apps/editor/apps/canvas/src/app/mount.tsx",
       "marker": "\"paged.library\"",
-      "sites": [["getItem", "\"paged.library\""]]
+      "sites": [["storedSetting", "\"paged.library\""]]
     },
     {
       "id": "paged.locale",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.locale",
+      "scope": "app",
+      "section": "language",
+      "label": "Interface language",
+      "resetGroup": "appearance",
+      "protected": false,
       "default": "absent (the browser's languages decide)",
       "effect": "the language the editor's page starts in when the URL names none (`?locale=`): a language tag; absent, the first of the browser's languages the editor ships a catalogue for, else English",
       "source": "apps/editor/apps/canvas/src/app/locale.ts",
       "marker": "\"paged.locale\"",
-      "sites": [["getItem", "LOCALE_KEY"]]
+      "sites": [["storedSetting", "LOCALE_KEY"]]
     },
     {
       "id": "paged.recovery",
       "kind": "feature-flag",
       "storage": "localStorage",
       "key": "paged.recovery",
+      "scope": "app",
+      "section": "stored",
+      "label": "Recovery of unsaved work",
+      "resetGroup": null,
+      "protected": true,
       "default": "on (absent)",
       "values": ["off"],
       "effect": "\"off\" keeps the recovery journal (editor ADR 1204: checkpoints of unsaved work in the origin-private file system, and the prompt that offers a crashed session's work back) from starting; read through the editor's storage adapter",
       "source": "apps/editor/apps/canvas/src/app/recovery-start.ts",
       "marker": "\"paged.recovery\"",
-      "sites": [["getItem", "RECOVERY_FLAG"]]
+      "sites": [["storedSetting", "RECOVERY_FLAG"]]
     },
     {
       "id": "view.textThreads",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "text-aids",
+      "label": "Text threads",
+      "resetGroup": "aids",
+      "protected": false,
       "default": false,
       "effect": "View > Editing aids > Text threads: the thread lines overlay (remembered in paged.view.editingAids)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -461,6 +596,11 @@
       "id": "view.frameEdges",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "editing-aids",
+      "label": "Frame edges",
+      "resetGroup": "aids",
+      "protected": false,
       "default": false,
       "effect": "View > Editing aids > Frame edges: the edge of every page item (remembered in paged.view.editingAids; editor ADR \"Editing aids and Proof view\")",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -471,6 +611,11 @@
       "id": "view.marginsColumns",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "editing-aids",
+      "label": "Margins and columns",
+      "resetGroup": "aids",
+      "protected": false,
       "default": true,
       "effect": "View > Editing aids > Margins and columns: the margin and column guides (remembered in paged.view.editingAids)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -481,6 +626,11 @@
       "id": "view.guides",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "editing-aids",
+      "label": "Ruler guides",
+      "resetGroup": "aids",
+      "protected": false,
       "default": true,
       "effect": "View > Editing aids > Ruler guides: the document's ruler guides; hidden, they do not snap (UXI-GDE-004; remembered in paged.view.editingAids)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -491,6 +641,11 @@
       "id": "view.baselineGrid",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "editing-aids",
+      "label": "Baseline grid",
+      "resetGroup": "aids",
+      "protected": false,
       "default": false,
       "effect": "View > Editing aids > Baseline grid: the document's baseline grid (remembered in paged.view.editingAids)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -501,6 +656,11 @@
       "id": "view.oversetMarkers",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "text-aids",
+      "label": "Overset markers",
+      "resetGroup": "aids",
+      "protected": false,
       "default": true,
       "effect": "View > Editing aids > Overset markers: the red plus on every frame whose story runs over (remembered in paged.view.editingAids)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -511,6 +671,11 @@
       "id": "view.hiddenCharacters",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "text-aids",
+      "label": "Hidden characters",
+      "resetGroup": "aids",
+      "protected": false,
       "default": false,
       "effect": "View > Editing aids > Hidden characters: shown disabled, not supported yet (the engine does not report where spaces, tabs and returns are)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -521,6 +686,11 @@
       "id": "view.nonprinting",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "text-aids",
+      "label": "Nonprinting items",
+      "resetGroup": "aids",
+      "protected": false,
       "default": true,
       "effect": "View > Editing aids > Nonprinting items: shown on and disabled, not supported yet (the engine always draws them on screen and leaves them out of export)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -531,6 +701,11 @@
       "id": "view.snapToPoints",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "snapping",
+      "label": "Snap to points",
+      "resetGroup": "guides",
+      "protected": false,
       "default": true,
       "effect": "View > Snap to points: the Pen and Direct Selection snap to page edges, centre and anchors",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -541,6 +716,11 @@
       "id": "view.headingAnchors",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "inspect",
+      "label": "Heading anchors",
+      "resetGroup": "inspect",
+      "protected": false,
       "default": false,
       "effect": "View > Show heading anchors: the resolver's anchor badges",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -548,9 +728,59 @@
       "sites": []
     },
     {
+      "id": "view.issueMarkers",
+      "kind": "view-option",
+      "storage": "memory",
+      "scope": "session",
+      "section": "inspect",
+      "label": "Issue markers",
+      "resetGroup": "inspect",
+      "protected": false,
+      "default": false,
+      "effect": "View > Show issue markers: the publication's issues marked on the page (editor ADR 1223); never printed",
+      "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
+      "marker": "issueMarkers: false",
+      "sites": []
+    },
+    {
+      "id": "view.xray",
+      "kind": "view-option",
+      "storage": "memory",
+      "scope": "session",
+      "section": "inspect",
+      "label": "Document X-Ray",
+      "resetGroup": "inspect",
+      "protected": false,
+      "default": false,
+      "effect": "View > Document X-Ray: every item outlined by the style that shapes it (editor ADR 1237); never printed",
+      "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
+      "marker": "xray: false",
+      "sites": []
+    },
+    {
+      "id": "view.typography",
+      "kind": "view-option",
+      "storage": "memory",
+      "scope": "session",
+      "section": "inspect",
+      "label": "Typography Debugger",
+      "resetGroup": "inspect",
+      "protected": false,
+      "default": false,
+      "effect": "View > Typography Debugger: the selected story's lines coloured by what set them (editor ADR 1238); never printed",
+      "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
+      "marker": "typography: false",
+      "sites": []
+    },
+    {
       "id": "view.dataMarkers",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "text-aids",
+      "label": "Data bindings",
+      "resetGroup": "aids",
+      "protected": false,
       "default": false,
       "effect": "View > Editing aids > Data bindings: the data field markers overlay (editor ADR 291; remembered in paged.view.editingAids since data ADR 566)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -561,6 +791,11 @@
       "id": "view.constraints",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "app",
+      "section": "text-aids",
+      "label": "Design constraints",
+      "resetGroup": "aids",
+      "protected": false,
       "default": true,
       "effect": "View > Editing aids > Design constraints: the document's design constraints drawn as glyphs where they stand (editor ADR 1233; remembered in paged.view.editingAids)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -571,6 +806,11 @@
       "id": "view.outline",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "page-display",
+      "label": "Outline",
+      "resetGroup": "display",
+      "protected": false,
       "default": false,
       "effect": "View > Outline view (cmd+y): the engine draws hairline outlines (editor ADR 287)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -581,6 +821,11 @@
       "id": "view.overprintPreview",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "page-display",
+      "label": "Overprint Preview",
+      "resetGroup": "display",
+      "protected": false,
       "default": false,
       "effect": "View > Overprint Preview: overprinting inks mix as on press instead of knocking out",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -591,6 +836,11 @@
       "id": "view.pixelPreview",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "pixel-preview",
+      "label": "Pixel Preview",
+      "resetGroup": "display",
+      "protected": false,
       "default": false,
       "effect": "View > Pixel Preview: the page as a 72 ppi raster, enlarged unsmoothed",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -601,6 +851,11 @@
       "id": "view.showGrid",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "grid",
+      "label": "Show grid",
+      "resetGroup": "guides",
+      "protected": false,
       "default": false,
       "effect": "View > Show grid: the document grid overlay",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -611,6 +866,11 @@
       "id": "view.pixelGrid",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "pixel-preview",
+      "label": "Show pixel grid",
+      "resetGroup": "guides",
+      "protected": false,
       "default": true,
       "effect": "View > Show pixel grid: one line per point in Pixel Preview at 600 % and above",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -621,6 +881,11 @@
       "id": "view.snapToGrid",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "grid",
+      "label": "Snap to grid",
+      "resetGroup": "guides",
+      "protected": false,
       "default": false,
       "effect": "View > Snap to grid: gestures and the point resolver snap to the grid",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -631,6 +896,11 @@
       "id": "view.snapToPixel",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "pixel-preview",
+      "label": "Snap to pixel",
+      "resetGroup": "guides",
+      "protected": false,
       "default": false,
       "effect": "View > Snap to pixel: edges and points nothing else holds land on whole points",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -641,6 +911,11 @@
       "id": "view.smartGuides",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "smart-guides",
+      "label": "Smart guides",
+      "resetGroup": "guides",
+      "protected": false,
       "default": true,
       "effect": "View > Smart guides (cmd+u): alignment, spacing, angle and intersection guides",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
@@ -651,6 +926,11 @@
       "id": "view.screenMode",
       "kind": "view-option",
       "storage": "memory",
+      "scope": "session",
+      "section": "page-display",
+      "label": "Page display",
+      "resetGroup": "display",
+      "protected": false,
       "default": "normal",
       "values": ["normal", "preview", "bleed", "slug", "presentation"],
       "effect": "the screen mode the overlays render (W toggles Normal and Preview)",
@@ -662,6 +942,11 @@
       "id": "view.formattingAffects",
       "kind": "ui-state",
       "storage": "memory",
+      "scope": "session",
+      "section": null,
+      "label": "Fill target: text or container",
+      "resetGroup": null,
+      "protected": false,
       "default": "container",
       "values": ["container", "text"],
       "effect": "whether fill and stroke edits apply to the frame or to its text",
@@ -673,6 +958,11 @@
       "id": "view.activeWell",
       "kind": "ui-state",
       "storage": "memory",
+      "scope": "session",
+      "section": null,
+      "label": "Fill target: fill or stroke",
+      "resetGroup": null,
+      "protected": false,
       "default": "fill",
       "values": ["fill", "stroke"],
       "effect": "which of the fill and stroke wells a swatch click colours",
@@ -685,6 +975,11 @@
       "kind": "url-flag",
       "storage": "url",
       "key": "?solo=<profile>",
+      "scope": "host",
+      "section": "embedded",
+      "label": "Single-module launch",
+      "resetGroup": null,
+      "protected": false,
       "default": "absent: the ordinary editor",
       "values": [
         "paged.draw",
@@ -704,7 +999,11 @@
       "kind": "url-flag",
       "storage": "url",
       "key": "?workspace=direct",
-      "scope": "workspace",
+      "scope": "host",
+      "section": "embedded",
+      "label": "Workspace from the launch link",
+      "resetGroup": null,
+      "protected": false,
       "default": "absent: the cockpit",
       "values": ["direct"],
       "effect": "starts the Direct Layout workspace instead of the cockpit, in a development or test build and when no host profile is given (editor ADR 1251); a production build ignores it, and a host's profile decides through chrome:workspace.directLayout",
@@ -717,6 +1016,11 @@
       "kind": "url-flag",
       "storage": "url",
       "key": "?profile=<preset>",
+      "scope": "host",
+      "section": "embedded",
+      "label": "Capability profile",
+      "resetGroup": null,
+      "protected": false,
       "default": "absent: the full editor",
       "values": [
         "full",
@@ -739,6 +1043,11 @@
       "kind": "url-flag",
       "storage": "url",
       "key": "?debug=<flag>[,<flag>…]",
+      "scope": "host",
+      "section": null,
+      "label": "Developer setup",
+      "resetGroup": null,
+      "protected": false,
       "default": "absent: no diagnostics",
       "effect": "turns on per-load developer diagnostics (`debugFlag(name)`): `hits` marks hit tests, `hud` shows the viewport's developer readout (renderer, fps, cache, camera; UX audit F-21), `panels` registers the developer panels and the panels without an engine behind them in a production build's page entry (editor ADR 207, amendment of 2026-12-17)",
       "source": "apps/editor/apps/canvas/src/app/debug-flags.ts",
@@ -750,6 +1059,11 @@
       "kind": "url-flag",
       "storage": "url",
       "key": "?script=<id>[&embed][&autoplay]",
+      "scope": "host",
+      "section": null,
+      "label": "Demo script",
+      "resetGroup": null,
+      "protected": false,
       "default": "absent: no live script",
       "effect": "the live-script playground loads /scripts/<id>.js into the demo guide; `embed` starts the guide collapsed to its pill, `autoplay` plays it",
       "source": "apps/editor/apps/canvas/src/playground/PlaygroundController.tsx",
@@ -761,6 +1075,11 @@
       "kind": "url-flag",
       "storage": "url",
       "key": "?embed=script[&seed=<name>]",
+      "scope": "host",
+      "section": null,
+      "label": "Documentation bridge",
+      "resetGroup": null,
+      "protected": false,
       "default": "absent: no iframe bridge",
       "effect": "the documentation iframe bridge: accepts scripts from allowed parent origins over postMessage, seeded by `seed`",
       "source": "apps/editor/apps/canvas/src/playground/IframeScriptBridge.tsx",
@@ -772,44 +1091,48 @@
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.view.calibration",
+      "scope": "app",
+      "section": "calibration",
+      "label": "Display calibration",
+      "resetGroup": "units",
+      "protected": false,
       "default": "absent: not calibrated",
       "effect": "View ▸ Calibrated size: this screen's density in device pixels per inch, measured in View ▸ Calibrate screen size… (a bar stretched to 10 cm or 4 in against a ruler); divided by the device pixel ratio it is the camera scale at which an inch of the document is an inch on the screen (ADR 1201 D-12, editor ADR \"Navigation history and one current page\"); read with a shape check (ADR 247)",
       "source": "apps/editor/packages/shell/src/state/zoom-calibration.ts",
       "marker": "\"paged.view.calibration\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["removeItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.view.editingAids",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.view.editingAids",
+      "scope": "app",
+      "section": "editing-aids",
+      "label": "Remembered editing aids",
+      "resetGroup": "aids",
+      "protected": false,
       "default": "{ frameEdges: false, marginsColumns: true, guides: true, baselineGrid: false, textThreads: false, oversetMarkers: true, hiddenCharacters: false, nonprinting: true, dataMarkers: false }",
       "effect": "the editing aids' toggles, each remembered on its own (View > Editing aids and the bottom bar's control; editor ADR \"Editing aids and Proof view\"); read field by field, a value that is not a boolean ignored (ADR 247)",
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
       "marker": "\"paged.view.editingAids\"",
-      "sites": [
-        ["getItem", "AIDS_STORAGE_KEY"],
-        ["setItem", "AIDS_STORAGE_KEY"],
-        ["removeItem", "AIDS_STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "AIDS_STORAGE_KEY"]]
     },
     {
       "id": "paged.viewPreferences",
       "kind": "preference",
       "storage": "localStorage",
       "key": "paged.viewPreferences",
+      "scope": "app",
+      "section": "grid",
+      "label": "Guides and grid preferences",
+      "resetGroup": "guides",
+      "protected": false,
       "default": "{ gridEvery: 72, gridSubdivisions: 8, gridColor: #8fb8ff, gridsInBack: true, smart guides on, tolerancePx: 4 }",
       "effect": "Guides & grid preferences: the grid's spacing, subdivisions, colour and stacking, the snap tolerance and the smart guides' options (editor ADR 287)",
       "source": "apps/editor/packages/shell/src/state/view-preferences.ts",
       "marker": "\"paged.viewPreferences\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     }
   ],
   "excluded": [
@@ -866,10 +1189,7 @@
       "reason": "network grants the user remembered for a document (editor ADR 264), keyed by the identity the editor minted for it: a consent decision about one document, not configuration a user sets; asserted by test/unit/document-identity.test.ts and the bundle-host contract.",
       "source": "apps/editor/apps/canvas/src/plugins/plugin-consent.ts",
       "marker": "\"paged.consent.grants.v1\"",
-      "sites": [
-        ["getItem", "REMEMBERED_GRANTS_KEY"],
-        ["setItem", "REMEMBERED_GRANTS_KEY"]
-      ]
+      "sites": [["storedSetting", "REMEMBERED_GRANTS_KEY"]]
     },
     {
       "key": "IndexedDB paged.documentIdentity",
@@ -892,15 +1212,25 @@
       ]
     },
     {
+      "key": "(any: the stored-setting reader)",
+      "storage": "localStorage",
+      "reason": "the one reader and writer of a stored setting (storedSetting, editor ADR 247 and Direct Layout ST): every setting above that is declared on it names its key at its own storedSetting(…) site; these calls take that key and hold none of their own.",
+      "source": "apps/editor/packages/shell/src/state/stored-setting.ts",
+      "marker": "export function storedSetting<T>(",
+      "sites": [
+        ["getItem", "keyIn(scope)"],
+        ["setItem", "keyIn(scope)"],
+        ["removeItem", "keyIn(scope)"],
+        ["removeItem", "keyIn(scope)"]
+      ]
+    },
+    {
       "key": "paged.comments.author",
       "storage": "localStorage",
       "reason": "the name the Comments panel comments as (engine ADR 1055), remembered per browser so a reviewer does not retype it: an identity convenience for new comments, not configuration (the comment itself carries the name once written).",
       "source": "apps/editor/apps/canvas/src/panels/review/comments-panel.tsx",
       "marker": "\"paged.comments.author\"",
-      "sites": [
-        ["getItem", "AUTHOR_KEY"],
-        ["setItem", "AUTHOR_KEY"]
-      ]
+      "sites": [["storedSetting", "AUTHOR_KEY"]]
     }
   ]
 }

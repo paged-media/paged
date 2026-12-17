@@ -392,6 +392,34 @@ export function SelectionSubset(props: {
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
 }
 
+/**
+ * The element selection the components below see, pinned to `ids`
+ * whatever the canvas selects (a panel locked to an object, Direct Layout
+ * 07.03): the bindings below read and write those objects, and a field's
+ * draft, keyed by its targets, stays with them. `geometry` is theirs, as
+ * the caller read it. `ids` null passes the editor's selection through,
+ * so pinning and following again keep the tree below as it is. The
+ * setters stay the editor's own: a click there still selects in the
+ * editor.
+ */
+export function SelectionPinned(props: {
+  ids: readonly ElementId[] | null;
+  geometry: readonly ElementGeometryItem[];
+  children: ReactNode;
+}) {
+  const ctx = useSelection();
+  const value: SelectionContextValue =
+    props.ids === null
+      ? ctx
+      : {
+          ...ctx,
+          elementSelection: [...props.ids],
+          elementGeometry: [...props.geometry],
+          placedGeometry: [...props.geometry],
+        };
+  return <Context.Provider value={value}>{props.children}</Context.Provider>;
+}
+
 export function useSelection(): SelectionContextValue {
   const ctx = useContext(Context);
   if (!ctx) {
