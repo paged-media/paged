@@ -30,34 +30,34 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { t, useStrings } from "@paged-media/strings";
-import { applicabilityOf, applicabilityStyle } from "./applicability";
+import { applicabilityOf, applicabilityStyle } from "../applicability";
 
-import { useRegistries } from "../state/registries-context";
-import { useRegistryView } from "../state/live";
-import { useEditContextStack } from "../state/edit-context-stack";
+import { useRegistries } from "../../state/registries-context";
+import { useRegistryView } from "../../state/live";
+import { useEditContextStack } from "../../state/edit-context-stack";
 import {
   CONTEXT_SHARED_TOOL_IDS,
   toolStaysInContext,
   useTool,
-} from "../state/tool-context";
-import { Icon, hasIcon } from "../icons";
-import { ToolOptionsPopover } from "./ToolOptionsPopover";
-import { useRovingFocus } from "../focus/roving-focus";
-import { isRecord, parseStored } from "../lib/stored-settings";
-import { focusCanvasViewport } from "../focus/canvas-surface";
+} from "../../state/tool-context";
+import { Icon, hasIcon } from "../../icons";
+import { ToolOptionsPopover } from "../ToolOptionsPopover";
+import { useRovingFocus } from "../../focus/roving-focus";
+import { isRecord, parseStored } from "../../lib/stored-settings";
+import { focusCanvasViewport } from "../../focus/canvas-surface";
 import {
   BUILT_IN_TOOL_CLUSTERS,
   type ToolClusterId,
   type ToolContribution,
   type ToolGroupId,
   type ToolSectionId,
-} from "../registries/tool";
-import type { EditContextContribution } from "../registries/edit-context";
+} from "../../registries/tool";
+import type { EditContextContribution } from "../../registries/edit-context";
 import { font, IconButton } from "@paged-media/panel-kit";
-import { useChromeRegions } from "../state/chrome-regions";
-import { TOOL_RAIL } from "./messages";
-import { useEditorRoot, usePortalContainer } from "../state/editor-root";
-import { useEditorStorage, type StorageAdapter } from "../state/storage";
+import { useChromeRegions } from "../../state/chrome-regions";
+import { TOOL_RAIL } from "../messages";
+import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
+import { useEditorStorage, type StorageAdapter } from "../../state/storage";
 
 // Concept 1 (T4) — the left tool rail. Shell CHROME, rendered as a
 // sibling of the cockpit layout, NOT a dock panel: fixed, not

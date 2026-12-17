@@ -40,7 +40,7 @@ import { ActionsBar } from "../chrome/RegionItems";
 import { ReplaceDocumentPrompt } from "../chrome/ReplaceDocumentPrompt";
 import { ScreenModeSelector } from "../chrome/ScreenModeSelector";
 import { SoftProofToggle } from "../chrome/SoftProofToggle";
-import { ToolRail } from "../chrome/ToolRail";
+import { ToolRail } from "../chrome/rail/ToolRail";
 import { FeedbackToasts } from "../chrome/FeedbackToasts";
 import { CockpitLayout } from "../cockpit/CockpitLayout";
 import { useFocusWorkspace } from "../cockpit/focus-workspace";

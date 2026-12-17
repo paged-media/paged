@@ -146,7 +146,7 @@
       "key": "paged.toolRail.lastUsed",
       "default": {},
       "effect": "per tool group: the tool its rail slot shows",
-      "source": "apps/editor/packages/shell/src/chrome/ToolRail.tsx",
+      "source": "apps/editor/packages/shell/src/chrome/rail/ToolRail.tsx",
       "marker": "\"paged.toolRail.lastUsed\"",
       "sites": [
         ["getItem", "LAST_USED_STORAGE_KEY"],

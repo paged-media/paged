@@ -163,7 +163,7 @@
       "count": 2
     }
   },
-  "apps/editor/packages/shell/src/chrome/ToolRail.tsx": {
+  "apps/editor/packages/shell/src/chrome/rail/ToolRail.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
     }

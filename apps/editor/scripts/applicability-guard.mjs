@@ -37,7 +37,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** Surfaces that render a "does this apply here" state to a user. */
 const SURFACES = [
   {
-    file: "packages/shell/src/chrome/ToolRail.tsx",
+    file: "packages/shell/src/chrome/rail/ToolRail.tsx",
     why: "dims tools outside the active context's toolIds and keeps them clickable — the treatment the others adopt",
     participates: true,
   },
