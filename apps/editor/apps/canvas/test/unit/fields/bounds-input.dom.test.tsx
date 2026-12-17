@@ -52,7 +52,7 @@ describe("BoundsInput", () => {
   test("each cell is named by its physical edge, in wire order", () => {
     const { view } = mount();
     const names = view
-      .getAllByRole("textbox")
+      .getAllByRole("spinbutton")
       .map((i) => i.getAttribute("aria-label"));
     expect(names).toEqual(["top", "left", "bottom", "right"]);
   });
@@ -70,11 +70,11 @@ describe("BoundsInput", () => {
     const { view, onCommit } = mount();
     const link = view.getByRole("button", { name: "Link all four sides" });
     act(() => link.click());
-    typeInto(view.getByRole("textbox", { name: "left" }), "9");
+    typeInto(view.getByRole("spinbutton", { name: "left" }), "9");
     expect(onCommit.mock.calls).toEqual([[[9, 9, 9, 9]]]);
     act(() => link.click());
     expect(link.getAttribute("aria-pressed")).toBe("false");
-    typeInto(view.getByRole("textbox", { name: "bottom" }), "7");
+    typeInto(view.getByRole("spinbutton", { name: "bottom" }), "7");
     expect(onCommit.mock.calls[1]).toEqual([[1, 2, 7, 4]]);
   });
 
@@ -90,7 +90,7 @@ describe("BoundsInput", () => {
       null,
     );
     expect(
-      view.getAllByRole("textbox").map((i) => i.getAttribute("aria-label")),
+      view.getAllByRole("spinbutton").map((i) => i.getAttribute("aria-label")),
     ).toEqual(["top", "left", "bottom", "right"]);
   });
 });

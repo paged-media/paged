@@ -118,7 +118,7 @@ describe("the typed value is the keyboard alternative", () => {
     const { view, dial, onCommit } = mount(0);
     const value = view.getByRole("button");
     act(() => value.click());
-    const input = view.getByRole("textbox", { name: "Angle" });
+    const input = view.getByRole("spinbutton", { name: "Angle" });
     fireEvent.change(input, { target: { value: "−7.25°" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onCommit.mock.calls).toEqual([[-7.25]]);

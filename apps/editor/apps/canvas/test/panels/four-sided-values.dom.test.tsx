@@ -70,7 +70,7 @@ async function narrowTo(h: H, grid: Element, width: number) {
 const crop = (h: H) => h.field("frameFittingCrops");
 const grid = (h: H) => crop(h).querySelector("[data-bounds-input]")!;
 const cell = (h: H, edge: string) =>
-  within(crop(h)).getByRole("textbox", { name: edge }) as HTMLInputElement;
+  within(crop(h)).getByRole("spinbutton", { name: edge }) as HTMLInputElement;
 const model = async (h: H) =>
   (
     (await h.get(addr(h.scene.imageFrame), "frameFittingCrops")) as {
