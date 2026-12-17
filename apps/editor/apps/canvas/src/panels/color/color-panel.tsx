@@ -59,7 +59,7 @@ import {
   useBindingProviderHost,
   useCockpitActions,
   useCanvasClient,
-  useObjectBindings,
+  useObjectBinding,
   useDocumentMeta,
   usePaintTarget,
   useProviderProperty,
@@ -260,7 +260,10 @@ function DocumentColourPanel() {
   const cockpitActions = useCockpitActions();
   const strings = useStrings();
   const client = useCanvasClient();
-  const resolved = useObjectBindings(FILL_BINDING);
+  const resolved = {
+    value: useObjectBinding(FILL_BINDING.value),
+    docDefault: useObjectBinding(FILL_BINDING.docDefault),
+  };
   const meta = useDocumentMeta();
   const paintTarget = usePaintTarget();
   // W2.5 — with nothing selected the binding has no commit path; the
@@ -403,12 +406,11 @@ function DocumentColourPanel() {
 export function AppliedColour({ swatchId }: { swatchId: string | null }) {
   const client = useCanvasClient();
   const [preview, setPreview] = useState<ColorPreview | null>(null);
+  // No swatch, no readout (set while rendering, not from the effect).
+  if (!swatchId && preview !== null) setPreview(null);
   useEffect(() => {
+    if (!swatchId) return;
     let cancelled = false;
-    if (!swatchId) {
-      setPreview(null);
-      return;
-    }
     const read = () =>
       void client.colorPreview(swatchId).then((p) => {
         if (!cancelled) setPreview(p);

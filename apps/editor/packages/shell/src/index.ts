@@ -1632,7 +1632,7 @@ export {
 export {
   ObjectFieldFrame,
   scopedBindTarget,
-  useObjectBindings,
+  useObjectBinding,
   useObjectField,
   wireTypeFor,
   type BindScope,
@@ -1910,11 +1910,15 @@ export {
 export {
   COMPACT_MAX_WIDTH_PX,
   TOUCH_TARGET_PX,
+  WIDTH_BAND_MIN_PX,
   isCompactWidth,
   touchTargetStyle,
   useCompactLayout,
   useEditorWidth,
   useTouchSized,
+  useWidthBand,
+  widthBand,
+  type WidthBand,
 } from "./state/compact";
 export {
   CHROME_FEATURES,

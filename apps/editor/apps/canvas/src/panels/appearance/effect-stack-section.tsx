@@ -34,7 +34,7 @@ import { useState, type ReactNode } from "react";
 import {
   ObjectFieldFrame,
   TogglePill,
-  useObjectBindings,
+  useObjectBinding,
   type ObjectField,
 } from "@paged-media/shell";
 import { ColorPicker, KitSelect, NumberInput } from "@paged-media/ui";
@@ -512,7 +512,12 @@ export function EffectStackSection({
   blendModes: readonly BlendOption[];
 }) {
   const strings = useStrings();
-  const fields = useObjectBindings(STACK_BINDINGS);
+  const fields = {
+    object: useObjectBinding(STACK_BINDINGS.object),
+    fill: useObjectBinding(STACK_BINDINGS.fill),
+    stroke: useObjectBinding(STACK_BINDINGS.stroke),
+    content: useObjectBinding(STACK_BINDINGS.content),
+  };
   const field: ObjectField = fields[target];
   const entries =
     field.state.state === "value" ? entriesOf(field.state.value) : null;

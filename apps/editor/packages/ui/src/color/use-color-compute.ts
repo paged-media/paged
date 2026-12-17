@@ -40,21 +40,41 @@ export interface ColorComputeResult {
 
 const DEBOUNCE_MS = 40;
 
+type ColorReading = Omit<ColorComputeResult, "pending">;
+
 export function useColorCompute(value: MixerValue | null): ColorComputeResult {
   const client = useCanvasClient();
-  const [result, setResult] = useState<ColorComputeResult>({
+  const [reading, setReading] = useState<ColorReading>({
     rgbHex: "#808080",
     cmyk: null,
     outOfGamut: false,
-    pending: false,
   });
   const seqRef = useRef(0);
+  const key = value
+    ? `${value.space}|${JSON.stringify(value.value)}|${value.tint}`
+    : null;
+
+  // Pending is derived: the compute has been asked `asks` times (a new
+  // value, or a new client, for a value that says something) and has
+  // answered the `answered`-th ask. No value leaves both where they are.
+  const [ask, setAsk] = useState(() => ({
+    client,
+    key,
+    count: key === null ? 0 : 1,
+  }));
+  let asks = ask.count;
+  if (ask.client !== client || ask.key !== key) {
+    if (key !== null) asks += 1;
+    setAsk({ client, key, count: asks });
+  }
+  const [answered, setAnswered] = useState(0);
 
   // The request reads the value it is sent for when the debounce fires;
   // the effect runs when what the value SAYS changes (a mixer hands a new
   // object on every render), not when its identity does.
   const request = useEffectEvent((seq: number) => {
     if (!value) return;
+    const asked = asks;
     void client
       .colorCompute({
         space: value.space,
@@ -63,23 +83,20 @@ export function useColorCompute(value: MixerValue | null): ColorComputeResult {
       })
       .then((reply) => {
         if (seqRef.current !== seq) return; // stale
-        setResult({ ...reply, pending: false });
+        setReading(reply);
+        setAnswered(asked);
       })
       .catch(() => {
         if (seqRef.current !== seq) return;
-        setResult((r) => ({ ...r, pending: false }));
+        setAnswered(asked);
       });
   });
-  const key = value
-    ? `${value.space}|${JSON.stringify(value.value)}|${value.tint}`
-    : null;
   useEffect(() => {
     if (key === null) return;
     const seq = ++seqRef.current;
-    setResult((r) => ({ ...r, pending: true }));
     const timer = setTimeout(() => request(seq), DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [client, key]);
 
-  return result;
+  return { ...reading, pending: answered < asks };
 }

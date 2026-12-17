@@ -44,7 +44,7 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import {
   Icon,
   ObjectFieldFrame,
-  useObjectBindings,
+  useObjectBinding,
   useSelection,
   type ObjectField,
 } from "@paged-media/shell";
@@ -681,7 +681,16 @@ export const APPEARANCE_SECTIONS: readonly {
 export function AppearancePanel() {
   const strings = useStrings();
   const { elementSelection } = useSelection();
-  const fields = useObjectBindings(PAINT);
+  const fields = {
+    fillColor: useObjectBinding(PAINT.fillColor),
+    strokeColor: useObjectBinding(PAINT.strokeColor),
+    strokeWeight: useObjectBinding(PAINT.strokeWeight),
+    fillStack: useObjectBinding(PAINT.fillStack),
+    strokeStack: useObjectBinding(PAINT.strokeStack),
+    opacity: useObjectBinding(PAINT.opacity),
+    blend: useObjectBinding(PAINT.blend),
+    appearance: useObjectBinding(PAINT.appearance),
+  };
   if (elementSelection.length === 0) {
     return (
       <div className="p-3" data-appearance-panel="empty">

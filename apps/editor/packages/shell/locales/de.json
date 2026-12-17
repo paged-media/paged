@@ -307,6 +307,7 @@
   "shell.drop.importUnnamed": "Diese Datei importieren",
   "shell.drop.importWith": "{name} importieren ({importer})",
   "shell.drop.noPlace": "Bilder platzieren ist in diesem Editor nicht verfügbar.",
+  "shell.drop.notPermitted": "Dieser Editor öffnet keine Dateien.",
   "shell.drop.nothing": "Nichts zum Ablegen",
   "shell.drop.oneAtATime": "Bitte eine Datei auf einmal ablegen",
   "shell.drop.oneAtATimeReason": "Es wurden mehrere Dateien gezogen; Paged nimmt eine pro Ablage.",

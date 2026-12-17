@@ -38,6 +38,10 @@ export function fieldFilled(row: TemplateFieldSummary): boolean {
 }
 
 export interface FormProgress {
+  /** The fields that count toward completion: the required ones (the
+   *  brief's 14.03, "only required decisions count"), or every field of a
+   *  template that marks none required. */
+  counts: "required" | "all";
   total: number;
   filled: number;
   /** Required fields still empty, in the form's order. */
@@ -59,9 +63,12 @@ export function formProgress(
     .filter((r) => r.field.required === true)
     .map((r) => r.field.name);
   const overset = rows.filter((r) => r.overset).map((r) => r.field.name);
+  const required = rows.filter((r) => r.field.required === true);
+  const counted = required.length > 0 ? required : rows;
   return {
-    total: rows.length,
-    filled: rows.length - empty.length,
+    counts: required.length > 0 ? "required" : "all",
+    total: counted.length,
+    filled: counted.filter(fieldFilled).length,
     requiredMissing,
     overset,
     next: requiredMissing[0] ?? empty[0]?.field.name ?? null,

@@ -19,8 +19,9 @@
 // The workbook panel's layout (panel review 2026-10): collapsible sections
 // with "Place on page" open, one home per duplicated setting (a pointer to
 // Sheet properties / the Grid panel instead of a second set of controls),
-// the "Place on page" verb, and the second-click confirm on actions that
-// can't be undone. Also the datasets panel's display names.
+// and the "Place on page" verb. The confirmation before an action that can't
+// be undone is a dialog (panel-kit's useConfirm, DL-11.34), tested in the DOM
+// lane: workbook-confirm.dom.test.tsx. Also the datasets panel's display names.
 
 import { createElement } from "react";
 import {
@@ -29,84 +30,13 @@ import {
   type ReactTestInstance,
   type ReactTestRenderer,
 } from "react-test-renderer";
-import { describe, expect, it, vi } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
-import type { BundleHost } from "@paged-media/plugin-api";
-import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
-
-import {
-  createWorkbookSession,
-  makeWorkbookPanel,
-  type SheetEngine,
-} from "../src";
+import { createWorkbookSession, makeWorkbookPanel } from "../src";
 import { datasetLabel, makeDatasetsPanel } from "../src/panels/datasets-panel";
 
 import { fakeBundleHost } from "./fake-host";
-function fakeEngine(sheetCount = 2): SheetEngine {
-  return {
-    loadXlsx() {},
-    saveXlsx: () => new Uint8Array(),
-    setCell: () => ({ changed: [] }),
-    getCellDisplay: () => "",
-    getCellInput: () => "",
-    sortRange: () => ({ changed: [], edits: [] }),
-    findAll: () => [],
-    replaceAll: () => ({ occurrences: 0, changed: [], edits: [], skipped: [] }),
-    getRangeLowered: () => ({
-      cols: [],
-      rows: [],
-      rules: { h: [], v: [] },
-      merges: [],
-    }),
-    getRangeStyled: () => ({
-      cols: [],
-      rows: [],
-      rules: { h: [], v: [] },
-      merges: [],
-    }),
-    getRangeValues: () => [],
-    paginate: () => [],
-    getGridScene: () => null as never,
-    setGridSelection() {},
-    listSheets: () =>
-      Array.from({ length: sheetCount }, (_, id) => ({
-        id,
-        name: `Sheet${id + 1}`,
-        rows: 2,
-        cols: 2,
-      })),
-    listCharts: () => [{ index: 0, kind: "column", title: "", seriesCount: 2 }],
-    chartKinds: () => ["column", "line"],
-    addChart: () => 0,
-    listFreezePanes: () => [],
-    listDataValidations: () => [],
-    listComments: () => [],
-    listFunctions: () => [],
-    getChartGeometry: () => ({ widthPt: 0, heightPt: 0, prims: [] }),
-    dispose() {},
-  } as unknown as SheetEngine;
-}
-
-function fakeHost(features: string[] = []): {
-  host: BundleHost;
-  opened: string[];
-} {
-  const opened: string[] = [];
-  const host = fakeBundleHost({
-    log: { debug() {}, info() {}, warn() {}, error() {} },
-    // The contract's widget catalog (the host's NumericField, editor ADR 1216).
-    widgets: FALLBACK_WIDGETS,
-    // The document doors every host has; nothing here fires them.
-    document: {
-      onDidChange: () => ({ dispose() {} }),
-      onDidOpen: () => ({ dispose() {} }),
-    },
-    supports: (f: string) => features.includes(f),
-    shell: { openPanel: (id: string) => void opened.push(id) },
-  });
-  return { host, opened };
-}
-
+import { fakeEngine, fakeHost } from "./workbook-fakes";
 const byData = (
   tree: ReactTestRenderer,
   key: string,
@@ -186,39 +116,6 @@ describe("workbook panel layout", () => {
       "media.paged.sheet.panel.properties",
       "media.paged.sheet.panel.grid",
     ]);
-  });
-
-  it("asks for a second click before deleting a sheet, and the arm lapses", () => {
-    vi.useFakeTimers();
-    try {
-      const { tree, session } = mount();
-      const del = vi
-        .spyOn(session, "deleteSheet")
-        .mockReturnValue({ ok: true });
-      const button = () => byData(tree, "data-sheet-delete")[0];
-      act(() => button().props.onClick());
-      expect(del).not.toHaveBeenCalled();
-      expect(text(button())).toContain("Confirm delete");
-      act(() => void vi.advanceTimersByTime(5000));
-      expect(text(button())).toContain("Delete sheet");
-      act(() => button().props.onClick());
-      act(() => button().props.onClick());
-      expect(del).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("asks for a second click before a new workbook replaces the open one", () => {
-    const { tree, session } = mount();
-    const fresh = vi.spyOn(session, "newWorkbook").mockResolvedValue();
-    act(() => byData(tree, "data-sheet-new")[0].props.onClick());
-    expect(fresh).not.toHaveBeenCalled();
-    expect(text(byData(tree, "data-sheet-new")[0])).toContain(
-      "Confirm replace",
-    );
-    act(() => byData(tree, "data-sheet-new")[0].props.onClick());
-    expect(fresh).toHaveBeenCalledTimes(1);
   });
 });
 
