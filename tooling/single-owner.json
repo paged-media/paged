@@ -778,8 +778,11 @@
       ],
       "extensions": [".ts", ".tsx"],
       "baseline": [],
-      "allow": ["apps/editor/packages/ui/src/gestures/gesture-escape.tsx"],
-      "allowReason": "gesture-escape.tsx: the context through which the shell hands its Escape arbiter down to the input primitives (packages/ui cannot import the shell); its window listener is the fallback for a primitive mounted outside any editor, where no arbiter exists"
+      "allow": [
+        "apps/editor/packages/ui/src/gestures/gesture-escape.tsx",
+        "apps/editor/apps/canvas/test/embed/instances.dom.test.tsx"
+      ],
+      "allowReason": "gesture-escape.tsx: the context through which the shell hands its Escape arbiter down to the input primitives (packages/ui cannot import the shell); its window listener is the fallback for a primitive mounted outside any editor, where no arbiter exists; instances.dom.test.tsx: the listener is the host page's own dialog, outside the editor, and the test proves the editor's Escape (answered by the arbiter) never reaches it"
     },
     {
       "name": "raw-window-key-listener",

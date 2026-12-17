@@ -184,16 +184,16 @@ function useReported(
   const client = useOptionalCanvasClient();
   const key = enabled && address ? `${engineKindOf(address)}|${path}` : null;
   const [reads, setReads] = useState<boolean | null>(null);
+  // Nothing to ask: no answer. Asked before: that answer (an answer holds
+  // for the session, so it never changes once there). Both are set while
+  // rendering (React's "storing information from previous renders"); the
+  // effect only asks the engine what it has not answered yet.
+  const asks = key !== null && !!client && !!address;
+  const cached = asks ? engineReads.get(key) : undefined;
+  if (!asks && reads !== null) setReads(null);
+  if (cached !== undefined && reads !== cached) setReads(cached);
   useEffect(() => {
-    if (!key || !client || !address) {
-      setReads(null);
-      return;
-    }
-    const cached = engineReads.get(key);
-    if (cached !== undefined) {
-      setReads(cached);
-      return;
-    }
+    if (!key || !client || !address || engineReads.has(key)) return;
     let cancelled = false;
     void client.send({ kind: "requestGet", payload: { address, path } }).then(
       (reply) => {
@@ -314,10 +314,14 @@ function TypedTextField({
   const shown = state.state === "value" ? formatValue(type, state.value) : "";
   const [draft, setDraft] = useState(shown);
   const [invalid, setInvalid] = useState<string | null>(null);
-  useEffect(() => {
+  // A new value shown replaces the draft and its complaint (set while
+  // rendering, React's "storing information from previous renders").
+  const [draftOf, setDraftOf] = useState(shown);
+  if (draftOf !== shown) {
+    setDraftOf(shown);
     setDraft(shown);
     setInvalid(null);
-  }, [shown]);
+  }
   const commit = () => {
     if (!onCommit || draft === shown) return;
     const r = parseInput(type, draft, row ?? undefined);

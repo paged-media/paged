@@ -32,7 +32,7 @@ import {
   CompositionRenderer,
   ObjectFieldFrame,
   ReferencePointGrid,
-  useObjectBindings,
+  useObjectBinding,
 } from "@paged-media/shell";
 import type { Value } from "@paged-media/client";
 
@@ -97,11 +97,13 @@ function fittingType(v: Value | null): string | null {
 
 export function FrameFittingPanel() {
   const strings = useStrings();
-  const resolved = useObjectBindings(REFERENCE_POINT_BINDING);
+  const resolved = {
+    value: useObjectBinding(REFERENCE_POINT_BINDING.value),
+  };
   const refPoint = resolved.value;
   const index = anchorToIndex(refPoint.value);
 
-  const fitting = useObjectBindings(FITTING_TYPE_BINDING).value;
+  const fitting = useObjectBinding(FITTING_TYPE_BINDING.value);
   const fittingDisabled = fitting.onCommit == null;
   const isFillProp = fittingType(fitting.value) === "FillProportionally";
 

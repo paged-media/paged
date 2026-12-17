@@ -40,6 +40,36 @@ export { connectEditor } from "./connect";
 export type { ConnectConfig, RemoteEditorHandle } from "./connect";
 export { BRIDGED_METHODS } from "./protocol";
 export type { FrameConfig } from "./protocol";
+// The job model (editor ADR 1253).
+export type {
+  Gate,
+  GateName,
+  JobStatus,
+  JobTag,
+  JobToken,
+  JobVerification,
+  SubmissionPause,
+} from "./job";
+export type {
+  FieldInput,
+  HostQuote,
+  JobRequest,
+  ProofCheck,
+  ReviewState,
+} from "./job-session";
+export type {
+  Submission,
+  SubmitAck,
+  SubmitRequest,
+  SubmitStatus,
+} from "./submission";
+export type { EditorPermissions } from "./permissions";
+export type { HostSettings } from "./host-settings";
+export type {
+  Diagnostic,
+  DiagnosticCode,
+  IntegrationReport,
+} from "./diagnostics";
 // Where the default faces are served, for a build that ships them beside
 // its modules (the `@paged-media/editor` package, PM-0013).
 export { setDefaultFontUrls } from "@paged-media/shell";

@@ -208,15 +208,15 @@ export function usePagePosition(): PagePosition {
     edgeLeaf: PlacedLeaf | null;
   }>(EMPTY);
   const selectionKey = JSON.stringify(elementSelection);
+  // No page item selected, no footprint (set while rendering, not from
+  // the effect).
+  if (state !== EMPTY && !elementSelection.some(isPageItem)) setState(EMPTY);
 
   useEffect(() => {
     // The selection by value (the key), so an equal selection in a new
     // array does not refetch.
     const ids = (JSON.parse(selectionKey) as ElementId[]).filter(isPageItem);
-    if (ids.length === 0) {
-      setState(EMPTY);
-      return;
-    }
+    if (ids.length === 0) return;
     let cancelled = false;
     const refetch = async () => {
       const next = await readFootprint(client, ids);

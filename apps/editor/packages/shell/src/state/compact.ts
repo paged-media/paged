@@ -45,6 +45,40 @@ export function isCompactWidth(width: number): boolean {
   return width > 0 && width < COMPACT_MAX_WIDTH_PX;
 }
 
+/**
+ * The customer's four width bands (the brief's chapter 05; ADR 294,
+ * amendment of 2026-12-17), measured on the editor's root:
+ *
+ *   wide    ≥ 960   the proof beside a 320–360 px form
+ *   medium  720–959 the active task first; proof and form side by side
+ *                   only where the translated labels fit
+ *   narrow  480–719 one surface at a time, with Show preview, the review
+ *                   and a way back to the field
+ *   phone   < 480   form first; the proof opens at fit
+ *
+ * `narrow` and `phone` are the compact layout (below
+ * {@link COMPACT_MAX_WIDTH_PX}).
+ */
+export type WidthBand = "wide" | "medium" | "narrow" | "phone";
+
+export const WIDTH_BAND_MIN_PX = {
+  wide: 960,
+  medium: COMPACT_MAX_WIDTH_PX,
+  narrow: 480,
+} as const;
+
+export function widthBand(width: number): WidthBand {
+  if (width >= WIDTH_BAND_MIN_PX.wide) return "wide";
+  if (width >= WIDTH_BAND_MIN_PX.medium) return "medium";
+  if (width >= WIDTH_BAND_MIN_PX.narrow) return "narrow";
+  return "phone";
+}
+
+/** The editor's width band now. */
+export function useWidthBand(): WidthBand {
+  return widthBand(useEditorWidth());
+}
+
 function widthOf(root: HTMLElement | null): number {
   const measured = root ? root.getBoundingClientRect().width : 0;
   if (measured > 0) return measured;

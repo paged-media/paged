@@ -35,6 +35,7 @@ import type { EditorConfig, EditorHandle } from "../../src/embed/create-editor";
 const HOST = "https://host.example";
 const FRAME = "https://editor.example";
 const BYTES = [80, 75, 3, 4, 9, 8, 7, 6];
+const TOKEN = { jobId: "job-1", docId: "doc-1", revision: 0 };
 
 type Posted = { type: string } & Record<string, unknown>;
 
@@ -98,7 +99,10 @@ describe("iframe bridge: whose bytes", () => {
   test("load leaves the caller's bytes whole, and the frame gets the same bytes", async () => {
     const loaded: number[][] = [];
     const r = rig({
-      load: async (document) => void loaded.push([...document.bytes]),
+      load: async (document) => {
+        loaded.push([...document.bytes]);
+        return TOKEN;
+      },
     });
     const handle = await r.connected;
     const bytes = Uint8Array.from(BYTES);
@@ -124,7 +128,12 @@ describe("iframe bridge: whose bytes", () => {
   test("transferBuffers moves the caller's bytes instead (opt-in)", async () => {
     const loaded: number[][] = [];
     const r = rig(
-      { load: async (document) => void loaded.push([...document.bytes]) },
+      {
+        load: async (document) => {
+          loaded.push([...document.bytes]);
+          return TOKEN;
+        },
+      },
       { transferBuffers: true },
     );
     const handle = await r.connected;

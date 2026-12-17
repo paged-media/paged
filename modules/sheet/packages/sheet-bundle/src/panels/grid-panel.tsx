@@ -270,7 +270,7 @@ function makeGridView(
     // root elements: each one is observed while it is mounted.
     const [viewW, setViewW] = useState(DEFAULT_VIEWPORT_W_PT);
     const observer = useRef<ResizeObserver | null>(null);
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
+    // eslint-disable-next-line no-restricted-syntax -- a callback ref: a new one on a render would disconnect the observer and observe again (ADR 229)
     const rootRef = useCallback((el: HTMLDivElement | null) => {
       observer.current?.disconnect();
       observer.current = null;
@@ -376,14 +376,10 @@ function makeGridView(
       setFbDraft(null);
     }
     /** Begin/continue a draft on the CURRENT selected cell. */
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const startDraft = useCallback(
-      (value: string) => {
-        setFbDraft(value);
-        setDraftCell(fbCellKey);
-      },
-      [fbCellKey],
-    );
+    const startDraft = (value: string) => {
+      setFbDraft(value);
+      setDraftCell(fbCellKey);
+    };
     const fbValue =
       fbDraft ??
       (fbRow !== null && fbCol !== null ? live.cellInputAt(fbRow, fbCol) : "");
@@ -408,79 +404,63 @@ function makeGridView(
         ? 0
         : Math.min(activeCompletion, completions.length - 1);
 
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const commitFormula = useCallback(
-      (value: string) => {
-        if (fbRow === null || fbCol === null || st.activeSheet === null) return;
-        // Journaled lane — one undoable step, dirty cut recomputed in Rust.
-        session.editCell(st.activeSheet, fbRow, fbCol, value);
+    const commitFormula = (value: string) => {
+      if (fbRow === null || fbCol === null || st.activeSheet === null) return;
+      // Journaled lane — one undoable step, dirty cut recomputed in Rust.
+      session.editCell(st.activeSheet, fbRow, fbCol, value);
+      setFbDraft(null);
+    };
+
+    const chooseCompletion = (entry: FunctionEntry) => {
+      const next = applyCompletion(fbValue, token, entry.name);
+      startDraft(next.value);
+      setFbCaret(next.caret);
+      // Restore focus + caret after the controlled re-render.
+      requestAnimationFrame(() => {
+        const el = fbInputRef.current;
+        if (el) {
+          el.focus();
+          el.setSelectionRange(next.caret, next.caret);
+        }
+      });
+    };
+
+    const onFormulaKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (completions.length > 0) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          setActiveCompletion((i) => (i + 1) % completions.length);
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          setActiveCompletion(
+            (i) => (i - 1 + completions.length) % completions.length,
+          );
+          return;
+        }
+        if (e.key === "Tab") {
+          e.preventDefault();
+          chooseCompletion(completions[activeIdx]);
+          return;
+        }
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        // Enter accepts an open completion if one is highlighted by Tab/arrow
+        // navigation; otherwise it commits the formula.
+        commitFormula(fbValue);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
         setFbDraft(null);
-      },
-      [fbRow, fbCol, st.activeSheet],
-    );
+      }
+    };
 
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const chooseCompletion = useCallback(
-      (entry: FunctionEntry) => {
-        const next = applyCompletion(fbValue, token, entry.name);
-        startDraft(next.value);
-        setFbCaret(next.caret);
-        // Restore focus + caret after the controlled re-render.
-        requestAnimationFrame(() => {
-          const el = fbInputRef.current;
-          if (el) {
-            el.focus();
-            el.setSelectionRange(next.caret, next.caret);
-          }
-        });
-      },
-      [fbValue, token, startDraft],
-    );
-
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onFormulaKey = useCallback(
-      (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (completions.length > 0) {
-          if (e.key === "ArrowDown") {
-            e.preventDefault();
-            setActiveCompletion((i) => (i + 1) % completions.length);
-            return;
-          }
-          if (e.key === "ArrowUp") {
-            e.preventDefault();
-            setActiveCompletion(
-              (i) => (i - 1 + completions.length) % completions.length,
-            );
-            return;
-          }
-          if (e.key === "Tab") {
-            e.preventDefault();
-            chooseCompletion(completions[activeIdx]);
-            return;
-          }
-        }
-        if (e.key === "Enter") {
-          e.preventDefault();
-          // Enter accepts an open completion if one is highlighted by Tab/arrow
-          // navigation; otherwise it commits the formula.
-          commitFormula(fbValue);
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          setFbDraft(null);
-        }
-      },
-      [completions, activeIdx, chooseCompletion, commitFormula, fbValue],
-    );
-
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onFormulaChange = useCallback(
-      (e: React.ChangeEvent<HTMLInputElement>) => {
-        startDraft(e.target.value);
-        setFbCaret(e.target.selectionStart ?? e.target.value.length);
-        setActiveCompletion(0);
-      },
-      [startDraft],
-    );
+    const onFormulaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      startDraft(e.target.value);
+      setFbCaret(e.target.selectionStart ?? e.target.value.length);
+      setActiveCompletion(0);
+    };
 
     // The engine-windowed scene for the current origin (null before import
     // or when windowing fails — the panel says so).
@@ -496,10 +476,12 @@ function makeGridView(
         ? live.gridScene(firstRow, firstCol, viewW, viewH)
         : null;
 
-    // Keep the editor focused while open.
+    // Keep the editor focused while open (focused again when it moves to
+    // another cell).
+    const editingAt = editor ? `${editor.row}:${editor.col}` : null;
     useEffect(() => {
-      if (editor) editorRef.current?.focus();
-    }, [editor?.row, editor?.col]);
+      if (editingAt !== null) editorRef.current?.focus();
+    }, [editingAt]);
 
     // Wave 5 — pointer gestures: press selects (shift extends) or grabs
     // the fill handle; a drag extends the selection / sizes the fill; the
@@ -515,49 +497,40 @@ function makeGridView(
     const toPt = (e: React.MouseEvent<SVGSVGElement>): [number, number] =>
       svgPoint(e);
 
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onSvgMouseDown = useCallback(
-      (e: React.MouseEvent<SVGSVGElement>) => {
-        if (!scene || e.button !== 0) return;
-        pressed.current = true;
-        surfaceRef.current?.focus();
-        const [xPt, yPt] = toPt(e);
-        if (sel && hitFillHandle(scene, xPt, yPt)) {
-          setFillDrag({ source: sel, target: null });
-          return;
-        }
-        const hit = hitCell(scene, xPt, yPt);
-        if (!hit) return;
-        if (e.shiftKey && sel) session.extendSelection(hit.row, hit.col);
-        else session.selectCell(hit.row, hit.col);
-        selectDrag.current = true;
+    const onSvgMouseDown = (e: React.MouseEvent<SVGSVGElement>) => {
+      if (!scene || e.button !== 0) return;
+      pressed.current = true;
+      surfaceRef.current?.focus();
+      const [xPt, yPt] = toPt(e);
+      if (sel && hitFillHandle(scene, xPt, yPt)) {
+        setFillDrag({ source: sel, target: null });
+        return;
+      }
+      const hit = hitCell(scene, xPt, yPt);
+      if (!hit) return;
+      if (e.shiftKey && sel) session.extendSelection(hit.row, hit.col);
+      else session.selectCell(hit.row, hit.col);
+      selectDrag.current = true;
+      lastDragCell.current = `${hit.row}:${hit.col}`;
+    };
+
+    const onSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+      if (!scene || (!fillDrag && !selectDrag.current)) return;
+      const [xPt, yPt] = toPt(e);
+      const hit = hitCell(scene, xPt, yPt);
+      if (!hit) return;
+      if (fillDrag) {
+        setFillDrag({
+          ...fillDrag,
+          target: fillTarget(fillDrag.source, hit),
+        });
+      } else if (lastDragCell.current !== `${hit.row}:${hit.col}`) {
         lastDragCell.current = `${hit.row}:${hit.col}`;
-      },
-      [scene, sel],
-    );
+        session.extendSelection(hit.row, hit.col);
+      }
+    };
 
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onSvgMouseMove = useCallback(
-      (e: React.MouseEvent<SVGSVGElement>) => {
-        if (!scene || (!fillDrag && !selectDrag.current)) return;
-        const [xPt, yPt] = toPt(e);
-        const hit = hitCell(scene, xPt, yPt);
-        if (!hit) return;
-        if (fillDrag) {
-          setFillDrag({
-            ...fillDrag,
-            target: fillTarget(fillDrag.source, hit),
-          });
-        } else if (lastDragCell.current !== `${hit.row}:${hit.col}`) {
-          lastDragCell.current = `${hit.row}:${hit.col}`;
-          session.extendSelection(hit.row, hit.col);
-        }
-      },
-      [scene, fillDrag],
-    );
-
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const endGesture = useCallback(() => {
+    const endGesture = () => {
       selectDrag.current = false;
       if (fillDrag) {
         setFillDrag(null);
@@ -566,132 +539,120 @@ function makeGridView(
           if (!r.ok) showError(t(M.cantFill, { reason: r.message }));
         }
       }
-    }, [fillDrag, t]);
+    };
 
     // A click with no press before it (keyboard-less harnesses) still selects.
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onSvgClick = useCallback(
-      (e: React.MouseEvent<SVGSVGElement>) => {
-        if (pressed.current) {
-          pressed.current = false;
-          return;
-        }
-        if (!scene) return;
-        const [xPt, yPt] = toPt(e);
-        const hit = hitCell(scene, xPt, yPt);
-        if (!hit) return;
-        session.setGridSelection(hit.row, hit.col, 1, 1);
-      },
-      [scene],
-    );
+    const onSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+      if (pressed.current) {
+        pressed.current = false;
+        return;
+      }
+      if (!scene) return;
+      const [xPt, yPt] = toPt(e);
+      const hit = hitCell(scene, xPt, yPt);
+      if (!hit) return;
+      session.setGridSelection(hit.row, hit.col, 1, 1);
+    };
 
-    // Keep the active cell in the panel window.
-    useEffect(() => {
-      if (!active || !scene) return;
-      const next = scrollToShow(
-        { firstRow, firstCol },
-        fullyVisible(scene, viewW, viewH),
-        active,
-      );
-      if (next.firstRow !== firstRow) setFirstRow(next.firstRow);
-      if (next.firstCol !== firstCol) setFirstCol(next.firstCol);
-    }, [active?.row, active?.col]);
+    // Keep the active cell in the panel window: when it moves, the window
+    // scrolls to show it (set while rendering, React's "storing information
+    // from previous renders").
+    const activeAt = active ? `${active.row}:${active.col}` : null;
+    const [shownActive, setShownActive] = useState<string | null | undefined>(
+      undefined,
+    );
+    if (shownActive !== activeAt) {
+      setShownActive(activeAt);
+      if (active && scene) {
+        const next = scrollToShow(
+          { firstRow, firstCol },
+          fullyVisible(scene, viewW, viewH),
+          active,
+        );
+        if (next.firstRow !== firstRow) setFirstRow(next.firstRow);
+        if (next.firstCol !== firstCol) setFirstCol(next.firstCol);
+      }
+    }
 
     // Keys on the focused grid surface: the shared key map. Typing / F2
     // open the panel's own cell editor; everything else is the session's
     // (moves, Tab/Enter, Delete, Cmd+C/V/D/R/A/Z). A key the grid takes
     // stops here, so the host's shortcuts (Cmd+Z = document undo) do not
     // also fire.
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onSurfaceKey = useCallback(
-      (e: React.KeyboardEvent<HTMLDivElement>) => {
-        if (editor || e.target !== e.currentTarget) return;
-        const action = gridKeyAction(e, null);
-        if (action.kind === "type" && active) {
-          e.preventDefault();
-          e.stopPropagation();
-          setEditor({ row: active.row, col: active.col, value: action.ch });
-          return;
-        }
-        if (action.kind === "edit" && active) {
-          e.preventDefault();
-          e.stopPropagation();
-          setEditor({
-            row: active.row,
-            col: active.col,
-            value: session.cellInputAt(active.row, active.col),
-          });
-          return;
-        }
-        if (session.handleGridKey(e)) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      },
-      [editor, active],
-    );
-
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onSvgDoubleClick = useCallback(
-      (e: React.MouseEvent<SVGSVGElement>) => {
-        if (!scene || st.activeSheet === null) return;
-        const [xPt, yPt] = svgPoint(e);
-        const hit = hitCell(scene, xPt, yPt);
-        if (!hit) return;
-        session.setGridSelection(hit.row, hit.col, 1, 1);
-        // The re-enterable input (a formula shows as its formula).
+    const onSurfaceKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (editor || e.target !== e.currentTarget) return;
+      const action = gridKeyAction(e, null);
+      if (action.kind === "type" && active) {
+        e.preventDefault();
+        e.stopPropagation();
+        setEditor({ row: active.row, col: active.col, value: action.ch });
+        return;
+      }
+      if (action.kind === "edit" && active) {
+        e.preventDefault();
+        e.stopPropagation();
         setEditor({
-          row: hit.row,
-          col: hit.col,
-          value: session.cellInputAt(hit.row, hit.col),
+          row: active.row,
+          col: active.col,
+          value: session.cellInputAt(active.row, active.col),
         });
-      },
-      [scene, st.activeSheet],
-    );
+        return;
+      }
+      if (session.handleGridKey(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
 
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const commitEditor = useCallback(
-      (then?: AdvanceDir) => {
-        if (!editor || st.activeSheet === null) {
-          setEditor(null);
-          return;
-        }
-        const ok = session.editCell(
-          st.activeSheet,
-          editor.row,
-          editor.col,
-          editor.value,
-        );
-        if (!ok) showError(t(M.editNotSaved));
+    const onSvgDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
+      if (!scene || st.activeSheet === null) return;
+      const [xPt, yPt] = svgPoint(e);
+      const hit = hitCell(scene, xPt, yPt);
+      if (!hit) return;
+      session.setGridSelection(hit.row, hit.col, 1, 1);
+      // The re-enterable input (a formula shows as its formula).
+      setEditor({
+        row: hit.row,
+        col: hit.col,
+        value: session.cellInputAt(hit.row, hit.col),
+      });
+    };
+
+    const commitEditor = (then?: AdvanceDir) => {
+      if (!editor || st.activeSheet === null) {
         setEditor(null);
-        if (then) {
-          session.handleGridKey({
-            key: then === "right" || then === "left" ? "Tab" : "Enter",
-            shiftKey: then === "left" || then === "up",
-          });
-          surfaceRef.current?.focus();
-        }
-      },
-      [editor, st.activeSheet, t],
-    );
+        return;
+      }
+      const ok = session.editCell(
+        st.activeSheet,
+        editor.row,
+        editor.col,
+        editor.value,
+      );
+      if (!ok) showError(t(M.editNotSaved));
+      setEditor(null);
+      if (then) {
+        session.handleGridKey({
+          key: then === "right" || then === "left" ? "Tab" : "Enter",
+          shiftKey: then === "left" || then === "up",
+        });
+        surfaceRef.current?.focus();
+      }
+    };
 
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const onEditorKey = useCallback(
-      (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          commitEditor(e.shiftKey ? "up" : "down");
-        } else if (e.key === "Tab") {
-          e.preventDefault();
-          commitEditor(e.shiftKey ? "left" : "right");
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          setEditor(null);
-          surfaceRef.current?.focus();
-        }
-      },
-      [commitEditor],
-    );
+    const onEditorKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commitEditor(e.shiftKey ? "up" : "down");
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        commitEditor(e.shiftKey ? "left" : "right");
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        setEditor(null);
+        surfaceRef.current?.focus();
+      }
+    };
 
     // No engine / sheet yet — the honest empty state (import in Workbook).
     if (st.activeSheet === null || !scene) {

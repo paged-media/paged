@@ -82,6 +82,35 @@ const row: CSSProperties = {
 
 type ModeKind = "perRecord" | "perGroup" | "oneCatalog";
 
+/** The batch mode a kind asks for. A record is named by the query's key
+ *  when it declares one field (engine ADR 1381); otherwise each output is
+ *  its record's number. */
+function batchModeOf(
+  kind: ModeKind,
+  group: string,
+  key: readonly string[],
+): BatchMode {
+  return kind === "perGroup"
+    ? { mode: "perGroup", by: [group] }
+    : kind === "perRecord"
+      ? { mode: "perRecord", ...(key.length === 1 ? { key: key[0] } : {}) }
+      : { mode: "oneCatalog" };
+}
+
+/** The first rows of `query`'s SQL, when the session lists it. */
+async function previewOf(
+  session: DataSourceSession,
+  query: string,
+): Promise<QueryPreview | null> {
+  const sql = session.listQueries?.()?.find((q) => q.id === query)?.sql;
+  return sql ? ((await session.previewQuery(sql, PREVIEW_ROWS)) ?? null) : null;
+}
+
+/** What a published provider's note says: shared with the host's data
+ *  providers (D-09), or ready for a host that has none. */
+const providerNoteOf = (registered: boolean) =>
+  registered ? M.providerShared : M.providerReady;
+
 /** A part of the data workspace (editor ADR 1245): it passes the step it
  *  shows and where the part's own buttons go. */
 export interface DatasetPanelProps extends Partial<PanelProps> {
@@ -122,7 +151,7 @@ export function makeDatasetPanel(
       return () => {
         live = false;
       };
-    }, [session]);
+    }, []);
     // §9.9 — the Variables / data sets palette.
     const [variables, setVariables] = useState<VariableSummary[]>([]);
     const [dataSets, setDataSets] = useState<string[]>([]);
@@ -173,14 +202,7 @@ export function makeDatasetPanel(
         // schema, columns undocumented until a sidecar lands.
         const cat = await session.governedCatalog(selected, { columns: [] });
         setCatalog(cat);
-        const sql = session
-          .listQueries?.()
-          ?.find((q) => q.id === selected)?.sql;
-        setRows(
-          sql
-            ? ((await session.previewQuery(sql, PREVIEW_ROWS)) ?? null)
-            : null,
-        );
+        setRows(await previewOf(session, selected));
         refreshSnapshot();
       } catch (e) {
         setError(String(e));
@@ -192,18 +214,7 @@ export function makeDatasetPanel(
     async function showPlan(kind: ModeKind): Promise<void> {
       setError("");
       try {
-        // A record is named by the query's key when it declares one field
-        // (engine ADR 1381); otherwise each output is its record's number.
-        const key = session.queryKey(selected);
-        const mode: BatchMode =
-          kind === "perGroup"
-            ? { mode: "perGroup", by: [group] }
-            : kind === "perRecord"
-              ? {
-                  mode: "perRecord",
-                  ...(key.length === 1 ? { key: key[0] } : {}),
-                }
-              : { mode: "oneCatalog" };
+        const mode = batchModeOf(kind, group, session.queryKey(selected));
         setPlan(await session.planBatch(selected, mode));
         setPlanMode(mode);
         setRuns(null);
@@ -246,12 +257,10 @@ export function makeDatasetPanel(
         // Registered with the host's data-provider registry (D-09) when the
         // host injects one; only a host without it gets the "can't share" note.
         setProviderNote(
-          t(
-            session.isProviderRegistered(pub.id)
-              ? M.providerShared
-              : M.providerReady,
-            { id: pub.id, revision: pub.revision },
-          ),
+          t(providerNoteOf(session.isProviderRegistered(pub.id)), {
+            id: pub.id,
+            revision: pub.revision,
+          }),
         );
       } catch (e) {
         setError(String(e));

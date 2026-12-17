@@ -80,6 +80,10 @@ import {
   type HostActions,
 } from "./instance";
 import { PRESETS } from "../profiles/presets";
+import {
+  permissionDenials,
+  type EditorPermissions,
+} from "../embed/permissions";
 import { CanvasAppRoot } from "./root";
 
 // The editor's panels and the built-ins' sections share one colour input
@@ -111,6 +115,9 @@ export interface MountOptions {
   search?: string;
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
+  /** What the customer may do beyond filling the document (editor ADR
+   *  1253): a permission set to false is withheld at every door. */
+  permissions?: EditorPermissions;
   /** Start the local document library (OPFS). Default: the plain editor only. */
   library?: boolean;
   /** Keep a recovery journal of unsaved work (OPFS; editor ADR 1204) and
@@ -202,6 +209,7 @@ export function createEditorInstance(
     profile,
     surfaces,
     actions: options.actions ?? {},
+    denials: permissionDenials(options.permissions).denials,
     problems,
     onClient: options.onClient,
     onShell: options.onShell,
