@@ -76,6 +76,8 @@ export function structureIdml(
     headings?: boolean;
     /** Replace the story with these headings ([level, text]), in order. */
     outline?: ReadonlyArray<readonly [number, string]>;
+    /** Replace the one article with these ([self, name, member ids]). */
+    articles?: ReadonlyArray<readonly [string, string, ReadonlyArray<string>]>;
   } = {},
 ): Uint8Array {
   const font = options.font ?? STRUCTURE.font;
@@ -100,7 +102,16 @@ export function structureIdml(
     `<idPkg:Spread src="Spreads/Spread_${s.page1}.xml"/>\n` +
     `<idPkg:Spread src="Spreads/Spread_${s.page2}.xml"/>\n` +
     `<idPkg:Story src="Stories/Story_${s.story}.xml"/>\n` +
-    `<Article Self="${s.article}" Name="Main article" MemberItemRefs="${s.textFrame.id} ${s.imageFrame.id}"/>\n` +
+    (
+      options.articles ?? [
+        [s.article, "Main article", [s.textFrame.id, s.imageFrame.id]],
+      ]
+    )
+      .map(
+        ([self, name, members]) =>
+          `<Article Self="${self}" Name="${name}" MemberItemRefs="${members.join(" ")}"/>\n`,
+      )
+      .join("") +
     `<CrossReferenceFormat Self="CrossReferenceFormat/u1" Name="Page Number"/>\n` +
     `<CrossReferenceSource Self="${s.crossReference}" Name="See the photo" AppliedFormat="CrossReferenceFormat/u1"/>\n` +
     `<Index Self="sindex"><Topic Self="${s.topics[0]}" Name="Apples" SortOrder="apples"/>` +

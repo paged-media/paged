@@ -17,11 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Publication health (paged.publication-health): the document's counts
-// and risks. Document tiles read the meta, the load's stats and the links
-// collection; the risk rows count missing links, low-res placements and
-// missing fonts live from the collections, overset stories from the
-// stats, and preflight findings once Validate output has run.
+// Publication health (paged.publication-health; the brief's 21.06): the
+// unresolved issues first (how many, the pages they stand on, what they do
+// to the PDF), each reported by the live layout reads, the output job's
+// PDF check, or both under one issue; then the other checks (the risk rows
+// count missing links, low-res placements and missing fonts live from the
+// collections, overset stories from the stats, and the PDF check's
+// findings once it has run) and the document's statistics, folded.
 //
 // The UX audit's F-09 has two halves: Health counts a document's missing
 // links (asserted here, it does) and Problems says "No problems detected"
@@ -30,14 +32,23 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
+import { usePublicationIssuesSource } from "../../src/issues/publication-issues";
 import { PublicationHealthPanel } from "../../src/panels/output/publication-health-panel";
 import {
-  beginCheck,
-  recordCheck,
-} from "../../src/panels/output/preflight-findings";
+  activeCheckJob,
+  beginCheckRun,
+  recordCheckRun,
+} from "@paged-media/shell";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { linksDocument, pill } from "./support/cockpit";
+import { action, linksDocument, pill } from "./support/cockpit";
+import { CHECKS, OVERSET, checksDocument, withInter } from "./support/checks";
+
+/** Health with the app's issue gatherer, as the canvas app mounts it. */
+function HealthWithIssues() {
+  usePublicationIssuesSource();
+  return <PublicationHealthPanel />;
+}
 
 afterEach(unmountAll);
 
@@ -55,8 +66,14 @@ function risks(h: H): Record<string, string> {
 }
 
 /** Document tile label → value (a MetricTile: the value, then its
- *  label in pg-ui-xs; the risk rows are not tiles). */
-function tiles(h: H): Record<string, string> {
+ *  label in pg-ui-xs; the risk rows are not tiles). The statistics are
+ *  folded: they are opened first. */
+async function tiles(h: H): Promise<Record<string, string>> {
+  const fold = [...h.root.querySelectorAll("button")].find((b) =>
+    b.textContent?.startsWith("Document statistics"),
+  );
+  if (fold && fold.getAttribute("aria-expanded") === "false")
+    await h.click(fold);
   const out: Record<string, string> = {};
   for (const value of h.root.querySelectorAll(".pg-value")) {
     const label = value.nextElementSibling;
@@ -85,7 +102,7 @@ describe("Publication health: states", () => {
       document: "none",
     });
     expect(pill(h.root, "print-readiness")).toBeNull();
-    expect(tiles(h)).toMatchObject({
+    expect(await tiles(h)).toMatchObject({
       Pages: "—",
       Stories: "—",
       Frames: "—",
@@ -99,7 +116,7 @@ describe("Publication health: states", () => {
       id: "paged.publication-health",
       document: linksDocument(),
     });
-    expect(tiles(h)).toEqual({
+    expect(await tiles(h)).toEqual({
       Pages: "2",
       Stories: "0",
       Frames: "2",
@@ -107,12 +124,16 @@ describe("Publication health: states", () => {
       "Placed links": "2",
       "Color mode": "—",
     });
-    // No CMYK working space, so no output intent: the print PDF is
-    // PDF 1.7 and exports, the Export Center's own words (ADR 266).
-    expect(pill(h.root, "print-readiness")).toEqual({
-      text: "Ready · PDF 1.7",
-      tone: "ready",
-    });
+    // It leads with the unresolved issues, not with a "Ready" pill above
+    // them (the brief's 21.06): the exact output is the job's, stated with
+    // its check.
+    expect(pill(h.root, "print-readiness")).toBeNull();
+    expect(
+      h.root
+        .querySelector("[data-health-output]")
+        ?.getAttribute("data-health-output"),
+    ).toBe("pdf17");
+    expect(pill(h.root, "health-pdf-state")?.text).toBe("Not checked");
   });
 
   test("UX F-09, the Health half: two missing links and one low-res placement are counted", async () => {
@@ -201,13 +222,17 @@ describe("Publication health: states", () => {
     await freshLoad(h);
     expect(risks(h).preflight).toBe("—");
     await h.act(() =>
-      recordCheck(h.scope, beginCheck(h.scope, h.client), {
-        findings: [
-          { code: "a", severity: "error", message: "x", pageIndex: 0 },
-          { code: "b", severity: "warning", message: "y", pageIndex: null },
-        ] as never,
-        diagnostics: [],
-      }),
+      recordCheckRun(
+        h.scope,
+        beginCheckRun(h.scope, "pdf", activeCheckJob(h.scope, "pdf")!),
+        {
+          findings: [
+            { code: "a", severity: "error", message: "x", pageIndex: 0 },
+            { code: "b", severity: "warning", message: "y", pageIndex: null },
+          ] as never,
+          diagnostics: [],
+        },
+      ),
     );
     expect(risks(h).preflight).toBe("2");
     // A document load drops the last run's findings.
@@ -222,17 +247,23 @@ describe("Publication health: states", () => {
       document: linksDocument(),
     });
     expect(h.mutations()).toEqual([]);
-    // Its only buttons are the section toggles, the page overview's pages
-    // (editor ADR 1223: each goes to its page's first issue) and the risk
-    // rows that open where their findings are listed (PN-301); none
-    // writes. A page with no issue is no way anywhere: disabled.
+    // Its only buttons are the section toggles, Check (an export whose
+    // bytes are discarded), the page overview's pages (editor ADR 1223:
+    // each goes to its page's first issue) and the risk rows that open
+    // where their findings are listed (PN-301); none writes. A page with
+    // no issue is no way anywhere: disabled.
     expect(
       [
         ...h.root.querySelectorAll(
           "button:not([data-risk-row]):not([data-issue-page])",
         ),
       ].map((b) => b.textContent),
-    ).toEqual(["Document", "Issues", "Risks"]);
+    ).toEqual([
+      "Unresolved · All checks",
+      "Check",
+      "Other checks",
+      "Document statistics · 2 pages",
+    ]);
     expect(
       [...h.root.querySelectorAll("button[data-issue-page]")].map(
         (b) => b.textContent,
@@ -256,12 +287,12 @@ describe("Publication health: findings", () => {
       id: "paged.publication-health",
       document: linksDocument(),
     });
-    expect(tiles(h).Frames).toBe("2");
+    expect((await tiles(h)).Frames).toBe("2");
     await h.mutate({
       op: "insertTextFrame",
       args: { pageId: "cp2", bounds: [72, 72, 200, 300] },
     } as never);
-    expect(tiles(h)).toMatchObject({ Frames: "3", Stories: "1" });
+    expect(await tiles(h)).toMatchObject({ Frames: "3", Stories: "1" });
   });
 
   // A row with a count shows a chevron, the panel's "go there" sign (the
@@ -280,5 +311,54 @@ describe("Publication health: findings", () => {
     expect(row.matches("button, a[href], [role=button], [role=link]")).toBe(
       true,
     );
+  });
+});
+
+describe("Publication health: one issue per cause", () => {
+  test("DL-21.06 — one overflow seen by layout and PDF checks is one issue with two sources; once the frame fits, the PDF result asks for a recheck", async () => {
+    covers("panel:paged.publication-health");
+    const h = await mountPanel(HealthWithIssues, {
+      id: "paged.publication-health",
+      document: checksDocument(),
+    });
+    await withInter(h);
+    await h.mutate(OVERSET);
+    await h.settle();
+    // The live layout read: the overset story, on its last frame's page.
+    expect(h.root.querySelector("[data-health-summary]")?.textContent).toBe(
+      "1 issue affects page 2. Text would be lost in the PDF.",
+    );
+    // The job's PDF check sees the same overflow on the same frame.
+    await h.click(action(h.root, "health-recheck"));
+    await h.settle();
+    const rows = [...h.root.querySelectorAll("[data-issue]")];
+    expect(rows.map((r) => r.getAttribute("data-issue-kind"))).toEqual([
+      "overset",
+    ]);
+    expect(
+      rows[0]!
+        .querySelector("[data-issue-sources]")
+        ?.getAttribute("data-issue-sources"),
+    ).toBe("layout+pdf");
+    expect(rows[0]!.textContent).toContain("Reported by · Layout + PDF");
+    expect(h.root.querySelector("[data-health-summary]")?.textContent).toBe(
+      "1 issue affects page 2. Text would be lost in the PDF.",
+    );
+    // Enlarge the frame until the story fits: the live marker goes, and
+    // the PDF result, about an earlier revision, asks for a new check.
+    await h.mutate({
+      op: "resizeFrame",
+      args: { frameId: CHECKS.frame.id, bounds: [72, 72, 720, 540] },
+    } as never);
+    await h.settle();
+    const after = [...h.root.querySelectorAll("[data-issue]")];
+    expect(after.map((r) => r.getAttribute("data-issue-kind"))).toEqual([
+      "output-standard",
+    ]);
+    expect(after[0]!.querySelector("[data-issue-recheck]")).not.toBeNull();
+    expect(
+      h.root.querySelector("[data-health-recheck-note]")?.textContent,
+    ).toBe("The PDF result needs a recheck of the job.");
+    expect(pill(h.root, "health-pdf-state")?.text).toBe("Changed since check");
   });
 });

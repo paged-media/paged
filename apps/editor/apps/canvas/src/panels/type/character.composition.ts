@@ -118,258 +118,261 @@ const languages = (strings: Strings) => [
 // `host.objects` (one batch = one undo step over a multi-selection), and
 // each field offers "Bind to data…" with a binding badge. Seams stay seams.
 export function characterComposition(strings: Strings): CompositionNode {
-  return asPropertyFields({
-    catalogId: PAGED_LAYOUT_SECTION,
-    props: { title: strings.t(M.character), heading: false },
-    bindings: {},
-    children: [
-      {
-        catalogId: PAGED_LAYOUT_CLUSTER,
-        props: { count: 2 },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_SELECT,
-            props: { placeholder: "—", options: FONT_STYLES },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterFontStyle",
+  return asPropertyFields(
+    {
+      catalogId: PAGED_LAYOUT_SECTION,
+      props: { title: strings.t(M.character), heading: false },
+      bindings: {},
+      children: [
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
+          props: { count: 2 },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_SELECT,
+              props: { placeholder: "—", options: FONT_STYLES },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterFontStyle",
+                },
               },
             },
-          },
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            props: { icon: "ui-size" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterFontSize",
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-size" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterFontSize",
+                },
               },
             },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_LAYOUT_CLUSTER,
-        props: { count: 2 },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            // Unset leading is Auto (R3, PN-21), not 0 pt.
-            props: { icon: "ui-leading", unsetText: strings.t(M.auto) },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterLeading",
-              },
-            },
-          },
-          {
-            catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-            props: { icon: "ui-tracking" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterTracking",
-              },
-            },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_LAYOUT_CLUSTER,
-        props: { count: 2 },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_SELECT,
-            props: { icon: "ui-kerning", options: kerningMethods(strings) },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterKerningMethod",
-              },
-            },
-          },
-          {
-            catalogId: PAGED_INPUT_LENGTH,
-            props: { icon: "ui-size" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterBaselineShift",
-              },
-            },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_LAYOUT_CLUSTER,
-        props: {
-          count: 3,
-          sublabels: [
-            strings.t(M.hScale),
-            strings.t(M.vScale),
-            strings.t(M.skew),
           ],
         },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-            props: { suffix: "%" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterHorizontalScale",
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
+          props: { count: 2 },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              // Unset leading is Auto (R3, PN-21), not 0 pt.
+              props: { icon: "ui-leading", unsetText: strings.t(M.auto) },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterLeading",
+                },
               },
             },
-          },
-          {
-            catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-            props: { suffix: "%" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterVerticalScale",
+            {
+              catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+              props: { icon: "ui-tracking" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterTracking",
+                },
               },
             },
-          },
-          {
-            catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-            props: { suffix: "°" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "content",
-                path: "characterSkew",
-              },
-            },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_INPUT_TOGGLE_GROUP,
-        props: {
-          label: strings.t(M.case),
-          options: [
-            { value: "Normal", label: "ab" },
-            { value: "AllCaps", label: "AB" },
-            { value: "SmallCaps", label: "Ab" },
           ],
         },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterCase",
-          },
-        },
-      },
-      {
-        catalogId: PAGED_INPUT_TOGGLE_GROUP,
-        props: {
-          label: strings.t(M.position),
-          options: [
-            { value: "Normal", label: "ui-minus" },
-            { value: "Superscript", label: "ui-size" },
-            { value: "Subscript", label: "ui-leading" },
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
+          props: { count: 2 },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_SELECT,
+              props: { icon: "ui-kerning", options: kerningMethods(strings) },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterKerningMethod",
+                },
+              },
+            },
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-size" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterBaselineShift",
+                },
+              },
+            },
           ],
         },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterPosition",
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
+          props: {
+            count: 3,
+            sublabels: [
+              strings.t(M.hScale),
+              strings.t(M.vScale),
+              strings.t(M.skew),
+            ],
+          },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+              props: { suffix: "%" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterHorizontalScale",
+                },
+              },
+            },
+            {
+              catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+              props: { suffix: "%" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterVerticalScale",
+                },
+              },
+            },
+            {
+              catalogId: PAGED_INPUT_NUMERIC_SCRUB,
+              props: { suffix: "°" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "characterSkew",
+                },
+              },
+            },
+          ],
+        },
+        {
+          catalogId: PAGED_INPUT_TOGGLE_GROUP,
+          props: {
+            label: strings.t(M.case),
+            options: [
+              { value: "Normal", label: "ab" },
+              { value: "AllCaps", label: "AB" },
+              { value: "SmallCaps", label: "Ab" },
+            ],
+          },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterCase",
+            },
           },
         },
-      },
-      {
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.underline) },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterUnderline",
+        {
+          catalogId: PAGED_INPUT_TOGGLE_GROUP,
+          props: {
+            label: strings.t(M.position),
+            options: [
+              { value: "Normal", label: "ui-minus" },
+              { value: "Superscript", label: "ui-size" },
+              { value: "Subscript", label: "ui-leading" },
+            ],
+          },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterPosition",
+            },
           },
         },
-      },
-      {
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.strikethrough) },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterStrikethru",
+        {
+          catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+          props: { label: strings.t(M.underline) },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterUnderline",
+            },
           },
         },
-      },
-      {
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.ligatures) },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterLigatures",
+        {
+          catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+          props: { label: strings.t(M.strikethrough) },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterStrikethru",
+            },
           },
         },
-      },
-      {
-        // InDesign's Character panel menu ▸ No Break. Laid out ahead of the
-        // pinned engine (core ADR 153): shown once the schema and the
-        // running engine report the path; the pinned wire's `PropertyPath`
-        // union does not name it yet, hence the cast.
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.noBreak), hideUnreported: true },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterNoBreak" as PropertyPath,
+        {
+          catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+          props: { label: strings.t(M.ligatures) },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterLigatures",
+            },
           },
         },
-      },
-      {
-        catalogId: PAGED_INPUT_SELECT,
-        props: {
-          label: strings.t(M.language),
-          placeholder: "—",
-          options: languages(strings),
-        },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterLanguage",
+        {
+          // InDesign's Character panel menu ▸ No Break. Laid out ahead of the
+          // pinned engine (core ADR 153): shown once the schema and the
+          // running engine report the path; the pinned wire's `PropertyPath`
+          // union does not name it yet, hence the cast.
+          catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+          props: { label: strings.t(M.noBreak), hideUnreported: true },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterNoBreak" as PropertyPath,
+            },
           },
         },
-      },
-      {
-        // LIVE extra beyond the card (the card hosts fill in the
-        // Properties inspector) — kept for capability.
-        catalogId: PAGED_INPUT_COLOR_SWATCH,
-        props: { label: strings.t(M.fill) },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "content",
-            path: "characterFillColor",
+        {
+          catalogId: PAGED_INPUT_SELECT,
+          props: {
+            label: strings.t(M.language),
+            placeholder: "—",
+            options: languages(strings),
+          },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterLanguage",
+            },
           },
         },
-      },
-    ],
-  });
+        {
+          // LIVE extra beyond the card (the card hosts fill in the
+          // Properties inspector) — kept for capability.
+          catalogId: PAGED_INPUT_COLOR_SWATCH,
+          props: { label: strings.t(M.fill) },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterFillColor",
+            },
+          },
+        },
+      ],
+    },
+    { provenance: true },
+  );
 }

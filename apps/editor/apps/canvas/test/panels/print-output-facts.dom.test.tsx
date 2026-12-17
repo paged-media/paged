@@ -24,8 +24,10 @@
 // or the print PDF's standard must say the same thing:
 //
 //   - the Prepress bar's working-profile chip,
-//   - the PDF/X-4 checklist's "CMYK working space active" row,
-//   - Publication health's and the Document Map's print readiness,
+//   - Output readiness's output-intent row and the job's standard,
+//   - the standard of Publication health's output line (it leads with the
+//     unresolved issues, not a "Ready" pill: the brief's 21.06) and the
+//     Document Map's print readiness,
 //   - the Export Center's and the Export inspector's Print PDF pill.
 //
 // Found while filming: the bar read "Coated FOGRA39" while the checklist
@@ -69,25 +71,34 @@ const mount = (panel: Parameters<typeof mountPanel>[0], id: string, c: Case) =>
 /** What each surface says, per case. One table: the surfaces agree. */
 const EXPECT: Record<
   Case,
-  { chip: string; cmykPass: string; cmykDetail: string; print: string }
+  {
+    chip: string;
+    cmykPass: string;
+    cmykDetail: string;
+    print: string;
+    standard: string;
+  }
 > = {
   none: {
     chip: "No CMYK profile",
     cmykPass: "false",
     cmykDetail: "No CMYK profile",
     print: "Ready · PDF 1.7",
+    standard: "pdf17",
   },
   declared: {
     chip: `${PRESS_PROFILE} · not loaded`,
     cmykPass: "false",
     cmykDetail: `${PRESS_PROFILE} · not loaded`,
     print: "Ready · PDF 1.7",
+    standard: "pdf17",
   },
   active: {
     chip: PRESS_PROFILE,
     cmykPass: "true",
     cmykDetail: PRESS_PROFILE,
     print: "Ready · X-4",
+    standard: "pdfx4",
   },
 };
 
@@ -113,26 +124,33 @@ for (const c of ["none", "declared", "active"] as const) {
       expect(chip(h).textContent).toBe(EXPECT[c].chip);
     });
 
-    test("the PDF/X-4 checklist's working-space row", async () => {
+    test("Output readiness's output-intent row and the job's standard", async () => {
       covers("panel:paged.output-readiness");
       const h = await mount(OutputReadinessPanel, "paged.output-readiness", c);
       expect(cmykRow(h).getAttribute("data-readiness-pass")).toBe(
         EXPECT[c].cmykPass,
       );
       expect(cmykRow(h).textContent).toContain(EXPECT[c].cmykDetail);
+      expect(
+        h.root
+          .querySelector("[data-output-required]")
+          ?.getAttribute("data-output-required"),
+      ).toBe(EXPECT[c].standard);
     });
 
-    test("Publication health reads the Export Center's Print PDF pill", async () => {
+    test("Publication health's output line names the standard the Export Center's pill does", async () => {
       covers("panel:paged.publication-health");
       const h = await mount(
         PublicationHealthPanel,
         "paged.publication-health",
         c,
       );
-      expect(pill(h.root, "print-readiness")).toEqual({
-        text: EXPECT[c].print,
-        tone: "ready",
-      });
+      expect(pill(h.root, "print-readiness")).toBeNull();
+      expect(
+        h.root
+          .querySelector("[data-health-output]")
+          ?.getAttribute("data-health-output"),
+      ).toBe(EXPECT[c].standard);
     });
 
     test("the Document Map's health footer reads the same pill", async () => {

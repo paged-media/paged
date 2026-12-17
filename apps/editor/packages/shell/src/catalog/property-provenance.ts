@@ -21,19 +21,25 @@
 // inherited from a style or the document's default, a local override of an
 // inherited value, or locked by an owner. `withProvenance` lifts a field's
 // plain `value` into the state that says so; `usePropertyProvenance` reads
-// what the engine knows today.
+// it; `useResetProperty` takes a local value off (Direct Layout 11.21).
 //
-// THE SEAM. Today the only read that knows a value's standing is the
-// engine's X-Ray explanation (`client.explain`, engine ADR 1309): one
-// object, or one text selection, at a time, every aspect at once. So the
-// hook answers for a single target only (several targets answer null: the
-// field shows its value, or Mixed, without a standing), shares one
-// explanation per target between the fields that ask in the same document
-// state, and maps the explanation's facts onto object-model paths through
-// `EXPLAIN_PROPERTY`. The engine's batched provenance read (provenance in
-// the object-model reads, by object path, with mixed ranges per run) will
-// replace `readExplanation` and the table: `PropertyProvenance` and
-// `withProvenance` are the contract the fields keep.
+// THE READ is the engine's batched provenance read (protocol 91, engine
+// ADR 1389): per object-model address, the X-Ray facts of the asked paths,
+// each naming the path that writes it, and for a mixed range each run's
+// facts. The fields of one panel ask in the same commit; their questions
+// are gathered and go as ONE request (every address, the union of its
+// paths), and the answers are kept per document state, so a panel of
+// twenty fields reads once per selection and change.
+//
+// THE LOCK is not a provenance fact: who holds an object locked (an item,
+// its group, its layer, the session's role) is X-Ray's lock facts, read
+// with the overview explanation for a single target only, and shared like
+// the facts.
+//
+// THE RESET is `clearProperty {address, path}` on each address whose value
+// is local, as ONE write (one undo step): the override goes, and later
+// changes of the style reach the text again. It never writes a copy of the
+// inherited value.
 
 import { useEffect, useState } from "react";
 
@@ -43,13 +49,16 @@ import type {
   ElementId,
   Explanation,
   LockReason,
+  Mutation,
   PropertyFact,
+  PropertyProvenance as ProvenanceAnswer,
   ValueSource,
 } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useContentSelection } from "../state/content-selection-context";
+import { mutateReported } from "../state/mutate-reported";
 import { useSelection } from "../state/selection-context";
 import { useObjectModel } from "./object-model";
 import type { FieldState } from "./property-field-model";
@@ -60,39 +69,13 @@ export const PROVENANCE = defineMessages("shell.provenance", {
   lockedGroup: "Its group",
   lockedLayer: "Layer {name}",
   lockedRole: "Your role, {role}",
+  resetAction: "take off the local value",
 });
-
-/** The explanation's fact for an object-model path: the text properties
- *  (per run, from the style cascade) and an item's appearance. */
-export const EXPLAIN_PROPERTY: Readonly<
-  Record<
-    string,
-    { readonly facts: "text" | "appearance"; readonly property: string }
-  >
-> = {
-  characterFontFamily: { facts: "text", property: "font" },
-  characterFontStyle: { facts: "text", property: "fontStyle" },
-  characterFontSize: { facts: "text", property: "pointSize" },
-  characterLeading: { facts: "text", property: "leading" },
-  characterTracking: { facts: "text", property: "tracking" },
-  characterBaselineShift: { facts: "text", property: "baselineShift" },
-  characterCase: { facts: "text", property: "capitalization" },
-  characterFillColor: { facts: "text", property: "fillColor" },
-  paragraphLeftIndent: { facts: "text", property: "leftIndent" },
-  paragraphRightIndent: { facts: "text", property: "rightIndent" },
-  paragraphSpaceBefore: { facts: "text", property: "spaceBefore" },
-  paragraphSpaceAfter: { facts: "text", property: "spaceAfter" },
-  paragraphHyphenation: { facts: "text", property: "hyphenation" },
-  paragraphHyphenationZone: { facts: "text", property: "hyphenationZone" },
-  paragraphComposer: { facts: "text", property: "composer" },
-  frameFillColor: { facts: "appearance", property: "fillColor" },
-  frameStrokeColor: { facts: "appearance", property: "strokeColor" },
-  frameStrokeWeight: { facts: "appearance", property: "strokeWeight" },
-};
 
 /** A value's standing: where it comes from, and who holds it locked. */
 export interface PropertyProvenance {
-  /** Null: the standing is not known (no fact for the path). */
+  /** Null: the standing is not known (no fact for the path, or the
+   *  targets disagree about it). */
   standing:
     | { kind: "inherited"; source: string }
     | { kind: "local"; inherited: unknown; source?: string }
@@ -101,6 +84,13 @@ export interface PropertyProvenance {
   lockedBy: string | null;
   /** The document revision the facts are of. */
   revision: number;
+  /** The document they are of (null from an answer that does not say). */
+  docId?: string | null;
+  /** The path a reset clears: the one the engine says writes the value
+   *  (`PropertyFact.path`); absent where no path writes it. */
+  clearPath?: string;
+  /** The addresses whose value is local: what a reset clears. */
+  localAt?: readonly string[];
 }
 
 /** A source's name as the user reads it. */
@@ -129,12 +119,21 @@ function lockOwner(reason: LockReason, strings: Strings): string {
   }
 }
 
+/** Who an explanation says holds the object locked; null: nobody. */
+export function lockOwnerOf(
+  explanation: Pick<Explanation, "lock">,
+  strings: Strings,
+): string | null {
+  if (!explanation.lock.locked) return null;
+  const reason = explanation.lock.reasons[0];
+  return reason ? lockOwner(reason, strings) : strings.t(PROVENANCE.lockedItem);
+}
+
+type Standing = PropertyProvenance["standing"];
+
 /** The standing of one fact: from a style or the default is inherited; set
  *  on the run, the paragraph or the item is local, over what it shadows. */
-function standingOf(
-  fact: PropertyFact,
-  strings: Strings,
-): PropertyProvenance["standing"] {
+function standingOf(fact: PropertyFact, strings: Strings): Standing {
   const own = sourceName(fact.source, strings);
   if (own !== null) return { kind: "inherited", source: own };
   const under = fact.shadowed[0];
@@ -147,31 +146,106 @@ function standingOf(
   };
 }
 
-/** What an explanation says about `path`; null when it says nothing. */
-export function provenanceOf(
-  explanation: Explanation,
+const same = (a: unknown, b: unknown): boolean =>
+  a === b || JSON.stringify(a) === JSON.stringify(b);
+
+/** One standing for several: kept where they all say the same thing; a
+ *  local one keeps the inherited value only where they all shadow the
+ *  same. Null as soon as two differ in kind or source. */
+function agree(standings: readonly Standing[]): Standing {
+  const first = standings[0];
+  if (!first) return null;
+  for (const s of standings) {
+    if (s === null || s.kind !== first.kind) return null;
+    if (s.kind === "inherited" && first.kind === "inherited") {
+      if (s.source !== first.source) return null;
+    }
+  }
+  if (first.kind === "inherited") return first;
+  const locals = standings as readonly Extract<Standing, { kind: "local" }>[];
+  const inherited = locals.every((l) => same(l.inherited, first.inherited))
+    ? first.inherited
+    : undefined;
+  const source = locals.every((l) => l.source === first.source)
+    ? first.source
+    : undefined;
+  return {
+    kind: "local",
+    inherited,
+    ...(source !== undefined ? { source } : {}),
+  };
+}
+
+/** The fact that answers `path` in a list of facts: the one whose writing
+ *  path it is (or, from an engine that names none, X-Ray's own name). */
+function factFor(
+  facts: readonly PropertyFact[],
+  path: string,
+): PropertyFact | null {
+  return facts.find((f) => f.path === path || f.property === path) ?? null;
+}
+
+/** What one address's answer says about `path`: its standing, and whether
+ *  the value is local there (a mixed range: on any of its runs). */
+function answerFor(
+  item: ProvenanceAnswer,
   path: string,
   strings: Strings,
+): { standing: Standing; local: boolean; clearPath: string | null } | null {
+  if (!item.found) return null;
+  if (item.mixed && item.runs.length > 0) {
+    const facts = item.runs.map((r) => factFor(r.properties, path));
+    if (facts.some((f) => f === null)) return null;
+    const standings = (facts as PropertyFact[]).map((f) =>
+      standingOf(f, strings),
+    );
+    return {
+      standing: agree(standings),
+      local: standings.some((s) => s?.kind === "local"),
+      clearPath: (facts[0] as PropertyFact).path ?? null,
+    };
+  }
+  const fact = factFor(item.facts, path);
+  if (!fact) return null;
+  const standing = standingOf(fact, strings);
+  return {
+    standing,
+    local: standing?.kind === "local",
+    clearPath: fact.path ?? null,
+  };
+}
+
+/** What a provenance answer says about `path` over its addresses (one
+ *  item per address, in any order); null when it says nothing. */
+export function provenanceOf(
+  answers: {
+    items: readonly ProvenanceAnswer[];
+    docId?: string | null;
+    revision: number;
+  },
+  path: string,
+  strings: Strings,
+  lockedBy: string | null = null,
 ): PropertyProvenance | null {
-  const reason = explanation.lock.locked ? explanation.lock.reasons[0] : null;
-  const lockedBy = explanation.lock.locked
-    ? reason
-      ? lockOwner(reason, strings)
-      : strings.t(PROVENANCE.lockedItem)
-    : null;
-  const where = EXPLAIN_PROPERTY[path];
-  const facts =
-    where?.facts === "text"
-      ? (explanation.text?.properties ?? [])
-      : where?.facts === "appearance"
-        ? explanation.appearance
-        : [];
-  const fact = where ? facts.find((f) => f.property === where.property) : null;
-  // A text selection whose runs differ has no one standing.
-  const mixedText = where?.facts === "text" && explanation.text?.mixed === true;
-  const standing = fact && !mixedText ? standingOf(fact, strings) : null;
+  const each = answers.items.map((item) => ({
+    address: item.address,
+    answer: answerFor(item, path, strings),
+  }));
+  const known = each.length > 0 && each.every((e) => e.answer !== null);
+  const standing = known ? agree(each.map((e) => e.answer!.standing)) : null;
   if (standing === null && lockedBy === null) return null;
-  return { standing, lockedBy, revision: explanation.revision };
+  const clearPath = known ? each[0]!.answer!.clearPath : null;
+  const localAt = known
+    ? each.filter((e) => e.answer!.local).map((e) => e.address)
+    : [];
+  return {
+    standing,
+    lockedBy,
+    revision: answers.revision,
+    docId: answers.docId ?? null,
+    ...(clearPath !== null ? { clearPath } : {}),
+    ...(localAt.length > 0 ? { localAt } : {}),
+  };
 }
 
 /** A field's state with its value's standing: a plain `value` becomes
@@ -196,18 +270,136 @@ export function withProvenance(
       };
 }
 
+/** The write that takes a local value off: `clearProperty` on each
+ *  address, as one batch when there are several (one undo step either
+ *  way). Null with nothing to clear. */
+export function clearPropertyMutation(
+  addresses: readonly string[],
+  path: string,
+): Mutation | null {
+  const ops = addresses.map(
+    (address) => ({ op: "clearProperty", args: { address, path } }) as Mutation,
+  );
+  if (ops.length === 0) return null;
+  return ops.length === 1
+    ? ops[0]!
+    : ({ op: "batch", args: { ops } } as Mutation);
+}
+
 // ------------------------------------------------------------ the read
 
-type Target =
+/** One editor's reads, per document state: the answer per address and
+ *  path, the lock per target, and the questions not yet sent. */
+interface Reader {
+  generation: number;
+  answers: Map<string, Promise<ProvenanceAnswerOf | null>>;
+  locks: Map<string, Promise<string | null>>;
+  pending: Map<string, Set<string>>;
+  waiting: Map<string, Array<(a: ProvenanceAnswerOf | null) => void>>;
+  scheduled: boolean;
+}
+
+/** One address's answer with the revision it holds for. */
+interface ProvenanceAnswerOf {
+  item: ProvenanceAnswer;
+  docId: string | null;
+  revision: number;
+}
+
+/** The reads of each editor, keyed by its engine client. */
+const readers = new WeakMap<CanvasClient, Reader>();
+
+function readerOf(client: CanvasClient, generation: number): Reader {
+  let r = readers.get(client);
+  if (!r || r.generation !== generation) {
+    r = {
+      generation,
+      answers: new Map(),
+      locks: new Map(),
+      pending: new Map(),
+      waiting: new Map(),
+      scheduled: false,
+    };
+    readers.set(client, r);
+  }
+  return r;
+}
+
+/** Send the gathered questions as one request. */
+function flush(client: CanvasClient, reader: Reader): void {
+  reader.scheduled = false;
+  const pending = reader.pending;
+  const waiting = reader.waiting;
+  reader.pending = new Map();
+  reader.waiting = new Map();
+  if (pending.size === 0) return;
+  const addresses = [...pending.keys()];
+  const settle = (answer: (address: string) => ProvenanceAnswerOf | null) => {
+    for (const [key, resolvers] of waiting) {
+      const address = key.slice(0, key.lastIndexOf("|"));
+      for (const resolve of resolvers) resolve(answer(address));
+    }
+  };
+  client
+    .provenance({
+      items: addresses.map((address) => ({
+        address,
+        paths: [...pending.get(address)!],
+      })),
+    })
+    .then(
+      (report) =>
+        settle((address) => {
+          const item = report.items.find((i) => i.address === address);
+          return item
+            ? {
+                item,
+                docId: report.docId ?? null,
+                revision: report.revision,
+              }
+            : null;
+        }),
+      () => settle(() => null),
+    );
+}
+
+/** `path` on `address`, gathered with every other question asked in the
+ *  same turn and answered from the one request. */
+function readProvenance(
+  client: CanvasClient,
+  reader: Reader,
+  address: string,
+  path: string,
+): Promise<ProvenanceAnswerOf | null> {
+  const key = `${address}|${path}`;
+  const hit = reader.answers.get(key);
+  if (hit) return hit;
+  const read = new Promise<ProvenanceAnswerOf | null>((resolve) => {
+    let paths = reader.pending.get(address);
+    if (!paths) reader.pending.set(address, (paths = new Set()));
+    paths.add(path);
+    const list = reader.waiting.get(key) ?? [];
+    list.push(resolve);
+    reader.waiting.set(key, list);
+    if (!reader.scheduled) {
+      reader.scheduled = true;
+      queueMicrotask(() => flush(client, reader));
+    }
+  });
+  reader.answers.set(key, read);
+  return read;
+}
+
+type LockTarget =
   | { key: string; item: ElementId; selection: ContentSelection }
   | { key: string; item: ElementId; selection?: undefined };
 
-/** The one target a standing is read for, or null (none, or several). */
-function targetOf(
+/** The one target a lock is read for, or null (none, or several). */
+function lockTargetOf(
   scope: "element" | "content",
   content: ContentSelection | null,
   elements: readonly ElementId[],
-): Target | null {
+): LockTarget | null {
   if (scope === "content") {
     if (!content || content.cell) return null;
     return {
@@ -224,49 +416,47 @@ function targetOf(
   return { key: `item:${item.kind}:${JSON.stringify(item.id)}`, item };
 }
 
-/** One explanation per target and document state, shared by the fields
- *  that ask: a panel of twenty fields reads once. */
-const shared = new WeakMap<
-  CanvasClient,
-  { generation: number; reads: Map<string, Promise<Explanation | null>> }
->();
-
-/** THE SEAM's read (see the head comment): replaced by the batched
- *  provenance read when the engine has it. */
-function readExplanation(
+/** Who holds the target locked, from X-Ray's overview; shared per target
+ *  and document state. */
+function readLock(
   client: CanvasClient,
-  target: Target,
-  generation: number,
-): Promise<Explanation | null> {
-  let cache = shared.get(client);
-  if (!cache || cache.generation !== generation) {
-    cache = { generation, reads: new Map() };
-    shared.set(client, cache);
-  }
-  const hit = cache.reads.get(target.key);
+  reader: Reader,
+  target: LockTarget,
+  strings: Strings,
+): Promise<string | null> {
+  const hit = reader.locks.get(target.key);
   if (hit) return hit;
-  const read = (
-    target.selection
-      ? client.explain(target.item, { selection: target.selection })
-      : client.explain(target.item)
-  ).catch(() => null);
-  cache.reads.set(target.key, read);
+  const options = target.selection
+    ? { aspect: "overview" as const, selection: target.selection }
+    : { aspect: "overview" as const };
+  const read = client
+    .explain(target.item, options)
+    .then((e) => lockOwnerOf(e, strings))
+    .catch(() => null);
+  reader.locks.set(target.key, read);
   return read;
 }
 
 /** Document changes seen per object model: a new count is a new document
- *  state, so the shared explanations are read again. */
+ *  state, so the kept answers are read again. */
 const generations = new WeakMap<object, { count: number }>();
 
 /**
- * The standing of `path`'s value on the field's one target (the selected
- * object, or the text selection for `scope: "content"`); null when there
- * is no single target, the engine says nothing about the path, or
- * `enabled` is false.
+ * The standing of `path`'s value on the field's targets (`addresses`, the
+ * object-model addresses the field reads and writes), and who holds a
+ * single target locked; null when there is no target, the engine says
+ * nothing about the path, the targets disagree, or `enabled` is false.
  */
 export function usePropertyProvenance(
   path: string,
-  options: { scope?: "element" | "content"; enabled?: boolean } = {},
+  options: {
+    addresses: readonly string[];
+    scope?: "element" | "content";
+    enabled?: boolean;
+    /** Read who holds the selection locked (default true); false for a
+     *  field over explicit targets, which are not the selection. */
+    lock?: boolean;
+  },
 ): PropertyProvenance | null {
   const scope = options.scope ?? "element";
   const enabled = options.enabled !== false;
@@ -275,12 +465,14 @@ export function usePropertyProvenance(
   const strings = useStrings();
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
-  const target = enabled
-    ? targetOf(scope, contentSelection, elementSelection)
-    : null;
-  // The target as text: a new selection object naming the same target is
-  // no new read.
-  const targetJson = target ? JSON.stringify(target) : null;
+  const addressesJson = enabled ? JSON.stringify(options.addresses) : "[]";
+  const lockTarget =
+    enabled && options.lock !== false
+      ? lockTargetOf(scope, contentSelection, elementSelection)
+      : null;
+  // The lock target as text: a new selection object naming the same
+  // target is no new read.
+  const lockJson = lockTarget ? JSON.stringify(lockTarget) : null;
 
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -298,34 +490,86 @@ export function usePropertyProvenance(
     return () => d.dispose();
   }, [model]);
 
-  // The last answer, with the target and path it answers: another
+  // The last answer, with the targets and path it answers: another
   // target's or path's answer is no answer; the same one's stays shown
   // while a document change is read again.
+  const readable =
+    client !== null &&
+    typeof (client as Partial<CanvasClient>).provenance === "function";
   const readKey =
-    targetJson === null || !client ? null : `${targetJson}|${path}`;
+    addressesJson === "[]" || !readable
+      ? null
+      : `${addressesJson}|${lockJson ?? ""}|${path}`;
   const [answer, setAnswer] = useState<{
     key: string;
     provenance: PropertyProvenance | null;
   } | null>(null);
   useEffect(() => {
-    if (readKey === null || targetJson === null || !client) return;
-    const target = JSON.parse(targetJson) as Target;
+    if (readKey === null || !client) return;
+    const addresses = JSON.parse(addressesJson) as string[];
+    const target = lockJson ? (JSON.parse(lockJson) as LockTarget) : null;
     let cancelled = false;
     const generation = model ? (generations.get(model)?.count ?? 0) : tick;
-    void readExplanation(client, target, generation).then((explanation) => {
-      if (!cancelled)
-        setAnswer({
-          key: readKey,
-          provenance: explanation
-            ? provenanceOf(explanation, path, strings)
+    const reader = readerOf(client, generation);
+    void Promise.all([
+      Promise.all(
+        addresses.map((a) => readProvenance(client, reader, a, path)),
+      ),
+      target ? readLock(client, reader, target, strings) : null,
+    ]).then(([answers, lockedBy]) => {
+      if (cancelled) return;
+      const items = answers.filter((a) => a !== null);
+      const first = items[0];
+      setAnswer({
+        key: readKey,
+        provenance:
+          items.length === addresses.length && first
+            ? provenanceOf(
+                {
+                  items: items.map((a) => a.item),
+                  docId: first.docId,
+                  revision: Math.max(...items.map((a) => a.revision)),
+                },
+                path,
+                strings,
+                lockedBy,
+              )
             : null,
-        });
+      });
     });
     return () => {
       cancelled = true;
     };
-  }, [client, readKey, targetJson, path, tick, strings, model]);
-  const provenance =
-    answer !== null && answer.key === readKey ? answer.provenance : null;
-  return provenance;
+  }, [client, readKey, addressesJson, lockJson, path, tick, strings, model]);
+  return answer !== null && answer.key === readKey ? answer.provenance : null;
+}
+
+/**
+ * The reset of a local value (Direct Layout 11.21): `clearProperty` on
+ * each address where `provenance` says the value is local, one undo step,
+ * a refusal said through the editor's operation feedback. Null when there
+ * is nothing to reset (no local value, no path that writes it, no engine).
+ */
+export function useResetProperty(
+  provenance: PropertyProvenance | null,
+): (() => Promise<boolean>) | null {
+  const client = useOptionalCanvasClient();
+  const strings = useStrings();
+  const clearPath = provenance?.clearPath;
+  const localAt = provenance?.localAt ?? [];
+  if (
+    !client ||
+    !clearPath ||
+    provenance?.standing?.kind !== "local" ||
+    localAt.length === 0
+  )
+    return null;
+  const mutation = clearPropertyMutation(localAt, clearPath);
+  if (!mutation) return null;
+  return async () => {
+    const reply = await mutateReported(client, mutation, {
+      action: strings.t(PROVENANCE.resetAction),
+    });
+    return reply !== null && reply.kind !== "mutationFailed";
+  };
 }

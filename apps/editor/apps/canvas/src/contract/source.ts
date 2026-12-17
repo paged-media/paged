@@ -259,14 +259,32 @@ export function usePublicationContractSource(): void {
     [client],
   );
   const checkKey = contract ? `${revision}|${JSON.stringify(contract)}` : null;
-  const [engine, setEngine] = useState<EngineContractCheck | null>(null);
+  // The engine's answer, with the change count it answered for: until the
+  // check of the latest change lands, a "Ready" would describe an earlier
+  // revision, so the badge says the document changed since the check.
+  const [engineAt, setEngineAt] = useState<{
+    check: EngineContractCheck;
+    revision: number;
+    documentRevision: number | null;
+  } | null>(null);
+  const engine = engineAt?.check ?? null;
+  const engineStale = engineAt !== null && engineAt.revision !== revision;
   useEffect(() => {
     if (checkKey === null) return;
     let live = true;
+    const asked = Number(checkKey.slice(0, checkKey.indexOf("|")));
     const timer = setTimeout(() => {
+      const documentRevision = client.documentRevision?.revision ?? null;
       checkContractOnEngine(client).then(
-        (check) => live && setEngine(check),
-        (e: unknown) => live && setEngine({ error: String(e) }),
+        (check) =>
+          live && setEngineAt({ check, revision: asked, documentRevision }),
+        (e: unknown) =>
+          live &&
+          setEngineAt({
+            check: { error: String(e) },
+            revision: asked,
+            documentRevision,
+          }),
       );
     }, 150);
     return () => {
@@ -289,16 +307,22 @@ export function usePublicationContractSource(): void {
   });
   const assessment = contract ? assessContract(contract, facts, engine) : null;
   const pageIds = (pages ?? []).map((p) => p.selfId);
-  const published = JSON.stringify({ contract, assessment, pageIds });
+  const checked = {
+    revision: engineAt?.documentRevision ?? null,
+    stale: engineStale,
+  };
+  const published = JSON.stringify({ contract, assessment, pageIds, checked });
   useEffect(() => {
     const {
       contract: c,
       assessment: a,
       pageIds: ids,
+      checked: at,
     } = JSON.parse(published) as {
       contract: PublicationContract | null;
       assessment: ContractAssessment | null;
       pageIds: string[];
+      checked: { revision: number | null; stale: boolean };
     };
     scope.get(STATE).set({ contract: c, assessment: a });
     setPublicationIssues(
@@ -317,6 +341,8 @@ export function usePublicationContractSource(): void {
             details: a.checks
               .filter((x) => x.level === "blocker" || x.level === "warning")
               .map((x) => x.text),
+            checkedRevision: at.revision,
+            stale: at.stale,
           }
         : null,
     );
