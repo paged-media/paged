@@ -28,10 +28,7 @@
       "effect": "the `dark` class on the editor's root element ([data-paged-editor]); System follows `prefers-color-scheme` as it changes and is not written until a choice is made (Edit ▸ Settings ▸ Theme, the header's toggle; editor ADR 1248 DL-D4)",
       "source": "apps/editor/packages/shell/src/state/theme-context.tsx",
       "marker": "\"paged.theme\"",
-      "sites": [
-        ["getItem", "STORAGE_KEY"],
-        ["setItem", "STORAGE_KEY"]
-      ]
+      "sites": [["storedSetting", "STORAGE_KEY"]]
     },
     {
       "id": "paged.density",
@@ -888,6 +885,19 @@
         ["getItem", "key"],
         ["setItem", "key"],
         ["removeItem", "key"]
+      ]
+    },
+    {
+      "key": "(any: the stored-setting reader)",
+      "storage": "localStorage",
+      "reason": "the one reader and writer of a stored setting (storedSetting, editor ADR 247 and Direct Layout ST): every setting above that is declared on it names its key at its own storedSetting(…) site; these calls take that key and hold none of their own.",
+      "source": "apps/editor/packages/shell/src/state/stored-setting.ts",
+      "marker": "export function storedSetting<T>(",
+      "sites": [
+        ["getItem", "keyIn(scope)"],
+        ["setItem", "keyIn(scope)"],
+        ["removeItem", "keyIn(scope)"],
+        ["removeItem", "keyIn(scope)"]
       ]
     },
     {

@@ -143,9 +143,12 @@ function firstArgument(src: string, i: number): string {
 
 /** Every storage call: Storage's item methods (on localStorage,
  *  sessionStorage or any alias of them), the Storage enumeration and
- *  `clear`, IndexedDB opens and the origin-private file system's root. */
+ *  `clear`, IndexedDB opens and the origin-private file system's root,
+ *  and a setting declared on the shell's one reader (`storedSetting(key,
+ *  …)`, packages/shell/src/state/stored-setting.ts): its reads and writes
+ *  are that declaration's, so the declaration is the site. */
 const CALL =
-  /\.(getItem|setItem|removeItem|getDirectory)\(|indexedDB\.open\(|(?:localStorage|sessionStorage)\.(clear|key)\(|(?:localStorage|sessionStorage)\[/g;
+  /\.(getItem|setItem|removeItem|getDirectory)\(|indexedDB\.open\(|(?:localStorage|sessionStorage)\.(clear|key)\(|(?:localStorage|sessionStorage)\[|(?<!function\s)\b(storedSetting)\s*(?:<[^()]*?>)?\s*\(/g;
 
 interface FoundSite {
   file: string;
@@ -168,6 +171,7 @@ function scan(): FoundSite[] {
         const method =
           m[1] ??
           m[2] ??
+          m[3] ??
           (m[0].startsWith("indexedDB") ? "indexedDB.open" : "[]");
         found.push({
           file: relative(REPO, path),

@@ -56,6 +56,26 @@ export {
   type StorageAdapter,
 } from "./state/storage";
 export {
+  flagCodec,
+  JSON_CODEC,
+  liveSetting,
+  NUMBER_CODEC,
+  storedSetting,
+  TEXT_CODEC,
+  type LiveSetting,
+  type LiveSettingOptions,
+  type SettingChecks,
+  type SettingCodec,
+  type StoredSetting,
+  type StoredSettingOptions,
+} from "./state/stored-setting";
+export {
+  bindSetting,
+  boundSettingIds,
+  settingBinding,
+  type SettingBinding,
+} from "./settings/bindings";
+export {
   EditorRoot,
   editorRootOf,
   listenForEditorKeys,
