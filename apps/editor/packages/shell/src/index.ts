@@ -206,6 +206,21 @@ export {
   type TargetIdentity,
   type TargetRequest,
 } from "./state/target-identity";
+// What a style reaches and what a change of it moves (16.05, 16.06, 09.20,
+// 13.15): the one impact model of every shared-definition edit.
+export {
+  createStyleImpactCheck,
+  reviewPages,
+  styleImpactOf,
+  type DocumentRevision,
+  type StyleChangeDraft,
+  type StyleImpact,
+  type StyleImpactCheck,
+  type StyleImpactCheckOptions,
+  type StyleImpactClient,
+  type StyleImpactRequest,
+  type StyleImpactState,
+} from "./state/style-impact";
 export {
   bindLocationCamera,
   cellAddress,
