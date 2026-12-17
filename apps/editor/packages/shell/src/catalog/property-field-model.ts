@@ -51,6 +51,7 @@ import { LIST, PARSE } from "./messages";
 
 export type FieldWidget =
   | "toggle"
+  | "checkbox"
   | "number"
   | "length"
   | "color"
@@ -82,7 +83,7 @@ export interface FieldPresentation {
    *  `collection` — a select over a document collection (swatches,
    *  gradients) named by `collection`; the row's type still decides
    *  what is written (`color` → a swatch ref). */
-  style?: "select" | "segments" | "collection";
+  style?: "select" | "segments" | "collection" | "checkbox";
   collection?: string;
   /** A STRUCT row: the fields to show, in order (plugin-api
    *  `PanelSchemaPropertyRow.fields`). Absent = every declared field. */
@@ -130,7 +131,9 @@ export function widgetFor(
     return presentation?.style === "segments" ? "segments" : "select";
   switch (type.kind) {
     case "bool":
-      return "toggle";
+      // A checkbox where the panel asks for one (an option among options,
+      // Direct Layout 11.07); a switch otherwise (a setting that acts).
+      return presentation?.style === "checkbox" ? "checkbox" : "toggle";
     case "number":
       return "number";
     case "length":

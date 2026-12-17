@@ -53,6 +53,7 @@ import { LIST } from "./messages";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
   BoundsLeaf,
+  CheckboxLeaf,
   CollectionSelectLeaf,
   ColorSwatchLeaf,
   LengthLeaf,
@@ -239,6 +240,7 @@ function leafValue(
           : { type: "text", value: String(value) }
       ) as Value;
     case "toggle":
+    case "checkbox":
       return { type: "bool", value } as Value;
     case "bounds":
       return { type: "bounds", value } as Value;
@@ -388,6 +390,8 @@ function ValueControl({
       return <CollectionSelectLeaf {...leafProps} />;
     case "toggle":
       return <ToggleSwitchLeaf {...leafProps} />;
+    case "checkbox":
+      return <CheckboxLeaf {...leafProps} />;
     case "bounds":
       return <BoundsLeaf {...leafProps} />;
     case "select":
@@ -782,6 +786,23 @@ export function PropertyField(props: PropertyFieldProps) {
         }
       : {}),
     ...(numeric && previewTargets ? { targets: previewTargets } : {}),
+    // A checkbox over targets that differ: Mixed, and which is which.
+    ...(widget === "checkbox" && state.state === "mixed"
+      ? {
+          mixed: true,
+          differences: field.targets.flatMap((t, i) =>
+            t.value.kind === "value" && typeof t.value.value === "boolean"
+              ? [
+                  {
+                    name:
+                      t.name ?? strings.t(LIST.targetUnnamed, { index: i + 1 }),
+                    checked: t.value.value,
+                  },
+                ]
+              : [],
+          ),
+        }
+      : {}),
     // One draft of this property over these targets, whichever view of it
     // is typed in (catalog/field-draft.ts).
     ...(numeric && field.addresses.length > 0
@@ -862,6 +883,9 @@ export function PropertyField(props: PropertyFieldProps) {
       break;
     case "toggle":
       control = <ToggleSwitchLeaf {...leafProps} />;
+      break;
+    case "checkbox":
+      control = <CheckboxLeaf {...leafProps} />;
       break;
     case "bounds":
       control = <BoundsLeaf {...leafProps} />;

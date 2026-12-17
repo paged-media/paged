@@ -43,9 +43,11 @@ import { useId, useState } from "react";
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName, Value } from "@paged-media/client";
 import {
+  Checkbox,
   CollectionFilter,
   groupPathOfSelf,
   LabelledBy,
+  type CheckboxDifference,
   Segment,
   useCollectionWords,
   useDisclosure,
@@ -987,6 +989,38 @@ export function TogglePill({
  * mixed: pill off, `data-mixed`; toggling write-replaces when a
  * commit path exists.
  */
+/** A checkbox bound to a `Value::Bool` (Direct Layout 11.07): Mixed where
+ *  the targets differ, one press sets them all on, and "Show differences"
+ *  lists each target's own value (`props.differences`, PropertyField's). */
+export function CheckboxLeaf({ value, onCommit, props }: LeafProps) {
+  const label = labelFromProps(props) ?? "";
+  const seam = isSeam(props);
+  const on = unwrapBoolValue(value);
+  const mixed = !seam && props.mixed === true;
+  return (
+    <div data-check-row={label} data-seam={seam ? "true" : undefined}>
+      <Checkbox
+        label={
+          <>
+            {label}
+            {props.labelAdornment as React.ReactNode}
+          </>
+        }
+        checked={mixed ? "mixed" : !seam && on === true}
+        disabled={seam || onCommit == null}
+        differences={
+          Array.isArray(props.differences)
+            ? (props.differences as CheckboxDifference[])
+            : undefined
+        }
+        onChange={(next) => {
+          onCommit?.({ type: "bool", value: next } as Value);
+        }}
+      />
+    </div>
+  );
+}
+
 export function ToggleSwitchLeaf({ value, onCommit, props }: LeafProps) {
   const label = labelFromProps(props) ?? "";
   const labelId = useId();

@@ -101,5 +101,10 @@
   "fieldState.resetTo": "Auf {value} zurücksetzen",
   "panelConfirm.question": "Das lässt sich nicht rückgängig machen.",
   "panelConfirm.action": "Löschen",
-  "panelConfirm.cancel": "Abbrechen"
+  "panelConfirm.cancel": "Abbrechen",
+  "panelCheckbox.mixed": "Gemischt",
+  "panelCheckbox.showDifferences": "Unterschiede zeigen",
+  "panelCheckbox.hideDifferences": "Unterschiede ausblenden",
+  "panelCheckbox.on": "Ein",
+  "panelCheckbox.off": "Aus"
 }

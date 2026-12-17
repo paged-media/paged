@@ -32,6 +32,12 @@ export {
   type Tone,
 } from "./tokens";
 export {
+  Checkbox,
+  CHECKBOX,
+  type CheckboxDifference,
+  type CheckboxProps,
+} from "./checkbox";
+export {
   CONFIRM,
   ConfirmButton,
   ConfirmDialog,
