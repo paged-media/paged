@@ -63,6 +63,12 @@ import {
   type Thread,
   type ThreadFilter,
 } from "./comments-model";
+import {
+  clearCommentRequest,
+  commentRequestSeq,
+  requestedCommentTarget,
+  subscribeCommentRequest,
+} from "./comment-request";
 
 const M = defineMessages("app.commentsPanel", {
   title: "Comments",
@@ -147,6 +153,23 @@ export function CommentsPanel() {
   const [filter, setFilter] = useState<ThreadFilter>("all");
   const [draft, setDraft] = useState("");
   const [reviewer, setReviewer] = useReviewer(strings.t(M.defaultAuthor));
+  // Direct Layout MN-3 — "Comment on text" / "Comment on page" name a
+  // target and ask for the new comment's field.
+  const request = useSyncExternalStore(
+    (l) => subscribeCommentRequest(scope, l),
+    () => commentRequestSeq(scope),
+    () => 0,
+  );
+  const input = useRef<HTMLTextAreaElement | null>(null);
+  const loaded = rows !== null;
+  useEffect(() => {
+    if (request > 0 && loaded) input.current?.focus();
+  }, [request, loaded]);
+  const requested = requestedCommentTarget(
+    scope,
+    elementSelection,
+    contentSelection,
+  );
 
   if (rows === null) {
     return (
@@ -164,24 +187,29 @@ export function CommentsPanel() {
 
   const threads = groupThreads(rows);
   const shown = filterThreads(threads, filter);
-  const target = newTargetOf(
-    contentSelection,
-    elementSelection as readonly { kind?: string; id?: string }[],
-    meta?.activePage ?? null,
-  );
+  const target =
+    requested ??
+    newTargetOf(
+      contentSelection,
+      elementSelection as readonly { kind?: string; id?: string }[],
+      meta?.activePage ?? null,
+    );
   const canAdd = target !== null && draft.trim() !== "";
 
   const add = () => {
     if (!target || draft.trim() === "") return;
     const text = draft.trim();
     // The cell is read now: a sheet's active cell moves without a render.
-    const at = newTargetOf(
-      contentSelection,
-      elementSelection as readonly { kind?: string; id?: string }[],
-      meta?.activePage ?? null,
-      (item) => selectedCommentAddress(scope, item),
-    );
+    const at =
+      requested ??
+      newTargetOf(
+        contentSelection,
+        elementSelection as readonly { kind?: string; id?: string }[],
+        meta?.activePage ?? null,
+        (item) => selectedCommentAddress(scope, item),
+      );
     if (!at) return;
+    clearCommentRequest(scope);
     void write(
       at.kind === "cell"
         ? cellCommentMutation(at.item, at.address, text, reviewer, now)
@@ -219,6 +247,7 @@ export function CommentsPanel() {
           />
         </label>
         <textarea
+          ref={input}
           className="min-h-12 rounded border border-border bg-background p-1 text-xs"
           data-new-comment-input
           placeholder={strings.t(M.newPlaceholder)}

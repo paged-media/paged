@@ -27,6 +27,7 @@ import {
   useRegistries,
   useSelection,
   useEditContextStack,
+  useOptionalTableSelection,
   type Arrival,
 } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
@@ -105,6 +106,9 @@ export function CanvasAppIntegration() {
   const currentSelection = useEffectEvent(() => selection);
   // `paged.text.*` reads the LIVE content selection the same way.
   const currentContentSelection = useEffectEvent(() => contentSelection);
+  // Direct Layout MN-3 — the table commands read the LIVE cell selection.
+  const tableSelection = useOptionalTableSelection();
+  const currentTableSelection = useEffectEvent(() => tableSelection);
 
   // `cameraDestination`: where the camera is heading while a tween runs
   // (the page keys and the fits step from there).
@@ -214,6 +218,7 @@ export function CanvasAppIntegration() {
         currentEditContext,
         currentSelection,
         currentContentSelection,
+        currentTableSelection,
       }),
     [
       registries,

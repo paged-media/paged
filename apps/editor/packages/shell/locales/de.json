@@ -1324,6 +1324,8 @@
   "settings.matches": "{count, plural, one {# Treffer} other {# Treffer}}",
   "settings.noMatches": "Keine Einstellung, Seite oder Dokumentoption passt.",
   "settings.documentNote": "Dokumentergebnisse öffnen das zugehörige Bedienfeld. Änderungen dort gehören zum Dokument.",
+  "settings.showShortcuts": "Einstellungen: Tastaturbefehle nachschlagen",
+  "settings.showModels": "Einstellungen: Modelle und Verarbeitung",
   "settings.changed.none": "Jede Einstellung hat ihren Standard.",
   "settings.changed.restore": "Wiederherstellen",
   "settings.changed.restoreNamed": "{name} wiederherstellen",

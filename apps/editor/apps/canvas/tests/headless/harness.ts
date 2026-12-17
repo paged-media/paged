@@ -167,6 +167,10 @@ import {
   PATHFINDER_DIAGNOSTIC_SOURCE,
 } from "../../src/commands/pathfinder-commands";
 import {
+  buildTargetCommands,
+  TARGET_DIAGNOSTIC_SOURCE,
+} from "../../src/commands/target-commands";
+import {
   buildClipboardCommands,
   CLIPBOARD_DIAGNOSTIC_SOURCE,
   CLIPBOARD_KEYBINDINGS,
@@ -1056,6 +1060,24 @@ export async function createHeadlessEditor(
       ]),
     () => problemsSink.clear(TEXT_FORMAT_DIAGNOSTIC_SOURCE),
   );
+  // Direct Layout MN-3 — the target-typed commands, as register-commands.ts
+  // registers them; the Table panel's cell selection and the file picker
+  // are the browser's, so they are recorded.
+  const targetCommands = buildTargetCommands({
+    report: (severity, message) =>
+      problemsSink.publish(TARGET_DIAGNOSTIC_SOURCE, "target", [
+        { severity, message, source: "target" },
+      ]),
+    clear: () => problemsSink.clear(TARGET_DIAGNOSTIC_SOURCE),
+    role: () => "author",
+    addressOf: (id) => editorObjectsOf(scope).addressOfElement(id),
+    selectTableCell: (cell) => {
+      opened.push({ kind: "tableCell", detail: cell });
+    },
+    replacePicture: async (_paged, frame) => {
+      opened.push({ kind: "filePicker", detail: `relink:${frame}` });
+    },
+  });
   const appearanceCommands = buildAppearanceCommands(
     { client: objectDeps.client, getSelection: objectDeps.getSelection },
     (message) =>
@@ -1190,6 +1212,7 @@ export async function createHeadlessEditor(
       SELECT_ALL_COMMAND,
       ...FIND_COMMANDS,
       ...buildCoreCommandEntries(),
+      ...targetCommands,
       ...shellCommands,
     ].map((c) => registries.commands.register(c)),
     ...[

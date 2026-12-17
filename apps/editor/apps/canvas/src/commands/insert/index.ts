@@ -129,7 +129,13 @@ export {
   placeImage,
   psdHeaderSize,
 } from "./place-image";
-export { addPage, deleteCurrentPage, facingOf, setFacingPages } from "./pages";
+export {
+  addPage,
+  addPageAfter,
+  deleteCurrentPage,
+  facingOf,
+  setFacingPages,
+} from "./pages";
 export { type InsertCommandHandlers, buildInsertCommands } from "./commands";
 export { INSERT_MENU_ITEMS } from "./menu";
 export { INSERT_KEYBINDINGS } from "./keys";

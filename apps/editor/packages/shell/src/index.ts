@@ -754,6 +754,7 @@ export {
   currentFrameLevel,
   frameLevelDepth,
   frameLevels,
+  imageContentLevelOf,
   imageEditorOf,
   type FrameContentFacts,
   type FrameLevel,
