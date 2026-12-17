@@ -30,9 +30,10 @@
 // · a dock that holds no group, or one the user closed, opens a transient
 //   drop strip while the drag lasts (the brief, ch03: a destination a dock
 //   would hide is shown for the drag and closed when it ends);
-// · Escape cancels and nothing changed; a drop is ONE workspace undo step
-//   and the moved tab takes the focus. A drop that would leave the tab
-//   where it is changes nothing.
+// · Escape cancels and nothing changed (a gesture of the Escape arbiter,
+//   editor ADR 1207, so the same press does nothing else); a drop is ONE
+//   workspace undo step and the moved tab takes the focus. A drop that
+//   would leave the tab where it is changes nothing.
 //
 // Where a tab can land is docking.ts's (pure); "Move panel…" offers the
 // same places as a list (MovePanelDialog.tsx).
@@ -49,6 +50,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
+import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import { useDirectLayout } from "./direct-layout-state";
@@ -157,6 +159,9 @@ export function DockingProvider({ children }: PropsWithChildren) {
   const panels = useRegistryView(useRegistries().panels);
   const [drag, setDrag] = useState<DragState | null>(null);
   const clickTaken = useRef(false);
+  // The cancel of the drag in progress (null: none, or a press that has
+  // not become a drag yet), for the Escape arbiter.
+  const cancelDrag = useRef<(() => void) | null>(null);
   // The arrangement and the words of the latest render, for the window's
   // listeners of a drag in progress (written after render, ADR 229).
   const latest = useRef({ layout, strings });
@@ -194,6 +199,7 @@ export function DockingProvider({ children }: PropsWithChildren) {
         const dy = ev.clientY - start.y;
         if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
         started = true;
+        cancelDrag.current = () => finish(false);
       }
       ev.preventDefault();
       update(ev.clientX, ev.clientY);
@@ -202,8 +208,8 @@ export function DockingProvider({ children }: PropsWithChildren) {
       window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onCancel, true);
-      window.removeEventListener("keydown", onKey, true);
       if (!started) return;
+      cancelDrag.current = null;
       // The click that ends a drag is not a click on the tab.
       clickTaken.current = true;
       setTimeout(() => {
@@ -217,18 +223,19 @@ export function DockingProvider({ children }: PropsWithChildren) {
     };
     const onUp = () => finish(true);
     const onCancel = () => finish(false);
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape" || !started) return;
-      // Escape belongs to the drag: it restores, and nothing else sees it.
-      ev.preventDefault();
-      ev.stopPropagation();
-      finish(false);
-    };
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onCancel, true);
-    window.addEventListener("keydown", onKey, true);
   };
+
+  // Escape belongs to a drag in progress: it restores, and the arbiter
+  // lets nothing else act on the press.
+  useEscapeHandler({
+    id: "paged.workspace.dockDrag",
+    tier: "gesture",
+    isActive: () => cancelDrag.current !== null,
+    resolve: () => cancelDrag.current?.(),
+  });
 
   const value: DockingValue = {
     dragging: drag?.tabId ?? null,
