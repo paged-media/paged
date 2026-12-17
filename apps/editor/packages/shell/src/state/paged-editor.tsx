@@ -463,9 +463,10 @@ function PagedEditorBinder({
     ],
   );
   // Written during render on purpose, before the children render: they
-  // (plugin panels through the bundle host's `getEditor()`) may read the
-  // handle while they render, and a write after the commit would hand them
-  // the previous one. It keeps this binder uncompiled (ADR 229).
+  // (the command registry's applicability checks in the menus, the palette
+  // and the tool rail, through `getEditor()`) may read the handle while
+  // they render, and a write after the commit would hand them the previous
+  // one. It keeps this binder uncompiled (ADR 229).
   editorRef.current = editor;
 
   return (
