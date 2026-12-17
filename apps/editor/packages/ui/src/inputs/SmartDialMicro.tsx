@@ -31,6 +31,14 @@
 //
 // StrictMode-safe dragging: pointer capture on the dial element —
 // no window listeners registered inside pointerdown.
+//
+// The wheel and the arrow keys act on a FOCUSED dial only (Direct Layout
+// 11.18): a panel scrolled past an unfocused dial keeps its value, and the
+// page scrolls. A burst of wheel ticks or key steps previews through
+// `onChange` and commits ONCE, when the burst settles (`DIAL_SETTLE_MS`
+// without another step) or the dial loses focus: one burst, one undo step.
+// The dial is a `slider` (value, bounds and the value with its unit as
+// text); the typed value stays the complete keyboard alternative.
 
 import { useStrings } from "@paged-media/strings";
 import { INPUT } from "../messages";
@@ -41,6 +49,7 @@ import {
   useId,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
@@ -56,6 +65,8 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number) {
   return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
 const START = 225;
+/** How long a wheel or key burst waits for another step before it commits. */
+export const DIAL_SETTLE_MS = 400;
 const SWEEP = 270; // 90° gap centred at the bottom
 
 export interface SmartDialMicroProps {
@@ -106,6 +117,8 @@ export function SmartDialMicro({
       if (inert) return;
       if (kind === "down") {
         e.preventDefault();
+        // A press focuses the dial (the wheel and the keys then reach it).
+        e.currentTarget.focus();
         e.currentTarget.setPointerCapture(e.pointerId);
         dragRef.current = { y0: e.clientY, v0: v, last: v };
       } else if (kind === "move") {
@@ -129,14 +142,39 @@ export function SmartDialMicro({
 
   // Wheel steps need a non-passive listener (preventDefault).
   const dialRef = useRef<HTMLDivElement | null>(null);
+  // A burst of wheel ticks or key steps: where it started, where it is,
+  // and the timer that commits it once it settles.
+  const burstRef = useRef<{
+    v0: number;
+    last: number;
+    timer: ReturnType<typeof setTimeout> | null;
+  } | null>(null);
+  const settle = () => {
+    const burst = burstRef.current;
+    if (!burst) return;
+    burstRef.current = null;
+    if (burst.timer !== null) clearTimeout(burst.timer);
+    setLive(null);
+    if (burst.last !== burst.v0) onCommit?.(clamp(burst.last));
+  };
+  const stepBy = (delta: number) => {
+    const burst = burstRef.current ?? { v0: v, last: v, timer: null };
+    burstRef.current = burst;
+    const next = clamp(burst.last + delta);
+    burst.last = next;
+    setLive(next);
+    onChange?.(next);
+    if (burst.timer !== null) clearTimeout(burst.timer);
+    burst.timer = setTimeout(settle, DIAL_SETTLE_MS);
+  };
   // The step reads the dial's current value and handlers; the listener
   // stays attached for as long as the dial is live.
   const onWheel = useEffectEvent((e: WheelEvent) => {
+    // Scrolling past a dial that is not focused scrolls the panel.
+    if (document.activeElement !== dialRef.current) return;
     e.preventDefault();
     const m = e.shiftKey ? 0.1 : e.altKey ? 10 : 1;
-    const next = clamp(v + (e.deltaY < 0 ? m : -m));
-    onChange?.(next);
-    onCommit?.(next);
+    stepBy(e.deltaY < 0 ? m : -m);
   });
   useEffect(() => {
     const el = dialRef.current;
@@ -145,6 +183,22 @@ export function SmartDialMicro({
     el.addEventListener("wheel", listener, { passive: false });
     return () => el.removeEventListener("wheel", listener);
   }, [inert]);
+  // A burst still open when the dial goes away is committed, not lost.
+  const settleOnUnmount = useEffectEvent(() => settle());
+  useEffect(() => () => settleOnUnmount(), []);
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (inert) return;
+    const m = e.shiftKey ? 0.1 : e.altKey ? 10 : 1;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") stepBy(m);
+    else if (e.key === "ArrowDown" || e.key === "ArrowLeft") stepBy(-m);
+    else if (e.key === "Home") stepBy(min - (burstRef.current?.last ?? v));
+    else if (e.key === "End") stepBy(max - (burstRef.current?.last ?? v));
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const shown = (n: number) => (signed && n > 0 ? "+" : "") + fmt(n);
 
   const grad = `paged-sd-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
@@ -160,6 +214,18 @@ export function SmartDialMicro({
     >
       <div
         ref={dialRef}
+        role="slider"
+        tabIndex={inert ? -1 : 0}
+        aria-label={label}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value === null && live === null ? undefined : v}
+        aria-valuetext={
+          value === null && live === null ? undefined : `${shown(v)}${unit}`
+        }
+        aria-disabled={inert || undefined}
+        onKeyDown={onKeyDown}
+        onBlur={settle}
         onPointerDown={onPointer("down")}
         onPointerMove={onPointer("move")}
         onPointerUp={onPointer("up")}
@@ -251,9 +317,7 @@ export function SmartDialMicro({
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {value === null && live === null
-              ? "—"
-              : (signed && v > 0 ? "+" : "") + fmt(v)}
+            {value === null && live === null ? "—" : shown(v)}
           </span>
           {unit && (
             <span

@@ -13,6 +13,8 @@ the built-in modules shares, one implementation each (docs/adr/PM-0002).
 | `StatusLine`, `Refusal`, `useActionFeedback` | The outcome of an action, shown in the panel.                                                   |
 | `refusalText`, `humanize`                    | A refusal (log line, Error, engine error, its JSON) as one sentence; a token as words.          |
 | `IconButton`, `Segment`                      | A glyph button named in words; a toggle segment with `aria-pressed`.                            |
+| `VirtualTree`, `buildTreeRows`               | A windowed list or tree of parent-id nodes: `treeitem` rows, arrow keys, an orphan group.       |
+| `CollectionFilter`, `collectionChoices`      | A linked collection's choices by identity: group paths where names collide, the current pinned. |
 
 ```tsx
 import { ConfirmButton, Refusal, useActionFeedback } from "@paged-media/panel-kit";

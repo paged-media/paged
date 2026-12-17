@@ -83,10 +83,12 @@ export function allDisabled(el: Element): boolean {
 }
 
 /** One of BoundsInput's four cells (`T` / `L` / `B` / `R`) in a field. */
+const EDGE = { T: "top", L: "left", B: "bottom", R: "right" } as const;
+
 export function boundsCell(h: H, path: string, side: "T" | "L" | "B" | "R") {
   const cell = h
     .field(path)
-    .querySelector<HTMLInputElement>(`input[aria-label="${side}"]`);
+    .querySelector<HTMLInputElement>(`input[data-bounds-edge="${EDGE[side]}"]`);
   if (!cell) throw new Error(`no ${side} cell in ${path}`);
   return cell;
 }

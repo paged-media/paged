@@ -66,6 +66,24 @@ export {
   type FieldValueState,
 } from "./field-state";
 export {
+  CollectionFilter,
+  collectionChoices,
+  groupPathOfSelf,
+  useCollectionWords,
+  type CollectionChoice,
+  type CollectionChoices,
+  type CollectionEntry,
+} from "./collection";
+export {
+  buildTreeRows,
+  ORPHAN_GROUP_ID,
+  VirtualTree,
+  visibleTreeRows,
+  type TreeNode,
+  type TreeRow,
+  type VirtualTreeProps,
+} from "./tree";
+export {
   ChoiceGroup,
   ChoiceRow,
   IconButton,
