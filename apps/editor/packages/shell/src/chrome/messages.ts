@@ -131,6 +131,20 @@ export const PALETTE = defineMessages("shell.palette", {
   help: "Help",
   helpTopic: "Help: {title}",
   helpWords: "help, how do i, how to",
+  /** Direct Layout MN-2: a row's secondary action, the menu bar opening
+   *  the way to the command's row without choosing it. */
+  showInMenu: "Show in menu",
+  /** No match: the reset beside "No results." */
+  clearSearch: "Clear search",
+  /** The Recent group's reset (Direct Layout 12.30). */
+  clearRecents: "Clear recents",
+  /** The footer's key hints. */
+  back: "back",
+  ask: "ask",
+  settings: "Settings",
+  settingOn: "On",
+  settingOff: "Off",
+  changeSetting: "Change setting",
 });
 
 export const HEADER = defineMessages("shell.header", {
@@ -366,6 +380,9 @@ export const PANEL_RAIL = defineMessages("shell.panelRail", {
 });
 
 export const CONTEXT_TOOLBAR = defineMessages("shell.contextToolbar", {
+  // The bar's accessible name (the brief's "Control bar"): specs and
+  // assistive technology find it by this, not by its markup.
+  label: "Control bar",
   // Split before ")": the strings guard reads "})" as the end of the call.
   focusWorkspace: "Focus workspace ({key}" + ")",
   noTools: "no canvas tools apply here",

@@ -4642,6 +4642,7 @@ dependencies = [
  "paged-scene",
  "quick-xml 0.41.0",
  "sha2",
+ "tiff",
  "zip",
 ]
 

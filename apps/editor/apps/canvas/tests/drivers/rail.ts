@@ -1,0 +1,91 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// THE TOOL RAIL DRIVER. The rail is the `toolbar` named "Tools"; a tool is
+// a toggle button named for the tool, its shortcut in parentheses
+// ("Selection (V)"), pressed while it is the tool in hand. A tool that
+// shares a slot with others sits in the slot's flyout, a `menu` the slot
+// opens on a secondary click (or Shift+F10); choosing it there puts it in
+// the slot.
+
+import { expect, type Locator } from "@playwright/test";
+
+import { accessibleName, all, labelled, scopeOf, type Target } from "./scope";
+
+/** The tool rail. */
+export function toolbar(target: Target): Locator {
+  const scope = scopeOf(target);
+  return scope.root.getByRole("toolbar", {
+    name: scope.names.tools,
+    exact: true,
+  });
+}
+
+/** The rail button of tool `name` (shown in its slot now). */
+export function tool(target: Target, name: string): Locator {
+  return toolbar(target).getByRole("button", { name: labelled(name) });
+}
+
+/** The tool in hand: the pressed rail button's name, without its
+ *  shortcut; null when no tool is pressed. */
+export async function active(target: Target): Promise<string | null> {
+  const pressed = toolbar(target).getByRole("button", { pressed: true });
+  if ((await pressed.count()) === 0) return null;
+  return (await accessibleName(pressed.first())).replace(/\s*\(.*\)$/, "");
+}
+
+/** Take tool `name` in hand: its button, or its slot's flyout. */
+export async function select(target: Target, name: string): Promise<void> {
+  const scope = scopeOf(target);
+  const shown = tool(scope, name);
+  if ((await shown.count()) === 1) {
+    await shown.click();
+  } else if (!(await fromFlyout(scope, name))) {
+    throw new Error(`no tool "${name}" on the rail or in its flyouts`);
+  }
+  await expect(
+    toolbar(scope).getByRole("button", { name: labelled(name), pressed: true }),
+    `${name} is the tool in hand`,
+  ).toBeVisible();
+}
+
+/** Open each slot's flyout in turn until one lists `name`; choose it. */
+async function fromFlyout(target: Target, name: string): Promise<boolean> {
+  const { page } = scopeOf(target);
+  const menus = page.getByRole("menu");
+  for (const slot of await all(toolbar(target).getByRole("button"))) {
+    const before = await menus.count();
+    await slot.click({ button: "right" });
+    const opened = await expect
+      .poll(() => menus.count(), { timeout: 1_000 })
+      .toBeGreaterThan(before)
+      .then(() => true)
+      .catch(() => false);
+    if (!opened) continue;
+    const flyout = menus.nth((await menus.count()) - 1);
+    const item = flyout.getByRole("menuitem", { name: labelled(name) });
+    if ((await item.count()) === 1) {
+      await item.click();
+      return true;
+    }
+    await page.keyboard.press("Escape");
+    await expect(menus).toHaveCount(before);
+  }
+  return false;
+}

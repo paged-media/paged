@@ -377,7 +377,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`PagedShell.tsx` Search; `app-commands.ts` HELP_LINKS (docs, idmlReference, reportIssue opens a URL), `Help/About` label row `paged.help.version`; `insert-commands.ts` Keyboard shortcuts",
       "delta": "Missing: ↗ marker, Guides › (HELP_TOPICS are palette-only), Diagnostics ›, Copy version details, About Paged… dialog, a user-reviewed issue report, palette path and Show in menu."
     },
@@ -2231,7 +2231,7 @@
       "source": "apps/editor/packages/shell/src/components/ui/command.tsx",
       "track": "MN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "CommandPalette (offered→absent hidden, why-list per ADR 1218)",
       "delta": "No inspector-setting results (search \"leading\" to focus the field). No consequence text for mutating commands."
     },
