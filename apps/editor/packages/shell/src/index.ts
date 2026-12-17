@@ -1599,6 +1599,8 @@ export {
   filterByRegion,
   railOffersTool,
   resolveProfile,
+  closestPreset,
+  unresolvedPreset,
   validateProfile,
   createIdAliases,
   panelRenames,

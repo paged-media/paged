@@ -162,7 +162,13 @@ describe("setting url.profile", () => {
     const { profile, problems } = profileFromSearch("?profile=nothing");
     expect(profile.bundles).toBe("all");
     expect(problems).toEqual([
-      { path: "extends", message: 'unknown preset "nothing"' },
+      {
+        path: "extends",
+        message: 'unknown preset "nothing"',
+        code: "unknownPreset",
+        preset: "nothing",
+        suggestion: null,
+      },
     ]);
   });
 });

@@ -30,7 +30,10 @@ export type EditorErrorCode =
   | "unknownSeed"
   /** `config.sample` names no sample in the catalog, or the catalog could
    *  not be read (editor ADR 212, amendment 2). */
-  | "unknownSample";
+  | "unknownSample"
+  /** `config.profile` extends no preset, or its chain returns to itself
+   *  (editor ADR 274, amendment of 2026-12-17). */
+  | "unknownProfile";
 
 /** An error the embedding API refuses with. */
 export interface EditorError extends Error {
@@ -42,6 +45,7 @@ const CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   "notCrossOriginIsolated",
   "unknownSeed",
   "unknownSample",
+  "unknownProfile",
 ]);
 
 /** An `EditorError` with this code and message. */
@@ -135,5 +139,35 @@ export function unknownSample(
     known.length === 0
       ? `No sample is named "${id}": the catalog at ${catalog} could not be read or lists none.`
       : `No sample is named "${id}" in the catalog at ${catalog}. It lists: ${known.join(", ")}.`,
+  );
+}
+
+/**
+ * The refusal of a profile that names no preset (or whose presets extend
+ * each other in a circle). Without it the editor would start as the base
+ * profile, the full editor with every panel and the role "editor": a
+ * misspelt `template-fil` would hand a filler an editor that can change
+ * everything. The message names the closest preset when one is close, and
+ * lists them all.
+ */
+export function unknownProfile(
+  problem: {
+    code?: "unknownPreset" | "presetCycle";
+    preset?: string;
+    suggestion?: string | null;
+  },
+  known: readonly string[],
+): EditorError {
+  const name = problem.preset ?? "";
+  const lead =
+    problem.code === "presetCycle"
+      ? `The profile's presets extend each other in a circle at "${name}".`
+      : `No preset is named "${name}".`;
+  const hint = problem.suggestion
+    ? ` Did you mean "${problem.suggestion}"?`
+    : "";
+  return editorError(
+    "unknownProfile",
+    `${lead}${hint} Nothing was mounted. The presets: ${known.join(", ")}.`,
   );
 }

@@ -34,10 +34,12 @@ import { describe, expect, test } from "bun:test";
 import {
   applyRegionEdit,
   baseProfile,
+  closestPreset,
   globMatches,
   matchIndices,
   railOffersTool,
   resolveProfile,
+  unresolvedPreset,
   validateProfile,
   type EditorProfile,
   type ResolvedRegion,
@@ -162,21 +164,52 @@ describe("resolveProfile", () => {
       presets,
     );
     expect(problems).toEqual([
-      { path: "extends", message: 'unknown preset "nope"' },
+      {
+        path: "extends",
+        message: 'unknown preset "nope"',
+        code: "unknownPreset",
+        preset: "nope",
+        suggestion: null,
+      },
     ]);
+    expect(unresolvedPreset(problems)).toBe(problems[0]!);
     expect(profile.title).toBe("T");
     expect(profile.chain).toEqual([]);
+  });
+
+  test("a misspelt preset is reported with the closest preset by edit distance", () => {
+    const table = { ...presets, "template-fill": {}, viewer: {} };
+    const { problems } = resolveProfile({ extends: "template-fil" }, table);
+    expect(problems).toEqual([
+      {
+        path: "extends",
+        message: 'unknown preset "template-fil"; did you mean "template-fill"?',
+        code: "unknownPreset",
+        preset: "template-fil",
+        suggestion: "template-fill",
+      },
+    ]);
+    expect(closestPreset("veiwer", Object.keys(table))).toBe("viewer");
+    expect(closestPreset("something-else", Object.keys(table))).toBeNull();
   });
 
   test("a cycle is reported and stops the chain", () => {
     const { problems } = resolveProfile({ extends: "loopA" }, presets);
     expect(problems).toHaveLength(1);
     expect(problems[0]!.message).toContain("extends itself");
+    expect(problems[0]!.code).toBe("presetCycle");
+    expect(unresolvedPreset(problems)).toBe(problems[0]!);
   });
 
   test("a preset name is never looked up on the prototype", () => {
     const { problems } = resolveProfile({ extends: "toString" }, presets);
     expect(problems[0]!.message).toBe('unknown preset "toString"');
+  });
+
+  test("a malformed field is a problem, not an unresolved profile", () => {
+    expect(
+      unresolvedPreset([{ path: "regions.menubar", message: "not a list" }]),
+    ).toBeNull();
   });
 });
 
