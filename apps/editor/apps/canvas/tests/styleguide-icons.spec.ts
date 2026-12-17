@@ -63,6 +63,9 @@ const REGISTRIES = [
   { file: "tool-glyphs.tsx", konst: "TOOL_GLYPHS", prefix: "tool-" },
   { file: "panel-glyphs.tsx", konst: "PANEL_GLYPHS", prefix: "panel-" },
   { file: "ui-glyphs.tsx", konst: "UI_GLYPHS", prefix: "ui-" },
+  // The ui registry's two further files, spread into UI_GLYPHS.
+  { file: "ui-glyphs-actions.tsx", konst: "UI_ACTION_GLYPHS", prefix: "ui-" },
+  { file: "ui-glyphs-grammar.tsx", konst: "UI_GRAMMAR_GLYPHS", prefix: "ui-" },
 ] as const;
 
 function readGlyphSource(file: string): string {

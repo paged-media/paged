@@ -32,8 +32,8 @@ export {
   useOptionalCanvasClient,
 } from "./canvas-client-context";
 
-// The icon resolver and the three glyph registries (the shell re-exports
-// them).
+// The icon resolver, the three glyph registries and the Direct Layout
+// catalogue's icon map (the shell re-exports them).
 export {
   Icon,
   hasIcon,
@@ -41,6 +41,8 @@ export {
   TOOL_GLYPHS,
   PANEL_GLYPHS,
   UI_GLYPHS,
+  CATALOGUE_ICONS,
+  catalogueIcon,
 } from "./icons";
 
 // Drag-to-scrub, and the seam through which the shell's Escape arbiter

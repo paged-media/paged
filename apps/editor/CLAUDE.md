@@ -212,7 +212,14 @@ normative target and amends it where they differ. In this repo:
 - **Icons**: three registries (`tool-`/`panel-`/`ui-*`) in
   `packages/ui/src/icons/` (the shell re-exports them) — 24×24 line SVG, currentColor,
   1.5–1.9 stroke. Author new glyphs to those rules; never emoji or
-  third-party sets.
+  third-party sets. The `ui-*` registry spreads in `ui-glyphs-actions.tsx`
+  and `ui-glyphs-grammar.tsx` (the brief's §04 object grammar: frame,
+  shape, content, caret, text selection, frame/content paint,
+  linked/embedded, overset/missing link, parent page/instance, the
+  tool-family corner triangle, the ↗ detail arrow). `catalogue-icons.ts`
+  maps every icon name of the Direct Layout catalogue to a glyph id; a
+  study resolves its icon there (`catalogueIcon`), and
+  `test/icons/catalogue-icons.test.ts` fails on an unmapped name.
 - **Workflow modes**: six cockpit modes registered through
   `registries/mode.ts` (apps declare `toolbarLeft` + `panelSet`;
   the shell renders ModeSwitcher/ContextToolbar/PanelRail and
