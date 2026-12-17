@@ -905,14 +905,11 @@ export function NumericField(props: NumericFieldProps) {
             : strings.t(INPUT.mixed)
           : (unsetText ?? "")
         : withUnit(shownValue!);
-  const describedBy =
-    [
-      error ? errorId : null,
-      stateText ? stateId : null,
-      preview || signedHint ? previewId : null,
-    ]
-      .filter(Boolean)
-      .join(" ") || undefined;
+  const describers: string[] = [];
+  if (error) describers.push(errorId);
+  if (stateText) describers.push(stateId);
+  if (preview || signedHint) describers.push(previewId);
+  const describedBy = describers.length > 0 ? describers.join(" ") : undefined;
 
   const input = (
     <input
