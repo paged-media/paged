@@ -67,7 +67,7 @@
 // and the two marker char-style pickers are migrated `PropertyField`s;
 // the bespoke format / expression / glyph / text-after / start-at
 // controls keep their widgets but read/write through `host.objects`
-// (`useObjectBindings`) inside an `ObjectFieldFrame` ("Bind to data…" +
+// (`useObjectBinding`) inside an `ObjectFieldFrame` ("Bind to data…" +
 // badges), and Assign writes `paragraphAppliedNumberingList` through it.
 // ONE exception stays on the selection binding: `paragraphNumberingContinue`
 // is three-state on the wire (Bool or Text("") = inherit) while its schema
@@ -88,7 +88,7 @@ import {
   useCanvasClient,
   useCollection,
   useContentSelection,
-  useObjectBindings,
+  useObjectBinding,
 } from "@paged-media/shell";
 import type { NumberingListSummary, Value } from "@paged-media/client";
 import { KitSelect, NumberInput } from "@paged-media/ui";
@@ -385,7 +385,7 @@ function ListDefinitions() {
   const client = useCanvasClient();
   const lists = useCollection<NumberingListSummary>("numberingLists");
   const { contentSelection } = useContentSelection();
-  const { applied } = useObjectBindings(APPLIED_LIST_BINDING);
+  const applied = useObjectBinding(APPLIED_LIST_BINDING.applied);
   const canAssign = contentSelection != null && applied.onCommit != null;
 
   const onNew = () => {
@@ -500,7 +500,13 @@ function ListDefinitions() {
 
 export function BulletsPanel() {
   const strings = useStrings();
-  const text = useObjectBindings(TEXT_BINDINGS);
+  const text = {
+    bullet: useObjectBinding(TEXT_BINDINGS.bullet),
+    format: useObjectBinding(TEXT_BINDINGS.format),
+    expression: useObjectBinding(TEXT_BINDINGS.expression),
+    textAfter: useObjectBinding(TEXT_BINDINGS.textAfter),
+    startAt: useObjectBinding(TEXT_BINDINGS.startAt),
+  };
   const cont = useBindings(CONTINUE_BINDING).continue;
   const bullet = unwrapText(text.bullet.value);
   const format = unwrapText(text.format.value);

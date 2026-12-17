@@ -61,7 +61,7 @@
 //
 // ADR 323 — CUSTOM WIDGETS KEPT (the schema cannot express a derived
 // projection or a reference-point resize), but every model read/write
-// goes through `host.objects` (`useObjectBindings`): W/H write
+// goes through `host.objects` (`useObjectBinding`): W/H write
 // `frameBounds`, rotation/scale/flip their decomposed paths, opacity
 // `frameOpacity` — each an `ObjectFieldFrame` ("Bind to data…" + badges).
 // X / Y stay on the nudge's own translation plan (`page-position.ts`):
@@ -72,7 +72,7 @@ import {
   ObjectFieldFrame,
   PropertyField,
   ReferencePointGrid,
-  useObjectBindings,
+  useObjectBinding,
   useSelection,
 } from "@paged-media/shell";
 import { LengthInput, NumberInput, SmartDialMicro } from "@paged-media/ui";
@@ -150,7 +150,15 @@ function anchorFractions(index: number): { fx: number; fy: number } {
 
 export function ObjectTransformPanel() {
   const strings = useStrings();
-  const resolved = useObjectBindings(BINDINGS);
+  const resolved = {
+    bounds: useObjectBinding(BINDINGS.bounds),
+    opacity: useObjectBinding(BINDINGS.opacity),
+    rotation: useObjectBinding(BINDINGS.rotation),
+    scaleX: useObjectBinding(BINDINGS.scaleX),
+    scaleY: useObjectBinding(BINDINGS.scaleY),
+    flipH: useObjectBinding(BINDINGS.flipH),
+    flipV: useObjectBinding(BINDINGS.flipV),
+  };
   const position = usePagePosition();
   const bounds = unwrapBounds(resolved.bounds.value);
   const opacity = unwrapLength(resolved.opacity.value, resolved.opacity);

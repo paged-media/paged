@@ -51,7 +51,7 @@ import {
   GradientRamp,
   Icon,
   useCanvasClient,
-  useObjectBindings,
+  useObjectBinding,
   type ObjectField,
   type RampStop,
 } from "@paged-media/shell";
@@ -157,7 +157,11 @@ export function GradientEditor() {
   const [selected, setSelected] = useState<number | null>(null);
   const [kind, setKind] = useState<string>("linear");
   const [target, setTarget] = useState<"fill" | "stroke">("fill");
-  const bound = useObjectBindings(APPLY_BINDINGS);
+  const bound = {
+    fill: useObjectBinding(APPLY_BINDINGS.fill),
+    stroke: useObjectBinding(APPLY_BINDINGS.stroke),
+    strokeMode: useObjectBinding(APPLY_BINDINGS.strokeMode),
+  };
   // Finding PN-160 (R15): the ramp follows the gradient when it changes
   // elsewhere (Gradient Options, a script, an undo). Each applied change
   // reloads the active gradient's stops, so the next commit starts from

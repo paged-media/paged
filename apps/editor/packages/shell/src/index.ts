@@ -1454,7 +1454,7 @@ export {
 export {
   ObjectFieldFrame,
   scopedBindTarget,
-  useObjectBindings,
+  useObjectBinding,
   useObjectField,
   wireTypeFor,
   type BindScope,

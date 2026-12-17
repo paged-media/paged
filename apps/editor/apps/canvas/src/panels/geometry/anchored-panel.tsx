@@ -52,7 +52,7 @@ import {
   Icon,
   ObjectFieldFrame,
   useCanvasClient,
-  useObjectBindings,
+  useObjectBinding,
   useSelection,
   type ObjectField,
 } from "@paged-media/shell";
@@ -385,7 +385,26 @@ function BoolRow({
 export function AnchoredPanel() {
   const strings = useStrings();
   const { anchored, values, id, kind, loading } = useAnchored();
-  const fields = useObjectBindings(FIELDS);
+  const fields = {
+    anchoredPosition: useObjectBinding(FIELDS.anchoredPosition),
+    anchorPoint: useObjectBinding(FIELDS.anchorPoint),
+    anchoredXOffset: useObjectBinding(FIELDS.anchoredXOffset),
+    anchoredYOffset: useObjectBinding(FIELDS.anchoredYOffset),
+    anchoredHorizontalReference: useObjectBinding(
+      FIELDS.anchoredHorizontalReference,
+    ),
+    anchoredVerticalReference: useObjectBinding(
+      FIELDS.anchoredVerticalReference,
+    ),
+    anchoredHorizontalAlignment: useObjectBinding(
+      FIELDS.anchoredHorizontalAlignment,
+    ),
+    anchoredVerticalAlignment: useObjectBinding(
+      FIELDS.anchoredVerticalAlignment,
+    ),
+    anchoredSpineRelative: useObjectBinding(FIELDS.anchoredSpineRelative),
+    anchoredLockPosition: useObjectBinding(FIELDS.anchoredLockPosition),
+  };
   const write = (key: AnchoredKey, value: unknown) => {
     void fields[key].commit?.(value);
   };
