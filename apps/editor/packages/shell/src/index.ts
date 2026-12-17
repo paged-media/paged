@@ -579,6 +579,13 @@ export {
   activeScopeContext,
   type ControlBarGroupContribution,
   type ControlBarGroupRegistry,
+  appliesIn,
+  createControlGroupRegistry,
+  createControlRegistry,
+  type ControlContribution,
+  type ControlGroupContribution,
+  type ControlGroupRegistry,
+  type ControlRegistry,
   type DocumentContextStore,
   type StatusItemContribution,
   type StatusItemRegistry,
@@ -692,6 +699,43 @@ export {
   type BarLayoutInput,
   type BarMode,
 } from "./chrome/control-bar/bar-layout";
+export {
+  ControlBar,
+  CustomizeBar,
+  type ControlBarProps,
+} from "./chrome/control-bar/ControlBar";
+export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
+export {
+  BAR_CONTEXT,
+  LAYOUT_CONTEXT,
+  resolveBarContexts,
+  toolContext,
+  useBarContexts,
+  type BarContextInput,
+  type BarContexts,
+} from "./chrome/control-bar/contexts";
+export {
+  barPinsOf,
+  moveEntry,
+  orderBar,
+  parseBarPins,
+  pinControl,
+  pinEntryId,
+  resetBar,
+  unpinControl,
+  useBarPrefs,
+  type BarPins,
+  type ContextBarPrefs,
+} from "./chrome/control-bar/bar-pins";
+export {
+  adaptLegacyGroup,
+  applicableControls,
+  barEntryOf,
+  barGroupViews,
+  controlWidth,
+  type BarGroupView,
+  type BarOffer,
+} from "./chrome/control-bar/bar-entries";
 // Extensions ADR 1111 — what the document's pages are called.
 export {
   capitalise,

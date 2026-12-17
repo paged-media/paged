@@ -1,0 +1,308 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The control bar's target chip (editor ADR 1252; studies 07.05, 09.13):
+// first in every layout, it says what the controls act on ("Headline ·
+// 4 words", "Rectangle", "3 objects") and, for a text frame, offers the
+// Frame | Text switch: the frame as an object, or the text inside it
+// (a caret at its start). It extends the frame levels of editor ADR 1215
+// (FrameLevelControl) to text frames.
+
+import type { ElementId } from "@paged-media/client";
+import { useStrings } from "@paged-media/strings";
+import { useEffect, useState } from "react";
+
+import { useObjectModel } from "../../catalog/object-model";
+import { useOptionalCanvasClient } from "../../state/canvas-client-context";
+import { useOptionalContentSelection } from "../../state/content-selection-context";
+import { useOptionalDocument } from "../../state/document-context";
+import { useOptionalSelection } from "../../state/selection-context";
+import { CONTROL_BAR as M } from "../messages";
+
+type Client = NonNullable<ReturnType<typeof useOptionalCanvasClient>>;
+
+interface StoryText {
+  paragraphs: Array<{ runs: Array<{ text: string }> }>;
+}
+
+const WORDS =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter(undefined, { granularity: "word" })
+    : null;
+
+/** Words in a text, as the Info panel counts them. */
+export function countWords(text: string): number {
+  if (text === "") return 0;
+  if (WORDS) {
+    let n = 0;
+    for (const s of WORDS.segment(text)) if (s.isWordLike) n++;
+    return n;
+  }
+  return (text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) ?? []).length;
+}
+
+const utf8 = new TextEncoder();
+
+/** The text of a byte range of a story (paragraphs joined by "\n"). */
+function rangeText(story: StoryText, start: number, end: number): string {
+  const all = story.paragraphs
+    .map((p) => p.runs.map((r) => r.text).join(""))
+    .join("\n");
+  return new TextDecoder().decode(
+    utf8.encode(all).subarray(start, Math.max(start, end)),
+  );
+}
+
+async function readStory(client: Client, storyId: string) {
+  try {
+    const reply = (await client.send({
+      kind: "requestStoryContent",
+      payload: { storyId },
+    } as never)) as {
+      kind: string;
+      payload?: { content?: StoryText | null };
+    };
+    return reply.kind === "storyContentResult"
+      ? (reply.payload?.content ?? null)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The name an object goes by: its own, else its kind. */
+/** The frame that holds the caret: where it is laid out, or, with no
+ *  geometry (overset, not composed yet), the first frame of the story's
+ *  thread. */
+async function frameOfCaret(
+  client: Client,
+  sel: { storyId: string; start: number; end: number },
+): Promise<string | null> {
+  const caret = await client
+    .caretGeometry({ ...sel, end: sel.start } as never)
+    .catch(() => null);
+  const at = (caret as { frameId?: string | null } | null)?.frameId;
+  if (at) return at;
+  const links = await client.frameChain(sel.storyId).catch(() => []);
+  return links[0]?.frameId ?? null;
+}
+
+async function nameOf(
+  model: ReturnType<typeof useObjectModel>,
+  id: ElementId,
+  fallback: string,
+): Promise<string> {
+  if (!model) return fallback;
+  try {
+    const r = await model.objects.get(model.addressOf(id), "itemName");
+    return r.kind === "value" && typeof r.value === "string" && r.value !== ""
+      ? r.value
+      : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const KIND_NAMES: Record<string, (typeof M)[keyof typeof M]> = {
+  textFrame: M.kindTextFrame,
+  rectangle: M.kindRectangle,
+  oval: M.kindOval,
+  polygon: M.kindPolygon,
+  graphicLine: M.kindLine,
+  group: M.kindGroup,
+  image: M.kindImage,
+};
+
+/** What the chip says, read once per target. */
+function useTargetText(): string {
+  const strings = useStrings();
+  const client = useOptionalCanvasClient();
+  const model = useObjectModel();
+  const doc = useOptionalDocument();
+  const selection = useOptionalSelection();
+  const content = useOptionalContentSelection()?.contentSelection ?? null;
+  const ids = selection?.elementSelection ?? [];
+  const key = JSON.stringify({ ids, content });
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const { ids: list, content: sel } = JSON.parse(key) as {
+      ids: ElementId[];
+      content: { storyId: string; start: number; end: number } | null;
+    };
+    let live = true;
+    void (async () => {
+      let next: string;
+      if (sel && client) {
+        const frameId = await frameOfCaret(client, sel);
+        const name = frameId
+          ? await nameOf(
+              model,
+              { kind: "textFrame", id: frameId } as unknown as ElementId,
+              strings.t(M.textName),
+            )
+          : strings.t(M.textName);
+        if (sel.end > sel.start) {
+          const story = await readStory(client, sel.storyId);
+          const count = story
+            ? countWords(rangeText(story, sel.start, sel.end))
+            : 0;
+          next = strings.t(M.targetWords, { name, count });
+        } else next = strings.t(M.targetCaret, { name });
+      } else if (list.length === 1) {
+        const kind = (list[0] as unknown as { kind?: string }).kind ?? "";
+        const kindName = KIND_NAMES[kind];
+        next = await nameOf(
+          model,
+          list[0]!,
+          kindName ? strings.t(kindName) : kind,
+        );
+      } else if (list.length > 1) {
+        next = strings.t(M.targetObjects, { count: list.length });
+      } else next = "";
+      if (live) setText(next);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [key, client, model, strings]);
+  if (doc?.loading) return strings.t(M.targetOpening);
+  if (!doc?.handle) return strings.t(M.targetNone);
+  return text || strings.t(M.targetDocument);
+}
+
+/** The Frame | Text switch, for one text frame or text inside one. */
+function TextLevelSwitch() {
+  const strings = useStrings();
+  const client = useOptionalCanvasClient();
+  const selection = useOptionalSelection();
+  const contentCtx = useOptionalContentSelection();
+  const content = contentCtx?.contentSelection ?? null;
+  const geometry = selection?.elementGeometry ?? [];
+  const ids = selection?.elementSelection ?? [];
+  const frame =
+    ids.length === 1 &&
+    (ids[0] as unknown as { kind?: string }).kind === "textFrame"
+      ? geometry.find((g) => JSON.stringify(g.id) === JSON.stringify(ids[0]))
+      : undefined;
+  if (!client || !selection || !contentCtx) return null;
+  if (!content && !frame?.storyId) return null;
+  const level = content ? "text" : "frame";
+
+  const toText = () => {
+    if (!frame?.storyId) return;
+    contentCtx.setContentSelection({
+      storyId: frame.storyId,
+      start: 0,
+      end: 0,
+    } as never);
+  };
+  const toFrame = () => {
+    if (!content) return;
+    void (async () => {
+      const frameId = await frameOfCaret(client, content);
+      contentCtx.setContentSelection(null);
+      if (!frameId) return;
+      const applied = await client.setElementSelection(
+        [{ kind: "textFrame", id: frameId } as unknown as ElementId],
+        "replace",
+      );
+      selection.setElementSelection(applied);
+      selection.setElementGeometry(await client.elementGeometry(applied));
+    })();
+  };
+
+  return (
+    <span
+      role="radiogroup"
+      aria-label={strings.t(M.targetLevel)}
+      data-bar-target-level={level}
+      style={segmentsStyle}
+    >
+      {(["frame", "text"] as const).map((l) => (
+        <button
+          key={l}
+          type="button"
+          role="radio"
+          aria-checked={level === l}
+          data-target-level={l}
+          onClick={l === "frame" ? toFrame : toText}
+          style={{
+            ...segmentStyle,
+            background: level === l ? "var(--selected-bg)" : "transparent",
+            color: level === l ? "var(--pg-primary)" : "var(--pg-muted-fg)",
+            fontWeight: level === l ? 600 : 400,
+          }}
+        >
+          {strings.t(l === "frame" ? M.targetFrame : M.targetText)}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** The target chip, first on the bar. */
+export function BarTarget() {
+  const text = useTargetText();
+  return (
+    <span data-bar-target="" style={chipStyle}>
+      <span data-bar-target-name="" style={nameStyle} title={text}>
+        {text}
+      </span>
+      <TextLevelSwitch />
+    </span>
+  );
+}
+
+const chipStyle: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 8,
+  flexShrink: 0,
+  minWidth: 0,
+  maxWidth: 280,
+  paddingRight: 8,
+  borderRight: "1px solid var(--chrome-divider)",
+};
+
+const nameStyle: React.CSSProperties = {
+  fontSize: 12,
+  fontWeight: 600,
+  color: "var(--pg-fg)",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+
+const segmentsStyle: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  height: 24,
+  padding: 2,
+  gap: 2,
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--chrome-border)",
+};
+
+const segmentStyle: React.CSSProperties = {
+  height: 18,
+  padding: "0 8px",
+  border: "none",
+  borderRadius: "var(--radius-sm)",
+  fontSize: 11.5,
+  cursor: "pointer",
+};

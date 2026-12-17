@@ -1,0 +1,268 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// One control of the control bar drawn by the host (editor ADR 1252): a
+// control with a `property` and no `render` is the inspector's field of
+// that property in the bar's form. Same door (`host.objects`), same draft
+// key (`fieldDraftKey`: the bar's leading and the inspector's leading over
+// the same text share one draft), same standing (inherited, local,
+// locked), and a local value offers its reset where the engine can clear
+// it. A `command` control is a button that runs the command.
+
+import type { ControlContribution } from "@paged-media/plugin-api";
+import { useStrings } from "@paged-media/strings";
+import { NumericField } from "@paged-media/ui";
+
+import { fieldDraftKey, useFieldDraft } from "../../catalog/field-draft";
+import { useObjectField } from "../../catalog/object-field";
+import { fieldValueStateOf } from "../../catalog/property-field-model";
+import {
+  usePropertyProvenance,
+  withProvenance,
+} from "../../catalog/property-provenance";
+import { useOptionalCanvasClient } from "../../state/canvas-client-context";
+import { useRegistries } from "../../state/registries-context";
+import { CONTROL_BAR as M } from "../messages";
+import { BAR_CONTEXT } from "./contexts";
+
+/** Whether the engine can clear a property (EN-1, protocol 91). */
+type Clearing = {
+  clearProperty?: (args: { address: string; path: string }) => Promise<unknown>;
+};
+
+function numberOf(value: unknown): number | null {
+  if (typeof value === "number") return value;
+  if (
+    value &&
+    typeof value === "object" &&
+    typeof (value as { value?: unknown }).value === "number"
+  )
+    return (value as { value: number }).value;
+  return null;
+}
+
+const NUMERIC = new Set(["number", "length", "angle", "percent"]);
+
+/** A property control as the bar draws it. */
+export function BarPropertyField({
+  control,
+  context,
+  placement,
+}: {
+  control: ControlContribution;
+  context: string;
+  placement: "bar" | "more";
+}) {
+  const strings = useStrings();
+  const client = useOptionalCanvasClient() as Clearing | null;
+  const path = control.property!;
+  const scope =
+    context === BAR_CONTEXT.text || context === BAR_CONTEXT.cell
+      ? "content"
+      : "element";
+  const field = useObjectField({ path, scope });
+  const provenance = usePropertyProvenance(path, { scope });
+  const draftKey =
+    field.addresses.length > 0 ? fieldDraftKey(path, field.addresses) : null;
+  const { draft, setText } = useFieldDraft(draftKey, `bar.${placement}`);
+  const s = field.state;
+  const value = "value" in s ? s.value : null;
+  const standing = fieldValueStateOf(withProvenance(s, provenance), (v) =>
+    String(numberOf(v) ?? v),
+  );
+  const commit = field.commit;
+  const canClear =
+    typeof client?.clearProperty === "function" && field.addresses.length > 0;
+  const reset = () => {
+    for (const address of field.addresses)
+      void client?.clearProperty?.({ address, path });
+  };
+  const testId = { "data-control-id": control.id, "data-property": path };
+
+  if (NUMERIC.has(control.type)) {
+    const unit =
+      control.unitPolicy ??
+      (control.type === "length"
+        ? "document"
+        : control.type === "angle" || control.type === "percent"
+          ? "fixed"
+          : "none");
+    const n = numberOf(value);
+    const local = standing?.state === "local";
+    return (
+      <span
+        {...testId}
+        data-field-standing={standing?.state ?? s.state}
+        style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
+      >
+        <NumericField
+          variant="bar"
+          aria-label={control.label}
+          title={
+            field.error ? `${control.label} — ${field.error}` : control.label
+          }
+          value={n}
+          mixed={s.state === "mixed"}
+          length={unit === "document"}
+          suffix={
+            control.type === "angle"
+              ? "°"
+              : control.type === "percent"
+                ? "%"
+                : unit === "points"
+                  ? "pt"
+                  : undefined
+          }
+          readOnly={!commit}
+          onCommit={commit ? (v) => void commit(v) : undefined}
+          draft={draft?.text ?? null}
+          onDraft={setText}
+          {...(standing && standing.state !== "mixed"
+            ? { state: standing }
+            : {})}
+          {...(canClear ? { onReset: reset } : {})}
+          dataAttributes={{ "data-control-field": control.id }}
+        />
+        {local && !canClear ? (
+          <span
+            data-reset-unavailable=""
+            role="note"
+            title={strings.t(M.resetUnavailable)}
+            aria-label={strings.t(M.resetUnavailable)}
+            style={{ width: 6 }}
+          />
+        ) : null}
+      </span>
+    );
+  }
+
+  if (control.type === "toggle") {
+    const on = value === true;
+    return (
+      <button
+        type="button"
+        {...testId}
+        aria-pressed={on}
+        aria-label={control.label}
+        title={control.label}
+        disabled={!commit}
+        onClick={() => void commit?.(!on)}
+        style={{
+          ...buttonStyle,
+          background: on ? "var(--pg-selected-ref)" : "transparent",
+          color: on ? "var(--pg-link)" : "var(--pg-fg)",
+        }}
+      >
+        {control.label.slice(0, 2)}
+      </button>
+    );
+  }
+
+  if (control.type === "select") {
+    const members =
+      field.row?.type.kind === "enum" ? field.row.type.members : [];
+    const current = typeof value === "string" ? value : "";
+    return (
+      <select
+        {...testId}
+        aria-label={control.label}
+        title={control.label}
+        value={s.state === "value" ? current : ""}
+        disabled={!commit}
+        onChange={(e) => void commit?.(e.target.value)}
+        onKeyDown={(e) => e.stopPropagation()}
+        style={selectStyle}
+      >
+        {s.state !== "value" ? <option value="">—</option> : null}
+        {members.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+        {current && !members.includes(current) ? (
+          <option value={current}>{current}</option>
+        ) : null}
+      </select>
+    );
+  }
+
+  // readout and swatch: the value as words.
+  return (
+    <span {...testId} style={readoutStyle} title={control.label}>
+      {s.state === "mixed"
+        ? "—"
+        : value === null
+          ? "—"
+          : String(numberOf(value) ?? value)}
+    </span>
+  );
+}
+
+/** A command control: a button that runs it. */
+export function BarCommandButton({
+  control,
+}: {
+  control: ControlContribution;
+}) {
+  const registries = useRegistries();
+  return (
+    <button
+      type="button"
+      data-control-id={control.id}
+      data-command={control.command}
+      aria-label={control.label}
+      title={control.label}
+      onClick={() => void registries.commands.invoke(control.command!)}
+      style={buttonStyle}
+    >
+      {control.label}
+    </button>
+  );
+}
+
+const buttonStyle: React.CSSProperties = {
+  height: 26,
+  minWidth: 26,
+  padding: "0 6px",
+  border: "1px solid var(--chrome-divider)",
+  borderRadius: "var(--radius-sm)",
+  background: "transparent",
+  color: "var(--pg-fg)",
+  font: "inherit",
+  fontSize: 12,
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
+
+const selectStyle: React.CSSProperties = {
+  height: 26,
+  maxWidth: 180,
+  padding: "0 4px",
+  border: "1px solid var(--chrome-divider)",
+  borderRadius: "var(--radius-sm)",
+  background: "var(--pg-muted)",
+  color: "var(--pg-fg)",
+  fontSize: 12,
+};
+
+const readoutStyle: React.CSSProperties = {
+  fontVariantNumeric: "tabular-nums",
+  fontSize: 12,
+  color: "var(--pg-fg)",
+  whiteSpace: "nowrap",
+};
