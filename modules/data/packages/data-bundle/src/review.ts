@@ -184,8 +184,17 @@ export function syncStatus(e: DataEngineLike, id: string): string | null {
 }
 
 /** Whether a binding's content is the user's: pinned, or replaced by hand or
- *  by a data set. No pass over the document writes it (ADR 553). */
-export function isHeld(e: DataEngineLike | null, id: string): boolean {
+ *  by a data set. No pass over the document writes it (ADR 553). A field or a
+ *  table that is not in the document (`inDoc`) has no content to keep, and
+ *  costs no engine call. */
+export function isHeld(
+  e: DataEngineLike | null,
+  id: string,
+  kind: string | undefined,
+  inDoc: Record<"variable" | "table", { has(id: string): boolean }>,
+): boolean {
+  if ((kind === "variable" || kind === "table") && !inDoc[kind].has(id))
+    return false;
   const status = e && syncStatus(e, id);
   return status === "pinned" || status === "overridden";
 }

@@ -142,7 +142,8 @@ The protection now covers the whole-document pass. `lowerAll` (Place on page) re
 binding without reading its status, so it put a pinned or overridden one back on live data and the
 field loop after it wrote over the user's text; the Consequences above record that gap. A pass
 leaves a binding whose status is `Pinned` or `Overridden`, and the status line says how many fields
-it left. A variable that stands nowhere in the document yet is still placed.
+it left. A variable or a table that stands nowhere in the document yet is still placed, and its
+status is not asked for.
 
 Resolving one binding stays the user's action that re-links: Accept source, and Place this record
 ([ADR 569](569-preview-is-a-read.md)). What such an action writes is the record the field shows:

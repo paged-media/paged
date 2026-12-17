@@ -286,6 +286,55 @@ describe.skipIf(!ready && !required)(
       expect(await fieldValue(h2.host, "v_price")).toBe("9.99");
     });
 
+    it("the document update leaves a pinned table, and places one not in the document yet [data.bind.sync-review]", async () => {
+      expect(ready).toBe(true);
+      const mod = await loadBundleModule();
+      const h = await open();
+      h.loadBundle(mod.dataBundle);
+      const s = mod.sessionFor(h.host)!;
+      await s.whenRestored();
+      await s.registerCsvSource("products", CSV);
+      const query = (source: string) =>
+        s.addQuery(
+          "q",
+          `SELECT sku, price FROM ${source} ORDER BY sku`,
+          "recordStream",
+        );
+      query("products");
+      s.addTableBinding("t", "region", "q", [
+        { header: "Price", expr: "price" },
+      ]);
+      await s.lowerAll();
+
+      // Every table's cells, as the document has them.
+      const tables = async () => {
+        const doc = (await h.host.model.activeDocument())!;
+        const stories = await doc.stories.map((story) =>
+          story.tables.map((table) =>
+            table.cells.map((cell) => cell.get("cellText")),
+          ),
+        );
+        return stories.flat().sort();
+      };
+      const before = ["Price", "9.99", "19.99", "29.99"];
+      expect(await tables()).toEqual([before]);
+
+      await s.pin("t");
+      await s.registerCsvSource("products_v2", CSV2);
+      query("products_v2");
+      s.addTableBinding("t_new", "region", "q", [
+        { header: "SKU", expr: "sku" },
+      ]);
+      await s.lowerAll();
+      const placed = ["SKU", "A-1", "B-2", "C-3"];
+      expect(await tables()).toEqual([before, placed]);
+
+      await s.unpin("t");
+      await s.lowerAll();
+      const after = ["Price", "12.50", "19.99", "29.99"];
+      expect(await tables()).toEqual([after, placed]);
+    });
+
     it("a field at another record keeps that record when its format or locale changes [data.bind.sync-review]", async () => {
       expect(ready).toBe(true);
       const mod = await loadBundleModule();

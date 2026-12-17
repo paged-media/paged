@@ -4419,12 +4419,12 @@ export function createSession(
       };
       lowerCtx = ctx;
       try {
+        const inDoc = { variable: placedVariables, table: loweredInto };
         for (const id of [...bindingIds]) {
-          const field = bindingKinds.get(id) === "variable";
+          const kind = bindingKinds.get(id);
           // The user's pinned or edited content stays (ADR 553).
-          if (!isHeld(engine, id) || (field && !placedVariables.has(id)))
-            await this.lowerBinding(id);
-          else if (field) ctx.refreshFields = true; // counts it as left
+          if (!isHeld(engine, id, kind, inDoc)) await this.lowerBinding(id);
+          else if (kind === "variable") ctx.refreshFields = true; // left
         }
         if (ctx.variables!.length > 0) await settleLabel();
         const placed = await commitLoweredVariables(host, ctx.variables!, ctx);
