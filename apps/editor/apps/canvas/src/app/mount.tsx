@@ -35,6 +35,7 @@ import {
   setActiveStrings,
   type Strings,
 } from "@paged-media/strings";
+import "@paged-media/shell/styles/globals.css";
 import { CanvasClient } from "@paged-media/client";
 import LibraryWorker from "../document/library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
