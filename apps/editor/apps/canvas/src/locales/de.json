@@ -3072,7 +3072,6 @@
   "app.find.typeToSearch": "Tippen, um den Text des Dokuments zu durchsuchen.",
   "app.find.openReplace": "Ersetzen…",
   "app.find.goToTitle": "Gehe zu Seite",
-  "app.find.pageNumber": "Seitenzahl",
   "app.find.pageRange": "1–{count}",
   "app.find.go": "Gehe zu",
   "app.builtInPanels.findResults": "Suchergebnisse",
@@ -4086,5 +4085,13 @@
   "app.print.action": "Drucken",
   "app.print.opened": "Der Druckdialog wurde geöffnet",
   "app.print.downloaded": "Dieser Browser hat seinen Druckdialog für das PDF nicht geöffnet. Download gestartet: {name}; drucken Sie es aus einem PDF-Reader.",
-  "app.print.failed": "Das PDF zum Drucken konnte nicht erstellt werden"
+  "app.print.failed": "Das PDF zum Drucken konnte nicht erstellt werden",
+  "app.find.pageLabel": "Seitenbezeichnung",
+  "app.find.goToLabel": "Gehe zu {label}",
+  "app.find.goToHint": "Geben Sie die gedruckte Bezeichnung ein oder wählen Sie eine Seite nach ihrer Position: +4 ist die vierte Seite.",
+  "app.find.section": "Abschnitt {n}",
+  "app.find.sectionPrefixed": "Abschnitt {n} ({prefix})",
+  "app.find.pageOf": "Seite {n} von {count}",
+  "app.find.labelShared": "{count} Seiten tragen die Bezeichnung {label}: Wählen Sie eine.",
+  "app.find.cancel": "Abbrechen"
 }

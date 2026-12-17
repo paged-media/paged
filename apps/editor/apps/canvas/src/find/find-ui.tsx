@@ -41,7 +41,6 @@ import {
   useCanvasClient,
   useCollection,
   useEditorScope,
-  useDocument,
   useOptionalPaged,
   type EditorScope,
   type PagedEditor,
@@ -52,8 +51,11 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { pageDoorsOf } from "../plugins/plugin-pages";
 import {
   contextParts,
-  pageIndexOf,
+  goToMatches,
   SPECIALS,
+  type GoToMatch,
+  type GoToPageRow,
+  type GoToSectionRow,
   type CaretRange,
   type FindOptions,
 } from "./find-model";
@@ -112,9 +114,17 @@ export const M = defineMessages("app.find", {
   typeToSearch: "Type to search the document's text.",
   openReplace: "Replace…",
   goToTitle: "Go to page",
-  pageNumber: "Page number",
+  pageLabel: "Page label",
   pageRange: "1–{count}",
   go: "Go to",
+  goToLabel: "Go to {label}",
+  goToHint:
+    "Use the printed label, or choose a physical page by position: +4 is the fourth page.",
+  section: "Section {n}",
+  sectionPrefixed: "Section {n} ({prefix})",
+  pageOf: "Page {n} of {count}",
+  labelShared: "{count} pages are labelled {label}: choose one.",
+  cancel: "Cancel",
 });
 
 // ----------------------------------------------------------------- deps
@@ -501,15 +511,42 @@ function GoToForm() {
   const strings = useStrings();
   const scope = useEditorScope();
   const store = findStoreOf(scope);
-  const doc = useDocument();
-  const pageIds = doc.handle?.pageIds ?? [];
+  const pages = useCollection<GoToPageRow>("pages") ?? [];
+  const sections = useCollection<GoToSectionRow>("sections") ?? [];
   const [value, setValue] = useState("");
-  const index = pageIndexOf(value, pageIds.length);
+  const [chosen, setChosen] = useState<string | null>(null);
+  // Direct Layout 13.06: a printed label first, by section; a label two
+  // sections share lists both, and the view moves (one Back step) only
+  // once one page is chosen.
+  const matches = goToMatches(value, pages, sections);
+  const target =
+    matches.length === 1
+      ? matches[0]!
+      : (matches.find((m) => m.pageId === chosen) ?? null);
   const close = () => patchFind(store, { goTo: false });
   const go = () => {
-    if (index === null) return;
-    void pageDoorsOf(scope).pages.goToPage(String(pageIds[index]), "page");
+    if (!target) return;
+    void pageDoorsOf(scope).pages.goToPage(target.pageId, "page");
     close();
+  };
+  const sectionName = (m: GoToMatch): string | null =>
+    m.section === null
+      ? null
+      : m.section.prefix
+        ? strings.t(M.sectionPrefixed, {
+            n: m.section.order,
+            prefix: m.section.prefix,
+          })
+        : strings.t(M.section, { n: m.section.order });
+  const describe = (m: GoToMatch): string => {
+    const where = strings.t(M.pageOf, {
+      n: m.position,
+      count: pages.length,
+    });
+    const section = sectionName(m);
+    return section
+      ? `${m.label} · ${section} · ${where}`
+      : `${m.label} · ${where}`;
   };
   return (
     <div
@@ -517,34 +554,70 @@ function GoToForm() {
       aria-labelledby="go-to-title"
       data-goto-dialog=""
       data-panel-host=""
-      style={{ ...dialog, width: "min(260px, 92vw)" }}
+      style={{ ...dialog, width: "min(320px, 92vw)" }}
     >
       <FocusScope autoFocus restoreFocus>
         <h2 id="go-to-title" style={heading}>
           {strings.t(M.goToTitle)}
         </h2>
         <label style={rowLabel}>
-          <span style={labelText}>{strings.t(M.pageNumber)}</span>
+          <span style={labelText}>{strings.t(M.pageLabel)}</span>
           <input
             type="text"
-            inputMode="numeric"
             data-goto-input=""
             value={value}
-            placeholder={strings.t(M.pageRange, { count: pageIds.length })}
-            onChange={(e) => setValue(e.target.value)}
+            placeholder={strings.t(M.pageRange, { count: pages.length })}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setChosen(null);
+            }}
             onKeyDown={(e) => fieldKeys(e, go, close)}
             style={input}
           />
         </label>
+        <p data-goto-hint="" style={hint}>
+          {strings.t(M.goToHint)}
+        </p>
+        {matches.length === 1 && (
+          <p data-goto-match="" style={hint}>
+            {describe(matches[0]!)}
+          </p>
+        )}
+        {matches.length > 1 && (
+          <fieldset data-goto-matches={matches.length} style={choices}>
+            <legend style={hint}>
+              {strings.t(M.labelShared, {
+                label: matches[0]!.label,
+                count: matches.length,
+              })}
+            </legend>
+            {matches.map((m) => (
+              <label key={m.pageId} style={inline}>
+                <input
+                  type="radio"
+                  name="go-to-match"
+                  data-goto-choice={m.pageId}
+                  checked={chosen === m.pageId}
+                  onChange={() => setChosen(m.pageId)}
+                />
+                <span>{describe(m)}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div style={buttons}>
           <Action
             id="go"
-            label={strings.t(M.go)}
+            label={
+              target
+                ? strings.t(M.goToLabel, { label: target.label })
+                : strings.t(M.go)
+            }
             primary
-            disabled={index === null}
+            disabled={target === null}
             run={go}
           />
-          <Action id="close" label={strings.t(M.close)} run={close} />
+          <Action id="close" label={strings.t(M.cancel)} run={close} />
         </div>
       </FocusScope>
     </div>
@@ -766,6 +839,21 @@ const status: CSSProperties = {
   color: color.mutedFg,
   fontSize: 11,
 };
+const hint: CSSProperties = {
+  margin: "0 0 8px",
+  fontSize: 11,
+  color: color.mutedFg,
+};
+
+const choices: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+  margin: "0 0 8px",
+  padding: 0,
+  border: 0,
+};
+
 const buttons: CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
