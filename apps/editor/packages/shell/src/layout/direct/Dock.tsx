@@ -87,6 +87,7 @@ import {
   type LayoutGroup,
 } from "./layout-model";
 import { DL } from "./messages";
+import { LockedPanel, LockGlyph, LockMenuItems } from "./PanelLock";
 
 /** The panels a group may show: registered and offered by the features. */
 function usePanelsShown() {
@@ -365,7 +366,9 @@ function PanelGroup({
               data-dl-content=""
               style={panelStyle}
             >
-              <PanelHost id={t.id} />
+              <LockedPanel panelId={t.id}>
+                <PanelHost id={t.id} />
+              </LockedPanel>
             </div>
           </Activity>
         ))}
@@ -597,6 +600,7 @@ export function GroupHeader({
               style={tabStyle(on, moving)}
             >
               <span style={tabLabelStyle}>{title(id)}</span>
+              <LockGlyph panelId={id} />
             </button>
           );
         })}
@@ -665,6 +669,7 @@ export function GroupHeader({
               <Icon name="ui-dots" size={14} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={4}>
+              <LockMenuItems panelId={active} />
               <DropdownMenuItem
                 data-dl-move={active}
                 onSelect={() => layout.requestMove(active)}

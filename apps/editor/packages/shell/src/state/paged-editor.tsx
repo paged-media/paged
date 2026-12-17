@@ -501,6 +501,25 @@ export function usePaged(): PagedEditor {
   return ctx;
 }
 
+/**
+ * The editor handle the components below see, with its `selection` taken
+ * from the selection context where this renders when `pinned`: below
+ * `SelectionPinned`, a panel that reads `paged.selection` sees the same
+ * objects its bindings do. Unpinned, the handle passes through unchanged.
+ * Commands keep the editor's own handle.
+ */
+export function PagedEditorSelection({
+  pinned,
+  children,
+}: PropsWithChildren<{ pinned: boolean }>) {
+  const paged = useContext(EditorContext);
+  const selection = useSelection();
+  const value = paged && pinned ? { ...paged, selection } : paged;
+  return (
+    <EditorContext.Provider value={value}>{children}</EditorContext.Provider>
+  );
+}
+
 /** Same as `usePaged` but returns `null` outside the provider. */
 export function useOptionalPaged(): PagedEditor | null {
   return useContext(EditorContext);

@@ -1009,5 +1009,20 @@
   "shell.directLayout.fitOptions": "Einpassoptionen",
   "shell.directLayout.previousView": "Zur vorherigen Ansicht zurück",
   "shell.directLayout.allPanels": "Alle Bedienfelder",
-  "shell.directLayout.findPanel": "Bedienfelder"
+  "shell.directLayout.findPanel": "Bedienfelder",
+  "shell.directLayout.lock.lockToObject": "An dieses Objekt binden",
+  "shell.directLayout.lock.followSelection": "Der Auswahl folgen",
+  "shell.directLayout.lock.lockedTo": "Gebunden an {target}",
+  "shell.directLayout.lock.targetLine": "{kind} · Seite {page}",
+  "shell.directLayout.lock.editingTarget": "Bearbeitungsziel",
+  "shell.directLayout.lock.locateTarget": "Ziel zeigen",
+  "shell.directLayout.lock.targetRemoved": "Ziel entfernt",
+  "shell.directLayout.lock.targetRemovedDetail": "{target} ist nicht mehr im Dokument. Ihre unfertige Änderung bleibt erhalten.",
+  "shell.directLayout.lock.copyValue": "Wert kopieren",
+  "shell.directLayout.lock.unfinishedEdit": "Unfertige Änderung",
+  "shell.directLayout.lock.resolveFirst": "Wenden Sie diese Änderung auf {target} an oder verwerfen Sie sie, bevor Sie {selection} folgen.",
+  "shell.directLayout.lock.discard": "Verwerfen",
+  "shell.directLayout.lock.applyTo": "Auf {target} anwenden",
+  "shell.directLayout.lock.theSelection": "der Auswahl",
+  "shell.directLayout.lock.objects": "{count, plural, one {# Objekt} other {# Objekten}}"
 }

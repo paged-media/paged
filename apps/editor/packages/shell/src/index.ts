@@ -1026,6 +1026,13 @@ export {
   type AllocatorInput,
   type BarAllocation,
 } from "./layout/direct/allocator";
+export {
+  followSelection,
+  lockPanel,
+  panelLocksOf,
+  type PanelLock,
+  type PanelLocks,
+} from "./layout/direct/PanelLock";
 
 // ── Cockpit (the fixed publishing-cockpit layout) ──────────────
 export {
