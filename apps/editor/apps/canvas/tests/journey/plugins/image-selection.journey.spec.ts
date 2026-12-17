@@ -191,7 +191,7 @@ test.describe("journey · paged.image selection", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "the masked-render half is GPU-only (no CPU kernel path). The mask/coverage half above ran on this lane; run `pnpm --filter paged-canvas test:journeys:gpu` to render-verify the masked composite",
+        "the masked-render half is GPU-only (no CPU kernel path). The mask/coverage half above ran on this lane; run `bun run --filter paged-canvas test:journeys:gpu` to render-verify the masked composite",
       );
     }
 

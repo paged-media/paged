@@ -250,8 +250,8 @@ function Soon({ children, icon }: { children: ReactNode; icon?: string }) {
  *  the tab if the mode already seeds it, otherwise opens it as a new
  *  closable tab (same surface the panel rail uses). Returns a click
  *  handler + whether that panel is the live active tab, so a pill can
- *  reflect the real dock state. Null when no cockpit is mounted (the
- *  legacy dockview path) — the caller renders the pill disabled. */
+ *  reflect the real dock state. Without a cockpit state (the bar
+ *  rendered outside PagedShell) the pill is disabled. */
 function usePanelRaise(panelId: string): {
   raise?: () => void;
   active: boolean;

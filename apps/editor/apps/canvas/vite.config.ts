@@ -224,7 +224,7 @@ const DATA_ORIGINS = [
   ]),
 ];
 const CONNECT_SRC = connectSrc(DATA_ORIGINS);
-// Dev adds the Vite HMR WebSocket (client live-reload) — without it `pnpm dev`
+// Dev adds the Vite HMR WebSocket (client live-reload) — without it `bun run dev`
 // and the Playwright runs lose hot updates.
 const CONNECT_SRC_DEV = `${CONNECT_SRC} ws://127.0.0.1:* ws://localhost:*`;
 

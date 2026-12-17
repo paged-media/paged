@@ -181,7 +181,7 @@ test.describe("journey · paged.image layers", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "journaling needs a pixel edit and every pixel write is a GPU kernel dispatch (no CPU path), so no entry can be produced on this lane. The empty-state half above ran here; run `pnpm --filter paged-canvas test:journeys:gpu` for the undo/redo walk",
+        "journaling needs a pixel edit and every pixel write is a GPU kernel dispatch (no CPU path), so no entry can be produced on this lane. The empty-state half above ran here; run `bun run --filter paged-canvas test:journeys:gpu` for the undo/redo walk",
       );
     }
 
@@ -230,7 +230,7 @@ test.describe("journey · paged.image layers", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "the composite half is GPU-only (no CPU kernel path). The layer-state half above ran on this lane; run `pnpm --filter paged-canvas test:journeys:gpu` to render-verify that hiding a layer changes the page",
+        "the composite half is GPU-only (no CPU kernel path). The layer-state half above ran on this lane; run `bun run --filter paged-canvas test:journeys:gpu` to render-verify that hiding a layer changes the page",
       );
     }
 

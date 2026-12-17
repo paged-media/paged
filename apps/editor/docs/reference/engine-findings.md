@@ -660,7 +660,7 @@ covered by `scripts/spread-pages.test.mjs` with a fixture page list.
 **Suite anchor.** `e2e/pasteboard-chrome.spec.ts`: AC-PASTEBOARD-1
 places by the marquee (nothing the selection held was on that page),
 AC-PASTEBOARD-2 by an origin the selection held;
-`scripts/spread-pages.test.mjs` (`pnpm test:spread-pages`) the page
+`scripts/spread-pages.test.mjs` (`bun run test:spread-pages`) the page
 summaries' path.
 
 ---

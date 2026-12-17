@@ -26,7 +26,7 @@
 //
 // The popover PORTALS to the editor's portal container (inside its root,
 // else the page's body) with a fixed position — the
-// dockview panel clips overflow (the tool-rail flyout lesson).
+// dock panel clips overflow (the tool-rail flyout lesson).
 //
 // ADR 023 phase C/D: this row no longer owns its writes. `onMutate`
 // carries core's own op to the panel's provider-first lane, and

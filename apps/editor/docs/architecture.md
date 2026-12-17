@@ -250,7 +250,7 @@ buffers need it. `apps/canvas/public/_headers` and the dev server set
 `connect-src 'self' blob: data:` is set in `_headers` and injected into the built HTML.
 
 The shell publishes one automation handle, `window.__canvas`, in non-production builds and
-in the `demo` build (`pnpm --filter paged-canvas build:demo`); Playwright drives the editor
+in the `demo` build (`bun run --filter paged-canvas build:demo`); Playwright drives the editor
 through it. In the same builds it backs `editor.*` and `demo.*` script globals, a
 playground controller (`?script=<id>`) and an origin-checked `postMessage` bridge
 (`?embed=script`). `paged.*` scripts run in the engine's interpreter in the worker, through
@@ -259,8 +259,9 @@ playground controller (`?script=<id>`) and an origin-checked `postMessage` bridg
 
 ## Build and test
 
-`pnpm install`, then `pnpm --filter paged-canvas dev` for the Vite dev server,
-`pnpm typecheck` (the canvas app) and `pnpm build` (`tsc -b && vite build` per app). All
+`bun install` at the repository root and `moon run core:wasm-pkg` (the engine's wasm), then
+`bun run dev` in `apps/canvas` for the Vite dev server, `bun run typecheck` (the apps) and
+`bun run build` (`bun check && vite build` per app). All
 browser tests are Playwright projects in `apps/canvas/playwright.config.ts`, run against
 the dev server with one worker ([ADR 216](adr/216-test-tiers.md)).
 

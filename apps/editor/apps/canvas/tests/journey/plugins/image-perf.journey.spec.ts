@@ -170,7 +170,7 @@ test.describe("journey · paged.image performance (trend, not gated)", () => {
     if (!(await designer.gpuActive())) {
       test.skip(
         true,
-        "paged.image is GPU-only (no CPU kernel path); this trend lane runs on journeys-gpu (`pnpm --filter paged-canvas test:journeys:gpu`) and in showcase-nightly",
+        "paged.image is GPU-only (no CPU kernel path); this trend lane runs on journeys-gpu (`bun run --filter paged-canvas test:journeys:gpu`) and in showcase-nightly",
       );
     }
     const frame = await designer.drawRectangle({

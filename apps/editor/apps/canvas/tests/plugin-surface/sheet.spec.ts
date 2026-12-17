@@ -74,7 +74,7 @@ import { fixturePath } from "../e2e/harness/fixtures";
 const HERE = dirname(fileURLToPath(import.meta.url));
 
 /** The manifest THE APP RESOLVES — `apps/canvas/node_modules`, not the
- *  pnpm store and not the plugin repo. The store carries every version
+ *  package store and not the plugin repo. The store carries every version
  *  any workspace member ever asked for; only this symlink answers "what
  *  does this build inject". (Same rule the surface-coverage gate uses.) */
 const MANIFEST = JSON.parse(

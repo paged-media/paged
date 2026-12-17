@@ -39,7 +39,7 @@
 //
 //   3. App-level localStorage — CHOSEN. It matches how the shell
 //      already keeps app-scoped state (`paged.theme`,
-//      `paged.workflow-mode`, `paged.layout.mode.*`,
+//      `paged.workflowMode`, `paged.cockpit.v1`,
 //      `paged.palette.recents.v1`, the tool rail's last-used map,
 //      the export-PDF options), and app-scoped is exactly what an
 //      action is.

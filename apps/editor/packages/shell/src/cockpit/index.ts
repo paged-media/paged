@@ -17,8 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — the fixed publishing-cockpit layout (the dockview
-// replacement). See CockpitLayout.tsx for the composition contract.
+// Cockpit — the fixed publishing-cockpit layout. See CockpitLayout.tsx
+// for the composition contract.
 
 export { CockpitLayout, type CockpitLayoutProps } from "./CockpitLayout";
 export {

@@ -190,7 +190,7 @@ test.describe("journey · paged.image retouch tools", () => {
     if (!gpu) {
       test.skip(
         true,
-        "all four write pixels through WGSL kernels (no CPU path); arming, frame fit and the gesture→session refusal ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu` for the pixels",
+        "all four write pixels through WGSL kernels (no CPU path); arming, frame fit and the gesture→session refusal ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu` for the pixels",
       );
     }
   });
@@ -231,7 +231,7 @@ test.describe("journey · paged.image retouch tools", () => {
     if (!gpu) {
       test.skip(
         true,
-        "toning strokes are GPU dabs (no CPU path); arming, frame fit and the stroke→session refusal ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu` for the pixels",
+        "toning strokes are GPU dabs (no CPU path); arming, frame fit and the stroke→session refusal ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu` for the pixels",
       );
     }
   });
@@ -274,7 +274,7 @@ test.describe("journey · paged.image retouch tools", () => {
     if (!gpu) {
       test.skip(
         true,
-        "the brush filters are GPU dabs (no CPU path); arming, frame fit and the stroke→session refusal ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu` for the pixels",
+        "the brush filters are GPU dabs (no CPU path); arming, frame fit and the stroke→session refusal ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu` for the pixels",
       );
     }
   });
@@ -309,7 +309,7 @@ test.describe("journey · paged.image retouch tools", () => {
       await expectRefusal(page, "painting is GPU-only");
       test.skip(
         true,
-        "the heal is a GPU composite (no CPU path); arming, frame fit and the stroke→session refusal ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu` for the pixels",
+        "the heal is a GPU composite (no CPU path); arming, frame fit and the stroke→session refusal ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu` for the pixels",
       );
     }
     const depth = await undoDepth(page);
@@ -370,7 +370,7 @@ test.describe("journey · paged.image retouch tools", () => {
       await expectRefusal(page, "Patch is a GPU-only kernel");
       test.skip(
         true,
-        "the patch is a GPU kernel (no CPU path); the no-selection refusal, the marquee and the drag→session refusal ran on this lane. Run `pnpm --filter paged-canvas test:journeys:gpu` for the pixels",
+        "the patch is a GPU kernel (no CPU path); the no-selection refusal, the marquee and the drag→session refusal ran on this lane. Run `bun run --filter paged-canvas test:journeys:gpu` for the pixels",
       );
     }
     const depth = await undoDepth(page);

@@ -8,9 +8,8 @@
 // TS-aware loader node 24 ships (`--experimental-strip-types`). The npm script
 // runs this with that flag.
 //
-// Run: `bun test ./scripts/cross-origin-isolation-check.test.mjs`
-//   (wired as `pnpm --filter paged-canvas test:boot` below isn't added to avoid
-//    colliding with the sibling's Playwright ownership; invoke directly in CI.)
+// Run: `bun run test:boot-coi` in apps/editor (the editor-tests `checks` job
+// runs it too).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";

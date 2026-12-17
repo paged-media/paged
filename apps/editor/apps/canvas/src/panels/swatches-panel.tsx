@@ -353,7 +353,7 @@ function SwatchCollection() {
 // the 376-library OCSC). Each loads its UNMODIFIED original .ase on
 // demand and imports as ONE undoable operation; the attribution is
 // visible right in the menu (CC BY-ND: ship the original, attribute,
-// never re-bake). Portal + fixed position — the dockview panel clips
+// never re-bake). Portal + fixed position — the dock panel clips
 // overflow.
 //
 // `importSwatchLibrary` is a DOCUMENT-resource write like `createSwatch`,

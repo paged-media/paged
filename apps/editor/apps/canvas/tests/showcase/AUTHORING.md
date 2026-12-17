@@ -96,7 +96,7 @@ not re-convert on top of the helpers.
 
 ```bash
 cd apps/editor/apps/canvas
-pnpm typecheck:showcase                      # first — the tree has its own tsconfig
+bun run typecheck:showcase                   # first — the tree has its own tsconfig
 SHOWCASE_SOLO=<your-id> npx playwright test --project=showcase --grep "<your-id>"
 ```
 

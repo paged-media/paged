@@ -21,17 +21,19 @@ import type { DockEdge } from "./types";
 
 /**
  * Bridges bundle-declared semantic placement (`defaultGroup:
- * "structure"`) to concrete dockview group IDs created at runtime.
+ * "structure"`) to concrete dock group IDs created at runtime. Nothing
+ * resolves through it since the fixed cockpit took over the docks
+ * (ADR 002): a removal candidate.
  *
  * Resolution rule: if a semantic name has never been seen, create
- * a new dockview group docked to `defaultDock`, register the
+ * a new dock group docked to `defaultDock`, register the
  * mapping, return its ID. If it has been seen and the group still
  * exists, return its ID. If it has been seen but the group was
  * dissolved (user closed all its tabs), re-resolve as if new —
  * the substrate calls `forget` on dissolution.
  */
 export interface SemanticGroupRegistry {
-  /** Get the dockview group ID for a semantic name, creating one if
+  /** Get the dock group ID for a semantic name, creating one if
    * needed. The factory is invoked exactly when a new group must be
    * created — never when an existing mapping is reused. */
   resolve(
@@ -43,7 +45,7 @@ export interface SemanticGroupRegistry {
   /** Look up without creating. */
   lookup(name: string): string | undefined;
 
-  /** Called by the substrate when a dockview group is removed
+  /** Called by the substrate when a dock group is removed
    * (user closed all tabs). */
   forget(name: string): void;
 }
