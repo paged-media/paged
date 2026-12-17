@@ -289,6 +289,7 @@
   "shell.contextMenu.selectUnder": "Auswählen",
   "shell.contextToolbar.escToLeave": "Esc zum Verlassen",
   "shell.contextToolbar.focusWorkspace": "Fokus-Arbeitsbereich ({key})",
+  "shell.contextToolbar.label": "Steuerungsleiste",
   "shell.contextToolbar.noTools": "hier gelten keine Werkzeuge der Arbeitsfläche",
   "shell.contrast.more": "Kontrast: hoch",
   "shell.contrast.standard": "Kontrast: Standard",

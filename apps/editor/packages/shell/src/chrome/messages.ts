@@ -366,6 +366,9 @@ export const PANEL_RAIL = defineMessages("shell.panelRail", {
 });
 
 export const CONTEXT_TOOLBAR = defineMessages("shell.contextToolbar", {
+  // The bar's accessible name (the brief's "Control bar"): specs and
+  // assistive technology find it by this, not by its markup.
+  label: "Control bar",
   // Split before ")": the strings guard reads "})" as the end of the call.
   focusWorkspace: "Focus workspace ({key}" + ")",
   noTools: "no canvas tools apply here",

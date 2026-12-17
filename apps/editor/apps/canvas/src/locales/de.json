@@ -663,6 +663,7 @@
   "app.cockpitControlBar.sizeLabel": "Größe",
   "app.cockpitControlBar.strokeLabel": "Kontur",
   "app.cockpitControlBar.strokeWeight": "Konturstärke (pt)",
+  "app.cockpitControlBar.target": "Ziel",
   "app.cockpitControlBar.textFrame": "Textrahmen",
   "app.cockpitControlBar.topEdge": "Obere Kante (pt)",
   "app.cockpitControlBar.ungroup": "Gruppierung aufheben",
