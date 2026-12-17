@@ -37,6 +37,7 @@ import {
   openAssistant,
   setAssistantOpener,
   operationFeedbackOf,
+  saveTargetOf,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import {
@@ -61,6 +62,7 @@ import { openViewPreferences } from "../panels/view/view-preferences-dialog";
 import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
 import { buildCreateGuidesCommands } from "../panels/pages/create-guides-dialog";
 import { buildPrintCommands } from "./print-pdf";
+import { exportIdmlCopy, workingFileOf } from "./idml-copy";
 import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
 import { buildCoreCommandEntries } from "../commands/core-command-entries";
@@ -290,44 +292,27 @@ export function registerCanvasCommands({
         })
         .finally(() => setPendingImportSource(instance.scope, null));
     },
-    // W3.B2 — Save As IDML: serialise the loaded document to an
-    // `.idml` package and trigger a browser download (mirrors the
-    // PDF export's Blob → object-URL → anchor-click pattern). The
-    // filename comes from the document meta; bail quietly when no
-    // document is open.
+    // W3.B2 — Save As IDML: an interchange copy of the loaded document.
+    // Direct Layout 13.21: the copy is prepared, its converted and left-out
+    // items are reviewed when there are any, and only then is the browser
+    // asked to download it; the working file and its destination stay.
     saveAsIdml: async () => {
       if (!handle || handle.pageCount === 0) return;
       // U14 — same identity preference as the doc title bar:
-      // meta.documentName, else the loaded file's name. Decided outside
-      // the `try`: the compiler does not lower a conditional inside one
-      // (ADR 229).
+      // meta.documentName, else the loaded file's name.
       const fallbackName = sourceName || "document";
       try {
-        const { bytes, lost } = await client.exportIdml();
-        const baseName = await client.documentMeta().then(
+        const documentName = await client.documentMeta().then(
           (meta) => meta.documentName || fallbackName,
           // meta unavailable — keep the fallback name
           () => fallbackName,
         );
-        // Editor ADR 1222 — what InDesign will not get is said, never
-        // dropped (protocol 80, engine ADR 1305).
-        recordCompatReport(instance.scope, {
-          id: "paged.document|export.idml",
-          direction: "export",
-          format: "idml",
-          name: `${baseName.replace(/\.idml$/i, "")}.idml`,
-          losses: lost,
-          source: "paged.document",
+        await exportIdmlCopy({
+          scope: instance.scope,
+          client,
+          documentName,
+          working: workingFileOf(saveTargetOf(instance.scope)),
         });
-        const blob = new Blob([bytes.slice()], {
-          type: "application/vnd.adobe.indesign-idml-package",
-        });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${baseName.replace(/\.idml$/i, "")}.idml`;
-        a.click();
-        URL.revokeObjectURL(url);
       } catch (err) {
         reportFileFailure(problemsSink, t(M.saveAsIdml), err);
       }

@@ -4093,5 +4093,21 @@
   "app.batchDialog.current": "{name}: {stage} …",
   "app.batchDialog.summary": "{ok, plural, one {# Download angefordert} other {# Downloads angefordert}} · {failed} fehlgeschlagen",
   "app.batchDialog.stagePlay": "Aktion",
-  "app.batchDialog.stageDeliver": "Download"
+  "app.batchDialog.stageDeliver": "Download",
+  "app.idmlCopy.title": "IDML-Kopie exportieren",
+  "app.idmlCopy.needReview": "{count, plural, one {# Element muss} other {# Elemente müssen}} geprüft werden, bevor Sie diese Austauschkopie weitergeben.",
+  "app.idmlCopy.review": "Kompatibilitätsprüfung",
+  "app.idmlCopy.approximated": "Das Aussehen kann abweichen",
+  "app.idmlCopy.dropped": "Nicht in der Kopie",
+  "app.idmlCopy.pages": "S. {pages}",
+  "app.idmlCopy.copyName": "Name der Kopie",
+  "app.idmlCopy.workingFile": "Arbeitsdatei",
+  "app.idmlCopy.notSaved": "Noch keine Arbeitsdatei",
+  "app.idmlCopy.inLibrary": "In der Bibliothek dieses Browsers",
+  "app.idmlCopy.byHost": "Von der Host-Anwendung gespeichert",
+  "app.idmlCopy.keeps": "Der Export behält Ihre Paged-Arbeitsdatei und ihr Speicherziel bei.",
+  "app.idmlCopy.cancel": "Abbrechen",
+  "app.idmlCopy.exportCopy": "Kopie exportieren",
+  "app.idmlCopy.action": "IDML-Kopie exportieren",
+  "app.idmlCopy.downloaded": "Download gestartet: {file}"
 }
