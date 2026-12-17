@@ -716,6 +716,13 @@ function applyReplyEffects(reply: WorkerToMain): void {
   } else if (reply.kind === "gestureCommitted") {
     // A moved frame can carry its heading to another page.
     scheduleResolution();
+  } else if (reply.kind === "loadCancelled") {
+    // v91 (engine ADR 1389) — a cancelled load closed the document: its
+    // pages are gone, and the composition loop stops on its next step.
+    if (reply.payload.cancelled && renderer) {
+      renderer.refreshLayout();
+      renderer.markDirty([]);
+    }
   } else if (
     reply.kind === "fontRegistered" ||
     reply.kind === "fontRegistryCleared"

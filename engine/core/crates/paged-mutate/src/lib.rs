@@ -67,6 +67,7 @@ pub use paged_geom::planar;
 #[cfg(feature = "schema")]
 pub mod schema;
 pub use paged_geom::stroke_kernel;
+pub mod text_defaults;
 mod vector_effect_spec;
 
 pub use apply::apply;

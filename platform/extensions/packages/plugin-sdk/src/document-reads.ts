@@ -17,22 +17,53 @@
  */
 
 // The document door's whole-object reads (`host.document`): a story's frame
-// chain, a story as data, and a write tried on a copy (engine ADRs 1310,
-// 1382). Each needs `capabilities.document.read`.
+// chain, a story as data, a write tried on a copy (engine ADRs 1310, 1382),
+// where values come from and what a style reaches (engine ADR 1389). Each
+// needs `capabilities.document.read`.
 
 import type {
   FrameChainLink,
   PagedEditor,
   PreviewQuery,
   PreviewReport,
+  ProvenanceQuery,
+  ProvenanceReport,
   StoryContent,
+  StyleImpactQuery,
+  StyleImpactReport,
 } from "@paged-media/plugin-api";
 
 export function documentReads(
   getEditor: () => PagedEditor,
   requireDocRead: (door: string) => void,
 ) {
+  // The newest `styleImpact` call: an older one's answer is dropped.
+  let impactTicket = 0;
   return {
+    async provenance(query: ProvenanceQuery): Promise<ProvenanceReport> {
+      requireDocRead("document.provenance");
+      const reply = await getEditor().client.send({
+        kind: "requestProvenance",
+        payload: query,
+      });
+      if (reply.kind === "provenance") return reply.payload;
+      throw new Error(`document.provenance: the engine answered ${reply.kind}`);
+    },
+    async styleImpact(
+      query: Omit<StyleImpactQuery, "ticket">,
+    ): Promise<StyleImpactReport | null> {
+      requireDocRead("document.styleImpact");
+      const ticket = (impactTicket = (impactTicket + 1) >>> 0);
+      const reply = await getEditor().client.send({
+        kind: "requestStyleImpact",
+        payload: { ...query, ticket },
+      });
+      if (reply.kind !== "styleImpact")
+        throw new Error(
+          `document.styleImpact: the engine answered ${reply.kind}`,
+        );
+      return impactTicket === ticket ? reply.payload : null;
+    },
     async frameChain(storyId: string): Promise<FrameChainLink[]> {
       requireDocRead("document.frameChain");
       const reply = await getEditor().client.send({

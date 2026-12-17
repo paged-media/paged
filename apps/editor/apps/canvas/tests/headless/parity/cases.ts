@@ -1210,6 +1210,31 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.set(${q(a.address)}, ${q(a.path)}, [80, 80, 160, 240])`,
   },
   {
+    // Engine ADR 1389 — the object's own value off, its styles' back.
+    op: "clearProperty",
+    setup: [
+      {
+        op: "set",
+        args: {
+          address: A("rectangle", P.frame),
+          path: "frameFillColor",
+          value: { type: "colorRef", value: "Color/Black" },
+        },
+      },
+    ],
+    args: { address: A("rectangle", P.frame), path: "frameFillColor" },
+    boa: (a) => `paged.clearProperty(${q(a.address)}, ${q(a.path)})`,
+  },
+  {
+    // Engine ADR 1389 — the text new frames start in, in the document.
+    op: "setTextDefaults",
+    args: {
+      paragraphStyle: "ParagraphStyle/$ID/NormalParagraphStyle",
+      pointSize: 11,
+    },
+    boa: (a) => `paged.setTextDefaults(${q(a)})`,
+  },
+  {
     op: "setElementProperty",
     args: {
       elementId: E("rectangle", P.frame),

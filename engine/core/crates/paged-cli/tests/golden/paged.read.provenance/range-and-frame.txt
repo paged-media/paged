@@ -1,0 +1,80 @@
+$ paged read provenance doc.paged storyRange:Story/u0@0..5 textFrame:u1 --path characterFontSize
+--- exit: 0
+--- stdout
+{
+  "kind": "provenance",
+  "payload": {
+    "docId": "doc-1",
+    "items": [
+      {
+        "address": "storyRange:Story/u0@0..5",
+        "error": null,
+        "facts": [
+          {
+            "path": "characterFontSize",
+            "property": "pointSize",
+            "shadowed": [],
+            "source": {
+              "kind": "default"
+            },
+            "unit": "pt",
+            "value": 12.0
+          }
+        ],
+        "found": true,
+        "mixed": false,
+        "runs": [],
+        "runsTruncated": false,
+        "styles": [
+          {
+            "broken": false,
+            "chain": [
+              {
+                "collection": "paragraph",
+                "id": "ParagraphStyle/$ID/[No paragraph style]",
+                "name": "[No paragraph style]"
+              }
+            ]
+          }
+        ],
+        "unknown": []
+      },
+      {
+        "address": "textFrame:u1",
+        "error": null,
+        "facts": [
+          {
+            "path": "characterFontSize",
+            "property": "pointSize",
+            "shadowed": [],
+            "source": {
+              "kind": "default"
+            },
+            "unit": "pt",
+            "value": 12.0
+          }
+        ],
+        "found": true,
+        "mixed": false,
+        "runs": [],
+        "runsTruncated": false,
+        "styles": [
+          {
+            "broken": false,
+            "chain": [
+              {
+                "collection": "paragraph",
+                "id": "ParagraphStyle/$ID/[No paragraph style]",
+                "name": "[No paragraph style]"
+              }
+            ]
+          }
+        ],
+        "unknown": []
+      }
+    ],
+    "revision": 1
+  }
+}
+--- stderr
+(empty)

@@ -64,6 +64,7 @@ export const CHANGES_THE_DOCUMENT = new Set<string>([
   "gestureCommitted",
   "scriptResult",
   "documentLoaded",
+  "loadCancelled",
   "compositionProgress",
   "fontRegistered",
   "fontRegistryCleared",

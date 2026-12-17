@@ -429,6 +429,13 @@ impl FaceStyles {
         })
     }
 
+    /// The face's own style names (its typographic subfamily, then its
+    /// subfamily), nearest first: what a report calls the face (engine
+    /// ADR 1389).
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
     /// Whether a run asking for `style` (IDML's `FontStyle`; `None` is
     /// Regular) is set in this face as asked: the face's own style name,
     /// or a weight it covers with the slant it has.

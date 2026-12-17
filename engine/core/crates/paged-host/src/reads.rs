@@ -56,6 +56,12 @@ pub fn is_read(kind: &MainToWorkerKind) -> bool {
             | K::RequestDocumentMeta
             | K::ReadPagedPart { .. }
             | K::ListPagedParts { .. }
+            // Engine ADR 1389 — provenance, style impact, X-Ray (its
+            // overset lines) and a write's dry run answer without writing.
+            | K::RequestProvenance(_)
+            | K::RequestStyleImpact(_)
+            | K::RequestExplain { .. }
+            | K::RequestPreview(_)
     )
 }
 

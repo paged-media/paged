@@ -107,3 +107,83 @@ fn template_fields() {
     let want = serde_json::to_string(&m.template_fields()).unwrap();
     assert_eq!(ok(&mut m, "paged.templateFields()"), want);
 }
+
+// Engine ADR 1389 — the direct editor's reads and writes. The answers
+// themselves are `direct_layout_reads`'; these rows hold each function to
+// its kind: a read writes nothing, a write is one undo step.
+
+#[test]
+fn provenance() {
+    covers!("script:paged.provenance");
+    let (mut m, _, frame, story) = with_story("Hello");
+    let out = reads(
+        &mut m,
+        &format!(
+            "paged.provenance([{{ address: 'storyRange:{story}@0..5', paths: ['characterFontSize'] }}, {frame:?}])"
+        ),
+    );
+    let v = json_of(&out);
+    assert_eq!(v["items"].as_array().map(Vec::len), Some(2), "{v}");
+    assert_eq!(v["items"][0]["facts"][0]["path"], "characterFontSize");
+    assert_eq!(ok(&mut m, "paged.provenance(7)"), "null");
+}
+
+#[test]
+fn style_impact() {
+    covers!("script:paged.styleImpact");
+    let (mut m, ..) = with_story("Hello");
+    let out = reads(
+        &mut m,
+        "paged.styleImpact('style:paragraph/ParagraphStyle/$ID/[No paragraph style]', { path: 'characterFontSize', value: 30 })",
+    );
+    let v = json_of(&out);
+    assert_eq!(v["found"], true, "{v}");
+    assert_eq!(v["overridingBasis"], "path");
+    assert_eq!(ok(&mut m, "paged.styleImpact()"), "null");
+}
+
+#[test]
+fn explain() {
+    covers!("script:paged.explain");
+    let (mut m, _, frame, story) = with_story("Hello");
+    let v = json_of(&reads(&mut m, &format!("paged.explain({frame:?})")));
+    assert_eq!(v["found"], true, "{v}");
+    let v = json_of(&reads(
+        &mut m,
+        &format!("paged.explain('story:{story}', 'overset')"),
+    ));
+    assert!(v["text"].is_object(), "{v}");
+    assert_eq!(ok(&mut m, "paged.explain('not an address')"), "null");
+}
+
+#[test]
+fn clear_property() {
+    covers!("script:paged.clearProperty");
+    let (mut m, _, _, story) = with_story("Hello");
+    ok(
+        &mut m,
+        &format!("paged.set('storyRange:{story}@0..5', 'characterFontSize', 24)"),
+    );
+    writes(
+        &mut m,
+        &format!("paged.clearProperty('storyRange:{story}@0..5', 'characterFontSize')"),
+        "true",
+    );
+    refuses(
+        &mut m,
+        &format!("paged.clearProperty('storyRange:{story}@0..5', 'content')"),
+        "false",
+    );
+}
+
+#[test]
+fn set_text_defaults() {
+    covers!("script:paged.setTextDefaults");
+    let mut m = blank();
+    writes(&mut m, "paged.setTextDefaults({ pointSize: 11 })", "true");
+    refuses(
+        &mut m,
+        "paged.setTextDefaults({ pointSize: 'big' })",
+        "false",
+    );
+}

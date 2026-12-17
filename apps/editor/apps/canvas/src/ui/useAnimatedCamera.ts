@@ -54,12 +54,16 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { Camera } from "@paged-media/client";
-import { useCamera } from "@paged-media/shell";
+import { useCamera, type Arrival } from "@paged-media/shell";
 
 export interface AnimateOptions {
   durationMs?: number;
   /** An explicit navigation: the place it leaves becomes a Back entry. */
   record?: boolean;
+  /** How the navigation's target is viewed (a fit, the pages it shows):
+   *  the location trail's zoom strategy for it (editor ADR 1211,
+   *  amendment of 2026-12-17). */
+  arrival?: Arrival;
 }
 
 const DEFAULT_DURATION_MS = 220;
@@ -141,6 +145,7 @@ export function useCameraTween(
       navigationRef.current.record(
         goalOf(goalRef.current, shiftRef.current()) ?? peekRef.current(),
         target,
+        opts.arrival,
       );
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);

@@ -48,6 +48,12 @@ type Placed<'a> = BTreeMap<(&'a str, u32), (BTreeSet<u32>, BTreeSet<String>)>;
 /// The longest `BasedOn` chain walked, as the style resolvers bound it.
 const MAX_CHAIN: usize = 16;
 
+/// The most runs of a mixed range `TextFacts.runs` lists.
+pub const MAX_RUNS: usize = 64;
+
+/// The overset lines `FlowFacts.oversetPreview` shows.
+pub const OVERSET_PREVIEW_LINES: usize = 3;
+
 /// The key paged.data writes an item's bindings under (data ADR 559,
 /// engine ADR 1014).
 const DATA_LABEL_KEY: &str = "x-paged:media.paged.data";
@@ -63,6 +69,12 @@ pub enum ExplainAspect {
     #[default]
     All,
     Overview,
+    /// v91 (engine ADR 1389) — everything `All` answers, and for overset
+    /// text the lines it would set past its last frame
+    /// (`FlowFacts.oversetLines`, `oversetPreview`): a dry run, a copy of
+    /// the document laid out with the thread's last frame open-ended, so
+    /// it costs a build.
+    Overset,
 }
 
 /// A style, named.
@@ -129,6 +141,12 @@ pub struct PropertyFact {
     /// The property, as the wire names it (`pointSize`, `fillColor`,
     /// `spaceBefore`, …).
     pub property: String,
+    /// v91 (engine ADR 1389) — the object-model path that writes it
+    /// (`characterFontSize`, `frameFillColor`, …: what `set` and
+    /// `clearProperty` take); absent for a property no path writes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub path: Option<String>,
     /// The value in force; null where the default is the engine's and has
     /// no value of its own to show (a font left to the document default).
     #[tsify(type = "unknown")]
@@ -165,6 +183,36 @@ pub struct TextFacts {
     pub mixed: bool,
     /// The conditions applied to the text, with whether each shows.
     pub conditions: Vec<ConditionFact>,
+    /// v91 (engine ADR 1389) — for a mixed range, the facts of each run it
+    /// covers, in story order (at most [`MAX_RUNS`]). Absent otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[tsify(optional)]
+    pub runs: Vec<RunFacts>,
+    /// The range covers more runs than `runs` lists.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[tsify(optional)]
+    pub runs_truncated: bool,
+}
+
+/// v91 (engine ADR 1389) — the facts of one run of a mixed range.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct RunFacts {
+    /// The run's characters within the range (story character offsets,
+    /// `start..end`).
+    pub start: u32,
+    pub end: u32,
+    /// The paragraph it stands in (0-based).
+    pub paragraph: u32,
+    pub paragraph_style: StyleRef,
+    /// None for `[No character style]`.
+    pub character_style: Option<StyleRef>,
+    /// Character properties, then paragraph properties, as
+    /// `TextFacts.properties` lists them.
+    pub properties: Vec<PropertyFact>,
+    /// How many of `properties` are local overrides.
+    pub overrides: u32,
 }
 
 /// A condition on text.
@@ -321,6 +369,17 @@ pub struct FlowFacts {
     pub overset_from: Option<u32>,
     /// Characters in the story.
     pub characters: u32,
+    /// v91 (engine ADR 1389) — the lines the text not placed would set in
+    /// the thread's last frame were it open-ended (aspect `overset`: a dry
+    /// run). Absent when not asked or not overset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub overset_lines: Option<u32>,
+    /// v91 — the text of the first of those lines (at most
+    /// [`OVERSET_PREVIEW_LINES`]): the hidden text, as it would set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[tsify(optional)]
+    pub overset_preview: Vec<String>,
 }
 
 /// An effect on the item.
@@ -529,6 +588,8 @@ fn missing_ref(collection: &str, id: &str) -> StyleRef {
 /// default when none sets it.
 struct CharacterProperty {
     name: &'static str,
+    /// The object-model path that writes it, if one does.
+    path: Option<&'static str>,
     unit: Option<&'static str>,
     run: fn(&CharacterRun) -> Option<Json>,
     character_style: fn(&CharacterStyleDef) -> Option<Json>,
@@ -539,6 +600,7 @@ struct CharacterProperty {
 /// A paragraph property: the paragraph's own value, then its style chain.
 struct ParagraphProperty {
     name: &'static str,
+    path: Option<&'static str>,
     unit: Option<&'static str>,
     paragraph: fn(&Paragraph) -> Option<Json>,
     paragraph_style: fn(&ParagraphStyleDef) -> Option<Json>,
@@ -546,9 +608,10 @@ struct ParagraphProperty {
 }
 
 macro_rules! character_property {
-    ($name:literal, $unit:expr, $field:ident, $default:expr) => {
+    ($name:literal, $path:expr, $unit:expr, $field:ident, $default:expr) => {
         CharacterProperty {
             name: $name,
+            path: $path,
             unit: $unit,
             run: |r| r.$field.as_ref().map(json),
             character_style: |s| s.$field.as_ref().map(json),
@@ -559,9 +622,10 @@ macro_rules! character_property {
 }
 
 macro_rules! paragraph_property {
-    ($name:literal, $unit:expr, $field:ident, $default:expr) => {
+    ($name:literal, $path:expr, $unit:expr, $field:ident, $default:expr) => {
         ParagraphProperty {
             name: $name,
+            path: $path,
             unit: $unit,
             paragraph: |p| p.$field.as_ref().map(json),
             paragraph_style: |s| s.$field.as_ref().map(json),
@@ -575,22 +639,65 @@ macro_rules! paragraph_property {
 /// leading, black text: InDesign's `[No paragraph style]` defaults).
 fn character_properties() -> [CharacterProperty; 11] {
     [
-        character_property!("font", None, font, Json::Null),
-        character_property!("fontStyle", None, font_style, Json::from("Regular")),
-        character_property!("pointSize", Some("pt"), point_size, Json::from(12.0)),
-        character_property!("leading", Some("pt"), leading, Json::from("auto")),
-        character_property!("fillColor", None, fill_color, Json::from("Color/Black")),
-        character_property!("fillTint", Some("%"), fill_tint, Json::from(100.0)),
-        character_property!("strokeColor", None, stroke_color, Json::Null),
-        character_property!("tracking", Some("em/1000"), tracking, Json::from(0.0)),
+        character_property!("font", Some("characterFontFamily"), None, font, Json::Null),
+        character_property!(
+            "fontStyle",
+            Some("characterFontStyle"),
+            None,
+            font_style,
+            Json::from("Regular")
+        ),
+        character_property!(
+            "pointSize",
+            Some("characterFontSize"),
+            Some("pt"),
+            point_size,
+            Json::from(12.0)
+        ),
+        character_property!(
+            "leading",
+            Some("characterLeading"),
+            Some("pt"),
+            leading,
+            Json::from("auto")
+        ),
+        character_property!(
+            "fillColor",
+            Some("characterFillColor"),
+            None,
+            fill_color,
+            Json::from("Color/Black")
+        ),
+        character_property!("fillTint", None, Some("%"), fill_tint, Json::from(100.0)),
+        character_property!("strokeColor", None, None, stroke_color, Json::Null),
+        character_property!(
+            "tracking",
+            Some("characterTracking"),
+            Some("em/1000"),
+            tracking,
+            Json::from(0.0)
+        ),
         character_property!(
             "horizontalScale",
+            Some("characterHorizontalScale"),
             Some("%"),
             horizontal_scale,
             Json::from(100.0)
         ),
-        character_property!("baselineShift", Some("pt"), baseline_shift, Json::from(0.0)),
-        character_property!("capitalization", None, capitalization, Json::from("Normal")),
+        character_property!(
+            "baselineShift",
+            Some("characterBaselineShift"),
+            Some("pt"),
+            baseline_shift,
+            Json::from(0.0)
+        ),
+        character_property!(
+            "capitalization",
+            Some("characterCase"),
+            None,
+            capitalization,
+            Json::from("Normal")
+        ),
     ]
 }
 
@@ -599,48 +706,102 @@ fn paragraph_properties() -> [ParagraphProperty; 14] {
     [
         paragraph_property!(
             "justification",
+            Some("paragraphJustification"),
             None,
             justification,
             Json::from("LeftAlign")
         ),
-        paragraph_property!("leftIndent", Some("pt"), left_indent, Json::from(0.0)),
-        paragraph_property!("rightIndent", Some("pt"), right_indent, Json::from(0.0)),
+        paragraph_property!(
+            "leftIndent",
+            Some("paragraphLeftIndent"),
+            Some("pt"),
+            left_indent,
+            Json::from(0.0)
+        ),
+        paragraph_property!(
+            "rightIndent",
+            Some("paragraphRightIndent"),
+            Some("pt"),
+            right_indent,
+            Json::from(0.0)
+        ),
         paragraph_property!(
             "firstLineIndent",
+            Some("paragraphFirstLineIndent"),
             Some("pt"),
             first_line_indent,
             Json::from(0.0)
         ),
-        paragraph_property!("spaceBefore", Some("pt"), space_before, Json::from(0.0)),
-        paragraph_property!("spaceAfter", Some("pt"), space_after, Json::from(0.0)),
-        paragraph_property!("hyphenation", None, hyphenation, Json::from(true)),
-        paragraph_property!("hyphenationZone", Some("pt"), hyphenation_zone, Json::Null),
-        paragraph_property!("composer", None, composer, Json::from("HL Composer")),
+        paragraph_property!(
+            "spaceBefore",
+            Some("paragraphSpaceBefore"),
+            Some("pt"),
+            space_before,
+            Json::from(0.0)
+        ),
+        paragraph_property!(
+            "spaceAfter",
+            Some("paragraphSpaceAfter"),
+            Some("pt"),
+            space_after,
+            Json::from(0.0)
+        ),
+        paragraph_property!(
+            "hyphenation",
+            Some("paragraphHyphenation"),
+            None,
+            hyphenation,
+            Json::from(true)
+        ),
+        paragraph_property!(
+            "hyphenationZone",
+            Some("paragraphHyphenationZone"),
+            Some("pt"),
+            hyphenation_zone,
+            Json::Null
+        ),
+        paragraph_property!(
+            "composer",
+            Some("paragraphComposer"),
+            None,
+            composer,
+            Json::from("HL Composer")
+        ),
         paragraph_property!(
             "minimumWordSpacing",
+            None,
             Some("%"),
             minimum_word_spacing,
             Json::from(80.0)
         ),
         paragraph_property!(
             "desiredWordSpacing",
+            None,
             Some("%"),
             desired_word_spacing,
             Json::from(100.0)
         ),
         paragraph_property!(
             "maximumWordSpacing",
+            None,
             Some("%"),
             maximum_word_spacing,
             Json::from(133.0)
         ),
         paragraph_property!(
             "desiredLetterSpacing",
+            None,
             Some("%"),
             desired_letter_spacing,
             Json::from(0.0)
         ),
-        paragraph_property!("gridAlignment", None, grid_alignment, Json::from("None")),
+        paragraph_property!(
+            "gridAlignment",
+            None,
+            None,
+            grid_alignment,
+            Json::from("None")
+        ),
     ]
 }
 
@@ -648,6 +809,7 @@ fn paragraph_properties() -> [ParagraphProperty; 14] {
 /// default.
 fn settle(
     name: &str,
+    path: Option<&str>,
     unit: Option<&str>,
     mut hits: Vec<SourcedValue>,
     default: Json,
@@ -655,6 +817,7 @@ fn settle(
     if hits.is_empty() {
         return PropertyFact {
             property: name.to_string(),
+            path: path.map(str::to_string),
             value: default,
             unit: unit.map(str::to_string),
             source: ValueSource::Default,
@@ -664,11 +827,271 @@ fn settle(
     let winner = hits.remove(0);
     PropertyFact {
         property: name.to_string(),
+        path: path.map(str::to_string),
         value: winner.value,
         unit: unit.map(str::to_string),
         source: winner.source,
         shadowed: hits,
     }
+}
+
+/// An item's fill (when it has one), stroke and stroke weight with their
+/// sources: its own value, then its object style chain. A style whose
+/// category is switched off sets nothing of it, and closes it for the
+/// styles it is based on (`resolve_object`).
+fn appearance_facts(
+    os_chain: &[&paged_model::ObjectStyleDef],
+    has_fill: bool,
+    fill: Option<Json>,
+    stroke: Option<Json>,
+    weight: Option<Json>,
+) -> Vec<PropertyFact> {
+    let item_value = |v: Option<Json>| {
+        v.map(|value| SourcedValue {
+            value,
+            source: ValueSource::Item,
+        })
+    };
+    let style_hits =
+        |pick: fn(&paged_model::ObjectStyleDef) -> Option<Json>,
+         category: fn(&paged_model::ObjectStyleCategories) -> Option<bool>| {
+            let mut hits = Vec::new();
+            for (depth, def) in os_chain.iter().enumerate() {
+                if category(&def.enable) == Some(false) {
+                    break;
+                }
+                if let Some(value) = pick(def) {
+                    hits.push(SourcedValue {
+                        value,
+                        source: ValueSource::Style {
+                            style: object_ref(def),
+                            depth: depth as u32,
+                        },
+                    });
+                }
+            }
+            hits
+        };
+    let mut out = Vec::new();
+    if has_fill {
+        let mut hits: Vec<SourcedValue> = item_value(fill).into_iter().collect();
+        hits.extend(style_hits(|d| d.fill_color.as_ref().map(json), |c| c.fill));
+        out.push(settle(
+            "fillColor",
+            Some("frameFillColor"),
+            None,
+            hits,
+            Json::from("Swatch/None"),
+        ));
+    }
+    let mut hits: Vec<SourcedValue> = item_value(stroke).into_iter().collect();
+    hits.extend(style_hits(
+        |d| d.stroke_color.as_ref().map(json),
+        |c| c.stroke,
+    ));
+    out.push(settle(
+        "strokeColor",
+        Some("frameStrokeColor"),
+        None,
+        hits,
+        Json::from("Swatch/None"),
+    ));
+    let mut hits: Vec<SourcedValue> = item_value(weight).into_iter().collect();
+    hits.extend(style_hits(
+        |d| d.stroke_weight.as_ref().map(json),
+        |c| c.stroke,
+    ));
+    out.push(settle(
+        "strokeWeight",
+        Some("frameStrokeWeight"),
+        Some("pt"),
+        hits,
+        Json::from(1.0),
+    ));
+    out
+}
+
+/// The names of the character properties X-Ray explains.
+fn is_character_property(name: &str) -> bool {
+    character_properties().iter().any(|p| p.name == name)
+}
+
+/// Every explained property of the text of `run` in `para`, walked down
+/// the cascade: the run, its character style chain, the paragraph, its
+/// paragraph style chain, the default.
+fn run_properties(
+    para: &Paragraph,
+    run: &CharacterRun,
+    ps_chain: &[&ParagraphStyleDef],
+    cs_chain: &[&CharacterStyleDef],
+) -> Vec<PropertyFact> {
+    let mut properties = Vec::new();
+    for prop in character_properties() {
+        let mut hits = Vec::new();
+        if let Some(v) = (prop.run)(run) {
+            hits.push(SourcedValue {
+                value: v,
+                source: ValueSource::Character,
+            });
+        }
+        for (depth, def) in cs_chain.iter().enumerate() {
+            if let Some(v) = (prop.character_style)(def) {
+                hits.push(SourcedValue {
+                    value: v,
+                    source: ValueSource::Style {
+                        style: character_ref(def),
+                        depth: depth as u32,
+                    },
+                });
+            }
+        }
+        for (depth, def) in ps_chain.iter().enumerate() {
+            if let Some(v) = (prop.paragraph_style)(def) {
+                hits.push(SourcedValue {
+                    value: v,
+                    source: ValueSource::Style {
+                        style: paragraph_ref(def),
+                        depth: depth as u32,
+                    },
+                });
+            }
+        }
+        properties.push(settle(
+            prop.name,
+            prop.path,
+            prop.unit,
+            hits,
+            (prop.default)(),
+        ));
+    }
+    for prop in paragraph_properties() {
+        let mut hits = Vec::new();
+        if let Some(v) = (prop.paragraph)(para) {
+            hits.push(SourcedValue {
+                value: v,
+                source: ValueSource::Paragraph,
+            });
+        }
+        for (depth, def) in ps_chain.iter().enumerate() {
+            if let Some(v) = (prop.paragraph_style)(def) {
+                hits.push(SourcedValue {
+                    value: v,
+                    source: ValueSource::Style {
+                        style: paragraph_ref(def),
+                        depth: depth as u32,
+                    },
+                });
+            }
+        }
+        properties.push(settle(
+            prop.name,
+            prop.path,
+            prop.unit,
+            hits,
+            (prop.default)(),
+        ));
+    }
+    // Auto leading lives in the paragraph's line setting.
+    {
+        let mut hits = Vec::new();
+        if let Some(v) = para.line_setting.auto_leading {
+            hits.push(SourcedValue {
+                value: json(&v),
+                source: ValueSource::Paragraph,
+            });
+        }
+        for (depth, def) in ps_chain.iter().enumerate() {
+            if let Some(v) = def.line_setting.auto_leading {
+                hits.push(SourcedValue {
+                    value: json(&v),
+                    source: ValueSource::Style {
+                        style: paragraph_ref(def),
+                        depth: depth as u32,
+                    },
+                });
+            }
+        }
+        properties.push(settle(
+            "autoLeading",
+            Some("paragraphAutoLeading"),
+            Some("%"),
+            hits,
+            Json::from(120.0),
+        ));
+    }
+    properties
+}
+
+/// The style chains of the text of `run` in `para`: the paragraph style's
+/// and, unless it has none, the character style's.
+fn text_chains<'a>(
+    styles: &'a paged_model::StyleSheet,
+    para: &Paragraph,
+    run: &CharacterRun,
+) -> (
+    Vec<&'a ParagraphStyleDef>,
+    Vec<&'a CharacterStyleDef>,
+    StyleRef,
+    Option<StyleRef>,
+) {
+    let ps_id = paged_scene::applied_paragraph_style(para);
+    let (ps_chain, _) = paragraph_chain(styles, ps_id);
+    let ps_ref = ps_chain
+        .first()
+        .map_or_else(|| missing_ref("paragraph", ps_id), |d| paragraph_ref(d));
+    let (cs_chain, cs_ref) = match run.character_style.as_deref() {
+        Some(id) if !id.ends_with("[No character style]") => {
+            let (chain, _) = character_chain(styles, id);
+            let r = chain
+                .first()
+                .map_or_else(|| missing_ref("character", id), |d| character_ref(d));
+            (chain, Some(r))
+        }
+        _ => (Vec::new(), None),
+    };
+    (ps_chain, cs_chain, ps_ref, cs_ref)
+}
+
+/// The facts of each run `start..end` covers (story character offsets), at
+/// most [`MAX_RUNS`], and whether there were more.
+fn run_facts(
+    styles: &paged_model::StyleSheet,
+    paragraphs: &[Paragraph],
+    start: u32,
+    end: u32,
+) -> (Vec<RunFacts>, bool) {
+    let mut out = Vec::new();
+    let mut offset = 0u32;
+    for (pi, para) in paragraphs.iter().enumerate() {
+        for run in &para.runs {
+            let n = run.text.chars().count() as u32;
+            let (a, b) = (offset.max(start), (offset + n).min(end));
+            offset += n;
+            if n == 0 || a >= b {
+                continue;
+            }
+            if out.len() == MAX_RUNS {
+                return (out, true);
+            }
+            let (ps_chain, cs_chain, paragraph_style, character_style) =
+                text_chains(styles, para, run);
+            let properties = run_properties(para, run, &ps_chain, &cs_chain);
+            let overrides = properties
+                .iter()
+                .filter(|p| matches!(p.source, ValueSource::Character | ValueSource::Paragraph))
+                .count() as u32;
+            out.push(RunFacts {
+                start: a,
+                end: b,
+                paragraph: pi as u32,
+                paragraph_style,
+                character_style,
+                properties,
+                overrides,
+            });
+        }
+    }
+    (out, false)
 }
 
 impl CanvasModel {
@@ -730,7 +1153,8 @@ impl CanvasModel {
             unknown: Vec::new(),
             revision: self.document_revision(),
         };
-        let full = aspect == ExplainAspect::All;
+        let full = aspect != ExplainAspect::Overview;
+        let overset_lines = aspect == ExplainAspect::Overset;
         match item {
             ElementId::StoryRange {
                 story_id,
@@ -761,6 +1185,11 @@ impl CanvasModel {
                 }
                 if full {
                     out.flow = self.flow_facts(story_id, frame.as_deref());
+                    if overset_lines {
+                        if let Some(flow) = out.flow.as_mut() {
+                            self.overset_lines(flow);
+                        }
+                    }
                     self.text_bindings(story_id, *start, *end, &mut out.bindings);
                     if let Some(frame_id) = &frame {
                         self.template_bindings(frame_id, Some(story_id), &mut out.bindings);
@@ -789,6 +1218,11 @@ impl CanvasModel {
                         out.text = self.text_facts(&story_id, offset, offset);
                         if full {
                             out.flow = self.flow_facts(&story_id, Some(frame_id));
+                            if overset_lines {
+                                if let Some(flow) = out.flow.as_mut() {
+                                    self.overset_lines(flow);
+                                }
+                            }
                             let len = self.story_chars(&story_id);
                             self.text_bindings(&story_id, 0, len, &mut out.bindings);
                         }
@@ -829,7 +1263,8 @@ impl CanvasModel {
 
     // ─────────────────────────────────────────────────────────── text
 
-    pub(crate) fn story_chars(&self, story_id: &str) -> u32 {
+    /// The characters of story `story_id` (as `storyRange` counts them).
+    pub fn story_chars(&self, story_id: &str) -> u32 {
         self.scene
             .stories
             .iter()
@@ -923,82 +1358,7 @@ impl CanvasModel {
             _ => (Vec::new(), None),
         };
 
-        let mut properties = Vec::new();
-        for prop in character_properties() {
-            let mut hits = Vec::new();
-            if let Some(v) = (prop.run)(run) {
-                hits.push(SourcedValue {
-                    value: v,
-                    source: ValueSource::Character,
-                });
-            }
-            for (depth, def) in cs_chain.iter().enumerate() {
-                if let Some(v) = (prop.character_style)(def) {
-                    hits.push(SourcedValue {
-                        value: v,
-                        source: ValueSource::Style {
-                            style: character_ref(def),
-                            depth: depth as u32,
-                        },
-                    });
-                }
-            }
-            for (depth, def) in ps_chain.iter().enumerate() {
-                if let Some(v) = (prop.paragraph_style)(def) {
-                    hits.push(SourcedValue {
-                        value: v,
-                        source: ValueSource::Style {
-                            style: paragraph_ref(def),
-                            depth: depth as u32,
-                        },
-                    });
-                }
-            }
-            properties.push(settle(prop.name, prop.unit, hits, (prop.default)()));
-        }
-        for prop in paragraph_properties() {
-            let mut hits = Vec::new();
-            if let Some(v) = (prop.paragraph)(para) {
-                hits.push(SourcedValue {
-                    value: v,
-                    source: ValueSource::Paragraph,
-                });
-            }
-            for (depth, def) in ps_chain.iter().enumerate() {
-                if let Some(v) = (prop.paragraph_style)(def) {
-                    hits.push(SourcedValue {
-                        value: v,
-                        source: ValueSource::Style {
-                            style: paragraph_ref(def),
-                            depth: depth as u32,
-                        },
-                    });
-                }
-            }
-            properties.push(settle(prop.name, prop.unit, hits, (prop.default)()));
-        }
-        // Auto leading lives in the paragraph's line setting.
-        {
-            let mut hits = Vec::new();
-            if let Some(v) = para.line_setting.auto_leading {
-                hits.push(SourcedValue {
-                    value: json(&v),
-                    source: ValueSource::Paragraph,
-                });
-            }
-            for (depth, def) in ps_chain.iter().enumerate() {
-                if let Some(v) = def.line_setting.auto_leading {
-                    hits.push(SourcedValue {
-                        value: json(&v),
-                        source: ValueSource::Style {
-                            style: paragraph_ref(def),
-                            depth: depth as u32,
-                        },
-                    });
-                }
-            }
-            properties.push(settle("autoLeading", Some("%"), hits, Json::from(120.0)));
-        }
+        let properties = run_properties(para, run, &ps_chain, &cs_chain);
         let overrides = properties
             .iter()
             .filter(|p| matches!(p.source, ValueSource::Character | ValueSource::Paragraph))
@@ -1015,6 +1375,12 @@ impl CanvasModel {
                 }
             })
             .collect();
+        let mixed = first_pr != last_pr;
+        let (runs, runs_truncated) = if mixed {
+            run_facts(styles, paragraphs, start, end)
+        } else {
+            (Vec::new(), false)
+        };
         Some(TextFacts {
             story_id: story_id.to_string(),
             offset: at,
@@ -1023,13 +1389,15 @@ impl CanvasModel {
             character_style,
             properties,
             overrides,
-            mixed: first_pr != last_pr,
+            mixed,
             conditions,
+            runs,
+            runs_truncated,
         })
     }
 
     /// The character offset of the first line set in `frame_id`, or 0.
-    fn frame_first_offset(&self, story_id: &str, frame_id: &str) -> u32 {
+    pub(crate) fn frame_first_offset(&self, story_id: &str, frame_id: &str) -> u32 {
         let lines = self.built.story_layout(story_id);
         let Some(line) = lines
             .iter()
@@ -1149,7 +1517,68 @@ impl CanvasModel {
             overset_characters,
             overset_from,
             characters,
+            overset_lines: None,
+            overset_preview: Vec::new(),
         })
+    }
+
+    /// Engine ADR 1389 — the lines overset text would set: a copy of the
+    /// document whose thread ends in an open-ended frame (its last frame
+    /// grown far down), built cold, and the copy's lines past the text the
+    /// document places. A dry run; the document is untouched.
+    pub(crate) fn overset_lines(&self, flow: &mut FlowFacts) {
+        /// How far the last frame grows: more than any text sets in.
+        const OPEN_ENDED_PT: f32 = 200_000.0;
+        let (true, Some(from), Some(last)) = (flow.overset, flow.overset_from, flow.frames.last())
+        else {
+            return;
+        };
+        let mut scene = self.scene.clone();
+        let mut grown = false;
+        for parsed in &mut scene.spreads {
+            for frame in &mut parsed.spread.text_frames {
+                if frame.self_id.as_deref() == Some(last.as_str()) {
+                    frame.bounds.bottom += OPEN_ENDED_PT;
+                    grown = true;
+                }
+            }
+        }
+        if !grown {
+            return;
+        }
+        let Ok(copy) = self.sandbox_of(scene) else {
+            return;
+        };
+        let story = flow.story_id.as_str();
+        let mut lines: Vec<(u32, u32)> = copy
+            .built
+            .story_layout(story)
+            .iter()
+            .filter(|l| l.cell.is_none())
+            .filter_map(|l| {
+                let start = copy.char_offset(story, l.paragraph_idx, l.byte_range.start)?;
+                let end = copy.char_offset(story, l.paragraph_idx, l.byte_range.end)?;
+                (end > from).then_some((start.max(from), end))
+            })
+            .collect();
+        lines.sort_unstable();
+        lines.dedup();
+        let text = self.story_text_chars(story);
+        flow.overset_lines = Some(lines.len() as u32);
+        flow.overset_preview = lines
+            .iter()
+            .take(OVERSET_PREVIEW_LINES)
+            .map(|&(a, b)| {
+                let (a, b) = (a as usize, (b as usize).min(text.len()));
+                text.get(a..b)
+                    .unwrap_or_default()
+                    .iter()
+                    .filter(|c| **c != '\u{2029}')
+                    .collect::<String>()
+                    .trim_end()
+                    .to_string()
+            })
+            .collect();
     }
 
     fn story_text_chars(&self, story_id: &str) -> Vec<char> {
@@ -1461,62 +1890,13 @@ impl CanvasModel {
         if !full {
             return true;
         }
-        let item_value = |v: Option<Json>| {
-            v.map(|value| SourcedValue {
-                value,
-                source: ValueSource::Item,
-            })
-        };
-        // A style whose category is switched off sets nothing of it, and
-        // closes it for the styles it is based on (`resolve_object`).
-        let style_hits =
-            |pick: fn(&paged_model::ObjectStyleDef) -> Option<Json>,
-             category: fn(&paged_model::ObjectStyleCategories) -> Option<bool>| {
-                let mut hits = Vec::new();
-                for (depth, def) in os_chain.iter().enumerate() {
-                    if category(&def.enable) == Some(false) {
-                        break;
-                    }
-                    if let Some(value) = pick(def) {
-                        hits.push(SourcedValue {
-                            value,
-                            source: ValueSource::Style {
-                                style: object_ref(def),
-                                depth: depth as u32,
-                            },
-                        });
-                    }
-                }
-                hits
-            };
-        if view.has_fill {
-            let mut hits: Vec<SourcedValue> = item_value(view.fill_color.map(|c| json(&c)))
-                .into_iter()
-                .collect();
-            hits.extend(style_hits(|d| d.fill_color.as_ref().map(json), |c| c.fill));
-            out.appearance
-                .push(settle("fillColor", None, hits, Json::from("Swatch/None")));
-        }
-        {
-            let mut hits: Vec<SourcedValue> = item_value(view.stroke_color.map(|c| json(&c)))
-                .into_iter()
-                .collect();
-            hits.extend(style_hits(
-                |d| d.stroke_color.as_ref().map(json),
-                |c| c.stroke,
-            ));
-            out.appearance
-                .push(settle("strokeColor", None, hits, Json::from("Swatch/None")));
-            let mut hits: Vec<SourcedValue> = item_value(view.stroke_weight.map(|w| json(&w)))
-                .into_iter()
-                .collect();
-            hits.extend(style_hits(
-                |d| d.stroke_weight.as_ref().map(json),
-                |c| c.stroke,
-            ));
-            out.appearance
-                .push(settle("strokeWeight", Some("pt"), hits, Json::from(1.0)));
-        }
+        out.appearance = appearance_facts(
+            &os_chain,
+            view.has_fill,
+            view.fill_color.map(|c| json(&c)),
+            view.stroke_color.map(|c| json(&c)),
+            view.stroke_weight.map(|w| json(&w)),
+        );
         out.opacity = view.opacity.filter(|o| *o < 100.0);
         out.blend_mode = view
             .blend_mode
@@ -1547,6 +1927,248 @@ impl CanvasModel {
             });
         }
         true
+    }
+
+    /// Engine ADR 1389 — an item's appearance facts alone (its fill,
+    /// stroke and stroke weight with their sources) and its object style
+    /// chain: what a batched provenance read asks of many items, without
+    /// the other facts X-Ray gathers.
+    pub(crate) fn item_appearance(
+        &self,
+        id: &str,
+    ) -> Option<(Option<StyleChain>, Vec<PropertyFact>)> {
+        let (_, view) = find_item(&self.scene, id)?;
+        let styles = &self.scene.styles;
+        let (os_chain, chain) = match view.applied_object_style {
+            Some(os) if !os.ends_with("[None]") => {
+                let (chain, broken) = object_chain(styles, os);
+                let refs = StyleChain {
+                    chain: if chain.is_empty() {
+                        vec![missing_ref("object", os)]
+                    } else {
+                        chain.iter().map(|d| object_ref(d)).collect()
+                    },
+                    broken,
+                };
+                (chain, Some(refs))
+            }
+            _ => (Vec::new(), None),
+        };
+        Some((
+            chain,
+            appearance_facts(
+                &os_chain,
+                view.has_fill,
+                view.fill_color.map(|c| json(&c)),
+                view.stroke_color.map(|c| json(&c)),
+                view.stroke_weight.map(|w| json(&w)),
+            ),
+        ))
+    }
+
+    /// Engine ADR 1389 — the facts of a style definition: per property the
+    /// style of its `BasedOn` chain that sets it (depth 0 the style
+    /// itself), or the default. A paragraph style answers the character
+    /// and paragraph properties, a character style the character ones, an
+    /// object style its appearance. `None` for a style the document does
+    /// not define.
+    pub(crate) fn style_facts(
+        &self,
+        collection: &str,
+        id: &str,
+    ) -> Option<(StyleChain, Vec<PropertyFact>)> {
+        let styles = &self.scene.styles;
+        let (para, run) = (Paragraph::default(), CharacterRun::default());
+        match collection {
+            "paragraph" => {
+                let (chain, broken) = paragraph_chain(styles, id);
+                if chain.is_empty() {
+                    return None;
+                }
+                let facts = run_properties(&para, &run, &chain, &[]);
+                let refs = chain.iter().map(|d| paragraph_ref(d)).collect();
+                Some((
+                    StyleChain {
+                        chain: refs,
+                        broken,
+                    },
+                    facts,
+                ))
+            }
+            "character" => {
+                let (chain, broken) = character_chain(styles, id);
+                if chain.is_empty() {
+                    return None;
+                }
+                let facts = run_properties(&para, &run, &[], &chain)
+                    .into_iter()
+                    .filter(|f| is_character_property(&f.property))
+                    .collect();
+                let refs = chain.iter().map(|d| character_ref(d)).collect();
+                Some((
+                    StyleChain {
+                        chain: refs,
+                        broken,
+                    },
+                    facts,
+                ))
+            }
+            "object" => {
+                let (chain, broken) = object_chain(styles, id);
+                if chain.is_empty() {
+                    return None;
+                }
+                let facts = appearance_facts(&chain, true, None, None, None);
+                let refs = chain.iter().map(|d| object_ref(d)).collect();
+                Some((
+                    StyleChain {
+                        chain: refs,
+                        broken,
+                    },
+                    facts,
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// Engine ADR 1389 — the explained facts of story `story_id`'s
+    /// characters `start..end`: [`TextFacts`], with the facts of each run
+    /// when the range mixes them.
+    pub(crate) fn range_facts(&self, story_id: &str, start: u32, end: u32) -> Option<TextFacts> {
+        self.text_facts(story_id, start, end)
+    }
+
+    /// Engine ADR 1389 — how many uses of `style` (and of the styles
+    /// `based_on_it`) keep a value of their own over it: with `path`, for
+    /// that property (a local value, a character style over a paragraph
+    /// style, a nearer style of the chain wins over the style's), and
+    /// whether the answer is by `path`; without one, or for a property
+    /// X-Ray does not explain, the uses with any local override.
+    pub(crate) fn overriding_uses(
+        &self,
+        style: &StyleRef,
+        based_on_it: &[StyleRef],
+        path: Option<&str>,
+    ) -> (u32, bool) {
+        let family: BTreeSet<&str> = std::iter::once(style.id.as_str())
+            .chain(based_on_it.iter().map(|s| s.id.as_str()))
+            .collect();
+        let styles = &self.scene.styles;
+        let matches = |f: &PropertyFact, p: &str| f.path.as_deref() == Some(p) || f.property == p;
+        // Whether the asked property is one X-Ray explains for the family.
+        let by_path = path.filter(|p| match style.collection.as_str() {
+            "object" => ["frameFillColor", "frameStrokeColor", "frameStrokeWeight"]
+                .iter()
+                .chain(["fillColor", "strokeColor", "strokeWeight"].iter())
+                .any(|n| n == p),
+            "character" => character_properties()
+                .iter()
+                .any(|c| c.name == *p || c.path == Some(*p)),
+            _ => {
+                character_properties()
+                    .iter()
+                    .any(|c| c.name == *p || c.path == Some(*p))
+                    || paragraph_properties()
+                        .iter()
+                        .any(|c| c.name == *p || c.path == Some(*p))
+                    || *p == "autoLeading"
+                    || *p == "paragraphAutoLeading"
+            }
+        });
+        // Whether one use's facts keep their own value over the style at
+        // `depth` of its chain.
+        let overrides = |facts: &[PropertyFact], depth: u32| match by_path {
+            Some(p) => facts
+                .iter()
+                .filter(|f| matches(f, p))
+                .any(|f| crate::provenance::nearer_than(&f.source, style, depth)),
+            None => facts.iter().any(|f| {
+                matches!(
+                    f.source,
+                    ValueSource::Character | ValueSource::Paragraph | ValueSource::Item
+                )
+            }),
+        };
+        let mut count = 0u32;
+        match style.collection.as_str() {
+            "paragraph" => {
+                for parsed in &self.scene.stories {
+                    for para in &parsed.story.paragraphs {
+                        let applied = paged_scene::applied_paragraph_style(para);
+                        if !family.contains(applied) {
+                            continue;
+                        }
+                        let (ps_chain, _) = paragraph_chain(styles, applied);
+                        let depth = ps_chain
+                            .iter()
+                            .position(|d| d.self_id == style.id)
+                            .unwrap_or(0) as u32;
+                        let hit = para.runs.iter().any(|run| {
+                            let (_, cs_chain, _, _) = text_chains(styles, para, run);
+                            overrides(&run_properties(para, run, &ps_chain, &cs_chain), depth)
+                        });
+                        if hit {
+                            count += 1;
+                        }
+                    }
+                }
+            }
+            "character" => {
+                for parsed in &self.scene.stories {
+                    for para in &parsed.story.paragraphs {
+                        for run in &para.runs {
+                            let Some(applied) = run.character_style.as_deref() else {
+                                continue;
+                            };
+                            if !family.contains(applied) {
+                                continue;
+                            }
+                            let (ps_chain, cs_chain, _, _) = text_chains(styles, para, run);
+                            let depth = cs_chain
+                                .iter()
+                                .position(|d| d.self_id == style.id)
+                                .unwrap_or(0) as u32;
+                            let facts: Vec<PropertyFact> =
+                                run_properties(para, run, &ps_chain, &cs_chain)
+                                    .into_iter()
+                                    .filter(|f| is_character_property(&f.property))
+                                    .collect();
+                            if overrides(&facts, depth) {
+                                count += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {
+                let mut ids: Vec<String> = Vec::new();
+                for parsed in &self.scene.spreads {
+                    for_each_item(&parsed.spread, |_, view| {
+                        if view
+                            .applied_object_style
+                            .is_some_and(|s| family.contains(s))
+                        {
+                            if let Some(id) = view.self_id {
+                                ids.push(id.to_string());
+                            }
+                        }
+                    });
+                }
+                for id in ids {
+                    let Some((chain, facts)) = self.item_appearance(&id) else {
+                        continue;
+                    };
+                    let depth = chain
+                        .and_then(|c| c.chain.iter().position(|s| s.id == style.id))
+                        .unwrap_or(0) as u32;
+                    if overrides(&facts, depth) {
+                        count += 1;
+                    }
+                }
+            }
+        }
+        (count, by_path.is_some())
     }
 
     /// What editing `style` changes: the styles based on it, and the

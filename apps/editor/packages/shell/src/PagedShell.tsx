@@ -53,6 +53,7 @@ import { ActionsProvider } from "./actions/actions-context";
 import { CockpitStateProvider } from "./cockpit/cockpit-state-context";
 import { DirectBody } from "./layout/direct/DirectBody";
 import { DirectLayoutProvider } from "./layout/direct/direct-layout-state";
+import { DockingProvider } from "./layout/direct/DockDrag";
 import {
   chooseDirectLayout,
   useDirectLayoutSettingCommand,
@@ -574,7 +575,9 @@ function ShellChrome({
     return (
       <DirectLayoutProvider>
         {services}
-        <DirectBody {...body}>{children}</DirectBody>
+        <DockingProvider>
+          <DirectBody {...body}>{children}</DirectBody>
+        </DockingProvider>
       </DirectLayoutProvider>
     );
   }

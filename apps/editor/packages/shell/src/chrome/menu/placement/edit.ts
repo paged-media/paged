@@ -182,6 +182,15 @@ export const EDIT_ROUTES: readonly RoutePlacement[] = [
     group: "settings",
   },
   {
+    // ADR 1201 D-03, amendment of 2026-12-17: a chord of the user's own
+    // beside the host-reserved Cmd/Ctrl+\.
+    command: "paged.preferences.chromeToggleChord",
+    path: "Edit/Settings",
+    label: "Panel-hide shortcut…",
+    order: 82,
+    group: "settings",
+  },
+  {
     command: "paged.view.adaptiveWorkspace",
     path: "Edit/Settings",
     label: "Adapt the workspace to the window",

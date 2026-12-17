@@ -22,6 +22,7 @@
 // reply with. `../client.ts` re-exports every one of them.
 
 import type {
+  CheckJob,
   ElementId,
   GestureFailure,
   GestureHandle,
@@ -29,6 +30,7 @@ import type {
   LossEntry,
   ExportedLinkWire,
   PageId,
+  PreflightFinding,
   UndoLogEntryWire,
   WorkerToMain,
 } from "../protocol";
@@ -249,6 +251,9 @@ export function changesTheDocument(msg: WorkerToMain): boolean {
     // nothing (a check, a read) changed nothing.
     case "scriptResult":
       return (msg.payload as { writes?: number } | undefined)?.writes !== 0;
+    // v91 (engine ADR 1389) — a cancelled load closed the document.
+    case "loadCancelled":
+      return msg.payload.cancelled;
     case "documentLoaded":
     case "mutationApplied":
     case "undoApplied":
@@ -275,8 +280,8 @@ export function changesTheDocument(msg: WorkerToMain): boolean {
 export interface DocumentChange {
   /** The reply's kind (one {@link changesTheDocument} names). */
   readonly kind: WorkerToMain["kind"];
-  /** A load: the document was replaced, every read of the old one is
-   *  stale. */
+  /** A load, or a cancelled one: the document was replaced or closed,
+   *  every read of the old one is stale. */
   readonly replaced: boolean;
   /** The pages the change touched, when the reply names them; null when
    *  it does not (a load, a written part, a script that reports none):
@@ -304,7 +309,8 @@ export function documentChangeOf(msg: WorkerToMain): DocumentChange | null {
     msg.kind === "mutationApplied" ? (payload?.changedIds ?? null) : null;
   return {
     kind: msg.kind,
-    replaced: msg.kind === "documentLoaded",
+    // A cancelled load (v91) closed the document: every read of it is stale.
+    replaced: msg.kind === "documentLoaded" || msg.kind === "loadCancelled",
     pageIds,
     changedIds,
     msg,
@@ -355,6 +361,22 @@ export interface IdmlExport {
   lost: LossEntry[];
   /** The files a `linkBase` export asks the host to write. */
   links: ExportedLinkWire[];
+}
+
+/** What {@link CanvasClient.finishPdfExport} and
+ *  {@link CanvasClient.exportPdf} answer. */
+export interface PdfExportResult {
+  bytes: Uint8Array;
+  diagnostics: string[];
+  /** W3.A2 — the structured preflight findings; v91 (engine ADR 1389):
+   *  each names its page item (`item`) where it is about one. */
+  findings: PreflightFinding[];
+  /** v91 — the document and revision the export (and its findings) hold
+   *  for: those at its begin, whatever changed while the pages were
+   *  written. Null from an engine that does not say. */
+  revision: { docId: string; revision: number } | null;
+  /** v91 — the check the export ran for, as its begin named it. */
+  job: CheckJob | null;
 }
 
 /** Protocol 80 — what {@link CanvasClient.beginGestureAt} answers. */

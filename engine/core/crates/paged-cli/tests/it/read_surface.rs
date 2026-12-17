@@ -450,3 +450,73 @@ fn describe_and_digest_answer_at_subcommand_level() {
         "stateHash is a sha256 hex string: {a}"
     );
 }
+
+/// Engine ADR 1389 — where values come from, what a style reaches, and
+/// X-Ray, from the command line: the answers the editor's messages give.
+#[test]
+fn provenance_style_impact_and_explain_answer_from_the_command_line() {
+    let (_d, doc) = seeded("provenance");
+    let doc = doc.to_str().unwrap();
+
+    let p = ok(&[
+        "read",
+        "provenance",
+        doc,
+        "storyRange:Story/u0@0..5",
+        "textFrame:u1",
+        "--path",
+        "characterFontSize",
+        "--compact",
+    ]);
+    assert!(
+        p.contains(r#""kind":"provenance""#)
+            && p.contains(r#""path":"characterFontSize""#)
+            && p.contains(r#""revision":"#),
+        "provenance: {p}"
+    );
+
+    let impact = ok(&[
+        "read",
+        "style-impact",
+        doc,
+        "style:paragraph/ParagraphStyle/$ID/[No paragraph style]",
+        "--path",
+        "characterFontSize",
+        "--value",
+        "30",
+        "--compact",
+    ]);
+    assert!(
+        impact.contains(r#""kind":"styleImpact""#)
+            && impact.contains(r#""applied":true"#)
+            && impact.contains(r#""changedPages":[0]"#),
+        "impact: {impact}"
+    );
+    let bad = refused(&[
+        "read",
+        "style-impact",
+        doc,
+        "style:paragraph/x",
+        "--path",
+        "characterFontSize",
+        "--value",
+        "{not json",
+    ]);
+    assert!(bad.contains("is not JSON"), "{bad}");
+
+    let x = ok(&[
+        "read",
+        "explain",
+        doc,
+        "textFrame:u1",
+        "--aspect",
+        "overset",
+        "--compact",
+    ]);
+    assert!(
+        x.contains(r#""kind":"explained""#) && x.contains(r#""overset":false"#),
+        "explain: {x}"
+    );
+    let not = refused(&["read", "explain", doc, "nonsense"]);
+    assert!(not.contains("not an element address"), "{not}");
+}

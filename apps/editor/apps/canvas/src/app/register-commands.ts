@@ -389,18 +389,31 @@ export function registerCanvasCommands({
       animateCamera(zoomCameraTo(camera, scale, [vw, vh]));
     },
     calibrateScreen: () => openScreenCalibration(instance.scope),
+    // Editor ADR 1211, amendment of 2026-12-17 — through the location
+    // trail: the camera and the selection the place had (not an undo
+    // step), or the nearest surviving page with a notice.
     navigateBack: () => {
+      if (navigation.attached()) {
+        navigation.travel(-1);
+        return;
+      }
       const to = navigation.back(cameraDestination());
       if (to) animateCamera(to);
     },
     navigateForward: () => {
+      if (navigation.attached()) {
+        navigation.travel(1);
+        return;
+      }
       const to = navigation.forward(cameraDestination());
       if (to) animateCamera(to);
     },
     zoomFit: () => {
       if (rects.length === 0) return;
       const { vw, vh, rot } = liveView();
-      navigateCamera(fitCamera(vw, vh, documentBounds(rects), 40, rot));
+      navigateCamera(fitCamera(vw, vh, documentBounds(rects), 40, rot), {
+        strategy: "fitDocument",
+      });
     },
     // The fit commands and the page keys (F-31, F-16, ADR 257). The
     // current page is the one at the viewport's centre once the camera
@@ -411,7 +424,9 @@ export function registerCanvasCommands({
       const { vw, vh, rot } = liveView();
       const at = currentPageIndex(rects, cameraDestination(), [vw, vh]);
       if (at < 0) return;
-      navigateCamera(fitCamera(vw, vh, rects[at]!, 40, rot));
+      navigateCamera(fitCamera(vw, vh, rects[at]!, 40, rot), {
+        strategy: "fitPage",
+      });
     },
     fitSpread: async () => {
       const { vw, vh, rot } = liveView();
@@ -429,7 +444,16 @@ export function registerCanvasCommands({
         /* no spread map: the page is a spread of its own */
       }
       const rect = spreadRect(rects, spreads, at);
-      if (rect) navigateCamera(fitCamera(vw, vh, rect, 40, rot));
+      // The spread's pages, for the location trail ("pp. 6–7").
+      const spread = spreads[at] ?? null;
+      const pageIds = handle.pageIds
+        .map(String)
+        .filter((_, i) => (spread === null ? i === at : spreads[i] === spread));
+      if (rect)
+        navigateCamera(fitCamera(vw, vh, rect, 40, rot), {
+          strategy: "fitSpread",
+          pageIds,
+        });
     },
     fitSelection: async () => {
       if (!handle) return;
@@ -469,6 +493,7 @@ export function registerCanvasCommands({
           40,
           rot,
         ),
+        { strategy: "fitSelection" },
       );
     },
     goToPage: (which) => {
@@ -476,7 +501,9 @@ export function registerCanvasCommands({
       const at = currentPageIndex(rects, cameraDestination(), [vw, vh]);
       const target = pageStep(which, at, rects.length);
       if (target === null) return;
-      navigateCamera(fitCamera(vw, vh, rects[target]!, 40, rot));
+      navigateCamera(fitCamera(vw, vh, rects[target]!, 40, rot), {
+        strategy: "fitPage",
+      });
     },
     // ADR 1218 — the palette's "Go to page …": fit that page.
     goToPageId: (pageId) => {

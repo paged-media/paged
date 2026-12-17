@@ -343,10 +343,13 @@ fn ensure_story(doc: &mut Document, id: &str) -> bool {
     let mut story = paged_model::Story::default();
     // One empty paragraph + run — the shape an empty parsed story has;
     // the text ops' `locate()` needs ≥1 paragraph.
-    story.paragraphs.push(paged_model::Paragraph {
+    let mut paragraph = paged_model::Paragraph {
         runs: vec![paged_model::CharacterRun::default()],
         ..Default::default()
-    });
+    };
+    // Engine ADR 1389 — set in the document's text defaults.
+    crate::text_defaults::TextDefaults::read(&doc.designmap.labels).apply_to(&mut paragraph);
+    story.paragraphs.push(paragraph);
     doc.stories.push(paged_scene::ParsedStory {
         // No source entry — minted post-parse. The empty src is the
         // writer's mint signal: `paged-write` (C-8) emits a full

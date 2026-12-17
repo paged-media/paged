@@ -132,6 +132,12 @@ export const DYNAMIC_SITES = new Map([
       "to { key, command } pairs, which has the shape of a binding but registers nothing.",
   ],
   [
+    "keybinding apps/editor/packages/shell/src/shell/registration/useChromeToggles.ts",
+    "the user's own panel-hide chord (ADR 1201 D-03, amendment of 2026-12-17): its key is the " +
+      "stored preference paged.keyboard.chromeToggleChord, chosen at run time, bound to " +
+      "paged.view.toggleChrome beside the static host-reserved Cmd/Ctrl+\\, which the gate reads.",
+  ],
+  [
     "setting modules/draw/packages/draw-bundle/src/tool-options.ts",
     "toolOptionsSpecOf(def) only strips the defaults from a definition; the definitions " +
       "themselves are defineToolOptions({ toolId, fields }) literals, which the gate reads directly.",

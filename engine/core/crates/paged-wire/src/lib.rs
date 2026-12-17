@@ -1282,6 +1282,25 @@ pub enum Mutation {
         stroke_color: Option<String>,
         stroke_weight: Option<f32>,
     },
+    /// v91 (engine ADR 1389) — the document's text defaults: what new
+    /// text frames are set in (their first paragraph's style, its
+    /// character style, face and size). Whole-state like
+    /// `SetDocumentDefaults` (every field IS the new default; `None`
+    /// leaves the property to the styles), but stored IN the document (a
+    /// label, so it is saved and read back with it) and undoable as one
+    /// step. Read back through `DocumentMeta.textDefaults`.
+    SetTextDefaults {
+        #[serde(default)]
+        paragraph_style: Option<String>,
+        #[serde(default)]
+        character_style: Option<String>,
+        #[serde(default)]
+        font_family: Option<String>,
+        #[serde(default)]
+        font_style: Option<String>,
+        #[serde(default)]
+        point_size: Option<f32>,
+    },
     /// Concept 2 — replace the document's colour-management
     /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
     /// (the editor reads `DocumentMeta`, modifies, writes back the
@@ -1879,6 +1898,22 @@ pub enum Mutation {
         address: Address,
         path: String,
         value: paged_mutate::Value,
+    },
+    /// v91 (engine ADR 1389) — remove the local value of one property of
+    /// the object `address` names, so it takes the value it inherits
+    /// again: a text range's character or paragraph property returns to
+    /// its styles', a page item's to its object style's, a style
+    /// definition's to the style it is based on. `address` and `path` are
+    /// `Set`'s; the engine resolves the pair to the ONE operation that
+    /// writes the property and writes it unset, so it is one undo step,
+    /// legal in a batch, with `Set`'s inverse. Refused for a path with no
+    /// unset state (a switch the object always carries).
+    ClearProperty {
+        #[serde(with = "address_wire")]
+        #[tsify(type = "string")]
+        #[cfg_attr(feature = "schema", schemars(with = "String"))]
+        address: Address,
+        path: String,
     },
     /// SDK Phase 5 (v1 sweep) — Pathfinder boolean op routed
     /// through `Operation::PathfinderBoolean`. Same wire shape
@@ -2924,6 +2959,7 @@ mutation_vocabulary! {
     InsertLine,
     InsertPath,
     SetDocumentDefaults,
+    SetTextDefaults,
     SetColorSettings,
     SetProofSetup,
     ImportSwatchLibrary,
@@ -2974,6 +3010,7 @@ mutation_vocabulary! {
     LayerRemove,
     SetElementProperty,
     Set,
+    ClearProperty,
     PathfinderBoolean,
     PathfinderDivide,
     PathfinderTrim,

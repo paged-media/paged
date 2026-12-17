@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 997,
+    "command": 1005,
     "keybinding": 217,
-    "menu": 716,
+    "menu": 724,
     "panel": 153,
     "tool": 123
   },
@@ -4471,6 +4471,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.preferences.chromeToggleChord",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.preferences.modifierHints",
       "kind": "command",
       "owner": "editor"
@@ -4796,6 +4801,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.view.focusWorkspaceOptions",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.view.goToPage",
       "kind": "command",
       "owner": "editor"
@@ -5011,7 +5021,37 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.workspace.allPanels",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.delete",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.movePanel",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.workspace.redo",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.rename",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.reset",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.workspace.saveAs",
       "kind": "command",
       "owner": "editor"
     },
@@ -6787,6 +6827,11 @@
     },
     {
       "id": "menu:Edit/Settings/Models…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Edit/Settings/Panel-hide shortcut…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -9421,6 +9466,11 @@
       "owner": "editor"
     },
     {
+      "id": "menu:View/Focus workspace options…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
       "id": "menu:View/Go to next overset story",
       "kind": "menu",
       "owner": "media.paged.doc"
@@ -9676,12 +9726,42 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Window/All panels…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Move panel…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
       "id": "menu:Window/Redo workspace change",
       "kind": "menu",
       "owner": "editor"
     },
     {
       "id": "menu:Window/Undo workspace change",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Delete workspace",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Rename workspace…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Reset workspace…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Window/Workspace/Save workspace as…",
       "kind": "menu",
       "owner": "editor"
     },

@@ -108,6 +108,16 @@ pub struct PreviewReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub snapshot: Option<crate::snapshot::SnapshotPng>,
+    /// v91 (engine ADR 1389) — the pages of the copy the write lays out
+    /// differently from the document (0-based, ascending): a page whose
+    /// display list differs, or a page the write adds.
+    #[serde(default)]
+    #[tsify(optional)]
+    pub changed_pages: Vec<u32>,
+    /// v91 — how many pages the write adds (negative: removes).
+    #[serde(default)]
+    #[tsify(optional)]
+    pub page_count_delta: i32,
 }
 
 /// A refusal in words: the error's own sentence, as a refused write
@@ -168,6 +178,8 @@ impl CanvasModel {
             overset_before: overset_before.clone(),
             pages: self.page_count(),
             snapshot: None,
+            changed_pages: Vec::new(),
+            page_count_delta: 0,
         };
         let mut copy = match self.sandbox() {
             Ok(copy) => copy,
@@ -235,7 +247,30 @@ impl CanvasModel {
             overset_before,
             pages: copy.page_count(),
             snapshot: snapshot.and_then(|s| draw(&copy, s)),
+            changed_pages: self.changed_pages(&copy),
+            page_count_delta: copy.page_count() as i32 - self.page_count() as i32,
         }
+    }
+
+    /// Engine ADR 1389 — the pages of `copy` whose display list is not the
+    /// document's page of the same id (or that the document does not have):
+    /// what a write would visibly change, page by page.
+    fn changed_pages(&self, copy: &CanvasModel) -> Vec<u32> {
+        let before: BTreeMap<&str, u64> = self
+            .page_ids()
+            .filter_map(|id| {
+                self.display_list_for_page(id)
+                    .map(|dl| (id.0.as_str(), dl.digest()))
+            })
+            .collect();
+        copy.page_ids()
+            .enumerate()
+            .filter(|(_, id)| {
+                let after = copy.display_list_for_page(id).map(|dl| dl.digest());
+                after.is_none() || before.get(id.0.as_str()).copied() != after
+            })
+            .map(|(i, _)| i as u32)
+            .collect()
     }
 }
 
