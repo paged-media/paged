@@ -61,6 +61,14 @@ import { Input } from "../components/ui/input";
 import { useCollectionNames } from "./use-collection";
 import { fieldDraftKey } from "./field-draft";
 import {
+  alignItemIds,
+  followListEdit,
+  mergeItemMembers,
+  mergeMembers,
+  rowKeys,
+  type MergedMembers,
+} from "./structured-items";
+import {
   usePropertyProvenance,
   useResetProperty,
   withProvenance,
@@ -85,6 +93,7 @@ import {
   useObjectField,
   type BindScopeOf,
 } from "./object-field";
+import type { ObjectTarget } from "./object-model";
 import type {
   ShellObjectWriteResult,
   ShellPropertySchema,
@@ -442,9 +451,11 @@ function ValueControl({
             type={type}
             row={null}
             state={
-              value === undefined
-                ? { state: "none" }
-                : { state: "value", value }
+              chromeProps?.mixed === true
+                ? { state: "mixed" }
+                : value === undefined
+                  ? { state: "none" }
+                  : { state: "value", value }
             }
             onCommit={onCommit}
             disabled={!onCommit}
@@ -462,30 +473,42 @@ function StructFields({
   value,
   fields,
   onField,
+  members,
 }: {
   type: ShellValueType;
   value: unknown;
   fields?: readonly (string | SubFieldPresentation)[];
   onField: ((field: string, v: unknown) => void) | null;
+  /** Several objects' struct (Direct Layout 11.31): a member they differ
+   *  in reads Mixed, the others the value they share. */
+  members?: MergedMembers | null;
 }) {
+  const mixed = members?.mixed;
   const rec =
     value && typeof value === "object" && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : {};
   return (
     <div className="flex flex-col gap-1">
-      {subFieldsOf(type, fields, value).map((f) => (
-        <div key={f.field} data-struct-field={f.field}>
-          <ValueControl
-            type={f.type}
-            presentation={f.presentation}
-            value={rec[f.field] ?? null}
-            label={f.label}
-            chromeProps={f.props}
-            onCommit={onField ? (v) => onField(f.field, v) : null}
-          />
-        </div>
-      ))}
+      {subFieldsOf(type, fields, members?.sample ?? value).map((f) => {
+        const differs = mixed?.has(f.field) === true;
+        return (
+          <div
+            key={f.field}
+            data-struct-field={f.field}
+            data-mixed={differs ? "" : undefined}
+          >
+            <ValueControl
+              type={f.type}
+              presentation={f.presentation}
+              value={differs ? undefined : (rec[f.field] ?? null)}
+              label={f.label}
+              chromeProps={differs ? { ...f.props, mixed: true } : f.props}
+              onCommit={onField ? (v) => onField(f.field, v) : null}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -506,11 +529,14 @@ function ItemsField({
   commit,
   label,
   adornment,
+  targets,
 }: {
   path: string;
   type: ShellValueType;
   state: FieldState;
   edit: Edit;
+  /** Each object's own value, for per-member Mixed over several. */
+  targets?: readonly ObjectTarget[];
   items?: ListPresentation;
   /** The collection a list of bare references picks from. */
   collection?: string;
@@ -521,12 +547,20 @@ function ItemsField({
 }) {
   const strings = useStrings();
   const of: ShellValueType = type.kind === "list" ? type.of : { kind: "text" };
+  // Several objects whose lists differ only inside their items: each item
+  // shows the members they share and Mixed for the others (11.31).
+  const perItem =
+    state.state === "mixed" && of.kind === "struct" && targets
+      ? mergeItemMembers(targets.map((t) => t.value))
+      : null;
   const read =
     state.state === "value"
       ? state.value
       : state.state === "absent"
         ? []
-        : null;
+        : perItem && perItem.every((m) => m !== null)
+          ? perItem.map((m) => m!.value)
+          : null;
   // A list of references the engine reads as ONE text value, the ids
   // space-separated as IDML writes them (a colour group's swatches): shown
   // and edited as items, written back as that text.
@@ -545,7 +579,13 @@ function ItemsField({
     (refText ? Boolean(commit) : edit !== null) && value !== null,
     items,
   );
+  // Each row's identity, carried through the edits this field sends: a
+  // moved item keeps its row (Direct Layout 11.31).
+  const [rowIds, setRowIds] = useState<readonly string[]>([]);
+  const ids = alignItemIds(rowIds, length);
+  const keys = rowKeys(Array.isArray(value) ? value : [], ids);
   const run = (e: ShellValueEdit) => {
+    setRowIds(followListEdit(ids, e));
     if (refText) {
       const r = applyValueEdit(value, e, type);
       if (r.ok && commit) void commit((r.value as unknown[]).filter(Boolean));
@@ -603,8 +643,9 @@ function ItemsField({
           const below = pos < shown.length - 1 ? shown[pos + 1]!.index : null;
           return (
             <div
-              key={index}
+              key={keys[index] ?? index}
               data-list-item={index}
+              data-list-item-key={keys[index]}
               className="flex flex-col gap-1 rounded-[6px] border border-input p-1"
             >
               <div className="flex items-center justify-between gap-1">
@@ -660,6 +701,7 @@ function ItemsField({
                   type={of}
                   value={item}
                   fields={items?.fields}
+                  members={perItem?.[index]}
                   onField={
                     edit
                       ? (field, v) =>
@@ -921,6 +963,11 @@ export function PropertyField(props: PropertyFieldProps) {
         null;
   const leafProps: LeafProps = { value, onCommit: commitLeaf, props: chrome };
 
+  // A struct over several objects that differ: per member (11.31).
+  const members =
+    widget === "struct" && state.state === "mixed"
+      ? mergeMembers(field.targets.map((t) => t.value))
+      : null;
   let control: React.ReactNode;
   switch (widget) {
     case "length":
@@ -965,6 +1012,7 @@ export function PropertyField(props: PropertyFieldProps) {
           commit={write}
           label={label}
           adornment={adornment}
+          targets={field.targets}
         />
       );
       break;
@@ -979,10 +1027,13 @@ export function PropertyField(props: PropertyFieldProps) {
           >
             <StructFields
               type={type}
-              value={state.state === "value" ? state.value : null}
+              value={
+                state.state === "value" ? state.value : (members?.value ?? null)
+              }
+              members={members}
               fields={props.fields}
               onField={
-                write && field.edit && state.state !== "mixed"
+                write && field.edit && (state.state !== "mixed" || members)
                   ? (f, v) =>
                       void field.edit!({ edit: "fieldSet", field: f, value: v })
                   : null
