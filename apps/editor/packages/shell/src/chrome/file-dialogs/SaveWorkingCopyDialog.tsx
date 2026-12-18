@@ -29,6 +29,7 @@
 
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { Button } from "../../components/ui/button";
 import {
@@ -254,17 +255,16 @@ function WorkingCopyQuestion({ pending }: { pending: PendingWorkingCopy }) {
             </Button>
           )}
           {destination === "file" && canPick && (
-            <label
-              style={{ display: "flex", gap: 8, fontSize: 12.5 }}
-              data-testid="working-copy-future"
+            <KitCheckbox
+              checked={future}
+              onChange={(e) => setFuture(e.target.checked)}
+              labelProps={{
+                style: { display: "flex", gap: 8, fontSize: 12.5 },
+                "data-testid": "working-copy-future",
+              }}
             >
-              <input
-                type="checkbox"
-                checked={future}
-                onChange={(e) => setFuture(e.target.checked)}
-              />
               {strings.t(WORKING_COPY.futureSaves)}
-            </label>
+            </KitCheckbox>
           )}
           {destination === "file" && !canPick && (
             <p style={noteStyle} data-testid="working-copy-download-only">

@@ -258,7 +258,7 @@ describe("guided export: kit controls and presets (UX audit F-12)", () => {
     await waitFor(() => expect(q("[data-export-dialog]")).not.toBeNull());
     const boxes = [
       ...document.body.querySelectorAll<HTMLInputElement>(
-        '[data-export-dialog] input[type="checkbox"]',
+        "[data-export-dialog] input[type=checkbox]",
       ),
     ];
     expect(boxes.length).toBeGreaterThanOrEqual(8);

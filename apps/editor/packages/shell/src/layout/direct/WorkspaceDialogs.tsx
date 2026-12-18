@@ -38,6 +38,7 @@ import {
   type CSSProperties,
   type FormEvent,
 } from "react";
+import { KitCheckbox } from "@paged-media/ui";
 
 import {
   ModalDialog,
@@ -230,32 +231,29 @@ function SaveDialog({ onClose }: { onClose(): void }) {
         )}
         <fieldset style={fieldsetStyle}>
           <legend style={labelStyle}>{strings.t(DL.includeHeading)}</legend>
-          <label style={checkStyle}>
-            <input type="checkbox" checked disabled />
+          <KitCheckbox checked disabled labelProps={{ style: checkStyle }}>
             {strings.t(DL.includeAlways)}
-          </label>
-          <label style={checkStyle}>
-            <input
-              type="checkbox"
-              data-dl-include="toolPins"
-              checked={include.toolPins}
-              onChange={(e) =>
-                setInclude({ ...include, toolPins: e.target.checked })
-              }
-            />
+          </KitCheckbox>
+          <KitCheckbox
+            data-dl-include="toolPins"
+            checked={include.toolPins}
+            onChange={(e) =>
+              setInclude({ ...include, toolPins: e.target.checked })
+            }
+            labelProps={{ style: checkStyle }}
+          >
             {strings.t(DL.includeToolPins)}
-          </label>
-          <label style={checkStyle}>
-            <input
-              type="checkbox"
-              data-dl-include="barPins"
-              checked={include.barPins}
-              onChange={(e) =>
-                setInclude({ ...include, barPins: e.target.checked })
-              }
-            />
+          </KitCheckbox>
+          <KitCheckbox
+            data-dl-include="barPins"
+            checked={include.barPins}
+            onChange={(e) =>
+              setInclude({ ...include, barPins: e.target.checked })
+            }
+            labelProps={{ style: checkStyle }}
+          >
             {strings.t(DL.includeBarPins)}
-          </label>
+          </KitCheckbox>
         </fieldset>
         {hides && (
           <p style={hintStyle} data-dl-saves-docked>

@@ -32,7 +32,12 @@ import {
   type ReactNode,
 } from "react";
 import { useStrings } from "@paged-media/strings";
-import { formatLength, NumberInput, useDocumentUnit } from "@paged-media/ui";
+import {
+  formatLength,
+  KitCheckbox,
+  NumberInput,
+  useDocumentUnit,
+} from "@paged-media/ui";
 import { FieldSelect } from "@paged-media/panel-kit";
 
 import { useToolSettings } from "../state/tool-settings-context";
@@ -64,12 +69,22 @@ export function ToolOptionsFields({ spec }: { spec: ToolOptionsSpec }) {
   const values = useToolOptionValues(spec.toolId);
   return (
     <>
-      {shownToolOptions(spec, values).map((field) => (
-        <label key={field.key} style={rowStyle}>
-          <span style={labelStyle}>{field.label}</span>
-          <ToolOptionControl toolId={spec.toolId} field={field} />
-        </label>
-      ))}
+      {shownToolOptions(spec, values).map((field) =>
+        // A switch's row is its own label (a label holds no other).
+        field.kind === "toggle" && !field.readout && !field.preset?.length ? (
+          <ToolOptionControl
+            key={field.key}
+            toolId={spec.toolId}
+            field={field}
+            row
+          />
+        ) : (
+          <label key={field.key} style={rowStyle}>
+            <span style={labelStyle}>{field.label}</span>
+            <ToolOptionControl toolId={spec.toolId} field={field} />
+          </label>
+        ),
+      )}
     </>
   );
 }
@@ -86,12 +101,15 @@ export function ToolOptionControl({
   toolId,
   field,
   bare = false,
+  row = false,
 }: {
   toolId: string;
   field: ToolOptionField;
   /** The bar draws the label above; the control names itself only for
    *  assistive technology. */
   bare?: boolean;
+  /** A switch draws its whole row, its label first (the fields' list). */
+  row?: boolean;
 }) {
   const strings = useStrings();
   const settings = useToolSettings();
@@ -171,9 +189,18 @@ export function ToolOptionControl({
     );
   } else if (field.kind === "toggle") {
     const value = typeof current === "boolean" ? current : false;
-    control = (
-      <input
-        type="checkbox"
+    control = row ? (
+      <KitCheckbox
+        boxAfter
+        labelProps={{ style: rowStyle }}
+        checked={value}
+        onChange={(e) => settings.set(toolId, field.key, e.target.checked)}
+        data-tool-option={field.key}
+      >
+        <span style={labelStyle}>{field.label}</span>
+      </KitCheckbox>
+    ) : (
+      <KitCheckbox
         aria-label={bare ? field.label : undefined}
         checked={value}
         onChange={(e) => settings.set(toolId, field.key, e.target.checked)}

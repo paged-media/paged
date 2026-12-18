@@ -31,6 +31,7 @@
 import { useStrings } from "@paged-media/strings";
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { FieldSelect } from "@paged-media/panel-kit";
+import { KitCheckbox } from "@paged-media/ui";
 
 import {
   ModalDialog,
@@ -207,15 +208,14 @@ function MoveForm({ tabId }: { tabId: string }) {
             </FieldSelect>
           </label>
         )}
-        <label style={rowStyle}>
-          <input
-            type="checkbox"
-            data-dl-move-keep
-            checked={keep}
-            onChange={(e) => setKeep(e.target.checked)}
-          />
+        <KitCheckbox
+          data-dl-move-keep
+          checked={keep}
+          onChange={(e) => setKeep(e.target.checked)}
+          labelProps={{ style: rowStyle }}
+        >
           <span>{strings.t(DL.keepVisible, { panel: title(tabId) })}</span>
-        </label>
+        </KitCheckbox>
         <p data-dl-move-hint style={hintStyle}>
           {neighbour !== null
             ? strings.t(DL.moveHintStays, { panel: title(neighbour) })

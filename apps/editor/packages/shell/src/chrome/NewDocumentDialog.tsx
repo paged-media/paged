@@ -33,6 +33,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { Segment, Tab, TabList } from "@paged-media/panel-kit";
 import {
   DOCUMENT_UNITS,
+  KitCheckbox,
   KitSelect,
   LengthInput,
   NumberInput,
@@ -424,15 +425,14 @@ export function NewDocumentDialog() {
             </div>
             {problem(problems.pages)}
             <Row label={strings.t(M.facingPages)}>
-              <label style={facingStyle}>
-                <input
-                  type="checkbox"
-                  data-new-document-facing=""
-                  checked={setup.facingPages === true}
-                  onChange={(e) => edit({ facingPages: e.target.checked })}
-                />
+              <KitCheckbox
+                data-new-document-facing=""
+                checked={setup.facingPages === true}
+                onChange={(e) => edit({ facingPages: e.target.checked })}
+                labelProps={{ style: facingStyle }}
+              >
                 <span style={unavailableStyle}>{strings.t(M.facingHint)}</span>
-              </label>
+              </KitCheckbox>
             </Row>
             <Row label={strings.t(M.bleed)}>
               {length(
