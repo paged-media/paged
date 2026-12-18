@@ -93,11 +93,12 @@ test.describe("Cell Styles panel", () => {
     ).toContainText("CellBase");
 
     // With rows present, the empty placeholder must NOT render — and
-    // the apply select stays an HONEST disabled seam (gap 8), never
-    // fake-interactive.
+    // there is no disabled applied-style seam (ADR 1248, DL-D6): with no
+    // cell selected the panel says what to select instead.
     await expect(page.locator("[data-empty-cell-styles]")).toHaveCount(0);
-    await expect(
-      page.locator('[data-apply-select][data-collection="cellStyles"]'),
-    ).toBeDisabled();
+    await expect(page.locator("[data-apply-select]")).toHaveCount(0);
+    await expect(page.locator("[data-cell-style-target]")).toContainText(
+      "Select a table cell",
+    );
   });
 });

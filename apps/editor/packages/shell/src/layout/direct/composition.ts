@@ -36,8 +36,8 @@ export interface DefaultGroup {
 
 /** The brief's left dock: [Pages, Masters] over [Layers, Stories]. */
 export const LEFT_GROUPS: readonly DefaultGroup[] = [
-  // Pages: the page thumbnails (navigator-panel.tsx, DL-15.01);
-  // Masters: master-pages-panel.tsx (DL-18.13).
+  // Pages: the Pages module (panels/pages/module, DL-15.01, 18.18, 18.21);
+  // Masters: its masters with their usage and definition (DL-18.12, 18.13).
   { id: "left.pages", tabs: ["paged.pages", "paged.master-pages"] },
   // Layers (DL-15.06), Stories (DL-15.02).
   { id: "left.layers", tabs: ["paged.layers", "paged.stories"] },

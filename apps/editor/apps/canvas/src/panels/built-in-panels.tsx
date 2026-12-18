@@ -111,16 +111,13 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
   // ── SDK Phase 5 (v1 sweep) — Wave 1 structural-collection
   // panels. Each is a read-only list backed by the matching
   // documentCollection accessor.
-  PAGES_PANELS.pagesList,
   PAGES_PANELS.artboards,
-  PAGES_PANELS.spreads,
   PAGES_PANELS.masterPages,
   STYLES_PANELS.cellStyles,
   STYLES_PANELS.tableStyles,
   TYPE_PANELS.fonts,
   GEOMETRY_PANELS.align,
   GEOMETRY_PANELS.pathfinder,
-  STRUCTURE_PANELS.outline,
   STRUCTURE_PANELS.tree,
   INSPECTOR_PANELS.inspector,
   TYPE_PANELS.character,

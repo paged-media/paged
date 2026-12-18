@@ -27,13 +27,21 @@
 //   - Artboard options for the selected board: its name (page metadata,
 //     `x-paged:paged.artboard`), its size (presets, width / height,
 //     orientation — `resizePage`, the board's top-left staying put);
-//   - Rearrange all: a grid of N columns with a spacing, one batch of
-//     `placePage`s (one undo step);
+//   - Rearrange all: a grid of N columns with a spacing, previewed on the
+//     board map first (Direct Layout 18.04): the proposed outlines over the
+//     boards as they are, with the artwork shown moving with its board or
+//     staying, and nothing written until Rearrange, one batch of
+//     `placePage`s (one undo step). Cancel leaves every board where it was.
+//     The engine places a page's content relative to its board, so the
+//     artwork always moves with it: "Move artwork with boards" off is a
+//     preview the engine cannot apply, and says so;
 //   - Export per artboard: each board one PNG or PDF file named after it.
 //
 // Every write is one undo step.
 
 import { useState, useSyncExternalStore } from "react";
+
+import { Checkbox, color } from "@paged-media/panel-kit";
 
 import {
   ListRows,
@@ -49,6 +57,7 @@ import {
   artboardFileName,
   artboardSelectionOf,
   artboardsOf,
+  gridLayout,
   rearrangeMutation,
   renameArtboardMutation,
   resizeArtboardMutation,
@@ -89,6 +98,16 @@ export const M = defineMessages("app.artboardsPanel", {
   portrait: "Portrait",
   landscape: "Landscape",
   rearrange: "Rearrange all",
+  boardSummary: "Page {page} · {size} · {orientation}",
+  map: "Artboard map",
+  boardOnMap: "{name}, page {page}",
+  preview: "Preview",
+  previewNote: "Preview: nothing moves until Rearrange.",
+  moveArtwork: "Move artwork with boards",
+  artworkMoves: "The artwork moves with its board.",
+  artworkGate:
+    "Not available: a board's artwork is placed relative to the board, so it always moves with it.",
+  cancel: "Cancel",
   columns: "Columns",
   spacing: "Spacing",
   rearrangeApply: "Rearrange",
@@ -116,7 +135,7 @@ export function ArtboardsPanel() {
   const client = useCanvasClient();
   const boards = useArtboards();
   const unit = useDocumentUnit();
-  const { handle } = useDocument();
+  const { handle, snapshots } = useDocument();
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
   const selection = artboardSelectionOf(client);
@@ -129,6 +148,9 @@ export function ArtboardsPanel() {
   const [spacingPt, setSpacingPt] = useState(72);
   const [format, setFormat] = useState<"png" | "pdf">("png");
   const [status, setStatus] = useState<string | null>(null);
+  // The rearrangement under preview: nothing is written until Rearrange.
+  const [previewing, setPreviewing] = useState(false);
+  const [artworkMoves, setArtworkMoves] = useState(true);
 
   if (boards === null) {
     return (
@@ -273,12 +295,30 @@ export function ArtboardsPanel() {
         </div>
       ) : (
         <div data-artboard-list>
+          <ArtboardMap
+            boards={boards}
+            proposed={
+              previewing ? gridLayout(boards, columns, spacingPt) : null
+            }
+            artworkMoves={artworkMoves}
+            selectedId={selectedId}
+            snapshots={snapshots}
+            label={(b) =>
+              strings.t(M.boardOnMap, { name: b.name, page: b.index })
+            }
+            title={strings.t(M.map)}
+            onSelect={select}
+          />
           <ListRows
             rows={boards.map((b) => ({
               key: b.pageId,
               icon: "tool-artboard",
               primary: b.name,
-              secondary: formatLengthPair(b.w, b.h, unit),
+              secondary: strings.t(M.boardSummary, {
+                page: b.index,
+                size: formatLengthPair(b.w, b.h, unit),
+                orientation: strings.t(b.w > b.h ? M.landscape : M.portrait),
+              }),
               selected: b.pageId === selectedId,
               onClick: () => select(b),
             }))}
@@ -403,7 +443,10 @@ export function ArtboardsPanel() {
               min={1}
               max={50}
               precision={0}
-              onChange={(v) => setColumns(Math.max(1, Math.round(v)))}
+              onChange={(v) => {
+                setColumns(Math.max(1, Math.round(v)));
+                setPreviewing(true);
+              }}
             />
           </span>
         </div>
@@ -414,21 +457,75 @@ export function ArtboardsPanel() {
               aria-label={strings.t(M.spacing)}
               valuePt={spacingPt}
               min={0}
-              onChangePt={setSpacingPt}
+              onChangePt={(v) => {
+                setSpacingPt(v);
+                setPreviewing(true);
+              }}
             />
           </span>
         </div>
-        <button
-          type="button"
-          data-artboard-rearrange-apply
-          disabled={boards.length === 0}
-          className="h-[28px] rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs"
-          onClick={() =>
-            void write(rearrangeMutation(boards, columns, spacingPt))
-          }
+        <Checkbox
+          checked={artworkMoves}
+          onChange={(on) => {
+            setArtworkMoves(on);
+            setPreviewing(true);
+          }}
+          label={strings.t(M.moveArtwork)}
+          inputProps={{ "data-artboard-move-artwork": "" } as never}
+        />
+        <p
+          className="pg-ui-xs text-muted-foreground"
+          data-artboard-artwork-note
+          role={artworkMoves ? undefined : "note"}
         >
-          {strings.t(M.rearrangeApply)}
-        </button>
+          {strings.t(artworkMoves ? M.artworkMoves : M.artworkGate)}
+        </p>
+        {previewing ? (
+          <p
+            className="pg-ui-xs text-muted-foreground"
+            data-artboard-preview-note
+          >
+            {strings.t(M.previewNote)}
+          </p>
+        ) : null}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            data-artboard-rearrange-preview
+            disabled={boards.length === 0 || previewing}
+            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            onClick={() => setPreviewing(true)}
+          >
+            {strings.t(M.preview)}
+          </button>
+          <button
+            type="button"
+            data-artboard-rearrange-cancel
+            disabled={!previewing}
+            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            onClick={() => {
+              setPreviewing(false);
+              setArtworkMoves(true);
+              setColumns(3);
+              setSpacingPt(72);
+            }}
+          >
+            {strings.t(M.cancel)}
+          </button>
+          <button
+            type="button"
+            data-artboard-rearrange-apply
+            disabled={boards.length === 0 || !artworkMoves}
+            title={artworkMoves ? undefined : strings.t(M.artworkGate)}
+            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            onClick={() => {
+              setPreviewing(false);
+              void write(rearrangeMutation(boards, columns, spacingPt));
+            }}
+          >
+            {strings.t(M.rearrangeApply)}
+          </button>
+        </div>
       </section>
       <section
         className="flex flex-col gap-2 px-[14px] py-2"
@@ -480,6 +577,132 @@ export function ArtboardsPanel() {
         ) : null}
       </section>
     </div>
+  );
+}
+
+/** The boards where they sit on the canvas, scaled to the panel, each
+ *  with its artwork (the page's thumbnail) and page number. Under a
+ *  rearrangement preview the proposed outlines are drawn over them, with
+ *  the artwork inside them when it moves with its board, else left where
+ *  it is. */
+function ArtboardMap({
+  boards,
+  proposed,
+  artworkMoves,
+  selectedId,
+  snapshots,
+  label,
+  title,
+  onSelect,
+}: {
+  boards: readonly Artboard[];
+  proposed: ReadonlyArray<readonly [number, number]> | null;
+  artworkMoves: boolean;
+  selectedId: string | null;
+  snapshots: ReadonlyMap<unknown, string>;
+  label: (b: Artboard) => string;
+  title: string;
+  onSelect: (b: Artboard) => void;
+}) {
+  const boxes = boards.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
+  if (proposed)
+    boards.forEach((b, i) => {
+      const at = proposed[i];
+      if (at) boxes.push({ x: at[0], y: at[1], w: b.w, h: b.h });
+    });
+  const x0 = Math.min(...boxes.map((r) => r.x));
+  const y0 = Math.min(...boxes.map((r) => r.y));
+  const x1 = Math.max(...boxes.map((r) => r.x + r.w));
+  const y1 = Math.max(...boxes.map((r) => r.y + r.h));
+  const pad = Math.max(x1 - x0, y1 - y0) * 0.04;
+  const view = `${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`;
+  const stroke = Math.max(x1 - x0, y1 - y0) / 200;
+  const art = (b: Artboard, x: number, y: number) => {
+    const url = snapshots.get(b.pageId);
+    return url ? (
+      <image
+        href={url}
+        x={x}
+        y={y}
+        width={b.w}
+        height={b.h}
+        preserveAspectRatio="none"
+      />
+    ) : null;
+  };
+  return (
+    <svg
+      data-artboard-map
+      role="group"
+      aria-label={title}
+      viewBox={view}
+      style={{ width: "100%", height: 140, display: "block" }}
+    >
+      {boards.map((b, i) => {
+        const moved = proposed?.[i];
+        return (
+          <g key={b.pageId}>
+            <rect
+              data-map-board={b.pageId}
+              role="button"
+              aria-label={label(b)}
+              tabIndex={0}
+              x={b.x}
+              y={b.y}
+              width={b.w}
+              height={b.h}
+              fill="var(--paper, #fff)"
+              stroke={
+                b.pageId === selectedId
+                  ? "var(--pg-selected-ref, #2149d8)"
+                  : "var(--pg-group-perimeter, #d4d4d8)"
+              }
+              strokeWidth={stroke * (b.pageId === selectedId ? 2 : 1)}
+              onClick={() => onSelect(b)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(b);
+                }
+              }}
+            />
+            {!moved || !artworkMoves ? (
+              <g data-map-artwork={b.pageId} pointerEvents="none">
+                {art(b, b.x, b.y)}
+              </g>
+            ) : null}
+            <text
+              x={b.x + stroke * 4}
+              y={b.y + stroke * 14}
+              fontSize={stroke * 12}
+              fill={color.mutedFg}
+              pointerEvents="none"
+            >
+              {b.index}
+            </text>
+            {moved ? (
+              <g
+                data-preview-board={b.pageId}
+                data-at={`${moved[0]},${moved[1]}`}
+                pointerEvents="none"
+              >
+                {artworkMoves ? art(b, moved[0], moved[1]) : null}
+                <rect
+                  x={moved[0]}
+                  y={moved[1]}
+                  width={b.w}
+                  height={b.h}
+                  fill="none"
+                  stroke="var(--pg-focus, #2149d8)"
+                  strokeDasharray={`${stroke * 4} ${stroke * 3}`}
+                  strokeWidth={stroke}
+                />
+              </g>
+            ) : null}
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 

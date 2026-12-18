@@ -28,6 +28,7 @@ import { fieldsSearchProvider } from "./fields";
 import { glyphsSearchProvider } from "./glyphs";
 import { helpSearchProvider } from "./help";
 import { menuPathsSearchProvider } from "./menu-paths";
+import { reuseSearchProvider } from "./reuse";
 import { stylesSearchProvider } from "./styles";
 
 export function registerSearchProviders(
@@ -40,6 +41,7 @@ export function registerSearchProviders(
     glyphsSearchProvider(client),
     helpSearchProvider(registries.commands),
     menuPathsSearchProvider(registries.panels),
+    reuseSearchProvider(registries.panels),
   ].map((p) => registries.searchProviders.register(p));
   return {
     dispose() {

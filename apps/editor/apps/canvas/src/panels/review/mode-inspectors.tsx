@@ -20,9 +20,10 @@
 // Cockpit — the single RIGHT inspectors for the non-design modes
 // (kit right-panels.jsx: StoryInspector, PreflightInspector/Output
 // Readiness, ReviewInspector). Kit shape, real data where the wire
-// carries it, visible seams elsewhere.
+// carries it, visible seams elsewhere. The story inspector is the Story
+// status of Direct Layout 17.12 (panels/type/story-status.tsx).
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   CockpitPanelHeader,
   CockpitSection,
@@ -51,13 +52,15 @@ import { hostElement } from "../../issues/publication-issues";
 import { revealItems } from "../../issues/reveal-targets";
 import { useJobFacts } from "../output/job-check";
 
+// The story's status (Direct Layout 17.12) loads the first time the Story
+// inspector shows it.
+const StoryStatus = lazy(() =>
+  import("../type/story-status").then((m) => ({ default: m.StoryStatus })),
+);
+
 const M = defineMessages("app.cockpitModeInspectors", {
   story: "Story",
   stories: "{count, plural, one {# story} other {# stories}}",
-  storySoon: "Story status coming soon",
-  storyBody:
-    "Words, overset risk, language expansion and approval state land with " +
-    "the engine's stories collection and the collaboration backend.",
   cmyk: "Output intent",
   notRequired: "{detail} · not required for {standard}",
   choose: "Choose profile…",
@@ -105,9 +108,9 @@ const LOW_RES_PPI = 150;
  *  does not apply to them. */
 const VECTOR_PLACEMENT = /\.(pdf|ai|eps|svg)$/i;
 
-/** Content mode — story inspector. The live story count is real;
- *  per-story words/risk/approval await the stories collection +
- *  collaboration backend. */
+/** Content mode — Story status (the Direct Layout brief's 17.12, Story
+ *  → Fit): the document's story count, and the selected story's live
+ *  fit, chain, final frame, language and page growth (StoryStatus). */
 export function StoryInspectorPanel(_props: PanelProps) {
   const strings = useStrings();
   const stats = useDocumentStats();
@@ -126,9 +129,9 @@ export function StoryInspectorPanel(_props: PanelProps) {
           ) : undefined
         }
       />
-      <ComingSoon icon="panel-paragraph" title={strings.t(M.storySoon)}>
-        {strings.t(M.storyBody)}
-      </ComingSoon>
+      <Suspense fallback={null}>
+        <StoryStatus />
+      </Suspense>
     </div>
   );
 }

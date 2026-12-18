@@ -23,6 +23,9 @@
 // preference paths (columns / balance / inset / vertical justify /
 // auto-size / first baseline). W2.3 flipped the COLUMNS + justify +
 // auto-size + baseline rows live on protocol v28 (engine gap 13).
+// Columns, gutter and insets are one measure, checked against the
+// frame's width before a write (text-frame-measure.tsx, Direct Layout
+// 17.16).
 
 import {
   CatalogRegistryProvider,
@@ -35,6 +38,7 @@ import {
 
 import { appCatalogRegistry } from "../catalog-registry";
 import { textFrameOptionsComposition } from "./text-frame-options.composition";
+import { FrameMeasure } from "./text-frame-measure";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.textFrameOptionsPanel", {
@@ -49,6 +53,7 @@ export function TextFrameOptionsPanel() {
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
       <div className="p-3" data-text-frame-options-panel="ready">
+        <FrameMeasure />
         <CompositionRenderer
           composition={textFrameOptionsComposition(strings)}
         />

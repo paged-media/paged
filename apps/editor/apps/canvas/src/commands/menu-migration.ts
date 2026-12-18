@@ -134,12 +134,7 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "media.paged.slide.command.export",
     "File/Other formats/Export presentation…",
   ),
-  row(
-    "File/Package…",
-    "paged.soon.file-package-",
-    "File/Package for handoff…",
-    { reserved: true },
-  ),
+  row("File/Package…", "paged.file.package", "File/Package for handoff…"),
   row("File/Print…", "paged.file.print", "File/Print…"),
   row(
     "File/Save as template…",
@@ -1198,6 +1193,8 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
   row("Edit/Settings…", "paged.settings.open", "Edit/Settings…"),
   // Direct Layout 13.11 — Save a working copy; the studies call it "Save a copy…".
   row("File/Save a copy…", "paged.file.saveCopy", "File/Save a copy…"),
+  // Direct Layout 15.01 — the Thumbnails' Append, beside Add page.
+  row("Layout/Append page", "paged.insert.appendPage", "Layout/Append page"),
 ];
 
 /** The whole table: the entries, the details, then the editor's additions. */

@@ -26,6 +26,7 @@
 import type {
   CheckJob,
   ExportPdfWireOptions,
+  PackagePlanQuery,
   ElementId,
   PageId,
   PreflightFinding,
@@ -41,6 +42,8 @@ import type {
   SnapshotOptions,
   JournalDrain,
   IdmlExport,
+  PackageContents,
+  PackageReport,
   PdfExportResult,
 } from "./api";
 import type { ClientCore } from "./core";
@@ -119,6 +122,36 @@ export async function exportIdml(
   if (reply.kind === "exportIdmlFailed") {
     throw new Error(reply.payload.error);
   }
+  throw new Error(`unexpected reply: ${reply.kind}`);
+}
+
+/** `CanvasClient.packagePlan`. The files' bytes arrive as one buffer (the
+ *  detached door); each file is its slice of it. */
+export async function packagePlan(
+  client: CanvasClient,
+  query: PackagePlanQuery,
+): Promise<PackageContents> {
+  const reply = await client.send({
+    kind: "requestPackagePlan",
+    payload: query,
+  });
+  if (reply.kind === "packagePlan") {
+    const plan = reply.payload;
+    const bytes = replyBytes(plan.bytes);
+    return {
+      name: plan.name,
+      files: plan.files.map((f) => ({
+        path: f.path,
+        bytes: bytes.subarray(f.offset, f.offset + f.size),
+        copyFrom: f.copyFrom ?? null,
+      })),
+      report: plan.report as PackageReport,
+      reportText: plan.reportText,
+    };
+  }
+  if (reply.kind === "exportIdmlFailed") throw new Error(reply.payload.error);
+  if (reply.kind === "mutationFailed")
+    throw new Error(JSON.stringify(reply.payload.error));
   throw new Error(`unexpected reply: ${reply.kind}`);
 }
 

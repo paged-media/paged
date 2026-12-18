@@ -32,6 +32,7 @@ import {
   loadPdfPresets,
   presetChoices,
   storePdfPresets,
+  withPreset,
   withSavedPreset,
 } from "../../../src/chrome/export-pdf/presets";
 import {
@@ -198,5 +199,43 @@ describe("the presets", () => {
     storePdfPresets(s, presets);
     expect(loadPdfPresets(s)).toEqual(presets);
     expect(() => storePdfPresets(throwing, presets)).not.toThrow();
+  });
+
+  test("the press preset takes a registered profile as its output intent when the document has none", () => {
+    const press = presetChoices((k) => k, []).find(
+      (p) => p.id === "builtin:press",
+    )!;
+    const pdf17 = { ...PDF_FORM_DEFAULTS, standard: "pdf17" as const };
+    const none = { profileActive: false };
+    // A blank document, a profile the engine holds: PDF/X-4 has one.
+    expect(
+      withPreset(pdf17, press.fields, none, ["Press CMYK"]).outputIntentProfile,
+    ).toBe("Press CMYK");
+    // One already chosen and registered stays.
+    expect(
+      withPreset(
+        { ...pdf17, outputIntentProfile: "Coated" },
+        press.fields,
+        none,
+        ["Press CMYK", "Coated"],
+      ).outputIntentProfile,
+    ).toBe("Coated");
+    // The working space has a profile: it stays the output intent.
+    expect(
+      withPreset(pdf17, press.fields, { profileActive: true }, ["Press CMYK"])
+        .outputIntentProfile,
+    ).toBe("");
+    // No profile anywhere: nothing to choose, the check says so.
+    expect(withPreset(pdf17, press.fields, none, []).outputIntentProfile).toBe(
+      "",
+    );
+    // A PDF 1.7 preset needs none.
+    const screen = presetChoices((k) => k, []).find(
+      (p) => p.id === "builtin:screen",
+    )!;
+    expect(
+      withPreset(pdf17, screen.fields, none, ["Press CMYK"])
+        .outputIntentProfile,
+    ).toBe("");
   });
 });

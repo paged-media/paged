@@ -47,6 +47,7 @@ import { buildAppCommands } from "../../../src/commands/app";
 import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
 import { buildCreateGuidesCommands } from "../../../src/panels/pages/create-guides-dialog";
+import { buildPackageCommands } from "../../../src/app/package/package-command";
 import { buildPrintCommands } from "../../../src/app/print-pdf";
 import { saveCopyCommands } from "../../../src/app/save-doors";
 import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
@@ -273,6 +274,7 @@ function tableIds(): string[] {
     ...buildTransformEachDialogCommands(() => []),
     ...buildCreateGuidesCommands(),
     ...buildPrintCommands({ sourceName: () => null }),
+    ...buildPackageCommands(),
     ...saveCopyCommands({ instance: { actions: {} } } as never),
     ...buildReflectCommands({
       objects: { batch: noop as never },
@@ -383,6 +385,7 @@ describe("the host command inventory", () => {
       "transformEachDialogCommands",
       "createGuidesCommands",
       "printCommands",
+      "packageCommands",
       "reflectCommands",
       "buildBatchCommands()",
       "viewCommands",

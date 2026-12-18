@@ -17,102 +17,85 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Panel-gallery pass — the Glyphs panel (InDesign-parity ●●●,
-// gallery "Glyphs" card). PARTIALLY LIVE: clicking a glyph with an
-// active text caret inserts the character through the real
-// `insertText` mutation (undoable, same op the keyboard rides);
-// without a caret the grid renders inert (you can't insert into
-// nothing). Recently-used is panel-local state.
+// Type → Characters (`paged.glyphs`; the brief's 17.08). The grid is a
+// curated subset and says so: Common characters, found by name, by code
+// point or by the character itself. The focused character shows large,
+// with its Unicode name and code point. Insert puts it at the text caret
+// through the real `insertText` (undoable, the op typing rides: it
+// replaces a selected range and moves the caret past itself, PN-210 /
+// PN-211); Copy works with no caret at all. The arrow keys move through
+// the grid; Enter inserts.
 //
-// W2.12 — the Font family select is now fed REAL families from the
-// `fonts` collection (the document's fonts-in-use, deduped). It scopes
-// the grid's preview font so the inserted/previewed glyph renders in
-// the chosen family. The Show scope + style select remain seams (no
-// per-style registry on the wire); insert stays via insertText.
+// Not shown: whether the chosen font has the character. The engine does
+// not report glyph coverage in this version, so the panel claims none.
 
 import { useState } from "react";
 
 import {
   useCanvasClient,
-  useCollection,
+  useCollectionRead,
   useContentSelection,
 } from "@paged-media/shell";
 import { KitSelect } from "@paged-media/ui";
+import { LoadFailed, StatusLine } from "@paged-media/panel-kit";
 import type { FontSummary } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { insertAt } from "../../ui/useTextEditing";
-import { ConceptShell, Row, SeamSelect } from "../concept-kit";
+import {
+  COMMON_CHARACTERS,
+  codePointOf,
+  findCharacters,
+  type CommonCharacter,
+} from "./common-characters";
 
 const M = defineMessages("app.conceptGlyphsPanel", {
   insertGlyph: "Insert {glyph}",
-  placeCaret: "Place a text caret to insert glyphs",
-  target:
-    "Insert any glyph of any font: full character map, OpenType-feature filter, alternates flyout, glyph sets — the grid inserts via insertText today; font scope lands with the engine's font registry.",
-  show: "Show",
-  entireFont: "Entire Font",
   font: "Font",
   documentFont: "Document font",
-  regular: "Regular",
-  placeCaretHint: "Place a text caret to insert glyphs.",
+  find: "Find character or Unicode value",
+  common: "Common characters",
+  matches: "{count, plural, one {# match} other {# matches}}",
+  noMatch: "No common character matches “{query}”.",
   recentlyUsed: "Recently used",
-  glyphs: "Glyphs",
+  insertNote: "Insert places the character at the current caret.",
+  placeCaretHint:
+    "Insert needs a text caret: click into text with the Type tool. Copy works without one.",
+  copy: "Copy",
+  copied: "Copied {glyph}.",
+  copyFailed: "The character could not be copied.",
+  fontsFailed: "The document's fonts could not be read.",
 });
 
-/** The gallery grid — punctuation, legal marks, fractions,
- *  currency; the full character map lands with the font registry. */
-const GLYPHS = [
-  "–",
-  "—",
-  "·",
-  "“",
-  "”",
-  "‘",
-  "’",
-  "…",
-  "a",
-  "á",
-  "à",
-  "â",
-  "ä",
-  "ã",
-  "@",
-  "&",
-  "%",
-  "¶",
-  "§",
-  "†",
-  "‡",
-  "©",
-  "®",
-  "™",
-  "½",
-  "¼",
-  "¾",
-  "°",
-  "€",
-  "£",
-  "¥",
-  "#",
-];
+const COLUMNS = 8;
 
 export function GlyphsPanel() {
   const strings = useStrings();
   const client = useCanvasClient();
   const { contentSelection, setContentSelection } = useContentSelection();
-  const fonts = useCollection<FontSummary>("fonts");
+  const fonts = useCollectionRead<FontSummary>("fonts");
   const [recent, setRecent] = useState<string[]>([]);
   const [family, setFamily] = useState<string>("");
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState<string>(COMMON_CHARACTERS[0]!.char);
+  const [copy, setCopy] = useState<{ ok: boolean; glyph: string } | null>(null);
   const caret = contentSelection != null;
-  // The grid previews glyphs in the chosen family (real fonts-in-use);
-  // empty selection falls back to the serif preview font.
   const previewFont = family
     ? `"${family}", var(--font-serif, serif)`
     : "var(--font-serif, serif)";
 
-  // Findings PN-210 / PN-211: a glyph goes in the way a typed character
-  // does — it replaces a selected range and moves the caret past it, so
-  // two clicks land in the order clicked.
+  const shown = findCharacters(query);
+  const entryOf = (char: string): CommonCharacter =>
+    COMMON_CHARACTERS.find((c) => c.char === char) ?? {
+      char,
+      name: codePointOf(char),
+    };
+  const current = entryOf(
+    shown.some((c) => c.char === focused) || recent.includes(focused)
+      ? focused
+      : (shown[0]?.char ?? focused),
+  );
+
   const insert = (glyph: string) => {
     if (!contentSelection) return;
     insertAt(client, contentSelection, glyph, setContentSelection);
@@ -120,27 +103,75 @@ export function GlyphsPanel() {
       [glyph, ...prev.filter((g) => g !== glyph)].slice(0, 8),
     );
   };
+  const copyGlyph = (glyph: string) => {
+    const clip = typeof navigator === "undefined" ? null : navigator.clipboard;
+    if (!clip) {
+      setCopy({ ok: false, glyph });
+      return;
+    }
+    void clip.writeText(glyph).then(
+      () => setCopy({ ok: true, glyph }),
+      () => setCopy({ ok: false, glyph }),
+    );
+  };
 
-  const grid = (glyphs: string[], testId: string) => (
+  const onGridKey = (e: React.KeyboardEvent, list: readonly string[]) => {
+    const at = list.indexOf(current.char);
+    const step =
+      e.key === "ArrowRight"
+        ? 1
+        : e.key === "ArrowLeft"
+          ? -1
+          : e.key === "ArrowDown"
+            ? COLUMNS
+            : e.key === "ArrowUp"
+              ? -COLUMNS
+              : 0;
+    if (step !== 0) {
+      e.preventDefault();
+      const next = list[Math.min(list.length - 1, Math.max(0, at + step))];
+      if (next === undefined) return;
+      setFocused(next);
+      const grid = e.currentTarget as HTMLElement;
+      grid
+        .querySelector<HTMLButtonElement>(`[data-glyph="${CSS.escape(next)}"]`)
+        ?.focus();
+    } else if (e.key === "Enter" && caret) {
+      e.preventDefault();
+      insert(current.char);
+    }
+  };
+
+  const grid = (glyphs: readonly string[], testId: string) => (
     <div
+      role="grid"
+      aria-label={
+        testId === "all" ? strings.t(M.common) : strings.t(M.recentlyUsed)
+      }
       className="grid grid-cols-8 gap-[3px]"
       data-glyph-grid={testId}
       data-caret={caret ? "true" : "false"}
+      onKeyDown={(e) => onGridKey(e, glyphs)}
     >
-      {glyphs.map((g, i) => (
+      {glyphs.map((g) => (
         <button
-          key={`${g}-${i}`}
+          key={g}
           type="button"
-          disabled={!caret}
+          role="gridcell"
+          aria-selected={g === current.char}
+          tabIndex={g === current.char ? 0 : -1}
           data-glyph={g}
-          title={
-            caret
-              ? strings.t(M.insertGlyph, { glyph: g })
-              : strings.t(M.placeCaret)
-          }
-          onClick={() => insert(g)}
-          className="aspect-square rounded-[5px] border border-input bg-background text-[15px] leading-none flex items-center justify-center cursor-pointer disabled:cursor-default disabled:opacity-45 hover:bg-muted/60"
-          style={{ fontFamily: previewFont }}
+          title={`${entryOf(g).name} · ${codePointOf(g)}`}
+          onClick={() => setFocused(g)}
+          onFocus={() => setFocused(g)}
+          onDoubleClick={() => insert(g)}
+          className="aspect-square rounded-[5px] border border-input bg-background text-[15px] leading-none flex items-center justify-center cursor-pointer hover:bg-muted/60"
+          style={{
+            fontFamily: previewFont,
+            outline:
+              g === current.char ? "2px solid var(--pg-primary)" : undefined,
+            outlineOffset: -1,
+          }}
         >
           {g}
         </button>
@@ -148,48 +179,133 @@ export function GlyphsPanel() {
     </div>
   );
 
+  const at = contentSelection
+    ? `${contentSelection.storyId}@${contentSelection.start}..${contentSelection.end}`
+    : "";
+
   return (
-    <ConceptShell testId="glyphs-panel" live target={strings.t(M.target)}>
-      <Row label={strings.t(M.show)}>
-        <SeamSelect value={strings.t(M.entireFont)} />
-      </Row>
-      <Row label={strings.t(M.font)}>
-        <div className="grid grid-cols-[1fr_84px] gap-1">
-          {fonts && fonts.length > 0 ? (
-            <KitSelect
-              soft={family === ""}
-              value={family}
-              data-glyphs-font
-              onChange={(e) => setFamily(e.target.value)}
-            >
-              <option value="">{strings.t(M.documentFont)}</option>
-              {fonts.map((f) => (
-                <option key={f.family} value={f.family}>
-                  {f.family}
-                </option>
-              ))}
-            </KitSelect>
-          ) : (
-            <SeamSelect value="—" />
-          )}
-          {/* Per-style faces aren't on the wire (FontSummary is
-              family-only) — the style select stays a seam. */}
-          <SeamSelect value={strings.t(M.regular)} />
+    <div
+      className="flex flex-col gap-2 p-3"
+      data-glyphs-panel="ready"
+      data-glyphs-caret={at}
+    >
+      <label className="flex items-center gap-2 text-xs">
+        <span className="w-[44px] text-muted-foreground">
+          {strings.t(M.font)}
+        </span>
+        {fonts.error !== null ? (
+          <div className="flex-1">
+            <LoadFailed
+              message={strings.t(M.fontsFailed)}
+              detail={fonts.error}
+              onRetry={fonts.retry}
+            />
+          </div>
+        ) : (
+          <KitSelect
+            soft={family === ""}
+            value={family}
+            data-glyphs-font
+            onChange={(e) => setFamily(e.target.value)}
+          >
+            <option value="">{strings.t(M.documentFont)}</option>
+            {(fonts.items ?? []).map((f) => (
+              <option key={f.family} value={f.family}>
+                {f.family}
+              </option>
+            ))}
+          </KitSelect>
+        )}
+      </label>
+      <input
+        type="search"
+        className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
+        placeholder={strings.t(M.find)}
+        aria-label={strings.t(M.find)}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        data-glyphs-find=""
+      />
+      <div
+        className="flex items-center gap-3 rounded-[6px] p-2"
+        style={{ background: "var(--pg-muted)" }}
+        data-glyph-focused={current.char}
+      >
+        <div
+          aria-hidden
+          className="flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-[6px] bg-background text-[34px] leading-none"
+          style={{ fontFamily: previewFont }}
+        >
+          {current.char}
         </div>
-      </Row>
-      {!caret && (
-        <div className="text-xs text-muted-foreground italic" data-glyphs-hint>
-          {strings.t(M.placeCaretHint)}
+        <div className="flex min-w-0 flex-col gap-0.5 text-xs">
+          <span data-glyph-name="">{current.name}</span>
+          <span className="pg-value text-muted-foreground" data-glyph-code="">
+            {codePointOf(current.char)}
+          </span>
         </div>
-      )}
+      </div>
       {recent.length > 0 && (
         <>
           <div className="pg-label">{strings.t(M.recentlyUsed)}</div>
           {grid(recent, "recent")}
         </>
       )}
-      <div className="pg-label">{strings.t(M.glyphs)}</div>
-      {grid(GLYPHS, "all")}
-    </ConceptShell>
+      <div className="flex items-baseline justify-between">
+        <div className="pg-label">{strings.t(M.common)}</div>
+        {query.trim() !== "" && (
+          <span className="text-[11px] text-muted-foreground">
+            {strings.t(M.matches, { count: shown.length })}
+          </span>
+        )}
+      </div>
+      {shown.length === 0 ? (
+        <div className="text-xs text-muted-foreground" data-glyphs-no-match="">
+          {strings.t(M.noMatch, { query })}
+        </div>
+      ) : (
+        grid(
+          shown.map((c) => c.char),
+          "all",
+        )
+      )}
+      <div
+        className="text-xs text-muted-foreground"
+        data-glyphs-hint={caret ? undefined : ""}
+      >
+        {strings.t(caret ? M.insertNote : M.placeCaretHint)}
+      </div>
+      {copy && (
+        <StatusLine tone={copy.ok ? "ok" : "error"} attr="data-glyphs-copied">
+          {copy.ok
+            ? strings.t(M.copied, { glyph: copy.glyph })
+            : strings.t(M.copyFailed)}
+        </StatusLine>
+      )}
+      <div className="flex justify-end gap-1.5">
+        <button
+          type="button"
+          className="h-[26px] rounded-[6px] border border-input bg-transparent px-3 text-xs font-semibold"
+          onClick={() => copyGlyph(current.char)}
+          data-glyphs-copy=""
+        >
+          {strings.t(M.copy)}
+        </button>
+        <button
+          type="button"
+          disabled={!caret}
+          title={caret ? undefined : strings.t(M.placeCaretHint)}
+          className="h-[26px] rounded-[6px] border-0 px-3 text-xs font-semibold disabled:opacity-45"
+          style={{
+            background: "var(--pg-primary)",
+            color: "var(--pg-primary-fg)",
+          }}
+          onClick={() => insert(current.char)}
+          data-glyphs-insert=""
+        >
+          {strings.t(M.insertGlyph, { glyph: current.char })}
+        </button>
+      </div>
+    </div>
   );
 }

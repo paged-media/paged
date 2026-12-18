@@ -17,11 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Panel-gallery pass — the Glyphs panel's LIVE half: with an
-// active text caret, clicking a glyph inserts the character via
-// the real `insertText` mutation (story character count grows;
-// the recently-used grid appears). Without a caret the grid is
-// inert (covered by concept-panels.spec.ts).
+// Panel-gallery pass — the Glyphs panel in the browser: the font select
+// lists the document's families. Finding, inserting and copying are the
+// DOM tests' (test/panels/glyphs-panel.dom.test.tsx).
 
 import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";

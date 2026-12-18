@@ -949,7 +949,13 @@
 //   - `CancelLoad` answers `LoadCancelled`; `DocumentHandle.fontAlerts`, and
 //     `CompositionProgress.docId` and `fontAlerts`.
 //   New message kinds and mutations an older worker cannot answer, hence the bump.
-// v92 — Direct Layout FC-3 (engine ADR 1393): the property path
+// v92 — the package plan (engine ADR 1392; Direct Layout 13.22):
+//   - `RequestPackagePlan { name, linkBase, noIdml, noPaged, noLinks, noFonts, noReport,
+//     instructions, faces, linkSources, pdf }` answers `PackagePlan { name, files, report,
+//     reportText }`: every file of the document's package by its path, the report as JSON
+//     and as text. `paged package` writes it to disk, the editor into a folder.
+//   A new message kind an older worker cannot answer, hence the bump.
+//   Riding v92 (Direct Layout FC-3, engine ADR 1393): the property path
 //   `imageContentRotationAngle` (a graphic frame's picture turned about the centre of its
-//   box), which an older worker cannot apply, hence the bump; and riding it, X-Ray's
-//   `LinkFacts.pixelSize` and the lock reason `master` (an item inherited from a master).
+//   box), X-Ray's `LinkFacts.pixelSize` and the lock reason `master` (an item inherited
+//   from a master); a move of an item on a locked layer is refused as `Locked`.

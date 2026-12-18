@@ -1,0 +1,190 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The Styles browser's paragraph face (the brief's 16.05), headless over
+// the real engine on chapter 02's fixture: "Feature title" at 112 pt
+// leading with 12 uses on 8 pages; the page-6 headline carries a local
+// 106 pt and an inline italic on its first letters.
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { covers } from "@paged-media/test-kit";
+import type { FindHit, WorkerToMain } from "@paged-media/client";
+
+import { ParagraphStylesPanel } from "../../src/panels/styles/paragraph-styles-panel";
+import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { withInter } from "./support/checks";
+import { FEATURE, featureTitleDocument } from "./support/feature-title";
+
+afterEach(() => unmountAll());
+
+type H = PanelHarness<unknown>;
+
+const START = FEATURE.headlineStart;
+const END = START + FEATURE.headline.length;
+const HEADLINE = `storyRange:${FEATURE.headlineStory}@${START}..${END}`;
+/** "Har", set in italic by hand: an inline emphasis. */
+const EMPHASIS = `storyRange:${FEATURE.headlineStory}@${START}..${START + 3}`;
+
+async function mount(): Promise<H> {
+  const h = await mountPanel(ParagraphStylesPanel, {
+    id: "paged.paragraph-styles",
+    document: featureTitleDocument(),
+  });
+  await withInter(h);
+  await h.mutate({
+    op: "batch",
+    args: {
+      ops: [
+        {
+          op: "set",
+          args: {
+            address: HEADLINE,
+            path: "characterLeading",
+            value: { type: "length", value: 106 },
+          },
+        },
+        {
+          op: "set",
+          args: {
+            address: EMPHASIS,
+            path: "characterFontStyle",
+            value: { type: "text", value: "Italic" },
+          },
+        },
+      ],
+    },
+  } as never);
+  await h.selectText(FEATURE.headlineStory, START, END);
+  await h.settle();
+  return h;
+}
+
+/** The other eleven uses of the style, as story ranges. */
+async function otherUses(h: H): Promise<string[]> {
+  const reply = (await h.client.send({
+    kind: "requestFindText",
+    payload: {
+      spec: { find: "\\w+", mode: "regex", paragraphStyle: FEATURE.style },
+    },
+  } as never)) as WorkerToMain;
+  const hits = (reply.payload as { hits: FindHit[] }).hits;
+  const all = hits.map(
+    (x) => `storyRange:${x.storyId}@${x.charStart}..${x.charEnd}`,
+  );
+  expect(all).toHaveLength(FEATURE.uses);
+  return all.filter((a) => a !== HEADLINE);
+}
+
+const leading = async (h: H, address: string) =>
+  ((await h.get(address, "characterLeading")) as { value: number }).value;
+
+const difference = (h: H, path: string) =>
+  h.root.querySelector<HTMLElement>(`[data-local-difference="${path}"]`);
+
+describe("Styles browser: paragraph styles", () => {
+  test("DL-16.05 — Reset leading takes this headline's local 106 pt off: it inherits 112 pt, the other eleven uses and the inline italic stay, and one undo restores only the local value", async () => {
+    covers("panel:paged.paragraph-styles");
+    const h = await mount();
+    const others = await otherUses(h);
+    const italic = await h.get(EMPHASIS, "characterFontStyle");
+    const othersBefore = await Promise.all(others.map((a) => leading(h, a)));
+    expect(othersBefore).toEqual(Array(11).fill(FEATURE.leading));
+
+    // The applied style is marked, with its uses and its "+".
+    const row = h.root.querySelector<HTMLElement>(
+      `[data-apply-item="${CSS.escape(FEATURE.style)}"]`,
+    )!;
+    expect(row.getAttribute("data-applied")).toBe("true");
+    expect(row.getAttribute("data-override")).toBe("true");
+    expect(row.querySelector("[data-apply-detail]")?.textContent).toBe(
+      `${FEATURE.uses} · ${FEATURE.usePages} pages`,
+    );
+
+    // Only this headline: the style's leading beside the local one.
+    const line = difference(h, "characterLeading")!;
+    expect(line.querySelector("[data-style-value]")?.textContent).toBe(
+      "Style 112 pt",
+    );
+    expect(line.querySelector("[data-local-value]")?.textContent).toBe(
+      "Local 106 pt",
+    );
+
+    // Reset leading: one clear of this one value on this headline.
+    const mark = h.mark();
+    await h.click(line.querySelector<HTMLButtonElement>("[data-reset-local]")!);
+    await h.settle();
+    expect(h.mutations(mark)).toEqual([
+      {
+        op: "clearProperty",
+        args: { address: HEADLINE, path: "characterLeading" },
+      },
+    ] as never);
+    expect(await leading(h, HEADLINE)).toBe(FEATURE.leading);
+    expect(difference(h, "characterLeading")).toBeNull();
+    expect(await h.get(EMPHASIS, "characterFontStyle")).toEqual(italic);
+    expect(await Promise.all(others.map((a) => leading(h, a)))).toEqual(
+      othersBefore,
+    );
+
+    // One undo restores the local value, and only it.
+    await h.act(() => h.client.undo());
+    expect(await leading(h, HEADLINE)).toBe(106);
+    expect(await h.get(EMPHASIS, "characterFontStyle")).toEqual(italic);
+    expect(await Promise.all(others.map((a) => leading(h, a)))).toEqual(
+      othersBefore,
+    );
+    expect(
+      difference(h, "characterLeading")?.querySelector("[data-local-value]")
+        ?.textContent,
+    ).toBe("Local 106 pt");
+  });
+
+  test("the family tabs, the search and a style with nothing selected", async () => {
+    covers("panel:paged.paragraph-styles");
+    const h = await mountPanel(ParagraphStylesPanel, {
+      id: "paged.paragraph-styles",
+      document: featureTitleDocument(),
+    });
+    const tabs = [
+      ...h.root.querySelectorAll<HTMLElement>("[data-styles-family]"),
+    ].map((t) => t.getAttribute("data-styles-family"));
+    expect(tabs).toEqual(["paragraph", "character", "object", "table", "cell"]);
+    expect(
+      h.root
+        .querySelector('[data-styles-family="paragraph"]')
+        ?.getAttribute("aria-selected"),
+    ).toBe("true");
+    const search = h.root.querySelector<HTMLInputElement>(
+      '[data-style-search="paragraph"]',
+    )!;
+    expect(search.placeholder).toBe("Find paragraph style");
+    await h.user.type(search, "feat");
+    await h.settle();
+    const rows = [
+      ...h.root.querySelectorAll<HTMLElement>("[data-apply-item]"),
+    ].map((r) => r.getAttribute("data-apply-item"));
+    expect(rows).toEqual([FEATURE.style]);
+    await h.user.clear(search);
+    await h.user.type(search, "zzz");
+    await h.settle();
+    expect(h.root.querySelector("[data-style-search-empty]")).not.toBeNull();
+    // Nothing selected: no local differences, no applied style.
+    expect(h.root.querySelector("[data-local-differences]")).toBeNull();
+  });
+});

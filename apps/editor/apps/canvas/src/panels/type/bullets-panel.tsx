@@ -17,129 +17,113 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// W2.4 (2026-06-06) — Bullets & Numbering panel. LIVE on the W0.2
-// wire: protocol v28's list-authoring text paths
-// (`paragraphListType` + `paragraphBulletCharacter` +
-// `paragraphNumberingFormat`) flip the gallery's List type segments
-// and the bullet glyph / numbering format fields seam→live.
+// Bullets and numbering (paged.bullets-numbering; the brief's 17.01,
+// Type → Lists) over the paragraphs at the caret or in the selection.
 //
-// W2.10 (2026-06-07) — named LIST-DEFINITION management on the W1.22
-// `NumberingList` surface (protocol v35). The document's
-// `<NumberingList>` resources read from the `numberingLists`
-// collection; create / rename / delete ride the CRUD ops
-// (`createNumberingList` / `editNumberingList` / `deleteNumberingList`,
-// each carrying a `NumberingListSpec`); a list assigns to the
-// selected paragraphs through `paragraphAppliedNumberingList`
-// (content scope, `Value::Text` = the list selfId). Continuity is the
-// per-list `continueAcrossStories` flag (a live toggle on the editing
-// row) — the renderer reads it for cross-story numbering continuity.
+// Three parts, top to bottom:
 //
-// PUBLISHED-TYPES GAP: `paragraphAppliedNumberingList` is WRITE-ONLY
-// on the v35 wire — the paragraph property snapshot carries NO
-// read-back entry, so the panel cannot reflect WHICH list a
-// paragraph currently uses (assign is a forward command, honestly
-// labelled). The applied state lives in the model + survives undo;
-// only the read accessor is missing.
+//   · CURRENT LIST — what the paragraphs carry, read back. A named list
+//     assigned to the paragraphs themselves reads by name; an assignment
+//     that comes from the paragraph style (every imported list that
+//     continues through its style) cannot be read yet, and the panel
+//     says exactly that rather than showing a conclusive "None".
+//   · PROPOSED ASSIGNMENT — a draft: Numbers, Bullets or None, the named
+//     list, the level, how numbering continues or restarts, the number
+//     format. Opening the panel writes nothing; Apply list writes the
+//     changed fields as ONE batch (one undo step); Cancel drops the
+//     draft.
+//   · MARKER — the marker's look, one write per change, each an object
+//     field (Bind to data…): the number expression and its character
+//     style, or the bullet glyph, the text after it and its character
+//     style; the paragraph's indents.
 //
-// List type rides the declarative composition (a ToggleGroupLeaf over
-// `Value::Text`). The bullet glyph + numbering format are free text,
-// which no catalog leaf emits, so they are hand-wired here over the
-// same content-scope bindings on the effects-panel / paragraph-rules
-// precedent — a single `setElementProperty` mutate per commit
-// (Enter / blur), undoable. Content scope; the apply layer rounds the
-// StoryRange to whole paragraphs.
+// Named lists (17.10) sit below, each linking to its continuity options
+// (named-lists.tsx).
 //
-// Protocol 64 (2026-10-01) — the list-marker overrides became settable
-// paragraph paths: Number (`paragraphNumberingExpression` — the
-// marker template; until now this row wrote `paragraphNumberingFormat`,
-// which is the COUNTER STYLE, so "^#.^t" landed in the wrong field),
-// Style (`paragraphNumberingFormat`, now a picker over IDML's sample
-// strings), Mode / Start at (`paragraphNumberingContinue` /
-// `paragraphNumberingStartAt`), Text after (`paragraphBulletsTextAfter`)
-// and both marker character styles (`paragraphBulletsCharacterStyle` /
-// `paragraphNumberingCharacterStyle`, picked from the document's
-// character styles).
+// Waiting for the engine (protocol 92): the numbers the composer gives
+// each paragraph. Without them the panel shows no number preview and
+// cannot say what the next item after a restart will be.
 //
-// Still-seam gallery rows: Level / Restart scope / Position — they
-// await a per-paragraph list-level model.
-//
-// ADR 323 — every field is an object-model field: the list-type segment
-// and the two marker char-style pickers are migrated `PropertyField`s;
-// the bespoke format / expression / glyph / text-after / start-at
-// controls keep their widgets but read/write through `host.objects`
-// (`useObjectBinding`) inside an `ObjectFieldFrame` ("Bind to data…" +
-// badges), and Assign writes `paragraphAppliedNumberingList` through it.
-// ONE exception stays on the selection binding: `paragraphNumberingContinue`
-// is three-state on the wire (Bool or Text("") = inherit) while its schema
-// row says `text`, so `host.objects` would refuse the Bool — a schema gap
-// for core (an enum `"" | continue | restart`, or a nullable bool).
+// ONE path stays on the selection binding: `paragraphNumberingContinue`
+// is three-state on the wire (Bool, or Text("") = inherit) while its
+// schema row says `text`, so `host.objects` would refuse the Bool. The
+// draft writes it with the other fields through `setElementProperty`.
 
 import { useState } from "react";
 
 import type { CompositionNode } from "@paged-media/catalog";
 import {
   CatalogRegistryProvider,
+  CockpitBtn,
+  CockpitPanelHeader,
+  CockpitRow,
+  CockpitSection,
   CompositionRenderer,
-  Icon,
   ObjectFieldFrame,
   PAGED_INPUT_COLLECTION_SELECT,
+  PropertyField,
+  StatusBadge,
   asPropertyFields,
+  displayName,
+  mutateReported,
   useBindings,
   useCanvasClient,
   useCollection,
   useContentSelection,
   useObjectBinding,
 } from "@paged-media/shell";
-import type { NumberingListSummary, Value } from "@paged-media/client";
+import type {
+  ContentSelection,
+  Mutation,
+  NumberingListSummary,
+  Value,
+} from "@paged-media/client";
+import { StatusLine, Tab, TabList } from "@paged-media/panel-kit";
 import { KitSelect, NumberInput } from "@paged-media/ui";
-
-import { appCatalogRegistry } from "../catalog-registry";
-import { bulletsNumberingComposition } from "./bullets-numbering.composition";
-import { ConceptShell, Kicker, Row, SeamNum, SeamSelect } from "../concept-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { appCatalogRegistry } from "../catalog-registry";
+import { NamedLists } from "./named-lists";
+
 const M = defineMessages("app.conceptBulletsPanel", {
-  listName: "list name",
-  rename: "Double-click to rename",
-  continueOn: "Continue numbers across stories (on)",
-  restartOff: "Restart numbers per story (off)",
-  assignTitle: "Assign to selected paragraphs",
-  assignNeedsCaret: "Place a text caret to assign",
-  assign: "Assign",
-  deleteList: "Delete list definition",
-  newListName: "New list",
-  listDefinitions: "List definitions",
-  loadingLists: "Loading lists…",
-  noLists: "No named lists in this document.",
-  newList: "New list",
-  appliedSeam:
-    "The list applied to each paragraph is not shown yet: the editor can set it but cannot read it back.",
-  target:
-    "List type, bullet glyph and text after, numbering style, number expression, start at / continue, marker character styles and named list definitions (create / rename / continuity / assign) are live; level / restart scope / position land with a per-paragraph list-level model.",
+  title: "Bullets and numbering",
+  currentList: "Current list",
+  currentUnknown:
+    "Current list unknown. This file's assignment cannot be read.",
+  currentNamed: "Named list · {name}",
+  noCaret:
+    "Place a text caret or select paragraphs to see and change their list.",
+  proposed: "Proposed assignment",
+  listKind: "List kind",
+  numbers: "Numbers",
+  bullets: "Bullets",
+  none: "None",
+  namedList: "Named list",
+  unchanged: "Unchanged",
   level: "Level",
-  numberingStyle: "Numbering style",
-  style: "Style",
+  mode: "Mode",
   styleDefault: "[Style default]",
+  continueFromPrevious: "Continue from previous number",
+  restartAt: "Restart at",
+  startAt: "Start at",
+  numberFormat: "Number format",
+  noneNote: "The paragraphs leave the list: no marker, no number.",
+  previewGated:
+    "No preview of the numbers: the editor cannot read the numbers the layout gives each paragraph yet.",
+  cancel: "Cancel",
+  apply: "Apply list",
+  marker: "Marker",
+  markerNote: "Each change here applies to the selected paragraphs at once.",
   number: "Number",
   charStyle: "Char style",
-  mode: "Mode",
-  continueFromPrevious: "Continue from previous number",
-  startAt: "Start at",
-  restart: "Restart",
-  atThisLevel: "At this level",
-  bullet: "Bullet",
   glyph: "Glyph",
   textAfter: "Text after",
-  position: "Position",
-  alignment: "Alignment",
-  left: "Left",
-  indent: "Indent",
-  tab: "Tab",
-  sample1: "Solid oak frame",
-  sample2: "Natural oil finish",
 });
 
 const TEXT_BINDINGS = {
+  listType: { scope: "content" as const, path: "paragraphListType" },
+  applied: { scope: "content" as const, path: "paragraphAppliedNumberingList" },
+  level: { scope: "content" as const, path: "paragraphNumberingLevel" },
   bullet: { scope: "content" as const, path: "paragraphBulletCharacter" },
   format: { scope: "content" as const, path: "paragraphNumberingFormat" },
   expression: {
@@ -159,11 +143,6 @@ const CONTINUE_BINDING = {
   },
 };
 
-/** Write-only on the wire (no read-back entry): Assign is a forward write. */
-const APPLIED_LIST_BINDING = {
-  applied: { scope: "content" as const, path: "paragraphAppliedNumberingList" },
-};
-
 /** IDML `NumberingFormat` sample strings — the counter style the
  *  renderer reads from the text before the first comma. */
 const NUMBERING_FORMATS = [
@@ -177,8 +156,7 @@ const NUMBERING_FORMATS = [
 
 /** A character-style picker over the document's `characterStyles`
  *  (the marker's style; `[None]` = the empty string, which clears the
- *  override). One composition leaf, so it reads/writes through the
- *  same binding seam as every other field. */
+ *  override). */
 function charStylePicker(
   path: "paragraphBulletsCharacterStyle" | "paragraphNumberingCharacterStyle",
 ): CompositionNode {
@@ -194,11 +172,16 @@ function charStylePicker(
 const BULLET_CHAR_STYLE = charStylePicker("paragraphBulletsCharacterStyle");
 const NUMBER_CHAR_STYLE = charStylePicker("paragraphNumberingCharacterStyle");
 
-/** `paragraphNumberingContinue` is three-state on the wire: `Bool`
- *  sets it, `Text("")` is "inherit" — and inherit is NOT `true` (an
- *  inheriting paragraph restarts after a non-list paragraph, an
- *  explicitly continuing one resumes). So the mode select keeps all
- *  three. */
+type Kind = "numbers" | "bullets" | "none";
+const KINDS: ReadonlyArray<{ id: Kind; wire: string; label: string }> = [
+  { id: "numbers", wire: "NumberedList", label: M.numbers },
+  { id: "bullets", wire: "BulletList", label: M.bullets },
+  { id: "none", wire: "NoList", label: M.none },
+];
+
+/** `paragraphNumberingContinue`: `Bool` sets it, `Text("")` is "inherit"
+ *  — and inherit is NOT `true` (an inheriting paragraph restarts after a
+ *  non-list paragraph, an explicitly continuing one resumes). */
 type NumberingMode = "" | "continue" | "restart";
 
 function unwrapMode(v: Value | null): NumberingMode | null {
@@ -226,9 +209,7 @@ function unwrapText(v: Value | null): string {
 }
 
 /** Kit-styled bare text field bound to a `Value::Text` content path.
- *  Commits the whole string on Enter / blur (one mutate per commit);
- *  an empty string clears the per-paragraph override on the engine
- *  side. Disabled (no commit) when there is no content selection. */
+ *  Commits the whole string on Enter / blur (one write per commit). */
 function TextField({
   testId,
   value,
@@ -269,284 +250,243 @@ function TextField({
   );
 }
 
-/** One row in the list-definitions manager. Inline rename on
- *  double-click / Enter, a continuity (continue-across-stories)
- *  toggle, an Assign button (active only with a content selection),
- *  and a delete. */
-function ListDefRow({
-  list,
-  canAssign,
-  onAssign,
-  onRename,
-  onToggleContinuity,
-  onDelete,
+/** The draft of the proposed assignment. `list` "" leaves the named list
+ *  as it is; `level` / `startAt` null leave theirs. */
+interface Draft {
+  kind: Kind;
+  list: string;
+  level: number | null;
+  mode: NumberingMode | null;
+  startAt: number | null;
+  format: string;
+}
+
+/** The story range of the selection, as `setElementProperty` names it. */
+function rangeElement(sel: ContentSelection) {
+  return {
+    kind: "storyRange" as const,
+    id: {
+      story_id: sel.storyId,
+      start: sel.start,
+      end: sel.end,
+      ...(sel.cell ? { cell: sel.cell } : {}),
+    },
+  };
+}
+
+/** The draft's changed fields, as one mutation (a batch when several). */
+export function assignmentMutation(
+  sel: ContentSelection,
+  seed: Draft,
+  draft: Draft,
+): Mutation | null {
+  const elementId = rangeElement(sel);
+  const ops: Mutation[] = [];
+  const set = (path: string, value: Value) =>
+    ops.push({
+      op: "setElementProperty",
+      args: { elementId, path, value },
+    } as Mutation);
+  if (draft.kind !== seed.kind)
+    set("paragraphListType", {
+      type: "text",
+      value: KINDS.find((k) => k.id === draft.kind)!.wire,
+    } as Value);
+  if (draft.kind !== "none") {
+    if (draft.list !== "" && draft.list !== seed.list)
+      set("paragraphAppliedNumberingList", {
+        type: "text",
+        value: draft.list,
+      } as Value);
+  }
+  if (draft.kind === "numbers") {
+    if (draft.level !== null && draft.level !== seed.level)
+      set("paragraphNumberingLevel", {
+        type: "length",
+        value: draft.level,
+      } as Value);
+    if (draft.mode !== null && draft.mode !== seed.mode)
+      set("paragraphNumberingContinue", modeValue(draft.mode));
+    if (
+      draft.mode === "restart" &&
+      draft.startAt !== null &&
+      draft.startAt !== seed.startAt
+    )
+      set("paragraphNumberingStartAt", {
+        type: "length",
+        value: draft.startAt,
+      } as Value);
+    if (draft.format !== seed.format)
+      set("paragraphNumberingFormat", {
+        type: "text",
+        value: draft.format,
+      } as Value);
+  }
+  if (ops.length === 0) return null;
+  return ops.length === 1
+    ? ops[0]!
+    : ({ op: "batch", args: { ops } } as Mutation);
+}
+
+function kindOf(listType: string): Kind {
+  return listType === "BulletList"
+    ? "bullets"
+    : listType === "NoList" || listType === ""
+      ? "none"
+      : "numbers";
+}
+
+/** The draft, seeded from what the paragraphs carry. Another selection,
+ *  or values that changed under it, start it again (set while rendering,
+ *  not from an effect). */
+function useDraft(sel: ContentSelection | null, seed: Draft) {
+  const key = JSON.stringify([sel?.storyId, sel?.start, sel?.end, seed]);
+  const [state, setState] = useState<{ key: string; draft: Draft }>({
+    key,
+    draft: seed,
+  });
+  if (state.key !== key) setState({ key, draft: seed });
+  const draft = state.key === key ? state.draft : seed;
+  return {
+    draft,
+    patch: (p: Partial<Draft>) => setState({ key, draft: { ...draft, ...p } }),
+    reset: () => setState({ key, draft: seed }),
+  };
+}
+
+/** The proposed assignment: the draft and its Cancel / Apply list. */
+function ProposedAssignment({
+  sel,
+  seed,
+  lists,
+  state,
 }: {
-  list: NumberingListSummary;
-  canAssign: boolean;
-  onAssign: () => void;
-  onRename: (name: string) => void;
-  onToggleContinuity: (next: boolean) => void;
-  onDelete: () => void;
+  sel: ContentSelection | null;
+  seed: Draft;
+  lists: readonly NumberingListSummary[];
+  state: ReturnType<typeof useDraft>;
 }) {
   const strings = useStrings();
-  const [editing, setEditing] = useState(false);
-  return (
-    <div
-      data-list-def={list.selfId}
-      className="mb-[6px] flex items-center gap-[6px]"
-    >
-      <Icon
-        name="ui-rows"
-        size={13}
-        style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
-      />
-      {editing ? (
-        <input
-          data-list-def-name-input
-          autoFocus
-          defaultValue={list.name}
-          aria-label={strings.t(M.listName)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-            if (e.key === "Escape") setEditing(false);
-          }}
-          onBlur={(e) => {
-            setEditing(false);
-            const next = e.target.value.trim();
-            if (next && next !== list.name) onRename(next);
-          }}
-          className="h-[24px] min-w-0 flex-1 rounded-[5px] border border-input bg-background px-2 text-[12px] text-foreground"
-        />
-      ) : (
-        <button
-          type="button"
-          data-list-def-name
-          title={strings.t(M.rename)}
-          onDoubleClick={() => setEditing(true)}
-          className="min-w-0 flex-1 cursor-text truncate border-0 bg-transparent text-left text-[12.5px] font-semibold"
-          style={{ color: "var(--pg-fg)" }}
-        >
-          {list.name}
-        </button>
-      )}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={list.continueAcrossStories}
-        data-list-def-continuity
-        title={
-          list.continueAcrossStories
-            ? strings.t(M.continueOn)
-            : strings.t(M.restartOff)
-        }
-        onClick={() => onToggleContinuity(!list.continueAcrossStories)}
-        className="relative h-[16px] w-[28px] shrink-0 rounded-full border-0"
-        style={{
-          background: list.continueAcrossStories
-            ? "var(--pg-primary)"
-            : "var(--chrome-divider)",
-        }}
-      >
-        <span
-          className="absolute top-[2px] h-[12px] w-[12px] rounded-full bg-white shadow"
-          style={{ left: list.continueAcrossStories ? 14 : 2 }}
-        />
-      </button>
-      <button
-        type="button"
-        data-list-def-assign
-        disabled={!canAssign}
-        title={
-          canAssign ? strings.t(M.assignTitle) : strings.t(M.assignNeedsCaret)
-        }
-        onClick={onAssign}
-        className="shrink-0 cursor-pointer rounded-[5px] border border-input bg-background px-[7px] py-[3px] text-[10.5px] text-foreground disabled:cursor-default disabled:opacity-45"
-      >
-        {strings.t(M.assign)}
-      </button>
-      <button
-        type="button"
-        data-list-def-delete
-        title={strings.t(M.deleteList)}
-        onClick={onDelete}
-        className="flex h-[20px] w-[20px] shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent"
-        style={{ color: "var(--pg-muted-fg)" }}
-      >
-        <Icon name="ui-x" size={11} />
-      </button>
-    </div>
-  );
-}
-
-/** W2.10 — the named list-definitions manager (the W1.22
- *  `NumberingList` surface). */
-function ListDefinitions() {
-  const strings = useStrings();
   const client = useCanvasClient();
-  const lists = useCollection<NumberingListSummary>("numberingLists");
-  const { contentSelection } = useContentSelection();
-  const applied = useObjectBinding(APPLIED_LIST_BINDING.applied);
-  const canAssign = contentSelection != null && applied.onCommit != null;
+  const { draft, patch } = state;
+  const mutation = sel ? assignmentMutation(sel, seed, draft) : null;
+  const off = sel === null;
 
-  const onNew = () => {
-    void client
-      .mutate({
-        op: "createNumberingList",
-        args: {
-          spec: {
-            selfId: null,
-            name: strings.t(M.newListName),
-            continueAcrossStories: false,
-            continueAcrossDocuments: false,
-          },
-        },
-      })
-      .catch(() => {});
-  };
-
-  const onEdit = (
-    list: NumberingListSummary,
-    patch: Partial<NumberingListSummary>,
-  ) => {
-    void client
-      .mutate({
-        op: "editNumberingList",
-        args: {
-          listId: list.selfId,
-          spec: {
-            selfId: list.selfId,
-            name: patch.name ?? list.name,
-            continueAcrossStories:
-              patch.continueAcrossStories ?? list.continueAcrossStories,
-            continueAcrossDocuments: list.continueAcrossDocuments,
-          },
-        },
-      })
-      .catch(() => {});
-  };
-
-  const onDelete = (listId: string) => {
-    void client
-      .mutate({ op: "deleteNumberingList", args: { listId } })
-      .catch(() => {});
-  };
-
-  // Assign applies the list selfId to the selected paragraphs through
-  // `paragraphAppliedNumberingList` (content scope — the apply layer
-  // rounds to whole paragraphs). Write-only on the wire (no read-back
-  // entry), so this is a forward command.
-  const onAssign = (listId: string) => {
-    if (!contentSelection) return;
-    applied.onCommit?.({ type: "text", value: listId } as Value);
+  const apply = () => {
+    if (!mutation) return;
+    void mutateReported(client, mutation, { action: strings.t(M.apply) });
   };
 
   return (
-    <div data-list-definitions={lists === null ? "loading" : "ready"}>
-      <Kicker>{strings.t(M.listDefinitions)}</Kicker>
-      {lists === null ? (
-        <div className="py-2 text-xs text-muted-foreground">
-          {strings.t(M.loadingLists)}
-        </div>
-      ) : lists.length === 0 ? (
+    <CockpitSection title={strings.t(M.proposed)}>
+      <TabList
+        label={strings.t(M.listKind)}
+        className="flex gap-[4px] px-3 pb-2"
+        data-bullets-kinds=""
+      >
+        {KINDS.map((k) => (
+          <Tab
+            key={k.id}
+            selected={draft.kind === k.id}
+            data-bullets-kind={k.id}
+            disabled={off}
+            onClick={() => patch({ kind: k.id })}
+            className="rounded-[5px] border-0 px-2 py-1 text-[12px] disabled:opacity-45"
+            style={{
+              color:
+                draft.kind === k.id ? "var(--pg-fg)" : "var(--pg-muted-fg)",
+              background:
+                draft.kind === k.id ? "var(--pg-muted)" : "transparent",
+            }}
+          >
+            {strings.t(k.label)}
+          </Tab>
+        ))}
+      </TabList>
+      {draft.kind === "none" ? (
         <div
-          className="py-1 text-xs text-muted-foreground"
-          data-empty-list-definitions
+          className="pg-ui-xs px-3.5 pb-1"
+          data-bullets-none-note=""
+          style={{ color: "var(--pg-muted-fg)" }}
         >
-          {strings.t(M.noLists)}
+          {strings.t(M.noneNote)}
         </div>
       ) : (
-        <div data-list-def-list>
-          {lists.map((list) => (
-            <ListDefRow
-              key={list.selfId}
-              list={list}
-              canAssign={canAssign}
-              onAssign={() => onAssign(list.selfId)}
-              onRename={(name) => onEdit(list, { name })}
-              onToggleContinuity={(next) =>
-                onEdit(list, { continueAcrossStories: next })
-              }
-              onDelete={() => onDelete(list.selfId)}
-            />
-          ))}
-        </div>
+        <CockpitRow label={strings.t(M.namedList)}>
+          <KitSelect
+            data-bullets-field="named-list"
+            value={draft.list}
+            disabled={off}
+            onChange={(e) => patch({ list: e.target.value })}
+          >
+            <option value="">{strings.t(M.unchanged)}</option>
+            {lists.map((l) => (
+              <option key={l.selfId} value={l.selfId}>
+                {displayName(l.name)}
+              </option>
+            ))}
+          </KitSelect>
+        </CockpitRow>
       )}
-      <button
-        type="button"
-        data-toolbar-btn="new-numbering-list"
-        onClick={onNew}
-        className="mt-[2px] flex h-[28px] w-full cursor-pointer items-center justify-center gap-[6px] rounded-[7px] border border-dashed bg-transparent text-xs"
-        style={{
-          borderColor: "var(--chrome-divider)",
-          color: "var(--pg-muted-fg)",
-        }}
-      >
-        <Icon name="ui-plus" size={13} /> {strings.t(M.newList)}
-      </button>
-      {/* Honest seam: the applied list cannot be reflected per
-          paragraph — `paragraphAppliedNumberingList` is write-only on
-          the v35 wire (no read-back entry). */}
-      <div
-        data-applied-readback-seam
-        data-seam
-        className="mt-[6px] text-[10.5px] italic opacity-70"
-        style={{ color: "var(--pg-muted-fg)" }}
-      >
-        {strings.t(M.appliedSeam)}
-      </div>
-    </div>
-  );
-}
-
-export function BulletsPanel() {
-  const strings = useStrings();
-  const text = {
-    bullet: useObjectBinding(TEXT_BINDINGS.bullet),
-    format: useObjectBinding(TEXT_BINDINGS.format),
-    expression: useObjectBinding(TEXT_BINDINGS.expression),
-    textAfter: useObjectBinding(TEXT_BINDINGS.textAfter),
-    startAt: useObjectBinding(TEXT_BINDINGS.startAt),
-  };
-  const cont = useBindings(CONTINUE_BINDING).continue;
-  const bullet = unwrapText(text.bullet.value);
-  const format = unwrapText(text.format.value);
-  const expression = unwrapText(text.expression.value);
-  const textAfter = unwrapText(text.textAfter.value);
-  const startAt = unwrapCount(text.startAt.value);
-  const mode = unwrapMode(cont.value);
-
-  return (
-    <CatalogRegistryProvider registry={appCatalogRegistry()}>
-      <ConceptShell testId="bullets-panel" live target={strings.t(M.target)}>
-        {/* W2.10 — named list-definition management. */}
-        <ListDefinitions />
-
-        {/* LIVE — list type segment (paragraphListType). */}
-        <CompositionRenderer
-          composition={bulletsNumberingComposition(strings)}
-        />
-
-        {/* Level awaits a per-paragraph list-level model. */}
-        <Row label={strings.t(M.level)}>
-          <SeamNum value="1" />
-        </Row>
-
-        <Kicker>{strings.t(M.numberingStyle)}</Kicker>
-        <Row label={strings.t(M.style)}>
-          {/* LIVE — paragraphNumberingFormat, the counter style
-              ("1, 2, 3, 4…" / "i, ii, iii, iv…"). */}
-          <ObjectFieldFrame field={text.format}>
+      {draft.kind === "numbers" ? (
+        <>
+          <CockpitRow label={strings.t(M.level)}>
+            <NumberInput
+              value={draft.level}
+              unsetText={draft.level === null ? "" : undefined}
+              min={1}
+              max={9}
+              precision={0}
+              disabled={off}
+              inputAttributes={{ "data-num-input": "numbering-level" }}
+              onChange={() => {}}
+              onCommit={(v) =>
+                patch({ level: Math.min(9, Math.max(1, Math.round(v))) })
+              }
+            />
+          </CockpitRow>
+          <CockpitRow label={strings.t(M.mode)}>
+            <KitSelect
+              data-bullets-field="numbering-mode"
+              value={draft.mode ?? "__mixed__"}
+              soft={draft.mode === null}
+              disabled={off}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (next !== "__mixed__")
+                  patch({ mode: next as NumberingMode });
+              }}
+            >
+              {draft.mode === null && (
+                <option value="__mixed__" disabled>
+                  —
+                </option>
+              )}
+              <option value="">{strings.t(M.styleDefault)}</option>
+              <option value="continue">
+                {strings.t(M.continueFromPrevious)}
+              </option>
+              <option value="restart">{strings.t(M.restartAt)}</option>
+            </KitSelect>
+          </CockpitRow>
+          <CockpitRow label={strings.t(M.startAt)}>
+            <NumberInput
+              value={draft.startAt}
+              unsetText={draft.startAt === null ? "" : undefined}
+              min={1}
+              precision={0}
+              disabled={off || draft.mode !== "restart"}
+              inputAttributes={{ "data-num-input": "numbering-start-at" }}
+              onChange={() => {}}
+              onCommit={(v) => patch({ startAt: Math.max(1, Math.round(v)) })}
+            />
+          </CockpitRow>
+          <CockpitRow label={strings.t(M.numberFormat)}>
             <KitSelect
               data-bullets-field="numbering-format"
-              aria-label="numbering-format"
-              value={format}
-              disabled={text.format.onCommit == null}
-              onChange={(e) =>
-                text.format.onCommit?.({
-                  type: "text",
-                  value: e.target.value,
-                } as Value)
-              }
+              value={draft.format}
+              disabled={off}
+              onChange={(e) => patch({ format: e.target.value })}
             >
               <option value="">{strings.t(M.styleDefault)}</option>
               {NUMBERING_FORMATS.map((f) => (
@@ -554,142 +494,192 @@ export function BulletsPanel() {
                   {f}
                 </option>
               ))}
-              {format !== "" && !NUMBERING_FORMATS.includes(format) ? (
-                <option value={format}>{format}</option>
+              {draft.format !== "" &&
+              !NUMBERING_FORMATS.includes(draft.format) ? (
+                <option value={draft.format}>{draft.format}</option>
               ) : null}
             </KitSelect>
-          </ObjectFieldFrame>
-        </Row>
-        <Row label={strings.t(M.number)}>
-          {/* LIVE (v64) — paragraphNumberingExpression, the marker
-              template ("^#.^t", "(^#)"). */}
-          <ObjectFieldFrame field={text.expression}>
-            <TextField
-              testId="numbering-expression"
-              value={expression}
-              placeholder="^#.^t"
-              mono
-              disabled={text.expression.onCommit == null}
-              onCommit={text.expression.onCommit ?? undefined}
-            />
-          </ObjectFieldFrame>
-        </Row>
-        <Row label={strings.t(M.charStyle)}>
-          {/* LIVE (v64) — paragraphNumberingCharacterStyle. */}
-          <div data-bullets-field="numbering-char-style" className="min-w-0">
-            <CompositionRenderer composition={NUMBER_CHAR_STYLE} />
-          </div>
-        </Row>
-        <Row label={strings.t(M.mode)}>
-          {/* LIVE (v64) — paragraphNumberingContinue (three-state). */}
-          <KitSelect
-            data-bullets-field="numbering-mode"
-            aria-label="numbering-mode"
-            value={mode ?? "__mixed__"}
-            soft={mode === null}
-            disabled={cont.onCommit == null}
-            onChange={(e) => {
-              const next = e.target.value;
-              if (next === "__mixed__") return;
-              cont.onCommit?.(modeValue(next as NumberingMode));
-            }}
+          </CockpitRow>
+          <div
+            className="pg-ui-xs px-3.5 pb-1"
+            data-bullets-preview="unavailable"
+            style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
           >
-            {mode === null && (
-              <option value="__mixed__" disabled>
-                —
-              </option>
-            )}
-            <option value="">{strings.t(M.styleDefault)}</option>
-            <option value="continue">
-              {strings.t(M.continueFromPrevious)}
-            </option>
-            <option value="restart">{strings.t(M.startAt)}</option>
-          </KitSelect>
-        </Row>
-        <Row label={strings.t(M.startAt)}>
-          {/* LIVE (v64) — paragraphNumberingStartAt, a whole number
-              >= 1. Read when the count restarts (Mode = Start at). */}
-          <ObjectFieldFrame field={text.startAt}>
-            <NumberInput
-              value={startAt}
-              min={1}
-              precision={0}
-              disabled={text.startAt.onCommit == null}
-              onChange={() => {}}
-              onCommit={(next) =>
-                text.startAt.onCommit?.({
-                  type: "length",
-                  value: Math.max(1, Math.round(next)),
-                } as Value)
-              }
-              aria-label="numbering-start-at"
-            />
-          </ObjectFieldFrame>
-        </Row>
-        <Row label={strings.t(M.restart)}>
-          <SeamSelect value={strings.t(M.atThisLevel)} />
-        </Row>
-
-        <Kicker>{strings.t(M.bullet)}</Kicker>
-        <Row label={strings.t(M.glyph)}>
-          {/* LIVE — paragraphBulletCharacter (the glyph itself). */}
-          <ObjectFieldFrame field={text.bullet}>
-            <TextField
-              testId="bullet-character"
-              value={bullet}
-              placeholder="•"
-              disabled={text.bullet.onCommit == null}
-              onCommit={text.bullet.onCommit ?? undefined}
-            />
-          </ObjectFieldFrame>
-        </Row>
-        <Row label={strings.t(M.textAfter)}>
-          {/* LIVE (v64) — paragraphBulletsTextAfter, IDML spelling
-              ("^t" is a tab). */}
-          <ObjectFieldFrame field={text.textAfter}>
-            <TextField
-              testId="bullets-text-after"
-              value={textAfter}
-              placeholder="^t"
-              mono
-              disabled={text.textAfter.onCommit == null}
-              onCommit={text.textAfter.onCommit ?? undefined}
-            />
-          </ObjectFieldFrame>
-        </Row>
-        <Row label={strings.t(M.charStyle)}>
-          {/* LIVE (v64) — paragraphBulletsCharacterStyle. */}
-          <div data-bullets-field="bullets-char-style" className="min-w-0">
-            <CompositionRenderer composition={BULLET_CHAR_STYLE} />
+            {strings.t(M.previewGated)}
           </div>
-        </Row>
-
-        <Kicker>{strings.t(M.position)}</Kicker>
-        <Row label={strings.t(M.alignment)}>
-          <SeamSelect value={strings.t(M.left)} />
-        </Row>
-        <Row label={strings.t(M.indent)}>
-          <SeamNum value="—" icon="ui-size" />
-        </Row>
-        <Row label={strings.t(M.tab)}>
-          <SeamNum value="—" icon="ui-size" />
-        </Row>
-
-        {/* The gallery preview box — static illustration. */}
-        <div
-          data-seam
-          data-bullets-preview
-          className="rounded-[7px] border border-input bg-background px-3 py-2 opacity-70"
-          style={{
-            fontFamily: "var(--font-serif, serif)",
-            fontSize: 12.5,
-            lineHeight: 1.7,
-          }}
+        </>
+      ) : null}
+      <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
+        <CockpitBtn
+          sm
+          testId="bullets-cancel"
+          disabled={mutation === null}
+          onClick={state.reset}
         >
-          <div>1.&emsp;{strings.t(M.sample1)}</div>
-          <div>2.&emsp;{strings.t(M.sample2)}</div>
+          {strings.t(M.cancel)}
+        </CockpitBtn>
+        <CockpitBtn
+          sm
+          primary
+          testId="bullets-apply"
+          disabled={mutation === null}
+          onClick={apply}
+        >
+          {strings.t(M.apply)}
+        </CockpitBtn>
+      </div>
+    </CockpitSection>
+  );
+}
+
+/** The marker's look, one write per change. */
+function Marker({
+  kind,
+  fields,
+}: {
+  kind: Kind;
+  fields: Record<
+    "bullet" | "expression" | "textAfter",
+    ReturnType<typeof useObjectBinding>
+  >;
+}) {
+  const strings = useStrings();
+  if (kind === "none") return null;
+  return (
+    <CockpitSection title={strings.t(M.marker)}>
+      <div
+        className="pg-ui-xs px-3.5 pb-1"
+        style={{ color: "var(--pg-muted-fg)" }}
+      >
+        {strings.t(M.markerNote)}
+      </div>
+      {kind === "numbers" ? (
+        <>
+          <CockpitRow label={strings.t(M.number)}>
+            <ObjectFieldFrame field={fields.expression}>
+              <TextField
+                testId="numbering-expression"
+                value={unwrapText(fields.expression.value)}
+                placeholder="^#.^t"
+                mono
+                disabled={fields.expression.onCommit == null}
+                onCommit={fields.expression.onCommit ?? undefined}
+              />
+            </ObjectFieldFrame>
+          </CockpitRow>
+          <CockpitRow label={strings.t(M.charStyle)}>
+            <div data-bullets-field="numbering-char-style" className="min-w-0">
+              <CompositionRenderer composition={NUMBER_CHAR_STYLE} />
+            </div>
+          </CockpitRow>
+        </>
+      ) : (
+        <>
+          <CockpitRow label={strings.t(M.glyph)}>
+            <ObjectFieldFrame field={fields.bullet}>
+              <TextField
+                testId="bullet-character"
+                value={unwrapText(fields.bullet.value)}
+                placeholder="•"
+                disabled={fields.bullet.onCommit == null}
+                onCommit={fields.bullet.onCommit ?? undefined}
+              />
+            </ObjectFieldFrame>
+          </CockpitRow>
+          <CockpitRow label={strings.t(M.textAfter)}>
+            <ObjectFieldFrame field={fields.textAfter}>
+              <TextField
+                testId="bullets-text-after"
+                value={unwrapText(fields.textAfter.value)}
+                placeholder="^t"
+                mono
+                disabled={fields.textAfter.onCommit == null}
+                onCommit={fields.textAfter.onCommit ?? undefined}
+              />
+            </ObjectFieldFrame>
+          </CockpitRow>
+          <CockpitRow label={strings.t(M.charStyle)}>
+            <div data-bullets-field="bullets-char-style" className="min-w-0">
+              <CompositionRenderer composition={BULLET_CHAR_STYLE} />
+            </div>
+          </CockpitRow>
+        </>
+      )}
+      <div className="flex flex-col gap-1.5 px-3.5 pb-1 pt-1">
+        <PropertyField path="paragraphLeftIndent" scope="content" />
+        <PropertyField path="paragraphFirstLineIndent" scope="content" />
+      </div>
+    </CockpitSection>
+  );
+}
+
+export function BulletsPanel() {
+  const strings = useStrings();
+  const { contentSelection } = useContentSelection();
+  const lists = useCollection<NumberingListSummary>("numberingLists") ?? [];
+  const f = {
+    listType: useObjectBinding(TEXT_BINDINGS.listType),
+    applied: useObjectBinding(TEXT_BINDINGS.applied),
+    level: useObjectBinding(TEXT_BINDINGS.level),
+    bullet: useObjectBinding(TEXT_BINDINGS.bullet),
+    format: useObjectBinding(TEXT_BINDINGS.format),
+    expression: useObjectBinding(TEXT_BINDINGS.expression),
+    textAfter: useObjectBinding(TEXT_BINDINGS.textAfter),
+    startAt: useObjectBinding(TEXT_BINDINGS.startAt),
+  };
+  const cont = useBindings(CONTINUE_BINDING).continue;
+  const sel = contentSelection ?? null;
+  const seed: Draft = {
+    kind: kindOf(unwrapText(f.listType.value)),
+    list: "",
+    level: unwrapCount(f.level.value),
+    mode: unwrapMode(cont.value),
+    startAt: unwrapCount(f.startAt.value),
+    format: unwrapText(f.format.value),
+  };
+  const appliedId = unwrapText(f.applied.value);
+  const applied = appliedId
+    ? (lists.find((l) => l.selfId === appliedId) ?? null)
+    : null;
+  const draft = useDraft(sel, seed);
+
+  return (
+    <CatalogRegistryProvider registry={appCatalogRegistry()}>
+      <div
+        data-bullets-panel="ready"
+        className="flex h-full min-h-0 flex-col overflow-y-auto pb-3"
+      >
+        <CockpitPanelHeader
+          title={strings.t(M.title)}
+          action={<StatusBadge status="partial" />}
+        />
+        <div className="px-3 pb-1" data-current-list-block="">
+          <div className="pb-1 text-[11.5px] font-semibold">
+            {strings.t(M.currentList)}
+          </div>
+          {sel === null ? (
+            <div data-current-list="none">
+              <StatusLine>{strings.t(M.noCaret)}</StatusLine>
+            </div>
+          ) : applied ? (
+            <div data-current-list="named">
+              <StatusLine tone="ok">
+                {strings.t(M.currentNamed, {
+                  name: displayName(applied.name),
+                })}
+              </StatusLine>
+            </div>
+          ) : (
+            <div data-current-list="unknown" data-applied-readback-seam="">
+              <StatusLine tone="warn">{strings.t(M.currentUnknown)}</StatusLine>
+            </div>
+          )}
         </div>
-      </ConceptShell>
+        <ProposedAssignment sel={sel} seed={seed} lists={lists} state={draft} />
+        {/* The draft's kind decides which marker controls show. */}
+        <Marker kind={draft.draft.kind} fields={f} />
+        <NamedLists />
+      </div>
     </CatalogRegistryProvider>
   );
 }

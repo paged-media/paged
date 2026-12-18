@@ -34,6 +34,7 @@ import {
 import { defineMessages } from "@paged-media/strings";
 
 import { PAGED_FILE_PRINT } from "../app/print-pdf";
+import { PACKAGE_COMMAND } from "../app/package/package-command";
 import { CREATE_GUIDES_COMMAND } from "../panels/pages/create-guides-dialog";
 
 // The words of this file's menu rows; the shell's menu bar shows each
@@ -83,10 +84,10 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   //    commands/insert/), which took the same slots.
   placed(PAGED_FILE_NEW_DIALOG),
   placed(PAGED_FILE_NEW_FROM_BRIEF),
-  // File ▸ Package… is no row at all until collection and verification
-  //    work end to end (Direct Layout 13.22, ADR 1248 DL-D5); the
-  //    migration table keeps its route reserved. File ▸ Print… was a seam
-  //    until it printed (app/print-pdf.ts).
+  // File ▸ Package… collects the document, its links and its fonts into a
+  //    folder (Direct Layout 13.22, ADR 1248 DL-D5); File ▸ Print… was a
+  //    seam until it printed (app/print-pdf.ts).
+  placed(PACKAGE_COMMAND),
   placed(PAGED_FILE_PRINT),
   // ── Layout ── (pages are real, from commands/insert). UX audit F-15
   //    (editor ADR 1221): three of these were "soon" seams while Window ▸

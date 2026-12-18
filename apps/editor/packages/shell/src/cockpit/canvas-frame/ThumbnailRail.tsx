@@ -27,10 +27,15 @@
 // was on to the new one, in the direction of the move. Spreads show their
 // thumbnails as they come near the strip's view (one observer on a
 // Fragment ref).
+//
+// Direct Layout PN-2: the strip is a view of the Pages module, not a
+// surface of its own. Its ring marks the spread in view (the module's
+// eye), and a click picks the spread's pages into the editor's page
+// selection, the one the module's verbs name.
 
 import { useStrings } from "@paged-media/strings";
 import { COCKPIT, PAGES } from "../messages";
-import { Fragment, ViewTransition, useState } from "react";
+import { Fragment, ViewTransition } from "react";
 
 import { Icon } from "../../icons";
 import { useDocument } from "../../state/document-context";
@@ -47,6 +52,9 @@ import {
   transitionWith,
 } from "../../view-transitions";
 import { queryEditor, useEditorRoot } from "../../state/editor-root";
+import { setPageSelection } from "../../state/page-selection";
+import { useCurrentPage } from "../../state/use-current-page";
+import { useEditorScope } from "../../state/editor-scope";
 
 export function ThumbnailRail() {
   const root = useEditorRoot();
@@ -54,11 +62,14 @@ export function ThumbnailRail() {
   const strings = useStrings();
   const { handle, snapshots } = useDocument();
   const spreads = useCollection<SpreadSummary>("spreads");
-  const [selected, setSelected] = useState<string | null>(null);
+  const scope = useEditorScope();
+  const current = useCurrentPage();
   const { observe: observeNear, has: isNear } = useNearViewport();
 
   const noun = useDeclaredPageNoun();
   const entries = handle ? groupSpreads(handle.pageIds, spreads, noun) : [];
+  const selected =
+    entries.find((e) => e.pageIndices.includes(current.index))?.key ?? null;
 
   const scrollBy = (dir: -1 | 1) => {
     const el = queryEditor<HTMLElement>(root, "[data-thumbnail-strip]");
@@ -114,8 +125,13 @@ export function ThumbnailRail() {
                   data-selected={sel || undefined}
                   onClick={() => {
                     const from = entries.findIndex((x) => x.key === selected);
+                    const order = handle!.pageIds.map(String);
                     transitionWith(directionOf(from, index), () =>
-                      setSelected(e.key),
+                      setPageSelection(
+                        scope,
+                        e.pageIndices.map((i) => order[i]!),
+                        order,
+                      ),
                     );
                     navigateToPages(e.pageIndices);
                   }}

@@ -17,12 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Bullets & Numbering (paged.bullets-numbering): the list fields of the
-// paragraph at the caret (object-model fields on the caret's story range;
-// the continue mode on the selection binding) and the document's named
-// numbering lists (create, rename, continuity, assign, delete). Each
-// control: the exact message sent, the model reading it back, the panel
-// showing it. Level and position are honest seams.
+// Bullets and numbering (paged.bullets-numbering): the current list of
+// the paragraphs at the caret (read back where the engine answers, and
+// Unknown where it does not), the proposed assignment (a draft, applied
+// as one batch), the marker's own fields (one write each) and the named
+// lists with their staged continuity editor. Each control: the exact
+// message sent, the model reading it back, the panel showing it.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -54,11 +54,28 @@ const set = (h: H, path: string, value: unknown) => ({
   op: "set",
   args: { address: range(h), path, value },
 });
+const setElement = (h: H, path: string, value: unknown) => ({
+  op: "setElementProperty",
+  args: {
+    elementId: {
+      kind: "storyRange",
+      id: { story_id: h.scene.storyId, start: CARET, end: CARET },
+    },
+    path,
+    value,
+  },
+});
 
+const q = <E extends Element = HTMLElement>(h: H, selector: string) =>
+  h.root.querySelector<E>(selector);
 const field = (h: H, id: string) =>
-  h.root.querySelector<HTMLInputElement & HTMLSelectElement>(
-    `[data-bullets-field="${id}"]`,
-  )!;
+  q<HTMLInputElement & HTMLSelectElement>(h, `[data-bullets-field="${id}"]`);
+const kind = (h: H, id: string) =>
+  q<HTMLButtonElement>(h, `[data-bullets-kind="${id}"]`)!;
+const btn = (h: H, id: string) =>
+  q<HTMLButtonElement>(h, `[data-cockpit-action="${id}"]`)!;
+const num = (h: H, id: string) =>
+  q<HTMLInputElement>(h, `[data-num-input="${id}"]`)!;
 
 /** Type into an uncontrolled text field and leave it (Enter blurs). */
 async function typeText(h: H, el: HTMLInputElement, text: string) {
@@ -67,119 +84,172 @@ async function typeText(h: H, el: HTMLInputElement, text: string) {
   await h.settle();
 }
 
-describe("Bullets & Numbering: states", () => {
-  test("no caret: every paragraph field is disabled and sends nothing", async () => {
+describe("Bullets and numbering: the current list", () => {
+  test("no caret: the panel asks for one; the proposal is off and nothing is sent", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await mount();
-    for (const v of ["NoList", "BulletList", "NumberedList"]) {
-      expect(
-        h
-          .field("paragraphListType")
-          .querySelector<HTMLButtonElement>(`[data-option-value="${v}"]`)!
-          .disabled,
-      ).toBe(true);
-    }
-    for (const id of [
-      "numbering-format",
-      "numbering-expression",
-      "numbering-mode",
-      "bullet-character",
-      "bullets-text-after",
-    ]) {
-      expect(field(h, id).disabled).toBe(true);
-    }
-    expect(
-      h.root.querySelector<HTMLButtonElement>("[data-list-def-assign]")!
-        .disabled,
-    ).toBe(true);
-    const from = h.mark();
-    await h.press("paragraphListType", "BulletList");
-    expect(h.mutations(from)).toEqual([]);
+    expect(q(h, '[data-current-list="none"]')).not.toBeNull();
+    for (const k of ["numbers", "bullets", "none"])
+      expect(kind(h, k).disabled).toBe(true);
+    expect(btn(h, "bullets-apply").disabled).toBe(true);
+    expect(h.mutations()).toEqual([]);
   });
 
-  test("a caret: the paragraph's list fields come alive; the list type reads None", async () => {
+  test("a caret: an assignment the panel cannot read says so; opening writes nothing", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await editing();
-    expect(
-      h
-        .field("paragraphListType")
-        .querySelector('[data-active="true"]')!
-        .getAttribute("data-option-value"),
-    ).toBe("NoList");
-    expect(field(h, "numbering-format").disabled).toBe(false);
-    expect(
-      h.root.querySelector<HTMLButtonElement>("[data-list-def-assign]")!
-        .disabled,
-    ).toBe(false);
-  });
-
-  test("the seams (level, position, alignment, indent, tab) are disabled", async () => {
-    covers("panel:paged.bullets-numbering");
-    const h = await editing();
-    for (const el of h.root.querySelectorAll<HTMLSelectElement>(
-      "select[data-seam]",
-    )) {
-      expect(el.disabled).toBe(true);
-    }
-    expect(
-      h.root.querySelector("[data-applied-readback-seam]")!.textContent,
-    ).toContain("cannot read it back");
+    expect(q(h, '[data-current-list="unknown"]')!.textContent).toBe(
+      "Current list unknown. This file's assignment cannot be read.",
+    );
+    // The paragraph's list type is read: no list.
+    expect(kind(h, "none").getAttribute("aria-selected")).toBe("true");
+    expect(btn(h, "bullets-apply").disabled).toBe(true);
+    expect(h.mutations()).toEqual([]);
   });
 });
 
-describe("Bullets & Numbering: paragraph fields write the paragraph", () => {
-  for (const [label, value] of [
-    ["Bullet", "BulletList"],
-    ["Number", "NumberedList"],
-  ] as const) {
-    test(`List type: ${label}`, async () => {
-      covers("panel:paged.bullets-numbering");
-      const h = await editing();
-      const from = h.mark();
-      await h.press("paragraphListType", value);
-      expect(h.mutations(from)).toEqual([
-        set(h, "paragraphListType", { type: "text", value }),
-      ] as never);
-      expect(await h.get(range(h), "paragraphListType")).toEqual({
-        type: "text",
-        value,
-      });
-      expect(
-        h
-          .field("paragraphListType")
-          .querySelector('[data-active="true"]')!
-          .getAttribute("data-option-value"),
-      ).toBe(value);
-    });
-  }
-
-  test("Numbering style: I, II, III", async () => {
+describe("Bullets and numbering: the proposed assignment", () => {
+  test("Numbers restarting at 7: staged, then ONE batch; one Undo takes it back", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await editing();
     const from = h.mark();
-    await h.choose(field(h, "numbering-format"), "I, II, III, IV...");
+    await h.click(kind(h, "numbers"));
+    await h.choose(field(h, "numbering-mode")!, "restart");
+    await h.typeInto(num(h, "numbering-start-at"), "7");
+    // Nothing is written while the draft is made.
+    expect(h.mutations(from)).toEqual([]);
+    await h.click(btn(h, "bullets-apply"));
     expect(h.mutations(from)).toEqual([
-      set(h, "paragraphNumberingFormat", {
-        type: "text",
-        value: "I, II, III, IV...",
-      }),
+      {
+        op: "batch",
+        args: {
+          ops: [
+            setElement(h, "paragraphListType", {
+              type: "text",
+              value: "NumberedList",
+            }),
+            setElement(h, "paragraphNumberingContinue", {
+              type: "bool",
+              value: false,
+            }),
+            setElement(h, "paragraphNumberingStartAt", {
+              type: "length",
+              value: 7,
+            }),
+          ],
+        },
+      },
+    ] as never);
+    expect(await h.get(range(h), "paragraphListType")).toEqual({
+      type: "text",
+      value: "NumberedList",
+    });
+    expect(await h.get(range(h), "paragraphNumberingStartAt")).toEqual({
+      type: "length",
+      value: 7,
+    });
+    // The draft is now what the paragraph carries: nothing left to apply.
+    expect(kind(h, "numbers").getAttribute("aria-selected")).toBe("true");
+    expect(btn(h, "bullets-apply").disabled).toBe(true);
+    // One Undo: the paragraph has no list type of its own again.
+    await h.act(() => h.client.undo());
+    expect(await h.get(range(h), "paragraphListType")).toEqual({
+      type: "text",
+      value: "",
+    });
+    expect(kind(h, "none").getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("Cancel drops the draft and writes nothing", async () => {
+    covers("panel:paged.bullets-numbering");
+    const h = await editing();
+    const from = h.mark();
+    await h.click(kind(h, "bullets"));
+    expect(btn(h, "bullets-apply").disabled).toBe(false);
+    await h.click(btn(h, "bullets-cancel"));
+    expect(kind(h, "none").getAttribute("aria-selected")).toBe("true");
+    expect(h.mutations(from)).toEqual([]);
+  });
+
+  test("Number format and the named list ride the same batch; the list then reads by name", async () => {
+    covers("panel:paged.bullets-numbering");
+    const h = await editing();
+    const from = h.mark();
+    await h.click(kind(h, "numbers"));
+    await h.choose(field(h, "named-list")!, h.scene.list);
+    await h.choose(field(h, "numbering-format")!, "I, II, III, IV...");
+    await h.click(btn(h, "bullets-apply"));
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "batch",
+        args: {
+          ops: [
+            setElement(h, "paragraphListType", {
+              type: "text",
+              value: "NumberedList",
+            }),
+            setElement(h, "paragraphAppliedNumberingList", {
+              type: "text",
+              value: h.scene.list,
+            }),
+            setElement(h, "paragraphNumberingFormat", {
+              type: "text",
+              value: "I, II, III, IV...",
+            }),
+          ],
+        },
+      },
     ] as never);
     expect(await h.get(range(h), "paragraphNumberingFormat")).toEqual({
       type: "text",
       value: "I, II, III, IV...",
     });
+    expect(q(h, '[data-current-list="named"]')!.textContent).toBe(
+      "Named list · Steps",
+    );
+  });
+
+  test("no number preview: the panel says why", async () => {
+    covers("panel:paged.bullets-numbering");
+    const h = await editing();
+    await h.click(kind(h, "numbers"));
+    expect(q(h, '[data-bullets-preview="unavailable"]')!.textContent).toContain(
+      "cannot read the numbers",
+    );
+  });
+});
+
+describe("Bullets and numbering: the marker", () => {
+  test("Bullets replaces the number controls with glyph, text after and character style", async () => {
+    covers("panel:paged.bullets-numbering");
+    const h = await editing();
+    await h.click(kind(h, "numbers"));
+    expect(field(h, "numbering-expression")).not.toBeNull();
+    expect(field(h, "bullet-character")).toBeNull();
+    await h.click(kind(h, "bullets"));
+    expect(field(h, "numbering-expression")).toBeNull();
+    expect(field(h, "numbering-format")).toBeNull();
+    expect(field(h, "bullet-character")).not.toBeNull();
+    expect(field(h, "bullets-text-after")).not.toBeNull();
+    expect(field(h, "bullets-char-style")).not.toBeNull();
   });
 
   test("Number expression, bullet character and text after: each its own write", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await editing();
-    for (const [id, path, text] of [
-      ["numbering-expression", "paragraphNumberingExpression", "^#.^t"],
-      ["bullet-character", "paragraphBulletCharacter", "*"],
-      ["bullets-text-after", "paragraphBulletsTextAfter", "^t"],
+    for (const [k, id, path, text] of [
+      [
+        "numbers",
+        "numbering-expression",
+        "paragraphNumberingExpression",
+        "^#.^t",
+      ],
+      ["bullets", "bullet-character", "paragraphBulletCharacter", "*"],
+      ["bullets", "bullets-text-after", "paragraphBulletsTextAfter", "^t"],
     ] as const) {
+      await h.click(kind(h, k));
       const from = h.mark();
-      await typeText(h, field(h, id), text);
+      await typeText(h, field(h, id)!, text);
       expect(h.mutations(from)).toEqual([
         set(h, path, { type: "text", value: text }),
       ] as never);
@@ -190,49 +260,15 @@ describe("Bullets & Numbering: paragraph fields write the paragraph", () => {
     }
   });
 
-  test("Start at: typing 5", async () => {
-    covers("panel:paged.bullets-numbering");
-    const h = await editing();
-    const from = h.mark();
-    await h.typeInto("paragraphNumberingStartAt", "5");
-    expect(h.mutations(from)).toEqual([
-      set(h, "paragraphNumberingStartAt", { type: "length", value: 5 }),
-    ] as never);
-    expect(await h.get(range(h), "paragraphNumberingStartAt")).toEqual({
-      type: "length",
-      value: 5,
-    });
-  });
-
-  test("Mode: continue from the previous number (the three-state bool)", async () => {
-    covers("panel:paged.bullets-numbering");
-    const h = await editing();
-    const from = h.mark();
-    await h.choose(field(h, "numbering-mode"), "continue");
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setElementProperty",
-        args: {
-          elementId: {
-            kind: "storyRange",
-            id: { story_id: h.scene.storyId, start: CARET, end: CARET },
-          },
-          path: "paragraphNumberingContinue",
-          value: { type: "bool", value: true },
-        },
-      },
-    ] as never);
-    expect(field(h, "numbering-mode").value).toBe("continue");
-  });
-
   test("Character styles of the number and of the bullet", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await editing();
     const style = "CharacterStyle/$ID/[No character style]";
-    for (const path of [
-      "paragraphNumberingCharacterStyle",
-      "paragraphBulletsCharacterStyle",
-    ]) {
+    for (const [k, path] of [
+      ["numbers", "paragraphNumberingCharacterStyle"],
+      ["bullets", "paragraphBulletsCharacterStyle"],
+    ] as const) {
+      await h.click(kind(h, k));
       const from = h.mark();
       await h.choose(path, style);
       expect(h.mutations(from)).toEqual([
@@ -242,42 +278,34 @@ describe("Bullets & Numbering: paragraph fields write the paragraph", () => {
   });
 });
 
-describe("Bullets & Numbering: list definitions", () => {
-  const edit = (h: H, spec: Record<string, unknown>) => ({
-    op: "editNumberingList",
-    args: {
-      listId: h.scene.list,
-      spec: {
-        selfId: h.scene.list,
-        name: "Steps",
-        continueAcrossStories: false,
-        continueAcrossDocuments: false,
-        ...spec,
-      },
-    },
-  });
+describe("Bullets and numbering: named lists", () => {
   const lists = async (h: H) =>
     (await h.client.collection("numberingLists")) as Array<{
       selfId: string;
       name: string;
       continueAcrossStories: boolean;
     }>;
+  const open = (h: H) => h.click(q(h, "[data-list-def-options]")!);
 
-  test("the document's list, by name", async () => {
+  test("the document's list, by name, with how it continues", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await mount();
+    const row = q(h, `[data-list-def="${h.scene.list}"]`)!;
+    expect(row.querySelector("[data-list-def-name]")!.textContent).toBe(
+      "Steps",
+    );
     expect(
-      h.root.querySelector(
-        `[data-list-def="${h.scene.list}"] [data-list-def-name]`,
-      )!.textContent,
-    ).toBe("Steps");
+      row
+        .querySelector("[data-list-def-continuity]")!
+        .getAttribute("data-list-def-continuity"),
+    ).toBe("restart");
   });
 
   test("New list creates one", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await mount();
     const from = h.mark();
-    await h.click(h.view.getByRole("button", { name: "New list" }));
+    await h.click(btn(h, "new-numbering-list"));
     expect(h.mutations(from)).toEqual([
       {
         op: "createNumberingList",
@@ -291,70 +319,75 @@ describe("Bullets & Numbering: list definitions", () => {
         },
       },
     ] as never);
-    expect((await lists(h)).map((l) => l.name)).toEqual(["Steps", "New list"]);
-    expect(h.root.querySelectorAll("[data-list-def]")).toHaveLength(2);
+    expect((await lists(h)).length).toBe(2);
   });
 
-  test("Rename: double-click the name, type, Enter", async () => {
+  test("Named list options: name and Across stories are a draft; Save writes them once", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await mount();
-    await h.user.dblClick(h.root.querySelector("[data-list-def-name]")!);
-    const input = h.view.getByRole("textbox", {
-      name: "list name",
-    }) as HTMLInputElement;
+    await open(h);
     const from = h.mark();
-    await typeText(h, input, "Chapters");
-    expect(h.mutations(from)).toEqual([edit(h, { name: "Chapters" })] as never);
-    expect((await lists(h))[0].name).toBe("Chapters");
-    expect(h.root.querySelector("[data-list-def-name]")!.textContent).toBe(
-      "Chapters",
+    const name = q<HTMLInputElement>(h, "[data-named-list-name]")!;
+    await h.user.clear(name);
+    await h.user.type(name, "Chapters");
+    await h.click(q(h, "[data-named-list-across-stories]")!);
+    expect(h.mutations(from)).toEqual([]);
+    await h.click(btn(h, "named-list-save"));
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "editNumberingList",
+        args: {
+          listId: h.scene.list,
+          spec: {
+            selfId: h.scene.list,
+            name: "Chapters",
+            continueAcrossStories: true,
+            continueAcrossDocuments: false,
+          },
+        },
+      },
+    ] as never);
+    const [list] = await lists(h);
+    expect(list!.name).toBe("Chapters");
+    expect(list!.continueAcrossStories).toBe(true);
+    expect(q(h, "[data-list-def-name]")!.textContent).toBe("Chapters");
+  });
+
+  test("Named list options: Cancel writes nothing and keeps the list", async () => {
+    covers("panel:paged.bullets-numbering");
+    const h = await mount();
+    await open(h);
+    const from = h.mark();
+    await h.click(q(h, "[data-named-list-across-stories]")!);
+    await h.click(btn(h, "named-list-cancel"));
+    expect(h.mutations(from)).toEqual([]);
+    expect((await lists(h))[0]!.continueAcrossStories).toBe(false);
+  });
+
+  test("across book documents is unavailable outside a book, and says why; the story break and the use count wait for the engine", async () => {
+    covers("panel:paged.bullets-numbering");
+    const h = await mount();
+    await open(h);
+    const docs = q<HTMLInputElement>(h, "[data-named-list-across-documents]")!;
+    expect(docs.disabled).toBe(true);
+    expect(q(h, "[data-named-list-editor]")!.textContent).toContain(
+      "Book continuation applies only to documents in the same ordered book.",
     );
-  });
-
-  test("Continuity: the switch continues numbers across stories", async () => {
-    covers("panel:paged.bullets-numbering");
-    const h = await mount();
-    const sw = h.root.querySelector("[data-list-def-continuity]")!;
-    expect(sw.getAttribute("aria-checked")).toBe("false");
-    const from = h.mark();
-    await h.click(sw);
-    expect(h.mutations(from)).toEqual([
-      edit(h, { continueAcrossStories: true }),
-    ] as never);
-    expect((await lists(h))[0].continueAcrossStories).toBe(true);
-    expect(
-      h.root
-        .querySelector("[data-list-def-continuity]")!
-        .getAttribute("aria-checked"),
-    ).toBe("true");
-  });
-
-  test("Assign: the list goes on the caret's paragraph", async () => {
-    covers("panel:paged.bullets-numbering");
-    const h = await editing();
-    const from = h.mark();
-    await h.click(h.root.querySelector("[data-list-def-assign]")!);
-    expect(h.mutations(from)).toEqual([
-      set(h, "paragraphAppliedNumberingList", {
-        type: "text",
-        value: h.scene.list,
-      }),
-    ] as never);
+    expect(q(h, '[data-named-list-used-by="unknown"]')!.textContent).toBe(
+      "Unknown",
+    );
+    expect(q(h, '[data-named-list-story-break="unavailable"]')).not.toBeNull();
   });
 
   test("Delete removes the list", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await mount();
     const from = h.mark();
-    await h.click(
-      h.view.getByRole("button", { name: "Delete list definition" }),
-    );
+    await h.click(h.view.getByRole("button", { name: "Delete list" }));
     expect(h.mutations(from)).toEqual([
       { op: "deleteNumberingList", args: { listId: h.scene.list } },
     ] as never);
     expect(await lists(h)).toEqual([]);
-    expect(h.root.querySelector("[data-empty-list-definitions]")).not.toBe(
-      null,
-    );
+    expect(q(h, "[data-empty-list-definitions]")).not.toBeNull();
   });
 });
