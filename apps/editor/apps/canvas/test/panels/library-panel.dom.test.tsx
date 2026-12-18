@@ -147,13 +147,11 @@ describe("Library panel", () => {
     }) as typeof confirm;
     // Restore… asks in the panel first, and says what restoring does.
     await h.click(versions(h)[1].querySelector("[data-library-restore]")!);
-    const confirm = versions(h)[1].querySelector(
-      "[data-library-restore-confirm]",
-    )!;
-    expect(confirm.textContent).toContain(
+    const ask = versions(h)[1].querySelector("[data-library-restore-confirm]")!;
+    expect(ask.textContent).toContain(
       "Restoring creates a new version. Today's edits remain in history.",
     );
-    await h.click(confirm.querySelector("[data-library-restore-go]")!);
+    await h.click(ask.querySelector("[data-library-restore-go]")!);
     await h.settle();
     expect(asked).toHaveLength(1);
     const log = await lib.log(entry.id);
