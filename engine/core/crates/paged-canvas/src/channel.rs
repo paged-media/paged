@@ -52,6 +52,8 @@ pub mod protocol_history;
 pub use fonts::{FontAlert, FontFaceResolution, FontSummary, FontUse};
 mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
+mod planar;
+pub use planar::{PlanarFaceWire, PlanarGapWire, PlanarRegionsResult};
 
 // MainToWorker / WorkerToMain are `#[serde(flatten)]`-style structs
 // over a discriminated union (`MainToWorkerKind` / `WorkerToMainKind`).
@@ -4530,59 +4532,6 @@ pub struct NearestPathPointResult {
     pub t: f32,
     pub point: [f32; 2],
     pub distance: f32,
-}
-
-/// B-22 (protocol v57) — one face of a planar arrangement: a connected
-/// region of the plane whose containment signature is constant.
-///
-/// Coordinates are in the same RAW path space `PathAnchors` reports
-/// (per-element `ItemTransform`s are not composed in — the arrangement
-/// runs on the anchors as stored, exactly like `pathfinderBoolean`).
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct PlanarFaceWire {
-    /// Stable id — `"<signature>#<component>"`, e.g. `"0-1#0"`. Stable
-    /// across calls with the same inputs, which is what lets a hover
-    /// query's id ride straight into `pathfinderFaces`.
-    pub id: String,
-    /// Indices into the REQUEST's `element_ids` whose interior contains
-    /// this face.
-    pub signature: Vec<u32>,
-    /// The face outline (closed). A face with holes carries them as
-    /// extra contours.
-    pub anchors: Vec<PathAnchorTriple>,
-    /// Per-contour boundaries into `anchors`.
-    pub subpath_starts: Vec<u32>,
-    /// Unsigned area, outer contour minus holes.
-    pub area: f32,
-    /// A point strictly inside the face — what a hover highlight or a
-    /// fill drop can key off without re-deriving containment.
-    pub inside: [f32; 2],
-}
-
-/// B-22 (protocol v57) — `RequestPlanarRegions` reply.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct PlanarRegionsResult {
-    /// `false` when the request could not be answered at all — no
-    /// document, an id that doesn't resolve, or more inputs than the
-    /// kernel's cap. `reason` says which. Never a truncated answer.
-    pub found: bool,
-    /// Populated when `found`. With a `point` in the request this holds
-    /// at most one face (empty means the point is outside every input).
-    pub faces: Vec<PlanarFaceWire>,
-    /// How many inputs the arrangement was built from.
-    pub input_count: u32,
-    /// `true` when the resolved faces tile the union of the inputs.
-    /// `false` flags that the enumeration missed a sliver — the faces
-    /// listed are all real, the list just isn't exhaustive. Always
-    /// `true` for a point query (one face is not a tiling claim).
-    pub complete: bool,
-    /// Why `found` is false. `None` on success.
-    #[serde(default)]
-    pub reason: Option<String>,
 }
 
 /// Phase 4 Step 2 — per-rebuild layout cache statistics.

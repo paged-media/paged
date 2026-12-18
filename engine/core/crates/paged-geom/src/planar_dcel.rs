@@ -73,7 +73,7 @@ pub(crate) const MERGE_EPS: f64 = 1.0 / 512.0;
 /// Two edges between the same vertices whose curves stay this close
 /// (pt) at their quarter points are one edge. The grid step: anything
 /// thinner is a lens no face can be resolved in anyway.
-const COINCIDENT_EPS: f64 = 2.0 / 64.0;
+pub(crate) const COINCIDENT_EPS: f64 = 2.0 / 64.0;
 
 /// A vertex this close (pt) to an edge lies ON it: half the 1/64 pt grid.
 const ON_EDGE_EPS: f64 = 1.0 / 128.0;
@@ -200,12 +200,12 @@ impl Cubic {
     }
 }
 
-fn dist(a: P, b: P) -> f64 {
+pub(crate) fn dist(a: P, b: P) -> f64 {
     ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
 }
 
 /// Distance from `p` to a polyline.
-fn dist_to_polyline(p: P, poly: &[P]) -> f64 {
+pub(crate) fn dist_to_polyline(p: P, poly: &[P]) -> f64 {
     let mut best = f64::INFINITY;
     for w in poly.windows(2) {
         let (a, b) = (w[0], w[1]);
