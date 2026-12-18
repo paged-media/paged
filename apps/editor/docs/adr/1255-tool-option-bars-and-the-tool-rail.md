@@ -8,7 +8,7 @@
   `packages/shell/src/chrome/ToolOptionsPopover.tsx` (`ToolOptionControl`),
   `packages/shell/src/tools/tool-options.ts`; the Polygon, Pencil and Measure tools of
   `packages/tools`; the rail, `packages/shell/src/chrome/rail/` (`arrangement.ts`,
-  `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.30, 09.31, 09.34); ch10 (10.01–10.06).
+  `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.30, 09.31, 09.33, 09.34, 09.36); ch10 (10.01–10.06).
 
 ## Context
 
@@ -83,6 +83,18 @@ inset only while Star is on), offers presets beside a field and lets a tool show
     or pin its slot, finds a tool by name or key, sets the layout and what a family opens with,
     orders the pins, and lists the planned tools, inert and without their reserved keys, under
     "Unavailable in this build" (ADR 207, amendment of 2026-12-18): no slot shows a planned tool.
+
+11. **The Eyedropper's bar says what a sample applies.** A pixel sample sets one paint, the one
+    Apply to names (fill or stroke), on the selection and as the document default, and nothing
+    else; Object appearance copies the look less what the target keeps (Opacity and Effects:
+    Copy or Keep, `sampledStyleKeeping` in `platform/shared/helpers`). The bar's Preview readout
+    shows the last sample: a pixel's color, or what an object's look would apply, which an
+    Alt+click reviews without applying it.
+12. **The Zoom tool's bar is the view's.** The zoom field, the screen-mode menu and the soft-proof
+    switch register for `tool:paged.tool.zoom` (`control-bar/view-tool.tsx`): the same components
+    as the rail's foot and the mode switcher, so there is one zoom, one screen mode and one proof.
+    The screen-mode menu takes the focus when it opens and gives it back to its button on Escape
+    or a pick.
 
 ## Consequences
 
