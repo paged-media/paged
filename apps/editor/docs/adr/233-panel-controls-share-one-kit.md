@@ -1,7 +1,8 @@
 # ADR 233 — Panel controls share one kit: named by their row, refusals in words
 
 - **Status:** Accepted 2026-10-19. Amended 2026-12-17: a destructive action asks with a stable
-  confirmation, not a timed second click (see ADR 1248).
+  confirmation, not a timed second click (see ADR 1248). Amended 2026-12-18: the kit's
+  interaction states (see the second amendment).
 - **Scope:** `platform/shared/panel-kit` (`@paged-media/panel-kit`, internal, docs/adr/PM-0002),
   the shell's label rows (`catalog/leaves.tsx`, `catalog/property-field.tsx`,
   `components/cockpit/kit.tsx`), the input primitives of `packages/ui`, and every editor and
@@ -99,3 +100,28 @@ Amended 2026-12-17 by the Direct Layout decisions, see [ADR 1248](1248-direct-la
    four seconds, Escape, the show remains, a new selected show never inherits the pending
    confirmation; the re-check; one confirmation at a time), and the module panel tests that
    delete or replace.
+
+## Amendment (2026-12-18): the kit's interaction states (Direct Layout §32)
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md):
+
+1. **Destructive.** A confirmation's re-check may be asynchronous (its action is `aria-busy`
+   while it runs). Layers' delete asks through the kit: the layer and its object count, Undo,
+   Cancel first, identity and count read again before it runs; a count that cannot be read
+   offers Retry and "Delete anyway".
+2. **Temporarily disabled.** `IconButton` and `ConfirmButton` take `unavailable`: the button
+   stays focusable, `aria-disabled`, described by the reason, and a press runs nothing.
+3. **Collections.** `EmptyCollection` says what belongs in a list and offers one creation or
+   import route (none for a browse-only role, which keeps browsing); `NoResults` keeps the
+   query, names the filters and offers Clear filters, which returns the focus to the search;
+   `offersSearch` keeps a search away until there are items. `LoadFailed` says that nothing in
+   the document changed, and its Retry runs one read at a time. `useCollectionRead` numbers its
+   reads, so an older answer that lands late is dropped, and keeps the last rows with their
+   revision while a read runs.
+4. **Selected.** A list of pickable rows (`ListRows`) is one tab stop, moved by the arrows,
+   Home and End; the picked row is tinted and barred, the canvas selection's row is marked.
+5. **Composition.** The collection filter, the panels' searches and a list rename leave Enter
+   and Escape to an input method that is composing.
+6. **Tests:** `platform/shared/panel-kit/test/states.dom.test.tsx`, and in the editor
+   `apps/canvas/test/states/collection-states`, `collection-loading`, `action-destructive` and
+   `action-temporarily-disabled` (`.dom.test.tsx`).
