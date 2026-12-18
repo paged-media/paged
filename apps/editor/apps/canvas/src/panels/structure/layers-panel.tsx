@@ -332,16 +332,17 @@ const layersSchema = (strings: Strings): ShellPanelSchema => ({
  *  is exactly what lets one renderer draw both. */
 type LayerRow = LayerSummary;
 
-/** The writes a panel command goes through (`run` below). */
+/** The writes a panel command goes through (`run` below); true when the
+ *  write landed. */
 type RunWrite = (
   mutation: Mutation,
   what: string,
   objectOps?: readonly ShellObjectOp[],
-) => Promise<void>;
+) => Promise<boolean>;
 
 /** Delete layer `id`; the engine deletes the page items on it with it,
  *  in one undo step. */
-function removeLayer(run: RunWrite, id: string): Promise<void> {
+function removeLayer(run: RunWrite, id: string): Promise<boolean> {
   return run(
     { op: "layerRemove", args: { layerId: id } } as Mutation,
     "layerRemove",
@@ -470,6 +471,7 @@ export function LayersPanel(_: PanelProps) {
           out.error,
         );
       }
+      return out.applied;
     },
     [mutate],
   );
@@ -646,8 +648,7 @@ export function LayersPanel(_: PanelProps) {
           // Done: say what went, offer Undo, and keep the focus in the
           // panel when it was on the row that went.
           const removed = async () => {
-            await removeLayer(run, payload);
-            if (rowById(payload)) return;
+            if (!(await removeLayer(run, payload))) return;
             feedback.report({
               action: t(M.deleteAction, { name }),
               outcome: "success",
@@ -661,8 +662,12 @@ export function LayersPanel(_: PanelProps) {
               source: "paged.layers",
               key: `paged.layers|remove|${payload}`,
             });
+            // The focus on the row that goes (its Delete) would fall to the
+            // page with it: the panel's next control takes it.
             const at = document.activeElement;
-            if (!at || at === document.body || !at.isConnected)
+            const onRow =
+              at?.closest(`[data-list-row="${CSS.escape(payload)}"]`) != null;
+            if (!at || at === document.body || !at.isConnected || onRow)
               addRef.current?.focus();
           };
           if (count === null || count > 0) {
@@ -727,6 +732,11 @@ export function LayersPanel(_: PanelProps) {
     return () => handles.forEach((h) => h.dispose());
   }, [registries, run, rowById, objectModel, feedback]);
 
+  // The page items' writes go through the same door; they need no answer.
+  const runObjects = async (mutation: Mutation, what: string) => {
+    await run(mutation, what);
+  };
+
   const onAdd = () => {
     void registries.commands.invoke(LAYERS_ADD_COMMAND);
   };
@@ -784,7 +794,7 @@ export function LayersPanel(_: PanelProps) {
       {/* WP4.6 — the page items on each layer (sublayers, select by row,
           locate, target circles, drag reorder). Core's rows only: an edit
           context answering the layer list owns its own items. */}
-      {!provider && rows && <LayerObjects layers={rows} run={run} />}
+      {!provider && rows && <LayerObjects layers={rows} run={runObjects} />}
       {!provider && rows && rows.length > 0 && <LayerOptions rows={rows} />}
     </div>
   );
