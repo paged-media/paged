@@ -2685,7 +2685,7 @@
       "source": "apps/editor/apps/canvas/src/panels/open-recent-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/open-recent-dialog.tsx`, `session-continuity.ts:openRecent`",
       "delta": "Name where each row lives; search; \"Locate file\" for expired access (today it only warns `noPermission`); focus returns to the row."
     },
@@ -2724,7 +2724,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CommandPalette.tsx",
       "track": "MN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`chrome/CommandPalette.tsx` (`GO_TO_PAGE_COMMAND`, recents, local search)",
       "delta": "Direct navigation ranked first; localised aliases; IME Enter guard (R10); Back exists (`paged.view.navigateBack`)."
     },
@@ -2776,7 +2776,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FileDrop.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`FileDrop.tsx`, `resolveDropIntent` (ADR 1205 ghost label, `replace-frame-content`)",
       "delta": "Optional confirmation sheet: crop preview, New frame option, keep effects, Cancel."
     },
@@ -2880,7 +2880,7 @@
       "source": "apps/editor/apps/canvas/src/panels/library-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`compare/compare-dialog.tsx`, `side-engine.ts` (ADR 1234/1235; \"No page {n} here\")",
       "delta": "Opened from the timeline, recovery and variants, not `library-panel.tsx`. Sync page and zoom; highlight both locations; return to the original canvas position."
     },
@@ -2906,7 +2906,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ExportPdfDialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ExportPdfDialog.tsx` (ADR 1221 single flow; pure live readiness `lib/export-readiness.ts`)",
       "delta": "Review / Options / Checks layout; \"active output job\" concept; review repeats the filename."
     },
@@ -2984,7 +2984,7 @@
       "source": "apps/editor/packages/shell/src/chrome/EngineFailureNotice.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`EngineFailureNotice.tsx` (host `setEngineRestart`)",
       "delta": "Show the last confirmed recovery point and revision, or say none is confirmed; Copy report."
     },
@@ -3127,7 +3127,7 @@
       "source": "apps/editor/apps/canvas/src/embed/frame.ts",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`embed/frame.ts`, `bridge.ts`, `connect.ts`",
       "delta": "Validate each message type's shape. Add a diagnostics message: isolation, worker, fonts, engine, profile and role, storage callback, and region commands that have no handler. Keep host policy errors apart from document errors."
     },
@@ -3630,7 +3630,7 @@
       "reg": "paged.appearance",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "appearance-panel.tsx",
       "delta": "The ADR 312 stack exists. Lead with it instead of the empty prompt. Add keyboard layer targeting, canvas highlight, hide/show preview and a link to Transparency."
     },
@@ -3924,7 +3924,7 @@
       "reg": "paged.transparency",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "transparency-panel.tsx",
       "delta": "Shared Object/Stroke/Fill/Text target selector. Today it writes the object level only (ADR 309). Add a reason text for disabled Make mask."
     },
