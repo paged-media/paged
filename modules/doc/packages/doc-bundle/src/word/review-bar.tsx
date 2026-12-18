@@ -33,6 +33,7 @@ import type {
   ControlGroupContribution,
   ControlProps,
 } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import type { CSSProperties } from "react";
@@ -191,7 +192,7 @@ export function reviewBarContributions(
       original: strings.t(REVIEW.markupOriginal),
     };
     return (
-      <select
+      <FieldSelect
         data-word-bar="markup"
         aria-label={strings.t(REVIEW.markup)}
         value={s.view}
@@ -208,7 +209,7 @@ export function reviewBarContributions(
             {label[v]}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
   }
 
@@ -217,7 +218,7 @@ export function reviewBarContributions(
     const { s, author } = useReview();
     const total = s.changes.length;
     return (
-      <select
+      <FieldSelect
         data-word-bar="author"
         aria-label={strings.t(REVIEW.author)}
         value={author}
@@ -239,7 +240,7 @@ export function reviewBarContributions(
             })}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
   }
 
