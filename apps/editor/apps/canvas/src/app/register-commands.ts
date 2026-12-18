@@ -170,7 +170,7 @@ import type { ProblemsStore } from "../panels/review/problems-store";
 import { recordCompatReport } from "../panels/review/compatibility-report-store";
 import { ADD_CONSTRAINT_COMMAND } from "../constraints/add-constraint";
 import { pageStep, selectionRect, spreadRect } from "../ui/fit-views";
-import { openScreenCalibration } from "../panels/view/screen-calibration-dialog";
+import { openScreenCalibration } from "../panels/view/screen-calibration-command";
 import { documentBounds, fitCamera, layoutPages } from "../ui/layout";
 import {
   SELECT_ALL_COMMAND,

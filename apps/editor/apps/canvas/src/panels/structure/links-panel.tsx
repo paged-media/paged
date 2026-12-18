@@ -42,7 +42,13 @@
 // with `{ link }` — the panel branches on what the row offers, never on
 // who served it.
 
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 
 import {
   ListRows,
@@ -79,14 +85,15 @@ import {
 } from "./links/links-model";
 import { LINKS as M } from "./links/messages";
 import { previewRelink, relinkPlacements } from "./links/relink-placements";
-import {
-  buttonStyle,
-  primaryStyle,
-  RelinkReview,
-  type RelinkReviewState,
-} from "./links/relink-review";
+import { buttonStyle, primaryStyle } from "./links/button-styles";
+import type { RelinkReviewState } from "./links/relink-review";
 import { placementElement, usePlacementPages } from "./links/use-link-places";
 import { pickLink, pickedLink, subscribePickedLink } from "./link-focus";
+
+// The relink review shows only after a relink is previewed: it loads then.
+const RelinkReview = lazy(() =>
+  import("./links/relink-review").then((m) => ({ default: m.RelinkReview })),
+);
 
 /** The export check's resolution floor (the readiness check's
  *  `LOW_RES_PPI`): the target when the output job names none. */
@@ -486,14 +493,16 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
             : strings.t(M.previewNoteNoPage)}
         </p>
       )}
-      {review && (
-        <RelinkReview
-          review={review}
-          busy={busy}
-          onApply={() => void applyRelink()}
-          onCancel={() => setReview(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {review && (
+          <RelinkReview
+            review={review}
+            busy={busy}
+            onApply={() => void applyRelink()}
+            onCancel={() => setReview(null)}
+          />
+        )}
+      </Suspense>
       {notice !== null && (
         <p data-link-notice="" role="status" style={noteStyle}>
           {notice}

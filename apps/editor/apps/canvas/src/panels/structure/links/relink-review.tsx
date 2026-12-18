@@ -28,6 +28,7 @@ import { StatusLine } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { PickedFile } from "../../../document/shell-file-picker";
+import { buttonStyle, primaryStyle } from "./button-styles";
 import { LINKS } from "./messages";
 import type { RelinkPreview } from "./relink-placements";
 
@@ -136,23 +137,4 @@ const previewStyle: CSSProperties = {
 const mutedStyle: CSSProperties = {
   fontSize: 11,
   color: "var(--pg-muted-fg)",
-};
-
-export const buttonStyle: CSSProperties = {
-  font: "12px var(--font-sans)",
-  height: 26,
-  padding: "0 10px",
-  borderRadius: 4,
-  border: "1px solid var(--pg-border)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  cursor: "pointer",
-};
-
-export const primaryStyle: CSSProperties = {
-  ...buttonStyle,
-  border: "1px solid transparent",
-  background: "var(--pg-primary)",
-  color: "var(--pg-primary-fg)",
-  fontWeight: 600,
 };

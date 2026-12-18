@@ -122,7 +122,7 @@ import { PlaygroundController } from "../playground/PlaygroundController";
 import { SampleLink } from "../samples/SampleLink";
 import { debugFlag } from "./debug-flags";
 import { IframeScriptBridge } from "../playground/IframeScriptBridge";
-import { ScreenCalibrationDialog } from "../panels/view/screen-calibration-dialog";
+import { ScreenCalibrationDialog } from "../panels/view/screen-calibration-command";
 import { CorpusPicker } from "../ui/CorpusPicker";
 import { templateFieldsContribution } from "../overlays/template-fields";
 import { xrayOverlayContribution } from "../overlays/xray-overlay";
