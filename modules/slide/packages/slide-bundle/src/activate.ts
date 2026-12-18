@@ -87,9 +87,11 @@ import { makeSlidesPanel } from "./panels/slides-panel.js";
 import { SlidesStore } from "./slides-model.js";
 import {
   contributeShow,
+  SHOW_CMD,
   showTypedCommands,
   SORTER_VIEW,
 } from "./show/contribute.js";
+import { contributeDeckBar } from "./bar/deck-bar.js";
 import { SHOW } from "./messages.js";
 import { makeSlideSorter } from "./views/slide-sorter.js";
 import { makeSlideMaster } from "./views/slide-master.js";
@@ -686,6 +688,16 @@ export function activate(host: BundleHost): BundleHandle {
       playCustom = null;
       show.dispose();
     });
+    // Direct Layout 09.67 — the deck's bar (its context is the deck's).
+    if (deckContext) {
+      const bar = contributeDeckBar(host, {
+        store,
+        previewTransition: () => show.previewTransition(),
+        showFromCurrent: () => show.run(SHOW_CMD.fromCurrent),
+        notesPanel: host.supports("shell.openPanel@1") ? NOTES_PANEL_ID : null,
+      });
+      disposers.push(() => bar.dispose());
+    }
   }
 
   // Slide ADR 712 — Presentations ▸ Slide master (a module view) and Reset Slide.
