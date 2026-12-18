@@ -1294,7 +1294,7 @@ const selectionCarriers = async (
  *  override. Returns the new style, or null on a refusal. */
 export async function applySaveGraphicStyle(
   host: BundleHost,
-  payload?: { name?: unknown },
+  payload?: { name?: unknown; link?: unknown },
 ): Promise<GraphicStyle | null> {
   const label = SAVE_GRAPHIC_STYLE_COMMAND_ID;
   const carriers = await selectionCarriers(host, label);
@@ -1320,7 +1320,9 @@ export async function applySaveGraphicStyle(
   ) {
     return null;
   }
-  await linkAll(host, carriers, style, label);
+  // `link: false` (Direct Layout 24.02, "Save as new"): the style is
+  // saved and the selection keeps whatever link and local edits it has.
+  if (payload?.link !== false) await linkAll(host, carriers, style, label);
   return style;
 }
 

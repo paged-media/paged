@@ -4,7 +4,11 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { DEFAULT_BRUSH_DYNAMICS, cloneDynamics } from "../src/brush-dynamics";
+import {
+  DEFAULT_BRUSH_DYNAMICS,
+  SYMMETRY_KINDS,
+  cloneDynamics,
+} from "../src/brush-dynamics";
 import {
   PresetFormatError,
   addPreset,
@@ -14,10 +18,12 @@ import {
   deserializePresets,
   movePreset,
   nextPresetId,
+  presetFromBrush,
   renamePreset,
   serializePresets,
   type UserBrushPreset,
 } from "../src/brush-presets";
+import { abrImportNotes, abrOmissions } from "../src/brush-preset-export";
 
 const user = (id: string, name = id): UserBrushPreset => ({
   id,
@@ -236,5 +242,76 @@ describe("the own format", () => {
         deserializePresets(mutate((d) => (d.presets[0].source = "magic"))),
       ),
     ).toEqual(["not-in-list", "presets[0].source"]);
+  });
+});
+
+describe("what an .abr export leaves out", () => {
+  it("names the texture, a dual tip's image, symmetry and Lock Transparent Pixels", () => {
+    const plain = user("a");
+    expect(abrOmissions(plain)).toEqual([]);
+    const d = cloneDynamics(DEFAULT_BRUSH_DYNAMICS);
+    d.texture.enabled = true;
+    d.dual.enabled = true;
+    d.dual.bitmap = {
+      id: "b",
+      width: 1,
+      height: 1,
+      alpha: new Uint8Array([255]),
+    };
+    d.symmetry.kind = SYMMETRY_KINDS.find((k) => k !== "off")!;
+    d.lockAlpha = true;
+    expect(abrOmissions({ ...plain, dynamics: d })).toEqual([
+      "texture",
+      "dualTip",
+      "symmetry",
+      "lockAlpha",
+    ]);
+    // A dual tip without its own image is written as a round tip: kept.
+    d.dual.bitmap = null;
+    expect(abrOmissions({ ...plain, dynamics: d })).not.toContain("dualTip");
+  });
+
+  it("an import's losses read as one sentence, and none as nothing", () => {
+    expect(abrImportNotes([])).toBe("");
+    expect(abrImportNotes(["Chalk: bristle tip", "HierarchyUnbalanced"])).toBe(
+      " Not carried over: Chalk: bristle tip; HierarchyUnbalanced.",
+    );
+  });
+});
+
+describe("Save preset", () => {
+  it("keeps the brush as it is now, a sampled tip under the new id", () => {
+    const d = cloneDynamics(DEFAULT_BRUSH_DYNAMICS);
+    d.scatter.enabled = true;
+    d.scatter.amount.jitter = 0.6;
+    d.bitmap = {
+      id: "user-1",
+      width: 1,
+      height: 1,
+      alpha: new Uint8Array([9]),
+    };
+    const list = [user("user-1"), user("user-4")];
+    const brush = {
+      size: 20,
+      hardness: 0.3,
+      spacing: 0.2,
+      opacity: 0.9,
+      flow: 0.8,
+    };
+    const p = presetFromBrush(list, brush, d, "  Grain  ");
+    expect(p).toMatchObject({
+      id: "user-5",
+      name: "Grain",
+      source: "defined",
+      params: brush,
+    });
+    expect(p.dynamics.scatter).toMatchObject({
+      enabled: true,
+      amount: { jitter: 0.6 },
+    });
+    expect(p.dynamics.bitmap?.id).toBe("user-5");
+    // The live dynamics are not shared with the preset.
+    expect(d.bitmap.id).toBe("user-1");
+    expect(presetFromBrush(list, brush, d).name).toBe("Brush 3");
   });
 });
