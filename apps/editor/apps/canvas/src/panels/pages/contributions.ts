@@ -22,7 +22,6 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { ArtboardsPanel } from "./artboards-panel";
 import { DocumentMapPanel } from "./document-map-panel";
 import {
   DocumentSetupPanel,
@@ -32,7 +31,7 @@ import { MasterPagesPanel } from "./master-pages-panel";
 import { NavigatorPanel } from "./navigator-panel";
 import { PagesListPanel } from "./pages-list-panel";
 import { SpreadsPanel } from "./spreads-panel";
-import { VariantsPanel } from "../lazy-panels";
+import { ArtboardsPanel, VariantsPanel } from "../lazy-panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

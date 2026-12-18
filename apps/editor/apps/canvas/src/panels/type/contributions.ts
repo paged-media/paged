@@ -22,7 +22,6 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { BulletsPanel } from "./bullets-panel";
 import { CharacterPanel } from "./character-panel";
 import { ConditionSetsPanel } from "./condition-sets-panel";
 import { ConditionsPanel } from "./conditions-panel";
@@ -33,7 +32,7 @@ import { ParagraphPanel } from "./paragraph-panel";
 import { TabsPanel } from "./tabs-panel";
 import { TextFrameOptionsPanel } from "./text-frame-options-panel";
 import { TextWrapPanel } from "./text-wrap-panel";
-import { TypographyPanel } from "../lazy-panels";
+import { BulletsPanel, TypographyPanel } from "../lazy-panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
