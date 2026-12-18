@@ -42,7 +42,7 @@
 // when no bundle registered it. Converting the stack into adjustment
 // layers needs a door the image module does not offer yet.
 
-import { ColorInput } from "@paged-media/panel-kit";
+import { ColorInput, FieldSelect } from "@paged-media/panel-kit";
 import { NumberInput } from "@paged-media/ui";
 import { useState } from "react";
 
@@ -750,7 +750,7 @@ function StackEditor({ field }: { field: ObjectField }) {
     <ObjectFieldFrame field={field}>
       <div data-adjust-stack="" data-adjust-count={stack.length}>
         <div className="flex gap-1.5 pb-2">
-          <select
+          <FieldSelect
             data-adjust-add=""
             aria-label={strings.t(M.add)}
             className={select}
@@ -769,8 +769,8 @@ function StackEditor({ field }: { field: ObjectField }) {
                 {strings.t(M[o.label])}
               </option>
             ))}
-          </select>
-          <select
+          </FieldSelect>
+          <FieldSelect
             data-adjust-preset=""
             aria-label={strings.t(M.preset)}
             className={select}
@@ -789,7 +789,7 @@ function StackEditor({ field }: { field: ObjectField }) {
                 {strings.t(M[p.label])}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
         {mixed && (
           <EachPicture

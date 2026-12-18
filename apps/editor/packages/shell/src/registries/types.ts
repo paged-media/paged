@@ -132,7 +132,13 @@ export function entryApplies(
 export interface EntryCommands {
   get(id: string): { when?: VisibilityPredicate } | undefined;
   offered?(id: string): boolean;
-  applicability?(id: string): { state: string; reason?: string };
+  applicability?(
+    id: string,
+    editor?: unknown,
+  ): {
+    state: string;
+    reason?: string;
+  };
 }
 
 /**
@@ -150,7 +156,9 @@ export function entryApplicability(
   if (!isEnabled(entryWhen, getState))
     return { state: "disabled", reason: t(APPLICABILITY.notHere) };
   if (commands.applicability) {
-    const verdict = commands.applicability(command);
+    // The editor the entry is asked about, not the registry's own: a
+    // surface asks while it renders.
+    const verdict = commands.applicability(command, getState?.());
     return verdict as {
       state: "here" | "elsewhere" | "absent" | "disabled";
       reason?: string;

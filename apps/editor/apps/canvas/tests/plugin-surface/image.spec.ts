@@ -129,18 +129,20 @@ const EXPORTERS = [
 ] as const;
 const EDIT_CONTEXT = "rasterImage";
 
-/** The six the coverage gate reported as never named — four rail slots of
- *  their own plus two flyout members. */
+/** The six the coverage gate reported as never named. Since Direct Layout
+ *  10.13 they are one family, Image · Selections, in one rail slot whose
+ *  face is the Rectangular marquee; the other five are its flyout members
+ *  (image glue `tool-families.ts`). */
 const SELECTION_TOOLS = [
   { id: "media.paged.image.tool.marqueeRect", key: "y", ownSlot: true },
   {
     id: "media.paged.image.tool.marqueeEllipse",
     key: "shift+y",
-    ownSlot: true,
+    ownSlot: false,
   },
-  { id: "media.paged.image.tool.lasso", key: "shift+l", ownSlot: true },
+  { id: "media.paged.image.tool.lasso", key: "shift+l", ownSlot: false },
   { id: "media.paged.image.tool.polygonal-lasso", key: null, ownSlot: false },
-  { id: "media.paged.image.tool.magicWand", key: "shift+w", ownSlot: true },
+  { id: "media.paged.image.tool.magicWand", key: "shift+w", ownSlot: false },
   { id: "media.paged.image.tool.quickSelect", key: null, ownSlot: false },
 ] as const;
 
@@ -358,9 +360,9 @@ test.describe("plugin surface · paged.image", () => {
       ).toHaveCount(1, { timeout: 10_000 });
     }
 
-    // The two flyout members share a slot with their group's default, so
-    // their id must NOT also appear as a second slot — that would mean the
-    // rail grew a slot per tool and the grouping never took.
+    // The flyout members share a slot with their family's face, so their
+    // id must NOT also appear as a second slot — that would mean the rail
+    // grew a slot per tool and the grouping never took.
     for (const tool of SELECTION_TOOLS.filter((t) => !t.ownSlot)) {
       await expect(
         page.locator(`[data-tool-slot="${tool.id}"]`),

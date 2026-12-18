@@ -26,7 +26,7 @@
 // back and commits nothing.
 
 import { useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import type { InputHTMLAttributes, KeyboardEvent } from "react";
 
 import { NumericField, type NumericCommitMeta } from "./NumericField";
 
@@ -50,6 +50,51 @@ export interface SliderFieldProps {
   onCancelPreview?: (meta: NumericCommitMeta) => void;
   /** Data attributes on the slider row. */
   dataAttributes?: Readonly<Record<string, string | undefined>>;
+}
+
+export interface SliderProps extends Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  "type" | "value" | "defaultValue" | "onChange" | "min" | "max" | "step"
+> {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  /** The value in words ("125 %"), where the position is not the value
+   *  itself (a zoom's logarithmic track). */
+  valueText?: string;
+  /** Every position the thumb moves to. */
+  onChange: (value: number) => void;
+}
+
+/** The slider alone: the thumb of `SliderField`, for a value whose number
+ *  is shown elsewhere (a zoom with its own percentage field) or that is
+ *  read off what it moves (a calibration bar). The rest of its props go
+ *  on the input. */
+export function Slider({
+  value,
+  min,
+  max,
+  step,
+  valueText,
+  onChange,
+  style,
+  ...rest
+}: SliderProps) {
+  return (
+    <input
+      {...rest}
+      type="range"
+      data-slider-thumb=""
+      min={min}
+      max={max}
+      step={step}
+      value={value}
+      aria-valuetext={valueText ?? rest["aria-valuetext"]}
+      onChange={(e) => onChange(Number(e.target.value))}
+      style={{ accentColor: "var(--pg-primary)", ...style }}
+    />
+  );
 }
 
 const DRAG_KEYS = new Set([
@@ -155,26 +200,20 @@ export function SliderField(props: SliderFieldProps) {
       {...props.dataAttributes}
       style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}
     >
-      <input
-        type="range"
-        data-slider-thumb=""
+      <Slider
         aria-label={label}
-        aria-valuetext={shown === null ? undefined : text(shown)}
+        valueText={shown === null ? undefined : text(shown)}
         min={min}
         max={max}
         step={step}
         disabled={disabled}
         value={shown ?? min}
-        onChange={(e) => move(Number(e.target.value))}
+        onChange={move}
         onPointerUp={release}
         onKeyDown={onKeyDown}
         onKeyUp={onKeyUp}
         onBlur={release}
-        style={{
-          flex: "1 1 auto",
-          minWidth: 60,
-          accentColor: "var(--pg-primary)",
-        }}
+        style={{ flex: "1 1 auto", minWidth: 60 }}
       />
       <NumericField
         value={shown}

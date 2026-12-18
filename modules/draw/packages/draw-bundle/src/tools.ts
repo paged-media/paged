@@ -16,11 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The paged.draw tool catalog — namespaced under the manifest id,
-// joining the rail's existing "pen" flyout slot (group = slot).
-// Division of labor (editor W2.5): the PEN itself is a built-in
-// core-document tool (group default, authors NEW paths); this bundle
-// contributes the three anchor-EDITING companions in the same slot.
+// The paged.draw tool catalog — namespaced under the manifest id. Each
+// tool's rail slot, family and sub-section are written in one table,
+// `tool-families.ts` (Direct Layout 10.07–10.12): the brief's six Draw
+// families, one slot each. Division of labor (editor W2.5): the PEN
+// itself is a built-in core-document tool (authors NEW paths); this
+// bundle contributes the anchor-EDITING companions (Anchors and paths).
 // Registered through `contributeTool` so each entry carries its
 // activation command + text-suppressed shortcut (the host only
 // auto-wires shortcuts for startup tools — BREAKAGE_LOG B-15).
@@ -37,6 +38,8 @@ import type {
   ToolContribution,
 } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
+
+import { placeDrawTool, type DrawToolSpec } from "./tool-families";
 
 import { createAnchorEditHandler } from "./handlers/anchors";
 import {
@@ -87,12 +90,6 @@ import {
 
 /** The tool names, read in the editor's locale when the bundle activates. */
 const M = defineMessages("draw.tools", {
-  // The family of each tool that sits in a core slot (Direct Layout
-  // 10.07, 10.09, 10.11): the core card lists it under this name. The
-  // tools keep their slots until Draw's own families are built.
-  familyAnchorsAndPaths: "Draw · Anchors and paths",
-  familyRegionsAndCuts: "Draw · Regions and cuts",
-  familyRepeatAndSpace: "Draw · Repeat and space",
   addAnchor: "Add Anchor Point",
   deleteAnchor: "Delete Anchor Point",
   convertAnchor: "Convert Direction Point",
@@ -185,7 +182,7 @@ export const TEXT_ON_PATH_TOOL_IDS = [
  *  PRO_TOOL_IDS pattern). */
 export const REPEAT_TOOL_IDS = ["media.paged.draw.tool.repeat"] as const;
 
-/** The CUTTING tools — they join the host's built-in Scissors flyout
+/** The CUTTING tools — they stay in the host's built-in Scissors slot
  *  (host-free, the PRO_TOOL_IDS pattern). */
 export const CUT_TOOL_IDS = ["media.paged.draw.tool.knife"] as const;
 
@@ -193,7 +190,7 @@ export const CUT_TOOL_IDS = ["media.paged.draw.tool.knife"] as const;
  *  the PRO_TOOL_IDS pattern). EVERY ONE IS KEYLESS: the shortcut
  *  registers are full (the note above: `shift+o` is the only free shift
  *  key and it is reserved for the host's Artboard tool), so each joins
- *  the host flyout Illustrator keeps it in, without a key. */
+ *  its Draw family without a key. */
 export const WAVE3_TOOL_IDS = [
   "media.paged.draw.tool.reshape",
   "media.paged.draw.tool.join",
@@ -222,13 +219,13 @@ export const DISTORTION_TOOL_IDS = [
   "media.paged.draw.tool.perspectiveSelect",
 ] as const;
 
-/** WP6.3 — the Envelope Mesh tool (draw ADR 367): KEYLESS, in the host's
- *  Free Transform flyout beside Puppet Warp. */
+/** WP6.3 — the Envelope Mesh tool (draw ADR 367): KEYLESS, beside
+ *  Puppet Warp in Repeat and space. */
 export const ENVELOPE_TOOL_IDS = [
   "media.paged.draw.tool.envelopeMesh",
 ] as const;
 
-/** WP6.8 — the Symbolism flyout, in rail order (draw ADR 365). */
+/** WP6.8 — the Symbols family, in rail order (draw ADR 365). */
 export const SYMBOLISM_TOOL_IDS = [
   "media.paged.draw.tool.symbolSprayer",
   "media.paged.draw.tool.symbolShifter",
@@ -244,15 +241,12 @@ export const SYMBOLISM_TOOL_IDS = [
  *  gesture handler reaches the engine through the facades only (B-17).
  *  `activate(host)` iterates this and contributes each. */
 export function drawTools(host: BundleHost): ToolContribution[] {
-  return [
+  const tools: DrawToolSpec[] = [
     {
       id: "media.paged.draw.tool.addAnchor",
       title: t(M.addAnchor),
       icon: "tool-addAnchor",
       shortcut: "=",
-      group: "pen",
-      section: "drawType",
-      order: 1,
       cursor: CROSS,
       gesture: () => createAnchorEditHandler("add", host),
     },
@@ -261,9 +255,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.deleteAnchor),
       icon: "tool-deleteAnchor",
       shortcut: "-",
-      group: "pen",
-      section: "drawType",
-      order: 2,
       cursor: CROSS,
       gesture: () => createAnchorEditHandler("delete", host),
     },
@@ -272,14 +263,11 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.convertAnchor),
       icon: "tool-convertAnchor",
       shortcut: "shift+c",
-      group: "pen",
-      section: "drawType",
-      order: 3,
       cursor: CROSS,
       gesture: () => createAnchorEditHandler("convert", host),
     },
     // Phase 4c — the pro toolset. Curvature AUTHORS new paths (machine →
-    // one insertPath), so it joins the pen flyout slot; the gradient
+    // one insertPath), so it stands with the anchor tools; the gradient
     // annotator + measure are inspection/steering tools in their own
     // slots. The Pencil that stood here was retired into the host's one
     // Pencil (`paged.tool.pencil`, ADR 359).
@@ -290,9 +278,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       // shift+u — yields shift+p to the built-in Page tool (InDesign-canonical);
       // INV-REG-1 keeps every single-key tool shortcut unique across bundles.
       shortcut: "shift+u",
-      group: "pen",
-      section: "drawType",
-      order: 4,
       cursor: CROSS,
       gesture: () => createCurvatureHandler(host),
     },
@@ -301,9 +286,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.shapeBuilder),
       icon: "tool-shapeBuilder",
       shortcut: "shift+b",
-      group: "shapeBuilder",
-      section: "drawType",
-      order: 6,
       cursor: CROSS,
       gesture: () => createShapeBuilderHandler(host),
     },
@@ -311,7 +293,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     // outline ops (handlers/brush.ts): BrushMachine centerline +
     // per-anchor calligraphic widths → insertPath →
     // outlineStrokeVariable = a filled swept shape. They AUTHOR new
-    // paths, so they join the pen flyout slot with Curvature.
+    // paths: Vector brushes, apart from the anchor tools (10.08).
     // The nib is a TOOL OPTION (./tool-options.ts — double-click the
     // slot): size / angle / roundness / fidelity, defaulting to what
     // these tools shipped with (6pt, 45°, roundness 30%, 2px); the
@@ -326,9 +308,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.paintbrush),
       icon: "tool-paintbrush",
       shortcut: "shift+j",
-      group: "pen",
-      section: "drawType",
-      order: 7,
       cursor: CROSS,
       gesture: () => createPaintbrushHandler(host),
       options: toolOptionsSpecOf(PAINTBRUSH_OPTIONS),
@@ -338,9 +317,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.blobBrush),
       icon: "tool-blobBrush",
       shortcut: "shift+k",
-      group: "pen",
-      section: "drawType",
-      order: 8,
       cursor: CROSS,
       gesture: () => createBlobBrushHandler(host),
       options: toolOptionsSpecOf(BLOB_BRUSH_OPTIONS),
@@ -350,9 +326,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.eraser),
       icon: "tool-eraserBrush",
       shortcut: "shift+i",
-      group: "pen",
-      section: "drawType",
-      order: 9,
       cursor: CROSS,
       gesture: () => createEraserBrushHandler(host),
       options: toolOptionsSpecOf(ERASER_OPTIONS),
@@ -378,9 +351,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.width),
       icon: "tool-width",
       shortcut: "shift+s",
-      group: "width",
-      section: "transform",
-      order: 3,
       cursor: CROSS,
       gesture: () => createWidthHandler(host),
       // Peak limit / width per drag / falloff.
@@ -395,9 +365,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.lassoSelect),
       icon: "tool-lassoSelect",
       shortcut: "shift+q",
-      group: "lassoSelect",
-      section: "selection",
-      order: 1,
       cursor: CROSS,
       gesture: () => createLassoSelectHandler(host),
       options: toolOptionsSpecOf(LASSO_OPTIONS),
@@ -443,9 +410,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.livePaintBucket),
       icon: "tool-gradientSwatch",
       shortcut: "k",
-      group: "livePaintBucket",
-      section: "drawType",
-      order: 10,
       cursor: CROSS,
       gesture: () => createLivePaintBucketHandler(host),
     },
@@ -454,9 +418,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.livePaintSelection),
       icon: "tool-directSelect",
       shortcut: "shift+v",
-      group: "livePaintSelect",
-      section: "selection",
-      order: 2,
       cursor: CROSS,
       gesture: () => createLivePaintSelectHandler(host),
     },
@@ -471,8 +432,8 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     // shortcut `shift+t`, TEXT cursor) that carries NO `gesture` and
     // therefore does nothing when picked. A bundle cannot attach
     // behaviour to a built-in id (`contributeTool` registers a NEW
-    // tool), so this joins the SAME `type` group one slot further along
-    // and takes a DISTINCT title, rather than shadowing the built-in or
+    // tool), so this one is Draw's own (Anchors and paths, 10.07) and
+    // takes a DISTINCT title, rather than shadowing the built-in or
     // pretending to replace it. Retiring the placeholder is an editor-
     // side call.
     //
@@ -491,9 +452,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       title: t(M.typeOnPath),
       icon: "tool-typePath",
       shortcut: "shift+h",
-      group: "type",
-      section: "drawType",
-      order: 2,
       cursor: CROSS,
       gesture: () => createTypeOnPathHandler(host),
     },
@@ -536,9 +494,6 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       id: "media.paged.draw.tool.repeat",
       title: t(M.repeat),
       icon: "tool-rotate",
-      group: "repeat",
-      section: "transform",
-      order: 4,
       cursor: CROSS,
       gesture: () => createRepeatHandler(host),
     },
@@ -547,8 +502,9 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     // straight cut, Alt+Shift snaps it to 45° (commands/knife.ts says
     // which engine door does the geometry, and why the others do not).
     //
-    // It joins the host's built-in `scissors` group — Illustrator keeps
-    // Scissors and Knife in one flyout, and both CUT. NO SHORTCUT, for
+    // It stays in the host's built-in `scissors` slot — Illustrator keeps
+    // Scissors and Knife in one flyout, and both CUT — and is listed with
+    // Regions and cuts, whose card links the two (10.09). NO SHORTCUT, for
     // the Repeat tool's reason above: the four free registers are owed
     // to the tools on substitutes (`shift+t`, `i`, `k`) or are a trap
     // (`shift+z`). `tool-scissors` is a REAL glyph in the host's map and
@@ -557,86 +513,61 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.knife",
       title: t(M.knife),
-      family: t(M.familyRegionsAndCuts),
       icon: "tool-scissors",
-      group: "scissors",
-      section: "transform",
-      order: 3,
       cursor: CROSS,
       gesture: () => createKnifeHandler(host),
     },
-    // WP6.1 part 2 — keyless, each in the host flyout Illustrator keeps it
-    // in (WAVE3_TOOL_IDS says why there are no keys). Glyphs: REAL tokens
+    // WP6.1 part 2 — keyless, each in its Draw family (WAVE3_TOOL_IDS says
+    // why there are no keys). Glyphs: REAL tokens
     // of the host's map whose metaphor holds (an invented token renders
     // the rail button glyphless).
     //
-    // RESHAPE joins the host's TRANSFORM flyout (Rotate, Scale, Shear);
-    // Illustrator nests it under Scale. Reflect is the host's command and
-    // dialog (Object ▸ Transform), not a tool.
+    // RESHAPE is with Lasso Select and Type on a Path (Selection and
+    // reshaping). Reflect is the host's command and dialog (Object ▸
+    // Transform), not a tool.
     {
       id: "media.paged.draw.tool.reshape",
       title: t(M.reshape),
-      family: t(M.familyAnchorsAndPaths),
       icon: "tool-directSelect",
-      group: "transform",
-      section: "transform",
-      order: 11,
       cursor: CROSS,
       gesture: () => createReshapeHandler(host),
       options: toolOptionsSpecOf(RESHAPE_OPTIONS),
     },
-    // JOIN, PATH ERASER and SHAPER join the host's PENCIL flyout (with
-    // Smooth) — Illustrator's Shaper / Pencil / Smooth / Path Eraser / Join
-    // group.
+    // JOIN, PATH ERASER and SHAPER are Shape and cut, beside the Knife
+    // (Illustrator keeps them with the Pencil and Smooth).
     {
       id: "media.paged.draw.tool.shaper",
       title: t(M.shaper),
-      family: t(M.familyRegionsAndCuts),
       icon: "tool-pencil",
-      group: "pencil",
-      section: "drawType",
-      order: 10,
       cursor: CROSS,
       gesture: () => createShaperHandler(host),
     },
     {
       id: "media.paged.draw.tool.pathEraser",
       title: t(M.pathEraser),
-      family: t(M.familyRegionsAndCuts),
       icon: "tool-erase",
-      group: "pencil",
-      section: "drawType",
-      order: 11,
       cursor: CROSS,
       gesture: () => createPathEraserHandler(host),
     },
     {
       id: "media.paged.draw.tool.join",
       title: t(M.join),
-      family: t(M.familyRegionsAndCuts),
       icon: "tool-smooth",
-      group: "pencil",
-      section: "drawType",
-      order: 12,
       cursor: CROSS,
       gesture: () => createJoinHandler(host),
     },
-    // FLARE has a slot of Draw's own (Direct Layout 10.03): the host's
+    // FLARE is Repeat and space's (Direct Layout 10.03, 10.11): the host's
     // SHAPE flyout holds the core's painted shapes only, so the family card
     // of frames and shapes lists what the core makes. Star is the host's:
     // Object ▸ Insert star… and the Polygon tool's Star option.
     {
       id: "media.paged.draw.tool.flare",
       title: t(M.flare),
-      family: t(M.familyRepeatAndSpace),
       icon: "tool-ellipse",
-      group: "flare",
-      section: "drawType",
-      order: 11,
       cursor: CROSS,
       gesture: () => createFlareHandler(host),
     },
-    // WP6.7 — THE LIQUIFY FAMILY: a flyout of their own (Illustrator's
+    // WP6.7 — THE LIQUIFY FAMILY: a slot of their own (Illustrator's
     // Width-tool group), Warp its face. Each tool's options are
     // Illustrator's per-tool dialog (double-click the slot). Glyphs:
     // REAL tokens of the host's map whose metaphor holds — an invented
@@ -651,54 +582,40 @@ export function drawTools(host: BundleHost): ToolContribution[] {
         ["crystallize", M.crystallize, "tool-polygon"],
         ["wrinkle", M.wrinkle, "tool-pencil"],
       ] as const
-    ).map(([kind, title, icon], i): ToolContribution => ({
+    ).map(([kind, title, icon]): DrawToolSpec => ({
       id: `media.paged.draw.tool.${kind}`,
       title: t(title),
       icon,
-      group: "liquify",
-      section: "transform",
-      order: i + 1,
       cursor: CROSS,
       gesture: () => createLiquifyHandler(host, kind),
       options: toolOptionsSpecOf(LIQUIFY_OPTIONS[kind]),
     })),
-    // PUPPET WARP joins the host's Free Transform flyout, where
-    // Illustrator keeps it (Object ▸ Puppet warp switches to it too).
+    // PUPPET WARP is Repeat and space's (Illustrator keeps it with Free
+    // Transform; Object ▸ Puppet warp switches to it too).
     {
       id: "media.paged.draw.tool.puppetWarp",
       title: t(M.puppetWarp),
-      family: t(M.familyRepeatAndSpace),
       icon: "tool-freeTransform",
-      group: "transform",
-      section: "transform",
-      order: 12,
       cursor: CROSS,
       gesture: () => createPuppetWarpHandler(host),
       options: toolOptionsSpecOf(PUPPET_WARP_OPTIONS),
     },
-    // WP6.3 — THE ENVELOPE MESH tool (draw ADR 367) joins the same
-    // flyout: it bends what Object ▸ Envelope distort ▸ Make with mesh
+    // WP6.3 — THE ENVELOPE MESH tool (draw ADR 367), beside Puppet Warp:
+    // it bends what Object ▸ Envelope distort ▸ Make with mesh
     // (or with top object) made. Keyless (the registers are full).
     {
       id: "media.paged.draw.tool.envelopeMesh",
       title: t(M.envelopeMesh),
-      family: t(M.familyRepeatAndSpace),
       icon: "tool-shear",
-      group: "transform",
-      section: "transform",
-      order: 13,
       cursor: CROSS,
       gesture: () => createEnvelopeMeshHandler(host),
     },
-    // THE PERSPECTIVE GRID and PERSPECTIVE SELECTION share a flyout, as in
-    // Illustrator.
+    // THE PERSPECTIVE GRID and PERSPECTIVE SELECTION: Repeat and space's
+    // Perspective.
     {
       id: "media.paged.draw.tool.perspectiveGrid",
       title: t(M.perspectiveGrid),
       icon: "tool-shear",
-      group: "perspective",
-      section: "transform",
-      order: 1,
       cursor: CROSS,
       gesture: () => createPerspectiveGridHandler(host),
     },
@@ -706,18 +623,15 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       id: "media.paged.draw.tool.perspectiveSelect",
       title: t(M.perspectiveSelect),
       icon: "tool-directSelect",
-      group: "perspective",
-      section: "transform",
-      order: 2,
       cursor: CROSS,
       gesture: () => createPerspectiveSelectHandler(host),
       options: toolOptionsSpecOf(PERSPECTIVE_SELECT_OPTIONS),
     },
-    // WP6.8 — THE SYMBOLISM TOOLS: a flyout of their own (Illustrator's
+    // WP6.8 — THE SYMBOLISM TOOLS: a slot of their own (Illustrator's
     // Symbol Sprayer group), the Sprayer its face, KEYLESS — Illustrator's
     // `shift+s` is draw's already (CLAUDE.md, the shortcut registers).
     // Each tool's options are Illustrator's Symbolism Tools Options
-    // (double-click the slot). The 9-Slice Guides tool closes the flyout:
+    // (double-click the slot). The 9-Slice Guides tool closes the family:
     // the guides of the selected instance's symbol, edited on canvas.
     ...(
       [
@@ -734,13 +648,10 @@ export function drawTools(host: BundleHost): ToolContribution[] {
           "tool-gradientFeather",
         ],
       ] as const
-    ).map(([kind, id, title, icon], i): ToolContribution => ({
+    ).map(([kind, id, title, icon]): DrawToolSpec => ({
       id: `media.paged.draw.tool.${id}`,
       title: t(title),
       icon,
-      group: "symbolism",
-      section: "transform",
-      order: i + 1,
       cursor: CROSS,
       gesture: () => createSymbolismHandler(host, kind),
       options: toolOptionsSpecOf(SYMBOLISM_OPTIONS[kind]),
@@ -749,11 +660,9 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       id: "media.paged.draw.tool.symbolNineSlice",
       title: t(M.symbolNineSlice),
       icon: "tool-crop",
-      group: "symbolism",
-      section: "transform",
-      order: 8,
       cursor: CROSS,
       gesture: () => createNineSliceHandler(host),
     },
   ];
+  return tools.map(placeDrawTool);
 }

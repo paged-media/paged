@@ -40,6 +40,8 @@ import { useEditorObjects, type EditorObjects } from "../document/object-model";
 import {
   chrome,
   color,
+  FieldSelect,
+  FieldTextarea,
   font,
   radius,
   refusalText,
@@ -462,7 +464,7 @@ function CommandForm({ pending: p }: { pending: Pending }) {
       {p.op === null && (
         <label style={labelStyle}>
           {strings.t(M.command)}
-          <select
+          <FieldSelect
             data-core-command-picker=""
             value={op ?? ""}
             onChange={(e) => setOp(e.target.value || null)}
@@ -474,7 +476,7 @@ function CommandForm({ pending: p }: { pending: Pending }) {
                 {c.title}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
       )}
       {fields.map(([name, t]) => (
@@ -567,7 +569,7 @@ function ArgField({
     const members =
       t.kind === "bool" ? ["true", "false"] : [...(t.members ?? [])];
     control = (
-      <select
+      <FieldSelect
         data-core-command-arg={name}
         value={text}
         onChange={(e) => onChange(e.target.value)}
@@ -579,11 +581,11 @@ function ArgField({
             {m}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
   } else if (isOpaque(t) || (t.kind === "list" && (!t.of || isOpaque(t.of)))) {
     control = (
-      <textarea
+      <FieldTextarea
         data-core-command-arg={name}
         value={text}
         rows={3}

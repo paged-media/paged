@@ -339,6 +339,22 @@ export function makePathOptionsPanel(host: BundleHost): {
     return next;
   };
 
+  // The session's writes, outside the component: the component calls them
+  // from its handlers and effects, never while it renders.
+  const keepDraft = (next: PathOptions) => {
+    session.draft = next;
+  };
+  const keepOpen = (section: PathOptionSection) => {
+    session.open = section;
+  };
+  /** The section a newer focus request names, taken (null: none new). */
+  const takeFocusRequest = (): PathOptionSection | null => {
+    const focus = pathOptionsFocusOf(host);
+    if (!focus || focus.seq <= session.focusSeq) return null;
+    session.focusSeq = focus.seq;
+    return focus.section;
+  };
+
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
     // The first mount starts from the stored values; a later one from
@@ -376,11 +392,10 @@ export function makePathOptionsPanel(host: BundleHost): {
      *  selection and the document. */
     const [reloads, setReloads] = React.useState(0);
 
-    // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-    const setOpen = React.useCallback((section: PathOptionSection) => {
-      session.open = section;
+    const setOpen = (section: PathOptionSection) => {
+      keepOpen(section);
       setOpenState(section);
-    }, []);
+    };
 
     /** Replace one section of the draft. */
     const edit = <S extends PathOptionSection>(
@@ -391,7 +406,7 @@ export function makePathOptionsPanel(host: BundleHost): {
         ...draft,
         [section]: { ...draft[section], ...patch },
       };
-      session.draft = next;
+      keepDraft(next);
       setDraftState(next);
       if (section === "simplify") setPreviewOn(true);
     };
@@ -401,7 +416,7 @@ export function makePathOptionsPanel(host: BundleHost): {
     const cancel = (section: PathOptionSection) => {
       const stored = lastUsedPathOptions(host);
       const next: PathOptions = { ...draft, [section]: stored[section] };
-      session.draft = next;
+      keepDraft(next);
       setDraftState(next);
       if (section === "simplify") setPreviewOn(false);
     };
@@ -411,17 +426,17 @@ export function makePathOptionsPanel(host: BundleHost): {
     // raised a panel that was not open yet) and every later one.
     React.useEffect(() => {
       const honour = () => {
-        const focus = pathOptionsFocusOf(host);
-        if (!focus || focus.seq <= session.focusSeq) return;
-        session.focusSeq = focus.seq;
-        setOpen(focus.section);
+        const section = takeFocusRequest();
+        if (section === null) return;
+        keepOpen(section);
+        setOpenState(section);
       };
       honour();
       const sub = host.bindings.onDidChange((name) => {
         if (name === BIND_PATH_OPTIONS_FOCUS) honour();
       });
       return () => sub.dispose();
-    }, [setOpen]);
+    }, []);
 
     // The engine-0.65 probe — once, when Offset is first shown: that
     // release made the offset honour its join (OFFSET_JOIN_NOTE is only for

@@ -18,8 +18,10 @@
  */
 
 // What Lists reads of a story (the brief's 17.01 and 17.10): its paragraphs'
-// text and, for each, the list it counts in and the label the composer sets
-// (protocol 92's `numbering` lookup, engine ADR 1390). A draft's numbers are
+// text and, for each, the list it counts in and the label the page prints
+// (protocol 92's `numbering` lookup, engine ADRs 1390 and 1394: a list that
+// continues across stories counts on from the stories before, as the build
+// does). A draft's numbers are
 // read the same way from a SECOND engine holding a copy of the document with
 // the draft applied (`previewNumbering`), so a preview is the engine's own
 // numbering, never one the editor works out; the open document is not
@@ -284,24 +286,19 @@ export interface ListStoryRow {
   storyId: string;
   /** The story's opening words. */
   excerpt: string;
+  /** The first and last number the story prints in the list. */
   first: string;
   last: string;
-  /** The story's numbers carry on from an earlier story (the list
-   *  continues across stories). The engine's `numbering` lookup counts a
-   *  story alone (engine ADR 1390), so `first` and `last` are not the
-   *  printed numbers then, and are not shown. */
-  carried: boolean;
   pages: string[];
 }
 
 /** The stories whose paragraphs count in `listId`, in document order,
- *  with the first and last number of each (from `numbering`, the
- *  document's or a draft's); `continues`: the list (or its draft)
- *  continues across stories. */
+ *  with the first and last number each prints (from `numbering`, the
+ *  document's or a draft's: a story the list continues into starts where
+ *  the story before it stopped). */
 export function listStoryRows(
   doc: DocumentLists,
   listId: string,
-  continues: boolean,
   numbering: Map<string, ParagraphNumbering[]> = doc.numbering,
 ): ListStoryRow[] {
   const rows: ListStoryRow[] = [];
@@ -317,7 +314,6 @@ export function listStoryRows(
       excerpt: s.excerpt ?? s.selfId,
       first: bareLabel(items[0]!.label),
       last: bareLabel(items.at(-1)!.label),
-      carried: continues && rows.length > 0,
       pages: s.pages ?? [],
     });
   }

@@ -154,7 +154,7 @@ function applicableCommands(
   const why: Array<{ cmd: CommandContribution; reason: string }> = [];
   for (const c of commands.list()) {
     const verdict: CommandApplicability = commands.applicability
-      ? commands.applicability(c.id)
+      ? commands.applicability(c.id, paged)
       : commands.offered?.(c.id) === false
         ? { state: "absent" }
         : isEnabled(c.when, () => paged)
@@ -451,6 +451,8 @@ export function CommandPalette() {
             typeof document === "undefined" ? null : document.activeElement,
           );
           setSnapshot(snapshotSelection(pagedRef.current));
+          // A fresh query each open, so the zero-state groups show.
+          setQuery("");
         }
         if (action === "toggle") {
           setOpen((v) => !v);
@@ -462,11 +464,6 @@ export function CommandPalette() {
       }),
     [palette],
   );
-
-  // Fresh query each open so the zero-state groups show.
-  useEffect(() => {
-    if (open) setQuery("");
-  }, [open]);
 
   // Escape closes the palette (issue #32, ADR 1207): the palette's tier of
   // the Escape arbiter, which hears every Escape typed in this editor

@@ -21,7 +21,7 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
+  useInsertionEffect,
   useRef,
   type PropsWithChildren,
 } from "react";
@@ -381,93 +381,72 @@ function PagedEditorBinder({
     });
   }, [client, registries]);
 
-  // eslint-disable-next-line no-restricted-syntax -- the component is not compiled yet (compiler-coverage.json) (ADR 229)
-  const editor = useMemo<PagedEditor>(
-    () => ({
-      client,
-      document,
-      camera,
-      selection,
-      tool,
-      screenMode,
-      overlaySignals,
-      contentSelection,
-      toolSettings,
-      bindingProviders,
-      text: {
-        measure: (family, style, str, sizePt) =>
-          client.measureText(family, style, str, sizePt),
-        measureMany: (family, style, texts, sizePt) =>
-          client.measureTexts(family, style, texts, sizePt),
+  const editor: PagedEditor = {
+    client,
+    document,
+    camera,
+    selection,
+    tool,
+    screenMode,
+    overlaySignals,
+    contentSelection,
+    toolSettings,
+    bindingProviders,
+    text: {
+      measure: (family, style, str, sizePt) =>
+        client.measureText(family, style, str, sizePt),
+      measureMany: (family, style, texts, sizePt) =>
+        client.measureTexts(family, style, texts, sizePt),
+    },
+    sceneLayers: {
+      submit: (elementId, layer, caller) =>
+        client.submitSceneLayer(elementId, layer, caller),
+      clear: (elementId) => client.clearSceneLayer(elementId),
+      submitImage: async (elementId, image, caller, transfer) => {
+        await client.submitSceneImageBinary(elementId, image, caller, transfer);
       },
-      sceneLayers: {
-        submit: (elementId, layer, caller) =>
-          client.submitSceneLayer(elementId, layer, caller),
-        clear: (elementId) => client.clearSceneLayer(elementId),
-        submitImage: async (elementId, image, caller, transfer) => {
-          await client.submitSceneImageBinary(
-            elementId,
-            image,
-            caller,
-            transfer,
-          );
-        },
-        submitImageTiles: async (elementId, tiles, caller, transfer) => {
-          await client.submitSceneImageTilesBinary(
-            elementId,
-            tiles,
-            caller,
-            transfer,
-          );
-        },
+      submitImageTiles: async (elementId, tiles, caller, transfer) => {
+        await client.submitSceneImageTilesBinary(
+          elementId,
+          tiles,
+          caller,
+          transfer,
+        );
       },
-      parts: {
-        write: (path, bytes, caller) =>
-          client.writePagedPartBinary(path, bytes, caller),
-        read: (path) => client.readPagedPartBinary(path),
-        delete: (path, caller) => client.deletePagedPart(path, caller),
-      },
-      decodeImage: (bytes, maxDim) => client.decodeImageBinary(bytes, maxDim),
-      mutateWithBytes: (mutation, bytes, transfer) =>
-        client.mutateWithBytes(mutation, bytes, transfer),
-      amendWithBytes: (appliedSeq, mutation, bytes, transfer) =>
-        client.amendWithBytes(appliedSeq, mutation, bytes, transfer),
-      images: {
-        claim: (claim) => client.claimImageResource(claim),
-        release: (imageId) => client.releaseImageResource(imageId),
-        submitTiles: (imageId, level, tiles, generation) =>
-          client.submitResourceTiles(imageId, level, tiles, generation),
-        onResourceTilesNeeded: (listener) =>
-          client.onResourceTilesNeeded(listener),
-      },
-      editContext,
-      documentContext,
-      registries,
-      scope,
-    }),
-    [
-      scope,
-      client,
-      document,
-      camera,
-      selection,
-      tool,
-      screenMode,
-      overlaySignals,
-      contentSelection,
-      toolSettings,
-      bindingProviders,
-      editContext,
-      documentContext,
-      registries,
-    ],
-  );
-  // Written during render on purpose, before the children render: they
-  // (the command registry's applicability checks in the menus, the palette
-  // and the tool rail, through `getEditor()`) may read the handle while
-  // they render, and a write after the commit would hand them the previous
-  // one. It keeps this binder uncompiled (ADR 229).
-  editorRef.current = editor;
+    },
+    parts: {
+      write: (path, bytes, caller) =>
+        client.writePagedPartBinary(path, bytes, caller),
+      read: (path) => client.readPagedPartBinary(path),
+      delete: (path, caller) => client.deletePagedPart(path, caller),
+    },
+    decodeImage: (bytes, maxDim) => client.decodeImageBinary(bytes, maxDim),
+    mutateWithBytes: (mutation, bytes, transfer) =>
+      client.mutateWithBytes(mutation, bytes, transfer),
+    amendWithBytes: (appliedSeq, mutation, bytes, transfer) =>
+      client.amendWithBytes(appliedSeq, mutation, bytes, transfer),
+    images: {
+      claim: (claim) => client.claimImageResource(claim),
+      release: (imageId) => client.releaseImageResource(imageId),
+      submitTiles: (imageId, level, tiles, generation) =>
+        client.submitResourceTiles(imageId, level, tiles, generation),
+      onResourceTilesNeeded: (listener) =>
+        client.onResourceTilesNeeded(listener),
+    },
+    editContext,
+    documentContext,
+    registries,
+    scope,
+  };
+  // The registry's editor, for what runs outside render (a command's
+  // handler, a key, an effect): written as the commit begins, before any
+  // layout effect or effect below runs. A surface that asks while it
+  // renders (menus, the palette: a command's applicability) passes the
+  // editor it renders with (`usePaged()`), never this one, which is the
+  // last commit's until this render commits.
+  useInsertionEffect(() => {
+    editorRef.current = editor;
+  });
 
   return (
     <EditorContextProvider editor={editor}>{children}</EditorContextProvider>

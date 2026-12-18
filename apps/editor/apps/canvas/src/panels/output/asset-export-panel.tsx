@@ -47,7 +47,7 @@ import {
   usePaged,
   useScoped,
 } from "@paged-media/shell";
-import { KitSelect, NumberInput } from "@paged-media/ui";
+import { KitCheckbox, KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
@@ -429,31 +429,31 @@ export function AssetExportPanel() {
             </div>
           ) : null}
           {transparencyApplies ? (
-            <label className="flex items-center gap-2 pg-ui-xs">
-              <input
-                type="checkbox"
-                data-asset-transparent
-                checked={state.transparentPages}
-                onChange={(e) => {
-                  const on = e.currentTarget.checked;
-                  update((st) => ({ ...st, transparentPages: on }));
-                }}
-              />
-              {strings.t(M.transparent)}
-            </label>
-          ) : null}
-          <label className="flex items-center gap-2 pg-ui-xs">
-            <input
-              type="checkbox"
-              data-asset-zip
-              checked={state.zip}
+            <KitCheckbox
+              className="flex items-center gap-2 pg-ui-xs text-[11px]"
+              labelProps={{ style: { color: "var(--pg-muted-fg)" } }}
+              data-asset-transparent
+              checked={state.transparentPages}
               onChange={(e) => {
                 const on = e.currentTarget.checked;
-                update((st) => ({ ...st, zip: on }));
+                update((st) => ({ ...st, transparentPages: on }));
               }}
-            />
+            >
+              {strings.t(M.transparent)}
+            </KitCheckbox>
+          ) : null}
+          <KitCheckbox
+            className="flex items-center gap-2 pg-ui-xs text-[11px]"
+            labelProps={{ style: { color: "var(--pg-muted-fg)" } }}
+            data-asset-zip
+            checked={state.zip}
+            onChange={(e) => {
+              const on = e.currentTarget.checked;
+              update((st) => ({ ...st, zip: on }));
+            }}
+          >
             {strings.t(M.zip)}
-          </label>
+          </KitCheckbox>
           <FilesToCreate
             plan={plan}
             sizes={sizes}

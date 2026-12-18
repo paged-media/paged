@@ -45,6 +45,7 @@ import {
   type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { FieldTextarea } from "@paged-media/panel-kit";
 
 import {
   anchorDetail,
@@ -256,7 +257,7 @@ export function CommentsPanel() {
             onChange={(e) => setReviewer(e.currentTarget.value)}
           />
         </label>
-        <textarea
+        <FieldTextarea
           ref={input}
           className="min-h-12 rounded border border-border bg-background p-1 text-xs"
           data-new-comment-input
@@ -417,7 +418,7 @@ function ThreadCard({
           </div>
           {editing === c.id ? (
             <div className="mt-1 flex flex-col gap-1">
-              <textarea
+              <FieldTextarea
                 className="rounded border border-border bg-background p-1"
                 data-edit-input
                 value={editText}

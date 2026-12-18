@@ -18,6 +18,7 @@
  */
 
 import { useState } from "react";
+import { NumberInput } from "@paged-media/ui";
 import {
   Mutation,
   NodeId,
@@ -121,13 +122,11 @@ function BoundsWidget(props: {
       {labels.map((label, i) => (
         <label key={label}>
           <span>{label}</span>
-          <input
-            type="number"
-            step="1"
+          <NumberInput
+            aria-label={label}
+            step={1}
             value={b[i]}
-            onChange={(e) => {
-              const v = parseFloat(e.target.value);
-              if (Number.isNaN(v)) return;
+            onChange={(v) => {
               const next = [...b] as [number, number, number, number];
               next[i] = v;
               commit(next);

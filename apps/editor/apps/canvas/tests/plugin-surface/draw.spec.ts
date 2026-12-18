@@ -319,30 +319,29 @@ const PART_TYPES = [
   "perspectiveGrid",
 ] as const;
 
-/** Rail slot (`data-tool-slot`) each tool lands in. `pen`, `type` and
- *  `eyedropper` are shared with HOST tools — the draw entry is then a
- *  flyout member, not the slot face. */
+/** Rail slot (`data-tool-slot`) each tool lands in: its Draw family's
+ *  slot (Direct Layout 10.07–10.12, draw-bundle `tool-families.ts`). The
+ *  Knife alone sits in the host's Scissors slot, a flyout member there,
+ *  not the face. */
 const TOOL_SLOT: Record<string, string> = {
-  "media.paged.draw.tool.addAnchor": "pen",
-  "media.paged.draw.tool.deleteAnchor": "pen",
-  "media.paged.draw.tool.convertAnchor": "pen",
-  "media.paged.draw.tool.curvature": "pen",
-  "media.paged.draw.tool.paintbrush": "pen",
-  "media.paged.draw.tool.blobBrush": "pen",
-  "media.paged.draw.tool.eraserBrush": "pen",
+  "media.paged.draw.tool.addAnchor": "anchors",
+  "media.paged.draw.tool.deleteAnchor": "anchors",
+  "media.paged.draw.tool.convertAnchor": "anchors",
+  "media.paged.draw.tool.curvature": "anchors",
+  "media.paged.draw.tool.lassoSelect": "anchors",
+  "media.paged.draw.tool.reshape": "anchors",
+  "media.paged.draw.tool.typeOnPath": "anchors",
+  "media.paged.draw.tool.paintbrush": "vectorBrushes",
+  "media.paged.draw.tool.blobBrush": "vectorBrushes",
+  "media.paged.draw.tool.eraserBrush": "vectorBrushes",
+  "media.paged.draw.tool.width": "vectorBrushes",
   "media.paged.draw.tool.shapeBuilder": "shapeBuilder",
-  "media.paged.draw.tool.width": "width",
-  "media.paged.draw.tool.lassoSelect": "lassoSelect",
-  "media.paged.draw.tool.livePaintBucket": "livePaintBucket",
-  "media.paged.draw.tool.livePaintSelect": "livePaintSelect",
-  "media.paged.draw.tool.typeOnPath": "type",
-  "media.paged.draw.tool.repeat": "repeat",
+  "media.paged.draw.tool.livePaintBucket": "shapeBuilder",
+  "media.paged.draw.tool.livePaintSelect": "shapeBuilder",
+  "media.paged.draw.tool.shaper": "shapeBuilder",
+  "media.paged.draw.tool.join": "shapeBuilder",
+  "media.paged.draw.tool.pathEraser": "shapeBuilder",
   "media.paged.draw.tool.knife": "scissors",
-  "media.paged.draw.tool.reshape": "transform",
-  "media.paged.draw.tool.shaper": "pencil",
-  "media.paged.draw.tool.pathEraser": "pencil",
-  "media.paged.draw.tool.join": "pencil",
-  "media.paged.draw.tool.flare": "flare",
   "media.paged.draw.tool.warp": "liquify",
   "media.paged.draw.tool.twirl": "liquify",
   "media.paged.draw.tool.pucker": "liquify",
@@ -350,10 +349,12 @@ const TOOL_SLOT: Record<string, string> = {
   "media.paged.draw.tool.scallop": "liquify",
   "media.paged.draw.tool.crystallize": "liquify",
   "media.paged.draw.tool.wrinkle": "liquify",
-  "media.paged.draw.tool.puppetWarp": "transform",
-  "media.paged.draw.tool.envelopeMesh": "transform",
-  "media.paged.draw.tool.perspectiveGrid": "perspective",
-  "media.paged.draw.tool.perspectiveSelect": "perspective",
+  "media.paged.draw.tool.repeat": "repeat",
+  "media.paged.draw.tool.flare": "repeat",
+  "media.paged.draw.tool.puppetWarp": "repeat",
+  "media.paged.draw.tool.envelopeMesh": "repeat",
+  "media.paged.draw.tool.perspectiveGrid": "repeat",
+  "media.paged.draw.tool.perspectiveSelect": "repeat",
   "media.paged.draw.tool.symbolSprayer": "symbolism",
   "media.paged.draw.tool.symbolShifter": "symbolism",
   "media.paged.draw.tool.symbolScruncher": "symbolism",
@@ -752,6 +753,10 @@ test.describe("plugin surface · paged.draw", () => {
       // Not the face — open the flyout (right-click, the rail's own
       // affordance) and look for it there.
       await slotButton.first().click({ button: "right" });
+      // The card's rows load on first open: wait for them before looking.
+      await expect(
+        page.locator(`[data-tool-flyout="${slot}"] [data-tool]`).first(),
+      ).toBeVisible();
       const member = page.locator(
         `[data-tool-flyout="${slot}"] [data-tool="${id}"]`,
       );
