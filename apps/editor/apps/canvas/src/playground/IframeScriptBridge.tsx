@@ -55,11 +55,34 @@ type ScriptClient = {
 };
 type Handle = CanvasHandleLike & { client?: ScriptClient };
 
+/** The configured docs origin, when it is one: an https origin, or http
+ *  on this machine, with nothing after the host. Anything else (a path, a
+ *  wildcard, a typo) is refused and the default stays (url.embed in the
+ *  settings inventory: the configured host is validated). */
+export function docsOriginOf(configured: string | undefined): string {
+  if (configured) {
+    try {
+      const url = new URL(configured);
+      const local =
+        url.hostname === "localhost" || url.hostname === "127.0.0.1";
+      if (
+        url.origin === configured &&
+        (url.protocol === "https:" || (local && url.protocol === "http:"))
+      )
+        return url.origin;
+    } catch {
+      /* not a URL: the default */
+    }
+  }
+  return DOCS_ORIGIN;
+}
+
+const DOCS_ORIGIN = "https://docs.paged.media";
+
 function allowedOrigins(): string[] {
-  const configured =
-    (import.meta.env.VITE_DOCS_ORIGIN as string | undefined) ||
-    "https://docs.paged.media";
-  const list = [configured];
+  const list = [
+    docsOriginOf(import.meta.env.VITE_DOCS_ORIGIN as string | undefined),
+  ];
   if (import.meta.env.DEV)
     list.push("http://localhost:3000", "http://127.0.0.1:3000");
   return list;
