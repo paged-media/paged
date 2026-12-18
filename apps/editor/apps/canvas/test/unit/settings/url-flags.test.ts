@@ -32,6 +32,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
+import {
+  createEditorScope,
+  directoryEntry,
+  planReset,
+} from "@paged-media/shell";
 
 import { profileFromSearch } from "../../../src/profiles/from-url";
 import { PRESETS } from "../../../src/profiles/presets";
@@ -50,23 +55,56 @@ async function loadAt(search: string | undefined): Promise<DebugFlags> {
 
 afterEach(() => unstubAllGlobals());
 
+/** A launch parameter is the host's (ch34): a row of the embedded page at
+ *  most, and no local reset ever lists it. */
+function expectHostParameter(id: string, section: string | null): void {
+  const entry = directoryEntry(id)!;
+  expect({
+    storage: entry.storage,
+    scope: entry.scope,
+    section: entry.section,
+    resetGroup: entry.resetGroup,
+    protected: entry.protected,
+  }).toEqual({
+    storage: "url",
+    scope: "host",
+    section,
+    resetGroup: null,
+    protected: false,
+  });
+  const scope = createEditorScope();
+  for (const group of ["all", "workspace", "stored", "appearance"])
+    expect(planReset(scope, group).rows.map((r) => r.entry.id)).not.toContain(
+      id,
+    );
+}
+
 describe("setting url.debug", () => {
   test("absent: every flag is off", async () => {
     covers("setting:url.debug");
     const mod = await loadAt("");
-    expect(mod.debugFlag("hits")).toBe(false);
-    expect(mod.debugFlag("")).toBe(false);
+    for (const flag of mod.DEBUG_FLAGS) expect(mod.debugFlag(flag)).toBe(false);
   });
 
-  test("one flag, several flags, whitespace and empty entries", async () => {
+  test("DL-C-url.debug — a launch link turns on only the declared diagnostics, refuses any other name, and none of them is a Settings row or a reset", async () => {
     covers("setting:url.debug");
+    expectHostParameter("url.debug", null);
     const one = await loadAt("?debug=hits");
     expect(one.debugFlag("hits")).toBe(true);
-    expect(one.debugFlag("other")).toBe(false);
-    const many = await loadAt("?x=1&debug= hits , ,timing,");
+    expect(one.debugFlag("hud")).toBe(false);
+    const many = await loadAt("?x=1&debug= hits , ,timing,hud,");
     expect(many.debugFlag("hits")).toBe(true);
-    expect(many.debugFlag("timing")).toBe(true);
-    expect(many.debugFlag("")).toBe(false);
+    expect(many.debugFlag("hud")).toBe(true);
+    // An undeclared name is refused, never a flag of its own.
+    const asked = many.debugFlag as (name: string) => boolean;
+    expect(asked("timing")).toBe(false);
+    expect(asked("")).toBe(false);
+    expect([...many.DEBUG_FLAGS].sort()).toEqual([
+      "chaos",
+      "hits",
+      "hud",
+      "panels",
+    ]);
   });
 
   test("read once per load: a later URL change does not flip a flag", async () => {
@@ -84,6 +122,33 @@ describe("setting url.debug", () => {
 });
 
 describe("setting url.solo", () => {
+  test("DL-C-url.solo — the link constrains the editor to the one module it names, in its own storage scope; an unknown module is refused and no reset touches it", () => {
+    covers("setting:url.solo");
+    expectHostParameter("url.solo", "embedded");
+    const draw = profileFromSearch("?solo=paged.draw");
+    expect(draw.problems).toEqual([]);
+    expect(draw.profile.bundles).toEqual([
+      SOLO_PROFILES["paged.draw"]!.bundleId,
+    ]);
+    expect(draw.profile.storageScope).toBe(
+      `.solo.${SOLO_PROFILES["paged.draw"]!.bundleId}`,
+    );
+    for (const unknown of [
+      "paged.pdf",
+      "draw",
+      "../paged.draw",
+      "PAGED.DRAW",
+    ]) {
+      const { profile } = profileFromSearch(
+        `?solo=${encodeURIComponent(unknown)}`,
+      );
+      expect({ unknown, bundles: profile.bundles }).toEqual({
+        unknown,
+        bundles: "all",
+      });
+    }
+  });
+
   test("absent, empty or unknown: the ordinary editor", () => {
     covers("setting:url.solo");
     for (const search of [
@@ -139,6 +204,18 @@ describe("setting url.solo", () => {
 });
 
 describe("setting url.profile", () => {
+  test("DL-C-url.profile — the capability preset is checked before the editor opens: a known one resolves, an unknown one is refused with the closest name, and no reset touches it", () => {
+    covers("setting:url.profile");
+    expectHostParameter("url.profile", "embedded");
+    const viewer = profileFromSearch("?profile=viewer");
+    expect(viewer.problems).toEqual([]);
+    expect(viewer.profile.chain.at(-1)).toBe("viewer");
+    const misspelt = profileFromSearch("?profile=veiwer");
+    expect(misspelt.profile.bundles).toBe("all");
+    expect(misspelt.problems.map((p) => p.code)).toEqual(["unknownPreset"]);
+    expect(misspelt.problems[0]!.suggestion).toBe("viewer");
+  });
+
   test("names a preset", () => {
     covers("setting:url.profile");
     for (const name of Object.keys(PRESETS)) {

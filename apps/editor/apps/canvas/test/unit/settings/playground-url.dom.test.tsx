@@ -39,9 +39,20 @@ import {
 } from "bun:test";
 
 import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
+import {
+  createEditorScope,
+  directoryEntry,
+  planReset,
+} from "@paged-media/shell";
 
-import { IframeScriptBridge } from "../../../src/playground/IframeScriptBridge";
-import { PlaygroundController } from "../../../src/playground/PlaygroundController";
+import {
+  docsOriginOf,
+  IframeScriptBridge,
+} from "../../../src/playground/IframeScriptBridge";
+import {
+  PlaygroundController,
+  scriptIdOf,
+} from "../../../src/playground/PlaygroundController";
 import { isSeedId, seedPrelude, SEEDS } from "../../../src/playground/seeds";
 
 const DOCS = "https://docs.paged.media";
@@ -126,6 +137,43 @@ describe("setting url.script", () => {
     return asked;
   }
 
+  test("DL-C-url.script — only an example script's name opens the guide: a path, a query or another site is refused before anything is fetched, and no reset touches the link", async () => {
+    covers("setting:url.script");
+    const entry = directoryEntry("url.script")!;
+    expect([
+      entry.storage,
+      entry.scope,
+      entry.section,
+      entry.resetGroup,
+    ]).toEqual(["url", "host", null, null]);
+    expect(
+      planReset(createEditorScope(), "all").rows.map((r) => r.entry.id),
+    ).not.toContain("url.script");
+    expect(scriptIdOf("?script=intro")).toBe("intro");
+    expect(scriptIdOf("?script=draw-and-fill-2")).toBe("draw-and-fill-2");
+    const asked = serveScripts({ intro: "const a = 1;" }, { scripts: [] });
+    for (const refused of [
+      "../secret",
+      "intro.js",
+      "https://evil.example/x",
+      "intro?x=1",
+      "Intro",
+      "",
+      "a".repeat(65),
+    ]) {
+      expect({
+        refused,
+        id: scriptIdOf(`?script=${encodeURIComponent(refused)}`),
+      }).toEqual({ refused, id: null });
+      at(`?script=${encodeURIComponent(refused)}`);
+      const view = render(<PlaygroundController />);
+      await wait(10);
+      expect(view.container.innerHTML).toBe("");
+      view.unmount();
+    }
+    expect(asked).toEqual([]);
+  });
+
   test("absent: no playground, nothing fetched", async () => {
     covers("setting:url.script");
     const asked = serveScripts({}, { scripts: [] });
@@ -196,6 +244,47 @@ describe("setting url.script", () => {
 });
 
 describe("setting url.embed", () => {
+  test("DL-C-url.embed — the bridge answers only the configured documentation host, a configured value that is not an origin is refused for the default, and an unknown mode opens no bridge", async () => {
+    covers("setting:url.embed");
+    const entry = directoryEntry("url.embed")!;
+    expect([
+      entry.storage,
+      entry.scope,
+      entry.section,
+      entry.resetGroup,
+    ]).toEqual(["url", "host", null, null]);
+    expect(
+      planReset(createEditorScope(), "all").rows.map((r) => r.entry.id),
+    ).not.toContain("url.embed");
+    expect(docsOriginOf(undefined)).toBe(DOCS);
+    expect(docsOriginOf("https://docs.example.org")).toBe(
+      "https://docs.example.org",
+    );
+    expect(docsOriginOf("http://localhost:4000")).toBe("http://localhost:4000");
+    for (const refused of [
+      "*",
+      "docs.example.org",
+      "http://docs.example.org",
+      "https://docs.example.org/scripting/",
+      "javascript:alert(1)",
+    ])
+      expect({ refused, origin: docsOriginOf(refused) }).toEqual({
+        refused,
+        origin: DOCS,
+      });
+    const log = installCanvas();
+    const parent = captureParent();
+    try {
+      at("?embed=scripts");
+      const view = render(<IframeScriptBridge />);
+      await wait(300);
+      expect({ log, sent: parent.sent }).toEqual({ log: [], sent: [] });
+      view.unmount();
+    } finally {
+      parent.restore();
+    }
+  });
+
   test("absent, or not `script`: no bridge — no document, no ready message", async () => {
     covers("setting:url.embed");
     for (const search of ["", "?embed", "?embed=frame"]) {

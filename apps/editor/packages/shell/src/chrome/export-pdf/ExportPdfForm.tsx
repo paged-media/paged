@@ -53,6 +53,7 @@ import {
   useDocumentStats,
 } from "../../catalog/use-collection";
 import { EXPORT_PDF } from "../messages";
+import { formatWords } from "../checks/check-words";
 import { useEditorScope } from "../../state/editor-scope";
 import { operationFeedbackOf } from "../../state/operation-feedback";
 import { PDF_EXPORT_FEEDBACK_KEY } from "./dialog-events";
@@ -70,7 +71,13 @@ import {
 } from "../../state/output-job";
 import { checkedLine } from "./checked-line";
 import { pdfDocumentFacts } from "./facts";
-import { loadPdfForm, type PdfFormState, type SetPdfField } from "./options";
+import {
+  loadPdfForm,
+  PDF_OPTIONS_SETTING,
+  retainedPages,
+  type PdfFormState,
+  type SetPdfField,
+} from "./options";
 import {
   loadPdfPresets,
   presetChoices,
@@ -106,6 +113,9 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   // Export bar and Preflight check the job the dialog exports. Every change
   // of the job stores its form, so the stored options are the job's.
   const [form, setForm] = useState<PdfFormState>(() => loadPdfForm(scope));
+  // The options this browser kept from an earlier export: the summary says
+  // so (the configuration inventory, ch34), so a surprise is never silent.
+  const [retained] = useState(() => PDF_OPTIONS_SETTING.stored(scope));
   const [presets, setPresets] = useState(() => loadPdfPresets(scope));
   // The job's preset, while the stored options are still its form.
   const [presetId, setPresetId] = useState(() => {
@@ -446,6 +456,14 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
               : warnings > 0
                 ? strings.t(EXPORT_PDF.summaryWarnings, { count: warnings })
                 : strings.t(EXPORT_PDF.summaryReady)}
+            {retained && (
+              <span data-export-retained style={{ display: "block" }}>
+                {strings.t(EXPORT_PDF.retained, {
+                  standard: formatWords(form.standard),
+                  pages: retainedPages(strings, form),
+                })}
+              </span>
+            )}
           </span>
           <Button variant="outline" data-export-cancel onClick={onCancel}>
             {strings.t(EXPORT_PDF.cancel)}

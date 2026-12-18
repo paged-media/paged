@@ -84,7 +84,7 @@ import {
   type SetupProblem,
 } from "../state/new-document-presets";
 import { useRegistries } from "../state/registries-context";
-import { storedSetting } from "../state/stored-setting";
+import { bindStoredSetting, storedSetting } from "../state/stored-setting";
 
 const M = defineMessages("shell.newDocumentDialog", {
   title: "New document",
@@ -159,6 +159,10 @@ export const NEW_DOCUMENT_SETTING = storedSetting<Record<string, unknown>>(
   {},
   isRecord,
 );
+
+// Settings ▸ Stored choices lists it; a reset forgets it, and the next New
+// document starts from the locale's paper.
+bindStoredSetting(NEW_DOCUMENT_SETTING);
 
 type DialogAction = "open" | "close";
 const DIALOG = scoped("newDocumentDialog", () => createEmitter<DialogAction>());
