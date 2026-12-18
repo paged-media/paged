@@ -57,6 +57,7 @@ import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
 import { entryApplicability } from "../registries/types";
 import { nativeKey, prettyKey } from "./menu/accelerators";
+import { WhyNote, whyIdOf } from "./menu/why";
 import { CONTEXT_MENU } from "./messages";
 import { useStrings } from "@paged-media/strings";
 
@@ -234,13 +235,16 @@ export function CanvasContextMenu({
       ? registries.commands.invoke(r.command)
       : registries.commands.invoke(r.command, r.payload));
   };
-  // A greyed row with a reason stays focusable (aria-disabled) and runs
-  // nothing; one without is the menu's disabled.
+  // A greyed row with a reason stays focusable (aria-disabled), is
+  // described by the reason (a DOM note, §32) and runs nothing; one
+  // without is the menu's disabled.
+  const whyId = (r: Row) => whyIdOf("context", `${r.command}:${r.title}`);
   const greyed = (r: Row) =>
     r.enabled
       ? { disabled: false }
       : r.why
         ? {
+            "aria-describedby": whyId(r),
             "aria-disabled": true as const,
             "data-disabled": "",
             "data-why": r.why,
@@ -252,29 +256,31 @@ export function CanvasContextMenu({
     if (r.enabled) run(r);
     else e.preventDefault();
   };
-  const renderRow = (r: Row) =>
-    r.checked === undefined ? (
-      <DropdownMenuItem
-        key={`${r.command}:${r.title}`}
-        {...greyed(r)}
-        data-command={r.command}
-        onSelect={choose(r)}
-      >
-        {r.title}
-        {r.chord && <DropdownMenuShortcut>{r.chord}</DropdownMenuShortcut>}
-      </DropdownMenuItem>
-    ) : (
-      <DropdownMenuCheckboxItem
-        key={`${r.command}:${r.title}`}
-        {...greyed(r)}
-        data-command={r.command}
-        checked={r.checked === "mixed" ? "indeterminate" : r.checked}
-        onSelect={choose(r)}
-      >
-        {r.title}
-        {r.chord && <DropdownMenuShortcut>{r.chord}</DropdownMenuShortcut>}
-      </DropdownMenuCheckboxItem>
-    );
+  const renderRow = (r: Row) => (
+    <Fragment key={`${r.command}:${r.title}`}>
+      {r.checked === undefined ? (
+        <DropdownMenuItem
+          {...greyed(r)}
+          data-command={r.command}
+          onSelect={choose(r)}
+        >
+          {r.title}
+          {r.chord && <DropdownMenuShortcut>{r.chord}</DropdownMenuShortcut>}
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuCheckboxItem
+          {...greyed(r)}
+          data-command={r.command}
+          checked={r.checked === "mixed" ? "indeterminate" : r.checked}
+          onSelect={choose(r)}
+        >
+          {r.title}
+          {r.chord && <DropdownMenuShortcut>{r.chord}</DropdownMenuShortcut>}
+        </DropdownMenuCheckboxItem>
+      )}
+      {!r.enabled && r.why && <WhyNote id={whyId(r)} text={r.why} />}
+    </Fragment>
+  );
   const groupOf = (item: Item<Row>) =>
     "submenu" in item ? item.group : item.row.group;
   return (

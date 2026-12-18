@@ -49,7 +49,7 @@ import {
   NamedAs,
   SectionValue,
 } from "@paged-media/panel-kit";
-import { useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings } from "@paged-media/strings";
 import {
   formatLength,
   formatNumber,
@@ -293,6 +293,20 @@ function writeRefusal(result: unknown): string | boolean {
   return r.reason ? r.reason : false;
 }
 
+// The typed text field's own words (the Direct Layout brief's ch32 states:
+// a refused entry says why next to the field; a value changed elsewhere
+// while a draft was typed shows the original, the incoming value and the
+// draft, and the user keeps one).
+const TYPED = defineMessages("shell.typedField", {
+  conflict: "Changed elsewhere while you were typing",
+  original: "Original: {value}",
+  incoming: "Now: {value}",
+  yours: "Yours: {value}",
+  keep: "Apply {value}",
+  take: "Keep {value}",
+  empty: "empty",
+});
+
 /** The typed text field for the types no catalog leaf renders. */
 function TypedTextField({
   type,
@@ -311,26 +325,51 @@ function TypedTextField({
   disabled: boolean;
   placeholder?: string;
 }) {
+  const strings = useStrings();
+  const messageId = useId();
   const shown = state.state === "value" ? formatValue(type, state.value) : "";
   const [draft, setDraft] = useState(shown);
   const [invalid, setInvalid] = useState<string | null>(null);
-  // A new value shown replaces the draft and its complaint (set while
-  // rendering, React's "storing information from previous renders").
+  // The value the draft began from. While nothing is typed a new value
+  // shown replaces it (set while rendering, React's "storing information
+  // from previous renders"); typed text is kept, and a new value then is a
+  // change from elsewhere: a conflict the user resolves. `pending`: the
+  // typed text was written, and its re-read is ours, not a conflict.
   const [draftOf, setDraftOf] = useState(shown);
-  if (draftOf !== shown) {
+  const [pending, setPending] = useState(false);
+  const dirty = draft !== draftOf;
+  if (draftOf !== shown && (!dirty || pending)) {
     setDraftOf(shown);
     setDraft(shown);
     setInvalid(null);
+    setPending(false);
   }
-  const commit = () => {
-    if (!onCommit || draft === shown) return;
+  const conflict = dirty && !pending && draftOf !== shown;
+  const restore = () => {
+    setDraft(shown);
+    setDraftOf(shown);
+    setInvalid(null);
+    setPending(false);
+  };
+  /** Write the draft; a conflict is written only when the user keeps the
+   *  draft (`force`), never over the incoming value by Enter or blur. */
+  const commit = (force = false) => {
+    if (!onCommit || (conflict && !force)) return;
+    if (draft === shown) {
+      restore();
+      return;
+    }
     const r = parseInput(type, draft, row ?? undefined);
     if (!r.ok) {
       setInvalid(r.reason);
       return;
     }
     setInvalid(null);
-    onCommit(r.value);
+    setPending(true);
+    void Promise.resolve(onCommit(r.value)).then((result) => {
+      // Refused: the typed text stays, a draft again.
+      if (writeRefusal(result) !== true) setPending(false);
+    });
   };
   if (type.kind === "text" && type.multiline) {
     // A multi-line text row (HTML / CSS source, notes, a description): the
@@ -359,25 +398,89 @@ function TypedTextField({
       />
     );
   }
+  const quoted = (v: string) => (v === "" ? strings.t(TYPED.empty) : v);
   return (
-    <Input
-      value={draft}
-      disabled={disabled}
-      placeholder={state.state === "mixed" ? "—" : (placeholder ?? "")}
-      data-mixed={
-        state.state === "mixed" || state.state === "none" ? "" : undefined
-      }
-      data-invalid={invalid ? "" : undefined}
-      aria-invalid={invalid ? true : undefined}
-      title={invalid ?? undefined}
-      className="h-[28px] font-mono text-xs"
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") setDraft(shown);
-      }}
-    />
+    <span className="block w-full min-w-0" data-typed-field="">
+      <Input
+        value={draft}
+        disabled={disabled}
+        placeholder={state.state === "mixed" ? "—" : (placeholder ?? "")}
+        data-mixed={
+          state.state === "mixed" || state.state === "none" ? "" : undefined
+        }
+        data-invalid={invalid ? "" : undefined}
+        data-field-draft={dirty ? "" : undefined}
+        data-field-conflict={conflict ? "" : undefined}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={invalid || conflict ? messageId : undefined}
+        className="h-[28px] font-mono text-xs"
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (invalid) setInvalid(null);
+        }}
+        onBlur={() => commit()}
+        onKeyDown={(e) => {
+          // An input method composing text owns Enter and Escape: the
+          // key completes or cancels the composition, never the field.
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape" && (dirty || invalid)) {
+            e.stopPropagation();
+            restore();
+          }
+        }}
+      />
+      {invalid ? (
+        <span
+          id={messageId}
+          role="alert"
+          data-typed-field-error=""
+          className="mt-[2px] block text-[10.5px]"
+          style={{ color: "var(--status-error)" }}
+        >
+          {invalid}
+        </span>
+      ) : conflict ? (
+        <span
+          id={messageId}
+          data-typed-field-conflict=""
+          className="mt-[2px] block text-[10.5px]"
+        >
+          <span role="alert" className="block font-semibold">
+            {strings.t(TYPED.conflict)}
+          </span>
+          <span className="block" data-conflict-original="">
+            {strings.t(TYPED.original, { value: quoted(draftOf) })}
+          </span>
+          <span className="block" data-conflict-incoming="">
+            {strings.t(TYPED.incoming, { value: quoted(shown) })}
+          </span>
+          <span className="block" data-conflict-draft="">
+            {strings.t(TYPED.yours, { value: quoted(draft) })}
+          </span>
+          <span className="flex gap-[10px]">
+            <button
+              type="button"
+              data-conflict-keep-draft=""
+              className="bg-transparent underline"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => commit(true)}
+            >
+              {strings.t(TYPED.keep, { value: quoted(draft) })}
+            </button>
+            <button
+              type="button"
+              data-conflict-take-incoming=""
+              className="bg-transparent underline"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={restore}
+            >
+              {strings.t(TYPED.take, { value: quoted(shown) })}
+            </button>
+          </span>
+        </span>
+      ) : null}
+    </span>
   );
 }
 
@@ -928,7 +1031,8 @@ export function PropertyField(props: PropertyFieldProps) {
           .join(" ")
       : String(v),
   );
-  if (numeric && !seam && standing && standing.state !== "mixed") {
+  // Mixed goes too: the field names it with its count (Direct Layout ch32).
+  if (numeric && !seam && standing) {
     chrome.fieldState = standing;
     if (reset && standing.state === "local") chrome.onReset = () => reset();
   }
@@ -975,13 +1079,19 @@ export function PropertyField(props: PropertyFieldProps) {
     widget === "struct" && state.state === "mixed"
       ? mergeMembers(field.targets.map((t) => t.value))
       : null;
+  // A draft belongs to its targets (catalog/field-draft.ts): another
+  // target set is another field, so text typed for the last one is never
+  // shown, or committed, as this one's. Its draft stays in the store, with
+  // its own target, for when that target is shown again.
+  const draftKey =
+    typeof chrome.draftKey === "string" ? chrome.draftKey : undefined;
   let control: React.ReactNode;
   switch (widget) {
     case "length":
-      control = <LengthLeaf {...leafProps} />;
+      control = <LengthLeaf key={draftKey} {...leafProps} />;
       break;
     case "number":
-      control = <NumericScrubLeaf {...leafProps} />;
+      control = <NumericScrubLeaf key={draftKey} {...leafProps} />;
       break;
     case "color":
       control = <ColorSwatchLeaf {...leafProps} />;
@@ -1054,6 +1164,8 @@ export function PropertyField(props: PropertyFieldProps) {
       control = (
         <LabelledRow label={label} adornment={adornment}>
           <TypedTextField
+            // Typed text belongs to its targets, as a numeric draft does.
+            key={fieldDraftKey(path, field.addresses)}
             type={type}
             row={row}
             state={state}

@@ -24,7 +24,7 @@
 // the applied style says how many uses it has. Components stay out until
 // the engine has them (16.03).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 
 import {
   cockpitActionsOf,
@@ -32,7 +32,7 @@ import {
   useCanvasClient,
   useEditorScope,
 } from "@paged-media/shell";
-import { Tab } from "@paged-media/panel-kit";
+import { NoResults, Tab } from "@paged-media/panel-kit";
 import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -146,10 +146,13 @@ export function StyleSearch({
   family,
   query,
   onQuery,
+  inputRef,
 }: {
   family: StyleFamily;
   query: string;
   onQuery: (query: string) => void;
+  /** The field, for Clear filters to return to. */
+  inputRef?: RefObject<HTMLInputElement | null>;
 }) {
   const strings = useStrings();
   const words = strings.t(
@@ -158,6 +161,7 @@ export function StyleSearch({
   return (
     <div className="px-3 pt-2">
       <input
+        ref={inputRef}
         type="search"
         value={query}
         placeholder={words}
@@ -165,6 +169,8 @@ export function StyleSearch({
         data-style-search={family}
         onChange={(e) => onQuery(e.target.value)}
         onKeyDown={(e) => {
+          // An input method composing owns its keys (Escape too).
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
           if (e.key === "Escape" && query !== "") {
             e.stopPropagation();
             onQuery("");
@@ -176,17 +182,25 @@ export function StyleSearch({
   );
 }
 
-/** "No style matches …" for a search that hides every row. */
-export function NoStyleMatch({ query }: { query: string }) {
+/** "No style matches …" for a search that hides every row, with Clear
+ *  filters back to the whole list. */
+export function NoStyleMatch({
+  query,
+  onClear,
+  search,
+}: {
+  query: string;
+  onClear: () => void;
+  search?: RefObject<HTMLInputElement | null>;
+}) {
   const strings = useStrings();
   return (
-    <div
-      className="px-3 py-2 text-xs"
-      style={{ color: "var(--pg-muted-fg)" }}
-      data-style-search-empty=""
-    >
-      {strings.t(M.noMatch, { query })}
-    </div>
+    <NoResults
+      attr="data-style-search-empty"
+      message={strings.t(M.noMatch, { query: query.trim() })}
+      search={search}
+      onClear={onClear}
+    />
   );
 }
 

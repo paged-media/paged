@@ -782,6 +782,7 @@ export {
   type FrameLevelId,
 } from "./state/frame-content";
 export { FrameLevelControl } from "./chrome/FrameLevelControl";
+export { FillStrokeCluster } from "./chrome/FillStrokeCluster";
 // Extensions ADR 1111 — what the document's pages are called.
 export {
   capitalise,
@@ -899,6 +900,7 @@ export { ReadinessBadge } from "./chrome/ReadinessBadge";
 // UXI-ASY-009/010/011).
 export {
   createOperationFeedback,
+  FEEDBACK_UNDO_COMMAND,
   isFailure,
   notifySinkOf,
   operationFeedbackOf,
@@ -1520,6 +1522,7 @@ export {
   type BindingState,
 } from "./catalog/binding-hook";
 export {
+  collectionListProps,
   useCollection,
   useCollectionNames,
   useCollectionRead,
@@ -1687,10 +1690,12 @@ export {
   clearPropertyMutation,
   lockOwnerOf,
   provenanceOf,
+  setSourceReveal,
   usePropertyProvenance,
   useResetProperty,
   withProvenance,
   type PropertyProvenance,
+  type SourceRevealDoor,
 } from "./catalog/property-provenance";
 export type {
   ShellObjectModelHost,

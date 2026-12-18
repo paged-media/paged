@@ -107,4 +107,12 @@ export const INPUT = defineMessages("ui.input", {
   unavailable: "Unavailable",
   notAnOption: "{value}, not one of the options: it stays until you choose one",
   optionDetails: "{label} ({value})",
+  savedDraft: "Saved: {value}. Enter applies, Escape cancels.",
+  conflict: "Changed elsewhere while you were typing",
+  conflictOriginal: "Original: {value}",
+  conflictIncoming: "Now: {value}",
+  conflictDraft: "Yours: {value}",
+  keepDraft: "Apply {value}",
+  takeIncoming: "Keep {value}",
+  scrubChange: "{from} → {to} ({delta})",
 });

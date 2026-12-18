@@ -1,6 +1,6 @@
 # ADR 1207 — One Escape: an arbiter resolves each press once, in the specification's order
 
-- **Status:** Accepted 2026-11-13.
+- **Status:** Accepted 2026-11-13. Amended 2026-12-18: composing keys (see the last amendment).
 - **Scope:** `packages/shell/src/interaction/escape-arbiter.ts` (the arbiter, `useEscapeHandler`,
   `escapeArbiterOf`, `isEscapeKey`), its handlers in `state/edit-context-controller.tsx`,
   `state/pending-placement.ts`, `cockpit/canvas-frame/ThreadingController.tsx`,
@@ -120,3 +120,12 @@ gesture and the focused control, before a held pointer, a context, the text, a g
 selection. Its command runs once and the press is handled. An unguarded binding on Escape stays
 behind the arbiter, as every other key does. Tests: `packages/shell/test/interaction/
 escape-keybindings.dom.test.ts`.
+
+## Amendment (2026-12-18): an input method's keys reach no editor listener
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(the brief's §32, Composition: "Enter completes composition first. Inline shortcuts and document
+commands wait"). `listenForEditorKeys` and `useEditorKeys` (`state/editor-root.tsx`) no longer
+pass a key an input method is composing (`isComposingKey`); a listener that must hear it asks
+with `{ hearComposition: true }`. The arbiter does, and still lets the composition have its
+Escape. Tests: `apps/canvas/test/states/field-composition-keys.dom.test.tsx`.

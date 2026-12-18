@@ -47,7 +47,7 @@ import {
   locatorWords,
   nextIssueIndex,
   pagesWords,
-  useCollection,
+  useCollectionRead,
   useDocumentMeta,
   useCheckClock,
   type CheckFinding,
@@ -55,6 +55,7 @@ import {
 } from "@paged-media/shell";
 import type { LinkSummary } from "@paged-media/client";
 
+import { LoadFailed } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { useJobCheck, useRevealFinding } from "./job-check";
@@ -70,6 +71,8 @@ const M = defineMessages("app.cockpitPreflightPanel", {
   warnings: "Warnings",
   links: "Links",
   noLinks: "No placed links.",
+  linksFailed: "The placed links could not be read.",
+  imagesNotChecked: "Not checked: the placed links could not be read.",
   openToInspectLinks: "Open a document to inspect links.",
   imagesBleed: "Images & bleed",
   openToCheckImages: "Open a document to check its images.",
@@ -111,7 +114,9 @@ export function PreflightPanel() {
   const strings = useStrings();
   const reveal = useRevealFinding();
   const meta = useDocumentMeta();
-  const links = useCollection<LinkSummary>("links");
+  // A failed read is no "No placed links", and no image passes on it.
+  const linksRead = useCollectionRead<LinkSummary>("links");
+  const links = linksRead.error !== null ? null : linksRead.items;
   const check = useJobCheck();
   const { view, spec, blockers } = check;
   const [cursor, setCursor] = useState(-1);
@@ -252,6 +257,20 @@ export function PreflightPanel() {
               })}
             </span>
           )}
+          {/* The rest of the job is not implied to pass: the check of every
+              page is one press away (Direct Layout ch32, Partial result). */}
+          {view.partial && (
+            <div>
+              <CockpitBtn
+                sm
+                disabled={!loaded || running || !spec}
+                testId="check-whole-job"
+                onClick={() => void check.run()}
+              >
+                {strings.t(CHECK.checkWholeJob)}
+              </CockpitBtn>
+            </div>
+          )}
 
           {result && !current && findings.length > 0 && (
             <span className="pg-label" data-preflight-previous="">
@@ -344,7 +363,15 @@ export function PreflightPanel() {
           <span className="pg-mono-meta">{links ? links.length : "—"}</span>
         }
       >
-        {links && links.length > 0 ? (
+        {linksRead.error !== null ? (
+          <LoadFailed
+            message={strings.t(M.linksFailed)}
+            detail={linksRead.error}
+            onRetry={linksRead.retry}
+            busy={linksRead.loading}
+            attr="data-preflight-links-failed"
+          />
+        ) : links && links.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {links.map((l, i) => (
               <div
@@ -381,7 +408,11 @@ export function PreflightPanel() {
       </CockpitSection>
 
       <CockpitSection title={strings.t(M.imagesBleed)} defaultOpen={false}>
-        <ImagesCheck links={links} loaded={loaded} />
+        <ImagesCheck
+          links={links}
+          loaded={loaded}
+          failed={linksRead.error !== null}
+        />
       </CockpitSection>
     </div>
   );
@@ -399,11 +430,20 @@ const LOW_RES_PPI = 150;
 function ImagesCheck({
   links,
   loaded,
+  failed,
 }: {
   links: readonly LinkSummary[] | null;
   loaded: boolean;
+  /** The links could not be read: nothing is said to pass. */
+  failed: boolean;
 }) {
   const strings = useStrings();
+  if (failed && loaded)
+    return (
+      <span className="pg-ui-xs" data-preflight-images-unchecked="">
+        {strings.t(M.imagesNotChecked)}
+      </span>
+    );
   if (!links || !loaded)
     return <span className="pg-ui-xs">{strings.t(M.openToCheckImages)}</span>;
   const measured = links.filter((l) => l.effectivePpi != null);

@@ -6,6 +6,8 @@
   previewed relative entry, divide by zero with Restore, and the field's states (see ADR 1248).
   Amended 2026-12-18: a select over targets that differ says "Mixed", an option says what it does,
   and an imported value no option names is kept as itself (see the amendment).
+  Amended 2026-12-18 again: the interaction states of the brief's chapter 32 (see the third
+  amendment).
 - **Scope:** `packages/ui/src/inputs/expression.ts` (new: the one parser),
   `inputs/NumericField.tsx` (new: the one field), `NumberInput`, `LengthInput`, `BoundsInput`
   and `SmartDialMicro` (thin wrappers over it), `inputs/document-unit.ts` (`parseLengthText`
@@ -230,3 +232,36 @@ the amendment of 2026-12-17 above:
    decimal or a leading zero) and `apps/canvas/test/panels/numeric-entry-settings.dom.test.tsx`
    (`DL-12.14`: in de-AT, X set to 9 pt, shown in inches, one Up at 1 in is "1,125 in" and 81 pt
    in the engine, one Undo is exactly 9 pt; the practice page in German).
+
+## Amendment (2026-12-18): the field's interaction states (Direct Layout §32)
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(the brief's chapter 32, the interaction state matrix):
+
+1. **A draft knows what it replaces.** The shared draft (`catalog/field-draft.ts`) keeps the
+   saved value it started from; while a field is dirty it shows "Saved: …" beside the pending
+   value. A draft is keyed by its property and targets and never moves to another target.
+2. **A change underneath is a conflict, not an overwrite.** When the stored value changes while
+   a draft is open (another view, a script, an undo), the field holds the draft and shows the
+   original, the incoming value and the draft; Enter and blur write nothing until the person
+   chooses Apply (the draft) or Keep (the incoming value). `PropertyField`'s typed text field
+   does the same and no longer replaces its draft with the shown value.
+3. **An invalid typed value is said beside the field.** The typed text field shows its reason
+   next to it, described by `aria-describedby` (not a title), keeps the text and writes
+   nothing; correcting it keeps the caret.
+4. **Composition comes first.** Enter and Escape while an input method composes complete the
+   composition. `listenForEditorKeys` and `useEditorKeys` no longer hand composing keys to
+   their listeners; one that must hear them asks with `hearComposition` (the Escape arbiter,
+   [ADR 1207](1207-one-escape.md)).
+5. **A scrub names its change.** The handle shows pressed, a "from → to" readout sits outside
+   the row's layout while it drags, and a lost pointer capture cancels like Escape. A click on
+   the label that does not drag puts the focus in the field.
+6. **One focus ring.** The panel variant's inset ring is gone: the field's wrapper takes the
+   shared two-pixel outer ring with its gap (`globals.css`), and the control bar leaves room so
+   the ring is not clipped.
+7. **Mixed says how many; a source can be shown.** "Mixed" carries its count (a checkbox: "2 of
+   3 on"); an inherited or bound value offers to show its source ("Show Feature title") without
+   applying anything.
+8. **Tests** (`DL-S-…`): `apps/canvas/test/states/field-draft`, `field-entry`, `field-composition-keys`,
+   `field-pointer`, `standing-mixed`, `standing-inherited-local` and `standing-read-only`
+   (`.dom.test.tsx`), and `apps/canvas/tests/e2e/field-keyboard-focus.spec.ts` (the ring).

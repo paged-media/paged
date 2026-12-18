@@ -440,9 +440,21 @@ export type FieldState =
   | { state: "mixed"; count?: number }
   | { state: "absent" }
   | { state: "refused"; code: string; reason: string }
-  | { state: "inherited"; value: unknown; source: string }
+  | {
+      state: "inherited";
+      value: unknown;
+      source: string;
+      /** Shows the source's definition, applying nothing. */
+      reveal?: () => void;
+    }
   | { state: "local"; value: unknown; inherited: unknown; source?: string }
-  | { state: "bound"; value: unknown; source: string; record?: string }
+  | {
+      state: "bound";
+      value: unknown;
+      source: string;
+      record?: string;
+      reveal?: () => void;
+    }
   | { state: "locked"; value: unknown; owner: string }
   | { state: "unavailable"; reason: string };
 
@@ -480,7 +492,11 @@ export function fieldValueStateOf(
 ): FieldValueState | null {
   switch (s.state) {
     case "inherited":
-      return { state: "inherited", source: s.source };
+      return {
+        state: "inherited",
+        source: s.source,
+        ...(s.reveal ? { reveal: s.reveal } : {}),
+      };
     case "local":
       return {
         state: "local",
@@ -492,6 +508,7 @@ export function fieldValueStateOf(
         state: "bound",
         source: s.source,
         ...(s.record !== undefined ? { record: s.record } : {}),
+        ...(s.reveal ? { reveal: s.reveal } : {}),
       };
     case "locked":
       return { state: "locked", owner: s.owner };

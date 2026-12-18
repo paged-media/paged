@@ -29,7 +29,9 @@
 // Pointer-down on the bound element starts a logical gesture;
 // pointer-move accumulates delta; pointer-up commits; Escape /
 // pointer-cancel rolls back. Pointer capture keeps the drag
-// going when the cursor leaves the element. Modifier scalars
+// going when the cursor leaves the element; a capture lost before
+// the release (another element took the pointer, the window lost
+// it) rolls back too, so a drag never stays half on. Modifier scalars
 // follow the canvas convention: Shift = fine (default ×0.1),
 // Alt = coarse (default ×10).
 
@@ -205,6 +207,9 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
     const finish = (commit: boolean) => {
       const state = dragRef.current;
       if (!state) return;
+      // Ended before the capture is released: the release's own
+      // lostpointercapture finds no drag.
+      dragRef.current = null;
       try {
         element.releasePointerCapture(state.pointerId);
       } catch {
@@ -212,7 +217,6 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
       }
       releaseCursor?.();
       releaseCursor = null;
-      dragRef.current = null;
       setIsScrubbing(false);
       const o = optionsRef.current;
       if (commit) {
@@ -232,6 +236,9 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
 
     const onPointerUp = () => finish(true);
     const onPointerCancel = () => finish(false);
+    const onLostCapture = (event: PointerEvent) => {
+      if (dragRef.current?.pointerId === event.pointerId) finish(false);
+    };
 
     // Escape mid-scrub reverts to the value the scrub began from: a
     // gesture of the editor's Escape arbiter (ADR 1207), so the press does
@@ -247,12 +254,14 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
     element.addEventListener("pointermove", onPointerMove);
     element.addEventListener("pointerup", onPointerUp);
     element.addEventListener("pointercancel", onPointerCancel);
+    element.addEventListener("lostpointercapture", onLostCapture);
 
     return () => {
       element.removeEventListener("pointerdown", onPointerDown);
       element.removeEventListener("pointermove", onPointerMove);
       element.removeEventListener("pointerup", onPointerUp);
       element.removeEventListener("pointercancel", onPointerCancel);
+      element.removeEventListener("lostpointercapture", onLostCapture);
       offEscape();
       releaseCursor?.();
     };
