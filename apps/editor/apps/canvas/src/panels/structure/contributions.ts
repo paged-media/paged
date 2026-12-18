@@ -27,12 +27,12 @@ import {
   BookmarksPanel,
   CrossReferencesPanel,
   HyperlinksPanel,
+  LinksPanel,
   StoriesPanel,
+  TreePanel,
 } from "../lazy-panels";
 import { FIND_RESULTS_PANEL, FindResultsPanel } from "../../find/find-ui";
 import { LayersPanel } from "./layers-panel";
-import { LinksPanel } from "./links-panel";
-import { TreePanel } from "./tree-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
