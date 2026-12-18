@@ -209,7 +209,12 @@ describe("Graphic styles panel — rendered against the engine", () => {
         edited,
       );
 
+      // Redefine asks first, naming the linked objects and the overrides.
       await panel.click(`${ROW} [data-draw-graphic-style-redefine]`);
+      expect(panel.get(`${ROW} [data-confirm-dialog]`).textContent).toContain(
+        "Redefining Graphic style 1 will update 2 linked objects, including 1 with local changes.",
+      );
+      await panel.click(`${ROW} [data-confirm-dialog] [data-confirm-action]`);
 
       // The OTHER linked object now carries the redefined stroke weight.
       expect(await propertyOf(h, poly("s0"), "frameStrokeWeight")).toEqual(
@@ -440,5 +445,118 @@ describe("Graphic styles panel — rendered against the engine", () => {
       });
       expect(panel.work.count("document.elementProperties")).toBe(1);
     });
+  });
+});
+
+// DIRECT LAYOUT 24.02 — the acceptance, against the engine. "Paper edge"
+// links three objects; the one standing for page 9 is edited directly (a
+// local override). From page 7, Review overrides takes the user to it;
+// Save as new… then saves its current look under a new name. The object
+// keeps its local change and its original link. (The headless host has
+// no page navigation, so the viewport is a recording stand-in: the page
+// the review starts on and the pages it goes to.)
+describe("DL-24.02 — Graphic styles: review overrides, save as new without relinking", () => {
+  let h: HeadlessHost;
+  const pages: string[] = [];
+  const refOf = async (id: Parameters<typeof propertyOf>[1]) =>
+    graphicStyleRefOf(await h.host.document.getMetadata(id));
+
+  beforeAll(async () => {
+    h = await openHost();
+    await h.load(panelDocument(seedRow("s", 3)));
+    h.loadBundle(drawBundle);
+    const viewport = h.host.viewport as {
+      activePage: () => string | null;
+      goToPage: (page: string) => Promise<boolean>;
+    };
+    viewport.activePage = () => "page-7";
+    viewport.goToPage = async (page: string) => {
+      pages.push(page);
+      return true;
+    };
+    await h.host.selection.set([poly("s0"), poly("s1"), poly("s2")]);
+    await applySaveGraphicStyle(h.host, { name: "Paper edge" });
+    // The page-9 object: edited directly, still linked.
+    await h.host.selection.set([poly("s2")]);
+    await h.host.document.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: poly("s2"),
+        path: "frameStrokeWeight",
+        value: { type: "length", value: 7 },
+      },
+    } as never);
+  });
+  afterAll(() => h?.dispose());
+  afterEach(() => teardownPanels(h));
+
+  it("DL-24.02 — review the override from page 7, save its look as new: it keeps its local change and its original link", async () => {
+    const before = await refOf(poly("s2"));
+    expect(before?.id).toBe("gs-1");
+    // From "page 7", with something else selected.
+    await h.host.selection.set([plainId(3)]);
+    const panel = await mountPanel(h, makeGraphicStylesPanel);
+    expect(
+      panel.get(`${ROW} [data-draw-graphic-style-usage="gs-1"]`).textContent,
+    ).toBe("3 links");
+
+    // Review: the one override, on its page, selected.
+    await panel.click(`${ROW} [data-draw-graphic-style-review="gs-1"]`);
+    await drive(() => Promise.resolve(), panel.work);
+    expect(h.host.selection.get()).toEqual([poly("s2")]);
+    expect(pages).toEqual(["usp"]);
+    expect(
+      panel.get("[data-draw-graphic-style-review-status]").textContent,
+    ).toBe("Paper edge · override 1 of 1");
+    expect(
+      panel.get(`[data-draw-graphic-style-usage="gs-1"]`).textContent,
+    ).toBe("3 links · 1 local override");
+    // The selected appearance: a miniature, its fill and its stroke.
+    expect(panel.attr(PANEL, "data-draw-graphic-style-overridden")).toBe(
+      "true",
+    );
+    expect(panel.get("[data-draw-graphic-style-stroke]").textContent).toContain(
+      "Stroke · 7 pt",
+    );
+    expect(
+      panel.attr("[data-draw-graphic-style-miniature]", "data-draw-thumb"),
+    ).toBe("drawn");
+
+    // Save as new…: a name, then Save. No relink.
+    const weight = await propertyOf(h, poly("s2"), "frameStrokeWeight");
+    await panel.click("[data-draw-graphic-style-save-new]");
+    panel.change("[data-draw-graphic-style-new-name]", "Paper edge heavy");
+    panel.reset();
+    await panel.click("[data-draw-graphic-style-save-new-confirm]");
+    const library = await readGraphicStyleLibrary(h.host);
+    expect(library.styles.map((st) => st.name)).toEqual([
+      "Paper edge",
+      "Paper edge heavy",
+    ]);
+    // No document write: the library is a part, the object is untouched.
+    expect(panel.work.mutations).toEqual([]);
+    const after = await refOf(poly("s2"));
+    expect(after).toEqual(before);
+    expect(await propertyOf(h, poly("s2"), "frameStrokeWeight")).toEqual(
+      weight,
+    );
+    expect(panel.attr(PANEL, "data-draw-graphic-style-overridden")).toBe(
+      "true",
+    );
+    expect(panel.attr(PANEL, "data-draw-graphic-style-linked")).toBe("gs-1");
+
+    // Back: to page 7 and the selection the review started from.
+    await panel.click("[data-draw-graphic-style-review-back]");
+    expect(pages).toEqual(["usp", "page-7"]);
+    expect(h.host.selection.get()).toEqual([plainId(3)]);
+    expect(panel.count("[data-draw-graphic-style-review-bar]")).toBe(0);
+  });
+
+  it("the new style holds the overridden look", async () => {
+    const library = await readGraphicStyleLibrary(h.host);
+    const heavy = library.styles.find((st) => st.name === "Paper edge heavy")!;
+    const paper = library.styles.find((st) => st.name === "Paper edge")!;
+    expect(heavy.appearance.base.strokeWeight).toBe(7);
+    expect(paper.appearance.base.strokeWeight).not.toBe(7);
   });
 });

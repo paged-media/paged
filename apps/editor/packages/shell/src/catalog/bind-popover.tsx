@@ -32,10 +32,18 @@
 // author sees the value before binding, and the engine coerces it to the
 // property's schema row when it applies (ADR 558). Bind hands the service
 // the durable target, the path and the expression (`data.bind`).
+//
+// A property already bound (Direct Layout ch32, Bound) shows its binding
+// first: the source (the query), the record the target shows, the
+// expression and the value it gives there. Show the binding reveals its
+// definition (`onReveal`, the Data panel's), applying nothing; Detach ends
+// the binding and keeps the value shown, offered only when the service
+// can unbind.
 
 import { useEffect, useState, type ReactNode } from "react";
 
 import type {
+  DataBindingInfo,
   DataEvaluation,
   DataService,
   DataTableInfo,
@@ -61,6 +69,8 @@ import {
   type CompileResult,
   type RuleOp,
 } from "@paged-media/helpers";
+import { FIELD_STATE } from "@paged-media/panel-kit";
+
 import { BIND } from "./messages";
 
 export type BindMode = "field" | "rules" | "map" | "expression";
@@ -142,17 +152,28 @@ function FieldSelect({
   );
 }
 
+/** The binding a target's property already has, as the popover shows it. */
+interface CurrentBinding {
+  binding: DataBindingInfo;
+  /** The record the target shows (0-based); null when not per record. */
+  record: number | null;
+  display: string | null;
+}
+
 export function BindPopover({
   service,
   target,
   onClose,
   onBound,
+  onReveal,
   returnFocus,
 }: {
   service: DataService;
   target: BindTarget | null;
   onClose: () => void;
   onBound?: (id: string) => void;
+  /** Show a binding's definition (the Data panel), applying nothing. */
+  onReveal?: (binding: DataBindingInfo) => void;
   /** Where focus goes once the popover closes: the field it binds
    *  (Direct Layout 22.09), not the menu that opened it, which is gone. */
   returnFocus?: () => HTMLElement | null;
@@ -178,6 +199,38 @@ export function BindPopover({
     value: DataEvaluation;
   } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // The binding the property has now, read for this target and path.
+  const [current, setCurrent] = useState<{
+    key: string;
+    value: CurrentBinding | null;
+  } | null>(null);
+  const currentKey = target ? `${target.selector}\u0000${target.path}` : "";
+  useEffect(() => {
+    if (!target || typeof service.bindings !== "function") return;
+    let live = true;
+    void readCurrent(service, target).then(
+      (value) => {
+        if (live) setCurrent({ key: currentKey, value });
+      },
+      () => {
+        if (live) setCurrent({ key: currentKey, value: null });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [service, target, currentKey, revision]);
+  const bound = current?.key === currentKey ? current.value : null;
+  const detach = () => {
+    const unbind = service.unbind;
+    if (!bound || typeof unbind !== "function") return;
+    setFailure(null);
+    void unbind.call(service, bound.binding.id).then(
+      () => setCurrent({ key: currentKey, value: null }),
+      (err: unknown) =>
+        setFailure(err instanceof Error ? err.message : String(err)),
+    );
+  };
 
   // The queries (an expression reads a query's fields).
   useEffect(() => {
@@ -306,6 +359,54 @@ export function BindPopover({
             {target?.selector}
           </DialogDescription>
         </DialogHeader>
+
+        {bound && (
+          <section
+            data-bind-current={bound.binding.id}
+            aria-label={t(BIND.current)}
+            className="flex flex-col gap-1 rounded-[4px] border border-input p-2 text-xs"
+          >
+            <p className="m-0 font-medium" data-bind-current-source="">
+              {bound.record === null
+                ? t(FIELD_STATE.bound, { source: bound.binding.query })
+                : t(FIELD_STATE.boundRecord, {
+                    source: bound.binding.query,
+                    record: bound.record + 1,
+                  })}
+            </p>
+            <p className="m-0 font-mono text-[10px]" data-bind-current-expr="">
+              {t(BIND.currentExpr, { expr: bound.binding.expr })}
+            </p>
+            {bound.display !== null && (
+              <p className="m-0 pg-value" data-bind-current-value="">
+                {t(BIND.currentValue, { value: bound.display })}
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              {onReveal && (
+                <button
+                  type="button"
+                  data-bind-reveal=""
+                  className="h-[24px] rounded-[4px] border border-input px-2"
+                  onClick={() => onReveal(bound.binding)}
+                >
+                  {t(BIND.reveal)}
+                </button>
+              )}
+              {typeof service.unbind === "function" && (
+                <button
+                  type="button"
+                  data-bind-detach=""
+                  title={t(BIND.detachHint)}
+                  className="h-[24px] rounded-[4px] border border-input px-2"
+                  onClick={detach}
+                >
+                  {t(BIND.detach)}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
         {queries.length === 0 ? (
           <p data-bind-no-data="" className="text-xs text-[var(--pg-muted-fg)]">
@@ -611,4 +712,40 @@ export function BindPopover({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** The binding `target`'s property has, with its record and value. */
+async function readCurrent(
+  service: DataService,
+  target: BindTarget,
+): Promise<CurrentBinding | null> {
+  const all = (await service.bindings?.()) ?? [];
+  const placed =
+    (await Promise.resolve(service.placements?.()).catch(() => undefined)) ??
+    [];
+  // The same target: its selector, or the page item a selector places it
+  // in (an address the field names).
+  const here = (id: string) =>
+    placed.filter((p) => p.binding === id && p.address === target.selector);
+  const binding = all.find(
+    (b) =>
+      b.path === target.path &&
+      (b.target === target.selector || here(b.id).length > 0),
+  );
+  if (!binding) return null;
+  const record =
+    [...here(binding.id), ...placed.filter((p) => p.binding === binding.id)]
+      .map((p) => p.record)
+      .find((r) => r !== undefined) ?? null;
+  const value =
+    typeof service.evaluate === "function"
+      ? await service
+          .evaluate(binding.query, binding.expr, record ?? 0)
+          .catch(() => null)
+      : null;
+  return {
+    binding,
+    record,
+    display: value && !value.error ? value.display : null,
+  };
 }

@@ -33,6 +33,7 @@ import {
   createContext,
   isValidElement,
   useContext,
+  useState,
   type ReactNode,
 } from "react";
 import type { CompositionNode } from "@paged-media/catalog";
@@ -54,6 +55,29 @@ export function PropertySearchProvider(props: {
 /** The inspector search in effect here ("" when none). */
 export function usePropertySearchQuery(): string {
   return useContext(PropertySearchContext);
+}
+
+/** A search's state, held for one scope (Direct Layout 11.24): `scope`
+ *  names what is searched (the inspector's kind and its targets). When it
+ *  changes, the search starts over with `empty`: a query typed for the
+ *  text never answers under a picture, and the sections it opened go back
+ *  to how the user left them. */
+export function useScopedSearch<T>(
+  scope: string,
+  empty: T,
+): [T, (next: T) => void] {
+  const [held, setHeld] = useState<{ scope: string; value: T }>(() => ({
+    scope,
+    value: empty,
+  }));
+  // A new scope drops the old search while rendering (React's "storing
+  // information from previous renders"), so no frame shows it.
+  let current = held;
+  if (held.scope !== scope) {
+    current = { scope, value: empty };
+    setHeld(current);
+  }
+  return [current.value, (value: T) => setHeld({ scope, value })];
 }
 
 /** Lower-cased, without diacritics, single-spaced: what search compares. */

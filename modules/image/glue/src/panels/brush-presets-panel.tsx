@@ -16,20 +16,34 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// BRUSH PRESETS — the preset manager over the session's library
-// (`brush-presets.ts`): apply, rename in place, delete, reorder, Define
-// Brush Preset from the selection's pixels, Import (`.abr` or this
-// bundle's own JSON) and Export (`.abr`, or the own JSON where `.abr`
-// cannot carry what a preset holds).
+// BRUSH PRESETS — the preset library (`brush-presets.ts`) as one list:
+// each row is a preset's tip sample and name, one selection target.
+// Focusing a row previews that preset (its tip and settings, below the
+// list); Enter, Space or a click applies it. F2 or the row menu renames
+// in place; the menu also moves and deletes. Define Brush Preset turns
+// the selection's pixels into a sampled tip; Import reads an `.abr` or
+// this bundle's own JSON; Export writes either, and before an `.abr`
+// export the panel lists what `.abr` cannot carry (brush-preset-export).
 //
-// `BrushPresetsView` is PURE; `makeBrushPresetsPanel` connects it.
+// `BrushPresetsView` holds only view state (the query, the previewed
+// row, the row being renamed, the open menu, the export format);
+// `makeBrushPresetsPanel` connects it to the session.
 
+import { useState, type KeyboardEvent } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
-import { space } from "@paged-media/panel-kit";
+import {
+  ChoiceGroup,
+  ChoiceRow,
+  FieldInput,
+  FieldSelect,
+  space,
+} from "@paged-media/panel-kit";
 
+import { abrOmissions, type AbrOmission } from "../brush-preset-export";
 import type { UserBrushPreset } from "../brush-presets";
-import { mono, note, panelTitle, row } from "./sections/styles";
+import { TipSample } from "./brush-tip-sample";
+import { note, panelTitle, row, sectionTitle } from "./sections/styles";
 
 export const BRUSH_PRESETS_PANEL_ID = "media.paged.image.panel.brushPresets";
 
@@ -52,28 +66,64 @@ export interface BrushPresetsSession {
 const M = defineMessages("image.brushPresetsPanel", {
   title: "Brush Presets",
   empty: "No presets. Define one from a selection, or import a library.",
+  find: "Find a brush preset",
+  noMatch: "No preset matches “{query}”.",
+  list: "Brush presets",
   define: "Define from selection",
   defineTitle:
     "Define Brush Preset: the selection's pixels become a sampled tip (dark paints, light is clear).",
   import: "Import…",
   importTitle: "Import an .abr library or a paged brush preset file",
-  exportAbr: "Export .abr",
-  exportJson: "Export .json",
-  exportJsonTitle:
-    "The paged preset format keeps every setting, including those .abr cannot carry",
   rename: "Name of {name}",
-  apply: "Use {name}",
+  renameItem: "Rename",
+  renameHint: "F2 renames the focused preset.",
+  more: "More for {name}",
   moveUp: "Move up",
   moveDown: "Move down",
   delete: "Delete",
-  sampled: "sampled",
+  sampledTip: "sampled tip",
+  roundTip: "round tip",
   summary: "{size} px",
+  preview: "Preview · {name}",
+  previewSettings: "Hardness {hardness}% · Spacing {spacing}%",
+  active: "Active",
+  use: "Use preset",
+  library: "Library files",
+  format: "Export format",
+  formatJson: "Paged presets · JSON",
+  formatAbr: "Photoshop · ABR",
+  formatNote:
+    "JSON keeps every setting. ABR export lists any unsupported settings first.",
+  abrKeepsAll: "ABR keeps every setting of these presets.",
+  abrLeavesOut: "ABR leaves out:",
+  omitted: "{name} · {settings}",
+  omitTexture: "Texture",
+  omitDualTip: "Dual brush tip image",
+  omitSymmetry: "Symmetry",
+  omitLockAlpha: "Lock Transparent Pixels",
+  export: "Export",
 });
 
-/** A short line under a preset's name. */
-function summary(p: UserBrushPreset): string {
-  const size = t(M.summary, { size: Math.round(p.params.size) });
-  return p.dynamics.bitmap ? `${size} · ${t(M.sampled)}` : size;
+const OMISSION: Record<AbrOmission, (typeof M)[keyof typeof M]> = {
+  texture: M.omitTexture,
+  dualTip: M.omitDualTip,
+  symmetry: M.omitSymmetry,
+  lockAlpha: M.omitLockAlpha,
+};
+
+/** The line under a preset's name: its size and its kind of tip. */
+export function presetSummary(p: UserBrushPreset): string {
+  return [
+    t(M.summary, { size: Math.round(p.params.size) }),
+    t(p.dynamics.bitmap ? M.sampledTip : M.roundTip),
+  ].join(" · ");
+}
+
+/** Focus the rename field once, when it mounts. */
+function focusOnMount(el: HTMLInputElement | null) {
+  if (!el) return;
+  el.focus();
+  el.select();
 }
 
 export interface BrushPresetsViewProps {
@@ -89,14 +139,258 @@ export interface BrushPresetsViewProps {
   onExport: (format: "abr" | "json") => void;
 }
 
-/** The preset manager, pure. A name field commits on Enter or blur; it
- *  is keyed on the name, so a rename refused by the library shows the
- *  old name again. */
 export function BrushPresetsView(p: BrushPresetsViewProps) {
+  const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [format, setFormat] = useState<"abr" | "json">("json");
   const last = p.presets.length - 1;
+  const needle = query.trim().toLowerCase();
+  const shown = p.presets.filter(
+    (preset) => !needle || preset.name.toLowerCase().includes(needle),
+  );
+  const previewed =
+    p.presets.find((preset) => preset.id === focused) ??
+    p.presets.find((preset) => preset.id === p.active) ??
+    null;
+  const omissions = p.presets
+    .map((preset) => ({ preset, out: abrOmissions(preset) }))
+    .filter((o) => o.out.length > 0);
+
+  const commitRename = (preset: UserBrushPreset, name: string) => {
+    setRenaming(null);
+    if (name.trim() && name !== preset.name) p.onRename(preset.id, name);
+  };
+  const onRowKey = (id: string) => (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "F2" && e.target === e.currentTarget) {
+      e.preventDefault();
+      setMenu(null);
+      setRenaming(id);
+    }
+  };
+
   return (
     <div data-brush-presets>
       <h3 style={panelTitle}>{t(M.title)}</h3>
+      <FieldInput
+        type="search"
+        aria-label={t(M.find)}
+        placeholder={t(M.find)}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        data-brush-preset-find
+        style={{ width: "100%", boxSizing: "border-box" }}
+      />
+      {p.presets.length === 0 ? (
+        <div style={note} data-brush-presets-empty>
+          {t(M.empty)}
+        </div>
+      ) : shown.length === 0 ? (
+        <div style={note} data-brush-presets-no-match>
+          {t(M.noMatch, { query: query.trim() })}
+        </div>
+      ) : (
+        <ChoiceGroup label={t(M.list)} data-brush-preset-list>
+          {shown.map((preset) => {
+            const i = p.presets.indexOf(preset);
+            const active = preset.id === p.active;
+            return (
+              <ChoiceRow
+                key={preset.id}
+                checked={active}
+                onChoose={() => p.onApply(preset.id)}
+                onFocus={(e) => {
+                  if (e.target === e.currentTarget) setFocused(preset.id);
+                }}
+                onKeyDown={onRowKey(preset.id)}
+                style={{
+                  ...row,
+                  position: "relative",
+                  cursor: "pointer",
+                  fontWeight: active ? 600 : 400,
+                }}
+                data-brush-preset-row={preset.id}
+                data-brush-preset-active={active ? "" : undefined}
+                data-brush-preset-previewed={
+                  previewed?.id === preset.id ? "" : undefined
+                }
+              >
+                <TipSample
+                  hardness={preset.params.hardness}
+                  dynamics={preset.dynamics}
+                />
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  {renaming === preset.id ? (
+                    <FieldInput
+                      ref={focusOnMount}
+                      type="text"
+                      defaultValue={preset.name}
+                      aria-label={t(M.rename, { name: preset.name })}
+                      data-brush-preset-name={preset.id}
+                      style={{ width: "100%", boxSizing: "border-box" }}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter" && e.key !== "Escape") return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        const field = e.currentTarget;
+                        // Settled here: the blur that moving focus back to
+                        // the row causes must not commit a second time.
+                        field.dataset.settled = "";
+                        if (e.key === "Enter")
+                          commitRename(preset, field.value);
+                        else setRenaming(null);
+                        field.closest<HTMLElement>('[role="radio"]')?.focus();
+                      }}
+                      onBlur={(e) => {
+                        if (e.currentTarget.dataset.settled === undefined)
+                          commitRename(preset, e.currentTarget.value);
+                      }}
+                    />
+                  ) : (
+                    <span data-brush-preset-label={preset.id}>
+                      {preset.name}
+                    </span>
+                  )}
+                  <span
+                    style={{ ...note, display: "block" }}
+                    data-brush-preset-summary={preset.id}
+                  >
+                    {presetSummary(preset)}
+                  </span>
+                </span>
+                {active ? (
+                  <span style={note} data-brush-preset-active-mark>
+                    {t(M.active)}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label={t(M.more, { name: preset.name })}
+                  aria-haspopup="menu"
+                  aria-expanded={menu === preset.id}
+                  data-brush-preset-more={preset.id}
+                  onClick={() =>
+                    setMenu((open) => (open === preset.id ? null : preset.id))
+                  }
+                >
+                  ⋯
+                </button>
+                {menu === preset.id ? (
+                  <div
+                    role="menu"
+                    aria-label={t(M.more, { name: preset.name })}
+                    data-brush-preset-menu={preset.id}
+                    style={{
+                      position: "absolute",
+                      right: 0,
+                      top: "100%",
+                      zIndex: 1,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 2,
+                      padding: space[1],
+                      background: "var(--pg-panel, #fff)",
+                      border: "1px solid var(--pg-border, #e3e3e3)",
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setMenu(null);
+                      }
+                    }}
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-brush-preset-rename={preset.id}
+                      onClick={() => {
+                        setMenu(null);
+                        setRenaming(preset.id);
+                      }}
+                    >
+                      {t(M.renameItem)}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={i === 0}
+                      data-brush-preset-up={preset.id}
+                      onClick={() => {
+                        setMenu(null);
+                        p.onMove(i, i - 1);
+                      }}
+                    >
+                      {t(M.moveUp)}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={i === last}
+                      data-brush-preset-down={preset.id}
+                      onClick={() => {
+                        setMenu(null);
+                        p.onMove(i, i + 1);
+                      }}
+                    >
+                      {t(M.moveDown)}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-brush-preset-delete={preset.id}
+                      onClick={() => {
+                        setMenu(null);
+                        p.onDelete(preset.id);
+                      }}
+                    >
+                      {t(M.delete)}
+                    </button>
+                  </div>
+                ) : null}
+              </ChoiceRow>
+            );
+          })}
+        </ChoiceGroup>
+      )}
+      {p.presets.length > 0 ? <div style={note}>{t(M.renameHint)}</div> : null}
+
+      {previewed ? (
+        <div data-brush-preset-preview={previewed.id}>
+          <div style={sectionTitle}>
+            {t(M.preview, { name: previewed.name })}
+          </div>
+          <div style={row}>
+            <TipSample
+              hardness={previewed.params.hardness}
+              dynamics={previewed.dynamics}
+              size={48}
+            />
+            <span style={{ flex: 1 }}>
+              <span style={{ display: "block" }}>
+                {presetSummary(previewed)}
+              </span>
+              <span style={note}>
+                {t(M.previewSettings, {
+                  hardness: Math.round(previewed.params.hardness * 100),
+                  spacing: Math.round(previewed.params.spacing * 100),
+                })}
+              </span>
+            </span>
+          </div>
+          <div style={row}>
+            <button
+              type="button"
+              data-brush-preset-use={previewed.id}
+              disabled={previewed.id === p.active}
+              onClick={() => p.onApply(previewed.id)}
+            >
+              {t(M.use)}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       <div style={{ display: "flex", gap: space[1], flexWrap: "wrap" }}>
         <button
           type="button"
@@ -107,6 +401,48 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
         >
           {t(M.define)}
         </button>
+      </div>
+
+      <div style={sectionTitle}>{t(M.library)}</div>
+      <div style={row}>
+        <span style={{ flex: 1 }}>{t(M.format)}</span>
+        <FieldSelect
+          aria-label={t(M.format)}
+          value={format}
+          data-brush-preset-format
+          onChange={(e) => setFormat(e.target.value as "abr" | "json")}
+        >
+          <option value="json">{t(M.formatJson)}</option>
+          <option value="abr">{t(M.formatAbr)}</option>
+        </FieldSelect>
+      </div>
+      <div style={note} data-brush-preset-format-note>
+        {t(M.formatNote)}
+      </div>
+      {format === "abr" && p.presets.length > 0 ? (
+        omissions.length === 0 ? (
+          <div style={note} data-brush-preset-abr-keeps-all>
+            {t(M.abrKeepsAll)}
+          </div>
+        ) : (
+          <div data-brush-preset-abr-omits>
+            <div style={note}>{t(M.abrLeavesOut)}</div>
+            {omissions.map(({ preset, out }) => (
+              <div
+                key={preset.id}
+                style={note}
+                data-brush-preset-abr-omit={preset.id}
+              >
+                {t(M.omitted, {
+                  name: preset.name,
+                  settings: out.map((o) => t(OMISSION[o])).join(", "),
+                })}
+              </div>
+            ))}
+          </div>
+        )
+      ) : null}
+      <div style={{ display: "flex", gap: space[1], flexWrap: "wrap" }}>
         <button
           type="button"
           title={t(M.importTitle)}
@@ -118,100 +454,12 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
         <button
           type="button"
           disabled={p.presets.length === 0}
-          data-brush-preset-export="abr"
-          onClick={() => p.onExport("abr")}
+          data-brush-preset-export={format}
+          onClick={() => p.onExport(format)}
         >
-          {t(M.exportAbr)}
-        </button>
-        <button
-          type="button"
-          title={t(M.exportJsonTitle)}
-          disabled={p.presets.length === 0}
-          data-brush-preset-export="json"
-          onClick={() => p.onExport("json")}
-        >
-          {t(M.exportJson)}
+          {t(M.export)}
         </button>
       </div>
-      {p.presets.length === 0 ? (
-        <div style={note} data-brush-presets-empty>
-          {t(M.empty)}
-        </div>
-      ) : (
-        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {p.presets.map((preset, i) => {
-            const active = preset.id === p.active;
-            return (
-              <li
-                key={preset.id}
-                style={{
-                  ...row,
-                  fontWeight: active ? 600 : 400,
-                }}
-                data-brush-preset-row={preset.id}
-                data-brush-preset-active={active ? "" : undefined}
-                aria-current={active ? "true" : undefined}
-              >
-                <button
-                  type="button"
-                  aria-label={t(M.apply, { name: preset.name })}
-                  data-brush-preset-apply={preset.id}
-                  onClick={() => p.onApply(preset.id)}
-                  style={{ ...mono, minWidth: "4.5em" }}
-                >
-                  {summary(preset)}
-                </button>
-                <input
-                  key={preset.name}
-                  type="text"
-                  defaultValue={preset.name}
-                  aria-label={t(M.rename, { name: preset.name })}
-                  data-brush-preset-name={preset.id}
-                  style={{ flex: 1, minWidth: 0 }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") e.currentTarget.blur();
-                  }}
-                  onBlur={(e) => {
-                    const name = e.currentTarget.value;
-                    if (name !== preset.name) p.onRename(preset.id, name);
-                  }}
-                />
-                <span style={{ display: "flex", gap: 2 }}>
-                  <button
-                    type="button"
-                    title={t(M.moveUp)}
-                    aria-label={t(M.moveUp)}
-                    disabled={i === 0}
-                    data-brush-preset-up={preset.id}
-                    onClick={() => p.onMove(i, i - 1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    title={t(M.moveDown)}
-                    aria-label={t(M.moveDown)}
-                    disabled={i === last}
-                    data-brush-preset-down={preset.id}
-                    onClick={() => p.onMove(i, i + 1)}
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    title={t(M.delete)}
-                    aria-label={t(M.delete)}
-                    data-brush-preset-delete={preset.id}
-                    onClick={() => p.onDelete(preset.id)}
-                  >
-                    ✕
-                  </button>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </div>
   );
 }

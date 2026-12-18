@@ -58,3 +58,20 @@ The same rule holds for any later flow that records what it made: name it from t
 - [ADR 354](354-multi-paint-bakes-to-a-group.md) — the group bake (amended)
 - [ADR 357](357-image-trace-rust-lane.md) — Image Trace (amended)
 - [ADR 356](356-live-constructs-are-recipes.md) — one-shot results as artwork
+
+## Amendment 2026-12-18 — trace generations and shape keys
+
+The Direct Layout brief (editor ADR 1248, study 24.10) asks for Trace as copy beside Replace,
+and for Replace to say which hand edits it would discard. Both stay within this decision: the
+marker on the made thing carries what is needed, the record lists nothing.
+
+- A trace record has a `generation`, and each region's marker the same `gen`. A Re-trace
+  (`traceGenerationOf`) replaces only the regions of the record's generation. Tracing an image
+  that is already traced starts a new generation, so the earlier trace and its edits stay as
+  ordinary artwork; one undo step still removes the new trace. A record and markers written
+  before generations carry none, and still match each other.
+- Each marker also keeps the region's shape key (anchor count, box and a hash of its anchors,
+  page space; `trace-shape.ts`) and the swatch it was painted with. A region whose key or paint
+  differs when read back was edited by hand (`trace-edits.ts`, read only when the Image trace
+  panel asks before replacing). A region traced before the keys cannot be judged and is
+  counted apart.

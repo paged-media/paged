@@ -806,6 +806,7 @@ const payloadOf = (payload: unknown): Record<string, unknown> =>
 export async function applyReplaceSymbol(
   host: BundleHost,
   symbolId?: unknown,
+  options: { keepTransforms?: boolean } = {},
 ): Promise<number> {
   const label = "replaceSymbol";
   const id =
@@ -816,7 +817,7 @@ export async function applyReplaceSymbol(
     host.log.warn(`${label}: the document has no symbol`);
     return 0;
   }
-  return engineReplaceSymbol(host, label, id);
+  return engineReplaceSymbol(host, label, id, options);
 }
 
 /** SYMBOL OPTIONS — with values (`{ symbolId?, name?, nineSlice? }`,

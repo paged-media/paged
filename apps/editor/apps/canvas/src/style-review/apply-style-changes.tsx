@@ -37,6 +37,12 @@
 //   · The dialog holds for the document as it was: when the document
 //     changes while it is open (a script, another surface), the review is
 //     cancelled and the dialog says nothing was written.
+//   · Scope and consequence come before the buttons (Direct Layout 11.38):
+//     the paragraphs and pages the style reaches, the uses that keep their
+//     own value, an inner review of those local changes, and what Cancel
+//     keeps. The inner review answers Escape before the dialog; the next
+//     Escape cancels, writes nothing and returns the focus to the button
+//     that opened the dialog.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
@@ -45,6 +51,7 @@ import { color, font, radius } from "@paged-media/panel-kit";
 import { onDocumentChange } from "@paged-media/client";
 import {
   ModalDialog,
+  ModalDialogPreview,
   ModalDialogTitle,
   useCanvasClient,
   useEscapeHandler,
@@ -66,6 +73,16 @@ const M = defineMessages("app.applyStyleChanges", {
   following:
     "Following the style · {count, plural, one {# use} other {# uses}}",
   preserve: "Preserve local overrides · On",
+  paragraphs: "Paragraphs affected",
+  pages: "Pages affected",
+  keep: "{count, plural, one {# use has} other {# uses have}} local {property} and will keep {count, plural, one {its own value} other {their own values}}.",
+  reviewLocal: "Review local changes",
+  usesCount: "{count, plural, one {# use} other {# uses}}",
+  localSelected: "The selected text keeps its {property} of {value} pt.",
+  localOthers:
+    "{count, plural, one {# other use keeps} other {# other uses keep}} {property} of {count, plural, one {its own} other {their own}}.",
+  cancelKeeps:
+    "Cancel keeps the selected text's local {property} and the style as it is.",
   checking: "Checking affected pages…",
   changedNone: "No page changes its layout.",
   changedOne: "One page changes its layout: page {page}.",
@@ -198,6 +215,13 @@ export function ApplyStyleChanges({
     live?.impact.status === "ready" && impact?.refused === null
       ? impact.changedPages
       : null;
+  // The property the uses that keep their own value are judged on: the
+  // last change, as the impact was.
+  const kept =
+    redefinition.changes.find((c) => c.path === last) ??
+    redefinition.changes[0] ??
+    null;
+  const keptWord = word(kept?.path ?? "");
   const status = note
     ? "closed"
     : (live?.impact.status ?? (review ? "closed" : "nothing"));
@@ -255,6 +279,56 @@ export function ApplyStyleChanges({
               )}
               <li data-apply-style-preserve="on">{strings.t(M.preserve)}</li>
             </ul>
+            {impact && (
+              <dl data-apply-style-reach="" style={reachStyle}>
+                <dt>{strings.t(M.paragraphs)}</dt>
+                <dd data-apply-style-paragraphs={impact.uses} style={ddStyle}>
+                  {impact.uses}
+                </dd>
+                <dt>{strings.t(M.pages)}</dt>
+                <dd
+                  data-apply-style-pages={impact.pages.length}
+                  style={ddStyle}
+                >
+                  {impact.pages.length}
+                </dd>
+              </dl>
+            )}
+            {impact && impact.overridingUses > 0 && (
+              <>
+                <p data-apply-style-keep="" style={warnStyle}>
+                  {strings.t(M.keep, {
+                    count: impact.overridingUses,
+                    property: keptWord,
+                  })}
+                </p>
+                <ModalDialogPreview
+                  id="paged.applyStyleChanges.localChanges"
+                  data-apply-style-local-review=""
+                  label={strings.t(M.reviewLocal)}
+                  detail={strings.t(M.usesCount, {
+                    count: impact.overridingUses,
+                  })}
+                  buttonStyle={{ ...secondaryStyle, marginBottom: 8 }}
+                  style={previewStyle}
+                >
+                  <p style={{ margin: 0 }}>
+                    {strings.t(M.localSelected, {
+                      property: keptWord,
+                      value: pt(kept?.proposed ?? 0),
+                    })}
+                  </p>
+                  {impact.overridingUses > 1 && (
+                    <p style={{ margin: "4px 0 0" }}>
+                      {strings.t(M.localOthers, {
+                        count: impact.overridingUses - 1,
+                        property: keptWord,
+                      })}
+                    </p>
+                  )}
+                </ModalDialogPreview>
+              </>
+            )}
             {live?.impact.status === "checking" && (
               <p data-apply-style-checking="" style={leadStyle}>
                 {strings.t(M.checking)}
@@ -328,6 +402,11 @@ export function ApplyStyleChanges({
           {note}
         </p>
       )}
+      {live && kept && (
+        <p data-apply-style-cancel-keeps="" style={bodyStyle}>
+          {strings.t(M.cancelKeeps, { property: keptWord })}
+        </p>
+      )}
       <div style={actionsStyle}>
         <button
           type="button"
@@ -376,6 +455,34 @@ const headStyle: CSSProperties = {
   margin: "0 0 4px",
   fontSize: 12,
   fontWeight: 600,
+};
+
+const reachStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "1fr auto",
+  gap: "2px 12px",
+  margin: "0 0 10px",
+};
+
+const ddStyle: CSSProperties = {
+  margin: 0,
+  textAlign: "end",
+  fontVariantNumeric: "tabular-nums",
+};
+
+const warnStyle: CSSProperties = {
+  margin: "0 0 8px",
+  padding: "6px 8px",
+  borderRadius: radius.md,
+  background: "var(--pg-warning-bed)",
+  color: "var(--pg-warning-fg)",
+};
+
+const previewStyle: CSSProperties = {
+  margin: "0 0 12px",
+  padding: "6px 8px",
+  borderRadius: radius.md,
+  border: `1px solid ${color.border}`,
 };
 
 const listStyle: CSSProperties = {

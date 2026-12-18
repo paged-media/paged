@@ -1418,10 +1418,13 @@ export async function repeatPlanFor(
       );
     }
   }
+  // A clipped repeat places every position: its frame crops what crosses
+  // the edge, so fitting would drop the copies the user asked to see cut
+  // (Direct Layout 24.06, "1 original + 7 copies · 2 partly clipped").
   const fit = fitPlacementsToPage(
     requested,
     bounds,
-    params.fitToArtboard ? page : null,
+    params.fitToArtboard && !params.clip ? page : null,
   );
   if (fit.dropped.length > 0) {
     host.log.info(

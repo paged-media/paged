@@ -34,7 +34,11 @@
 // per-row actions, plus enums and numerics, is above the v1 schema
 // panel's scalar binding ceiling.
 
-import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ElementId,
+  PanelProps,
+} from "@paged-media/plugin-api";
 import type { EaseKind } from "@paged-media/vector-geometry";
 import { EASE_KINDS } from "@paged-media/vector-geometry";
 import * as React from "react";
@@ -49,6 +53,7 @@ import {
   applySelectBlendObjects,
   applyUpdateBlend,
   blendLinks,
+  blendPlanFor,
   blendStepCountFor,
   readBlendLibrary,
   resolveBlend,
@@ -64,14 +69,17 @@ import {
 import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
   About,
+  Checkbox,
   color,
+  FieldSelect,
   font,
   IconButton,
   Refusal,
   useActionFeedback,
 } from "@paged-media/panel-kit";
 import { RecipeAutoUpdateToggle } from "./recipe-auto-update-toggle";
-import { PanelIntro, tokenLabel } from "./panel-parts";
+import { NumberRow, PanelIntro, tokenLabel } from "./panel-parts";
+import { BlendPaintOrder, BlendTravelStrip } from "./blend-diagrams";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.blendPanel", {
@@ -136,6 +144,17 @@ const M = defineMessages("draw.blendPanel", {
   releaseHint: "Remove the intermediates and keep the key objects",
   release: "Release",
   title: "Blend options",
+  shapes:
+    "{ends} ends + {steps, plural, one {# step} other {# steps}} · {shapes} shapes",
+  measured:
+    "{steps, plural, one {# step} other {# steps}} along the {length} pt spine of {name}",
+  measuring: "Measuring the spine of {name}…",
+  travelNote:
+    "Reversing the travel direction moves every shape toward the other end. Paint order stays.",
+  orderNote: "The last shape paints behind the first. Positions stay the same.",
+  orderForwardNote: "The last shape paints in front of the first.",
+  travel: "Travel direction",
+  paintOrder: "Paint order",
 });
 
 export const BLEND_PANEL_ID = "media.paged.draw.panel.blend";
@@ -185,10 +204,6 @@ const sectionStyle: React.CSSProperties = {
 };
 const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
-  font: `12px ${font.sans}`,
-};
-const inputStyle: React.CSSProperties = {
-  width: 64,
   font: `12px ${font.sans}`,
 };
 
@@ -270,6 +285,56 @@ export function makeBlendPanel(host: BundleHost): {
       toRgb: null,
     });
 
+    // THE MEASURED PLAN of the blend this form follows: Distance and
+    // Smooth color need the spine's length and the keys' paints, which
+    // only the document has. The same planning the commit uses, read
+    // only; Specified steps needs none of it, so it reads nothing.
+    const record = records.find((r) => r.id === active) ?? null;
+    const [measured, setMeasured] = React.useState<{
+      of: BlendRecord;
+      params: BlendParams;
+      steps: number;
+      spineLength: number;
+      us: number[];
+    } | null>(null);
+    React.useEffect(() => {
+      if (!record || draft.spacing === "steps") return;
+      let live = true;
+      void blendPlanFor(host, {
+        blend: record.id,
+        params: draft,
+        keyIds: record.keys as ElementId[],
+        spineId: record.spine as ElementId | null,
+        label: "Blend options preview",
+      }).then((plan) => {
+        if (!live || !plan) return;
+        setMeasured({
+          of: record,
+          params: draft,
+          steps: plan.count.steps,
+          spineLength: plan.spineLength,
+          us: plan.steps.filter((st) => (st.pair ?? 0) === 0).map((st) => st.u),
+        });
+      });
+      return () => {
+        live = false;
+      };
+    }, [record, draft]);
+    const plan =
+      measured && measured.of === record && measured.params === draft
+        ? measured
+        : null;
+    const ends = record?.keys.length ?? 2;
+    const stepCount = draft.spacing === "steps" ? preview.steps : plan?.steps;
+    const stripUs =
+      plan?.us ??
+      (draft.spacing === "steps" && preview.steps > 0
+        ? Array.from(
+            { length: preview.steps },
+            (_, i) => (i + 1) / (preview.steps + 1),
+          )
+        : []);
+
     const numberRow = (
       label: string,
       value: number,
@@ -277,17 +342,14 @@ export function makeBlendPanel(host: BundleHost): {
       attr: string,
       step = 1,
     ) => (
-      <div style={rowStyle}>
-        <span style={{ flex: 1 }}>{label}</span>
-        <input
-          type="number"
-          step={step}
-          style={inputStyle}
-          data-draw-blend-field={attr}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-      </div>
+      <NumberRow
+        host={host}
+        label={label}
+        value={value}
+        step={step}
+        attr={["data-draw-blend-field", attr]}
+        onCommit={onChange}
+      />
     );
 
     const checkRow = (
@@ -296,18 +358,12 @@ export function makeBlendPanel(host: BundleHost): {
       onChange: (b: boolean) => void,
       attr: string,
     ) => (
-      <div style={rowStyle}>
-        <label style={{ flex: 1 }} htmlFor={`draw-blend-${attr}`}>
-          {label}
-        </label>
-        <input
-          id={`draw-blend-${attr}`}
-          type="checkbox"
-          data-draw-blend-toggle={attr}
-          checked={value}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-      </div>
+      <Checkbox
+        label={label}
+        checked={value}
+        onChange={onChange}
+        inputProps={{ "data-draw-blend-toggle": attr } as object}
+      />
     );
 
     return (
@@ -345,8 +401,8 @@ export function makeBlendPanel(host: BundleHost): {
         <div style={sectionStyle}>{s.t(M.spacing)}</div>
         <div style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.mode)}</span>
-          <select
-            style={{ font: `12px ${font.sans}` }}
+          <FieldSelect
+            aria-label={s.t(M.mode)}
             data-draw-blend-spacing
             value={draft.spacing}
             onChange={(e) =>
@@ -358,7 +414,7 @@ export function makeBlendPanel(host: BundleHost): {
                 {t(SPACING_LABELS[s])}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
         {draft.spacing === "steps" &&
           numberRow(
@@ -379,16 +435,37 @@ export function makeBlendPanel(host: BundleHost): {
             ? preview.steps > 0
               ? s.t(M.previewSteps, { count: preview.steps })
               : s.t(M.tooMany, { max: BLEND_MAX_STEPS })
-            : draft.spacing === "distance"
-              ? s.t(M.measuredAlongSpine)
-              : s.t(M.fromColour)}
+            : plan && record
+              ? s.t(M.measured, {
+                  steps: plan.steps,
+                  length: Math.round(plan.spineLength * 10) / 10,
+                  name: record.name,
+                })
+              : record
+                ? s.t(M.measuring, { name: record.name })
+                : draft.spacing === "distance"
+                  ? s.t(M.measuredAlongSpine)
+                  : s.t(M.fromColour)}
         </div>
+        {stepCount !== undefined && stepCount > 0 ? (
+          <div
+            style={mutedStyle}
+            data-draw-blend-shapes={ends + stepCount * (ends / 2)}
+            data-draw-blend-measured={plan ? plan.steps : undefined}
+          >
+            {s.t(M.shapes, {
+              ends,
+              steps: stepCount,
+              shapes: ends + stepCount * (ends / 2),
+            })}
+          </div>
+        ) : null}
 
         <div style={sectionStyle}>{s.t(M.orientation)}</div>
         <div style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.alignTo)}</span>
-          <select
-            style={{ font: `12px ${font.sans}` }}
+          <FieldSelect
+            aria-label={s.t(M.alignTo)}
             data-draw-blend-orientation
             value={draft.orientation}
             onChange={(e) =>
@@ -403,14 +480,14 @@ export function makeBlendPanel(host: BundleHost): {
                 {o === "page" ? s.t(M.page) : s.t(M.path)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
 
         <div style={sectionStyle}>{s.t(M.easing)}</div>
         <div style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.shape)}</span>
-          <select
-            style={{ font: `12px ${font.sans}` }}
+          <FieldSelect
+            aria-label={s.t(M.shape)}
             data-draw-blend-easing
             value={draft.easing}
             onChange={(e) =>
@@ -422,7 +499,7 @@ export function makeBlendPanel(host: BundleHost): {
                 {tokenLabel(k)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
         {numberRow(
           s.t(M.strength),
@@ -441,8 +518,8 @@ export function makeBlendPanel(host: BundleHost): {
           <>
             <div style={rowStyle}>
               <span style={{ flex: 1 }}>{s.t(M.colour)}</span>
-              <select
-                style={{ font: `12px ${font.sans}` }}
+              <FieldSelect
+                aria-label={s.t(M.colour)}
                 data-draw-blend-color-easing
                 value={draft.colorEasing}
                 onChange={(e) =>
@@ -457,7 +534,7 @@ export function makeBlendPanel(host: BundleHost): {
                     {tokenLabel(k)}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </div>
             {numberRow(
               s.t(M.colourStrength),
@@ -476,12 +553,31 @@ export function makeBlendPanel(host: BundleHost): {
           (b) => setDraft({ ...draft, reverseSpine: b }),
           "reverseSpine",
         )}
+        <div style={rowStyle}>
+          <BlendTravelStrip
+            us={stripUs}
+            reversed={draft.reverseSpine}
+            label={s.t(M.travel)}
+          />
+        </div>
+        <div style={mutedStyle} data-draw-blend-travel-note>
+          {s.t(M.travelNote)}
+        </div>
         {checkRow(
           s.t(M.reverseOrderCheck),
           draft.reverseFrontToBack,
           (b) => setDraft({ ...draft, reverseFrontToBack: b }),
           "reverseFrontToBack",
         )}
+        <div style={rowStyle}>
+          <BlendPaintOrder
+            reversed={draft.reverseFrontToBack}
+            label={s.t(M.paintOrder)}
+          />
+        </div>
+        <div style={mutedStyle} data-draw-blend-order-note>
+          {s.t(draft.reverseFrontToBack ? M.orderNote : M.orderForwardNote)}
+        </div>
         {checkRow(
           s.t(M.fitToArtboard),
           draft.fitToArtboard,

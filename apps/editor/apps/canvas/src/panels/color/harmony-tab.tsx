@@ -37,6 +37,12 @@
 //     the destination's fill or stroke control.
 //   · A colour outside the output profile says so, with the engine's print
 //     equivalent beside the source.
+//   · EACH HANDLE HAS A NAMED FIELD (Direct Layout 11.28): the base is
+//     "Base color", the complement's other point "Opposite", the others
+//     "Color n", each with its hex and its RGB values. A hex typed in the
+//     base field moves the harmony as soon as it is a colour.
+//   · ADD COLORS adds the colours that are not swatches yet, one undo
+//     step; how many is shown before it writes.
 
 import {
   useEffect,
@@ -49,6 +55,7 @@ import {
 import {
   Icon,
   useCanvasClient,
+  useCollection,
   type ColorDestination,
 } from "@paged-media/shell";
 import {
@@ -82,10 +89,12 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
+  addHarmonyMutation,
   createHarmonySwatch,
   existingSwatch,
   harmonyMutation,
   harmonySwatchId,
+  newHarmonyMembers,
   planHarmonySave,
   reusesExisting,
   type HarmonySave,
@@ -106,7 +115,16 @@ const M = defineMessages("app.harmonyTab", {
   tints: "Tints",
   colors: "{count, plural, one {# color} other {# colors}}",
   points: "Harmony colors",
-  point: "{hex}, color {n} of {count}",
+  point: "{name}: {hex}, {rgb}, color {n} of {count}",
+  opposite: "Opposite",
+  pointName: "Color {n}",
+  rgb: "R {r} G {g} B {b}",
+  newSwatches: "New swatches",
+  newCount:
+    "{count, plural, =0 {None: all are swatches} one {# RGB color} other {# RGB colors}}",
+  add: "{count, plural, one {Add # color} other {Add # colors}}",
+  added:
+    "Added {count, plural, one {# color} other {# colors}} to the swatches.",
   variations: "Variations",
   tintsShades: "Shades and tints",
   warmCool: "Warm and cool",
@@ -274,6 +292,17 @@ export function HarmonyTab({
   const gamut = useGamut(distinct([...points, shown]));
   const shownGamut = gamut.get(rgbToHex(shown));
 
+  // Each handle's name: the base, the complement's opposite, or its place.
+  const pointName = (i: number) =>
+    i === 0
+      ? strings.t(M.base)
+      : rule === "complementary" && points.length === 2
+        ? strings.t(M.opposite)
+        : strings.t(M.pointName, { n: i + 1 });
+  // The colours Add colors would create, counted before it writes.
+  const swatchRows = useCollection<SwatchSummary>("swatches");
+  const toAdd = swatchRows ? newHarmonyMembers(points, swatchRows) : null;
+
   const [save, setSave] = useState<SaveStage>({ stage: "closed" });
   const [status, setStatus] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -364,6 +393,26 @@ export function HarmonyTab({
     returnFocus();
   };
 
+  const add = async () => {
+    setFailure(null);
+    const swatches = await readRows<SwatchSummary>(client, "swatches");
+    const members = newHarmonyMembers(points, swatches);
+    const mutation = addHarmonyMutation(members);
+    if (!mutation) return;
+    const reply = await client.mutate(mutation);
+    if (reply.kind === "mutationFailed") {
+      setFailure(
+        strings.t(M.failed, {
+          what: strings.t(M.newSwatches),
+          reason: refusalText(reply.payload.error),
+        }),
+      );
+      return;
+    }
+    setStatus(strings.t(M.added, { count: members.length }));
+    returnFocus();
+  };
+
   const write = async (plan: HarmonySave) => {
     const mutation = harmonyMutation(plan);
     setSave({ stage: "closed" });
@@ -423,9 +472,18 @@ export function HarmonyTab({
             data-harmony-base=""
             value={draft.text}
             aria-invalid={draft.error || undefined}
-            onChange={(e) =>
-              setDraft({ ...draft, text: e.target.value, error: false })
-            }
+            onChange={(e) => {
+              const text = e.target.value;
+              setDraft({ ...draft, text, error: false });
+              // A full hex moves the harmony as it is typed.
+              const rgb = /^\s*#?[0-9a-f]{6}\s*$/i.test(text)
+                ? hexToRgb(text)
+                : null;
+              if (rgb && !sameRgb(rgb, base)) {
+                setTyped(rgb);
+                setPicked({ point: 0, variation: null });
+              }
+            }}
             onBlur={commitBase}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
@@ -494,13 +552,17 @@ export function HarmonyTab({
             {points.map((c, i) => {
               const hex = hexOf(c);
               const checked = i === point;
+              const name = pointName(i);
+              const rgb = strings.t(M.rgb, { r: c[0], g: c[1], b: c[2] });
               return (
                 <div
                   key={`${i}-${hex}`}
                   role="radio"
                   aria-checked={checked}
                   aria-label={strings.t(M.point, {
+                    name,
                     hex,
+                    rgb,
                     n: i + 1,
                     count: points.length,
                   })}
@@ -521,7 +583,17 @@ export function HarmonyTab({
                     aria-hidden
                     style={{ ...chipStyle(16), background: rgbToHex(c) }}
                   />
+                  <span data-harmony-point-name="" style={pointNameStyle}>
+                    {name}
+                  </span>
                   <span className="pg-value">{hex}</span>
+                  <span
+                    className="pg-value"
+                    data-harmony-rgb=""
+                    style={checked ? undefined : muted}
+                  >
+                    {rgb}
+                  </span>
                   {gamut.get(rgbToHex(c))?.out && (
                     <span
                       data-harmony-gamut="out"
@@ -613,7 +685,25 @@ export function HarmonyTab({
           {strings.t(M.outOfGamut, { hex: hexOf(shown) })}
         </div>
       )}
+      <div
+        className="flex items-center gap-2 text-xs"
+        data-harmony-new-count={toAdd?.length ?? undefined}
+      >
+        <span className="flex-1">{strings.t(M.newSwatches)}</span>
+        <span className="pg-value" data-harmony-new="">
+          {toAdd ? strings.t(M.newCount, { count: toAdd.length }) : ""}
+        </span>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-action="harmony-add"
+          disabled={!toAdd || toAdd.length === 0}
+          onClick={() => void add()}
+          style={buttonStyle}
+        >
+          {strings.t(M.add, { count: toAdd?.length ?? 0 })}
+        </button>
         <button
           type="button"
           data-action="harmony-copy"
@@ -831,6 +921,8 @@ const fieldStyle: CSSProperties = {
   color: "var(--pg-text-primary)",
   fontSize: 12,
 };
+
+const pointNameStyle: CSSProperties = { minWidth: 64 };
 
 const pointRow: CSSProperties = {
   display: "flex",
