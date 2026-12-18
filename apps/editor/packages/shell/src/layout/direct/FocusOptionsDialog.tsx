@@ -30,6 +30,7 @@
 
 import { useStrings } from "@paged-media/strings";
 import { useEffect, useState, type CSSProperties } from "react";
+import { KitCheckbox } from "@paged-media/ui";
 
 import {
   setFocusWorkspace,
@@ -130,18 +131,19 @@ function FocusOptionsForm({ onClose }: { onClose: () => void }) {
       <fieldset style={fieldsetStyle}>
         <legend style={legendStyle}>{strings.t(FOCUS.visible)}</legend>
         {FOCUS_REGION_KEYS.map((region) => (
-          <label key={region} style={rowStyle}>
+          <KitCheckbox
+            key={region}
+            role="switch"
+            data-focus-region={region}
+            checked={draft[region]}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, [region]: e.target.checked }))
+            }
+            boxAfter
+            labelProps={{ style: rowStyle }}
+          >
             <span>{strings.t(REGION_LABEL[region])}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              data-focus-region={region}
-              checked={draft[region]}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, [region]: e.target.checked }))
-              }
-            />
-          </label>
+          </KitCheckbox>
         ))}
       </fieldset>
       <dl style={stateStyle} aria-label={strings.t(FOCUS.independent)}>
