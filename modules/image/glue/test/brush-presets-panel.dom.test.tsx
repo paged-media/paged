@@ -165,6 +165,26 @@ describe("Brush Presets", () => {
     expect(v.onApply).not.toHaveBeenCalled();
   });
 
+  it("the row menu is the kit's menu: role=menu, the arrows skip a greyed entry, Escape returns to its button", () => {
+    const v = view(presets, null);
+    const more = v.q(`[data-brush-preset-more="${a.id}"]`)!;
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
+    fireEvent.click(more);
+    const menu = v.q(`[data-brush-preset-menu="${a.id}"]`)!;
+    expect(menu.getAttribute("role")).toBe("menu");
+    const rename = v.q(`[data-brush-preset-rename="${a.id}"]`)!;
+    expect(document.activeElement).toBe(rename);
+    // Move up is greyed on the first row: ArrowDown goes to Move down.
+    fireEvent.keyDown(rename, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(
+      v.q(`[data-brush-preset-down="${a.id}"]`),
+    );
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(v.q(`[data-brush-preset-menu="${a.id}"]`)).toBeNull();
+    expect(document.activeElement).toBe(more);
+    expect(v.onApply).not.toHaveBeenCalled();
+  });
+
   it("finds a preset by name", () => {
     const v = view(presets, null);
     fireEvent.change(v.q("[data-brush-preset-find]")!, {

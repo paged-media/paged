@@ -195,7 +195,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FrameLevelControl.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "FrameLevelControl, prior-tool restore, D-05 explicit Edit image.",
       "delta": "Chooser text + original link. Camera snapshot on entry, restored on exit. \"Return to layout\". Brush-armed entry flag."
     },
@@ -959,7 +959,7 @@
       "source": "modules/draw/packages/draw-bundle/src/edit-context.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`draw-bundle/src/edit-context.ts:51`",
       "delta": "Entry focuses Add Anchor (`toolIds[0]`). Needs an Inspect default."
     },
@@ -1089,7 +1089,7 @@
       "source": "apps/editor/packages/shell/src/state/edit-context-controller.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `activate.ts:2275`",
       "delta": "Entry arms Brush on purpose. Add Inspect default and say whether exit will commit."
     },
@@ -2828,7 +2828,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContextExitPrompt.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ContextExitPrompt.tsx`; `confirmReplace` resolves contexts first",
       "delta": "List the unfinished adjustments; Escape returns to the exact crop and zoom."
     },
@@ -5306,7 +5306,7 @@
       "chapter": "06",
       "track": "MC",
       "phase": "E",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-R09",

@@ -396,6 +396,17 @@ export const EDIT_CONTEXT = defineMessages("shell.editContext", {
   editing: "Editing",
   exit: "Exit edit context (Esc)",
   group: "Group",
+  // Direct Layout 07.08 and 09.47 (editor ADR 1256): the way back to the
+  // layout, and what leaving does with the context's work.
+  returnToLayout: "Return to layout",
+  returnToLayoutTitle:
+    "Leave every edit level and return to the layout as it was",
+  exitClean: "Nothing to apply",
+  exitApplies:
+    "Leaving applies {count, plural, one {# change} other {# changes}}",
+  exitAppliesSome: "Leaving applies the changes",
+  exitAsks: "Leaving asks what to keep",
+  applying: "Applying changes…",
 });
 
 export const FRAME_CONTENT = defineMessages("shell.frameContent", {
@@ -404,6 +415,22 @@ export const FRAME_CONTENT = defineMessages("shell.frameContent", {
   content: "Content",
   imageContent: "Image content",
   editImage: "Edit image",
+  // Direct Layout 07.08 — what each level changes, and the picture's link.
+  frameHint: "Page position, size and stroke",
+  contentHint: "Scale and crop inside the frame",
+  editImageHint: "Pixels, masks and adjustment layers",
+  editOwnedHint: "The content inside the frame",
+  originalLink: "Original link: {name}",
+});
+
+// Direct Layout C3 (editor ADR 1256) — a frame whose content belongs to a
+// module that is not here: what is missing, what still works, and that
+// the content is kept.
+export const OWNER_ABSENT = defineMessages("shell.ownerAbsent", {
+  action: "edit the content of this frame",
+  reason:
+    "{owner} is not available, so {capability} cannot be edited here. You can still move, resize, style and export the frame, and its content is kept as it is when you save.",
+  unknownCapability: "its content",
 });
 
 export const CONTEXT_EXIT = defineMessages("shell.contextExit", {
@@ -415,6 +442,17 @@ export const CONTEXT_EXIT = defineMessages("shell.contextExit", {
   commit: "Keep changes",
   discard: "Discard changes",
   cancel: "Cancel",
+  // A draft (extensions ADR 1116; Direct Layout 13.13).
+  bodyDraft:
+    "The changes in {label} are a draft: the document does not have them yet.",
+  pendingHeading: "Unfinished adjustments",
+  apply: "Apply to document",
+  saveCopy: "Save a copy…",
+  discardCount:
+    "Discard {count, plural, one {# adjustment} other {# adjustments}}",
+  keepEditing: "Keep editing",
+  applyNote:
+    "Apply puts the changes in the document, where Undo can take them back. Saving the document stays a separate step.",
 });
 
 export const TOOL_OPTIONS = defineMessages("shell.toolOptions", {
