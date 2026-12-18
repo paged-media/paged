@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "bun:test";
 
 import { loadBundle } from "@paged-media/plugin-sdk";
+import { covers } from "@paged-media/test-kit";
 
 import { imageBundle, PANEL_ID } from "../src";
 import {
@@ -39,7 +40,12 @@ import {
 
 function load(
   fake: ReturnType<typeof makeFakeEditor>,
-  shell: ReturnType<typeof shellStub> = shellStub(),
+  shell: ReturnType<typeof shellStub> & {
+    exitEditContext?: (
+      type: string,
+      opts: { commit: boolean },
+    ) => Promise<boolean>;
+  } = shellStub(),
 ) {
   return loadBundle(() => fake.editor, imageBundle, {
     console: silentConsole,
@@ -374,6 +380,8 @@ describe("imageBundle.activate", () => {
       "media.paged.image.command.newCountGroup",
       "media.paged.image.command.straightenToRuler",
       "media.paged.image.command.clearRuler",
+      // Back to frame, the Image menu's own (menu.ts; editor ADR 1248).
+      "media.paged.image.command.backToFrame",
     ]);
     expect(fake.tools.ids()).toEqual([
       "media.paged.image.tool.crop",
@@ -492,6 +500,20 @@ describe("imageBundle.activate", () => {
     ) as unknown as { handler: () => void };
     cmd.handler();
     expect(openPanel).toHaveBeenCalledWith(PANEL_ID);
+  });
+
+  it("Back to frame leaves the image's context, committing its pixels", async () => {
+    covers("command:media.paged.image.command.backToFrame");
+    const fake = makeFakeEditor();
+    const exitEditContext = vi.fn(async () => true);
+    load(fake, { ...shellStub(), exitEditContext });
+    const cmd = fake.commands.get(
+      "media.paged.image.command.backToFrame",
+    ) as unknown as { handler: () => Promise<boolean> };
+    expect(await cmd.handler()).toBe(true);
+    expect(exitEditContext).toHaveBeenCalledWith("rasterImage", {
+      commit: true,
+    });
   });
 
   it("the adjust command raises the panel before ingesting", () => {

@@ -47,11 +47,11 @@ import { useStrings } from "@paged-media/strings";
 import { Icon } from "../icons";
 import { useDocumentMeta } from "../catalog/use-collection";
 import { useDocument } from "../state/document-context";
-import { useTheme } from "../state/theme-context";
+import { useEffectiveTheme, useTheme } from "../state/theme-context";
 import { ShareButton } from "./CollabCluster";
 import { FileDrop } from "./FileDrop";
 import { prettyKey } from "./menu/accelerators";
-import { MenuBar } from "./menu/MenuBar";
+import { MenuBarZone } from "./menu/MenuBarZone";
 import { notifyPalette } from "./CommandPalette";
 import { useEditorScope } from "../state/editor-scope";
 import { useChromeRegions } from "../state/chrome-regions";
@@ -97,9 +97,7 @@ export function Header({ onFile, headerExtras, status }: HeaderProps) {
              *  and keep their place; its dot takes the room the chip's dot
              *  had. */}
             <span style={menusAndStatusStyle}>
-              <div data-menubar-scroll style={menuScrollStyle}>
-                <MenuBar />
-              </div>
+              <MenuBarZone />
               <SaveStatus />
               {/* Editor ADR 1236 — the publication contract's readiness. */}
               <ReadinessBadge />
@@ -400,11 +398,23 @@ const THEME_NEXT = {
 export function ThemeToggle() {
   const strings = useStrings();
   const { preference, cycleTheme } = useTheme();
+  // System always says what it is now (the brief's 12.04).
+  const effective = useEffectiveTheme();
   const [hover, setHover] = useState(false);
+  const name =
+    preference === "system"
+      ? effective === "dark"
+        ? HEADER.themeSystemDark
+        : HEADER.themeSystemLight
+      : preference === "dark"
+        ? HEADER.themeDark
+        : HEADER.themeLight;
   return (
     <button
       type="button"
       data-theme-toggle={preference}
+      data-effective-theme={effective}
+      aria-label={strings.t(name)}
       title={strings.t(THEME_NEXT[preference])}
       onClick={cycleTheme}
       onMouseEnter={() => setHover(true)}
@@ -430,13 +440,6 @@ export function ThemeToggle() {
 
 /** The menus scroll sideways inside their zone when the header is short
  *  of room (F-55), so nothing else is pushed off the edge. */
-const menuScrollStyle: React.CSSProperties = {
-  minWidth: 0,
-  overflowX: "auto",
-  overflowY: "hidden",
-  scrollbarWidth: "none",
-};
-
 const menusAndStatusStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",

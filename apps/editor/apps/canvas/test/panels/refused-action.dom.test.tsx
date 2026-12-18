@@ -24,10 +24,10 @@
 // other editor says nothing. Unlocked, one retry goes through and the
 // warning clears.
 //
-// Not the study's acceptance, which locks the frame's LAYER: the engine
-// refuses a move of a locked item (C-77) but not yet of an item on a
-// locked layer, which it moves. The refusal names a locked layer and
-// offers Layers when the engine refuses one (`lockRefusalOf`).
+// The study's acceptance locks the frame's LAYER: since engine ADR 1393
+// the engine refuses a move of an item on a locked layer as it refuses a
+// locked item's (C-77), and the refusal names the layer and offers Layers
+// (`lockRefusalOf`).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Mutation } from "@paged-media/client";
@@ -79,6 +79,28 @@ const setLocked = (h: H, locked: boolean) =>
   } as Mutation);
 
 const UNLOCK = "paged.object.unlockAllOnSpread";
+const SHOW_LAYERS = "paged.panel.show.paged.layers";
+
+/** Put the frame on the Artwork layer. */
+const onArtwork = (h: H) =>
+  h.mutate({
+    op: "set",
+    args: {
+      address: `rectangle:${String(h.scene.rect.id)}`,
+      path: "itemLayer",
+      value: { type: "text", value: h.scene.layer },
+    },
+  } as unknown as Mutation);
+
+const setLayerLocked = (h: H, locked: boolean) =>
+  h.mutate({
+    op: "set",
+    args: {
+      address: `layer:${h.scene.layer}`,
+      path: "layerLocked",
+      value: { type: "bool", value: locked },
+    },
+  } as unknown as Mutation);
 
 describe("Refused action", () => {
   test("a refused move is said in the editor that tried: what and why, that nothing changed, the remedy and Details; a retry once unlocked clears it", async () => {
@@ -130,6 +152,52 @@ describe("Refused action", () => {
     await a.typeInto(x(a), "100");
     expect(toasts(a)).toHaveLength(1);
     await setLocked(a, false);
+    await a.typeInto(x(a), "100");
+    expect(toasts(a)).toHaveLength(0);
+    expect(await where(a)).not.toBe(before);
+    expect(toasts(b)).toHaveLength(0);
+  });
+
+  test("DL-11.33 — a move of a frame on a locked layer, with two editors open, is refused in the editor that tried; Show in Layers, unlock and one retry clears it", async () => {
+    covers("panel:paged.properties");
+    const a = await mount();
+    const b = await mount();
+    const show = a.spyCommand(SHOW_LAYERS);
+    b.spyCommand(SHOW_LAYERS);
+    await onArtwork(a);
+    await setLayerLocked(a, true);
+    await a.select([a.scene.rect]);
+    await b.select([b.scene.rect]);
+    const where = async (h: H) =>
+      JSON.stringify(await h.client.elementGeometry([h.scene.rect]));
+    const before = await where(a);
+
+    // Editor A moves the frame: refused, said there only, nothing changed.
+    await a.typeInto(x(a), "100");
+    expect(toasts(a)).toHaveLength(1);
+    expect(toasts(b)).toHaveLength(0);
+    const toast = toasts(a)[0]!;
+    expect(toast.getAttribute("data-outcome")).toBe("blocked");
+    expect(toast.querySelector("[data-feedback-headline]")!.textContent).toBe(
+      "Could not move the selection: the Artwork layer is locked.",
+    );
+    expect(toast.querySelector("[data-feedback-change]")!.textContent).toBe(
+      "Nothing changed.",
+    );
+    expect(await where(a)).toBe(before);
+
+    // Reveal the layer: Layers, in this editor only.
+    const remedy = toast.querySelector<HTMLButtonElement>(
+      `[data-feedback-action="${SHOW_LAYERS}"]`,
+    )!;
+    expect(remedy.textContent).toBe("Show in Layers");
+    await a.click(remedy);
+    expect(show).toHaveLength(1);
+    expect(b.invoked(SHOW_LAYERS)).toHaveLength(0);
+
+    // Unlock it and retry once: the move goes through and the warning
+    // clears; the other editor never said anything.
+    await setLayerLocked(a, false);
     await a.typeInto(x(a), "100");
     expect(toasts(a)).toHaveLength(0);
     expect(await where(a)).not.toBe(before);

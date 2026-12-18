@@ -26,6 +26,7 @@ import { createRoot } from "react-dom/client";
 import {
   setLibrary,
   setChromeStorageScope,
+  recoveryCloseFor,
   resolveProfile,
   type EditorProfile,
 } from "@paged-media/shell";
@@ -40,17 +41,9 @@ import { CanvasClient } from "@paged-media/client";
 import LibraryWorker from "../document/library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
 import { startRecovery } from "./recovery-start";
-import { BUILT_IN_TOOLS } from "@paged-media/tools";
-import { applyProfile } from "../profiles/apply";
 import { profileFromSearch } from "../profiles/from-url";
 import { refuseUnresolved } from "../profiles/refuse";
-import {
-  registersDevelopmentPanels,
-  withoutDevelopmentPanels,
-} from "../panels/development-panels";
-// ADR 222 — the bundles are NOT imported here: each is a dynamic import()
-// in the table, so each is its own chunk and none sits in the entry.
-import { PLUGIN_BUNDLES } from "../plugins/plugin-bundle-table";
+import { registeredSurfaces } from "./registered-surfaces";
 import { HostColorPicker } from "../plugins/plugin-color-picker";
 import { setHostColorPicker } from "@paged-media/panel-kit";
 import { editorIdAliases } from "./id-deprecations";
@@ -63,14 +56,12 @@ import {
   storedSetting,
   directLayoutRequest,
   type EditorScope,
+  type IdDeprecation,
   type StorageAdapter,
 } from "@paged-media/shell";
 import { DIRECT_LAYOUT_PREVIEW } from "./build-flags";
 import { assertCrossOriginIsolated } from "../boot/cross-origin-isolation-check";
-import { COCKPIT_MODES, PANEL_RAIL } from "./cockpit-modes";
 import { markStartDecided } from "../document/session-continuity";
-import { BUILT_IN_PANELS } from "../panels/built-in-panels";
-import { withWindowCategories } from "../panels/window-categories";
 import {
   EditorInstanceProvider,
   createEditorServices,
@@ -113,6 +104,11 @@ export interface MountOptions {
   profile?: string | EditorProfile;
   /** The query string a URL-configured editor reads (`?profile=`, `?solo=`). */
   search?: string;
+  /** The deprecated menu ids a host's profile and feature set may name
+   *  (`loadMenuDeprecations`); without them an old menu id is not read as
+   *  its replacement. `createEditor` loads them; the page entry names no
+   *  menu id. */
+  menuDeprecations?: readonly IdDeprecation[];
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
   /** What the customer may do beyond filling the document (editor ADR
@@ -159,7 +155,7 @@ export function createEditorInstance(
   // The editor's own stores, and its services over them.
   const scope = createEditorScope();
   // PM-0013, amendment 2: old ids keep working (id-deprecations.ts).
-  const idAliases = editorIdAliases(scope);
+  const idAliases = editorIdAliases(scope, options.menuDeprecations);
   const resolved =
     options.profile === undefined
       ? profileFromSearch(options.search ?? "")
@@ -184,23 +180,9 @@ export function createEditorInstance(
   // (`scripts/profile-presets-guard.mjs` catches a renamed id).
   // Editor ADR 207, amendment of 2026-12-17: the developer panels and the
   // panels without an engine behind them are registered only in a
-  // development build's page entry (or with `?debug=panels`).
-  const built = withoutDevelopmentPanels(
-    {
-      // UX audit F-18 — each panel's Window-menu category.
-      panels: withWindowCategories(BUILT_IN_PANELS),
-      modes: COCKPIT_MODES,
-      panelRail: PANEL_RAIL,
-    },
-    registersDevelopmentPanels(options.devTools === true),
-  );
-  const surfaces = applyProfile(profile, {
-    panels: built.panels,
-    tools: BUILT_IN_TOOLS,
-    panelRail: built.panelRail,
-    modes: built.modes,
-    bundles: PLUGIN_BUNDLES,
-  });
+  // development build's page entry (or with `?debug=panels`), and only
+  // under a profile that permits them (the brief's §23).
+  const surfaces = registeredSurfaces(profile, options.devTools === true);
   const problems = [...resolved.problems, ...surfaces.problems];
   for (const problem of problems) {
     console.warn(`[editor profile] ${problem.path}: ${problem.message}`);
@@ -319,8 +301,8 @@ export function mountEditor(
       // whose engine stopped keeps them: its host restarts it (or the page
       // is reloaded), and the next start offers the work back (Direct
       // Layout 13.25).
-      const keep = (client as CanvasClient | null)?.failure != null;
-      void recovery.then((stop) => stop?.({ keep }));
+      const close = recoveryCloseFor(client as CanvasClient | null);
+      void recovery.then((stop) => stop?.(close));
     },
   };
 }

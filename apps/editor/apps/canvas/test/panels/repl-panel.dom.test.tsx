@@ -24,6 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
+import { DEV_PANELS } from "../../src/panels/dev/contributions";
 import { ReplPanel } from "../../src/panels/dev/repl-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -52,7 +53,46 @@ async function run(h: H, line: string, via: "enter" | "button" = "enter") {
   await h.settle();
 }
 
+/** Untick Read only, as a developer does before a write. */
+async function writable(h: H) {
+  await h.click(h.root.querySelector("[data-repl-read-only-toggle]")!);
+}
+
 describe("REPL panel", () => {
+  test("it starts read only: an inspection runs, a write, an undo and a redo are refused and send nothing", async () => {
+    covers("panel:paged.repl");
+    const h = await mount();
+    expect(
+      h.root.querySelector("[data-repl]")?.getAttribute("data-repl-read-only"),
+    ).toBe("true");
+    expect(h.root.querySelector("[data-repl-session]")?.textContent).toBe(
+      "This editor session only",
+    );
+    const id = String(h.scene.rect.id);
+    const from = h.mark();
+    await run(h, `set rectangle:${id} frameStrokeWeight length:3`);
+    await run(h, "undo");
+    await run(h, "redo");
+    expect(h.mutations(from)).toEqual([]);
+    expect(h.sent("undo", from)).toHaveLength(0);
+    expect(h.sent("redo", from)).toHaveLength(0);
+    expect(entries(h).map((e) => e.result)).toEqual([
+      "refused: read only (untick Read only to run setElementProperty)",
+      "refused: read only (untick Read only to run undo)",
+      "refused: read only (untick Read only to run redo)",
+    ]);
+    await run(h, `inspect rectangle:${id}`);
+    expect(entries(h).at(-1)?.result).toContain("frameStrokeWeight");
+  });
+
+  test("a developer panel is labelled Development only where it is shown", async () => {
+    covers("panel:paged.repl");
+    const h = await mountPanel(DEV_PANELS.repl, {});
+    expect(h.root.querySelector("[data-developer-surface]")?.textContent).toBe(
+      "Development only",
+    );
+  });
+
   test("an empty log shows the hint", async () => {
     covers("panel:paged.repl");
     const h = await mount();
@@ -66,6 +106,7 @@ describe("REPL panel", () => {
     covers("panel:paged.repl");
     const h = await mount();
     const id = String(h.scene.rect.id);
+    await writable(h);
     const from = h.mark();
     await run(h, `set rectangle:${id} frameStrokeWeight length:3`);
     expect(h.mutations(from)).toEqual([
@@ -90,6 +131,7 @@ describe("REPL panel", () => {
     const h = await mount();
     const id = String(h.scene.rect.id);
     const before = await h.get(`rectangle:${id}`, "frameStrokeWeight");
+    await writable(h);
     await run(h, `set rectangle:${id} frameStrokeWeight length:6`);
     let from = h.mark();
     await run(h, "undo");

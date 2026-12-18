@@ -53,7 +53,32 @@ const M = defineMessages("app.zoomNavigator", {
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   view: "View",
+  viewKeys:
+    "The view: arrow keys pan it (Shift for larger steps); Back returns to where the panning began",
 });
+
+/** An arrow key's pan, as a share of the viewport (Shift: a larger one). */
+export const KEY_PAN = 0.1;
+export const KEY_PAN_LARGE = 0.5;
+
+/** `camera` moved by an arrow key: the view goes the arrow's way, by a
+ *  share of the viewport; null for any other key. */
+export function keyPan(
+  camera: Camera,
+  key: string,
+  large: boolean,
+  viewport: readonly [number, number],
+): Camera | null {
+  const share = large ? KEY_PAN_LARGE : KEY_PAN;
+  const dx = key === "ArrowRight" ? 1 : key === "ArrowLeft" ? -1 : 0;
+  const dy = key === "ArrowDown" ? 1 : key === "ArrowUp" ? -1 : 0;
+  if (dx === 0 && dy === 0) return null;
+  return {
+    ...camera,
+    tx: camera.tx - dx * share * viewport[0],
+    ty: camera.ty - dy * share * viewport[1],
+  };
+}
 
 /** The thumbnail's width in CSS px. */
 export const NAVIGATOR_THUMB_PX = 200;
@@ -117,7 +142,13 @@ const fromSlider = (v: number) =>
 export function ZoomNavigatorPanel(_props: PanelProps) {
   const strings = useStrings();
   const { handle, snapshots } = useDocument();
-  const { camera, setCamera, viewportSize } = useCamera();
+  const { camera, setCamera, viewportSize, peekCamera, navigation } =
+    useCamera();
+  // Keyboard panning from the view rectangle (Direct Layout PN-2, the
+  // brief's 18.14): its first arrow key records where it began, so Back
+  // returns there (with the selection the place had); the rest are free
+  // moves inside that one return point, as a drag of the rectangle is.
+  const [keyPanning, setKeyPanning] = useState(false);
   // The percent being typed, until Enter or blur commits it.
   const [draft, setDraft] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -202,7 +233,23 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
         )}
         <div
           data-navigator-view=""
-          aria-label={strings.t(M.view)}
+          role="group"
+          tabIndex={0}
+          aria-label={strings.t(M.viewKeys)}
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+          onKeyDown={(e) => {
+            const next = keyPan(peekCamera(), e.key, e.shiftKey, viewportSize);
+            if (!next) return;
+            // The arrows pan the view only: never a nudge of the selection.
+            e.preventDefault();
+            e.stopPropagation();
+            if (!keyPanning) {
+              navigation.record(peekCamera(), next);
+              setKeyPanning(true);
+            }
+            setCamera(next);
+          }}
+          onBlur={() => setKeyPanning(false)}
           style={{
             position: "absolute",
             left: view.x * k,

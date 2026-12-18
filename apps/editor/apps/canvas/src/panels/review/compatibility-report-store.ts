@@ -49,6 +49,7 @@ import {
   type CompatReport,
 } from "./compatibility-report";
 import { problemsOf, type ProblemEntry } from "./problems-store";
+import { readImportFacts } from "./import-record";
 
 /** The report panel's id (the panel registry derives `paged.panel.show.*`). */
 export const COMPAT_REPORT_PANEL = "paged.import-report";
@@ -65,6 +66,9 @@ interface CompatStore {
   snapshot: readonly CompatReport[];
   listeners: Set<() => void>;
   watching: boolean;
+  /** The newest document load, so a slower read of an older one's links
+   *  does not land over it. */
+  loads: number;
 }
 
 const COMPAT = scoped("compatibilityReports", (): CompatStore => ({
@@ -73,6 +77,7 @@ const COMPAT = scoped("compatibilityReports", (): CompatStore => ({
   snapshot: [],
   listeners: new Set(),
   watching: false,
+  loads: 0,
 }));
 
 /** The derived reports: one per bundle's keyed set with loss rows. */
@@ -108,7 +113,12 @@ export function reportsFromProblems(
 }
 
 const signature = (r: CompatReport) =>
-  JSON.stringify([r.name ?? "", r.losses.map((l) => [l.code, l.count])]);
+  JSON.stringify([
+    r.name ?? "",
+    r.losses.map((l) => [l.code, l.count]),
+    r.missingLinks?.map((g) => [g.uri, g.placements.length]) ?? [],
+    r.missingFonts ?? [],
+  ]);
 
 function rebuild(scope: EditorScope): void {
   const store = scope.get(COMPAT);
@@ -136,7 +146,12 @@ function announce(scope: EditorScope, report: CompatReport): void {
   const sig = signature(report);
   if (store.announced.get(report.id) === sig) return;
   store.announced.set(report.id, sig);
-  if (report.losses.length === 0) return;
+  if (
+    report.losses.length === 0 &&
+    !report.missingLinks?.length &&
+    !report.missingFonts?.length
+  )
+    return;
   operationFeedbackOf(scope).report({
     action: t(M.importAction, { name: report.name ?? report.format }),
     outcome: "success",
@@ -178,29 +193,56 @@ export function recordCompatReport(
   rebuild(scope);
 }
 
-/** The report of a document load (protocol 80, engine ADR 1305): one per
- *  editor, replaced by the next open; a document that opened whole clears
- *  it. The format is the file's (`.idml`; a `.paged` reports what its
- *  IDML half did not carry). */
-export function recordDocumentImport(
+/** The id of the report of a document load. */
+export const DOCUMENT_IMPORT_REPORT = "paged.document|import";
+
+/** The report of a document load (protocol 80, engine ADR 1305; the
+ *  brief's 22.04): one per editor, replaced by the next open. It is dated
+ *  and says what the format could not carry; with the engine's client it
+ *  also reads the links the file points at and does not have (each
+ *  placement with its page) and the fonts drawn in a substitute
+ *  (`import-record.ts`). A file of another format that opened whole has a
+ *  dated report that says so. A `.paged` is not imported: it reports only
+ *  what its IDML half did not carry, and nothing when it opened whole.
+ *  The format is the file's. */
+export async function recordDocumentImport(
   scope: EditorScope,
   name: string,
   losses: readonly LossEntry[],
-): void {
-  const id = "paged.document|import";
-  if (losses.length === 0) {
-    clearCompatReport(scope, id);
-    return;
-  }
+  client?: Parameters<typeof readImportFacts>[0],
+): Promise<void> {
+  const id = DOCUMENT_IMPORT_REPORT;
+  const load = ++scope.get(COMPAT).loads;
   const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "idml";
-  recordCompatReport(scope, {
+  const at = Date.now();
+  const report = {
     id,
-    direction: "import",
+    direction: "import" as const,
     format: ext === "paged" ? "idml" : ext,
     name,
+    at,
     losses,
     source: "paged.document",
-  });
+  };
+  if (losses.length > 0) recordCompatReport(scope, report);
+  else clearCompatReport(scope, id);
+  // A `.paged` is the editor's own: opening it imports nothing, and what
+  // its links are now is the Links panel's and the checks'.
+  if (!client || ext === "paged") return;
+  const facts = await readImportFacts(client).catch(() => null);
+  // A newer load replaced this one while its links were read.
+  if (scope.get(COMPAT).loads !== load) return;
+  recordCompatReport(
+    scope,
+    facts
+      ? {
+          ...report,
+          missingLinks: facts.missingLinks,
+          missingFonts: facts.missingFonts,
+        }
+      : // A failed read is said, never taken for "every link was found".
+        { ...report, linksUnread: true },
+  );
 }
 
 /** Forget a report (its document closed, the user cleared it). */

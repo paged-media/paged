@@ -343,6 +343,9 @@ export interface PlaceDropPayload {
    *  replaced. Absent: a new frame where it was dropped, never the
    *  selected frame. */
   into?: { kind: string; id: string };
+  /** The frame under the pointer holds a picture, which this one replaces:
+   *  Place asks first (Direct Layout 13.09). */
+  replaces?: boolean;
   /** The page it fills, edge to edge. */
   fillPage?: { pageId: string; widthPt: number; heightPt: number };
 }
@@ -454,6 +457,9 @@ export async function dropFileAs(
         },
         at,
         ...(intent.frame ? { into: intent.frame } : {}),
+        ...(intent.intent === "replace-frame-content"
+          ? { replaces: true }
+          : {}),
       };
       await editor.registries.commands.invoke(PLACE_DROPPED_COMMAND, payload);
       return;

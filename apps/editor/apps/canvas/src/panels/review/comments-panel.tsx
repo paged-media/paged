@@ -40,6 +40,8 @@ import {
   storedSetting,
   TEXT_CODEC,
   useSelection,
+  createValueStore,
+  scoped,
   type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -63,6 +65,20 @@ import {
   type Thread,
   type ThreadFilter,
 } from "./comments-model";
+import {
+  clearCommentRequest,
+  commentRequestSeq,
+  requestedCommentTarget,
+  subscribeCommentRequest,
+} from "./comment-request";
+
+/** Direct Layout PN-2 (the brief's 22.16): a reply typed and not sent,
+ *  per thread, for the editor's life. Inspecting another thread, the
+ *  Review inspector's Compare section or another panel and coming back
+ *  finds it where it was; sending it or emptying the field forgets it. */
+const REPLY_DRAFTS = scoped("commentReplyDrafts", () =>
+  createValueStore<ReadonlyMap<string, string>>(new Map()),
+);
 
 const M = defineMessages("app.commentsPanel", {
   title: "Comments",
@@ -147,6 +163,23 @@ export function CommentsPanel() {
   const [filter, setFilter] = useState<ThreadFilter>("all");
   const [draft, setDraft] = useState("");
   const [reviewer, setReviewer] = useReviewer(strings.t(M.defaultAuthor));
+  // Direct Layout MN-3 — "Comment on text" / "Comment on page" name a
+  // target and ask for the new comment's field.
+  const request = useSyncExternalStore(
+    (l) => subscribeCommentRequest(scope, l),
+    () => commentRequestSeq(scope),
+    () => 0,
+  );
+  const input = useRef<HTMLTextAreaElement | null>(null);
+  const loaded = rows !== null;
+  useEffect(() => {
+    if (request > 0 && loaded) input.current?.focus();
+  }, [request, loaded]);
+  const requested = requestedCommentTarget(
+    scope,
+    elementSelection,
+    contentSelection,
+  );
 
   if (rows === null) {
     return (
@@ -164,24 +197,29 @@ export function CommentsPanel() {
 
   const threads = groupThreads(rows);
   const shown = filterThreads(threads, filter);
-  const target = newTargetOf(
-    contentSelection,
-    elementSelection as readonly { kind?: string; id?: string }[],
-    meta?.activePage ?? null,
-  );
+  const target =
+    requested ??
+    newTargetOf(
+      contentSelection,
+      elementSelection as readonly { kind?: string; id?: string }[],
+      meta?.activePage ?? null,
+    );
   const canAdd = target !== null && draft.trim() !== "";
 
   const add = () => {
     if (!target || draft.trim() === "") return;
     const text = draft.trim();
     // The cell is read now: a sheet's active cell moves without a render.
-    const at = newTargetOf(
-      contentSelection,
-      elementSelection as readonly { kind?: string; id?: string }[],
-      meta?.activePage ?? null,
-      (item) => selectedCommentAddress(scope, item),
-    );
+    const at =
+      requested ??
+      newTargetOf(
+        contentSelection,
+        elementSelection as readonly { kind?: string; id?: string }[],
+        meta?.activePage ?? null,
+        (item) => selectedCommentAddress(scope, item),
+      );
     if (!at) return;
+    clearCommentRequest(scope);
     void write(
       at.kind === "cell"
         ? cellCommentMutation(at.item, at.address, text, reviewer, now)
@@ -219,6 +257,7 @@ export function CommentsPanel() {
           />
         </label>
         <textarea
+          ref={input}
           className="min-h-12 rounded border border-border bg-background p-1 text-xs"
           data-new-comment-input
           placeholder={strings.t(M.newPlaceholder)}
@@ -306,7 +345,20 @@ function ThreadCard({
   useEffect(() => {
     if (focused) card.current?.scrollIntoView?.({ block: "nearest" });
   }, [focused]);
-  const [reply, setReply] = useState("");
+  const scope = useEditorScope();
+  const draftStore = scope.get(REPLY_DRAFTS);
+  const drafts = useSyncExternalStore(
+    draftStore.subscribe,
+    draftStore.get,
+    draftStore.get,
+  );
+  const reply = drafts.get(thread.id) ?? "";
+  const setReply = (text: string) => {
+    const next = new Map(draftStore.get());
+    if (text === "") next.delete(thread.id);
+    else next.set(thread.id, text);
+    draftStore.set(next);
+  };
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
 

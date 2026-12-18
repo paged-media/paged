@@ -92,7 +92,10 @@ action before it is sent again with the same key. Answer with `acknowledge({ req
 or from `submit` itself; the receipt shows only for the request it names. Each of your actions
 has a deadline (`hostTimeoutMs`, 30 s) and fails with `hostTimeout`. `onDiagnostic` and
 `diagnose()` report what the integration got wrong: a malformed message, a handler a profile
-names but you did not give, an unknown permission. `permissions: { export, open, place }`
+names but you did not give, an unknown permission. A framed editor sends its report as it
+becomes ready: `connectEditor`'s `onDiagnostic` option hears its findings before the handle
+resolves, and `handle.report()` keeps it (transport, the parent origin it hears, isolation, engine,
+profile and role, storage and your actions). `permissions: { export, open, place }`
 withholds those everywhere: menus, shortcuts, search, the context menu, drops and the API.
 
 ## Phones and tablets

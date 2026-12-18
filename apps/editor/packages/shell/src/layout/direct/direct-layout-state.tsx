@@ -52,6 +52,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
+import { placed } from "../../chrome/menu/placement";
 import { openPanelPicker } from "../../chrome/PanelPicker";
 import {
   bindCockpitActions,
@@ -397,9 +398,9 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   };
 
   /** A whole-layout change of the named workspaces (an undo step). */
-  const changeLayout = (next: LayoutV2, step: string) => {
+  const changeLayout = (next: LayoutV2, step: string, sized?: string) => {
     if (next === layout) return;
-    history.record(layout, step);
+    history.record(layout, step, sized);
     syncLabels();
     store(next);
   };
@@ -453,23 +454,29 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       remedy: { label: t(DL.undo), command: WORKSPACE_UNDO_COMMAND },
     });
   };
+  // A reset sets the workspace's sizes too: undoing it brings the widths
+  // and heights back (the brief's 12.07).
   const resetWorkspace = () =>
     changeLayout(
       updateWorkspace(layout, name, resetArrangement),
       t(DL.stepResetWorkspace),
+      name,
     );
-  // Sizes and the tab on show are no steps: Undo and Redo leave them.
+  // Sizes and the tab on show are no steps: Undo and Redo leave them,
+  // but for the workspace a reset sized.
   const undo = () => {
+    const sized = history.undoSized();
     const before = history.undo(layout);
     if (!before) return;
     syncLabels();
-    store(carryUnrecorded(layout, before));
+    store(carryUnrecorded(layout, before, sized));
   };
   const redo = () => {
+    const sized = history.redoSized();
     const after = history.redo(layout);
     if (!after) return;
     syncLabels();
-    store(carryUnrecorded(layout, after));
+    store(carryUnrecorded(layout, after, sized));
   };
 
   // The editor's panel placement opens panels in the groups. A panel
@@ -618,9 +625,11 @@ function useLatest<T>(value: T): { current: T } {
   return ref;
 }
 
-/** The workspace's history, for Window ▸ Undo / Redo workspace change,
- *  Window ▸ Move panel… and Window ▸ All panels… (the Direct body's own
- *  rows: the cockpit's menu tree never shows them). */
+/** The workspace's commands and their rows: Window ▸ Find panel…, the
+ *  Workspace submenu (save, rename, delete, undo and redo a workspace
+ *  change, move a panel) and Reset current workspace… (the Direct body's
+ *  own rows, `body: "direct"` in the Window placement table: the cockpit's
+ *  menus never show them). */
 function useWorkspaceHistoryCommands(): void {
   const registries = useRegistries();
   useEffect(() => {
@@ -654,12 +663,7 @@ function useWorkspaceHistoryCommands(): void {
         category: "Window",
         handler: (paged) => openPanelPicker(scopeOf(paged), null),
       }),
-      registries.menus.register({
-        path: "Window/All panels…",
-        command: ALL_PANELS_COMMAND,
-        order: 1,
-        group: "workspace",
-      }),
+      registries.menus.register(placed(ALL_PANELS_COMMAND)),
       registries.commands.register({
         id: SAVE_WORKSPACE_COMMAND,
         title: t(DL.saveWorkspaceAs),
@@ -686,39 +690,17 @@ function useWorkspaceHistoryCommands(): void {
         category: "Window",
         handler: (paged) => openWorkspaceDialog(scopeOf(paged), "reset"),
       }),
-      ...(
-        [
-          ["Save workspace as…", SAVE_WORKSPACE_COMMAND],
-          ["Rename workspace…", RENAME_WORKSPACE_COMMAND],
-          ["Delete workspace", DELETE_WORKSPACE_COMMAND],
-          ["Reset workspace…", RESET_WORKSPACE_COMMAND],
-        ] as const
-      ).map(([label, command], i) =>
-        registries.menus.register({
-          path: `Window/Workspace/${label}`,
-          command,
-          order: i,
-          group: "named",
-        }),
-      ),
-      registries.menus.register({
-        path: "Window/Undo workspace change",
-        command: WORKSPACE_UNDO_COMMAND,
-        order: 2,
-        group: "workspace",
-      }),
-      registries.menus.register({
-        path: "Window/Redo workspace change",
-        command: WORKSPACE_REDO_COMMAND,
-        order: 3,
-        group: "workspace",
-      }),
-      registries.menus.register({
-        path: "Window/Move panel…",
-        command: MOVE_PANEL_COMMAND,
-        order: 4,
-        group: "workspace",
-      }),
+      // Window ▸ Workspace and Reset current workspace… (the Window
+      // placement table; the chooser's rows are `useWorkspaceChooserRows`).
+      ...[
+        SAVE_WORKSPACE_COMMAND,
+        RENAME_WORKSPACE_COMMAND,
+        DELETE_WORKSPACE_COMMAND,
+        WORKSPACE_UNDO_COMMAND,
+        WORKSPACE_REDO_COMMAND,
+        MOVE_PANEL_COMMAND,
+        RESET_WORKSPACE_COMMAND,
+      ].map((command) => registries.menus.register(placed(command))),
     ];
     return () => {
       for (const d of disposables) d.dispose();

@@ -1731,6 +1731,18 @@ pub enum PropertyPath {
     DocumentPageWidth,
     /// `<DocumentPreference PageHeight>`, pt.
     DocumentPageHeight,
+
+    // ---- engine ADR 1393 — the placed content's turn ------------------
+    /// The turn of a graphic frame's placed picture (rectangle, oval,
+    /// polygon), degrees, as [`Self::FrameRotationAngle`] is the frame's:
+    /// read as [`Self::ImageContentTransform`] decomposes. A write turns
+    /// the picture about the centre of the frame's box, the RotateContent
+    /// gesture's pivot, so its scale, its mirroring and the point under
+    /// that centre stay; the frame does not move, and the inverse restores
+    /// the matrix exactly. `Value::Length(None)` reads on a frame whose
+    /// picture has no transform of its own (it fills the frame); a write
+    /// there is refused.
+    ImageContentRotationAngle,
 }
 
 /// Phase H — which corner of a `PathAnchor` the path-point edit

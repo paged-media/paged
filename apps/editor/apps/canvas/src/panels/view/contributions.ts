@@ -35,6 +35,11 @@ export const VIEW_PANELS = {
     get title() {
       return t(M.navigator);
     },
+    // Its former name, in English and the editor's language (Direct
+    // Layout PN-2, ADR 1248): the finder still answers it.
+    get aliases() {
+      return [...new Set(["Navigator", t(M.formerNavigator)])];
+    },
     component: ZoomNavigatorPanel,
     defaultDock: "right",
     defaultGroup: "inspector",

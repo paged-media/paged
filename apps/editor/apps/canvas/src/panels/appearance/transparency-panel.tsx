@@ -47,12 +47,13 @@ import { KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { schemaBlendModes } from "./effects-panel";
+import { TargetSelect, useTransparencyTargets } from "./transparency-target";
+import { useObjectNames } from "../output/object-names";
 
 const M = defineMessages("app.transparencyPanel", {
   blend: "Blend",
   opacity: "Opacity",
   opacityMask: "Opacity mask",
-  noMask: "No opacity mask",
   make: "Make mask",
   release: "Release",
   clip: "Clip",
@@ -62,19 +63,29 @@ const M = defineMessages("app.transparencyPanel", {
   alpha: "Alpha",
   edit: "Edit mask",
   stopEditing: "Stop editing mask",
-  editing: "Editing the opacity mask: the panels edit its artwork.",
+  editing: "Editing the opacity mask of {name}: the panels edit its artwork.",
+  leavesPicture: "Editing the mask leaves the picture in place.",
   thumbnail: "The mask artwork",
-  makeHint: "Select two items: the top one becomes the mask.",
+  makeHint:
+    "Select two frames or paths: the upper one becomes the mask of the lower.",
+  makeReady: "The upper of the two becomes the mask of the lower.",
+  makeKind:
+    "A {kind} cannot take part in an opacity mask: choose frames or paths.",
+  objectOnly:
+    "An opacity mask belongs to the whole object: pick the Object target to make or edit one.",
 });
 
 const BINDINGS = {
-  blend: { path: "frameBlendMode", scope: "element" as const },
-  opacity: { path: "frameOpacity", scope: "element" as const },
   mask: { path: "opacityMask", scope: "element" as const },
-  maskType: { path: "opacityMaskType", scope: "element" as const },
-  invert: { path: "opacityMaskInvert", scope: "element" as const },
-  clip: { path: "opacityMaskClip", scope: "element" as const },
 };
+
+/** A mask option of the masked item: the selection's, or, while its mask
+ *  is edited (the mask artwork selected), the masked item's own. */
+const maskOption = (path: string, target: string | null) => ({
+  path,
+  scope: "element" as const,
+  ...(target ? { targets: [target] } : {}),
+});
 
 /** The kinds that take part in an opacity mask, on either side. */
 const MASKABLE = ["rectangle", "oval", "polygon", "graphicLine"];
@@ -199,17 +210,20 @@ function MaskThumbnail({
 function ActionButton({
   hook,
   label,
+  title,
   disabled,
   onClick,
 }: {
   hook: string;
   label: string;
+  title?: string;
   disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
+      title={title}
       data-mask-action={hook}
       disabled={disabled}
       onClick={onClick}
@@ -276,26 +290,41 @@ export function TransparencyPanel() {
   const { snapshots } = useDocument();
   const { elementSelection, setElementSelection, setElementGeometry } =
     useSelection();
-  const fields = {
-    blend: useObjectBinding(BINDINGS.blend),
-    opacity: useObjectBinding(BINDINGS.opacity),
-    mask: useObjectBinding(BINDINGS.mask),
-    maskType: useObjectBinding(BINDINGS.maskType),
-    invert: useObjectBinding(BINDINGS.invert),
-    clip: useObjectBinding(BINDINGS.clip),
-  };
   const [editing, setEditing] = useState<{ target: Ref; mask: Ref } | null>(
     null,
+  );
+  // Direct Layout 18.24: the blend and opacity are the shared target's;
+  // the mask's options stay the masked item's while its mask is edited.
+  const targets = useTransparencyTargets();
+  const masking = editing ? keyOf(editing.target) : null;
+  const fields = {
+    blend: targets.blendOf(targets.target),
+    opacity: targets.opacityOf(targets.target),
+    mask: useObjectBinding(BINDINGS.mask),
+    maskType: useObjectBinding(maskOption("opacityMaskType", masking)),
+    invert: useObjectBinding(maskOption("opacityMaskInvert", masking)),
+    clip: useObjectBinding(maskOption("opacityMaskClip", masking)),
+  };
+  const names = useObjectNames(
+    editing ? [editing.target as unknown as ElementId] : [],
   );
 
   const selection = elementSelection as unknown as Ref[];
   const target = selection.length === 1 ? selection[0]! : null;
   const maskId = target && !editing ? maskIdOf(fields.mask) : null;
   const masked = maskId != null;
+  const objectTarget = targets.target === "object";
+  const unmaskable = selection.find((s) => !MASKABLE.includes(s.kind));
   const canMake =
-    !editing &&
-    selection.length === 2 &&
-    selection.every((s) => MASKABLE.includes(s.kind));
+    !editing && objectTarget && selection.length === 2 && !unmaskable;
+  // Why Make is (or is not) offered, said before it is pressed.
+  const makeReason = !objectTarget
+    ? strings.t(M.objectOnly)
+    : selection.length === 2 && unmaskable
+      ? strings.t(M.makeKind, { kind: unmaskable.kind })
+      : canMake
+        ? strings.t(M.makeReady)
+        : strings.t(M.makeHint);
 
   const select = async (ref: Ref) => {
     const ids = await client.setElementSelection(
@@ -342,7 +371,7 @@ export function TransparencyPanel() {
   const opacity = raw(fields.opacity);
   const blendValue = raw(fields.blend);
   const blendMixed = fields.blend.state.state === "mixed";
-  const modes = schemaBlendModes(strings, fields.blend.row);
+  const modes = schemaBlendModes(strings, targets.blendRow);
   const pageThumb = [...snapshots.values()].join("|");
   const refresh = [
     maskId,
@@ -357,7 +386,9 @@ export function TransparencyPanel() {
       className="p-3 flex flex-col gap-[9px]"
       data-transparency-panel="ready"
       data-mask-state={editing ? "editing" : masked ? "masked" : "none"}
+      data-transparency-target={targets.target}
     >
+      <TargetSelect targets={targets} />
       <ObjectFieldFrame field={fields.blend} className="relative">
         <Row label={strings.t(M.blend)}>
           <KitSelect
@@ -422,16 +453,31 @@ export function TransparencyPanel() {
             <span
               className="text-xs"
               data-mask-editing=""
+              data-edit-target="mask"
               style={{ color: "var(--pg-primary)" }}
             >
-              {strings.t(M.editing)}
+              {strings.t(M.editing, {
+                name: names.get(keyOf(editing.target)) ?? editing.target.kind,
+              })}
             </span>
+            <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+              {strings.t(M.leavesPicture)}
+            </span>
+            <MaskOptions fields={fields} strings={strings} />
             <ActionButton
               hook="stop"
               label={strings.t(M.stopEditing)}
               onClick={() => void stopEditing()}
             />
           </>
+        ) : !objectTarget ? (
+          <span
+            className="text-xs"
+            data-mask-object-only=""
+            style={{ color: "var(--pg-muted-fg)" }}
+          >
+            {strings.t(M.objectOnly)}
+          </span>
         ) : (
           <>
             <div className="flex items-center gap-2">
@@ -445,9 +491,10 @@ export function TransparencyPanel() {
               ) : (
                 <span
                   className="text-xs"
+                  data-make-reason=""
                   style={{ color: "var(--pg-muted-fg)" }}
                 >
-                  {canMake ? strings.t(M.makeHint) : strings.t(M.noMask)}
+                  {makeReason}
                 </span>
               )}
               <div className="flex flex-1 flex-wrap justify-end gap-1">
@@ -468,52 +515,63 @@ export function TransparencyPanel() {
                   <ActionButton
                     hook="make"
                     label={strings.t(M.make)}
+                    title={makeReason}
                     disabled={!canMake}
                     onClick={() => void make()}
                   />
                 )}
               </div>
             </div>
-            {masked && (
-              <>
-                <MaskOption
-                  field={fields.clip}
-                  hook="clip"
-                  label={strings.t(M.clip)}
-                />
-                <MaskOption
-                  field={fields.invert}
-                  hook="invert"
-                  label={strings.t(M.invert)}
-                />
-                <ObjectFieldFrame field={fields.maskType} className="relative">
-                  <Row label={strings.t(M.mode)}>
-                    <KitSelect
-                      aria-label={strings.t(M.mode)}
-                      data-mask-mode=""
-                      value={
-                        typeof raw(fields.maskType) === "string"
-                          ? (raw(fields.maskType) as string)
-                          : "luminosity"
-                      }
-                      disabled={fields.maskType.commit == null}
-                      onChange={(e) =>
-                        void fields.maskType.commit?.(e.target.value)
-                      }
-                    >
-                      {modeMembers(fields.maskType).map((m) => (
-                        <option key={m} value={m}>
-                          {modeLabel(strings, m)}
-                        </option>
-                      ))}
-                    </KitSelect>
-                  </Row>
-                </ObjectFieldFrame>
-              </>
-            )}
+            {masked && <MaskOptions fields={fields} strings={strings} />}
           </>
         )}
       </div>
     </div>
+  );
+}
+
+/** Clip, Invert mask and Mode: the masked item's options, the same rows
+ *  whether its mask is edited or not. */
+function MaskOptions({
+  fields,
+  strings,
+}: {
+  fields: {
+    clip: ObjectField;
+    invert: ObjectField;
+    maskType: ObjectField;
+  };
+  strings: Strings;
+}) {
+  return (
+    <>
+      <MaskOption field={fields.clip} hook="clip" label={strings.t(M.clip)} />
+      <MaskOption
+        field={fields.invert}
+        hook="invert"
+        label={strings.t(M.invert)}
+      />
+      <ObjectFieldFrame field={fields.maskType} className="relative">
+        <Row label={strings.t(M.mode)}>
+          <KitSelect
+            aria-label={strings.t(M.mode)}
+            data-mask-mode=""
+            value={
+              typeof raw(fields.maskType) === "string"
+                ? (raw(fields.maskType) as string)
+                : "luminosity"
+            }
+            disabled={fields.maskType.commit == null}
+            onChange={(e) => void fields.maskType.commit?.(e.target.value)}
+          >
+            {modeMembers(fields.maskType).map((m) => (
+              <option key={m} value={m}>
+                {modeLabel(strings, m)}
+              </option>
+            ))}
+          </KitSelect>
+        </Row>
+      </ObjectFieldFrame>
+    </>
   );
 }

@@ -95,17 +95,14 @@ test.describe("Phase 3 — element-scope declarative panels", () => {
     await expect(
       page.locator('[data-stroke-panel="ready"] [data-section="Stroke"]'),
     ).toBeVisible();
-    // W2.2 — nine LIVE controls, all em-dash with no selection:
-    // Weight, Color, Type, Cap, Join, Miter, Align, Gap color, Gap
-    // tint. "Dashes & arrows" is live on its paths too (dash pattern,
-    // start and end arrowhead): it opens closed, and a closed section
-    // keeps its fields mounted to list their values (DL-11.02), so its
-    // three em-dashes count as well.
+    // W2.2 — seven LIVE controls, all em-dash with no selection:
+    // Weight, Color, Type, Cap, Join, Miter, Align. The gap's colour and
+    // tint show only while the stroke is dashed, and the arrowheads only
+    // on an open path (DL-18.22), so with nothing selected neither does.
     const panel = page.locator('[data-stroke-panel="ready"]');
-    await expect(
-      panel.locator('[data-section="Dashes & arrows"] [data-mixed]'),
-    ).toHaveCount(3);
-    await expect(panel.locator("[data-mixed]")).toHaveCount(9 + 3);
+    await expect(panel.locator("[data-stroke-gap]")).toHaveCount(0);
+    await expect(panel.locator("[data-stroke-arrows]")).toHaveCount(0);
+    await expect(panel.locator("[data-mixed]")).toHaveCount(7);
   });
 
   test("AC-STROKE-2 — selecting a frame populates the Stroke panel fields @feat:editor-shell.panels.object-transform @feat:editor-shell.panels.stroke @level:happy", async ({

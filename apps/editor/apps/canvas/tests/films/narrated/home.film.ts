@@ -361,7 +361,7 @@ film("home", async (k) => {
 
   // ── Margins and two columns on every page. ──
   await k.scene("margins", async () => {
-    await menu(k, ["Window", "Object & Layout", "Margins and columns"]);
+    await menu(k, ["Window", "Pages and layout", "Margins and columns"]);
     const panel = page.locator("[data-margins-columns-panel]:visible").first();
     await expect(panel).toHaveAttribute("data-margins-columns-panel", "ready");
     await choose(k, panel.locator("[data-page-select]"), "All pages");
@@ -887,7 +887,7 @@ film("home", async (k) => {
     k.unfocus();
     await press(
       k,
-      page.getByRole("button", { name: "Prepress", exact: true }).last(),
+      page.getByRole("button", { name: "Check", exact: true }).last(),
     );
     await k.hold(500);
     await openPanel(page, "paged.preflight");

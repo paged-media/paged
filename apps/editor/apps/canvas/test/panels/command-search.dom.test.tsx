@@ -38,8 +38,8 @@ import {
 import {
   buildTextFormatCommands,
   TEXT_FORMAT_KEYBINDINGS,
-  TEXT_FORMAT_MENU_ITEMS,
 } from "../../src/commands/text-format-commands";
+import { TEXT_FORMAT_MENU_ITEMS } from "../../src/commands/text-format-state";
 import { PropertiesPanel } from "../../src/panels/inspector/properties-panel";
 import { registerSearchProviders } from "../../src/search/register";
 import { FIELDS_SEARCH_PROVIDER } from "../../src/search/fields";

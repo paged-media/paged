@@ -161,6 +161,16 @@ export function attachRecovery(
   };
 }
 
+/** How an editor's recovery session closes as the editor is disposed:
+ *  one whose engine stopped keeps its copies, to be offered at the next
+ *  start (its host's restart, or a reload); any other closes cleanly
+ *  (Direct Layout 13.25). */
+export function recoveryCloseFor(
+  client: Pick<CanvasClient, "failure"> | null,
+): { keep: boolean } {
+  return { keep: client?.failure != null };
+}
+
 /** How an editor's recovery session closes: cleanly (its checkpoints go),
  *  or, with `keep`, leaving them to be offered at the next start. */
 export type RecoveryClose = (options?: { keep?: boolean }) => Promise<void>;
@@ -175,6 +185,9 @@ export function recoveryAttached(scope: EditorScope): boolean {
 export interface RecoveryPoint {
   readonly at: number;
   readonly edits: number;
+  /** The document's revision the copy holds (the edits since it was
+   *  opened, as the save dialogs count it), when the client counts it. */
+  readonly revision: number | null;
 }
 
 /** What `scope`'s editor can say about getting its unsaved work back: no
@@ -256,7 +269,9 @@ export function resetEditBase(scope: EditorScope, mark: number): void {
  */
 export async function writeCheckpoint(
   scope: EditorScope,
-  client: Pick<CanvasClient, "exportPaged" | "editMark" | "documentMeta">,
+  client: Pick<CanvasClient, "exportPaged" | "editMark" | "documentMeta"> & {
+    readonly editsSinceOpen?: number;
+  },
   input: {
     reason: CheckpointReason;
     name: string;
@@ -269,6 +284,8 @@ export async function writeCheckpoint(
   if (!attachment) return null;
   if (!documentNeedsSave(scope)) return null;
   const mark = client.editMark;
+  const revision =
+    typeof client.editsSinceOpen === "number" ? client.editsSinceOpen : null;
   if (!input.force && st.checkpointMark === mark) return null;
   if (st.writing) await st.writing.catch(() => null);
   const generation = st.generation;
@@ -284,7 +301,7 @@ export async function writeCheckpoint(
     });
     if (checkpoint) {
       st.checkpointMark = mark;
-      st.point = { at: checkpoint.at, edits: checkpoint.edits };
+      st.point = { at: checkpoint.at, edits: checkpoint.edits, revision };
       changed(st);
       saveStateOf(scope).dispatch({ type: "checkpoint", at: checkpoint.at });
     }

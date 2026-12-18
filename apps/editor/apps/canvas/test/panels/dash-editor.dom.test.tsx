@@ -95,3 +95,88 @@ describe("Stroke panel: the dash editor", () => {
     expect(preset(h, "dashed").disabled).toBe(true);
   });
 });
+
+describe("DL-18.22 — Stroke: the pattern and its gap colour survive solid and back", () => {
+  test("DL-18.22 — Set a 6 pt dash and 3 pt paper gap. Switch to solid and back: the pattern and gap color return, and the closed badge never offers arrowheads", async () => {
+    covers("panel:paged.stroke");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    const badge = () => h.root.querySelector<HTMLElement>("[data-stroke-path]");
+    const arrows = () =>
+      h.hasField("frameStrokeStartArrowhead") ||
+      h.hasField("frameStrokeEndArrowhead");
+    expect(badge()?.getAttribute("data-stroke-path")).toBe("closed");
+    expect(badge()?.textContent).toBe("Closed path");
+    expect(arrows()).toBe(false);
+    // Solid: no gap to colour.
+    expect(h.hasField("frameStrokeGapColor")).toBe(false);
+
+    // A 6 pt dash with a 3 pt gap, typed.
+    await h.click(
+      h.root.querySelector<HTMLElement>('[data-toggle-switch="dash-dashed"]')!,
+    );
+    const pair = (label: string) =>
+      editor(h).querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+    await h.typeInto(pair("Dash 1 (pt)"), "6");
+    await h.typeInto(pair("Gap 1 (pt)"), "3");
+    expect(await dashOf(h)).toEqual({ type: "lengths", value: [6, 3] });
+    // The gap is there to colour now: Paper.
+    expect(h.hasField("frameStrokeGapColor")).toBe(true);
+    await h.click(
+      h
+        .field("frameStrokeGapColor")
+        .querySelector<HTMLElement>("[data-color-picker-face]")!,
+    );
+    await h.typeInto(
+      h
+        .field("frameStrokeGapColor")
+        .querySelector<HTMLInputElement>("[data-color-picker-editor] input")!,
+      "Color/Paper",
+    );
+    const gap = await h.get(addr(h.scene.rect), "frameStrokeGapColor");
+    expect(JSON.stringify(gap)).toContain("Paper");
+    expect(arrows()).toBe(false);
+
+    // Solid, then dashed again.
+    await h.click(preset(h, "solid"));
+    expect(await dashOf(h)).toEqual({ type: "lengths", value: [] });
+    expect(h.hasField("frameStrokeGapColor")).toBe(false);
+    expect(arrows()).toBe(false);
+    await h.click(
+      h.root.querySelector<HTMLElement>('[data-toggle-switch="dash-dashed"]')!,
+    );
+    expect(await dashOf(h)).toEqual({ type: "lengths", value: [6, 3] });
+    expect(pair("Dash 1 (pt)").value).toBe("6 pt");
+    expect(pair("Gap 1 (pt)").value).toBe("3 pt");
+    expect(
+      JSON.stringify(await h.get(addr(h.scene.rect), "frameStrokeGapColor")),
+    ).toBe(JSON.stringify(gap));
+    expect(
+      h
+        .field("frameStrokeGapColor")
+        .querySelector("[data-color-picker]")
+        ?.getAttribute("data-value"),
+    ).toBe("Color/Paper");
+    expect(badge()?.getAttribute("data-stroke-path")).toBe("closed");
+    expect(arrows()).toBe(false);
+  });
+
+  test("a line is an open path: its arrowheads are offered", async () => {
+    covers("panel:paged.stroke");
+    const h = await mount();
+    const made = await h.mutate({
+      op: "insertLine",
+      args: { pageId: h.handle!.pageIds[0], start: [72, 72], end: [200, 72] },
+    } as never);
+    const line = (made as unknown as { payload: { createdId: never } }).payload
+      .createdId;
+    await h.select([line]);
+    expect(
+      h.root
+        .querySelector("[data-stroke-path]")
+        ?.getAttribute("data-stroke-path"),
+    ).toBe("open");
+    expect(h.hasField("frameStrokeStartArrowhead")).toBe(true);
+    expect(h.hasField("frameStrokeEndArrowhead")).toBe(true);
+  });
+});

@@ -1651,15 +1651,15 @@ describe("paged.object — clipping masks, against a recorded client", () => {
       ).toBe(false);
       expect(OBJECT_KEYBINDINGS.some((k) => k.command === id)).toBe(false);
     }
+    // Object ▸ Masks ▸ Clipping mask (the brief's chapter 33).
     expect(
-      OBJECT_MENU_ITEMS.filter((m) => m.group === "clip").map((m) => [
-        routeAddress(m),
-        m.order,
-      ]),
+      OBJECT_MENU_ITEMS.filter((m) =>
+        routeAddress(m).startsWith("Object/Masks/Clipping mask/"),
+      ).map((m) => [routeAddress(m), m.order]),
     ).toEqual([
-      ["Object/Clipping mask/Make", 28],
-      ["Object/Clipping mask/Release", 28.1],
-      ["Object/Clipping mask/Edit contents", 28.2],
+      ["Object/Masks/Clipping mask/Make", 62],
+      ["Object/Masks/Clipping mask/Release", 62.1],
+      ["Object/Masks/Clipping mask/Edit contents", 62.2],
     ]);
   });
 });

@@ -32,6 +32,14 @@
 //     display RGB back to the document's CMYK, and the panel says so
 //     rather than inventing a naive conversion.
 //
+// Direct Layout 22.08 (ADR 1248): the readouts say their scope. Under
+// pointer is where the pointer is (a page, or the pasteboard, with X / Y
+// from the current page's origin there); Current page is the one rule of
+// `current-page.ts` (the page in view), which a pointer moving off the page
+// never changes. Selected text counts the selection; Publication counts
+// every story. Whether the document has unsaved changes is the save
+// status's to say, not this panel's. Copy details copies what it shows.
+//
 // Extensions ADR 340: while an edit context adds READOUTS (a raster
 // image: the pixel under the cursor, its selection, the Ruler tool's
 // measurement), they lead the panel as their own sections. The panel
@@ -41,9 +49,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   CANVAS_POINTER,
+  layoutPageRects,
   useCanvasClient,
   useCollection,
   useContentSelection,
+  useCurrentPage,
   useDocument,
   useDocumentMeta,
   useProvidedReadouts,
@@ -71,20 +81,22 @@ const M = defineMessages("app.infoPanel", {
   loading: "Loading document info…",
   document: "Document",
   pages: "Pages",
-  activePage: "Active page",
+  currentPage: "Current page",
+  pageOf: "{page} of {count}",
   units: "Units",
   colorMode: "Color mode",
-  dirty: "Dirty",
-  yes: "yes",
-  no: "no",
-  cursor: "Cursor",
+  underPointer: "Under pointer",
+  location: "Location",
+  pasteboard: "Pasteboard",
   selection: "Selection",
+  selectedText: "Selected text",
+  publication: "Publication",
+  copyDetails: "Copy details",
+  copied: "Copied",
   colour: "Color under cursor",
   noSelection: "Nothing selected",
-  text: "Text",
   words: "Words",
   characters: "Characters",
-  selectedOfTotal: "{selected} of {total}",
   offCanvas: "Move the pointer over a page",
   items: "Items",
   angle: "Angle",
@@ -196,6 +208,7 @@ function useTextStats(): {
   words: number;
   characters: number;
   selectedWords: number | null;
+  selectedCharacters: number | null;
 } | null {
   const client = useCanvasClient();
   const stories = useCollection<{ selfId?: string }>("stories");
@@ -215,16 +228,21 @@ function useTextStats(): {
           await Promise.all(ids.map((id) => readStory(client, id)))
         ).filter((c): c is StoryText => c !== null);
         let selectedWords: number | null = null;
+        let selectedCharacters: number | null = null;
         if (storyId && !inCell && end > start) {
           const own = await readStory(client, storyId);
-          if (own) selectedWords = countWords(rangeText(own, start, end));
+          if (own) {
+            const picked = rangeText(own, start, end);
+            selectedWords = countWords(picked);
+            selectedCharacters = [...picked.replace(/\n/g, "")].length;
+          }
         }
         if (cancelled) return;
         const totals = storyTotals(all);
         setStats(
           totals.characters === 0 && totals.words === 0
             ? null
-            : { ...totals, selectedWords },
+            : { ...totals, selectedWords, selectedCharacters },
         );
       })();
     }, 250);
@@ -242,6 +260,8 @@ export function InfoPanel() {
   const pages = useCollection<{ selfId?: string }>("pages");
   const { handle } = useDocument();
   const client = useCanvasClient();
+  const current = useCurrentPage();
+  const [copied, setCopied] = useState(false);
   const { placedGeometry } = useSelection();
   const provided = useProvidedReadouts("info");
   const text = useTextStats();
@@ -308,7 +328,24 @@ export function InfoPanel() {
   }
   const len = (pt: number) => formatLength(pt, unit);
   const sel = selectionReadout(placedGeometry);
-  const at = pointer?.pagePoint ?? null;
+  // Over a page: its own point. Over the pasteboard: the point from the
+  // current page's origin, so a coordinate off the page still reads.
+  const rects = layoutPageRects(pageSizes ?? [], handle?.pageOriginsPt);
+  const origin = current.index >= 0 ? rects[current.index] : undefined;
+  const at: readonly [number, number] | null =
+    pointer?.pagePoint ??
+    (pointer && origin
+      ? [pointer.docPoint[0] - origin.x, pointer.docPoint[1] - origin.y]
+      : null);
+  const location = !pointer
+    ? "—"
+    : pointer.pageId
+      ? pageLabel(strings, pointer.pageId, pages)
+      : strings.t(M.pasteboard);
+  const currentPage =
+    current.index >= 0
+      ? strings.t(M.pageOf, { page: current.index + 1, count: current.count })
+      : "—";
   const rgb = sample.state === "ok" ? sample.rgba : null;
   const lab = rgb ? srgbToLab(rgb[0], rgb[1], rgb[2]) : null;
   const hex = rgb ? rgbHex(rgb[0], rgb[1], rgb[2]) : null;
@@ -344,14 +381,10 @@ export function InfoPanel() {
           ))}
         </Section>
       ))}
-      <Section id="cursor" title={strings.t(M.cursor)}>
+      <Section id="pointer" title={strings.t(M.underPointer)}>
+        <Row row="Location" label={strings.t(M.location)} value={location} />
         <Row row="Cursor X" label="X" value={at ? len(at[0]) : "—"} />
         <Row row="Cursor Y" label="Y" value={at ? len(at[1]) : "—"} />
-        <Row
-          row="Cursor page"
-          label={strings.t(M.activePage)}
-          value={at ? pageLabel(strings, pointer?.pageId, pages) : "—"}
-        />
       </Section>
       <Section id="selection" title={strings.t(M.selection)}>
         {sel ? (
@@ -385,19 +418,26 @@ export function InfoPanel() {
           <Note id="no-selection" text={strings.t(M.noSelection)} />
         )}
       </Section>
+      {text && text.selectedWords !== null && (
+        <Section id="selected-text" title={strings.t(M.selectedText)}>
+          <Row
+            row="Selected words"
+            label={strings.t(M.words)}
+            value={String(text.selectedWords)}
+          />
+          <Row
+            row="Selected characters"
+            label={strings.t(M.characters)}
+            value={String(text.selectedCharacters ?? 0)}
+          />
+        </Section>
+      )}
       {text && (
-        <Section id="text" title={strings.t(M.text)}>
+        <Section id="publication" title={strings.t(M.publication)}>
           <Row
             row="Words"
             label={strings.t(M.words)}
-            value={
-              text.selectedWords === null
-                ? String(text.words)
-                : strings.t(M.selectedOfTotal, {
-                    selected: text.selectedWords,
-                    total: text.words,
-                  })
-            }
+            value={String(text.words)}
           />
           <Row
             row="Characters"
@@ -456,9 +496,9 @@ export function InfoPanel() {
           value={String(meta.pageCount)}
         />
         <Row
-          row="Active page"
-          label={strings.t(M.activePage)}
-          value={pageLabel(strings, meta.activePage, pages)}
+          row="Current page"
+          label={strings.t(M.currentPage)}
+          value={currentPage}
         />
         <Row
           row="Units"
@@ -470,12 +510,42 @@ export function InfoPanel() {
           label={strings.t(M.colorMode)}
           value={meta.colorMode || "—"}
         />
-        <Row
-          row="Dirty"
-          label={strings.t(M.dirty)}
-          value={meta.dirty ? strings.t(M.yes) : strings.t(M.no)}
-        />
       </Section>
+      <div className="flex justify-end pt-1">
+        <button
+          type="button"
+          data-info-copy=""
+          className="h-[26px] rounded-[6px] border border-input px-2 text-[11px]"
+          onClick={(e) => {
+            const panel = e.currentTarget.closest("[data-info-panel]");
+            void copyDetails(panel).then(setCopied);
+          }}
+        >
+          {copied ? strings.t(M.copied) : strings.t(M.copyDetails)}
+        </button>
+      </div>
     </div>
   );
+}
+
+/** The panel's readouts as lines of text ("Words: 4"), on the clipboard.
+ *  True when the clipboard took them. */
+async function copyDetails(panel: Element | null): Promise<boolean> {
+  if (!panel) return false;
+  const lines: string[] = [];
+  for (const section of panel.querySelectorAll("[data-info-section]")) {
+    const title = section.querySelector("h3")?.textContent;
+    if (title) lines.push(title);
+    for (const row of section.querySelectorAll("[data-info-row]")) {
+      const label = row.firstElementChild?.textContent ?? "";
+      const value = row.querySelector("[data-info-value]")?.textContent ?? "";
+      if (label || value) lines.push(`${label}: ${value}`);
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(lines.join("\n"));
+    return true;
+  } catch {
+    return false;
+  }
 }

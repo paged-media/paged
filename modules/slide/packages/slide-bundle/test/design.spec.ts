@@ -299,8 +299,11 @@ function fakeHost() {
 }
 
 describe("[plugin-slide.object-model] the Design commands", () => {
-  it("registers Design and Browse for Themes with their Design menu entries", () => {
-    covers("menu:Design/Themes", "menu:Design/Browse for Themes…");
+  it("registers Design and Browse for Themes with their Presentations menu entries", () => {
+    covers(
+      "menu:Presentations/Themes",
+      "menu:Presentations/Browse for Themes…",
+    );
     const f = fakeHost();
     const store = new DesignStore(f.host, slideEngine);
     const h = contributeDesignCommands(

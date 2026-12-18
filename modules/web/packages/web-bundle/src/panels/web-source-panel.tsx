@@ -148,6 +148,7 @@ import {
   ingestHtml,
 } from "./ingest";
 import { selectRange } from "./find-in-source";
+import { useFrameLocked } from "./frame-locked";
 import { insertWebFrame } from "../insert";
 import { useStrings } from "@paged-media/strings";
 import { SOURCE_TEXT } from "./source-text";
@@ -1094,6 +1095,7 @@ function SourceEditor({
   // the box the engine lays out in. Re-read when the frame is resized (the
   // reflow event) and after undo/redo (which can resize it back).
   const frameSize = useFrameSizePx(host, id);
+  const locked = useFrameLocked(host, id);
   // The bundle-owned HTML <textarea> (fallback lane only) — the target
   // the "Find in source" affordance drives the caret in. The host
   // widget lane has no selection prop, so this stays null there and the
@@ -1191,6 +1193,8 @@ function SourceEditor({
       severity: d.severity,
       message: d.message,
       line: d.line,
+      ...(d.column !== undefined ? { column: d.column } : {}),
+      ...(d.length !== undefined ? { length: d.length } : {}),
     }));
   // W-06: the served document faces become a real `@font-face` prelude
   // inside the srcdoc <style> (plain CSS + inline data-url src, NO
@@ -1363,6 +1367,7 @@ function SourceEditor({
         <button
           type="button"
           data-web-paste
+          disabled={locked}
           onClick={pasteFromClipboard}
           title={
             clipboardAvailable(host)
@@ -1422,6 +1427,11 @@ function SourceEditor({
           {ingestNote}
         </p>
       )}
+      {locked && (
+        <p data-web-locked style={{ margin: `0 0 ${space[1]}`, ...mutedNote }}>
+          {t(S.lockedNote)}
+        </p>
+      )}
       <div data-web-html>
         {lane.native ? (
           <CodeEditor
@@ -1429,6 +1439,7 @@ function SourceEditor({
             value={draft.html}
             onChange={(html) => setDraft({ ...draft, html })}
             diagnostics={htmlGutter}
+            readOnly={locked}
             minHeight={96}
             ariaLabel={t(S.htmlAria)}
           />
@@ -1441,6 +1452,7 @@ function SourceEditor({
             value={draft.html}
             onChange={(html) => setDraft({ ...draft, html })}
             diagnostics={htmlGutter}
+            readOnly={locked}
             minHeight={96}
             ariaLabel={t(S.htmlAria)}
           />
@@ -1552,6 +1564,7 @@ function SourceEditor({
           language="css"
           value={draft.css}
           onChange={(css) => setDraft({ ...draft, css })}
+          readOnly={locked}
           minHeight={72}
           ariaLabel={t(S.cssAria)}
         />

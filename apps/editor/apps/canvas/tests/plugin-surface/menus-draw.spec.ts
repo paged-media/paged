@@ -896,12 +896,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     expect(out.after, "the selection holds no type on a path").toBe(out.before);
   });
 
-  test("Draw/Type/Create outlines — runs createOutlines; the selection holds no text, so it changes nothing", async () => {
-    covers("menu:Draw/Type/Create outlines");
-    await expectGreyedAndInert(bare, "Draw/Type/Create outlines");
+  test("Draw/Path/Create outlines — runs createOutlines; the selection holds no text, so it changes nothing", async () => {
+    covers("menu:Draw/Path/Create outlines");
+    await expectGreyedAndInert(bare, "Draw/Path/Create outlines");
     const out = await clickEntry(
       live,
-      "Draw/Type/Create outlines",
+      "Draw/Path/Create outlines",
       "media.paged.draw.command.createOutlines",
     );
     expect(out.shell).toEqual([]);
@@ -920,12 +920,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     expect(out.after, "the selection feeds no recipe").toBe(out.before);
   });
 
-  test("Object/Insert arc… — Insert ▸ Arc… raises Path Options, where the arc is set up", async () => {
-    covers("menu:Object/Insert arc…");
-    await expectGreyedAndInert(bare, "Object/Insert arc…");
+  test("Insert/More shapes/Arc… — Insert ▸ Arc… raises Path Options, where the arc is set up", async () => {
+    covers("menu:Insert/More shapes/Arc…");
+    await expectGreyedAndInert(bare, "Insert/More shapes/Arc…");
     const out = await clickEntry(
       live,
-      "Object/Insert arc…",
+      "Insert/More shapes/Arc…",
       "media.paged.draw.command.insertArcOptions",
     );
     expect(out.shell).toEqual([
@@ -936,12 +936,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
-  test("Object/Insert spiral… — Insert ▸ Spiral… raises Path Options, where the spiral is set up", async () => {
-    covers("menu:Object/Insert spiral…");
-    await expectGreyedAndInert(bare, "Object/Insert spiral…");
+  test("Insert/More shapes/Spiral… — Insert ▸ Spiral… raises Path Options, where the spiral is set up", async () => {
+    covers("menu:Insert/More shapes/Spiral…");
+    await expectGreyedAndInert(bare, "Insert/More shapes/Spiral…");
     const out = await clickEntry(
       live,
-      "Object/Insert spiral…",
+      "Insert/More shapes/Spiral…",
       "media.paged.draw.command.insertSpiralOptions",
     );
     expect(out.shell).toEqual([
@@ -952,12 +952,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
-  test("Object/Insert rectangular grid… — Insert ▸ Rectangular grid… raises Path Options, where the grid is set up", async () => {
-    covers("menu:Object/Insert rectangular grid…");
-    await expectGreyedAndInert(bare, "Object/Insert rectangular grid…");
+  test("Insert/More shapes/Rectangular grid… — Insert ▸ Rectangular grid… raises Path Options, where the grid is set up", async () => {
+    covers("menu:Insert/More shapes/Rectangular grid…");
+    await expectGreyedAndInert(bare, "Insert/More shapes/Rectangular grid…");
     const out = await clickEntry(
       live,
-      "Object/Insert rectangular grid…",
+      "Insert/More shapes/Rectangular grid…",
       "media.paged.draw.command.insertRectGridOptions",
     );
     expect(out.shell).toEqual([
@@ -968,12 +968,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
-  test("Object/Insert polar grid… — Insert ▸ Polar grid… raises Path Options, where the grid is set up", async () => {
-    covers("menu:Object/Insert polar grid…");
-    await expectGreyedAndInert(bare, "Object/Insert polar grid…");
+  test("Insert/More shapes/Polar grid… — Insert ▸ Polar grid… raises Path Options, where the grid is set up", async () => {
+    covers("menu:Insert/More shapes/Polar grid…");
+    await expectGreyedAndInert(bare, "Insert/More shapes/Polar grid…");
     const out = await clickEntry(
       live,
-      "Object/Insert polar grid…",
+      "Insert/More shapes/Polar grid…",
       "media.paged.draw.command.insertPolarGridOptions",
     );
     expect(out.shell).toEqual([
@@ -1036,12 +1036,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
-  test("Object/Insert flare… — raises Path Options, where the flare is set up", async () => {
-    covers("menu:Object/Insert flare…");
-    await expectGreyedAndInert(bare, "Object/Insert flare…");
+  test("Insert/More shapes/Flare… — raises Path Options, where the flare is set up", async () => {
+    covers("menu:Insert/More shapes/Flare…");
+    await expectGreyedAndInert(bare, "Insert/More shapes/Flare…");
     const out = await clickEntry(
       live,
-      "Object/Insert flare…",
+      "Insert/More shapes/Flare…",
       "media.paged.draw.command.insertFlareOptions",
     );
     expect(out.shell).toEqual([
@@ -1052,12 +1052,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
-  test("Object/Rasterize… — raises Path Options, where the resolution and background are set [plugin-platform.render-snapshot-v2]", async () => {
-    covers("menu:Object/Rasterize…");
-    await expectGreyedAndInert(bare, "Object/Rasterize…");
+  test("Draw/Rasterize… — raises Path Options, where the resolution and background are set [plugin-platform.render-snapshot-v2]", async () => {
+    covers("menu:Draw/Rasterize…");
+    await expectGreyedAndInert(bare, "Draw/Rasterize…");
     const out = await clickEntry(
       live,
-      "Object/Rasterize…",
+      "Draw/Rasterize…",
       "media.paged.draw.command.rasterizeOptions",
     );
     expect(out.shell).toEqual([
@@ -1273,12 +1273,12 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
-  test("Draw/Image trace… — raises the Image Trace panel, where the preset and options are set", async () => {
-    covers("menu:Draw/Image trace…");
-    await expectGreyedAndInert(bare, "Draw/Image trace…");
+  test("Draw/Trace image… — raises the Image Trace panel, where the preset and options are set", async () => {
+    covers("menu:Draw/Trace image…");
+    await expectGreyedAndInert(bare, "Draw/Trace image…");
     const out = await clickEntry(
       live,
-      "Draw/Image trace…",
+      "Draw/Trace image…",
       "media.paged.draw.command.imageTraceOptions",
     );
     expect(out.shell).toEqual([
@@ -1355,17 +1355,20 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
-  // ── WP6.7 — Puppet warp, Object ▸ Perspective, View ▸ Perspective grid ──
+  // ── WP6.7 — Puppet warp, Draw ▸ Perspective, its Perspective grid ──
 
-  test("Object/Puppet warp — switches to the Puppet Warp tool and leaves the document alone", async () => {
-    covers("menu:Object/Puppet warp");
-    await expectGreyedAndInert(bare, "Object/Puppet warp");
+  test("Draw/Distort and warp/Puppet warp — switches to the Puppet Warp tool and leaves the document alone", async () => {
+    covers("menu:Draw/Distort and warp/Puppet warp");
+    await expectGreyedAndInert(bare, "Draw/Distort and warp/Puppet warp");
     // Not `clickEntry`: this entry's command runs ONE more command on
     // purpose — the editor's own `paged.tool.activate.<id>`, the only way
     // a plugin can switch tools (commands/puppet-warp.ts).
     const before = await documentDigest(live);
     const m = await mark(live);
-    const item = await openLeaf(live, routeOf("Object/Puppet warp"));
+    const item = await openLeaf(
+      live,
+      routeOf("Draw/Distort and warp/Puppet warp"),
+    );
     expect(await isGreyed(item)).toBe(false);
     await item.click();
     await expect
@@ -1394,27 +1397,32 @@ test.describe.serial("plugin menus — paged.draw", () => {
     await runCommand(live, "paged.tool.activate.paged.tool.select");
   });
 
-  // ── WP6.3 (draw ADR 367) — Object ▸ Envelope distort, Object ▸ Expand
-  //    appearance, and the graphic-style library as a file. ──
+  // ── WP6.3 (draw ADR 367) — Draw ▸ Distort and warp ▸ Envelope distort,
+  //    Draw ▸ Expand appearance, and the graphic-style library as a file. ──
 
   for (const [row, command, what, cover] of [
     [
-      "Object/Envelope distort/Make with warp",
+      "Draw/Distort and warp/Envelope distort/Make with warp",
       "envelopeMakeWithWarp",
       "a warp",
-      () => covers("menu:Object/Envelope distort/Make with warp"),
+      () =>
+        covers("menu:Draw/Distort and warp/Envelope distort/Make with warp"),
     ],
     [
-      "Object/Envelope distort/Make with mesh",
+      "Draw/Distort and warp/Envelope distort/Make with mesh",
       "envelopeMakeWithMesh",
       "a 4 × 4 mesh",
-      () => covers("menu:Object/Envelope distort/Make with mesh"),
+      () =>
+        covers("menu:Draw/Distort and warp/Envelope distort/Make with mesh"),
     ],
     [
-      "Object/Envelope distort/Make with top object",
+      "Draw/Distort and warp/Envelope distort/Make with top object",
       "envelopeMakeWithTopObject",
       "the front rectangle's outline (which goes)",
-      () => covers("menu:Object/Envelope distort/Make with top object"),
+      () =>
+        covers(
+          "menu:Draw/Distort and warp/Envelope distort/Make with top object",
+        ),
     ],
   ] as const) {
     test(`${row} — gives the selection ${what} as a live envelope, and one Undo takes it back`, async () => {
@@ -1435,19 +1443,19 @@ test.describe.serial("plugin menus — paged.draw", () => {
 
   for (const [row, command, cover] of [
     [
-      "Object/Envelope distort/Edit contents",
+      "Draw/Distort and warp/Envelope distort/Edit contents",
       "envelopeEditContents",
-      () => covers("menu:Object/Envelope distort/Edit contents"),
+      () => covers("menu:Draw/Distort and warp/Envelope distort/Edit contents"),
     ],
     [
-      "Object/Envelope distort/Expand",
+      "Draw/Distort and warp/Envelope distort/Expand",
       "envelopeExpand",
-      () => covers("menu:Object/Envelope distort/Expand"),
+      () => covers("menu:Draw/Distort and warp/Envelope distort/Expand"),
     ],
     [
-      "Object/Expand appearance",
+      "Draw/Expand appearance",
       "expandAppearance",
-      () => covers("menu:Object/Expand appearance"),
+      () => covers("menu:Draw/Expand appearance"),
     ],
   ] as const) {
     test(`${row} — the rectangles carry no envelope or live effect, so it changes nothing`, async () => {
@@ -1462,24 +1470,24 @@ test.describe.serial("plugin menus — paged.draw", () => {
     });
   }
 
-  test("Object/Envelope distort/Expand — after Make with top object, expands it, and one Undo takes it back", async () => {
+  test("Draw/Distort and warp/Envelope distort/Expand — after Make with top object, expands it, and one Undo takes it back", async () => {
     await clickEntry(
       live,
-      "Object/Envelope distort/Make with top object",
+      "Draw/Distort and warp/Envelope distort/Make with top object",
       "media.paged.draw.command.envelopeMakeWithTopObject",
     );
     const out = await clickEntry(
       live,
-      "Object/Envelope distort/Expand",
+      "Draw/Distort and warp/Envelope distort/Expand",
       "media.paged.draw.command.envelopeExpand",
     );
     expect(out.after).not.toBe(out.before);
     expect(await undosToRestore(live, out.before)).toBe(1);
   });
 
-  test("Object/Envelope distort/Envelope mesh tool — switches to the Envelope Mesh tool and leaves the document alone", async () => {
-    const row = "Object/Envelope distort/Envelope mesh tool";
-    covers("menu:Object/Envelope distort/Envelope mesh tool");
+  test("Draw/Distort and warp/Envelope distort/Envelope mesh tool — switches to the Envelope Mesh tool and leaves the document alone", async () => {
+    const row = "Draw/Distort and warp/Envelope distort/Envelope mesh tool";
+    covers("menu:Draw/Distort and warp/Envelope distort/Envelope mesh tool");
     await expectGreyedAndInert(bare, row);
     const before = await documentDigest(live);
     const m = await mark(live);
@@ -1525,114 +1533,111 @@ test.describe.serial("plugin menus — paged.draw", () => {
     });
   }
 
-  test("Object/Perspective/Attach to active plane — projects the selection onto the grid's active plane, and one Undo takes it back", async () => {
-    covers("menu:Object/Perspective/Attach to active plane");
-    await expectGreyedAndInert(
-      bare,
-      "Object/Perspective/Attach to active plane",
-    );
+  test("Draw/Perspective/Attach to active plane — projects the selection onto the grid's active plane, and one Undo takes it back", async () => {
+    covers("menu:Draw/Perspective/Attach to active plane");
+    await expectGreyedAndInert(bare, "Draw/Perspective/Attach to active plane");
     await runCommand(live, "media.paged.draw.command.perspectiveShowGrid", {
       page: "",
     });
     const out = await clickEntry(
       live,
-      "Object/Perspective/Attach to active plane",
+      "Draw/Perspective/Attach to active plane",
       "media.paged.draw.command.attachToPerspective",
     );
     expect(out.after, "the attach changes the document").not.toBe(out.before);
     await expectOneUndoRestores(
       live,
-      "Object/Perspective/Attach to active plane",
+      "Draw/Perspective/Attach to active plane",
       out.before,
     );
   });
 
-  test("Object/Perspective/Release with perspective — runs releaseFromPerspective; nothing selected is on a plane, so it changes nothing", async () => {
-    covers("menu:Object/Perspective/Release with perspective");
+  test("Draw/Perspective/Release with perspective — runs releaseFromPerspective; nothing selected is on a plane, so it changes nothing", async () => {
+    covers("menu:Draw/Perspective/Release with perspective");
     await expectGreyedAndInert(
       bare,
-      "Object/Perspective/Release with perspective",
+      "Draw/Perspective/Release with perspective",
     );
     const out = await clickEntry(
       live,
-      "Object/Perspective/Release with perspective",
+      "Draw/Perspective/Release with perspective",
       "media.paged.draw.command.releaseFromPerspective",
     );
     expect(out.after).toBe(out.before);
   });
 
-  test("View/Perspective grid/Show grid — the page's grid is shown", async () => {
-    covers("menu:View/Perspective grid/Show grid");
+  test("Draw/Perspective/Perspective grid/Show grid — the page's grid is shown", async () => {
+    covers("menu:Draw/Perspective/Perspective grid/Show grid");
     await gridRow(
       bare,
       live,
-      "View/Perspective grid/Show grid",
+      "Draw/Perspective/Perspective grid/Show grid",
       "media.paged.draw.command.perspectiveShowGrid",
       (g) => expect(g.visible).toBe(true),
     );
   });
 
-  test("View/Perspective grid/Hide grid — the page's grid is hidden", async () => {
-    covers("menu:View/Perspective grid/Hide grid");
+  test("Draw/Perspective/Perspective grid/Hide grid — the page's grid is hidden", async () => {
+    covers("menu:Draw/Perspective/Perspective grid/Hide grid");
     await gridRow(
       bare,
       live,
-      "View/Perspective grid/Hide grid",
+      "Draw/Perspective/Perspective grid/Hide grid",
       "media.paged.draw.command.perspectiveHideGrid",
       (g) => expect(g.visible).toBe(false),
     );
   });
 
-  test("View/Perspective grid/Lock grid — the grid is locked", async () => {
-    covers("menu:View/Perspective grid/Lock grid");
+  test("Draw/Perspective/Perspective grid/Lock grid — the grid is locked", async () => {
+    covers("menu:Draw/Perspective/Perspective grid/Lock grid");
     await gridRow(
       bare,
       live,
-      "View/Perspective grid/Lock grid",
+      "Draw/Perspective/Perspective grid/Lock grid",
       "media.paged.draw.command.perspectiveLockGrid",
       (g) => expect(g.locked).toBe(true),
     );
   });
 
-  test("View/Perspective grid/Unlock grid — the grid is unlocked", async () => {
-    covers("menu:View/Perspective grid/Unlock grid");
+  test("Draw/Perspective/Perspective grid/Unlock grid — the grid is unlocked", async () => {
+    covers("menu:Draw/Perspective/Perspective grid/Unlock grid");
     await gridRow(
       bare,
       live,
-      "View/Perspective grid/Unlock grid",
+      "Draw/Perspective/Perspective grid/Unlock grid",
       "media.paged.draw.command.perspectiveUnlockGrid",
       (g) => expect(g.locked).toBe(false),
     );
   });
 
-  test("View/Perspective grid/One-point perspective — a one-point grid", async () => {
-    covers("menu:View/Perspective grid/One-point perspective");
+  test("Draw/Perspective/Perspective grid/One-point perspective — a one-point grid", async () => {
+    covers("menu:Draw/Perspective/Perspective grid/One-point perspective");
     await gridRow(
       bare,
       live,
-      "View/Perspective grid/One-point perspective",
+      "Draw/Perspective/Perspective grid/One-point perspective",
       "media.paged.draw.command.perspectiveOnePoint",
       (g) => expect(g.kind).toBe(1),
     );
   });
 
-  test("View/Perspective grid/Two-point perspective — a two-point grid", async () => {
-    covers("menu:View/Perspective grid/Two-point perspective");
+  test("Draw/Perspective/Perspective grid/Two-point perspective — a two-point grid", async () => {
+    covers("menu:Draw/Perspective/Perspective grid/Two-point perspective");
     await gridRow(
       bare,
       live,
-      "View/Perspective grid/Two-point perspective",
+      "Draw/Perspective/Perspective grid/Two-point perspective",
       "media.paged.draw.command.perspectiveTwoPoint",
       (g) => expect(g.kind).toBe(2),
     );
   });
 
-  test("View/Perspective grid/Three-point perspective — a three-point grid", async () => {
-    covers("menu:View/Perspective grid/Three-point perspective");
+  test("Draw/Perspective/Perspective grid/Three-point perspective — a three-point grid", async () => {
+    covers("menu:Draw/Perspective/Perspective grid/Three-point perspective");
     await gridRow(
       bare,
       live,
-      "View/Perspective grid/Three-point perspective",
+      "Draw/Perspective/Perspective grid/Three-point perspective",
       "media.paged.draw.command.perspectiveThreePoint",
       (g) => expect(g.kind).toBe(3),
     );

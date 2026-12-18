@@ -33,12 +33,12 @@ What this repository ships and what it does not, read from the code at commit `6
   on by default); other annotation types are logged as not imported. `paged comments` lists
   them on the command line.
 - **Place a PDF or Illustrator page as vectors** ([ADR 658](adr/658-a-pdf-page-places-as-native-vectors.md)).
-  File ▸ Import ▸ PDF or AI as Vectors… (the editor's dialog, page picker) places one page into
+  File ▸ Import artwork ▸ PDF or AI as vectors… (the editor's dialog, page picker) places one page into
   the open document as native items — exact paths with their fill rule, strokes with caps, joins
   and dashes, clip groups, linear and radial gradients, gradient meshes (PDF shading types 4–7,
   [ADR 659](adr/659-pdf-mesh-shadings-import-as-native-meshes.md)), images, opacity, blend modes and opacity
   masks, text frames (outlines where the document lacks the font) — as one paste, one undo step,
-  with a loss report. Object ▸ Convert Placed PDF to Vectors does it for a placed PDF frame, in
+  with a loss report. PDF ▸ Convert placed PDF to vectors does it for a placed PDF frame, in
   place and clipped to the frame. An `.ai` file reads through its PDF; Illustrator's private
   data is not parsed; a file saved without PDF content is refused with the reason. Opening a PDF
   takes its vectors from the same reader.

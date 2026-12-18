@@ -19,8 +19,8 @@
 
 // PLUGIN MENUS — paged.doc (modules/doc/packages/doc-bundle/src/menu.ts).
 //
-// One entry: Object ▸ Insert Word document…, which the bar files under
-// Insert ▸ Word document….
+// One entry: Insert ▸ Documents and embeds ▸ Word document… (it was
+// Object ▸ Insert Word document…).
 //
 // WHAT EVERY ENTRY OWES, asserted per entry through the real menu bar
 // (menu-driver.ts says where an entry shows and how a click is observed):
@@ -55,12 +55,15 @@ test.describe.serial("plugin menus — paged.doc", () => {
     await close();
   });
 
-  test("Object/Insert Word document… — Insert ▸ Word document… asks for a Word or RTF file", async () => {
-    covers("menu:Object/Insert Word document…");
-    await expectGreyedAndInert(bare, "Object/Insert Word document…");
+  test("Insert/Documents and embeds/Word document… — Insert ▸ Word document… asks for a Word or RTF file", async () => {
+    covers("menu:Insert/Documents and embeds/Word document…");
+    await expectGreyedAndInert(
+      bare,
+      "Insert/Documents and embeds/Word document…",
+    );
     const out = await clickEntry(
       live,
-      "Object/Insert Word document…",
+      "Insert/Documents and embeds/Word document…",
       "media.paged.doc.command.placeDoc",
     );
     expect(out.shell).toEqual([

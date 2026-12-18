@@ -63,8 +63,10 @@ import { useProblems } from "../panels/review/problems-store";
 import { hostElement } from "../issues/publication-issues";
 import {
   assessContract,
+  detectedValues,
   type ContractAssessment,
   type ContractFacts,
+  type DetectedValues,
 } from "./assess";
 import {
   checkContractOnEngine,
@@ -81,10 +83,16 @@ export const CONTRACT_ISSUES = "contract";
 export interface ContractSnapshot {
   contract: PublicationContract | null;
   assessment: ContractAssessment | null;
+  /** What the document is, beside what the contract requires. */
+  detected?: DetectedValues | null;
 }
 
 const STATE = scoped("publicationContract", () =>
-  createValueStore<ContractSnapshot>({ contract: null, assessment: null }),
+  createValueStore<ContractSnapshot>({
+    contract: null,
+    assessment: null,
+    detected: null,
+  }),
 );
 
 export function contractStateOf(scope: EditorScope): ContractSnapshot {
@@ -306,25 +314,35 @@ export function usePublicationContractSource(): void {
     editedSinceApproval: edited,
   });
   const assessment = contract ? assessContract(contract, facts, engine) : null;
+  const detected =
+    contract && facts.loaded ? detectedValues(facts, engine) : null;
   const pageIds = (pages ?? []).map((p) => p.selfId);
   const checked = {
     revision: engineAt?.documentRevision ?? null,
     stale: engineStale,
   };
-  const published = JSON.stringify({ contract, assessment, pageIds, checked });
+  const published = JSON.stringify({
+    contract,
+    assessment,
+    detected,
+    pageIds,
+    checked,
+  });
   useEffect(() => {
     const {
       contract: c,
       assessment: a,
+      detected: d,
       pageIds: ids,
       checked: at,
     } = JSON.parse(published) as {
       contract: PublicationContract | null;
       assessment: ContractAssessment | null;
+      detected: DetectedValues | null;
       pageIds: string[];
       checked: { revision: number | null; stale: boolean };
     };
-    scope.get(STATE).set({ contract: c, assessment: a });
+    scope.get(STATE).set({ contract: c, assessment: a, detected: d });
     setPublicationIssues(
       scope,
       a ? contractIssues(a, ids) : [],

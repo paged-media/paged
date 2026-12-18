@@ -146,8 +146,9 @@ const M = defineMessages("image.maskingPanel", {
   makeWorkPath: "Make work path from selection",
   makeSelection: "Make selection",
   pathsNote:
-    "Paths are stored with the image session. Edit ▸ Selection to path " +
-    "still makes document shapes when you want them on the page.",
+    "Paths are stored with the image session. Image ▸ Selection ▸ " +
+    "Selection to path still makes document shapes when you want them on " +
+    "the page.",
 });
 
 /** The Paths panel's and the vector mask's words (image ADR 476). */

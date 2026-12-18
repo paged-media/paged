@@ -960,3 +960,7 @@
 //     `RequestSnapshot.plates` exports them (both additive);
 //   - `RequestInkAt { pageId, point }` answers `InkAt`, the inks at a point: a new message
 //     kind.
+//   Riding v92 (Direct Layout FC-3, engine ADR 1393): the property path
+//   `imageContentRotationAngle` (a graphic frame's picture turned about the centre of its
+//   box), X-Ray's `LinkFacts.pixelSize` and the lock reason `master` (an item inherited
+//   from a master); a move of an item on a locked layer is refused as `Locked`.

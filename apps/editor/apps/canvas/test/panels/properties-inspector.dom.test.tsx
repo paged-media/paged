@@ -24,8 +24,14 @@
 // a section that applies to part of it says "Applies to 1 of 2" and edits
 // that part only.
 
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import {
+  IMAGE_CONTENT_CONTEXT,
+  useEditContextStack,
+  type EditContextStackValue,
+} from "@paged-media/shell";
 
 import { PropertiesPanel } from "../../src/panels/inspector/properties-panel";
 import { imageScene, type ImageScene } from "./support/frames";
@@ -65,12 +71,12 @@ describe("UXI-PNL-001 — Properties search finds a property by its words", () =
     covers("panel:paged.properties");
     const h = await mount();
     await h.select([h.scene.rect]);
-    expect(visible(h)).toEqual(["object", "stroke"]);
+    expect(visible(h)).toEqual(["object", "stroke", "output", "paths"]);
     await find(h, "border");
     expect(visible(h)).toEqual(["stroke"]);
     expect(section(h, "stroke")!.hasAttribute("data-search-match")).toBe(true);
     await find(h, "");
-    expect(visible(h)).toEqual(["object", "stroke"]);
+    expect(visible(h)).toEqual(["object", "stroke", "output", "paths"]);
   });
 
   test("a field label is found and marked, and Enter goes to its field", async () => {
@@ -89,16 +95,17 @@ describe("UXI-PNL-001 — Properties search finds a property by its words", () =
   test("a match inside a collapsed sub-section opens it while the query lasts", async () => {
     covers("panel:paged.properties");
     const h = await mount();
-    await h.select([h.scene.rect]);
+    await h.select([h.scene.textFrame]);
+    await h.caret(h.scene.storyId, 2);
     const dashes = () =>
-      h.root.querySelector<HTMLElement>('[data-section="Dashes & arrows"]');
+      h.root.querySelector<HTMLElement>('[data-section="Keep options"]');
     // Collapsed by default: its fields are not rendered.
     expect(
       dashes()
         ?.querySelector("[data-section-toggle]")
         ?.getAttribute("aria-expanded"),
     ).toBe("false");
-    await find(h, "arrow");
+    await find(h, "keep with");
     expect(dashes()!.hasAttribute("data-search-match")).toBe(true);
     expect(
       dashes()!
@@ -124,7 +131,7 @@ describe("UXI-PNL-001 — Properties search finds a property by its words", () =
     ).toContain("zzzz");
     await h.user.type(search(h), "{Escape}");
     expect(search(h).value).toBe("");
-    expect(visible(h)).toEqual(["object", "stroke"]);
+    expect(visible(h)).toEqual(["object", "stroke", "output", "paths"]);
   });
 });
 
@@ -220,5 +227,79 @@ describe("UXI-PNL-010 — a multi-selection states its scope", () => {
     expect(section(h, "fitting")!.hasAttribute("data-applies-count")).toBe(
       false,
     );
+  });
+});
+
+// The edit context stack, handed out from an effect.
+const stacks: EditContextStackValue[] = [];
+function PropertiesWithStack() {
+  const s = useEditContextStack();
+  useEffect(() => {
+    stacks.push(s);
+  }, [s]);
+  return <PropertiesPanel />;
+}
+
+describe("DL-15.07 — Properties leads with the target's own section", () => {
+  test("DL-15.07 — At a 320 px dock width, place an image and reach Adjust crop without scrolling. Switch to a caret and back: the image target and prior fit are restored", async () => {
+    covers("panel:paged.properties");
+    const h = (await mountPanel(PropertiesPanel, {
+      id: "paged.properties",
+      scene: imageScene,
+    })) as PanelHarness<ImageScene>;
+    h.root.style.width = "320px";
+    await h.select([h.scene.imageFrame]);
+    const order = () =>
+      [...h.root.querySelectorAll("[data-inspector-section]")].map((s) =>
+        s.getAttribute("data-inspector-section"),
+      );
+    // The picture's section leads, open, with Adjust crop first in it:
+    // nothing above it to scroll past.
+    expect(order()[0]).toBe("fitting");
+    expect(isOpen(h, "fitting")).toBe(true);
+    const first = section(h, "fitting")!;
+    const crop = first.querySelector<HTMLButtonElement>("[data-adjust-crop]")!;
+    expect(crop.textContent).toBe("Adjust crop");
+    expect(crop.disabled).toBe(false);
+    expect(
+      first.querySelector("[data-picture-section]")?.firstElementChild,
+    ).toBe(crop);
+    // A fit, chosen here (the method is a select, DL-11.05).
+    const fit = () =>
+      section(h, "fitting")!.querySelector<HTMLSelectElement>(
+        '[data-property-field="frameFittingType"] select',
+      )?.value;
+    await h.choose("frameFittingType", "FillProportionally");
+    expect(fit()).toBe("FillProportionally");
+    // A caret in the story: typography leads.
+    await h.select([h.scene.textFrame]);
+    await h.caret(h.scene.storyId, 2);
+    expect(order()[0]).toBe("character");
+    // Back to the picture: its section leads again, open, with the fit.
+    await h.leaveText();
+    await h.select([h.scene.imageFrame]);
+    expect(
+      h.root
+        .querySelector("[data-properties-panel]")
+        ?.getAttribute("data-inspector-kind"),
+    ).toBe("image");
+    expect(order()[0]).toBe("fitting");
+    expect(isOpen(h, "fitting")).toBe(true);
+    expect(fit()).toBe("FillProportionally");
+  });
+
+  test("Adjust crop enters the picture's content level", async () => {
+    covers("panel:paged.properties");
+    const h = (await mountPanel(PropertiesWithStack, {
+      id: "paged.properties",
+      scene: imageScene,
+    })) as PanelHarness<ImageScene>;
+    await h.select([h.scene.imageFrame]);
+    await h.click(
+      section(h, "fitting")!.querySelector<HTMLElement>("[data-adjust-crop]")!,
+    );
+    await h.settle();
+    const latest = stacks[stacks.length - 1]!;
+    expect(latest.stack.map((f) => f.type)).toContain(IMAGE_CONTENT_CONTEXT);
   });
 });

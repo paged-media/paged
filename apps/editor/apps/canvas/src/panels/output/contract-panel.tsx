@@ -18,18 +18,20 @@
  */
 
 // The Publication contract panel (editor ADR 1236; the UX strategy's
-// Concept I): what the publication promises — output and PDF standard,
-// page size, bleed, output intent, no RGB pictures, fonts, resolution,
-// complete data — and who approved it, with the readiness it is assessed to
-// continuously. Each change is one undo step; the approval moves only by
-// its buttons.
+// Concept I; the brief's 21.10, "Check → Rules"): what the publication
+// promises — output and PDF standard, page size, bleed, output intent, no
+// RGB pictures, fonts, resolution, complete data — and who approved it,
+// with the readiness it is assessed to continuously. Proposing rules from
+// the document drafts a contract whose groups are reviewed one by one,
+// what the document is shown beside what each requires; Changes compares
+// with the confirmed draft; a defect passes only by an explicit exception.
+// Each change is one undo step; the approval moves only by its buttons.
 
 import { useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
 
 import { useCockpitActions, usePaged } from "@paged-media/shell";
-import { KitCheckbox, KitSelect, NumericField } from "@paged-media/ui";
-import { color, font, radius } from "@paged-media/panel-kit";
+import { KitCheckbox } from "@paged-media/ui";
+import { Tab, TabList } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
@@ -39,37 +41,47 @@ import {
 } from "../../contract/actions";
 import type { ContractLevel } from "../../contract/assess";
 import { approvePublication } from "../../contract/sign-off";
-import type { ApprovalStatus, PublicationContract } from "../../contract/model";
+import {
+  groupsToReview,
+  RULE_GROUPS,
+  type ApprovalStatus,
+  type PublicationContract,
+} from "../../contract/model";
 import { useContractState } from "../../contract/source";
+import { ContractExceptions } from "./contract/exceptions";
+import {
+  buttonStyle,
+  inputStyle,
+  linkStyle,
+  mutedStyle,
+  panelStyle,
+  Row,
+  Section,
+  TextField,
+} from "./contract/parts";
+import { ContractChanges, RuleGroupCard } from "./contract/rule-groups";
 
 const M = defineMessages("app.contractPanel", {
   intro:
     "A publication contract says what this publication must be when it goes out. Paged checks the document against it as you work; nothing is changed to meet it.",
-  create: "Create from this document",
+  propose: "Propose rules from this document",
+  proposeHint:
+    "Paged proposes rules from what the document is, and from policy where the document cannot be the rule. Nothing is approved until each group is reviewed.",
   readiness: "Readiness",
   blocked: "Blocked",
   attention: "Needs attention",
   ready: "Ready",
   approved: "Approved",
   requirements: "Requirements",
-  standard: "PDF standard",
-  pdf17: "PDF 1.7",
-  pdfx4: "PDF/X-4",
-  pageSize: "Page size",
-  requirePage: "Every page has one size",
-  width: "W",
-  height: "H",
-  bleed: "Least bleed",
-  intent: "Output intent",
-  requireIntent: "Needs an output intent",
-  profile: "Profile name contains",
-  noRgb: "No RGB pictures",
-  fonts: "Fonts",
-  fontsAvailable: "Every font available",
-  allowed: "Allowed families (comma-separated, empty: any)",
-  ppi: "Least resolution",
-  data: "Data",
-  dataComplete: "Required fields filled and no data issue",
+  rules: "Rules",
+  proposed: "Proposed rules",
+  changes: "Changes",
+  derivedFrom: "Derived from {name}. Review each group before approval.",
+  derivedFromUntitled:
+    "Derived from this document. Review each group before approval.",
+  toReview:
+    "{count, plural, one {# group to review} other {# groups to review}}",
+  allConfirmed: "Every group is confirmed.",
   approval: "Approval",
   status: "Status: {status}",
   draft: "Draft",
@@ -104,12 +116,14 @@ export function ContractPanel() {
   const strings = useStrings();
   const paged = usePaged();
   const actions = useCockpitActions();
-  const { contract, assessment } = useContractState();
+  const { contract, assessment, detected } = useContractState();
   const [by, setBy] = useState("");
+  const [view, setView] = useState<"rules" | "changes">("rules");
   if (!contract)
     return (
       <div data-contract-panel="" style={panelStyle}>
         <p style={mutedStyle}>{strings.t(M.intro)}</p>
+        <p style={mutedStyle}>{strings.t(M.proposeHint)}</p>
         <button
           type="button"
           data-contract-create=""
@@ -121,7 +135,7 @@ export function ContractPanel() {
           }
           style={buttonStyle}
         >
-          {strings.t(M.create)}
+          {strings.t(M.propose)}
         </button>
       </div>
     );
@@ -138,8 +152,10 @@ export function ContractPanel() {
     );
   const level = assessment?.readiness ?? "ready";
   const a = contract.approval;
+  const toReview = contract.review ? groupsToReview(contract).length : 0;
   const setStatus = (status: Exclude<ApprovalStatus, "approved">) =>
     void setApprovalStatus(paged, status, by);
+  const checks = assessment?.checks ?? [];
   return (
     <div
       data-contract-panel=""
@@ -199,176 +215,58 @@ export function ContractPanel() {
         </ul>
       </Section>
 
-      <Section title={strings.t(M.requirements)}>
-        <Row label={strings.t(M.standard)}>
-          <KitSelect
-            data-contract-standard=""
-            value={contract.standard}
-            onChange={(e) =>
-              write({
-                ...contract,
-                standard: e.target.value === "pdfx4" ? "pdfx4" : "pdf17",
-              })
-            }
-          >
-            <option value="pdf17">{strings.t(M.pdf17)}</option>
-            <option value="pdfx4">{strings.t(M.pdfx4)}</option>
-          </KitSelect>
-        </Row>
-        <KitCheckbox
-          data-contract-require-page=""
-          checked={contract.page !== undefined}
-          onChange={(e) => {
-            const next = { ...contract };
-            const first = paged.document.handle?.pageSizesPt?.[0];
-            if (e.target.checked && first)
-              next.page = { widthPt: first[0], heightPt: first[1] };
-            else delete next.page;
-            write(next);
-          }}
-        >
-          {strings.t(M.requirePage)}
-        </KitCheckbox>
-        {contract.page && (
-          <Row label={strings.t(M.pageSize)}>
-            <div style={{ display: "flex", gap: 6 }} data-contract-page-size="">
-              <NumericField
-                length
-                label={strings.t(M.width)}
-                value={contract.page.widthPt}
-                min={1}
-                onCommit={(v) =>
-                  write({
-                    ...contract,
-                    page: { ...contract.page!, widthPt: v },
+      <Section title={strings.t(contract.review ? M.rules : M.requirements)}>
+        {contract.review && (
+          <>
+            <TabList
+              label={strings.t(M.rules)}
+              style={{ display: "flex", gap: 4 }}
+            >
+              <Tab
+                selected={view === "rules"}
+                data-contract-view="rules"
+                onClick={() => setView("rules")}
+                style={tabStyle(view === "rules")}
+              >
+                {strings.t(M.proposed)}
+              </Tab>
+              <Tab
+                selected={view === "changes"}
+                data-contract-view="changes"
+                onClick={() => setView("changes")}
+                style={tabStyle(view === "changes")}
+              >
+                {strings.t(M.changes)}
+              </Tab>
+            </TabList>
+            <p data-contract-derived style={{ margin: 0 }}>
+              {contract.review.derivedFrom
+                ? strings.t(M.derivedFrom, {
+                    name: contract.review.derivedFrom,
                   })
-                }
-              />
-              <NumericField
-                length
-                label={strings.t(M.height)}
-                value={contract.page.heightPt}
-                min={1}
-                onCommit={(v) =>
-                  write({
-                    ...contract,
-                    page: { ...contract.page!, heightPt: v },
-                  })
-                }
-              />
-            </div>
-          </Row>
+                : strings.t(M.derivedFromUntitled)}
+            </p>
+            <p data-contract-to-review={toReview} style={mutedStyle}>
+              {toReview
+                ? strings.t(M.toReview, { count: toReview })
+                : strings.t(M.allConfirmed)}
+            </p>
+          </>
         )}
-        <Row label={strings.t(M.bleed)}>
-          <div data-contract-bleed="">
-            <NumericField
-              length
-              value={contract.bleedPt ?? 0}
-              min={0}
-              onCommit={(v) => {
-                const next = { ...contract };
-                if (v > 0) next.bleedPt = v;
-                else delete next.bleedPt;
-                write(next);
-              }}
+        {view === "changes" && contract.review ? (
+          <ContractChanges contract={contract} />
+        ) : (
+          RULE_GROUPS.map((g) => (
+            <RuleGroupCard
+              key={g}
+              group={g}
+              contract={contract}
+              checks={checks}
+              detected={detected ?? null}
             />
-          </div>
-        </Row>
-        <KitCheckbox
-          data-contract-require-intent=""
-          checked={contract.outputIntent?.required === true}
-          onChange={(e) =>
-            write({
-              ...contract,
-              outputIntent: {
-                ...contract.outputIntent,
-                required: e.target.checked,
-              },
-            })
-          }
-        >
-          {strings.t(M.requireIntent)}
-        </KitCheckbox>
-        {contract.outputIntent?.required && (
-          <Row label={strings.t(M.profile)}>
-            <TextField
-              data="data-contract-profile"
-              value={contract.outputIntent.profile ?? ""}
-              onCommit={(v) =>
-                write({
-                  ...contract,
-                  outputIntent: {
-                    required: true,
-                    ...(v.trim() ? { profile: v.trim() } : {}),
-                  },
-                })
-              }
-            />
-          </Row>
+          ))
         )}
-        <KitCheckbox
-          data-contract-no-rgb=""
-          checked={contract.noRgbImages === true}
-          onChange={(e) =>
-            write({ ...contract, noRgbImages: e.target.checked })
-          }
-        >
-          {strings.t(M.noRgb)}
-        </KitCheckbox>
-        <KitCheckbox
-          data-contract-fonts=""
-          checked={contract.fonts?.available === true}
-          onChange={(e) =>
-            write({
-              ...contract,
-              fonts: { ...contract.fonts, available: e.target.checked },
-            })
-          }
-        >
-          {strings.t(M.fontsAvailable)}
-        </KitCheckbox>
-        <Row label={strings.t(M.allowed)}>
-          <TextField
-            data="data-contract-allowed"
-            value={(contract.fonts?.allowed ?? []).join(", ")}
-            onCommit={(v) => {
-              const allowed = list(v);
-              write({
-                ...contract,
-                fonts: {
-                  available: contract.fonts?.available ?? false,
-                  ...(allowed.length ? { allowed } : {}),
-                },
-              });
-            }}
-          />
-        </Row>
-        <Row label={strings.t(M.ppi)}>
-          <div data-contract-ppi="">
-            <NumericField
-              value={contract.minImagePpi ?? 0}
-              suffix="ppi"
-              min={0}
-              max={2400}
-              precision={0}
-              onCommit={(v) => {
-                const next = { ...contract };
-                if (v > 0) next.minImagePpi = Math.round(v);
-                else delete next.minImagePpi;
-                write(next);
-              }}
-            />
-          </div>
-        </Row>
-        <KitCheckbox
-          data-contract-data=""
-          checked={contract.dataComplete === true}
-          onChange={(e) =>
-            write({ ...contract, dataComplete: e.target.checked })
-          }
-        >
-          {strings.t(M.dataComplete)}
-        </KitCheckbox>
+        <ContractExceptions contract={contract} checks={checks} by={by} />
       </Section>
 
       <Section title={strings.t(M.approval)}>
@@ -431,7 +329,9 @@ export function ContractPanel() {
           <button
             type="button"
             data-contract-approve=""
-            disabled={a.status === "approved" || level === "blocked"}
+            disabled={
+              a.status === "approved" || level === "blocked" || toReview > 0
+            }
             onClick={() => void approvePublication(paged)}
             style={buttonStyle}
           >
@@ -470,107 +370,15 @@ export function ContractPanel() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section style={{ display: "grid", gap: 6, marginTop: 10 }}>
-      <h3 style={kickerStyle}>{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label style={rowStyle}>
-      <span style={{ color: "var(--pg-muted-fg)" }}>{label}</span>
-      {children}
-    </label>
-  );
-}
-
-/** A text field that commits on Enter or blur. */
-function TextField({
-  data,
-  value,
-  onCommit,
-}: {
-  data: string;
-  value: string;
-  onCommit: (v: string) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = () => {
-    if (draft !== null && draft !== value) onCommit(draft);
-    setDraft(null);
-  };
-  return (
-    <input
-      {...{ [data]: "" }}
-      value={draft ?? value}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-        if (e.key === "Escape") setDraft(null);
-      }}
-      style={inputStyle}
-    />
-  );
-}
-
-const panelStyle: CSSProperties = {
-  padding: 12,
-  font: `12px ${font.sans}`,
-  color: "var(--pg-fg)",
-};
-
-const mutedStyle: CSSProperties = {
-  margin: "0 0 8px",
-  color: "var(--pg-muted-fg)",
-};
-
-const kickerStyle: CSSProperties = {
-  margin: 0,
-  fontSize: 10,
-  fontWeight: 400,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-};
-
-const rowStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "minmax(90px, 40%) 1fr",
-  alignItems: "center",
-  gap: 6,
-};
-
-const buttonStyle: CSSProperties = {
-  font: `11px ${font.sans}`,
-  cursor: "pointer",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  padding: "2px 8px",
-};
-
-const linkStyle: CSSProperties = {
-  border: "none",
-  background: "transparent",
-  padding: 0,
-  font: "inherit",
-  color: "var(--pg-primary)",
-  cursor: "pointer",
-  flex: "none",
-};
-
-const inputStyle: CSSProperties = {
-  font: `12px ${font.sans}`,
-  background: "transparent",
-  color: "var(--pg-fg)",
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  padding: "2px 6px",
-  minWidth: 0,
-};
+const tabStyle = (selected: boolean) =>
+  ({
+    height: 24,
+    padding: "0 8px",
+    borderRadius: "var(--radius-md)",
+    border: "none",
+    background: selected ? "var(--pg-selected-ref)" : "transparent",
+    color: selected ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
+    fontSize: 12,
+    fontWeight: selected ? 600 : 500,
+    cursor: selected ? "default" : "pointer",
+  }) as const;

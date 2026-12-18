@@ -404,7 +404,7 @@ export type ImageDialog =
   | { kind: "imageSize" }
   | { kind: "trim" }
   | { kind: "rotate" }
-  /** Image ▸ Mode ▸ Indexed Color… (image ADR 484). */
+  /** Image ▸ Color mode and proof ▸ Indexed Color… (image ADR 484). */
   | { kind: "indexedColor" }
   | { kind: "exportAs" }
   | { kind: "newGuide" }
@@ -948,8 +948,8 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
    *  Blur Gallery workspace with that blur switched on (its last settings
    *  kept), the geometry on the canvas. */
   openBlurGallery(kind: BlurKind): Promise<boolean>;
-  /** WP5.6 — Edit ▸ Transform ▸ Warp…, Edit ▸ Puppet warp…, Image ▸
-   *  Filter ▸ Liquify… and Edit ▸ Content-aware scale…: the dialog opens
+  /** WP5.6 — Image ▸ Transform pixels ▸ Warp…, Image ▸ Transform pixels ▸ Puppet warp…, Image ▸
+   *  Filters ▸ Liquify… and Image ▸ Transform pixels ▸ Content-aware scale…: the dialog opens
    *  over what it works on (Warp: the selection's bounds, else what the
    *  active layer covers) with no pins, strokes or custom mesh yet. */
   openWarpDialog(
@@ -1112,14 +1112,14 @@ export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
     op: CanvasOpKind,
     size?: { width: number; height: number; anchorX: number; anchorY: number },
   ): Promise<boolean>;
-  /** Image ▸ Mode ▸ 8 / 16 / 32 Bits/Channel (every layer; one undo
+  /** Image ▸ Color mode and proof ▸ 8 / 16 / 32 Bits/Channel (every layer; one undo
    *  step; 32 bits hold linear light, image ADR 484). */
   setBits(bits: ChannelBits): Promise<boolean>;
-  /** Image ▸ Mode ▸ Indexed Color… — the image flattened and every pixel
+  /** Image ▸ Color mode and proof ▸ Indexed Color… — the image flattened and every pixel
    *  the nearest colour of `palette` (`colours` of them for Adaptive), at
    *  8 bits, one undo step (image ADR 484). */
   setIndexedColor(palette: IndexedPalette, colours?: number): Promise<boolean>;
-  /** Image ▸ Mode ▸ Grayscale / RGB Color / CMYK Color / Lab Color (every
+  /** Image ▸ Color mode and proof ▸ Grayscale / RGB Color / CMYK Color / Lab Color (every
    *  layer; one undo step). CMYK converts through the chosen CMYK profile
    *  (`pickExportProfile`); without one the plain ink formula changes no
    *  colour, and the status says so. */

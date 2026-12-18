@@ -17,8 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Publication contract panel (editor ADR 1236): a contract made from
-// the document is one undo step and reads ready; its checks show; an
+// The Publication contract panel (editor ADR 1236): a contract proposed
+// from the document is one undo step, each group confirmed another, and it
+// reads ready; its checks show; an
 // approval is a sign-off (editor ADR 1246): the dialog asks who, the engine
 // signs in one undo step, the document is released in the library.
 
@@ -72,6 +73,30 @@ async function until(h: { settle(): Promise<void> }, ok: () => boolean) {
   }
 }
 
+/** Propose the contract and confirm each of its rule groups (the brief's
+ *  21.10: a proposed contract is reviewed before approval). */
+async function proposeAndConfirm(h: {
+  root: HTMLElement;
+  settle(): Promise<void>;
+  user: { click(el: Element): Promise<void> };
+}) {
+  await h.user.click(h.root.querySelector("[data-contract-create]")!);
+  await until(
+    h,
+    () => h.root.querySelector("[data-contract-confirm]") !== null,
+  );
+  for (let i = 0; i < 8; i++) {
+    const next = h.root.querySelector("[data-contract-confirm]");
+    if (!next) break;
+    const group = next.getAttribute("data-contract-confirm");
+    await h.user.click(next);
+    await until(
+      h,
+      () => h.root.querySelector(`[data-contract-confirm="${group}"]`) === null,
+    );
+  }
+}
+
 describe("Publication contract [data.sign-off]", () => {
   const approval = (h: { root: HTMLElement }) =>
     h.root
@@ -89,7 +114,8 @@ describe("Publication contract [data.sign-off]", () => {
     });
     await h.settle();
     const before = await undoLen(h.client);
-    await h.user.click(h.root.querySelector("[data-contract-create]")!);
+    // Proposing is one undo step, and so is each group's confirmation.
+    await proposeAndConfirm(h);
     // The engine checks it (editor ADR 1244): ready once it has answered.
     await until(
       h,
@@ -98,7 +124,7 @@ describe("Publication contract [data.sign-off]", () => {
           .querySelector("[data-contract-panel]")
           ?.getAttribute("data-contract-readiness") === "ready",
     );
-    expect(await undoLen(h.client)).toBe(before + 1);
+    expect(await undoLen(h.client)).toBe(before + 5);
     const panel = h.root.querySelector("[data-contract-panel]")!;
     expect(panel.getAttribute("data-contract-readiness")).toBe("ready");
     expect(
@@ -122,7 +148,7 @@ describe("Publication contract [data.sign-off]", () => {
     await approve();
     await h.user.click(inDialog("data-sign-off-cancel")!);
     await until(h, () => inDialog("data-sign-off-by") === null);
-    expect(await undoLen(h.client)).toBe(before + 1);
+    expect(await undoLen(h.client)).toBe(before + 5);
 
     await approve();
     expect(inDialog("data-sign-off-sign")!.hasAttribute("disabled")).toBe(true);
@@ -131,7 +157,7 @@ describe("Publication contract [data.sign-off]", () => {
     await h.user.type(inDialog("data-sign-off-release")!, "spring 2027");
     await h.user.click(inDialog("data-sign-off-sign")!);
     await until(h, () => approval(h) === "approved");
-    expect(await undoLen(h.client)).toBe(before + 2);
+    expect(await undoLen(h.client)).toBe(before + 6);
     expect(publicationReadinessOf(h.scope)?.level).toBe("approved");
     const contract = contractOfMeta(await h.client.documentMeta())!;
     expect(contract.approval).toMatchObject({
@@ -154,7 +180,7 @@ describe("Publication contract [data.sign-off]", () => {
       document: "blank",
     });
     await h.settle();
-    await h.user.click(h.root.querySelector("[data-contract-create]")!);
+    await proposeAndConfirm(h);
     await until(h, () => publicationReadinessOf(h.scope)?.level === "ready");
     await h.user.click(h.root.querySelector("[data-contract-second-person]")!);
     await h.settle();
@@ -182,7 +208,7 @@ describe("Publication contract [data.sign-off]", () => {
       document: "blank",
     });
     await h.settle();
-    await h.user.click(h.root.querySelector("[data-contract-create]")!);
+    await proposeAndConfirm(h);
     await until(h, () => publicationReadinessOf(h.scope)?.level === "ready");
     await h.user.click(h.root.querySelector("[data-contract-second-person]")!);
     await h.settle();

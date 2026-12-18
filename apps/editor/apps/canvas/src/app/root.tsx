@@ -79,10 +79,14 @@ import { HostPrompts } from "../plugins/host-prompts";
 import { CoreCommandDialog } from "../commands/core-command-dialog";
 import { FindReplaceDialog, GoToDialog } from "../find/find-ui";
 import { GlobalLightDialog } from "../panels/appearance/global-light-dialog";
+import { HelpSupportDialogs } from "../commands/app/help-support";
+import { TextFormatState } from "../commands/text-format-state";
+import { InsertTableDialog } from "../commands/insert/table-dialog";
 import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
 import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
 import { PackageDialog } from "./package/package-command";
+import { PublicationSetupDialog } from "./publication-setup/publication-setup-command";
 import { ApplyStyleChangesDialog } from "../style-review/redefine-style";
 import { IdmlCopyDialog } from "./idml-copy";
 import { BatchDialog } from "../panels/automation/batch-dialog";
@@ -102,6 +106,11 @@ import { problemsOf } from "../panels/review/problems-store";
 import { AddConstraintDialog } from "../constraints/add-constraint";
 // Direct Layout ST — the app's own Settings pages (the interface language).
 import "../settings/language-page";
+// Direct Layout PN-2 — Settings ▸ Models is the Models panel (22.12).
+import "../settings/models-page";
+// Direct Layout PN-2 — Settings ▸ History and storage sets the undo
+// depth (22.07).
+import "../panels/review/history-depth";
 import {
   constraintGlyphsContribution,
   fixPreviewContribution,
@@ -109,11 +118,12 @@ import {
 import { CompareDialog } from "../compare/compare-dialog";
 import { setSideEngineFactory } from "../compare/side-engine";
 import { OpenRecentDialog } from "../panels/review/open-recent-dialog";
+import { ReplacePictureSheet } from "../commands/insert/replace-picture";
 import { PlaygroundController } from "../playground/PlaygroundController";
 import { SampleLink } from "../samples/SampleLink";
 import { debugFlag } from "./debug-flags";
 import { IframeScriptBridge } from "../playground/IframeScriptBridge";
-import { ScreenCalibrationDialog } from "../panels/view/screen-calibration-dialog";
+import { ScreenCalibrationDialog } from "../panels/view/screen-calibration-command";
 import { CorpusPicker } from "../ui/CorpusPicker";
 import { templateFieldsContribution } from "../overlays/template-fields";
 import { xrayOverlayContribution } from "../overlays/xray-overlay";
@@ -418,9 +428,14 @@ export function CanvasAppRoot() {
       <HostPrompts services={instance.services} />
       <CoreCommandDialog />
       <GlobalLightDialog />
+      <HelpSupportDialogs />
+      <TextFormatState />
+      <InsertTableDialog />
       <ViewPreferencesDialog />
       {/* UX audit F-06 — File ▸ Open recent… */}
       <OpenRecentDialog />
+      {/* Direct Layout 13.09 — a dropped picture over one asks first. */}
+      <ReplacePictureSheet />
       {/* Editor ADR 1233 — Object ▸ Add constraint… */}
       <AddConstraintDialog />
       {/* Editor ADRs 1234 and 1235 — a checkpoint's preview, a comparison. */}
@@ -429,6 +444,7 @@ export function CanvasAppRoot() {
       <TransformEachDialog />
       <CreateGuidesDialog />
       <PackageDialog />
+      <PublicationSetupDialog />
       <ApplyStyleChangesDialog />
       <IdmlCopyDialog />
       <ReflectDialog />

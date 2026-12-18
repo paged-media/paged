@@ -68,3 +68,34 @@ The control bar repeated the inspector's fields with no way into the rest.
   header; "Applies to 1 of 2" writing the subset), and `tests/e2e/uxi-fields.spec.ts`
   (`UXI-PNL-001`, `UXI-PNL-010` and "More…" in the running editor, with the document and the undo
   log).
+
+## Amendment (2026-12-18): the target's own section leads
+
+Direct Layout 15.07 (ADR 1248). The section a target is about opens the
+inspector: a placed picture leads with Picture (Adjust crop first, which
+enters the frame's content level, then the fitting rows; `picture-section.tsx`),
+before the frame's Transform; selected text leads with Character and
+Paragraph; an idle page with its page summary. The disclosure stays remembered
+per kind, so leaving a picture for a caret and coming back finds Picture open
+and the fit as it was. Output and Paths (22.03) join the frame's advanced
+sections, and a closed Output section badges an output exception on its header
+(`SectionDef.badges`).
+
+## Amendment (2026-12-18): All properties and bindings
+
+Direct Layout 22.09 (ADR 1248). The raw inspector (`paged.inspector`) is now
+titled All properties and bindings, beside Properties rather than competing
+with it. Values, their source and inheritance come first: each schema row
+shows its standing (a local override with its reset, a value from a style),
+and a text selection leads with its character metrics. The row that is
+clicked or focused opens its detail (`inspector/inspector-detail.tsx`): the
+local value against what it would inherit, the value's source, a bound
+value's query, column and its value at the query's first record, and the
+property path with Copy. A bound value says that a local edit stays as an
+override, which the next refresh asks about (data ADR 570). The Bindings tab
+lists the selection's data bindings; a read that fails says so. After the
+record picker binds a field, focus returns to that field (`BindPopover`'s
+`returnFocus`). The panel opens on demand (`lazy-panels.tsx`). Not in this
+decision: opening the panel from a field's menu, and binding a text
+selection's property: a text range has no durable target to bind (no page
+item to label, and a story does not carry character paths).

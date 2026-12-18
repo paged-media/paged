@@ -71,6 +71,7 @@
         "@paged-media/publish": "workspace:*",
         "@paged-media/repository": "workspace:*",
         "@paged-media/sheet": "workspace:*",
+        "@paged-media/sheet-host-model": "workspace:*",
         "@paged-media/shell": "workspace:*",
         "@paged-media/slide": "workspace:*",
         "@paged-media/strings": "workspace:*",
@@ -757,7 +758,7 @@
     },
     "platform/extensions/packages/plugin-api": {
       "name": "@paged-media/plugin-api",
-      "version": "0.74.3-canary.162",
+      "version": "0.74.3-canary.163",
       "dependencies": {
         "@types/react": "catalog:",
       },
@@ -767,7 +768,7 @@
     },
     "platform/extensions/packages/plugin-sdk": {
       "name": "@paged-media/plugin-sdk",
-      "version": "0.74.3-canary.162",
+      "version": "0.74.3-canary.163",
       "bin": {
         "paged-plugin": "./bin/paged-plugin.mjs",
       },

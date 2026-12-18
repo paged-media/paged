@@ -89,10 +89,13 @@ export {
 export {
   buildTreeRows,
   ORPHAN_GROUP_ID,
+  revealPath,
+  scrollToShowRow,
   VirtualTree,
   visibleTreeRows,
   type TreeNode,
   type TreeRow,
+  type TreeSelectMode,
   type VirtualTreeProps,
 } from "./tree";
 export {

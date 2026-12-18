@@ -100,9 +100,12 @@ export function installSettingsHarness(): void {
 export function Editor({
   scope,
   children,
+  around = (inner) => inner,
 }: {
   scope: EditorScope;
   children?: ReactNode;
+  /** Providers the window and the children share (a camera, say). */
+  around?: (inner: ReactNode) => ReactNode;
 }) {
   return (
     <EditorScopeProvider scope={scope}>
@@ -110,11 +113,15 @@ export function Editor({
         <Grab />
         <ThemeProvider>
           <EditorRoot>
-            <button type="button" data-opener="">
-              Opener
-            </button>
-            {children}
-            <SettingsDirectory />
+            {around(
+              <>
+                <button type="button" data-opener="">
+                  Opener
+                </button>
+                {children}
+                <SettingsDirectory />
+              </>,
+            )}
           </EditorRoot>
         </ThemeProvider>
       </RegistriesProvider>

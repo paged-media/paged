@@ -846,6 +846,7 @@ fn is_paint_path(path: &paged_mutate::PropertyPath) -> bool {
             | P::FrameGradientStrokeAngle
             | P::FrameGradientStrokeLength
             | P::ImageContentTransform
+            | P::ImageContentRotationAngle
             | P::FrameFittingCrops
             | P::FrameFittingType
             | P::FrameFittingReferencePoint

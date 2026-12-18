@@ -19,9 +19,9 @@
 
 // PLUGIN MENUS — paged.sheet (modules/sheet/packages/sheet-bundle/src/menu.ts).
 //
-// Nineteen entries: Object ▸ Insert spreadsheet… (filed under Insert ▸
-// Spreadsheet…) and eighteen under the Sheet menu, which the bar folds into
-// Plugins ▸ Sheet (and shows as a context menu while a sheet frame is
+// Nineteen entries: Insert ▸ Documents and embeds ▸ Spreadsheet… (it was
+// Object ▸ Insert spreadsheet…) and eighteen under the Spreadsheets menu,
+// which the bar folds into Plugins ▸ Spreadsheets (and shows as a context menu while a sheet frame is
 // selected or entered).
 //
 // ORDER MATTERS here (serial): the document starts WITHOUT a workbook, which
@@ -73,12 +73,15 @@ test.describe.serial("plugin menus — paged.sheet", () => {
 
   // ── no workbook yet ──
 
-  test("Object/Insert spreadsheet… — Insert ▸ Spreadsheet… asks for one workbook, CSV or TSV file", async () => {
-    covers("menu:Object/Insert spreadsheet…");
-    await expectGreyedAndInert(bare, "Object/Insert spreadsheet…");
+  test("Insert/Documents and embeds/Spreadsheet… — Insert ▸ Spreadsheet… asks for one workbook, CSV or TSV file", async () => {
+    covers("menu:Insert/Documents and embeds/Spreadsheet…");
+    await expectGreyedAndInert(
+      bare,
+      "Insert/Documents and embeds/Spreadsheet…",
+    );
     const out = await clickEntry(
       live,
-      "Object/Insert spreadsheet…",
+      "Insert/Documents and embeds/Spreadsheet…",
       "media.paged.sheet.command.importXlsx",
     );
     expect(out.shell.map((c) => c.door)).toEqual(["pickFile"]);
@@ -113,14 +116,14 @@ test.describe.serial("plugin menus — paged.sheet", () => {
     // The document is open and no workbook is: the state a designer is in
     // before New blank workbook / Insert ▸ Spreadsheet….
     const gated = [
-      "Sheet/Add sheet",
-      "Sheet/Paginate into threaded frames",
-      "Sheet/Insert rows",
-      "Sheet/Delete rows",
-      "Sheet/Insert columns",
-      "Sheet/Delete columns",
-      "Sheet/Copy cells",
-      "Sheet/Paste into sheet",
+      "Spreadsheets/Add sheet",
+      "Spreadsheets/Paginate into threaded frames",
+      "Spreadsheets/Insert rows",
+      "Spreadsheets/Delete rows",
+      "Spreadsheets/Insert columns",
+      "Spreadsheets/Delete columns",
+      "Spreadsheets/Copy cells",
+      "Spreadsheets/Paste into sheet",
     ];
     for (const path of gated) {
       const item = await openLeaf(live, routeOf(path));
@@ -138,7 +141,7 @@ test.describe.serial("plugin menus — paged.sheet", () => {
     // The greyed item takes no click, and a forced one is refused by the
     // registry before the handler (no `started`): nothing runs.
     const before = await documentDigest(live);
-    const item = await openLeaf(live, routeOf("Sheet/Add sheet"));
+    const item = await openLeaf(live, routeOf("Spreadsheets/Add sheet"));
     expect(await isGreyed(item)).toBe(true);
     const runs = await live.evaluate(
       () =>
@@ -161,12 +164,12 @@ test.describe.serial("plugin menus — paged.sheet", () => {
 
   // ── New blank workbook opens one; everything below runs against it ──
 
-  test("Sheet/New blank workbook — opens a workbook and raises the Workbook panel", async () => {
-    covers("menu:Sheet/New blank workbook");
-    await expectGreyedAndInert(bare, "Sheet/New blank workbook");
+  test("Spreadsheets/New blank workbook — opens a workbook and raises the Workbook panel", async () => {
+    covers("menu:Spreadsheets/New blank workbook");
+    await expectGreyedAndInert(bare, "Spreadsheets/New blank workbook");
     const out = await clickEntry(
       live,
-      "Sheet/New blank workbook",
+      "Spreadsheets/New blank workbook",
       "media.paged.sheet.command.newWorkbook",
     );
     expect(out.shell).toEqual([
@@ -177,23 +180,23 @@ test.describe.serial("plugin menus — paged.sheet", () => {
     );
   });
 
-  test("Sheet/Add sheet — runs addSheet on the open workbook", async () => {
-    covers("menu:Sheet/Add sheet");
-    await expectGreyedAndInert(bare, "Sheet/Add sheet");
+  test("Spreadsheets/Add sheet — runs addSheet on the open workbook", async () => {
+    covers("menu:Spreadsheets/Add sheet");
+    await expectGreyedAndInert(bare, "Spreadsheets/Add sheet");
     const out = await clickEntry(
       live,
-      "Sheet/Add sheet",
+      "Spreadsheets/Add sheet",
       "media.paged.sheet.command.addSheet",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Open sheet grid — raises the Grid panel", async () => {
-    covers("menu:Sheet/Open sheet grid");
-    await expectGreyedAndInert(bare, "Sheet/Open sheet grid");
+  test("Spreadsheets/Open sheet grid — raises the Grid panel", async () => {
+    covers("menu:Spreadsheets/Open sheet grid");
+    await expectGreyedAndInert(bare, "Spreadsheets/Open sheet grid");
     const out = await clickEntry(
       live,
-      "Sheet/Open sheet grid",
+      "Spreadsheets/Open sheet grid",
       "media.paged.sheet.command.openGrid",
     );
     expect(out.shell).toEqual([
@@ -204,120 +207,123 @@ test.describe.serial("plugin menus — paged.sheet", () => {
     );
   });
 
-  test("Sheet/Show grid in frame — runs showGridInFrame", async () => {
-    covers("menu:Sheet/Show grid in frame");
-    await expectGreyedAndInert(bare, "Sheet/Show grid in frame");
+  test("Spreadsheets/Show grid in frame — runs showGridInFrame", async () => {
+    covers("menu:Spreadsheets/Show grid in frame");
+    await expectGreyedAndInert(bare, "Spreadsheets/Show grid in frame");
     const out = await clickEntry(
       live,
-      "Sheet/Show grid in frame",
+      "Spreadsheets/Show grid in frame",
       "media.paged.sheet.command.showGridInFrame",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Hide grid in frame — runs hideGridInFrame", async () => {
-    covers("menu:Sheet/Hide grid in frame");
-    await expectGreyedAndInert(bare, "Sheet/Hide grid in frame");
+  test("Spreadsheets/Hide grid in frame — runs hideGridInFrame", async () => {
+    covers("menu:Spreadsheets/Hide grid in frame");
+    await expectGreyedAndInert(bare, "Spreadsheets/Hide grid in frame");
     const out = await clickEntry(
       live,
-      "Sheet/Hide grid in frame",
+      "Spreadsheets/Hide grid in frame",
       "media.paged.sheet.command.hideGridInFrame",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Place selection on page — places the grid selection on the page as a frame, and one Undo removes it", async () => {
-    covers("menu:Sheet/Place selection on page");
-    await expectGreyedAndInert(bare, "Sheet/Place selection on page");
+  test("Spreadsheets/Place selection on page — places the grid selection on the page as a frame, and one Undo removes it", async () => {
+    covers("menu:Spreadsheets/Place selection on page");
+    await expectGreyedAndInert(bare, "Spreadsheets/Place selection on page");
     const out = await clickEntry(
       live,
-      "Sheet/Place selection on page",
+      "Spreadsheets/Place selection on page",
       "media.paged.sheet.command.lowerToFrame",
     );
     expect(out.shell).toEqual([]);
     expect(
       out.after,
-      "Sheet/Place selection on page changes the document",
+      "Spreadsheets/Place selection on page changes the document",
     ).not.toBe(out.before);
     await expectOneUndoRestores(
       live,
-      "Sheet/Place selection on page",
+      "Spreadsheets/Place selection on page",
       out.before,
     );
   });
 
-  test("Sheet/Place chart on page — runs lowerChartToFrame (the workbook has no chart)", async () => {
-    covers("menu:Sheet/Place chart on page");
-    await expectGreyedAndInert(bare, "Sheet/Place chart on page");
+  test("Spreadsheets/Place chart on page — runs lowerChartToFrame (the workbook has no chart)", async () => {
+    covers("menu:Spreadsheets/Place chart on page");
+    await expectGreyedAndInert(bare, "Spreadsheets/Place chart on page");
     const out = await clickEntry(
       live,
-      "Sheet/Place chart on page",
+      "Spreadsheets/Place chart on page",
       "media.paged.sheet.command.lowerChartToFrame",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Paginate into threaded frames — runs paginateToChain on the open workbook", async () => {
-    covers("menu:Sheet/Paginate into threaded frames");
-    await expectGreyedAndInert(bare, "Sheet/Paginate into threaded frames");
+  test("Spreadsheets/Paginate into threaded frames — runs paginateToChain on the open workbook", async () => {
+    covers("menu:Spreadsheets/Paginate into threaded frames");
+    await expectGreyedAndInert(
+      bare,
+      "Spreadsheets/Paginate into threaded frames",
+    );
     const out = await clickEntry(
       live,
-      "Sheet/Paginate into threaded frames",
+      "Spreadsheets/Paginate into threaded frames",
       "media.paged.sheet.command.paginateToChain",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Insert rows — runs insertRows on the open workbook", async () => {
-    covers("menu:Sheet/Insert rows");
-    await expectGreyedAndInert(bare, "Sheet/Insert rows");
+  test("Spreadsheets/Insert rows — runs insertRows on the open workbook", async () => {
+    covers("menu:Spreadsheets/Insert rows");
+    await expectGreyedAndInert(bare, "Spreadsheets/Insert rows");
     const out = await clickEntry(
       live,
-      "Sheet/Insert rows",
+      "Spreadsheets/Insert rows",
       "media.paged.sheet.command.insertRows",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Delete rows — runs deleteRows on the open workbook", async () => {
-    covers("menu:Sheet/Delete rows");
-    await expectGreyedAndInert(bare, "Sheet/Delete rows");
+  test("Spreadsheets/Delete rows — runs deleteRows on the open workbook", async () => {
+    covers("menu:Spreadsheets/Delete rows");
+    await expectGreyedAndInert(bare, "Spreadsheets/Delete rows");
     const out = await clickEntry(
       live,
-      "Sheet/Delete rows",
+      "Spreadsheets/Delete rows",
       "media.paged.sheet.command.deleteRows",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Insert columns — runs insertColumns on the open workbook", async () => {
-    covers("menu:Sheet/Insert columns");
-    await expectGreyedAndInert(bare, "Sheet/Insert columns");
+  test("Spreadsheets/Insert columns — runs insertColumns on the open workbook", async () => {
+    covers("menu:Spreadsheets/Insert columns");
+    await expectGreyedAndInert(bare, "Spreadsheets/Insert columns");
     const out = await clickEntry(
       live,
-      "Sheet/Insert columns",
+      "Spreadsheets/Insert columns",
       "media.paged.sheet.command.insertColumns",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Delete columns — runs deleteColumns on the open workbook", async () => {
-    covers("menu:Sheet/Delete columns");
-    await expectGreyedAndInert(bare, "Sheet/Delete columns");
+  test("Spreadsheets/Delete columns — runs deleteColumns on the open workbook", async () => {
+    covers("menu:Spreadsheets/Delete columns");
+    await expectGreyedAndInert(bare, "Spreadsheets/Delete columns");
     const out = await clickEntry(
       live,
-      "Sheet/Delete columns",
+      "Spreadsheets/Delete columns",
       "media.paged.sheet.command.deleteColumns",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Sort range… — raises the Workbook panel, where the sort is set up", async () => {
-    covers("menu:Sheet/Sort range…");
-    await expectGreyedAndInert(bare, "Sheet/Sort range…");
+  test("Spreadsheets/Sort range… — raises the Workbook panel, where the sort is set up", async () => {
+    covers("menu:Spreadsheets/Sort range…");
+    await expectGreyedAndInert(bare, "Spreadsheets/Sort range…");
     const out = await clickEntry(
       live,
-      "Sheet/Sort range…",
+      "Spreadsheets/Sort range…",
       "media.paged.sheet.command.sortRange",
     );
     expect(out.shell).toEqual([
@@ -328,12 +334,12 @@ test.describe.serial("plugin menus — paged.sheet", () => {
     );
   });
 
-  test("Sheet/Find & replace… — raises the Grid panel, where the search is", async () => {
-    covers("menu:Sheet/Find & replace…");
-    await expectGreyedAndInert(bare, "Sheet/Find & replace…");
+  test("Spreadsheets/Find & replace… — raises the Grid panel, where the search is", async () => {
+    covers("menu:Spreadsheets/Find & replace…");
+    await expectGreyedAndInert(bare, "Spreadsheets/Find & replace…");
     const out = await clickEntry(
       live,
-      "Sheet/Find & replace…",
+      "Spreadsheets/Find & replace…",
       "media.paged.sheet.command.findReplace",
     );
     expect(out.shell).toEqual([
@@ -344,45 +350,45 @@ test.describe.serial("plugin menus — paged.sheet", () => {
     );
   });
 
-  test("Sheet/Copy cells — runs copySelection on the open workbook", async () => {
-    covers("menu:Sheet/Copy cells");
-    await expectGreyedAndInert(bare, "Sheet/Copy cells");
+  test("Spreadsheets/Copy cells — runs copySelection on the open workbook", async () => {
+    covers("menu:Spreadsheets/Copy cells");
+    await expectGreyedAndInert(bare, "Spreadsheets/Copy cells");
     const out = await clickEntry(
       live,
-      "Sheet/Copy cells",
+      "Spreadsheets/Copy cells",
       "media.paged.sheet.command.copySelection",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Paste into sheet — runs pasteSelection on the open workbook", async () => {
-    covers("menu:Sheet/Paste into sheet");
-    await expectGreyedAndInert(bare, "Sheet/Paste into sheet");
+  test("Spreadsheets/Paste into sheet — runs pasteSelection on the open workbook", async () => {
+    covers("menu:Spreadsheets/Paste into sheet");
+    await expectGreyedAndInert(bare, "Spreadsheets/Paste into sheet");
     const out = await clickEntry(
       live,
-      "Sheet/Paste into sheet",
+      "Spreadsheets/Paste into sheet",
       "media.paged.sheet.command.pasteSelection",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/Style from cell — runs styleFromCell on the open workbook", async () => {
-    covers("menu:Sheet/Style from cell");
-    await expectGreyedAndInert(bare, "Sheet/Style from cell");
+  test("Spreadsheets/Style from cell — runs styleFromCell on the open workbook", async () => {
+    covers("menu:Spreadsheets/Style from cell");
+    await expectGreyedAndInert(bare, "Spreadsheets/Style from cell");
     const out = await clickEntry(
       live,
-      "Sheet/Style from cell",
+      "Spreadsheets/Style from cell",
       "media.paged.sheet.command.styleFromCell",
     );
     expect(out.shell).toEqual([]);
   });
 
-  test("Sheet/New sheet from dataset — raises the Datasets panel", async () => {
-    covers("menu:Sheet/New sheet from dataset");
-    await expectGreyedAndInert(bare, "Sheet/New sheet from dataset");
+  test("Spreadsheets/New sheet from dataset — raises the Datasets panel", async () => {
+    covers("menu:Spreadsheets/New sheet from dataset");
+    await expectGreyedAndInert(bare, "Spreadsheets/New sheet from dataset");
     const out = await clickEntry(
       live,
-      "Sheet/New sheet from dataset",
+      "Spreadsheets/New sheet from dataset",
       "media.paged.sheet.command.sheetFromDataset",
     );
     expect(out.shell).toEqual([

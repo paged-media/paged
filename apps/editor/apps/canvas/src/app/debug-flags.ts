@@ -19,10 +19,31 @@
 
 // Debug flags — diagnostics a developer opts into per page load, never
 // chrome a user sees by default. `?debug=hits` (comma-separate several:
-// `?debug=hits,foo`). Read once at module load: a flag is a property of
-// the session, not something that toggles under a mounted canvas.
+// `?debug=hits,hud`). Read once at module load: a flag is a property of
+// the session, not something that toggles under a mounted canvas. Only
+// the flags below are taken; any other name is refused (url.debug in the
+// settings inventory), so a link cannot switch on something nobody
+// declared. None of them is a Settings row: diagnostics stay out of the
+// release controls.
 
-function readDebugFlags(): ReadonlySet<string> {
+/** The flags a page load may ask for. */
+export const DEBUG_FLAGS = [
+  // Hit-test markers on the canvas.
+  "hits",
+  // The viewport's developer readout (renderer, fps, cache, camera).
+  "hud",
+  // The developer panels in a production build's page entry (ADR 207).
+  "panels",
+  // The interaction contract's slow worker (dev-handles.ts).
+  "chaos",
+] as const;
+
+export type DebugFlag = (typeof DEBUG_FLAGS)[number];
+
+const isDebugFlag = (name: string): name is DebugFlag =>
+  (DEBUG_FLAGS as readonly string[]).includes(name);
+
+function readDebugFlags(): ReadonlySet<DebugFlag> {
   try {
     const raw = new URLSearchParams(globalThis.location?.search ?? "").get(
       "debug",
@@ -31,7 +52,7 @@ function readDebugFlags(): ReadonlySet<string> {
       (raw ?? "")
         .split(",")
         .map((f) => f.trim())
-        .filter(Boolean),
+        .filter(isDebugFlag),
     );
   } catch {
     return new Set();
@@ -40,7 +61,8 @@ function readDebugFlags(): ReadonlySet<string> {
 
 const FLAGS = readDebugFlags();
 
-/** True when the page was opened with `?debug=<name>`. */
-export function debugFlag(name: string): boolean {
+/** True when the page was opened with `?debug=<name>` and `name` is one of
+ *  the declared flags. */
+export function debugFlag(name: DebugFlag): boolean {
   return FLAGS.has(name);
 }

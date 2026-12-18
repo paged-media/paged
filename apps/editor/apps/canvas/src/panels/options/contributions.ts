@@ -23,17 +23,15 @@
 
 import type { PanelContribution } from "@paged-media/shell";
 import {
-  ColorGroupOptionsPanel,
   FieldOptionsPanel,
   GradientOptionsPanel,
   GuidesPanel,
-  SwatchOptionsPanel,
   TextVariablesPanel,
 } from "./object-options-panels";
-import { ObjectOptionsPanel } from "./object-options-panel";
 import {
   ConditionOptionsPanel,
   NumberingListOptionsPanel,
+  ObjectOptionsPanel,
 } from "../lazy-panels";
 import {
   MasterDefinitionPanel,
@@ -52,15 +50,7 @@ export const OPTIONS_PANELS = {
     defaultDock: "right",
     defaultGroup: "properties",
   },
-  swatchOptions: {
-    id: "paged.swatch-options",
-    get title() {
-      return t(M.swatchOptions);
-    },
-    component: SwatchOptionsPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
+
   gradientOptions: {
     id: "paged.gradient-options",
     get title() {
@@ -79,15 +69,7 @@ export const OPTIONS_PANELS = {
     defaultDock: "right",
     defaultGroup: "structure",
   },
-  colorGroupOptions: {
-    id: "paged.color-group-options",
-    get title() {
-      return t(M.colorGroupOptions);
-    },
-    component: ColorGroupOptionsPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
+
   numberingListOptions: {
     id: "paged.numbering-list-options",
     get title() {

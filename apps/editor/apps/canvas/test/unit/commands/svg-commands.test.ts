@@ -167,9 +167,9 @@ describe("File ▸ Import ▸ SVG / Export ▸ SVG [editor-shell.import-svg-pdf-
       svgSelectionApplies({ ...doc, selection: { elementSelection: [GROUP] } }),
     ).toBe(true);
     expect(SVG_MENU_ITEMS.map((m) => routeAddress(m))).toEqual([
-      "File/Import/SVG…",
-      "File/Export/SVG (page)…",
-      "File/Export/SVG (selection)…",
+      "File/Import artwork/SVG…",
+      "File/Other formats/SVG page…",
+      "File/Other formats/SVG selection…",
     ]);
   });
 });

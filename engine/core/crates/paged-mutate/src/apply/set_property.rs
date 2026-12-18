@@ -547,6 +547,7 @@ fn apply_set_property_core(
             PropertyPath::FrameFittingCrops
             | PropertyPath::FrameFittingType
             | PropertyPath::ImageContentTransform
+            | PropertyPath::ImageContentRotationAngle
             | PropertyPath::FrameFittingReferencePoint
             | PropertyPath::FramePdfPage
             | PropertyPath::FrameAutoFit

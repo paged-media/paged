@@ -46,6 +46,7 @@ import {
   defaultSuffix,
   fileStem,
   patchSetting,
+  nameClashes,
   planFiles,
   removeSetting,
   type Asset,
@@ -175,7 +176,7 @@ describe("Asset Export model [editor-shell.panels.asset-export]", () => {
     expect(removeSetting(s, s.settings[0]!.id).settings).toHaveLength(1);
   });
 
-  test("file names: reserved characters go, clashes count up, vector rows ignore the scale", () => {
+  test("file names: reserved characters go, clashes are marked, vector rows ignore the scale", () => {
     expect(fileStem('a/b:c*"d')).toBe("a-b-c--d");
     expect(fileStem("  ..  ")).toBe("asset");
     const settings = [
@@ -184,29 +185,48 @@ describe("Asset Export model [editor-shell.panels.asset-export]", () => {
       { id: "s3", scale: 1, suffix: "", format: "svg" as const },
       { id: "s4", scale: 3, suffix: "", format: "svg" as const },
     ];
-    const names = planFiles(
+    const files = planFiles(
       [asset({}), asset({ id: "a2", elementIds: [OVAL as never] })],
       settings,
-    ).map((f) => f.fileName);
-    expect(names).toEqual([
-      "Logo.png",
-      "Logo@2x.png",
-      "Logo.svg",
-      "Logo 2.png",
-      "Logo 2@2x.png",
-      "Logo 2.svg",
+    );
+    // Nothing is counted up: two assets named Logo clash on every name.
+    expect(files.map((f) => [f.fileName, f.clash ?? false])).toEqual([
+      ["Logo.png", true],
+      ["Logo@2x.png", true],
+      ["Logo.svg", true],
+      ["Logo.png", true],
+      ["Logo@2x.png", true],
+      ["Logo.svg", true],
     ]);
   });
 
-  test("a counted-up name says which name it clashed with", () => {
+  test("a clash names the file and every asset that writes it; unique names do not clash", () => {
+    const one = [{ id: "s1", scale: 1, suffix: "", format: "png" as const }];
     const files = planFiles(
       [asset({}), asset({ id: "a2", elementIds: [OVAL as never] })],
-      [{ id: "s1", scale: 1, suffix: "", format: "png" as const }],
+      one,
     );
-    expect(files.map((f) => [f.fileName, f.clashesWith])).toEqual([
-      ["Logo.png", undefined],
-      ["Logo 2.png", "Logo.png"],
+    expect(nameClashes(files)).toEqual([
+      { fileName: "Logo.png", assets: ["Logo", "Logo"] },
     ]);
+    const renamed = planFiles(
+      [
+        asset({}),
+        asset({ id: "a2", name: "logo", elementIds: [OVAL as never] }),
+      ],
+      one,
+    );
+    // Letter case aside, the names are the same file on most disks.
+    expect(nameClashes(renamed)).toHaveLength(1);
+    const unique = planFiles(
+      [
+        asset({}),
+        asset({ id: "a2", name: "Back", elementIds: [OVAL as never] }),
+      ],
+      one,
+    );
+    expect(nameClashes(unique)).toEqual([]);
+    expect(unique.some((f) => f.clash)).toBe(false);
   });
 
   test("an asset is collected once", () => {
@@ -486,13 +506,13 @@ describe("Asset Export commands [editor-shell.panels.asset-export]", () => {
     expect(
       ASSET_EXPORT_MENU_ITEMS.map((m) => [routeAddress(m), m.command]),
     ).toEqual([
-      ["File/Export/Asset Export…", PAGED_FILE_ASSET_EXPORT],
+      ["File/Other formats/Asset export…", PAGED_FILE_ASSET_EXPORT],
       [
-        "Object/Collect for Export/As Multiple Assets",
+        "Object/Collect for export/As multiple assets",
         PAGED_ASSET_EXPORT_COLLECT,
       ],
       [
-        "Object/Collect for Export/As Single Asset",
+        "Object/Collect for export/As single asset",
         PAGED_ASSET_EXPORT_COLLECT_SINGLE,
       ],
     ]);

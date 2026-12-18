@@ -38,6 +38,7 @@ export const M = defineMessages("app.insertCommands", {
   insertAfter: "Insert page after {page}",
   facingPages: "Facing pages",
   placeImageVerb: "Place image",
+  thisFrame: "this frame",
   needsDocument: "{verb} needs an open document. Open or create one first.",
   editContextBlocked:
     "{verb} inserts page items, and you are editing inside a {type}. Leave the frame (Esc) to insert into the document.",

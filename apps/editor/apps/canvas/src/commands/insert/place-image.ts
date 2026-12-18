@@ -44,6 +44,7 @@ import {
   refusedTap,
 } from "./guards";
 import { rollBackFirstStep } from "./table";
+import { askReplacePicture, type ReplacePictureFacts } from "./replace-picture";
 
 /** Natural pixel size of picked image bytes, via `createImageBitmap`
  *  (the browser's decoder — no format sniffing of our own). */
@@ -92,6 +93,37 @@ export function psdHeaderSize(
 /** Is `payload` a file to place without a picker (F-03): dropped at a
  *  point (ADR 258) or filling a page minted for it (ADR 262)? Anything
  *  else (a palette run passes none) is an ordinary Place. */
+/** What the replace question names: the frame, the incoming and the
+ *  current picture, the frame's size. */
+async function replaceFacts(
+  paged: PagedEditor,
+  frame: ElementId,
+  incoming: string,
+): Promise<ReplacePictureFacts> {
+  const [props, geometry, links] = await Promise.all([
+    paged.client.elementProperties(frame).catch(() => null),
+    paged.client.elementGeometry([frame]).catch(() => []),
+    paged.client.collection("links").catch(() => []),
+  ]);
+  const bounds = geometry[0]?.bounds as
+    readonly [number, number, number, number] | undefined;
+  const link = (links as Array<{ hostSelfId?: string; uri?: string }>).find(
+    (l) => l.hostSelfId === frame.id,
+  );
+  const uri = link?.uri ?? "";
+  const current =
+    /^[a-z]+:\/\//i.test(uri) || uri.startsWith("/")
+      ? decodeURIComponent(uri.split(/[\\/]/).pop() ?? "") || null
+      : null;
+  return {
+    frame: props?.name || t(M.thisFrame),
+    incoming,
+    current,
+    // Bounds are [top, left, bottom, right].
+    sizePt: bounds ? [bounds[3] - bounds[1], bounds[2] - bounds[0]] : null,
+  };
+}
+
 export function isPlaceDropPayload(
   payload: unknown,
 ): payload is PlaceDropPayload {
@@ -299,9 +331,19 @@ export async function placeImage(
   // drop that names no frame mints one where it landed, whatever is
   // selected. File ▸ Place, with no pointer to go by, fills the selected
   // empty frame (ED-6).
-  const into: ElementId | null = dropped
+  let into: ElementId | null = dropped
     ? ((dropped.into as ElementId | undefined) ?? null)
     : await selectedEmptyFrame(paged);
+  // A picture dropped on a frame that holds one asks first (Direct Layout
+  // 13.09): replace it, place a new frame where it was dropped, or nothing.
+  if (into && dropped?.replaces) {
+    const answer = await askReplacePicture(
+      scopeOf(paged),
+      await replaceFacts(paged, into, file.name),
+    );
+    if (answer === "cancel") return REFUSED;
+    if (answer === "new-frame") into = null;
+  }
   if (into) {
     if (dropped) {
       // The frame that takes the picture is the selection afterwards, as

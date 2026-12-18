@@ -2231,6 +2231,7 @@
     "frameOpacity",
     "frameTransform",
     "imageContentTransform",
+    "imageContentRotationAngle",
     "framePathPoint",
     "pathPointInsert",
     "pathPointRemove",
@@ -3368,6 +3369,22 @@
           "kind": "attr"
         }
       ]
+    },
+    {
+      "addressKind": "frame",
+      "path": "imageContentRotationAngle",
+      "type": {
+        "kind": "number",
+        "unit": "degrees"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": -360.0,
+        "max": 360.0
+      },
+      "access": "readWrite",
+      "bindable": true
     },
     {
       "addressKind": "frame",
@@ -19063,6 +19080,22 @@
             "kind": "attr"
           }
         ]
+      },
+      {
+        "addressKind": "frame",
+        "path": "imageContentRotationAngle",
+        "type": {
+          "kind": "number",
+          "unit": "deg"
+        },
+        "nullable": true,
+        "range": {
+          "min": -360.0,
+          "max": 360.0
+        },
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "length"
       },
       {
         "addressKind": "frame",

@@ -82,6 +82,41 @@ undo) and in the history panel (Undo history, Shorten history now) are listed bu
 until those owners register one. Browser zoom and Tab traversal cannot be exercised in the
 DOM tests, so the 200 % parts of 12.01 and 12.05 wait for the Playwright lane.
 
+## Amendment (2026-12-18): every stored choice is bound, and the configuration inventory is tested entry by entry
+
+Amended 2026-12-18 by Direct Layout track ST-2 (chapter 12 and the configuration inventory of
+chapter 34), see [ADR 1248](1248-direct-layout-decisions.md).
+
+- **Stored-only settings are bound too.** A setting with no per-editor store (the workflow mode,
+  the tool rail's faces, the PDF and new-document choices, the last document, the demo guide,
+  the inspector's disclosure, the image export) is bound with `bindStoredSetting`: Stored
+  choices and the named resets reach it like any other. A stored setting signals its writes and
+  clears per editor, so the workflow mode and the tool rail follow a reset while they are on
+  screen. The screen mode is a per-editor store with a binding, chosen on Page display.
+- **Each inventory entry has its test.** `DL-C-<key>` tests assert where each entry is stored
+  (through the StorageAdapter, never Web Storage), its scope, what its reset clears and leaves,
+  and that a launch parameter refuses what it does not know: `?debug=` takes only the declared
+  flags (`hits`, `hud`, `panels`, `chaos`), `?script=` only an example's lower-case id, checked
+  before anything is fetched, and a configured documentation origin that is not an https origin
+  (http only on localhost) falls back to the default.
+- **What the pages now do.** The header's theme switch names the preference and, under System,
+  the theme it gives now (12.04). Workspace behavior previews each Direct Layout dock as the
+  allocator draws it, docked at its width, a drawer from its rail or closed, as the window
+  changes (12.06). A workspace reset records the workspace it sized, so Undo brings its widths
+  and heights back with its groups (12.07). Units and measurement shows the conversion and what
+  stays in points (12.13). The screen calibration measures the bar as drawn, refuses a bar cut
+  off by the window and offers the shorter reference; its record names the display in device
+  pixels and does not apply on another one (12.16). The capture distance is 1–20 px in storage
+  as in the field (12.19). Pixel preview's Show at 600 % keeps the view and offers the way back
+  (12.20). The soft-proof switch turns the proof back on with its paper white and intent (12.23,
+  12.26). Export PDF names the choices kept from the last export.
+- **Still open.** 12.05 waits for the Playwright lane (browser zoom). 12.12 (tool options of a
+  drawn polygon), 12.14 (numeric entry in an Austrian German session), 12.15 (the three
+  view-scale names in View and the zoom menu, which moves menu ids and ADR 1201 D-12's names)
+  and 12.25 (a pinned page deleted from a second view) have no claim yet. History depth (12.27,
+  12.28, `paged.history.depth`) and the Models page (12.29) belong to the history panel's and
+  the models' owners.
+
 ## Related
 
 - [ADR 247](247-stored-settings-are-shape-checked.md): the shape checks `storedSetting` runs.

@@ -65,25 +65,7 @@ import { onDocumentChange } from "@paged-media/client";
 import { ViewportCanvas } from "../../ui/ViewportCanvas";
 import { EmptyCanvas } from "./empty-canvas";
 import { useGestureSpine } from "../../ui/useGestureSpine";
-
-/** A cell's page-space AABB `[top, left, bottom, right]` from its
- *  engine geometry (bounds through the item transform). */
-function cellAabb(item: {
-  bounds: [number, number, number, number];
-  itemTransform?: [number, number, number, number, number, number] | null;
-}): [number, number, number, number] {
-  const [top, left, bottom, right] = item.bounds;
-  const t = item.itemTransform ?? [1, 0, 0, 1, 0, 0];
-  const corners: Array<[number, number]> = [
-    [left, top],
-    [right, top],
-    [left, bottom],
-    [right, bottom],
-  ].map(([x, y]) => [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]]);
-  const xs = corners.map((p) => p[0]);
-  const ys = corners.map((p) => p[1]);
-  return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
-}
+import { cellAabb } from "../tables/cell-geometry";
 
 export function CanvasPanel(_props: PanelProps) {
   // Phase 2 — the gesture spine. `toolGesture` is non-null only while

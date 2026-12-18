@@ -376,3 +376,70 @@ export async function runTextVerb(
     }
   }
 }
+
+/** The properties a toggle verb's state is read from (`textVerbState`). */
+export const TEXT_VERB_STATE_PATHS = [
+  "characterFontStyle",
+  "characterUnderline",
+  "characterStrikethru",
+  "characterPosition",
+  "characterCase",
+  "paragraphJustification",
+] as const;
+
+/**
+ * Whether a toggle verb is on for the selection, by the same reads its
+ * run toggles on: true, false or "mixed" (the selection holds both); null
+ * for a verb that is no toggle (a step: grow, indent, leading, tracking,
+ * line spacing). A menu row shows it as its check (the brief's chapter 33,
+ * Type ▸ Character formatting and Paragraph formatting).
+ */
+export function textVerbState(
+  verb: TextVerb,
+  read: (path: (typeof TEXT_VERB_STATE_PATHS)[number]) => Read<unknown>,
+): boolean | "mixed" | null {
+  const is = (
+    path: (typeof TEXT_VERB_STATE_PATHS)[number],
+    on: (value: unknown) => boolean,
+  ): boolean | "mixed" => {
+    const value = read(path);
+    return value === "mixed" ? "mixed" : on(value);
+  };
+  switch (verb) {
+    case "bold":
+      return is("characterFontStyle", (v) => isBold(v as Read<string>));
+    case "italic":
+      return is("characterFontStyle", (v) => isItalic(v as Read<string>));
+    case "underline":
+      return is("characterUnderline", (v) => v === true);
+    case "strikethrough":
+      return is("characterStrikethru", (v) => v === true);
+    case "subscript":
+      return is("characterPosition", (v) => v === "Subscript");
+    case "superscript":
+      return is("characterPosition", (v) => v === "Superscript");
+    case "allCaps":
+      return is("characterCase", (v) => v === "AllCaps");
+    case "smallCaps":
+      return is("characterCase", (v) => v === "SmallCaps");
+    case "alignLeft":
+    case "alignCenter":
+    case "alignRight":
+    case "justify": {
+      const a: Alignment =
+        verb === "alignLeft"
+          ? "left"
+          : verb === "alignCenter"
+            ? "center"
+            : verb === "alignRight"
+              ? "right"
+              : "justify";
+      return is(
+        "paragraphJustification",
+        (v) => alignmentOf(v as Read<string>) === a,
+      );
+    }
+    default:
+      return null;
+  }
+}

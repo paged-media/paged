@@ -112,7 +112,7 @@ describe("the summary after an import (strategy §6.4)", () => {
       "Imported deck.pptx · 2 font substitutions · 1 unsupported effect · 3 converted objects · 1 note",
     );
     expect(summaryLine({ ...report, losses: [] })).toBe(
-      "Imported deck.pptx · nothing was lost",
+      "Imported deck.pptx · nothing was left out",
     );
   });
 

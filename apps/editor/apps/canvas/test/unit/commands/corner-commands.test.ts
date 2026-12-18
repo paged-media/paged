@@ -155,7 +155,7 @@ describe("the command and menu projection", () => {
     );
     expect(
       CORNER_MENU_ITEMS.every((m) =>
-        routeAddress(m).startsWith("Object/Corners/"),
+        routeAddress(m).startsWith("Object/Paths/Corners/"),
       ),
     ).toBe(true);
   });
