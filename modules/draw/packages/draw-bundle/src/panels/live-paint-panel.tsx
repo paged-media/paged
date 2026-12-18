@@ -66,6 +66,7 @@ import { usePanelReload } from "./use-panel-reload";
 import {
   About,
   color,
+  FieldSelect,
   font,
   Refusal,
   useActionFeedback,
@@ -321,7 +322,7 @@ export function makeLivePaintPanel(host: BundleHost): {
 
         <div style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.bucketFill)}</span>
-          <select
+          <FieldSelect
             style={{ font: `12px ${font.sans}` }}
             data-draw-live-paint-fill
             value={fill ?? ""}
@@ -337,7 +338,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                 {s.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
 
         {groups.length === 0 ? (
