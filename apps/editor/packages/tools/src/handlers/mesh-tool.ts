@@ -43,6 +43,13 @@
 // a square per point, the selected points' handles) is drawn through
 // the tool-preview slot and redrawn after every edit, undo, redo and
 // selection change.
+//
+// Direct Layout 09.32 and 10.05 (editor ADR 1255): before a click, the
+// pointer over the shape shows the NODE GRID the click would make — the
+// grid with the new row and column lines through the pointer, the new
+// point ringed — by the same insert the click commits. The bar's Node
+// color readout says the selected points' colour ("Mixed" when they
+// differ), which the Color panel's Apply changes.
 
 import type { ElementId } from "@paged-media/client";
 import { changesTheDocument } from "@paged-media/client";
@@ -50,9 +57,12 @@ import type {
   CanvasPointerEvent,
   GestureHandler,
   PagedEditor,
+  ToolOptionField,
   ToolPreviewShape,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
+
+import { MESH_NODES } from "../feedback-messages";
 
 import {
   boxGrid,
@@ -66,11 +76,13 @@ import {
   sampleCubic,
   setHandle,
 } from "../mesh/grid";
-import type {
-  HandleSlot,
-  MeshFillSpec,
-  MeshGridSpec,
-  Vec2,
+import {
+  MID_GREY,
+  type HandleSlot,
+  type MeshColorSpec,
+  type MeshFillSpec,
+  type MeshGridSpec,
+  type Vec2,
 } from "../mesh/types";
 import { MESH_TOOL } from "../messages";
 import {
@@ -93,6 +105,47 @@ import {
 import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
 
 export const MESH_TOOL_ID = "paged.tool.mesh";
+
+/** The tool's bar: the selected points' colour, a readout the tool
+ *  writes. */
+export const MESH_OPTION_FIELDS: ToolOptionField[] = [
+  {
+    kind: "select",
+    key: "nodeColor",
+    get label() {
+      return t(MESH_NODES.nodeColor);
+    },
+    options: [],
+    readout: true,
+  },
+];
+
+/** A node colour as the bar says it: its space and values
+ *  ("RGB 128 128 128", "CMYK 0 80 90 0"). */
+export function meshColorText(color: MeshColorSpec): string {
+  const values = color.value.map((v) => String(Math.round(v * 10) / 10));
+  const opacity =
+    color.opacityPct !== undefined && color.opacityPct < 100
+      ? ` · ${Math.round(color.opacityPct)}%`
+      : "";
+  return `${color.space} ${values.join(" ")}${opacity}`;
+}
+
+/** The selected points' colour on the bar: one colour, Mixed, or nothing
+ *  (no point selected). */
+export function meshSelectionColor(
+  grid: MeshGridSpec | undefined,
+  nodes: readonly number[],
+): string {
+  const texts = new Set(
+    nodes
+      .map((n) => grid?.nodes[n]?.color)
+      .filter((c): c is MeshColorSpec => c !== undefined)
+      .map(meshColorText),
+  );
+  if (texts.size === 0) return "";
+  return texts.size === 1 ? [...texts][0]! : t(MESH_NODES.mixed);
+}
 
 /** Screen px: a point marker's half-size, a handle's, the pick radius. */
 const NODE_MARKER_PX = 3.5;
@@ -136,13 +189,16 @@ export function createMeshHandler(): GestureHandler {
   let drag: Drag | null = null;
   /** The mesh a node or handle drag shows before it commits. */
   let preview: Mesh | null = null;
+  /** The node grid a click at the pointer would make, and its new point
+   *  (10.05): shown while the pointer hovers the shape. */
+  let hover: { mesh: Mesh; grid: number; node: number } | null = null;
   let unsubscribe: (() => void) | null = null;
   /** Counts target reads, so only the newest answer lands. */
   let readSeq = 0;
 
   const draw = () => {
     if (!paged) return;
-    const mesh = preview ?? meshOf(target);
+    const mesh = preview ?? hover?.mesh ?? meshOf(target);
     if (!target || !mesh) {
       paged.overlaySignals.setToolPreview(null);
       return;
@@ -162,6 +218,17 @@ export function createMeshHandler(): GestureHandler {
       grid.nodes.forEach((n, ni) => {
         const p = toPage(at, n.point);
         shapes.push(squareMarker(pageId, p, node));
+        if (hover && !preview && hover.grid === gi && hover.node === ni) {
+          // The point the click would add, ringed.
+          shapes.push({
+            kind: "handle",
+            pageId,
+            x: p[0],
+            y: p[1],
+            shape: "round",
+          });
+          return;
+        }
         if (selected?.grid !== gi || !selected.nodes.includes(ni)) return;
         // A selected point: a second, inner square, and its live handles.
         shapes.push(squareMarker(pageId, p, node / 2));
@@ -181,6 +248,12 @@ export function createMeshHandler(): GestureHandler {
     if (!paged) return;
     const mesh = meshOf(target);
     const sel = selected;
+    const shownColor = meshSelectionColor(
+      sel ? mesh?.grids[sel.grid] : undefined,
+      sel?.nodes ?? [],
+    );
+    if (paged.toolSettings?.getValue(MESH_TOOL_ID, "nodeColor") !== shownColor)
+      paged.toolSettings?.set(MESH_TOOL_ID, "nodeColor", shownColor);
     if (!target || !mesh || !sel || sel.nodes.length === 0) {
       setPaintTarget(paged, MESH_TOOL_ID, null);
       return;
@@ -233,6 +306,7 @@ export function createMeshHandler(): GestureHandler {
     if (seq !== readSeq || !paged) return;
     if (!read || !target || !sameElement(read.id, target.id)) selected = null;
     target = read;
+    hover = null;
     const mesh = meshOf(target);
     if (selected) {
       const grid = mesh?.grids[selected.grid];
@@ -384,6 +458,49 @@ export function createMeshHandler(): GestureHandler {
     draw();
   };
 
+  /** The node grid a click at page point `p` would make on the target, by
+   *  the same insert `clickAt` commits; null over a point, off the shape
+   *  or without a target. */
+  const wouldAdd = (
+    p: Vec2,
+  ): { mesh: Mesh; grid: number; node: number } | null => {
+    if (!target || pick(p)) return null;
+    const inner = toInner(target, p);
+    const mesh = meshOf(target);
+    if (mesh) {
+      for (let gi = mesh.grids.length - 1; gi >= 0; gi--) {
+        const grid = mesh.grids[gi]!;
+        const loc = locate(grid, inner);
+        if (!loc) continue;
+        const res = insertMeshPoint(grid, loc);
+        return res
+          ? { mesh: withGrid(mesh, gi, res.grid), grid: gi, node: res.node }
+          : null;
+      }
+      return null;
+    }
+    if (!inBox(target, inner)) return null;
+    // The colour is the click's to read; the grid's lines do not need it.
+    const base = boxGrid(target.box, MID_GREY);
+    const [top, left, bottom, right] = target.box;
+    const loc = locate(base, inner) ?? {
+      r: 0,
+      c: 0,
+      u: (inner[0] - left) / Math.max(1e-9, right - left),
+      v: (inner[1] - top) / Math.max(1e-9, bottom - top),
+    };
+    const res = insertMeshPoint(base, loc);
+    return res
+      ? { mesh: { kind: "mesh", grids: [res.grid] }, grid: 0, node: res.node }
+      : null;
+  };
+
+  const setHover = (next: typeof hover) => {
+    if (next === null && hover === null) return;
+    hover = next;
+    draw();
+  };
+
   return {
     onActivate(p) {
       paged = p;
@@ -403,8 +520,11 @@ export function createMeshHandler(): GestureHandler {
       unsubscribe = null;
       drag = null;
       preview = null;
+      hover = null;
       if (paged) {
         setPaintTarget(paged, MESH_TOOL_ID, null);
+        // The Node color readout goes with the tool.
+        paged.toolSettings?.reset(MESH_TOOL_ID);
         paged.overlaySignals.setToolPreview(null);
       }
       selected = null;
@@ -413,6 +533,7 @@ export function createMeshHandler(): GestureHandler {
     },
     onPointerDown(e: CanvasPointerEvent) {
       if (!paged || e.button !== 0 || !e.pageId || !e.pagePoint) return;
+      hover = null;
       const hit = target?.pageId === e.pageId ? pick(e.pagePoint) : null;
       if (hit?.kind === "handle") {
         drag = { ...hit, start: e.pagePoint };
@@ -438,7 +559,15 @@ export function createMeshHandler(): GestureHandler {
       drag = { kind: "click", pageId: e.pageId, start: e.pagePoint };
     },
     onPointerMove(e: CanvasPointerEvent) {
-      if (!drag || drag.kind === "click" || !target) return;
+      if (!drag) {
+        setHover(
+          e.pagePoint && e.pageId === target?.pageId
+            ? wouldAdd(e.pagePoint)
+            : null,
+        );
+        return;
+      }
+      if (drag.kind === "click" || !target) return;
       if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
       if (!e.pagePoint || e.pageId !== target.pageId) return;
       preview = dragged(drag, e.pagePoint);

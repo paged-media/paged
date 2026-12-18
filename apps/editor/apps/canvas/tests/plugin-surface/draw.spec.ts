@@ -342,7 +342,7 @@ const TOOL_SLOT: Record<string, string> = {
   "media.paged.draw.tool.shaper": "pencil",
   "media.paged.draw.tool.pathEraser": "pencil",
   "media.paged.draw.tool.join": "pencil",
-  "media.paged.draw.tool.flare": "shape",
+  "media.paged.draw.tool.flare": "flare",
   "media.paged.draw.tool.warp": "liquify",
   "media.paged.draw.tool.twirl": "liquify",
   "media.paged.draw.tool.pucker": "liquify",

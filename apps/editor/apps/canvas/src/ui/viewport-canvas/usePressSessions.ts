@@ -282,8 +282,11 @@ export function usePressSessions(
   const rollBackRecord = (p: PointerRecord) => {
     hideRotateReadout();
     if (p.tool) {
+      // The handler that took the press, even one a held Space suspended
+      // since (D-09).
+      const dispatch = p.tool.dispatch ?? props.toolGesture;
       p.tool = null;
-      props.toolGesture?.onCancel();
+      dispatch?.onCancel();
     }
     if (p.handle) {
       const router = p.handle.router;
@@ -514,8 +517,9 @@ export function usePressSessions(
     if (s.kind === "tool") {
       // The tool's handler cancels its drag (its Escape), and the canvas
       // lets go of the pointer.
+      const dispatch = held.tool?.dispatch ?? props.toolGesture;
       held.tool = null;
-      props.toolGesture?.onCancel();
+      dispatch?.onCancel();
       closeSession("cancel", "escape");
       return;
     }

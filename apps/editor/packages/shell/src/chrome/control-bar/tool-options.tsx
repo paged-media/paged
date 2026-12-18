@@ -48,7 +48,7 @@ import {
   type ToolOptionField,
   type ToolSettings,
 } from "../../tools/tool-options";
-import { ToolOptionControl } from "../ToolOptionsPopover";
+import { ToolOptionControl } from "../tool-option-control";
 import { TOOL_OPTIONS } from "../messages";
 import { toolContext } from "./contexts";
 

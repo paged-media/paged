@@ -126,6 +126,9 @@
     },
     "packages/shell/src/settings/shell-bindings.ts": {
       "lists": "A snapshot cache keyed by each editor's own recent-commands store (a WeakMap on a per-editor object), so it is per editor by construction and drops with the editor."
+    },
+    "packages/tools/src/pages/page-tool-state.ts": {
+      "stores": "A WeakMap keyed by the editor's engine client: each editor's Page tool target (the page the tool acts on, which its bar reads and writes), per editor by construction, and dropped with the client."
     }
   }
 }

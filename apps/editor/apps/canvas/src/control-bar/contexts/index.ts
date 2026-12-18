@@ -21,13 +21,17 @@
 
 import { cellRangeContribution } from "./cell-range";
 import { defaultsContribution } from "./defaults";
+import { frameToolsContribution } from "./frame-tools";
 import { freeTransformContribution } from "./free-transform";
+import { gradientToolContribution } from "./gradient-tool";
 import { groupContribution } from "./group";
 import { lockedContribution } from "./locked";
 import { multipleContribution } from "./multiple";
+import { pageToolsContribution } from "./page-tools";
 import { pictureContribution } from "./picture";
 import { placingContribution } from "./placing";
 import { selectionContribution } from "./selection";
+import { typeToolContribution } from "./type-tool";
 import type { BarContribution } from "./types";
 
 export function objectContextContributions(): BarContribution {
@@ -41,6 +45,14 @@ export function objectContextContributions(): BarContribution {
     defaultsContribution(),
     placingContribution(),
     cellRangeContribution(),
+    // The tools in hand whose bar reads or writes the document or the
+    // tools' shared options (CB-2c): the Type tool, frames and shapes,
+    // pages and artboards.
+    typeToolContribution(),
+    frameToolsContribution(),
+    // The Gradient tool's target, stops and axis (09.32).
+    gradientToolContribution(),
+    pageToolsContribution(),
   ];
   return {
     groups: parts.flatMap((p) => p.groups),

@@ -33,6 +33,10 @@
 //   Shift → constrain bounds to a circle (square bounds, DR-02)
 //   Alt   → draw from the centre (start point is the centre, DR-03)
 // resolved per sample by `drawBoundsFor` (no latched constraint).
+//
+// As the Ellipse FRAME tool (Direct Layout 09.29) the drag keeps the frame
+// options' ratio. It writes no fitting rule: an oval cannot hold one in
+// the engine (`./frame-options`).
 
 import type {
   CanvasPointerEvent,
@@ -40,6 +44,7 @@ import type {
   PagedEditor,
 } from "@paged-media/shell";
 
+import { endForRatio, frameRatio } from "./frame-options";
 import {
   beginPageDrag,
   drawBoundsFor,
@@ -85,8 +90,22 @@ export function createEllipseHandler(
     drag = null;
   };
 
-  const boundsFor = (e: CanvasPointerEvent): Bounds =>
-    drawBoundsFor(drag!.startLocal, endLocalFor(drag!, e), e.modifiers);
+  const boundsFor = (e: CanvasPointerEvent): Bounds => {
+    const end = endLocalFor(drag!, e);
+    const ratio =
+      options.frame && paged ? frameRatio(paged.toolSettings) : null;
+    // A frame's ratio, when one is set, takes Shift's place.
+    return ratio
+      ? drawBoundsFor(
+          drag!.startLocal,
+          endForRatio(drag!.startLocal, end, ratio),
+          {
+            shift: false,
+            alt: e.modifiers.alt,
+          },
+        )
+      : drawBoundsFor(drag!.startLocal, end, e.modifiers);
+  };
 
   return {
     onActivate(p) {
