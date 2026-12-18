@@ -387,11 +387,6 @@ export async function createEditor(
     config.sample !== undefined && !config.document
       ? await findSample(config.sample, config.samplesUrl)
       : undefined;
-  const { strings, problem } = await loadLocale(config.locale ?? "en", {
-    ...(config.messages ? { messages: config.messages } : {}),
-    ...(config.assetBase ? { assetBase: config.assetBase } : {}),
-  });
-  if (problem) console.warn(`createEditor: ${problem}`);
   // Loaded once the page is known to run it: a refused page loads nothing.
   // The deprecated menu ids come with it: a host's profile or feature set
   // may name one (PM-0013, amendment 2).
@@ -399,6 +394,15 @@ export async function createEditor(
     import("../main"),
     import("../app/id-deprecations").then((m) => m.loadMenuDeprecations()),
   ]);
+  // The locale's catalogue, once the editor's code is in: each package
+  // registers its translation as it loads (`defineTranslationsLoader`), and
+  // `loadLocale` loads all of them before the editor mounts, so a German
+  // editor paints German first.
+  const { strings, problem } = await loadLocale(config.locale ?? "en", {
+    ...(config.messages ? { messages: config.messages } : {}),
+    ...(config.assetBase ? { assetBase: config.assetBase } : {}),
+  });
+  if (problem) console.warn(`createEditor: ${problem}`);
   let resolveShell!: (shell: ShellAccess) => void;
   const shellReady = new Promise<ShellAccess>((r) => (resolveShell = r));
   const timeoutMs = config.hostTimeoutMs ?? HOST_TIMEOUT_MS;

@@ -87,3 +87,19 @@ operations, and draws a master page as a page of its own.
 - A placeholder's text style is followed by the slides at the moment it is set. A later change
   on the slide is the slide's own; the engine keeps no link from a slide's copy to its layout's
   item (engine ADR 1026).
+
+## Amendment (2026-12-18): picture placeholders stay placeholders
+
+Direct Layout 28.05. A slide's picture placeholder was lost on import: a filled one (a `p:pic`
+with `p:ph type="pic"`) imported as a picture with no placeholder label, and an empty one (an
+`p:sp` with no fill, line or text) was dropped as drawing nothing.
+
+- A `p:pic` keeps its `p:ph` as the placeholder label (`{type, idx}`, the type canonical as for
+  shapes), so the Placeholder panel names it the layout's picture placeholder and offers Crop and
+  Replace image on it.
+- On a slide, an empty picture placeholder is kept at its layout's place and written as an empty
+  graphic frame (no fill, no stroke, no picture): the slot a picture goes into, selectable and
+  named as PowerPoint names it while editing. An empty placeholder of another type is still
+  dropped, as before.
+- Export is unchanged: an unedited deck keeps its bytes; a moved picture placeholder, filled or
+  empty, is written back as the element it was, with its `p:ph` (`pptx-export/tests/pictures.rs`).

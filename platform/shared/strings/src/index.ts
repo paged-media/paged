@@ -37,16 +37,14 @@ import {
   type ReactNode,
 } from "react";
 
-import de from "../locales/de.json" with { type: "json" };
-
 export type Params = Readonly<Record<string, string | number>>;
 
 /** A locale's messages, by key. */
 export type Catalogue = Readonly<Record<string, string>>;
 
 /** Translations packages register beside their English (`defineTranslations`),
- *  by language. */
-const shipped = new Map<string, Record<string, string>>([["de", { ...de }]]);
+ *  by language: the catalogues loaded so far. */
+const shipped = new Map<string, Record<string, string>>();
 
 /**
  * A package's translation of its messages into `locale`, registered when the
@@ -67,8 +65,109 @@ export function defineTranslations(locale: string, catalogue: Catalogue): void {
   shipped.set(locale, into);
 }
 
-/** The locales the editor ships, by language: every package's translations
- *  registered so far. */
+/** A translation that loads when its language is asked for: a dynamic
+ *  `import()` of the package's locale file, so the file is a chunk of its
+ *  own and an English interface never fetches it. */
+export type TranslationsLoader = () => Promise<
+  Catalogue | { readonly default: Catalogue }
+>;
+
+/** The loaders packages register (`defineTranslationsLoader`), by
+ *  language, each with its load once it has started. */
+const loaders = new Map<
+  string,
+  Map<TranslationsLoader, Promise<void> | null>
+>();
+
+/** The languages `loadLocale` was asked for: a loader registered later (a
+ *  package that loads after the editor started) starts at once. */
+const requested = new Set<string>();
+
+/**
+ * A package's translation into `locale`, loaded on demand: registered when
+ * the package loads, as `defineTranslations` is, but read only when the
+ * editor's language resolves to `locale` (`loadLocale`, which awaits every
+ * loader of the language before it answers). The editor's own catalogues
+ * are large and its first load carries none of them:
+ * `defineTranslationsLoader("de", () => import("../locales/de.json", { with: { type: "json" } }))`.
+ */
+export function defineTranslationsLoader(
+  locale: string,
+  load: TranslationsLoader,
+): void {
+  const of = loaders.get(locale) ?? new Map();
+  if (of.has(load)) return;
+  of.set(load, null);
+  loaders.set(locale, of);
+  if (requested.has(locale)) void run(locale, load).catch(() => {});
+}
+
+/** Runs one loader once and registers what it answers; a load that failed
+ *  is tried again the next time. */
+function run(locale: string, load: TranslationsLoader): Promise<void> {
+  const of = loaders.get(locale)!;
+  const started = of.get(load);
+  if (started) return started;
+  const loading = load().then(
+    (module) => {
+      const catalogue = (
+        "default" in module && typeof module.default === "object"
+          ? module.default
+          : module
+      ) as Catalogue;
+      defineTranslations(locale, catalogue);
+    },
+    (err: unknown) => {
+      of.set(load, null);
+      throw err;
+    },
+  );
+  of.set(load, loading);
+  return loading;
+}
+
+/**
+ * Loads every translation registered for `locale` (`defineTranslationsLoader`)
+ * that has not loaded yet. Answers null when all of them are in, else why
+ * one is not; what did load stays registered.
+ */
+export async function loadTranslations(locale: string): Promise<string | null> {
+  requested.add(locale);
+  const pending = [...(loaders.get(locale)?.keys() ?? [])];
+  const results = await Promise.allSettled(
+    pending.map((load) => run(locale, load)),
+  );
+  const failed = results.find(
+    (r): r is PromiseRejectedResult => r.status === "rejected",
+  );
+  return failed
+    ? ((failed.reason as Error | undefined)?.message ?? String(failed.reason))
+    : null;
+}
+
+/** The languages the editor ships a translation for, loaded or not
+ *  (English is the source and is not listed). */
+export function shippedLocales(): string[] {
+  return [...new Set([...shipped.keys(), ...loaders.keys()])];
+}
+
+/** The language `locale` is shipped under (`de-AT` reads `de`'s), or null. */
+function shippedAs(locale: string): string | null {
+  const base = locale.split("-")[0]!;
+  for (const tag of [locale, base])
+    if (shipped.has(tag) || loaders.has(tag)) return tag;
+  return null;
+}
+
+// This package's own German (the words of the shared primitives).
+defineTranslationsLoader(
+  "de",
+  () => import("../locales/de.json", { with: { type: "json" } }),
+);
+
+/** The catalogues loaded so far, by language: every package's translations
+ *  registered (`defineTranslations`) or loaded (`loadLocale`) up to now.
+ *  The languages the editor ships, loaded or not: `shippedLocales()`. */
 export const BUILT_IN_LOCALES: Readonly<Record<string, Catalogue>> = new Proxy(
   {},
   {
@@ -203,9 +302,12 @@ export function useStrings(): Strings {
 
 /**
  * A locale's catalogue: `messages` when the host hands them over, else the
- * one the editor ships (`BUILT_IN_LOCALES`), else
- * `<assetBase>/locales/<locale>.json` (an `assetBase` always fetches). English needs none. A catalogue that
- * cannot be fetched leaves the English in place and says why.
+ * one the editor ships (every package's translation of the language, those
+ * registered with a loader awaited first: `loadTranslations`), else
+ * `<assetBase>/locales/<locale>.json` (an `assetBase` always fetches).
+ * English needs none. A catalogue that cannot be loaded or fetched leaves
+ * the English in place and says why. Every way the editor starts asks this
+ * before its first paint, so a German start shows no English first.
  */
 export async function loadLocale(
   locale: string,
@@ -219,10 +321,19 @@ export async function loadLocale(
     return { strings: createStrings(locale, options.messages), problem: null };
   if (locale === "en" || locale.startsWith("en-"))
     return { strings: createStrings(locale), problem: null };
-  const shipped =
-    BUILT_IN_LOCALES[locale] ?? BUILT_IN_LOCALES[locale.split("-")[0]!];
-  if (shipped && options.assetBase === undefined)
-    return { strings: createStrings(locale, shipped), problem: null };
+  const tag = options.assetBase === undefined ? shippedAs(locale) : null;
+  if (tag) {
+    const failed = await loadTranslations(tag);
+    if (failed)
+      return {
+        strings: createStrings(locale),
+        problem: `the ${tag} catalogue did not load (${failed}); the English stays`,
+      };
+    // The language's own table, which a package that loads later still
+    // joins (`defineTranslations` adds to it in place).
+    if (!shipped.has(tag)) shipped.set(tag, {});
+    return { strings: createStrings(locale, shipped.get(tag)), problem: null };
+  }
   const base = (options.assetBase ?? "").replace(/\/$/, "");
   const url = `${base}/locales/${locale}.json`;
   try {

@@ -227,6 +227,35 @@ export function paragraphRange(
   return null;
 }
 
+/** The `occurrence`-th paragraph whose text is `text` across a document's
+ *  stories in reading order (a standalone document has one story per Word
+ *  section, and the outline counts its headings across all of them): the
+ *  story that holds it and its range there. Null when none does. */
+export function headingRangeIn(
+  stories: ReadonlyArray<{
+    storyId: string;
+    paragraphs: ReadonlyArray<{ runs: ReadonlyArray<{ text: string }> }>;
+  }>,
+  text: string,
+  occurrence = 0,
+): { storyId: string; start: number; end: number } | null {
+  const want = text.trim();
+  let before = 0;
+  for (const story of stories) {
+    const range = paragraphRange(story.paragraphs, want, occurrence - before);
+    if (range) return { storyId: story.storyId, ...range };
+    for (const p of story.paragraphs)
+      if (
+        p.runs
+          .map((r) => r.text)
+          .join("")
+          .trim() === want
+      )
+        before += 1;
+  }
+  return null;
+}
+
 /** How many earlier outline headings carry the same text — the occurrence
  *  index `paragraphRange` needs to tell repeated headings apart. */
 export function headingOccurrence(

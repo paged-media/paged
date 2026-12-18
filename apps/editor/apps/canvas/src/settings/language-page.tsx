@@ -36,8 +36,8 @@ import {
   useSetting,
 } from "@paged-media/shell";
 import {
-  BUILT_IN_LOCALES,
   defineMessages,
+  shippedLocales,
   useStrings,
 } from "@paged-media/strings";
 
@@ -66,8 +66,10 @@ const M = defineMessages("app.settings.language", {
 
 const NAMES: Record<string, string> = { en: M.english, de: M.german };
 
-/** The shipped languages (English is built in). */
-const SHIPPED = Object.keys(BUILT_IN_LOCALES);
+/** The shipped languages (English is built in), their catalogues loaded
+ *  or not: a choice applies the next time the editor opens, which loads
+ *  the catalogue before its first paint (../app/locale.ts). */
+const SHIPPED = shippedLocales();
 
 /** The languages to choose from, English first. */
 const CHOICES = ["en", ...SHIPPED.filter((tag) => !/^en(-|$)/i.test(tag))];

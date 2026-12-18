@@ -38,6 +38,12 @@
 // row's address back under `selectionBinding`, as the editor's list does.
 // Any other catalog widget renders its `props.text`, if any.
 //
+// This copy also does what the web panel's tests need of schema v1.3 (the
+// doc and slide copies stop above): a row or section whose `visible` gate
+// is false is not rendered; a section's `detail` shows beside its title
+// (`data-section-detail`); a `paged.command` row is a button
+// (`data-command` = the command) that runs the command through `run`.
+//
 // Every object, selection and binding change re-reads. The editor's own
 // renderer (widgets, "Bind to data…", mixed values) is the editor's to test.
 
@@ -47,6 +53,8 @@ import type {
   ObjectValue,
   PanelSchemaPropertyRow,
   PanelSchemaRow,
+  PanelSchemaSection,
+  SchemaGate,
   SchemaPanelContribution,
   SchemaPanelRenderer,
 } from "@paged-media/plugin-api";
@@ -248,24 +256,52 @@ function ListRow({
   );
 }
 
+/** Runs a command row's command with its payload. */
+export type RunCommand = (command: string, payload: unknown) => unknown;
+
+/** A `visible` gate: a literal, or a published binding (absent = false). */
+function shown(gate: SchemaGate | undefined, bindings: BindingsSurface) {
+  if (gate === undefined) return true;
+  if (typeof gate === "boolean") return gate;
+  const on = Boolean(bindings.get(gate.bind));
+  return gate.negate ? !on : on;
+}
+
 function Row({
   host,
   bindings,
   row,
+  run,
 }: {
   host: BundleHost;
   bindings: BindingsSurface;
   row: PanelSchemaRow;
+  run?: RunCommand;
 }) {
+  useTick(host, bindings);
+  if (!shown(row.visible, bindings)) return null;
   if (isPropertyRow(row))
     return <PropertyRow host={host} bindings={bindings} row={row} />;
   const widget = row as {
     widget?: string;
     list?: ListSpec;
     props?: { text?: unknown };
+    command?: { command: string; label: string; payload?: unknown };
   };
   if (widget.widget === "paged.list" && widget.list)
     return <ListRow host={host} bindings={bindings} spec={widget.list} />;
+  if (widget.widget === "paged.command" && widget.command) {
+    const c = widget.command;
+    return (
+      <button
+        type="button"
+        data-command={c.command}
+        onClick={() => void run?.(c.command, c.payload)}
+      >
+        {c.label}
+      </button>
+    );
+  }
   return (
     <div data-widget={widget.widget}>
       {typeof widget.props?.text === "string" ? widget.props.text : null}
@@ -273,17 +309,51 @@ function Row({
   );
 }
 
+function Section({
+  host,
+  bindings,
+  section,
+  run,
+}: {
+  host: BundleHost;
+  bindings: BindingsSurface;
+  section: PanelSchemaSection;
+  run?: RunCommand;
+}) {
+  useTick(host, bindings);
+  if (!shown(section.visible, bindings)) return null;
+  const detail =
+    typeof section.detail === "string"
+      ? section.detail
+      : section.detail
+        ? bindings.get(section.detail.bind)
+        : undefined;
+  return (
+    <section data-section={section.title ?? ""}>
+      {typeof detail === "string" && <span data-section-detail>{detail}</span>}
+      {section.rows.map((row, j) => (
+        <Row key={j} host={host} bindings={bindings} row={row} run={run} />
+      ))}
+    </section>
+  );
+}
+
 /** A renderer over `host` (the bundle's own host: its object model). */
-export function testSchemaRenderer(host: BundleHost): SchemaPanelRenderer {
+export function testSchemaRenderer(
+  host: BundleHost,
+  run?: RunCommand,
+): SchemaPanelRenderer {
   return function TestSchemaRenderer({ schema, bindings }) {
     return (
       <div data-schema-panel={schema.id}>
         {schema.sections.map((section, i) => (
-          <section key={i} data-section={section.title ?? ""}>
-            {section.rows.map((row, j) => (
-              <Row key={j} host={host} bindings={bindings} row={row} />
-            ))}
-          </section>
+          <Section
+            key={i}
+            host={host}
+            bindings={bindings}
+            section={section}
+            run={run}
+          />
         ))}
       </div>
     );
@@ -295,10 +365,11 @@ export function testSchemaRenderer(host: BundleHost): SchemaPanelRenderer {
 export function schemaPanelComponent(
   host: BundleHost,
   contribution: SchemaPanelContribution,
+  run?: RunCommand,
 ) {
   return makeSchemaPanelComponent(
     contribution,
     host.bindings,
-    testSchemaRenderer(host),
+    testSchemaRenderer(host, run),
   );
 }
