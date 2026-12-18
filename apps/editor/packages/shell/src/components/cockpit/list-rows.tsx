@@ -195,13 +195,7 @@ export function ListRows({
                 color: r.selected ? "var(--pg-primary)" : "var(--pg-fg)",
                 // The picked row's bar and the linked row's outline: shapes,
                 // not only a colour.
-                boxShadow:
-                  [
-                    r.selected ? "inset 3px 0 0 var(--pg-primary)" : null,
-                    r.linked ? "inset 0 0 0 1px var(--pg-primary)" : null,
-                  ]
-                    .filter(Boolean)
-                    .join(", ") || undefined,
+                boxShadow: rowShadow(r),
               }}
             >
               {r.dot && (
@@ -298,6 +292,14 @@ export function ListRows({
       </div>
     </div>
   );
+}
+
+/** A picked row's bar on its leading edge and a linked row's outline. */
+function rowShadow(r: ListRowSpec): string | undefined {
+  const marks: string[] = [];
+  if (r.selected) marks.push("inset 3px 0 0 var(--pg-primary)");
+  if (r.linked) marks.push("inset 0 0 0 1px var(--pg-primary)");
+  return marks.length > 0 ? marks.join(", ") : undefined;
 }
 
 /** The arrows, Home and End move the focus between a listbox's rows. */
