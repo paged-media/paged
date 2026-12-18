@@ -70,3 +70,19 @@ focus, hands nothing over. A copy with nothing to review is requested at once. E
 report records the export, and the working file and its save destination stay as they were.
 Code: `apps/canvas/src/app/idml-copy.tsx`; test: `apps/canvas/test/panels/idml-copy.dom.test.tsx`
 (DL-13.21).
+
+## Amendment (2026-12-18): the import report is dated and kept on the document
+
+Amended 2026-12-18 by Direct Layout track PN-2f (22.04), see
+[ADR 1248](1248-direct-layout-decisions.md). The report sits under Check ▸ Import. After a file
+of another format opens, its report is dated ("Checked on import · <date>") and also lists what
+the file points at and does not have: missing links grouped by file, with one row per placement
+and its page (a row selects that placement and fits the view to it), and the families drawn in a
+substitute. A loss reads as a title in the editor's words (its area and what happened to it).
+The producer's own sentence and code are the original diagnostic, shown on demand. The
+Placements tab shows what those links are now, apart from the dated record. Clear writes the
+document label `x-paged:import-report` (the record's counts, `importedAt` and `clearedAt`; one
+undo step), so a reopened publication says when its report was cleared and what it listed,
+never that the import was clean. With nothing recorded, the panel says "No report". A `.paged`
+that opened whole has no import report. Code: `apps/canvas/src/panels/review/import-record.ts`,
+`import-report/`; test: `apps/canvas/test/panels/import-report-record.dom.test.tsx` (DL-22.04).
