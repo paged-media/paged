@@ -428,10 +428,6 @@ export function activate(host: BundleHost): BundleHandle {
   /** Whether the raster type tool is the one in hand. See the type
    *  tool's gesture wrapper below for why this is tracked here. */
   let typeToolActive = false;
-  /** Whether the image's own context (`rasterImage`) is entered: Image ▸
-   *  Generate ▸ Generate image… makes candidates for this image inside it,
-   *  and opens the page's generator outside. */
-  let imageContextActive = false;
   /** ADR-023 provider handles, and the subscription that tells the host
    *  their values moved. Disposed with the bundle — and disposable
    *  INDIVIDUALLY, which is what makes phase D a migration rather than a
@@ -2095,13 +2091,7 @@ export function activate(host: BundleHost): BundleHandle {
   // the Magnetic Lasso and the Refine Edge brush.
   const maskingSub = contributeMasking(host, session, command, PANEL_ID);
   // WP8.2 (image ADR 485): Select Subject, Select Sky, Object Selection.
-  const mlSub = contributeMl(
-    host,
-    session,
-    command,
-    PANEL_ID,
-    () => imageContextActive,
-  );
+  const mlSub = contributeMl(host, session, command, PANEL_ID, taskBar);
   // Vectors inside the image (ADR 476): the pen and shape tools, the
   // Paths panel's verbs, Layer ▸ Vector Mask.
   const vectorsSub = contributeVectors(host, session, command, PANEL_ID);
@@ -2330,7 +2320,6 @@ export function activate(host: BundleHost): BundleHandle {
     panelIds: [PANEL_ID],
     onEnter: (ctx) => {
       host.log.debug("rasterImage context entered");
-      imageContextActive = true;
       workspaceSub.setContextActive(true);
       // D-05 (editor ADR 1215) — the host's "Edit image" enters this
       // context on any frame holding a picture, also one this session has
@@ -2343,7 +2332,6 @@ export function activate(host: BundleHost): BundleHandle {
     },
     onExit: () => {
       host.log.debug("rasterImage context exited");
-      imageContextActive = false;
       // The selection's task bar is the context's: it goes with it, and
       // focus in its prompt goes back to the canvas (image ADR 486).
       taskBar.setEnteredFrame(null);

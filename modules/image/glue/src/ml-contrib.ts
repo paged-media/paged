@@ -163,9 +163,10 @@ export function contributeMl(
   session: ImageSession,
   command: (c: CommandContribution) => Disposable,
   panelId: string,
-  /** Whether the image's own context is entered: Generate image… makes
-   *  candidates for that image there, and a picture for a frame outside. */
-  inImage: () => boolean = () => true,
+  /** The frame the image's own context is entered on (the task bar's,
+   *  null outside): Generate image… makes candidates for that image
+   *  there, and a picture for a frame outside. */
+  context: { enteredFrame(): string | null },
 ): Disposable {
   const handles: Disposable[] = [];
   handles.push(
@@ -209,7 +210,9 @@ export function contributeMl(
           const prompt = text(a.prompt);
           if (prompt === "") {
             void host.shell.openPanel(
-              outside !== undefined && !inImage() ? outside : panelId,
+              outside !== undefined && context.enteredFrame() === null
+                ? outside
+                : panelId,
             );
             return;
           }
