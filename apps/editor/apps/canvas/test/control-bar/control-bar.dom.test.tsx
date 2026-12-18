@@ -31,6 +31,7 @@ import {
   createValueStore,
   pinControl,
   useRegistries,
+  useTool,
 } from "@paged-media/shell";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -50,10 +51,17 @@ type H = PanelHarness<RichScene>;
 
 const width = createValueStore(1680);
 
+/** The tool in hand, read beside the bar (the tool rail's state). */
+let toolInHand: string | null = null;
+
 function Bar() {
   const registries = useRegistries();
   useEffect(() => registerHostControls(registries), [registries]);
   const w = useSyncExternalStore(width.subscribe, width.get, width.get);
+  const { effectiveTool } = useTool();
+  useEffect(() => {
+    toolInHand = effectiveTool;
+  });
   return <ControlBar width={w} />;
 }
 
@@ -205,15 +213,25 @@ describe("DL-09.03 — the document, nothing selected: Go to by folio; Bleed is 
 });
 
 describe("the bar in its contexts", () => {
-  test("a rectangle: two rows, label over field; X / Y / W / H about the shared point; a property field writes through host.objects", async () => {
+  test("a rectangle: two rows, label over field; X / Y / W / H about the shared point; a property field writes through host.objects; the stroke opens the Stroke panel", async () => {
     const h = await mount();
     await h.select([h.scene.rect]);
     expect(bar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.object);
     expect(entries(h)).toEqual([
       "paged.layout.transform",
-      "paged.layout.rotationStroke",
+      "paged.layout.rotationOpacity",
+      "paged.layout.stroke",
       "paged.layout.arrange",
     ]);
+    // The stroke's weight is on the bar; its ↗ opens the Stroke panel,
+    // where the dash, the gap's colour and the arrowheads are.
+    expect(
+      bar(h)
+        .querySelector(
+          '[data-bar-entry="paged.layout.stroke"] [data-bar-detail]',
+        )!
+        .getAttribute("data-bar-detail"),
+    ).toBe("paged.stroke");
     const transform = bar(h).querySelector(
       '[data-bar-entry="paged.layout.transform"]',
     )!;
@@ -394,66 +412,122 @@ describe("More, Customize and the boundary", () => {
     expect(bar(h).querySelector("[data-more-popover]")).toBeNull();
   });
 
-  test("Customize: pin from search, move by keyboard, for this context only; Reset leaves the other contexts", async () => {
+  test("DL-07.06 — Fractions pinned from search and moved up by keyboard: no text changes, it shows for text only, and resetting the text bar leaves the frame bar and the tool rail as they were", async () => {
     covers("setting:paged.barPins.v1");
     const h = await mount();
-    // The object bar has an arrangement of its own.
+    // The frame bar has an arrangement of its own.
     pinControl(h.scope, BAR_CONTEXT.object, "paged.layout.opacity");
+    await h.select([h.scene.rect]);
+    const frameBar = entries(h);
+    expect(frameBar).toContain("pin:paged.layout.opacity");
     await h.selectText(h.scene.storyId, 0, 11);
+    // Fractions is offered, not placed, until it is pinned.
+    expect(entries(h)).not.toContain("pin:paged.layout.fractions");
+    expect(
+      bar(h).querySelector('[data-bar-field="paged.layout.fractions"]'),
+    ).toBeNull();
+    const otf = async () =>
+      JSON.stringify(
+        await h.get(
+          `storyRange:${h.scene.storyId}@0..11`,
+          "characterOtfFeatures",
+        ),
+      );
+    const otfBefore = await otf();
+    const undoBefore = (await h.client.undoLog(0)).undoLen;
     await press(h, bar(h).querySelector("[data-bar-customize]"));
     const pop = () => bar(h).querySelector("[data-customize-popover]")!;
     await h.user.type(
       pop().querySelector<HTMLInputElement>("[data-customize-search]")!,
-      "Lig",
+      "fractions",
     );
     await h.settle();
+    // Search finds it by name; Pin is its own, labelled action.
+    expect(
+      [...pop().querySelectorAll("[data-customize-found]")].map((e) =>
+        e.getAttribute("data-customize-found"),
+      ),
+    ).toEqual(["paged.layout.fractions"]);
+    const pin = pop().querySelector<HTMLButtonElement>(
+      '[data-pin-control="paged.layout.fractions"]',
+    )!;
+    expect(pin.getAttribute("aria-label")).toBe("Pin Fractions");
     const from = h.mark();
-    await press(
-      h,
-      pop().querySelector('[data-pin-control="paged.layout.ligatures"]'),
-    );
-    // Pinning adds the control without applying it: no text changes.
-    expect(h.mutations(from)).toEqual([]);
+    await press(h, pin);
     const order = () =>
       [...pop().querySelectorAll("[data-customize-entry]")].map((e) =>
         e.getAttribute("data-customize-entry"),
       );
-    expect(order().at(-1)).toBe("pin:paged.layout.ligatures");
-    const before = order().indexOf("pin:paged.layout.ligatures");
+    expect(order().at(-1)).toBe("pin:paged.layout.fractions");
+    const before = order().indexOf("pin:paged.layout.fractions");
     // Move up by keyboard.
     pop()
       .querySelector<HTMLElement>(
-        '[data-move-up="pin:paged.layout.ligatures"]',
+        '[data-move-up="pin:paged.layout.fractions"]',
       )!
       .focus();
     await h.user.keyboard("{Enter}");
     await h.settle();
-    expect(order().indexOf("pin:paged.layout.ligatures")).toBe(before - 1);
-    expect(entries(h)).toContain("pin:paged.layout.ligatures");
-    // For text only: the frame's bar does not show it.
+    expect(order().indexOf("pin:paged.layout.fractions")).toBe(before - 1);
+    expect(entries(h)).toContain("pin:paged.layout.fractions");
+    expect(
+      bar(h).querySelector(
+        '[data-bar-entry="pin:paged.layout.fractions"] [data-control-field="otf-frac"]',
+      ),
+    ).not.toBeNull();
+    // Pinning and moving added the control without applying it: no
+    // write, no undo step, the words' features as they were.
+    expect(h.mutations(from)).toEqual([]);
+    expect((await h.client.undoLog(0)).undoLen).toBe(undoBefore);
+    expect(await otf()).toBe(otfBefore);
     await press(h, pop().querySelector("[data-customize-done]"));
+    // For text only: neither the frame's bar nor the document's shows it.
     await h.leaveText();
     await h.select([h.scene.rect]);
     expect(bar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.object);
-    expect(entries(h)).not.toContain("pin:paged.layout.ligatures");
-    expect(entries(h)).toContain("pin:paged.layout.opacity");
-    // Reset the text bar: the object bar keeps its own arrangement.
+    expect(entries(h)).not.toContain("pin:paged.layout.fractions");
+    expect(entries(h)).toEqual(frameBar);
+    await h.select([]);
+    expect(bar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.document);
+    expect(entries(h)).not.toContain("pin:paged.layout.fractions");
+    // Reset the text bar: the frame bar and the tool rail are untouched.
+    const stored = () =>
+      Object.fromEntries(
+        Object.keys(localStorage)
+          .sort()
+          .map((k) => [k, localStorage.getItem(k)]),
+      );
+    const others = (all: Record<string, string | null>) => {
+      const bars = JSON.parse(all["paged.barPins.v1"] ?? "{}") as Record<
+        string,
+        unknown
+      >;
+      delete bars[BAR_CONTEXT.text];
+      return { ...all, "paged.barPins.v1": bars };
+    };
     await h.selectText(h.scene.storyId, 0, 11);
+    const keptBefore = others(stored());
+    const toolBefore = toolInHand;
     await press(h, bar(h).querySelector("[data-bar-customize]"));
     await press(
       h,
       pop().querySelector(`[data-reset-bar="${BAR_CONTEXT.text}"]`),
     );
-    expect(order()).not.toContain("pin:paged.layout.ligatures");
+    expect(order()).not.toContain("pin:paged.layout.fractions");
+    expect(entries(h)).not.toContain("pin:paged.layout.fractions");
+    expect(h.mutations(from)).toEqual([]);
+    // Every stored setting but the text bar's arrangement is as it was:
+    // the frame bar's pins, the tool rail's faces and pins.
+    expect(others(stored())).toEqual(keptBefore);
     expect(barArrangementOf(h.scope).get()[BAR_CONTEXT.object]?.pins).toEqual([
       "paged.layout.opacity",
     ]);
-    // Kept through the editor's storage, per context.
-    const stored = JSON.parse(
-      localStorage.getItem("paged.barPins.v1")!,
-    ) as Record<string, { pins: string[] }>;
-    expect(stored[BAR_CONTEXT.object]?.pins).toEqual(["paged.layout.opacity"]);
-    expect(stored[BAR_CONTEXT.text]).toBeUndefined();
+    expect(barArrangementOf(h.scope).get()[BAR_CONTEXT.text]).toBeUndefined();
+    expect(toolInHand).toBe(toolBefore);
+    await press(h, pop().querySelector("[data-customize-done]"));
+    await h.leaveText();
+    await h.select([h.scene.rect]);
+    expect(entries(h)).toEqual(frameBar);
   });
 
   test("search's Pin to bar: the bar takes pins while it is mounted; a path with a control pins it, any other path its field; a forbidden feature drops the pin", async () => {

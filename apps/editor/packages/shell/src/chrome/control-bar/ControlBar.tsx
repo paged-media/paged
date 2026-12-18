@@ -264,6 +264,9 @@ function BarGroup({
 
 // ── More ──────────────────────────────────────────────────────────────
 
+/** The id prefix of a group's offered controls (`bar-entries.ts`). */
+const OFFERED = "offered:";
+
 const matches = (c: ControlContribution, q: string) => {
   const needle = q.trim().toLowerCase();
   if (needle === "") return true;
@@ -290,14 +293,34 @@ function MorePopover({
   onDone: () => void;
 }) {
   const strings = useStrings();
-  const items = layout.more.flatMap((m) => {
+  const items: Array<{ view: BarGroupView; ids: string[]; whole: boolean }> =
+    [];
+  for (const m of layout.more) {
     const view = views.find((v) => v.id === m.id);
-    if (!view) return [];
+    if (!view) continue;
     const ids = view.controls
       .filter((c) => m.controls.includes(c.id) && matches(c, query))
       .map((c) => c.id);
-    return ids.length > 0 ? [{ view, ids, whole: m.whole }] : [];
-  });
+    if (ids.length === 0) continue;
+    // A group's offered controls (priority 0) join the group's own
+    // section when it is in More too: OpenType's ligatures, fractions and
+    // ordinals read as one group (07.05).
+    const host = view.id.startsWith(OFFERED)
+      ? items.find((i) => i.view.id === view.id.slice(OFFERED.length))
+      : undefined;
+    if (host) {
+      host.view = {
+        ...host.view,
+        controls: [
+          ...host.view.controls,
+          ...view.controls.filter((c) => ids.includes(c.id)),
+        ],
+      };
+      host.ids.push(...ids);
+      continue;
+    }
+    items.push({ view, ids, whole: m.whole });
+  }
   return (
     <div
       data-more-popover=""
@@ -397,7 +420,7 @@ function CustomizePopover({
   const scope = useEditorScope();
   const [query, setQuery] = useState("");
   const name = contextName(strings, context);
-  const placed = views.filter((v) => !v.id.startsWith("offered:"));
+  const placed = views.filter((v) => !v.id.startsWith(OFFERED));
   const order = placed.map((v) => v.id);
   const found =
     query.trim() === ""

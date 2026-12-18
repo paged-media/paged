@@ -28,14 +28,16 @@
 //   paged.layout.opening    the load's stage and pages (09.02)
 //   paged.layout.document   Pages: ‹ n / N ›, Go to, Page setup; View:
 //                           Bleed, Preview (09.03)
-//   paged.layout.object     Transform; Rotation, stroke and opacity;
-//                           Align (two or more); Arrange
+//   paged.layout.object     Transform; Rotation and opacity; Stroke (its
+//                           ↗ the Stroke panel: dash, gap colour,
+//                           arrowheads); Align (two or more); Arrange
 //   paged.layout.locked     Locked: Unlock all on spread (09.12)
 //   paged.layout.text, .cell  Paragraph style (with the open "Edit
 //                           style…" review's shared style preview, 09.20);
 //                           Character style; Font; Size and leading;
 //                           Tracking and kerning; Alignment; Text fill;
-//                           OpenType
+//                           OpenType (Ligatures; Fractions and Ordinals
+//                           offered in More, search and Customize)
 //   paged.layout.loaded     Placing: the hint and Cancel
 //   paged.layout.tool:paged.tool.freeTransform   Free Transform
 //
@@ -51,6 +53,7 @@ import {
   useActiveStyleReview,
   useDocument,
   useEditorScope,
+  useObjectProperty,
   useRegistries,
   useSelection,
   type ControlContribution,
@@ -77,6 +80,11 @@ import {
 import { PAGED_VIEW_GO_TO_PAGE } from "../commands/app/ids";
 import { PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD } from "../commands/object/ids";
 import {
+  featureTags,
+  OPENTYPE_FEATURES,
+  withFeature,
+} from "../panels/type/opentype-features";
+import {
   GeometryField,
   LinkControl,
   OriginControl,
@@ -102,7 +110,7 @@ const M = defineMessages("app.hostControls", {
   transform: "Transform",
   origin: "Origin",
   link: "Link",
-  rotationStroke: "Rotation, stroke and opacity",
+  rotationOpacity: "Rotation and opacity",
   rotation: "Rotation",
   stroke: "Stroke",
   opacity: "Opacity",
@@ -128,6 +136,11 @@ const M = defineMessages("app.hostControls", {
   textFill: "Text fill",
   openType: "OpenType",
   ligatures: "Ligatures",
+  fractions: "Fractions",
+  ordinals: "Ordinals",
+  featureOn: "On",
+  featureOff: "Off",
+  featureMixed: "Mixed",
   placing: "Placing",
   placingHint: "Click or drag to place",
   cancel: "Cancel",
@@ -229,6 +242,44 @@ function CancelPlacing() {
   );
 }
 
+/** One OpenType feature of the selected text, on or off (07.05, 07.06):
+ *  its tag in the runs' `characterOtfFeatures`, the other tags kept, as
+ *  the Character panel's chips write it. One commit, one undo step. */
+const openTypeFeature = (tag: "frac" | "ordn") =>
+  function OpenTypeFeature() {
+    const strings = useStrings();
+    const field = useObjectProperty({
+      path: "characterOtfFeatures",
+      scope: "content",
+    });
+    const feature = OPENTYPE_FEATURES.find((f) => f.tag === tag)!;
+    const s = field.state;
+    const mixed = s.state === "mixed";
+    const tags = featureTags(s.state === "value" ? s.value : null);
+    const on = !mixed && tags.has(tag);
+    const commit = field.commit;
+    return (
+      <button
+        type="button"
+        data-control-field={`otf-${tag}`}
+        aria-pressed={mixed ? "mixed" : on}
+        title={feature.example}
+        disabled={!commit}
+        onClick={() => void commit?.(withFeature(tags, tag, !on))}
+        style={{
+          ...buttonStyle,
+          background: on ? "var(--pg-selected-ref)" : "transparent",
+          color: on ? "var(--pg-link)" : "var(--pg-fg)",
+        }}
+      >
+        <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)" }}>
+          {tag === "frac" ? "½" : "1ˢᵗ"}
+        </span>{" "}
+        {strings.t(mixed ? M.featureMixed : on ? M.featureOn : M.featureOff)}
+      </button>
+    );
+  };
+
 function Align() {
   const { elementSelection } = useSelection();
   return <AlignButtons ids={elementSelection} />;
@@ -272,9 +323,15 @@ function groups(): ControlGroupContribution[] {
       detail: { panel: "paged.object-transform" },
       compact: { hides: ["paged.layout.link"] },
     }),
-    g("rotationStroke", t(M.rotationStroke), OBJECT, 20, {
+    g("rotationOpacity", t(M.rotationOpacity), OBJECT, 20, {
       priority: 60,
       detail: { panel: "paged.object-transform" },
+    }),
+    // The weight on the bar; the rest of the stroke (type, dash, the gap's
+    // colour, arrowheads) in the Stroke panel its ↗ opens.
+    g("stroke", t(M.stroke), OBJECT, 25, {
+      priority: 55,
+      detail: { panel: "paged.stroke" },
     }),
     g("align", t(M.align), OBJECT, 30, { priority: 50 }),
     g("arrange", t(M.arrange), OBJECT, 40, { priority: 45 }),
@@ -417,16 +474,16 @@ function controls(): ControlContribution[] {
       minWidth: 28,
       render: LinkControl,
     }),
-    c("rotation", "rotationStroke", t(M.rotation), OBJECT, {
+    c("rotation", "rotationOpacity", t(M.rotation), OBJECT, {
       type: "angle",
       property: "frameRotationAngle",
     }),
-    c("stroke", "rotationStroke", t(M.stroke), OBJECT, {
+    c("stroke", "stroke", t(M.stroke), OBJECT, {
       type: "number",
       unitPolicy: "points",
       property: "frameStrokeWeight",
     }),
-    c("opacity", "rotationStroke", t(M.opacity), OBJECT, {
+    c("opacity", "rotationOpacity", t(M.opacity), OBJECT, {
       type: "percent",
       property: "frameOpacity",
     }),
@@ -511,6 +568,23 @@ function controls(): ControlContribution[] {
       type: "toggle",
       property: "characterLigatures",
       aliases: ["fi", "fl", "OpenType"],
+    }),
+    // Offered in More, search and Customize, placed once pinned (07.06).
+    c("fractions", "openType", t(M.fractions), TEXT_CONTEXTS, {
+      type: "custom",
+      property: "characterOtfFeatures",
+      priority: 0,
+      minWidth: 72,
+      aliases: ["½", "1/2", "frac", "OpenType"],
+      render: openTypeFeature("frac"),
+    }),
+    c("ordinals", "openType", t(M.ordinals), TEXT_CONTEXTS, {
+      type: "custom",
+      property: "characterOtfFeatures",
+      priority: 0,
+      minWidth: 72,
+      aliases: ["1st", "ordn", "OpenType"],
+      render: openTypeFeature("ordn"),
     }),
     // 09.15 — something held for placing.
     c("placingHint", "placing", t(M.placing), [BAR_CONTEXT.loaded], {
