@@ -18,10 +18,9 @@
  */
 
 // The Export PDF dialog's editor events: the open/close bus the commands
-// and toolbars drive, and the channel a finished export's findings go out
-// on (the Preflight panel and Publication health read the last run's).
+// and toolbars drive. What an export found goes to the check-result store
+// (`state/check-results.ts`), with its job and revision.
 
-import type { PreflightFinding } from "@paged-media/client";
 import {
   createEmitter,
   scoped,
@@ -39,67 +38,6 @@ export function notifyExportPdfDialog(
   action: DialogAction,
 ): void {
   scope.get(DIALOG).emit(action);
-}
-
-/** What an export checked: the run, the document and its revision when it
- *  started, the standard and the pages. A late reply is told from the
- *  current one by its run, and a result of a page range or another
- *  standard from a check of the whole document by its pages and standard
- *  (the Direct Layout plan, track PP, R05 interim). */
-export interface PdfExportJob {
-  /** The run's token (`nextPdfRun`): a later run has a larger one. */
-  run: number;
-  /** The document exported (`client.openDocument` at the start). */
-  docId: string | null;
-  /** The revision exported (`client.editMark` at the start). */
-  editMark: number;
-  standard: "pdfx4" | "pdf17";
-  /** 0-based first and last page; null for the document's first and last. */
-  pageFrom: number | null;
-  pageTo: number | null;
-  /** The document and its revision when the export settled. */
-  settled: { docId: string | null; editMark: number };
-}
-
-/** What a finished export found (the Preflight panel and Publication
- *  health show the last run's findings), and what it checked. */
-export interface PdfExportFindings {
-  findings: PreflightFinding[];
-  diagnostics: string[];
-  job: PdfExportJob;
-}
-export const EXPORTED = scoped("exportPdfResults", () => ({
-  emitter: createEmitter<PdfExportFindings>(),
-  last: null as PdfExportFindings | null,
-  runs: 0,
-}));
-
-/** A new run token of `scope`'s PDF exports and checks: one counter for the
- *  dialog's exports and the Preflight checks, so their replies can be
- *  ordered. */
-export function nextPdfRun(scope: EditorScope): number {
-  return ++scope.get(EXPORTED).runs;
-}
-
-/** Hear every PDF export `scope`'s dialog finishes, starting with the last
- *  one if there was one; returns the unlisten. */
-export function onPdfExported(
-  scope: EditorScope,
-  listener: (result: PdfExportFindings) => void,
-): () => void {
-  const slot = scope.get(EXPORTED);
-  if (slot.last) listener(slot.last);
-  return slot.emitter.subscribe(listener);
-}
-
-/** Tell `scope`'s listeners a dialog export finished (`onPdfExported`). */
-export function notePdfExported(
-  scope: EditorScope,
-  result: PdfExportFindings,
-): void {
-  const slot = scope.get(EXPORTED);
-  slot.last = result;
-  slot.emitter.emit(result);
 }
 
 /** The feedback key of the export's result (one toast, updated). */

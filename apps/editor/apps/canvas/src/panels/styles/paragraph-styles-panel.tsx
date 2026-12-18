@@ -31,6 +31,7 @@ import { useObjectField } from "@paged-media/shell";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { EditStyleSection } from "../../style-review/edit-style";
 import { StyleApplyPanel } from "./style-apply";
 
 const M = defineMessages("app.paragraphStylesPanel", {
@@ -44,8 +45,14 @@ export function ParagraphStylesPanel() {
     path: "appliedParagraphStyle",
     scope: "content",
   });
+  // "Edit style…" reviews the applied style's shared definition (16.05).
+  const appliedId =
+    applied.value?.type === "text" ? (applied.value.value as string) : "";
   return (
     <div className="p-0" data-paragraph-styles-panel="ready">
+      <EditStyleSection
+        style={appliedId ? `style:paragraph/${appliedId}` : null}
+      />
       <StyleApplyPanel
         collection="paragraphStyles"
         applied={applied}

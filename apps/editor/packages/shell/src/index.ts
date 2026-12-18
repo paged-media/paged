@@ -272,6 +272,24 @@ export {
   type TargetIdentity,
   type TargetRequest,
 } from "./state/target-identity";
+// What a style reaches and what a change of it moves (16.05, 16.06, 09.20,
+// 13.15): the one impact model of every shared-definition edit.
+// "Edit style…" as a review and its faces (16.05, 16.06, 09.20).
+export * from "./style-review";
+export {
+  createStyleImpactCheck,
+  describesNow,
+  reviewPages,
+  styleImpactOf,
+  type DocumentRevision,
+  type StyleChangeDraft,
+  type StyleImpact,
+  type StyleImpactCheck,
+  type StyleImpactCheckOptions,
+  type StyleImpactClient,
+  type StyleImpactRequest,
+  type StyleImpactState,
+} from "./state/style-impact";
 export {
   bindLocationCamera,
   locationText,
@@ -903,11 +921,14 @@ export {
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";
+export { useFeedbackWiring } from "./shell/wiring/useFeedbackWiring";
 export { setEngineRestart } from "./chrome/EngineFailureNotice";
 export {
+  lockRefusalOf,
   mutateReported,
   refusedMutationReport,
   setMutationReportSink,
+  type LockRefusal,
 } from "./state/mutate-reported";
 export {
   DialogErrorBoundary,
@@ -1053,14 +1074,14 @@ export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
+export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
 export {
-  nextPdfRun,
   notifyExportPdfDialog,
-  onPdfExported,
   PDF_EXPORT_FEEDBACK_KEY,
-  type PdfExportFindings,
-  type PdfExportJob,
 } from "./chrome/export-pdf/dialog-events";
+// The check results (Direct Layout plan §3): layout, PDF and file claims,
+// each with its job, revision, run time and findings (checks.ts).
+export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
@@ -1681,9 +1702,11 @@ export {
   type FieldDraftStore,
 } from "./catalog/field-draft";
 export {
-  EXPLAIN_PROPERTY,
+  clearPropertyMutation,
+  lockOwnerOf,
   provenanceOf,
   usePropertyProvenance,
+  useResetProperty,
   withProvenance,
   type PropertyProvenance,
 } from "./catalog/property-provenance";

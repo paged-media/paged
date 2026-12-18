@@ -103,6 +103,8 @@ const M = defineMessages("app.assetExportPanel", {
   exportAll: "Export all",
   exporting: "Exporting {done} of {total}…",
   vectorNote: "SVG and PDF ignore the scale.",
+  clash:
+    "{count, plural, one {# name clashes} other {# names clash}}, counted up: {names}",
 });
 
 const FORMAT_LABEL: Record<AssetFormat, string> = {
@@ -200,6 +202,10 @@ export function AssetExportPanel() {
     planFiles(list, state.settings).length;
 
   const usesJpeg = state.settings.some((s) => s.format === "jpeg");
+  // A clash is said before the export runs, never only renumbered.
+  const clashes = planFiles(state.assets, state.settings).filter(
+    (f) => f.clashesWith !== undefined,
+  );
 
   return (
     <div data-asset-export-panel="ready" className="flex flex-col">
@@ -386,6 +392,20 @@ export function AssetExportPanel() {
         </label>
       </section>
       <section className="flex flex-col gap-2 px-[14px] pb-3">
+        {clashes.length > 0 ? (
+          <div
+            className="pg-ui-xs"
+            data-asset-name-clash={clashes.length}
+            style={{ color: "var(--status-review)" }}
+          >
+            {strings.t(M.clash, {
+              count: clashes.length,
+              names: clashes
+                .map((f) => `${f.clashesWith} → ${f.fileName}`)
+                .join(", "),
+            })}
+          </div>
+        ) : null}
         <div className="flex gap-2">
           <button
             type="button"

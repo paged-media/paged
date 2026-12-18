@@ -17,24 +17,18 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// What the shelf says about the layout checks (the brief's 07.11), as far
-// as today's state goes. The publication's own reads (links, overset
-// stories, fonts, images, import losses; state/publication-issues.ts) are
-// placed again after every edit: they are the layout check. The shelf
-// says what they found and when, takes the result away the moment an edit
-// lands (until the reads are placed again), keeps the previous counts
-// labelled as previous, and never claims anything about an exported PDF:
-// the last export's own findings (`output-standard`) are not a layout
-// result and are left to Publication health.
-//
-// What this does not do yet: name the job a check ran against (profile,
-// range, data set, link state) and the revision it checked. That is the
-// CheckResult store's (Direct Layout plan §3, track PN), which replaces
-// this reading.
+// What the shelf says about the layout checks (the brief's 07.11): the
+// layout check's result in the check-result store (state/check-results.ts;
+// the reads of links, overset stories, fonts and images, run after edits by
+// the canvas app). The shelf states what was checked, over which pages and
+// revision and when; takes the result away the moment an edit lands (the
+// store's "Changed since check"), keeps the previous counts labelled as
+// previous, and never claims anything about an exported PDF: that is the
+// PDF check's, which Preflight and Health state.
 
 import { defineMessages } from "@paged-media/strings";
 
-import type { PublicationIssue } from "../../state/publication-issues";
+import type { CheckView } from "../../state/check-results";
 
 export const STATUS = defineMessages("shell.directLayout.status", {
   layoutChecks: "Layout checks",
@@ -43,17 +37,23 @@ export const STATUS = defineMessages("shell.directLayout.status", {
   warnings: "{count, plural, one {# warning} other {# warnings}}",
   unchecked: "Not checked",
   stale: "Changed since check",
+  failed: "Check failed",
+  lastCompleted: "Last completed check",
+  coverage: "Coverage · {pages}",
+  revision: "Revision {revision}",
   checkedNow: "checked just now",
   checkedMinutes:
     "{count, plural, one {checked # minute ago} other {checked # minutes ago}}",
   checkedHours:
     "{count, plural, one {checked # hour ago} other {checked # hours ago}}",
-  staleDetail: "The document changed after this check. Results need updating.",
+  staleDetail:
+    "The document changed in revision {revision}, after this check. Results need updating.",
   previous: "Previous results: {result}",
-  pdf: "The exported PDF needs its own check.",
+  pdf: "The exported PDF still needs its own verification.",
 });
 
-export type CheckTone = "unchecked" | "stale" | "error" | "warning" | "clear";
+export type CheckTone =
+  "unchecked" | "stale" | "failed" | "error" | "warning" | "clear";
 
 export interface CheckStatus {
   readonly tone: CheckTone;
@@ -63,34 +63,37 @@ export interface CheckStatus {
   readonly warnings: number;
   /** Whole minutes since the check, or null before the first. */
   readonly minutesAgo: number | null;
+  /** The revision the result describes, and the one an edit moved to. */
+  readonly revision: number | null;
+  readonly now: number | null;
 }
 
-/** The status the shelf shows. `editedAfter` is the check count an edit
- *  landed after (null: none since mounting); the result is stale while no
- *  check has followed it. */
-export function checkStatusOf(input: {
-  readonly issues: readonly PublicationIssue[];
-  readonly checkedAt: number | null;
-  readonly checks: number;
-  readonly editedAfter: number | null;
-  readonly now: number;
-}): CheckStatus {
-  const layout = input.issues.filter((i) => i.kind !== "output-standard");
-  const errors = layout.filter((i) => i.severity === "error").length;
-  const warnings = layout.filter((i) => i.severity === "warning").length;
+/** The status the shelf shows, from the layout check's view. */
+export function checkStatusOf(view: CheckView, now: number): CheckStatus {
+  const findings = view.result?.findings ?? [];
+  const errors = findings.filter((f) => f.severity === "error").length;
+  const warnings = findings.filter((f) => f.severity === "warning").length;
+  const at = view.result?.at ?? null;
   const minutesAgo =
-    input.checkedAt === null
-      ? null
-      : Math.max(0, Math.floor((input.now - input.checkedAt) / 60_000));
+    at === null ? null : Math.max(0, Math.floor((now - at) / 60_000));
   const tone: CheckTone =
-    input.checkedAt === null
-      ? "unchecked"
-      : input.editedAfter !== null && input.editedAfter >= input.checks
-        ? "stale"
-        : errors > 0
-          ? "error"
-          : warnings > 0
-            ? "warning"
-            : "clear";
-  return { tone, errors, warnings, minutesAgo };
+    view.status === "failed"
+      ? "failed"
+      : view.result === null
+        ? "unchecked"
+        : view.status === "changed"
+          ? "stale"
+          : errors > 0
+            ? "error"
+            : warnings > 0
+              ? "warning"
+              : "clear";
+  return {
+    tone,
+    errors,
+    warnings,
+    minutesAgo,
+    revision: view.result?.revision ?? null,
+    now: view.now?.revision ?? null,
+  };
 }
