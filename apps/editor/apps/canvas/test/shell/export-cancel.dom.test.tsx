@@ -18,10 +18,13 @@
  */
 
 // Export in progress, cancelled (Direct Layout 13.20; editor ADR 1221,
-// amended 2026-12-17), over the real engine: Cancel while page 36 is being
-// written ends the export session before page 37, nothing is handed to the
-// browser as a download, and the preset stays chosen for a retry. A
-// finished export says "Download started", never that a file was written.
+// amended 2026-12-17), over the real engine: Cancel while page 36 of a
+// press export (PDF/X-4) is being written ends the export session before
+// page 37, nothing is handed to the browser as a download, and the press
+// preset stays chosen for a retry. The document is a new blank one, which
+// declares no CMYK working space: the press preset takes the profile the
+// engine already holds as its output intent. A finished export says
+// "Download started", never that a file was written.
 
 import { act, cleanup, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -54,14 +57,23 @@ async function until(check: () => boolean, what: string) {
   throw new Error(`never: ${what}`);
 }
 
+/** A license-clear CMYK profile (a naive ink model, no copyright). */
+const PROFILE = new Uint8Array(
+  await Bun.file(
+    new URL("../../demos/assets/demo-cmyk.icc", import.meta.url),
+  ).arrayBuffer(),
+);
+
 describe("Direct Layout 13.20: Export in progress", () => {
-  test("Cancel while page 36 is written ends the session before page 37; no PDF is downloaded and the preset stays for a retry", async () => {
+  test("DL-13.20 — Cancel while page 36 of a press export is written ends the session before page 37; no PDF is downloaded and the press preset stays for a retry", async () => {
     const s = await mountFileShell();
-    // A 40-page proof, opened as a file.
+    // A 40-page blank document, opened as a file; the engine holds a CMYK
+    // profile (a host's, or one loaded before) the document does not name.
     await s.client.newBlankDocument(612, 792, undefined, { pages: 40 });
     const bytes = await s.client.exportPaged();
     await s.open(countingHandle("Proof.paged", bytes));
     expect(await s.pageCount()).toBe(40);
+    await s.client.registerColorProfile("Press CMYK", PROFILE);
 
     // Count the pages the engine writes, and press Cancel while the 36th
     // is being written.
@@ -91,12 +103,22 @@ describe("Direct Layout 13.20: Export in progress", () => {
       await settle();
       const preset = q<HTMLSelectElement>("[data-export-preset]")!;
       await act(async () => {
-        fireEvent.change(preset, { target: { value: "builtin:print" } });
+        fireEvent.change(preset, { target: { value: "builtin:press" } });
       });
+      // PDF/X-4, with the held profile as its output intent.
+      expect(q<HTMLSelectElement>("[data-export-standard]")!.value).toBe(
+        "pdfx4",
+      );
+      expect(q<HTMLSelectElement>("[data-export-profile]")!.value).toBe(
+        "Press CMYK",
+      );
       await until(
         () =>
           q("[data-export-dialog]")?.hasAttribute("data-export-ready") ?? false,
         "the export is ready",
+      );
+      expect(q("[data-export-dialog]")?.textContent).toContain(
+        "PDF/X-4 embeds Press CMYK as its output intent.",
       );
       await act(async () => {
         fireEvent.click(q("[data-export-confirm]")!);
@@ -115,7 +137,7 @@ describe("Direct Layout 13.20: Export in progress", () => {
       expect(q("[data-export-dialog]")).not.toBeNull();
       expect(q("[data-export-dialog]")?.textContent).toContain("cancel");
       expect(q<HTMLSelectElement>("[data-export-preset]")!.value).toBe(
-        "builtin:print",
+        "builtin:press",
       );
       expect(q("[data-export-dialog]")?.hasAttribute("data-export-ready")).toBe(
         true,

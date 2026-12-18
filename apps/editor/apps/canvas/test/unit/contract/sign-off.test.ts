@@ -31,7 +31,12 @@ import {
   type PagedEditor,
 } from "@paged-media/shell";
 
-import { approvePublication, askSignOff } from "../../../src/contract/sign-off";
+import {
+  approvePublication,
+  askSignOff,
+  currentPagesDigest,
+  signaturesOn,
+} from "../../../src/contract/sign-off";
 import {
   attachSignOffSurface,
   editorPublication,
@@ -332,6 +337,52 @@ describe("the sign-off [data.sign-off]", () => {
       "blocked: contract.page: x",
       "blocked: this editor has no dialog to ask for a sign-off",
     ]);
+  });
+
+  test("the pages' digest is read whole, as the engine writes a signature's", async () => {
+    // 2^64 - 59: past what a JavaScript number holds exactly.
+    const client = {
+      executeScript: async () => ({
+        output: [
+          '{"pageDigests":{"p1":7},"combined":18446744073709551557,"stateHash":"ab"}',
+        ],
+        error: null,
+      }),
+    };
+    expect(await currentPagesDigest(client)).toBe("ffffffffffffffc5");
+    expect(
+      await currentPagesDigest({
+        executeScript: async () => ({
+          output: ['{"pageDigests":{},"combined":5,"stateHash":""}'],
+          error: null,
+        }),
+      }),
+    ).toBe("0000000000000005");
+    expect(
+      await currentPagesDigest({
+        executeScript: async () => ({ output: [], error: "no document" }),
+      }),
+    ).toBeNull();
+  });
+
+  test("a signature on pages that changed since is retired, once per name", () => {
+    const sig = (by: string, digest: string) => ({ by, digest });
+    expect(
+      signaturesOn(
+        [sig("Ada Reader", "a"), sig("Bo", "b"), sig("ada  reader", "a")],
+        "b",
+      ),
+    ).toEqual({ current: ["Bo"], retired: ["Ada Reader"] });
+    // Signed again on these pages: not retired.
+    expect(signaturesOn([sig("Ada", "a"), sig("Ada", "b")], "b")).toEqual({
+      current: ["Ada"],
+      retired: [],
+    });
+    // No digest to compare with: every signature is shown as it stands.
+    expect(signaturesOn([sig("Ada", "a")], null)).toEqual({
+      current: ["Ada"],
+      retired: [],
+    });
   });
 
   test("a release's name has no spaces", () => {

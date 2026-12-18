@@ -134,12 +134,7 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "media.paged.slide.command.export",
     "File/Other formats/Export presentation…",
   ),
-  row(
-    "File/Package…",
-    "paged.soon.file-package-",
-    "File/Package for handoff…",
-    { reserved: true },
-  ),
+  row("File/Package…", "paged.file.package", "File/Package for handoff…"),
   row("File/Print…", "paged.file.print", "File/Print…"),
   row(
     "File/Save as template…",

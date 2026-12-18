@@ -67,7 +67,6 @@ import {
   findStoreOf,
   goToHit,
   patchFind,
-  replaceAll,
   replaceCurrent,
   runSearch,
   setFindOptions,
@@ -75,6 +74,7 @@ import {
   type FindState,
   type FindStatus,
 } from "./find-state";
+import { ReplaceAllReview } from "./replace-all-review";
 
 export const M = defineMessages("app.find", {
   dialogTitle: "Find and replace",
@@ -278,6 +278,16 @@ function FindReplaceForm() {
   const characterStyles = useCollection<StyleRow>("characterStyles") ?? [];
   const [field, setField] = useState<"find" | "replace">("find");
   const [busy, setBusy] = useState(false);
+  // Direct Layout 13.08: Replace All opens its review first.
+  const [review, setReview] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const reviewed = useRef(false);
+  useEffect(() => {
+    if (review || !reviewed.current) return;
+    host.current
+      ?.querySelector<HTMLElement>('[data-find-action="replaceAll"]')
+      ?.focus();
+  }, [review]);
   const close = () => patchFind(store, { dialog: false });
   const set = (patch: Partial<FindOptions>) => setFindOptions(store, patch);
   const act = (run: (d: FindDeps) => Promise<unknown>) => {
@@ -287,8 +297,34 @@ function FindReplaceForm() {
   };
   const empty = o.find.length === 0;
 
+  if (review && deps) {
+    return (
+      <div
+        ref={host}
+        role="dialog"
+        aria-labelledby="find-replace-title"
+        data-find-dialog=""
+        data-panel-host=""
+        style={dialog}
+      >
+        <FocusScope restoreFocus>
+          <ReplaceAllReview
+            deps={deps}
+            store={store}
+            scope={o.scope}
+            onBack={() => {
+              reviewed.current = true;
+              setReview(false);
+            }}
+          />
+        </FocusScope>
+      </div>
+    );
+  }
+
   return (
     <div
+      ref={host}
       role="dialog"
       aria-labelledby="find-replace-title"
       data-find-dialog=""
@@ -451,7 +487,9 @@ function FindReplaceForm() {
             id="replaceAll"
             label={strings.t(M.replaceAll)}
             disabled={empty || busy}
-            run={() => act((d) => replaceAll(d, store))}
+            run={() => {
+              if (deps && !busy) setReview(true);
+            }}
           />
           <Action id="close" label={strings.t(M.close)} run={close} />
         </div>

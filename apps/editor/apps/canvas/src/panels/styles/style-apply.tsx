@@ -22,7 +22,9 @@
 // archetype with the live wire: items from the named collection, the
 // applied style from the `applied*Style` binding, apply through the same
 // SetElementProperty arm the old collection-select used, and New / Delete
-// through the collection-mutation ops.
+// through the collection-mutation ops. Redefine is the family panel's
+// (`onRedefine`; Paragraph Styles redefines from the selection, 13.15);
+// without one ApplyList shows no Redefine.
 //
 // ADR 323 — the applied style is an object-model field: read/written
 // through `host.objects` (`appliedParagraphStyle` / `…Character…` /
@@ -104,6 +106,9 @@ export interface StyleApplyPanelProps {
   /** Instead of applying, `onApply` (the object styles' eligible
    *  targets). */
   onApply?: (selfId: string) => void;
+  /** Redefine the applied style from the selection (13.15); without it
+   *  the list's Redefine stays the disabled seam. */
+  onRedefine?: (() => void) | null;
 }
 
 function unwrapAppliedId(v: Value | null): string {
@@ -136,6 +141,7 @@ export function StyleApplyPanel({
   appliedOverride = false,
   appliedDetail,
   onApply,
+  onRedefine,
 }: StyleApplyPanelProps) {
   const scope = useEditorScope();
   const strings = useStrings();
@@ -211,6 +217,7 @@ export function StyleApplyPanel({
         collection={collection}
         onApply={apply}
         onNew={onNew}
+        onRedefine={onRedefine ?? undefined}
         onDelete={onDelete}
         testId={testId}
       />

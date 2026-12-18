@@ -86,3 +86,16 @@ in story order, not grouped by page, and Replace all cannot tell locked, hidden 
 matches apart or count the eligible ones before the batch runs; the panel says so under its list.
 Tests: `apps/canvas/test/panels/find-replace.dom.test.tsx` and
 `apps/canvas/test/unit/find/find-model.test.ts`.
+
+## Amendment (2026-12-18): Replace All is reviewed before it runs
+
+Amended 2026-12-18 by Direct Layout track DG-2 (13.08), see
+[ADR 1248](1248-direct-layout-decisions.md). Replace All no longer writes at once: it opens a
+review in the dialog's place (`find/replace-all-review.tsx`). The review counts the matches the
+engine finds, shows the first one before and after (the replacement as it resolves: the specials,
+the found text, a group), lists the matches by page and paragraph style, and says what the search
+includes (the story or every story; table cells and notes are outside it, as above). Back to Find
+has the focus, and Escape is Back. A document edit while the review is open makes the count stale:
+Replace waits until the review has counted again and names the new count ("Replace 4"). Replace is
+still the engine's one `findReplace`, one undo step; the dialog then shows its status. Tests:
+`apps/canvas/test/panels/find-replace.dom.test.tsx` (DL-13.08) and the `doc-word-editing` journey.

@@ -67,6 +67,8 @@ export const DETACHED_REPLY_KINDS: ReadonlySet<string> = new Set([
   "exportIdml",
   "exportPaged",
   "exportSwatchLibrary",
+  // v92 — a package's files, one buffer.
+  "requestPackagePlan",
 ]);
 
 /** The part of the engine the detached door needs. The two detached

@@ -21,7 +21,9 @@
 //
 // The shared style-manager surface (style-apply.tsx → shell ApplyList):
 // style rows apply through the `(StoryRange, AppliedParagraphStyle)` arm;
-// New/Delete ride createParagraphStyle / deleteParagraphStyle.
+// New/Delete ride createParagraphStyle / deleteParagraphStyle. Redefine
+// takes the selected words' local values into the style ("Apply style
+// changes?", 13.15).
 //
 // Direct Layout, the Styles browser (the brief's 16.05): the family tabs,
 // a search, the applied style with its use count and its "+" when the
@@ -29,10 +31,14 @@
 // each local value beside the style's, reset one value at a time
 // (local-differences.tsx). "Edit style…" reviews the shared definition.
 
-import { useObjectField } from "@paged-media/shell";
+import {
+  useObjectField,
+  useOptionalContentSelection,
+} from "@paged-media/shell";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { useRedefineStyle } from "../../style-review/apply-style-changes";
 import { EditStyleSection } from "../../style-review/edit-style";
 import { LocalDifferences, useLocalDifferences } from "./local-differences";
 import { StyleApplyPanel } from "./style-apply";
@@ -56,6 +62,13 @@ export function ParagraphStylesPanel() {
   const style = appliedId ? `style:paragraph/${appliedId}` : null;
   const uses = useStyleUses(style);
   const local = useLocalDifferences();
+  // Redefine from the selected words (13.15): "Apply style changes?".
+  const redefine = useRedefineStyle();
+  const words = useOptionalContentSelection()?.contentSelection ?? null;
+  const range =
+    words && !words.cell && words.end > words.start
+      ? `storyRange:${words.storyId}@${words.start}..${words.end}`
+      : null;
   return (
     <div className="p-0" data-paragraph-styles-panel="ready">
       <StylesBrowserTabs family="paragraph" />
@@ -76,6 +89,7 @@ export function ParagraphStylesPanel() {
             ? strings.t(M.uses, { uses: uses.uses, pages: uses.pages })
             : undefined
         }
+        onRedefine={range ? () => void redefine(range) : null}
       />
     </div>
   );

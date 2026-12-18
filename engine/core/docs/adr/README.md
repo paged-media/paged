@@ -289,6 +289,7 @@ is not written yet.
 | [1387](1387-kept-text-is-an-override-keyed-by-record.md) | Kept text is an override in the recipe, keyed by its record and reviewed when the data changes (`data.override.conflict`); `paged data override` (PM-0023) | Accepted 2026-12-13 |
 | [1388](1388-a-sign-off-is-an-engine-operation.md) | A sign-off is an engine operation (`paged sign-off`, `doc.signOff`): the contract is met, a name signs the pages, two different names where the contract asks for a second person; a name is recorded as typed; a plug-in's run is refused (PM-0023) | Accepted 2026-12-16 |
 | [1389](1389-protocol-91-revisions-provenance-and-dry-run-reads.md) | Protocol 91: every change reply carries `{docId, revision}`, a PDF export holds for the revision it began at and echoes its job, a finding names its item; `clearProperty`; provenance by path, batched, per run; style impact (uses, overriding uses, a dry run's changed pages); overset lines; the face a missing one is set in; text defaults in the document; `cancelLoad` | Accepted 2026-12-17 |
+| [1392](1392-a-package-is-the-engines-plan.md) | A package is the engine's plan (protocol 92, `RequestPackagePlan`): its files by path and its report, the safe names and the font licence rule decided once; `paged package` and the editor write it | Accepted 2026-12-17 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

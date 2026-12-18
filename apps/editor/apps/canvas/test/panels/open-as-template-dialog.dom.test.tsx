@@ -156,7 +156,7 @@ describe("paged.template.openAsTemplate", () => {
     expect(await h.client.templateFields()).toEqual([]);
   });
 
-  test("three fields made, Credit left out, Issue number kept; one undo restores the fields, the text and the tags", async () => {
+  test("DL-13.04 — three fields made, Credit left out, Issue number kept; one undo restores the fields, the text, the tags and each tagged range's extent", async () => {
     const h = await mountPanel(OpenAsTemplateDialog, {
       id: "paged.template.openAsTemplate",
       document: "blank",
@@ -224,8 +224,7 @@ describe("paged.template.openAsTemplate", () => {
       ).payload.content.paragraphs
         .map((p) => p.runs.map((x) => x.text).join(""))
         .join("\n");
-    // The tags by name and kind of target. (A tagged range's extent is
-    // not compared: see the open item below.)
+    // The tags by name and kind of target.
     const derived = async () =>
       (
         await h.client.derivedTemplateFields({
@@ -243,8 +242,22 @@ describe("paged.template.openAsTemplate", () => {
       )
         .map((r) => r.field.name)
         .sort();
+    // Each tagged range of the story, by its tag, with its extent.
+    const ranges = async () =>
+      (
+        (await h.client.collection("xmlElements")) as readonly {
+          tag: string;
+          storyId?: string | null;
+          range?: [number, number] | null;
+        }[]
+      )
+        .filter((e) => e.storyId === text.storyId && e.range)
+        .map((e) => `${e.tag}:${e.range![0]}-${e.range![1]}`)
+        .sort();
     await h.client.setSessionPolicy({ role: "editor", overrides: [] });
     const textBefore = await storyText();
+    const rangesBefore = await ranges();
+    expect(rangesBefore).toEqual(["Author:6-11", "Credit:12-18"]);
     const tagsBefore = await derived();
     expect(tagsBefore).toHaveLength(4);
     expect(await fieldNames()).toEqual(["issue"]);
@@ -275,10 +288,8 @@ describe("paged.template.openAsTemplate", () => {
     expect(await fieldNames()).toEqual(["issue"]);
     expect(await storyText()).toBe(textBefore);
     expect(await derived()).toEqual(tagsBefore);
-    // Direct Layout 13.04 asks that one undo restore the tagged ranges as
-    // they were. Today the engine's undo of Open as template brings back
-    // the text and the tag, but a tagged range comes back collapsed to its
-    // start ("world", 6–11, returns as 6–6); the study is claimed once a
-    // range's extent survives the undo.
+    // The range made a field and the one left out keep their extents
+    // ("world", 6–11, does not come back as 6–6).
+    expect(await ranges()).toEqual(rangesBefore);
   });
 });

@@ -593,15 +593,7 @@ pub fn font_files_from_paths(paths: &[std::path::PathBuf]) -> Vec<FontFile> {
         let Some((family, style)) = font_identity(&bytes) else {
             continue;
         };
-        let embedding = ttf_parser::Face::parse(&bytes, 0)
-            .ok()
-            .and_then(|f| f.permissions())
-            .map(|p| match p {
-                ttf_parser::Permissions::Installable => "installable",
-                ttf_parser::Permissions::Restricted => "restricted",
-                ttf_parser::Permissions::PreviewAndPrint => "preview-and-print",
-                ttf_parser::Permissions::Editable => "editable",
-            });
+        let embedding = font_embedding(&bytes);
         out.push(FontFile {
             path,
             family,
@@ -611,6 +603,22 @@ pub fn font_files_from_paths(paths: &[std::path::PathBuf]) -> Vec<FontFile> {
         });
     }
     out
+}
+
+/// A face's OS/2 `fsType` embedding permission: `installable`,
+/// `restricted`, `preview-and-print` or `editable`; `None` when the face
+/// carries no OS/2 table (or is a woff container). What a package copies
+/// is decided on it (engine ADR 1392).
+pub fn font_embedding(bytes: &[u8]) -> Option<&'static str> {
+    ttf_parser::Face::parse(bytes, 0)
+        .ok()
+        .and_then(|f| f.permissions())
+        .map(|p| match p {
+            ttf_parser::Permissions::Installable => "installable",
+            ttf_parser::Permissions::Restricted => "restricted",
+            ttf_parser::Permissions::PreviewAndPrint => "preview-and-print",
+            ttf_parser::Permissions::Editable => "editable",
+        })
 }
 
 /// The `(family, style)` a face claims for itself: the typographic

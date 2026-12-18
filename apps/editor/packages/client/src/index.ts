@@ -52,6 +52,8 @@ export {
   type UndoLog,
 } from "./client";
 
+export type { PackageContents, PackageReport } from "./client-impl/api";
+
 // Wire-format types — re-exports of the tsify-generated types from
 // `crates/paged-canvas/src/channel.rs`. See `./protocol.ts`.
 export * from "./protocol";

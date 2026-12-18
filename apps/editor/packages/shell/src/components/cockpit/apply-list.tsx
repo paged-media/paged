@@ -224,7 +224,7 @@ export function ApplyList({
           {onRedefine && (
             <FooterIconBtn
               icon="ui-check"
-              label={strings.t(M.redefineStyle)}
+              label={strings.t(M.redefineFromSelection)}
               action="redefine"
               onClick={onRedefine}
             />

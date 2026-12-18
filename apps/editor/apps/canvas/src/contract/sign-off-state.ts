@@ -42,9 +42,15 @@ export interface PendingSignOff {
   readonly note: string;
   /** The release's suggested name; null: the editor keeps no library. */
   readonly release: string | null;
-  /** The contract asks for a second person; who has signed so far. */
+  /** The contract asks for a second person; who has signed these pages,
+   *  as they are now. */
   readonly secondPerson: boolean;
   readonly signedBy: readonly string[];
+  /** Who signed the pages as they were before a change: those signatures
+   *  no longer count, and each must be given again (engine ADR 1388). */
+  readonly retired: readonly string[];
+  /** The document's revision the signature is for. */
+  readonly revision: number;
   /** Errors the contract says nothing about: shown, they do not block. */
   readonly otherErrors: readonly string[];
   answer(answer: SignOffAnswer | null): void;

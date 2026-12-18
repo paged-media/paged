@@ -80,7 +80,7 @@ export const APPLY_LIST = defineMessages("shell.applyList", {
   next: "Next:",
   overrides: "Local differences from the style",
   newStyle: "New style",
-  redefineStyle: "Redefine style from selection",
+  redefineFromSelection: "Redefine style from selection…",
   deleteStyle: "Delete style",
 });
 

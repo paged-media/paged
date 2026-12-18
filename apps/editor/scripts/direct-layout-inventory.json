@@ -2711,7 +2711,7 @@
       "source": "apps/editor/apps/canvas/src/panels/template/open-as-template-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/template/open-as-template-dialog.tsx` (one undo step)",
       "delta": "Selecting a tag reveals its frame or range; show existing fields retained."
     },
@@ -2750,7 +2750,7 @@
       "source": "apps/editor/apps/canvas/src/find/find-ui.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "verify",
+      "status": "done",
       "observed": "`find/*` (ADR 303: modeless, first press finds)",
       "delta": "Style filters and special-character insert, if missing."
     },
@@ -2763,7 +2763,7 @@
       "source": "apps/editor/apps/canvas/src/find/find-commands.ts",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`find-state.ts:282` (one engine `findReplace`, one undo step)",
       "delta": "Before/after review with per-page counts; a document edit invalidates the count."
     },
@@ -2854,7 +2854,7 @@
       "source": "apps/editor/apps/canvas/src/panels/style-options-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`style-options-panel.tsx`: no scope preview",
       "delta": "Needs an engine query for the style's uses and pages, plus a draft preview. No capability found (unverified)."
     },
@@ -2893,7 +2893,7 @@
       "source": "apps/editor/apps/canvas/src/contract/sign-off-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`contract/sign-off-dialog.tsx`, `sign-off.ts`; engine `paged-cli/src/preflight.rs:sign_off` (engine ADR 1388: page digest, second person, `verified:false`)",
       "delta": "Capability exists. Show the revision and approval count; explain the retired first signature when the digest changed."
     },
@@ -2919,7 +2919,7 @@
       "source": "apps/editor/packages/shell/src/state/commands/export-commands.ts",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "same (page n of N, cancel between pages, ADR 272 close on success)",
       "delta": "Announcements to assistive tech per milestone (unverified)."
     },
@@ -2945,7 +2945,7 @@
       "source": "apps/editor/apps/canvas/src/panels/cockpit/export-center-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`cockpit-menus.ts:120` `soon(\"File/Package…\")`; Export Center row disabled",
       "delta": "Engine and host have it (`paged-cli/src/package.rs`, `paged_host::package`, engine ADR 1317, catalog op `paged.packageDocument`, fsType rule). The browser has no access to linked files: needs a directory-handle capability and a relink flow. Brief says keep it out of menus, so drop the `soon` seam."
     },
