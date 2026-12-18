@@ -38,7 +38,8 @@
       "media.paged.web.command.threadWebFlow",
       "media.paged.web.command.unthreadWebFlow",
       "media.paged.web.command.threadWebFlowNamed",
-      "media.paged.web.command.bakeWebFrame"
+      "media.paged.web.command.bakeWebFrame",
+      "media.paged.web.command.openWebSource"
     ],
     "editContexts": [
       {
