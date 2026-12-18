@@ -32,7 +32,6 @@ import {
   expect,
   test,
 } from "bun:test";
-import { covers } from "@paged-media/test-kit";
 
 import type { ImporterContribution } from "@paged-media/plugin-api";
 import { docBundle } from "@paged-media/doc";
@@ -119,7 +118,6 @@ const document = () =>
 
 describe.skipIf(!built)("paged.doc's Properties panel in the editor", () => {
   test("DL-26.02 — run 2 of paragraph 18 is edited and undone; paragraph 17, opening with the same words, keeps its text and formatting throughout", async () => {
-    covers("panel:media.paged.doc.panel.properties");
     const h: H = await mountModulePanel(docBundle, PANEL, {
       document: await document(),
     });

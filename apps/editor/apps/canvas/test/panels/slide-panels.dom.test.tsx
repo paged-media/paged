@@ -139,7 +139,6 @@ const fieldOf = (h: H, path: string) =>
 
 describe.skipIf(!built)("paged.slide's panels in the editor", () => {
   test("DL-28.04 — a 0.755 s duration and automatic advance off survive a reopen: the duration is unchanged and the delay reads Never, not 0 s", async () => {
-    covers("panel:media.paged.slide.panel.transition");
     const h = await mountModulePanel(slideBundle, PANEL.transition, {
       document: await deck(),
     });
@@ -199,10 +198,7 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
   });
 
   test("DL-28.03 — 13 in a 12-slide deck is refused with the range and slide 4 stays; 6 moves it to position 6", async () => {
-    covers(
-      "panel:media.paged.slide.panel.slide",
-      "command:media.paged.slide.command.moveSlideTo",
-    );
+    covers("command:media.paged.slide.command.moveSlideTo");
     // placeholders.pptx has 10 slides; two copies make 12.
     const bytes = await deck(async (_h, host) => {
       for (const n of [1, 2]) {
@@ -270,7 +266,6 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
   });
 
   test("DL-28.06 — a 900 × 600 pt deck reads 3:2 and its exact size; selecting a shape leaves the deck summary as it was", async () => {
-    covers("panel:media.paged.slide.panel.deck");
     // placeholders.pptx at 900 × 600 pt (12700 EMU a point).
     const pptx = replaceZipPart(
       new Uint8Array(readFileSync(PLACEHOLDERS)),
@@ -330,7 +325,6 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
   // plain frame (slide-resolve keeps no `p:ph` for a `p:pic`), so there is
   // no picture placeholder to select. The text half of the panel:
   test("the Placeholder panel leads with the role and the layout, keeps the index in Details and edits a title's text", async () => {
-    covers("panel:media.paged.slide.panel.placeholder");
     const h = await mountModulePanel(slideBundle, PANEL.placeholder, {
       document: await deck(),
     });

@@ -482,6 +482,10 @@ export function ListLeaf({ props }: LeafProps) {
     proposal?.targetId != null
       ? (labelById.get(proposal.targetId) ?? proposal.targetId)
       : null;
+  const listName =
+    typeof props.label === "string" && props.label !== ""
+      ? props.label
+      : (search?.placeholder ?? strings.t(LIST.entries));
   return (
     <LeafRow {...rowProps(props)}>
       <div
@@ -541,288 +545,305 @@ export function ListLeaf({ props }: LeafProps) {
             {strings.t(narrowed ? LIST.noMatch : LIST.noEntries)}
           </div>
         )}
-        {visible.map(({ row, i: source }, index) => {
-          const id = idOf(row, source);
-          const label = labelOf(row, source);
-          const secondary = fieldText(row, secondaryField);
-          const selected = selectedId === id;
-          const depth = tree?.depth.get(id) ?? 0;
-          const expandable = tree?.expandable.has(id) ?? false;
-          const expanded = tree?.expanded.has(id) ?? false;
-          const editing = editingId === id;
-          // The keyboard move's insertion line: above the row whose place
-          // the moved row takes when it moves up, below it moving down.
-          const insertAt =
-            proposal?.targetId === id
-              ? proposal.before
-                ? "before"
-                : "after"
-              : undefined;
-          const commitRename = () => {
-            const next = draft.trim();
-            setEditingId(null);
-            // No-ops are swallowed rather than spending an undo step.
-            if (next === "" || next === label) return;
-            rename?.onCommit(id, next);
-          };
-          return (
-            <div
-              key={id}
-              className="mb-px flex items-center gap-[6px] rounded-[7px] pr-[6px]"
-              data-list-row={id}
-              data-list-depth={tree ? depth : undefined}
-              data-selected={selected ? "true" : undefined}
-              data-highlighted={highlight === id ? "true" : undefined}
-              data-drop-target={dropId === id ? "true" : undefined}
-              data-insert={insertAt}
-              data-moving={proposal?.id === id ? "true" : undefined}
-              draggable={draggable && !editing}
-              onDragStart={
-                draggable
-                  ? (e) => {
-                      // Firefox refuses to start a drag without payload;
-                      // the id itself rides in React state (the drop
-                      // handler needs it synchronously anyway).
-                      e.dataTransfer.setData("text/plain", id);
-                      e.dataTransfer.effectAllowed = "move";
-                      setDragId(id);
-                    }
-                  : undefined
-              }
-              onDragEnd={
-                draggable
-                  ? () => {
-                      setDragId(null);
-                      setDropId(null);
-                    }
-                  : undefined
-              }
-              onDragOver={
-                draggable
-                  ? (e) => {
-                      // Without preventDefault the browser never fires
-                      // `drop` — the classic HTML5 DnD footgun.
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = "move";
-                      if (dropId !== id) setDropId(id);
-                    }
-                  : undefined
-              }
-              onDragLeave={
-                draggable
-                  ? () => setDropId((cur) => (cur === id ? null : cur))
-                  : undefined
-              }
-              onDrop={
-                draggable
-                  ? (e) => {
-                      e.preventDefault();
-                      const from =
-                        dragId ?? e.dataTransfer.getData("text/plain") ?? null;
-                      setDragId(null);
-                      setDropId(null);
-                      if (from && from !== id) reorder.onDrop(from, id);
-                    }
-                  : undefined
-              }
-              style={{
-                background: selected ? "var(--selected-bg)" : "transparent",
-                outline:
-                  dropId === id && dragId !== id
-                    ? "1px solid var(--pg-primary)"
-                    : undefined,
-                boxShadow:
-                  insertAt === "before"
-                    ? "inset 0 2px 0 var(--pg-primary)"
-                    : insertAt === "after"
-                      ? "inset 0 -2px 0 var(--pg-primary)"
+        {/* The rows are one composite with one tab stop: a tree, or a
+            list box of options; the arrows move inside it. */}
+        <div
+          role={tree ? "tree" : "listbox"}
+          aria-label={listName}
+          className="flex flex-col"
+          data-list-rows
+        >
+          {visible.map(({ row, i: source }, index) => {
+            const id = idOf(row, source);
+            const label = labelOf(row, source);
+            const secondary = fieldText(row, secondaryField);
+            const selected = selectedId === id;
+            const depth = tree?.depth.get(id) ?? 0;
+            const expandable = tree?.expandable.has(id) ?? false;
+            const expanded = tree?.expanded.has(id) ?? false;
+            const editing = editingId === id;
+            // The keyboard move's insertion line: above the row whose place
+            // the moved row takes when it moves up, below it moving down.
+            const insertAt =
+              proposal?.targetId === id
+                ? proposal.before
+                  ? "before"
+                  : "after"
+                : undefined;
+            const commitRename = () => {
+              const next = draft.trim();
+              setEditingId(null);
+              // No-ops are swallowed rather than spending an undo step.
+              if (next === "" || next === label) return;
+              rename?.onCommit(id, next);
+            };
+            return (
+              <div
+                key={id}
+                className="mb-px flex items-center gap-[6px] rounded-[7px] pr-[6px]"
+                data-list-row={id}
+                data-list-depth={tree ? depth : undefined}
+                data-selected={selected ? "true" : undefined}
+                data-highlighted={highlight === id ? "true" : undefined}
+                data-drop-target={dropId === id ? "true" : undefined}
+                data-insert={insertAt}
+                data-moving={proposal?.id === id ? "true" : undefined}
+                draggable={draggable && !editing}
+                onDragStart={
+                  draggable
+                    ? (e) => {
+                        // Firefox refuses to start a drag without payload;
+                        // the id itself rides in React state (the drop
+                        // handler needs it synchronously anyway).
+                        e.dataTransfer.setData("text/plain", id);
+                        e.dataTransfer.effectAllowed = "move";
+                        setDragId(id);
+                      }
+                    : undefined
+                }
+                onDragEnd={
+                  draggable
+                    ? () => {
+                        setDragId(null);
+                        setDropId(null);
+                      }
+                    : undefined
+                }
+                onDragOver={
+                  draggable
+                    ? (e) => {
+                        // Without preventDefault the browser never fires
+                        // `drop` — the classic HTML5 DnD footgun.
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        if (dropId !== id) setDropId(id);
+                      }
+                    : undefined
+                }
+                onDragLeave={
+                  draggable
+                    ? () => setDropId((cur) => (cur === id ? null : cur))
+                    : undefined
+                }
+                onDrop={
+                  draggable
+                    ? (e) => {
+                        e.preventDefault();
+                        const from =
+                          dragId ??
+                          e.dataTransfer.getData("text/plain") ??
+                          null;
+                        setDragId(null);
+                        setDropId(null);
+                        if (from && from !== id) reorder.onDrop(from, id);
+                      }
+                    : undefined
+                }
+                style={{
+                  background: selected ? "var(--selected-bg)" : "transparent",
+                  outline:
+                    dropId === id && dragId !== id
+                      ? "1px solid var(--pg-primary)"
                       : undefined,
-                opacity: dragId === id ? 0.5 : undefined,
-              }}
-            >
-              {tree && (
-                <button
-                  type="button"
-                  data-list-twisty={id}
-                  data-expanded={expandable ? String(expanded) : undefined}
-                  aria-label={
-                    expandable
-                      ? strings.t(expanded ? LIST.collapse : LIST.expand, {
-                          label,
-                        })
-                      : undefined
-                  }
-                  // A leaf's twisty is an invisible spacer: out of the
-                  // accessibility tree, like it is out of sight.
-                  aria-hidden={expandable ? undefined : true}
-                  tabIndex={-1}
-                  disabled={!expandable}
-                  className="shrink-0 cursor-pointer border-0 bg-transparent disabled:cursor-default"
-                  style={{
-                    // Indent lives on the twisty so the label column
-                    // stays a single truncating flex child.
-                    marginLeft: depth * 12,
-                    width: 16,
-                    height: 16,
-                    opacity: expandable ? 1 : 0,
-                    color: "var(--pg-muted-fg)",
-                  }}
-                  onClick={() => expandable && tree.onToggle(id)}
-                >
-                  <Icon
-                    name={expanded ? "ui-chevron-down" : "ui-chevron-right"}
-                    size={13}
-                  />
-                </button>
-              )}
-              {editing ? (
-                <input
-                  autoFocus
-                  data-list-rename={id}
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onBlur={commitRename}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      (e.target as HTMLInputElement).blur();
-                    } else if (e.key === "Escape") {
-                      setEditingId(null);
-                    }
-                  }}
-                  className="min-w-0 flex-1 rounded-[6px] border px-[8px] py-[5px] text-[12.5px] outline-none"
-                  style={{
-                    fontFamily: "var(--font-sans)",
-                    borderColor: "var(--pg-primary)",
-                    background: "var(--pg-bg)",
-                    color: "var(--pg-fg)",
-                  }}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-[9px] py-[6px] text-left"
-                  data-list-row-select
-                  // One tab stop: the highlighted row; the arrows reach
-                  // the others.
-                  tabIndex={highlight === id ? 0 : -1}
-                  aria-current={selected ? "true" : undefined}
-                  onFocus={() => {
-                    focusedRef.current = id;
-                    if (activeId !== id) setActiveId(id);
-                  }}
-                  onBlur={(e) => {
-                    const next = e.relatedTarget as Node | null;
-                    if (next) {
-                      if (!rootRef.current?.contains(next))
-                        focusedRef.current = null;
-                      return;
-                    }
-                    // Focus went nowhere: the user left (it stays gone),
-                    // or the DOM moved this row (a reorder, its undo) and
-                    // the layout effect gives it back in this same task.
-                    const was = focusedRef.current;
-                    setTimeout(() => {
-                      const root = rootRef.current;
-                      const active = root?.ownerDocument.activeElement ?? null;
-                      if (
-                        focusedRef.current === was &&
-                        !(active && root?.contains(active))
-                      )
-                        focusedRef.current = null;
-                    }, 0);
-                  }}
-                  onClick={() => select(id)}
-                  onDoubleClick={
-                    rename && !rename.disabled
-                      ? () => {
-                          setDraft(fieldText(row, rename.field) ?? label);
-                          setEditingId(id);
-                        }
-                      : undefined
-                  }
-                  // PN-357 (R22, ADR 255): F2 starts the same inline
-                  // rename from the keyboard (Enter stays "select").
-                  aria-keyshortcuts={rowShortcuts(
-                    Boolean(rename && !rename.disabled),
-                    Boolean(draggable),
-                  )}
-                  onKeyDown={(e) => {
-                    if (rename && !rename.disabled && e.key === "F2") {
-                      e.preventDefault();
-                      setDraft(fieldText(row, rename.field) ?? label);
-                      setEditingId(id);
-                      return;
-                    }
-                    onRowKey(e, id, index);
-                  }}
-                >
-                  <span
-                    className="block truncate text-[12.5px]"
-                    style={{
-                      fontFamily: "var(--font-sans)",
-                      color: selected ? "var(--pg-primary)" : "var(--pg-fg)",
-                    }}
-                  >
-                    {label}
-                  </span>
-                  {secondary != null && (
-                    <span
-                      className="block truncate text-[10.5px]"
-                      style={{
-                        fontFamily: "var(--font-value)",
-                        fontVariantNumeric: "tabular-nums",
-                        color: "var(--pg-muted-fg)",
-                      }}
-                      data-list-secondary
-                    >
-                      {secondary}
-                    </span>
-                  )}
-                </button>
-              )}
-              {actions.map((a) => {
-                // B2 — the row's own state picks the label. Resolved
-                // HERE because the leaf is the only tier holding the
-                // row: the schema declares the field, the renderer
-                // carries it, and this reads it.
-                const on = a.state
-                  ? Boolean(fieldAt(row, a.state.field))
-                  : null;
-                const actionLabel =
-                  on === false && a.state ? a.state.labelWhenOff : a.label;
-                const icon =
-                  on === false && a.iconWhenOff ? a.iconWhenOff : a.icon;
-                return (
+                  boxShadow:
+                    insertAt === "before"
+                      ? "inset 0 2px 0 var(--pg-primary)"
+                      : insertAt === "after"
+                        ? "inset 0 -2px 0 var(--pg-primary)"
+                        : undefined,
+                  opacity: dragId === id ? 0.5 : undefined,
+                }}
+              >
+                {tree && (
                   <button
-                    key={a.key}
                     type="button"
-                    disabled={a.disabled}
-                    aria-label={`${actionLabel}: ${label}`}
-                    title={icon ? actionLabel : undefined}
-                    data-list-action={a.key}
-                    data-row-state={on === null ? undefined : on ? "on" : "off"}
-                    data-primary={a.key === primary?.key ? "true" : undefined}
-                    className={
-                      icon
-                        ? "flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border disabled:cursor-default"
-                        : "shrink-0 cursor-pointer rounded-[6px] border px-[7px] text-[11px] leading-[22px] disabled:cursor-default"
+                    data-list-twisty={id}
+                    data-expanded={expandable ? String(expanded) : undefined}
+                    aria-label={
+                      expandable
+                        ? strings.t(expanded ? LIST.collapse : LIST.expand, {
+                            label,
+                          })
+                        : undefined
                     }
+                    // A leaf's twisty is an invisible spacer: out of the
+                    // accessibility tree, like it is out of sight.
+                    aria-hidden={expandable ? undefined : true}
+                    tabIndex={-1}
+                    disabled={!expandable}
+                    className="shrink-0 cursor-pointer border-0 bg-transparent disabled:cursor-default"
+                    style={{
+                      // Indent lives on the twisty so the label column
+                      // stays a single truncating flex child.
+                      marginLeft: depth * 12,
+                      width: 16,
+                      height: 16,
+                      opacity: expandable ? 1 : 0,
+                      color: "var(--pg-muted-fg)",
+                    }}
+                    onClick={() => expandable && tree.onToggle(id)}
+                  >
+                    <Icon
+                      name={expanded ? "ui-chevron-down" : "ui-chevron-right"}
+                      size={13}
+                    />
+                  </button>
+                )}
+                {editing ? (
+                  <input
+                    autoFocus
+                    data-list-rename={id}
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={commitRename}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        (e.target as HTMLInputElement).blur();
+                      } else if (e.key === "Escape") {
+                        setEditingId(null);
+                      }
+                    }}
+                    className="min-w-0 flex-1 rounded-[6px] border px-[8px] py-[5px] text-[12.5px] outline-none"
                     style={{
                       fontFamily: "var(--font-sans)",
-                      borderColor: "var(--pg-border)",
+                      borderColor: "var(--pg-primary)",
                       background: "var(--pg-bg)",
-                      color: "var(--pg-muted-fg)",
-                      opacity: a.disabled ? 0.45 : 1,
+                      color: "var(--pg-fg)",
                     }}
-                    onClick={() => a.onInvoke(id)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent px-[9px] py-[6px] text-left"
+                    data-list-row-select
+                    // One tab stop: the highlighted row; the arrows reach
+                    // the others.
+                    tabIndex={highlight === id ? 0 : -1}
+                    role={tree ? "treeitem" : "option"}
+                    aria-selected={selected}
+                    aria-level={tree ? depth + 1 : undefined}
+                    aria-expanded={tree && expandable ? expanded : undefined}
+                    onFocus={() => {
+                      focusedRef.current = id;
+                      if (activeId !== id) setActiveId(id);
+                    }}
+                    onBlur={(e) => {
+                      const next = e.relatedTarget as Node | null;
+                      if (next) {
+                        if (!rootRef.current?.contains(next))
+                          focusedRef.current = null;
+                        return;
+                      }
+                      // Focus went nowhere: the user left (it stays gone),
+                      // or the DOM moved this row (a reorder, its undo) and
+                      // the layout effect gives it back in this same task.
+                      const was = focusedRef.current;
+                      setTimeout(() => {
+                        const root = rootRef.current;
+                        const active =
+                          root?.ownerDocument.activeElement ?? null;
+                        if (
+                          focusedRef.current === was &&
+                          !(active && root?.contains(active))
+                        )
+                          focusedRef.current = null;
+                      }, 0);
+                    }}
+                    onClick={() => select(id)}
+                    onDoubleClick={
+                      rename && !rename.disabled
+                        ? () => {
+                            setDraft(fieldText(row, rename.field) ?? label);
+                            setEditingId(id);
+                          }
+                        : undefined
+                    }
+                    // PN-357 (R22, ADR 255): F2 starts the same inline
+                    // rename from the keyboard (Enter stays "select").
+                    aria-keyshortcuts={rowShortcuts(
+                      Boolean(rename && !rename.disabled),
+                      Boolean(draggable),
+                    )}
+                    onKeyDown={(e) => {
+                      if (rename && !rename.disabled && e.key === "F2") {
+                        e.preventDefault();
+                        setDraft(fieldText(row, rename.field) ?? label);
+                        setEditingId(id);
+                        return;
+                      }
+                      onRowKey(e, id, index);
+                    }}
                   >
-                    {icon ? <Icon name={icon} size={14} /> : actionLabel}
+                    <span
+                      className="block truncate text-[12.5px]"
+                      style={{
+                        fontFamily: "var(--font-sans)",
+                        color: selected ? "var(--pg-primary)" : "var(--pg-fg)",
+                      }}
+                    >
+                      {label}
+                    </span>
+                    {secondary != null && (
+                      <span
+                        className="block truncate text-[10.5px]"
+                        style={{
+                          fontFamily: "var(--font-value)",
+                          fontVariantNumeric: "tabular-nums",
+                          color: "var(--pg-muted-fg)",
+                        }}
+                        data-list-secondary
+                      >
+                        {secondary}
+                      </span>
+                    )}
                   </button>
-                );
-              })}
-            </div>
-          );
-        })}
+                )}
+                {actions.map((a) => {
+                  // B2 — the row's own state picks the label. Resolved
+                  // HERE because the leaf is the only tier holding the
+                  // row: the schema declares the field, the renderer
+                  // carries it, and this reads it.
+                  const on = a.state
+                    ? Boolean(fieldAt(row, a.state.field))
+                    : null;
+                  const actionLabel =
+                    on === false && a.state ? a.state.labelWhenOff : a.label;
+                  const icon =
+                    on === false && a.iconWhenOff ? a.iconWhenOff : a.icon;
+                  return (
+                    <button
+                      key={a.key}
+                      type="button"
+                      disabled={a.disabled}
+                      aria-label={`${actionLabel}: ${label}`}
+                      title={icon ? actionLabel : undefined}
+                      data-list-action={a.key}
+                      data-row-state={
+                        on === null ? undefined : on ? "on" : "off"
+                      }
+                      data-primary={a.key === primary?.key ? "true" : undefined}
+                      className={
+                        icon
+                          ? "flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border disabled:cursor-default"
+                          : "shrink-0 cursor-pointer rounded-[6px] border px-[7px] text-[11px] leading-[22px] disabled:cursor-default"
+                      }
+                      style={{
+                        fontFamily: "var(--font-sans)",
+                        borderColor: "var(--pg-border)",
+                        background: "var(--pg-bg)",
+                        color: "var(--pg-muted-fg)",
+                        opacity: a.disabled ? 0.45 : 1,
+                      }}
+                      onClick={() => a.onInvoke(id)}
+                    >
+                      {icon ? <Icon name={icon} size={14} /> : actionLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
         {kept.length > visible.length && (
           <button
             type="button"

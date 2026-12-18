@@ -655,6 +655,7 @@
   "shell.list.item": "Eintrag",
   "shell.list.moveDown": "Nach unten",
   "shell.list.moveUp": "Nach oben",
+  "shell.list.entries": "Einträge",
   "shell.list.noEntries": "Keine Einträge",
   "shell.list.noMatch": "Kein Eintrag passt",
   "shell.list.proposedPosition": "Vorgeschlagene Position",

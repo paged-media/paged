@@ -32,7 +32,6 @@ import {
   expect,
   test,
 } from "bun:test";
-import { covers } from "@paged-media/test-kit";
 
 import {
   PROPERTIES_BIND,
@@ -73,7 +72,6 @@ const get = async (h: H, address: string, path: string) => {
 
 describe.skipIf(!built)("paged.sheet's Properties panel in the editor", () => {
   test("DL-31.04 — bold on 24 cells with mixed weights and formulas changes only their weights: values, formulas and number formats are as they were", async () => {
-    covers("panel:media.paged.sheet.panel.properties");
     const h = await mountModulePanel(sheetBundle, PROPERTIES_PANEL_ID, {});
     await h.act(() =>
       h.registries.commands.invoke("media.paged.sheet.command.newWorkbook"),

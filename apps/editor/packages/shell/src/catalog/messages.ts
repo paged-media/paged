@@ -95,6 +95,8 @@ export const LIST = defineMessages("shell.list", {
   remove: "Remove",
   item: "Item",
   noEntries: "No entries",
+  /** The rows' name when the list has no label of its own. */
+  entries: "Entries",
   collapse: "Collapse: {label}",
   expand: "Expand: {label}",
   showMore: "Show {count} more ({shown} of {total}" + ")",
