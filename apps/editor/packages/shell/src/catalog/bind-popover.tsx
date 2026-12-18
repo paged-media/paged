@@ -69,7 +69,7 @@ import {
   type CompileResult,
   type RuleOp,
 } from "@paged-media/helpers";
-import { FIELD_STATE } from "@paged-media/panel-kit";
+import { FIELD_STATE, FieldTextarea } from "@paged-media/panel-kit";
 
 import { BIND } from "./messages";
 
@@ -622,7 +622,7 @@ export function BindPopover({
             )}
 
             {mode === "expression" && (
-              <textarea
+              <FieldTextarea
                 data-bind-expression=""
                 className="min-h-[56px] rounded-[4px] border border-input bg-[var(--pg-bg)] p-1.5 font-mono text-xs"
                 placeholder={t(BIND.expressionHint)}
