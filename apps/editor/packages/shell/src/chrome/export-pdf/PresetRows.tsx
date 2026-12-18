@@ -55,6 +55,7 @@ export function PresetRows({
       <Row label={strings.t(EXPORT_PDF.preset)}>
         <KitSelect
           data-export-preset
+          aria-label={strings.t(EXPORT_PDF.preset)}
           value={presetId}
           disabled={exporting}
           onChange={(e) => onApply(e.target.value)}

@@ -43,3 +43,23 @@ the Library panel's push to paged.server out of the save status.
 - Tests: `apps/canvas/tests/e2e/session-continuity.spec.ts` (a reload reopens the document as it
   was, nothing to undo; Close; nothing reopens after Close; Open recent brings it back),
   `apps/canvas/test/unit/app/library-push-status.test.ts`.
+
+## Amendment (2026-12-18): Open recent says where each document lives, and Locate file
+
+Amended 2026-12-18 by Direct Layout track DG-3 (13.02), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- Each row of File ▸ Open recent names where the document lives and when: "Library · Saved at
+  …", "File · Opened at …", or, for a file the browser no longer lets the editor read (its
+  permission is no longer granted; read without a prompt), "File · Select it again to grant
+  access". Rows are grouped Today and Earlier; a search field and a Recent / Library / Files
+  filter narrow them.
+- The primary action follows the selected row: Open library copy, Open file, or Locate file…
+  for an expired file, which opens the browser's file picker in that file's folder
+  (`pickDocumentFile`'s `startIn`). A cancelled picker changes nothing: the open document, its
+  zoom and its selection stay, the dialog stays open, it says the file was not located, and
+  focus returns to the row. Browse… is File ▸ Open….
+- The dialog's body loads the first time it opens; the command and its open state stay in the
+  main entry.
+
+Test: `apps/canvas/test/shell/open-recent.dom.test.tsx`.

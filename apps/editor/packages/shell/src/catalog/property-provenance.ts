@@ -69,6 +69,7 @@ export const PROVENANCE = defineMessages("shell.provenance", {
   lockedGroup: "Its group",
   lockedLayer: "Layer {name}",
   lockedRole: "Your role, {role}",
+  lockedMaster: "Master {name}",
   resetAction: "take off the local value",
 });
 
@@ -116,6 +117,9 @@ function lockOwner(reason: LockReason, strings: Strings): string {
       return strings.t(PROVENANCE.lockedLayer, { name: reason.name });
     case "role":
       return strings.t(PROVENANCE.lockedRole, { role: reason.role });
+    // Engine ADR 1393 — an item of a master is held by the master.
+    case "master":
+      return strings.t(PROVENANCE.lockedMaster, { name: reason.name });
   }
 }
 

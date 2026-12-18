@@ -152,4 +152,55 @@ describe("Articles panel", () => {
     const ids = items(h).map((r) => r.getAttribute("data-tree-row"));
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  test("reading order: each member says its page, and what the article leaves out on its pages is listed apart", async () => {
+    covers("panel:paged.articles");
+    const h = await mount(
+      structureIdml({
+        articles: [
+          [STRUCTURE.article, "Main article", [STRUCTURE.textFrame.id]],
+        ],
+      }),
+    );
+    await h.settle();
+    const outside = `${STRUCTURE.article}\u0000outside`;
+    for (let i = 0; i < 50 && !row(h, outside); i++) await h.settle();
+    expect(items(h).map((r) => r.getAttribute("data-tree-row"))).toEqual([
+      STRUCTURE.article,
+      member(STRUCTURE.article, STRUCTURE.textFrame.id),
+      outside,
+      `${outside}\u0000${STRUCTURE.imageFrame.id}`,
+    ]);
+    expect(h.root.textContent).toContain("Reading order");
+    expect(row(h, outside)!.textContent).toContain("Outside the article");
+    expect(
+      row(h, member(STRUCTURE.article, STRUCTURE.textFrame.id))!.querySelector(
+        "[data-member-page]",
+      )?.textContent,
+    ).toBe("· page sp1");
+  });
+
+  test("a chosen row shows the edits an article would take, switched off with the reason", async () => {
+    covers("panel:paged.articles");
+    const h = await mount();
+    await h.settle();
+    expect(h.root.querySelector("[data-article-edits]")).toBeNull();
+    await h.click(row(h, STRUCTURE.article)!);
+    const edits = [
+      ...h.root.querySelectorAll<HTMLButtonElement>(
+        "[data-article-edits] button",
+      ),
+    ];
+    expect(edits.map((b) => [b.textContent, b.disabled])).toEqual([
+      ["Move up", true],
+      ["Move down", true],
+      ["Add selection", true],
+      ["Remove", true],
+    ]);
+    expect(
+      h.root.querySelector("[data-article-edits-gated]")?.textContent,
+    ).toBe(
+      "Changing an article's members or their order needs an engine operation this version does not have.",
+    );
+  });
 });

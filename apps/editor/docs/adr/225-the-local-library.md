@@ -71,3 +71,21 @@ the wrong edit could not be undone across sessions.
 - `@paged-media/repo-wasm` is a workspace package (`engine/core/packages/repo-wasm`, filled
   by the engine's wasm build), so the editor runs the repository wasm of its own revision and
   needs no published version of it.
+
+## Amendment 2026-12-18 — Document ▸ Versions (Direct Layout 15.08, ADR 1248)
+
+- The Library panel is **Versions** (id `paged.library`; "Library" stays a finder alias). Its
+  tabs are This document and Open recent: the open document's Storage row, its saved versions
+  (Current, then earlier ones by time and save message; a release is a named milestone, such as
+  Press proof) and its checkpoints; the library's other documents under Open recent.
+- Storage reads the editor's save state, never the library's presence: only a save the library
+  took reads "This device · Available offline". A save whose library step failed says the
+  library kept no version of it and names the copy that was made (a download request, the
+  file, the application or the server). A push after such a save leaves the save state alone.
+- A library write that fails drops the library's cached copy of the document, so the next read
+  is the disk's: a version that was not stored is never listed.
+- Restore… asks in the panel and says that restoring makes a new version. A failed read shows
+  Retry, never an empty list. The empty state names the save command's bound key.
+- Gated until the engine's page diff of two library versions (protocol 92) is on main: the
+  number of pages changed since a milestone, a page count per saved version, and Compare
+  between two saved versions. A checkpoint's Compare with the open document (ADR 1234) stays.

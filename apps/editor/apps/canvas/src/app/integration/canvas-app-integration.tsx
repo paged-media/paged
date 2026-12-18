@@ -47,6 +47,7 @@ import { usePathEditMode } from "../../ui/usePathEditMode";
 import { frameHoldingCaret, useTextEditing } from "../../ui/useTextEditing";
 import { useEditorInstance } from "../instance";
 import { useDocumentReports } from "./use-document-reports";
+import { useOutputWatch } from "../../panels/output/export-center/sources";
 import { useHostWiring } from "./use-host-wiring";
 import { useJournalWiring } from "./use-journal-wiring";
 import { useActivePage } from "./use-active-page";
@@ -78,7 +79,10 @@ export function CanvasAppIntegration() {
   const { pages } = instance.services;
   const problemsSink = problemsOf(instance.scope);
 
-  useDocumentReports(instance);
+  useDocumentReports(instance, client);
+  // The brief's 21.03 and 21.08 — the documents opened through a module's
+  // importer (the Export center's Source group) and the recent output jobs.
+  useOutputWatch();
   // Editor ADR 1223 — the publication's issues, gathered for the markers,
   // the page overview and Publication health.
   usePublicationIssuesSource();

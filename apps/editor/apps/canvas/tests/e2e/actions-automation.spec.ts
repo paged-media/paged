@@ -27,6 +27,8 @@
 // and the history unchanged (UXI-MUT-014). Every test asserts the model and
 // the engine's undo log.
 //
+// Amendment 2 (editor ADR 1240): such a step is recorded skipped and
+// included here on purpose ("Include in replay").
 // Amendment 1 (editor ADR 1240): a drag and a handle resize on the canvas
 // record as what they did to the selection — a move by (dx, dy) pt and a
 // resize to w × h keeping the opposite corner — and replay on another
@@ -235,6 +237,13 @@ test.describe("Actions record what you meant (PX4, ADR 1240)", () => {
     await expect(
       panel(page).locator(`[data-actions-detail="${id}"]`),
     ).toBeVisible();
+    // Amendment 2: a recorded canvas edit is a skipped edit until it is
+    // included in the replay on purpose.
+    const include = panel(page).locator("[data-actions-include]");
+    await expect(include).toHaveCount(2);
+    await include.first().click();
+    await include.first().click();
+    await expect(include).toHaveCount(0);
     const steps = panel(page).locator("[data-actions-step]");
     await expect(steps).toHaveCount(2);
     await expect(steps.nth(0)).toContainText("Move the selection by");
@@ -325,6 +334,8 @@ test.describe("Actions record what you meant (PX4, ADR 1240)", () => {
       await expect.poll(() => undoDepth(page)).toBe(depth + 1);
       await expect(page.locator("[data-actions-step-count]")).toHaveText("1");
     });
+    // Amendment 2: included in the replay on purpose.
+    await panel(page).locator("[data-actions-include]").first().click();
     await expect(panel(page).locator("[data-actions-step]")).toContainText(
       "Copy the selection, offset",
     );

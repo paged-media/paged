@@ -86,6 +86,7 @@ export {
   type PathEditReport,
 } from "./path-edit/direct-select-session";
 export {
+  createHostSnapper,
   engineSnapPoint,
   type EngineSnapQuery,
   type EngineSnapResult,

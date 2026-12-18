@@ -106,7 +106,7 @@ export async function mountShell(
      *  `createEditor` sets the host's policy. */
     before?: (scope: EditorScope) => void;
   } = {},
-): Promise<Mounted & { client: CanvasClient }> {
+): Promise<Mounted & { client: CanvasClient; engine: EngineWorker }> {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -160,6 +160,7 @@ export async function mountShell(
     throw new Error("the shell did not mount");
   return {
     client,
+    engine,
     scope,
     registries,
     paged,

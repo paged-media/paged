@@ -157,6 +157,11 @@ export const HEADER = defineMessages("shell.header", {
   lightMode: "Light mode",
   darkMode: "Dark mode",
   systemMode: "Theme as the system",
+  /** The toggle's name: the preference, and under System what it is now. */
+  themeLight: "Theme: Light",
+  themeDark: "Theme: Dark",
+  themeSystemLight: "Theme: System, light now",
+  themeSystemDark: "Theme: System, dark now",
   /** The browser tab's title while a document is open (F-24). */
   pageTitle: "{name} — Paged.",
 });
@@ -283,6 +288,7 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   whereDownload: "download of {name}",
   reportSaved: "Saved: {saved}",
   point: "Last recovery copy: {time} · {changes}",
+  pointRevision: "Last recovery copy: {time} · revision {revision} · {changes}",
   changes: "{count, plural, one {one change} other {# changes}}",
   noPoint: "No recovery copy could be confirmed",
   notKept: "This editor keeps no recovery copy",
@@ -612,6 +618,41 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   summaryWarnings:
     "Ready · {count, plural, one {# warning} other {# warnings}}",
   summaryReady: "Ready to export",
+  retained: "Your last choices: {standard} · {pages}",
+  // Direct Layout 13.19: Review, Options, Checks.
+  sections: "Export PDF sections",
+  tabReview: "Review",
+  tabOptions: "Options",
+  tabChecks: "Checks",
+  reviewJob: "Job",
+  reviewStandard: "Standard",
+  reviewPages: "{from}–{to} · {count, plural, one {# page} other {# pages}}",
+  reviewPageOne: "{page} · 1 page",
+  reviewPagesNone: "No pages: the range names none",
+  reviewImages: "Images",
+  reviewImagesFull: "Full resolution",
+  reviewImagesPpi: "{ppi} ppi",
+  reviewTagged: "Tagged PDF",
+  reviewOn: "On",
+  reviewOff: "Off",
+  reviewComments: "Comments",
+  reviewIncluded: "Included",
+  reviewExcluded: "Excluded",
+  reviewFile: "File",
+  reviewDestination: "Destination",
+  destinationDownloads: "Downloads",
+  destinationChoose: "A file you choose when you export",
+  reviewPassed: "The selected pages passed the checks.",
+  reviewWarnings:
+    "The selected pages can be exported, with {count, plural, one {# warning} other {# warnings}}.",
+  reviewBlocked:
+    "{count, plural, one {# problem blocks} other {# problems block}} the export of the selected pages.",
+  writtenTo:
+    "File written: {file} · {count, plural, one {# page} other {# pages}}",
+  writtenFindings:
+    "File written: {file} · {count, plural, one {# page} other {# pages}} · {findings, plural, one {# finding} other {# findings}}",
+  writeFailed: "the file could not be written ({reason})",
+  pdfFiles: "PDF document",
 });
 
 export const FILL_STROKE = defineMessages("shell.fillStroke", {

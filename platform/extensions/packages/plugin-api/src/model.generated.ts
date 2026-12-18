@@ -801,6 +801,7 @@ export interface ModelFrameProperties {
   frameOpacity: number | null;
   frameTransform: [number, number, number, number, number, number] | null;
   imageContentTransform: [number, number, number, number, number, number] | null;
+  imageContentRotationAngle: number | null;
   appliedObjectStyle: ModelStyle | null;
   itemLayer: ModelLayer | null;
   frameInsetSpacing: [number, number, number, number];
@@ -1001,6 +1002,7 @@ export interface ModelFrameWrites {
   frameOpacity: number | null;
   frameTransform: [number, number, number, number, number, number] | null;
   imageContentTransform: [number, number, number, number, number, number] | null;
+  imageContentRotationAngle: number | null;
   appliedObjectStyle: ModelObjectArgument | null;
   itemLayer: ModelObjectArgument | null;
   frameInsetSpacing: ModelBounds;

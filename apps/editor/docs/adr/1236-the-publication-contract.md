@@ -99,3 +99,22 @@ and whether the document changed since (`stale`). The header's badge never claim
 "Approved" for a revision the check did not read: it says "Changed since check" with the review
 dot until the check of the change lands, and its tooltip names the revision checked. A blocked
 or attention result stays as it is: what is known to be wrong is still shown.
+
+## Amendment (2026-12-18): proposed rules are reviewed group by group
+
+Amended 2026-12-18 by Direct Layout track PN-2f (21.10), see
+[ADR 1248](1248-direct-layout-decisions.md). Under Check ▸ Rules, "Propose rules from this
+document" drafts a contract (one undo step) whose `review` records where it came from. Where the
+document cannot be the rule, the draft takes the rule from policy (300 ppi, every font
+available, complete data), so a defect is never made a requirement. The rules fall in four
+groups: Print requirements, Images, Fonts and Data. Each group shows what the document is beside
+what the group requires, the group's open findings, and Confirm group. Confirming keeps the
+group's rules as they stand. A group edited after confirmation reads "Changed since confirmed",
+and Changes lists each field then and now. While a group is still to review, the readiness has a
+warning and Approve is unavailable. An exception lets one finding pass as it stood (the check
+and its text), with a name, a reason and a time. None exist unless someone records one, and one
+undo step withdraws it. Group rules compare independent of key order, because the engine's
+sign-off writes the label back with sorted keys. A contract written without `review` keeps every
+group confirmed. Code: `apps/canvas/src/contract/{model,actions,assess}.ts`,
+`apps/canvas/src/panels/output/contract/`; test:
+`apps/canvas/test/panels/contract-rules.dom.test.tsx` (DL-21.10).

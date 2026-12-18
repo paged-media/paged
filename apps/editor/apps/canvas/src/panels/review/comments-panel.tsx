@@ -40,6 +40,8 @@ import {
   storedSetting,
   TEXT_CODEC,
   useSelection,
+  createValueStore,
+  scoped,
   type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -69,6 +71,14 @@ import {
   requestedCommentTarget,
   subscribeCommentRequest,
 } from "./comment-request";
+
+/** Direct Layout PN-2 (the brief's 22.16): a reply typed and not sent,
+ *  per thread, for the editor's life. Inspecting another thread, the
+ *  Review inspector's Compare section or another panel and coming back
+ *  finds it where it was; sending it or emptying the field forgets it. */
+const REPLY_DRAFTS = scoped("commentReplyDrafts", () =>
+  createValueStore<ReadonlyMap<string, string>>(new Map()),
+);
 
 const M = defineMessages("app.commentsPanel", {
   title: "Comments",
@@ -335,7 +345,20 @@ function ThreadCard({
   useEffect(() => {
     if (focused) card.current?.scrollIntoView?.({ block: "nearest" });
   }, [focused]);
-  const [reply, setReply] = useState("");
+  const scope = useEditorScope();
+  const draftStore = scope.get(REPLY_DRAFTS);
+  const drafts = useSyncExternalStore(
+    draftStore.subscribe,
+    draftStore.get,
+    draftStore.get,
+  );
+  const reply = drafts.get(thread.id) ?? "";
+  const setReply = (text: string) => {
+    const next = new Map(draftStore.get());
+    if (text === "") next.delete(thread.id);
+    else next.set(thread.id, text);
+    draftStore.set(next);
+  };
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
 

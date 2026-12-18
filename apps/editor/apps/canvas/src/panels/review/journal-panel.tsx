@@ -105,6 +105,7 @@ const M = defineMessages("app.journalPanel", {
   blindSpots: "{count} structural blind spots (always present, by design)",
   costToFix: "Cost to fix: {cost}",
   exportTitle: "Export journal bundle",
+  exportFiltered: "Only the entries the filter shows ({filter}) are in it.",
   exportIntro:
     "{count} entries. Nothing has been sent anywhere — this writes a file " +
     "to your machine. Below is exactly what it will contain.",
@@ -115,6 +116,14 @@ const M = defineMessages("app.journalPanel", {
   cancel: "Cancel",
   saveFile: "Save file",
 });
+
+/** The filter's own words, for the export dialog. */
+const FILTER_LABEL = {
+  debug: M.all,
+  info: M.infoUp,
+  warn: M.warnUp,
+  error: M.errors,
+} as const;
 
 const DOT: Record<JournalSeverity, string> = {
   error: "var(--status-error)",
@@ -293,7 +302,12 @@ export function JournalPanel() {
 
       <UncapturedSection ledger={ledger} />
 
-      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {exporting && (
+        <ExportDialog
+          minSeverity={minSeverity === "all" ? undefined : minSeverity}
+          onClose={() => setExporting(false)}
+        />
+      )}
     </div>
   );
 }
@@ -480,13 +494,22 @@ function UncapturedSection({
  * `previewBundle` and the download path call the same serializer, so what is
  * shown cannot drift from what is written.
  */
-function ExportDialog({ onClose }: { onClose: () => void }) {
+function ExportDialog({
+  minSeverity,
+  onClose,
+}: {
+  /** The panel's filter: the bundle holds what the list shows (the
+   *  brief's 22.10). */
+  minSeverity: JournalSeverity | undefined;
+  onClose: () => void;
+}) {
   const scope = useEditorScope();
   const strings = useStrings();
   const [includeCrash, setIncludeCrash] = useState(false);
   const [includeShape, setIncludeShape] = useState(false);
 
   const options = {
+    minSeverity,
     // Both sections are OPT-IN and default OFF. Stack traces embed the
     // user's disk paths; document shape carries font families.
     crash: includeCrash ? { stacks: readCrashStacks(scope) } : undefined,
@@ -523,6 +546,14 @@ function ExportDialog({ onClose }: { onClose: () => void }) {
       </ModalDialogTitle>
       <p style={{ margin: "0 0 12px", color: color.mutedFg }}>
         {strings.t(M.exportIntro, { count: bundle.counters.recorded })}
+        {minSeverity !== undefined ? (
+          <span data-journal-export-filter={minSeverity}>
+            {" "}
+            {strings.t(M.exportFiltered, {
+              filter: strings.t(FILTER_LABEL[minSeverity]),
+            })}
+          </span>
+        ) : null}
       </p>
 
       <div style={{ display: "grid", gap: 6, margin: "0 0 12px" }}>

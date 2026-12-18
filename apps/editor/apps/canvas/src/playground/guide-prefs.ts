@@ -23,7 +23,12 @@
 // storage that throws or comes back empty (a private window, blocked site
 // data) leaves the defaults.
 
-import { isRecord, storedSetting, type EditorScope } from "@paged-media/shell";
+import {
+  bindStoredSetting,
+  isRecord,
+  storedSetting,
+  type EditorScope,
+} from "@paged-media/shell";
 
 export type GuideSide = "left" | "right";
 
@@ -41,6 +46,10 @@ export const GUIDE_PREFS_SETTING = storedSetting<Record<string, unknown>>(
   {},
   isRecord,
 );
+
+// Settings ▸ Hints and learning lists it; a reset forgets it, and the guide
+// opens where it starts for a new viewer.
+bindStoredSetting(GUIDE_PREFS_SETTING);
 
 /** What this viewer chose last time; fields that were never stored, or
  *  that do not parse, are absent. */

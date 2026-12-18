@@ -88,7 +88,10 @@ const CHECKS = {
   gridColor: (v: unknown) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v),
   customAngle: (v: unknown) =>
     v === null || (typeof v === "number" && Number.isFinite(v)),
-  tolerancePx: isPositive,
+  // The capture distance is 1 to 20 screen px (the brief's 12.19), as the
+  // Snapping page's field takes it: a stored value outside is refused.
+  tolerancePx: (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) && v >= 1 && v <= 20,
 };
 
 /** The stored preferences, field by field. */

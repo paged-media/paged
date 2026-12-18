@@ -18,6 +18,7 @@
  */
 
 import { useEffect } from "react";
+import type { CanvasClient } from "@paged-media/client";
 import { onDocumentLoadLosses } from "@paged-media/shell";
 import {
   recordDocumentImport,
@@ -27,16 +28,21 @@ import type { EditorInstance } from "../instance";
 
 /** The document's import reports: the compatibility report and what an
  *  opened file does not carry. */
-export function useDocumentReports(instance: EditorInstance): void {
+export function useDocumentReports(
+  instance: EditorInstance,
+  client: CanvasClient,
+): void {
   // Editor ADR 1222 — the compatibility report follows the bundles' loss
   // rows and says each new report's summary once.
   useEffect(() => watchCompatibility(instance.scope), [instance.scope]);
-  // Protocol 80 — what an opened file does not carry (engine ADR 1305).
+  // Protocol 80 — what an opened file does not carry (engine ADR 1305),
+  // and the links and fonts it points at and does not have (the brief's
+  // 22.04).
   useEffect(
     () =>
-      onDocumentLoadLosses(instance.scope, ({ name, losses }) =>
-        recordDocumentImport(instance.scope, name, losses),
-      ),
-    [instance.scope],
+      onDocumentLoadLosses(instance.scope, ({ name, losses }) => {
+        void recordDocumentImport(instance.scope, name, losses, client);
+      }),
+    [instance.scope, client],
   );
 }

@@ -1815,7 +1815,7 @@
       "source": "platform/shared/panel-kit/src/labels.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "SelectLeaf/KitSelect/enumMemberLabel",
       "delta": "Unknown imported value stays visible: done (leaves.tsx ~806). Mixed shows \"—\", not \"Mixed\". No option descriptions."
     },
@@ -1984,7 +1984,7 @@
       "source": "apps/editor/packages/ui/src/inputs/SmartDialMicro.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "SmartDialMicro",
       "delta": "The wheel listener ignores focus (`SmartDialMicro.tsx:134-146`) and commits every tick."
     },
@@ -2049,7 +2049,7 @@
       "source": "apps/editor/packages/shell/src/catalog/bind-popover.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "bind-popover.tsx (ADR 292)",
       "delta": "Verify the record survives a mode switch. At origin, bind-expr lives in `@paged-media/helpers`."
     },
@@ -2127,7 +2127,7 @@
       "source": "apps/editor/packages/ui/src/code/CodeEditor.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "missing",
+      "status": "done",
       "observed": "CodeEditor",
       "delta": "Diagnostics are `aria-hidden` dots with a title, not focusable actions."
     },
@@ -2153,7 +2153,7 @@
       "source": "apps/editor/packages/shell/src/catalog/property-field.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "PropertyField StructFields/ItemsField",
       "delta": "Stable item ids, mixed per member, keep unknown members."
     },
@@ -2179,7 +2179,7 @@
       "source": "platform/shared/panel-kit/src/feedback.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "Refusal, refusalText; shell `wordFeedback`",
       "delta": "Kit Refusal is plain text, not what/unchanged/remedy plus Details."
     },
@@ -2296,7 +2296,7 @@
       "source": "apps/editor/packages/shell/src/state/theme-context.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`theme-context.tsx`: `\"dark\"`/`\"light\"` only, default dark",
       "delta": "Add `\"system\"` driven by matchMedia. Show the effective value. Header toggle writes the same preference. Inventory `values` need updating."
     },
@@ -2322,7 +2322,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/workspace-class.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`workspace-class.ts` toggle (`paged.adaptiveWorkspace`)",
       "delta": "Width-computed preview naming which panels become drawers. Saved dock widths per workspace."
     },
@@ -2335,7 +2335,7 @@
       "source": "apps/editor/packages/shell/src/cockpit/cockpit-persistence.ts",
       "track": "ST",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "no reset anywhere in `cockpit/`",
       "delta": "Reset one workspace's `paged.cockpit.v1` / `.docks.v1` slice, listing what it covers. Immediate Undo by restoring a snapshot."
     },
@@ -2413,7 +2413,7 @@
       "source": "apps/editor/packages/ui/src/inputs/document-unit.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`document-unit.ts`: pt/pc/in/mm/cm/px exist; global `localStorage`",
       "delta": "Settings home plus a \"Units…\" link from Document setup. Move to `editorStorage`. Localised names."
     },
@@ -2452,7 +2452,7 @@
       "source": "apps/editor/apps/canvas/src/panels/screen-calibration-dialog.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`screen-calibration-dialog.tsx` (Forget exists, `BAR_MAX_PX = 900` fixed)",
       "delta": "Limit the slider to the available width. Block Save when an endpoint is clipped. Offer a shorter reference."
     },
@@ -2491,7 +2491,7 @@
       "source": "apps/editor/packages/tools/src/handlers/snapper.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`tolerancePx` in view prefs; `tools/.../snapper.ts`",
       "delta": "Capture-circle preview; 1–20 px validation; platform bypass key label."
     },
@@ -2504,7 +2504,7 @@
       "source": "apps/editor/packages/shell/src/overlays/grid-overlay.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`view.pixelGrid`/`pixelPreview` toggles; `grid-overlay.tsx`",
       "delta": "\"Show at 600%\" that remembers mode, zoom and centre, and a Return action."
     },
@@ -2517,7 +2517,7 @@
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`view-toggles.ts`, `paged.view.editingAids` (ADR 1212); 10 items under View ▸ Editing aids",
       "delta": "Multi-toggle in Settings; Proof keeps the choices. The \"edit link targets page 7\" freeze is new."
     },
@@ -2530,7 +2530,7 @@
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "same",
       "delta": "Row-detail explanation for unavailable items (Hidden characters). Check that the Preflight link works with overlays hidden."
     },
@@ -2543,7 +2543,7 @@
       "source": "apps/editor/packages/shell/src/state/view-toggles.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`screen-mode-context.tsx` (5 modes), `EXCLUSIVE` pixel↔overprint (`view-toggles.ts:200`), `SoftProofToggle.tsx`",
       "delta": "Outline remembers the renderer to restore; soft proof keeps its config when off."
     },
@@ -2556,7 +2556,7 @@
       "source": "apps/editor/apps/canvas/src/app-commands.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "View ▸ Show heading anchors / issue markers / X-Ray / Typography debugger",
       "delta": "Separate \"diagnostics\" group with Hide all; markers that open their inspector."
     },
@@ -2582,7 +2582,7 @@
       "source": "apps/editor/apps/canvas/src/panels/color-settings-panel.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`color-settings-panel.tsx`, SoftProofToggle",
       "delta": "One shared control; field-level updates; invalid profile explained in place; preview-only Revert."
     },
@@ -2685,7 +2685,7 @@
       "source": "apps/editor/apps/canvas/src/panels/open-recent-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/open-recent-dialog.tsx`, `session-continuity.ts:openRecent`",
       "delta": "Name where each row lives; search; \"Locate file\" for expired access (today it only warns `noPermission`); focus returns to the row."
     },
@@ -2724,7 +2724,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CommandPalette.tsx",
       "track": "MN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`chrome/CommandPalette.tsx` (`GO_TO_PAGE_COMMAND`, recents, local search)",
       "delta": "Direct navigation ranked first; localised aliases; IME Enter guard (R10); Back exists (`paged.view.navigateBack`)."
     },
@@ -2776,7 +2776,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FileDrop.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`FileDrop.tsx`, `resolveDropIntent` (ADR 1205 ghost label, `replace-frame-content`)",
       "delta": "Optional confirmation sheet: crop preview, New frame option, keep effects, Cancel."
     },
@@ -2880,7 +2880,7 @@
       "source": "apps/editor/apps/canvas/src/panels/library-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`compare/compare-dialog.tsx`, `side-engine.ts` (ADR 1234/1235; \"No page {n} here\")",
       "delta": "Opened from the timeline, recovery and variants, not `library-panel.tsx`. Sync page and zoom; highlight both locations; return to the original canvas position."
     },
@@ -2906,7 +2906,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ExportPdfDialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ExportPdfDialog.tsx` (ADR 1221 single flow; pure live readiness `lib/export-readiness.ts`)",
       "delta": "Review / Options / Checks layout; \"active output job\" concept; review repeats the filename."
     },
@@ -2984,7 +2984,7 @@
       "source": "apps/editor/packages/shell/src/chrome/EngineFailureNotice.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`EngineFailureNotice.tsx` (host `setEngineRestart`)",
       "delta": "Show the last confirmed recovery point and revision, or say none is confirmed; Copy report."
     },
@@ -3127,7 +3127,7 @@
       "source": "apps/editor/apps/canvas/src/embed/frame.ts",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`embed/frame.ts`, `bridge.ts`, `connect.ts`",
       "delta": "Validate each message type's shape. Add a diagnostics message: isolation, worker, fonts, engine, profile and role, storage callback, and region commands that have no handler. Keep host policy errors apart from document errors."
     },
@@ -3210,7 +3210,7 @@
       "reg": "paged.links",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`links-panel.tsx`",
       "delta": "Brief makes it the Links browser. Remove the disabled Update, history and Go-to buttons (lines 59-61). Lead with thumbnail, name (`embedded`, `inline:` ids), page and effective PPI. Relink one placement (`relinkImage` works per element) with a preview through `RequestPreview`. Locate uses the existing issue reveal path."
     },
@@ -3252,7 +3252,7 @@
       "reg": "paged.library",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`library-panel.tsx`",
       "delta": "Brief moves it to Document → Versions. Line 79 hard-codes \"Cmd+S\". Add a This document timeline (releases already exist), Compare (missing: needs a page diff between versions), other files under Open recent, and device or server beside the active copy (save-state store). Restore already commits a new head version."
     },
@@ -3630,7 +3630,7 @@
       "reg": "paged.appearance",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "appearance-panel.tsx",
       "delta": "The ADR 312 stack exists. Lead with it instead of the empty prompt. Add keyboard layer targeting, canvas highlight, hide/show preview and a link to Transparency."
     },
@@ -3924,7 +3924,7 @@
       "reg": "paged.transparency",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "transparency-panel.tsx",
       "delta": "Shared Object/Stroke/Fill/Text target selector. Today it writes the object level only (ADR 309). Add a reason text for disabled Make mask."
     },
@@ -4106,7 +4106,7 @@
       "reg": "paged.bookmarks",
       "track": "PN",
       "phase": "D",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "bookmarks-panel.tsx",
       "delta": "No create/edit/delete ops (\"land with their Operations\"). Add \"Bookmark this view\", outline, folio, unresolved state."
     },
@@ -4134,7 +4134,7 @@
       "reg": "paged.hyperlinks",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "hyperlinks-panel.tsx",
       "delta": "`insertHyperlink` exists but the panel offers no create path. Validation separate from network. Edit/delete ops (unverified E)."
     },
@@ -4148,7 +4148,7 @@
       "reg": "paged.object-export",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "asset-export-panel.tsx, canvas/src/asset-export/",
       "delta": "Lead with Add selection / Combined / Add pages. Per-row filename and pixel preview. Flag collisions; ADR 288 renumbers them silently."
     },
@@ -4190,7 +4190,7 @@
       "reg": "paged.export-inspector",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/export-views.tsx",
       "delta": "Pull the dialog's OUTPUT body (`shell/src/chrome/ExportPdfDialog.tsx`) into one shared settings component."
     },
@@ -4246,7 +4246,7 @@
       "reg": "paged.outputs",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/export-views.tsx",
       "delta": "Becomes the target selector inside the job. Recent presets first."
     },
@@ -4274,7 +4274,7 @@
       "reg": "paged.publication-contract",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "contract-panel.tsx, canvas/src/contract/",
       "delta": "\"Create from this document\" becomes a proposed checklist confirmed per group. Compare revisions."
     },
@@ -4302,7 +4302,7 @@
       "reg": "paged.actions",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "actions-panel.tsx",
       "delta": "Active step list and skipped-event count. Mark selection vs recorded object. Keep the existing preview."
     },
@@ -4344,7 +4344,7 @@
       "reg": "paged.import-report",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "import-report-panel.tsx",
       "delta": "Replace \"Nothing was lost\" (:57) with a dated result. Localise. Keep the report on the document."
     },
@@ -4428,7 +4428,7 @@
       "reg": "paged.journal",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "journal-panel.tsx",
       "delta": "Help → Diagnostics wide view. Keep the blind-spot ledger."
     },
@@ -4512,7 +4512,7 @@
       "reg": "paged.review-inspector",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "cockpit/mode-inspectors.tsx:323",
       "delta": "ComingSoon card. Route to Comments and ADR 1234 compare. No collaboration backend."
     },
@@ -5663,7 +5663,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.cockpit.v1",
@@ -5693,7 +5693,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.toolRail.lastUsed",
@@ -5703,7 +5703,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.palette.recents.v1",
@@ -5723,7 +5723,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.demoGuide.v1",
@@ -5733,7 +5733,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.exportPdf.options.v1",
@@ -5743,7 +5743,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.exportPdf.presets.v1",
@@ -5763,7 +5763,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.session.lastDocument.v1",
@@ -5773,7 +5773,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.export.image.v1",
@@ -5783,7 +5783,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.history.depth",
@@ -5873,7 +5873,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.frameEdges",
@@ -5883,7 +5883,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.marginsColumns",
@@ -5893,7 +5893,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.guides",
@@ -5903,7 +5903,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.baselineGrid",
@@ -5913,7 +5913,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.oversetMarkers",
@@ -5923,7 +5923,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.hiddenCharacters",
@@ -5933,7 +5933,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.nonprinting",
@@ -5943,7 +5943,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.snapToPoints",
@@ -5953,7 +5953,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.headingAnchors",
@@ -5973,7 +5973,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.constraints",
@@ -5983,7 +5983,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.outline",
@@ -5993,7 +5993,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.overprintPreview",
@@ -6003,7 +6003,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.pixelPreview",
@@ -6013,7 +6013,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.showGrid",
@@ -6033,7 +6033,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.snapToGrid",
@@ -6043,7 +6043,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.snapToPixel",
@@ -6053,7 +6053,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.smartGuides",
@@ -6063,7 +6063,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.screenMode",
@@ -6073,7 +6073,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.formattingAffects",
@@ -6083,7 +6083,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-view.activeWell",
@@ -6093,7 +6093,7 @@
       "storage": "memory",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-url.solo",
@@ -6103,7 +6103,7 @@
       "storage": "url",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-url.profile",
@@ -6113,7 +6113,7 @@
       "storage": "url",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-url.debug",
@@ -6123,7 +6123,7 @@
       "storage": "url",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-url.script",
@@ -6133,7 +6133,7 @@
       "storage": "url",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-url.embed",
@@ -6143,7 +6143,7 @@
       "storage": "url",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.view.calibration",
@@ -6153,7 +6153,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.view.editingAids",
@@ -6163,7 +6163,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.viewPreferences",
