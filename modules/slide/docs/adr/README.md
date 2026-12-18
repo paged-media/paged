@@ -16,7 +16,7 @@ Range 700–749.
 | [709](709-one-drawingml-chart-reader.md) | One DrawingML chart reader and model for paged.slide and paged.sheet; the layouts stay per module | Accepted 2026-10-19 |
 | [710](710-chart-labels-are-formatted-by-sheet-format.md) | Chart labels are formatted by sheet-format | Accepted 2026-10-19 |
 | [711](711-powerpoint-parity-program.md) | The PowerPoint parity program; export keeps untouched slides byte for byte | Accepted 2026-10-24; amended 2026-10-25 (ADR 717), 2026-10-29 (ADR 713); comment model superseded in part 2026-11-01 (engine ADR 1055) |
-| [712](712-two-level-masters-and-placeholders-as-overrides.md) | Two-level masters, every layout, placeholders as overrides; the Slide Master view; masters and layouts written back | Accepted 2026-10-29 |
+| [712](712-two-level-masters-and-placeholders-as-overrides.md) | Two-level masters, every layout, placeholders as overrides; the Slide Master view; masters and layouts written back | Accepted 2026-10-29; amended 2026-12-18 (picture placeholders stay placeholders) |
 | [713](713-live-theme.md) | Live theme: theme colours as swatches by key, theme fonts on the root styles, one mutation per theme | Accepted 2026-10-29 |
 | [714](714-timeline-model-and-full-effect-set.md) | Timeline model and full effect set: the timing as a tree, a Rust player, layers composited on WebGPU, presets from PowerPoint | Accepted 2026-10-28; amended 2026-10-30 (motion paths on the canvas) |
 | [715](715-live-charts-via-paged-sheet.md) | Live charts via paged.sheet: the chart's workbook in the slide wasm, slide-chart for the kinds it lays out, paged.sheet for the rest | Accepted 2026-10-25 |
@@ -31,3 +31,4 @@ Range 700–749.
 | [724](724-autofit-and-chart-data-reach-audit.md) | Autofit and chart-data editing: the W7 reach audit (autofit built since on the engine's shrink-to-fit, engine ADR 1061; chart data on paged.sheet's grid through the workbook door, extensions ADR 1102) | Accepted 2026-11-08; amended 2026-11-09 (twice) |
 | [725](725-a-deck-names-its-slides.md) | A deck names its slides (the deck context's `pageNoun`, extensions ADR 1110), and a slide's actions stay on the slide in view, under the pointer or with the keyboard (F-47) | Accepted 2026-11-14 |
 | [726](726-a-duplicated-slide-owns-its-parts.md) | A duplicated slide owns its parts: its chart with the workbook, its diagram parts and its tags are copied as PowerPoint copies them; a shared one is a fault of a written deck | Accepted 2026-11-29 |
+| [727](727-the-deck-has-a-control-bar.md) | The deck has a control bar: the slide in view, its layout, its transition (one slide's, one step) and a preview of it that starts on the slide before and comes back | Accepted 2026-12-18 |

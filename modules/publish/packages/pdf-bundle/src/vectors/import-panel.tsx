@@ -27,7 +27,7 @@
 // typed-command hop through the host (the host dialog this replaces was a
 // client of those two commands, which stay for scripts and the CLI).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactElement } from "react";
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
@@ -36,88 +36,11 @@ import { Disclosure, StatusLine, color } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { rasterizePdfPage } from "../pdfium";
-import type { PdfInfo } from "./ir";
-import {
-  fitScale,
-  placedSize,
-  scaleProblem,
-  SCALE_MAX,
-  SCALE_MIN,
-  splitReport,
-} from "./import-plan";
-import {
-  PAGE_BOXES,
-  inspectPdf,
-  placeVectors,
-  previewVectors,
-  type PageBox,
-  type PlaceVectorsResult,
-  type PreviewVectorsResult,
-} from "./place";
-
-const M = defineMessages("publish.pdfVectors", {
-  command: "PDF or AI as Vectors…",
-  title: "Import PDF or AI as vectors",
-  intro:
-    "The page lands on the chosen page as editable paths, groups, gradients, images and text, in one undo step.",
-  choose: "Choose a file…",
-  reading: "Reading {name}…",
-  sourcePage: "Source page",
-  page: "Page",
-  pageOf: "{page} of {count}",
-  sourceSize: "Size",
-  width: "Width",
-  height: "Height",
-  placement: "Placement",
-  destination: "Destination page",
-  destinationOption: "Page {name}",
-  scale: "Scale",
-  finalSize: "Final size",
-  textHandling: "Text handling",
-  textFrames: "Editable text frames",
-  textOutlines: "Outlines",
-  outlineNote:
-    "Outlining turns letters into paths. You lose text editing and search.",
-  ai: "Illustrator file: only its embedded PDF is read; Illustrator's own data is not.",
-  scaleBlank: "Enter a scale to place the page.",
-  scaleOutOfRange: "The scale is 1–10000 %.",
-  noTarget: "This document has no page to place onto.",
-  preview: "Preview",
-  previewAlt: "Source page {page} at {scale} % on page {target}",
-  previewFailed: "No preview of this page: {why}",
-  previewNone: "No preview of this page.",
-  previewReading: "Drawing the preview…",
-  cancel: "Cancel",
-  place: "Place vectors",
-  placing: "Placing…",
-  placed:
-    "{count, plural, one {Placed: # thing could not be carried exactly} other {Placed: # things could not be carried exactly}}",
-  placedClean: "Placed.",
-  losses: "Conversion losses · {count}",
-  notes:
-    "{count, plural, one {Format notes · # note} other {Format notes · # notes}}",
-  noPicker: "This host has no file picker.",
-  pageBox: "Page box",
-  box_crop: "Crop",
-  box_trim: "Trim",
-  box_bleed: "Bleed",
-  box_art: "Art",
-  box_media: "Media",
-  checking: "Checking the page…",
-  converted: "Converted paths",
-  exceptions:
-    "{count, plural, one {# thing cannot be carried exactly} other {# things cannot be carried exactly}}",
-  exact: "Everything on the page converts as it is.",
-  details: "Conversion details · {count}",
-});
-
-const BOX_LABEL: Record<PageBox, string> = {
-  crop: M.box_crop,
-  trim: M.box_trim,
-  bleed: M.box_bleed,
-  art: M.box_art,
-  media: M.box_media,
-};
+import { BOX_LABEL, M } from "./import-text";
+import { contributeImportBar } from "./import-bar";
+import { flowView, importFlow, type FlowNotice } from "./import-flow";
+import { SCALE_MAX, SCALE_MIN, splitReport } from "./import-plan";
+import { PAGE_BOXES } from "./place";
 
 // The menu's segments stay English (they are identities); the shell shows
 // them through these messages. The former segments stay: search reads the
@@ -135,73 +58,43 @@ export const IMPORT_VECTORS_PANEL = "media.paged.pdf.panel.importVectors";
 export const IMPORT_VECTORS_MENU_PATH =
   "File/Import artwork/PDF or AI as vectors…";
 
-const ACCEPT = [".pdf", ".ai", "application/pdf", "application/illustrator"];
-
 /** The preview's width in pixels (it is shown smaller; a little extra keeps
  *  it sharp on a dense display). */
 const PREVIEW_PX = 360;
 
-/** A page of the open document, as the destination list shows it. */
-interface DocPage {
-  id: string;
-  /** Its folio (the page's name), else its 1-based position. */
-  name: string;
-  size: [number, number];
-}
-
-interface PagesRow {
-  selfId?: string;
-  index?: number;
-  name?: string;
-  sizePt?: [number, number];
-}
-
-/** The open document's pages and the page in view. */
-async function readDocPages(
-  host: BundleHost,
-): Promise<{ pages: DocPage[]; active: string | null }> {
-  const meta = await host.document.meta().catch(() => null);
-  const rows = await host.document
-    .collection<PagesRow>("pages")
-    .catch(() => [] as readonly PagesRow[]);
-  const pages: DocPage[] = [];
-  rows.forEach((r, i) => {
-    if (!r.selfId) return;
-    pages.push({
-      id: r.selfId,
-      name: r.name || String(r.index ?? i + 1),
-      size: r.sizePt ?? [612, 792],
-    });
-  });
-  return { pages, active: meta?.activePage ?? null };
+/** What the flow says beside its fields, in words. */
+export function noticeText(
+  notice: FlowNotice,
+  say: (
+    m: string,
+    values?: Readonly<Record<string, string | number>>,
+  ) => string,
+): string {
+  return notice.kind === "reading"
+    ? say(M.reading, { name: notice.name })
+    : notice.kind === "noPicker"
+      ? say(M.noPicker)
+      : notice.why;
 }
 
 export function makeImportVectorsPanel(host: BundleHost) {
   function ImportVectorsPanel(_props: PanelProps): ReactElement {
     const strings = useStrings();
     const NumericField = host.widgets.NumericField;
-    const [file, setFile] = useState<{
-      name: string;
-      bytes: Uint8Array;
-    } | null>(null);
-    const [info, setInfo] = useState<PdfInfo | null>(null);
-    const [page, setPage] = useState(1);
-    // The destination page; null: the page in view.
-    const [target, setTarget] = useState<string | null>(null);
-    // The scale typed; undefined until one is: the scale that fits the
-    // source page on the destination shows (100 % when it fits).
-    const [typedScale, setTypedScale] = useState<number | null | undefined>(
-      undefined,
-    );
-    const [text, setText] = useState<"frames" | "outlines">("frames");
-    const [box, setBox] = useState<PageBox>("crop");
-    const [busy, setBusy] = useState(false);
-    const [message, setMessage] = useState<string | null>(null);
-    const [answer, setAnswer] = useState<PlaceVectorsResult | null>(null);
-    const [doc, setDoc] = useState<{
-      pages: DocPage[];
-      active: string | null;
-    }>({ pages: [], active: null });
+    // The placement in progress: one flow, shown here and, while a file is
+    // open and not yet placed, on the control bar (Direct Layout 09.70).
+    const [flow] = useState(() => importFlow(host));
+    const state = useSyncExternalStore(flow.subscribe, flow.get, flow.get);
+    const { file, info, page, text, box, busy, answer, doc } = state;
+    const view = flowView(state);
+    const { destination, source, scale, size } = view;
+    useEffect(() => flow.open(), [flow]);
+    const barOpen = info !== null && answer === null;
+    useEffect(() => {
+      if (!barOpen) return;
+      const bar = contributeImportBar(host, flow);
+      return () => bar.dispose();
+    }, [flow, barOpen]);
     // The source page drawn by PDFium, for the file and page it shows.
     const [preview, setPreview] = useState<{
       bytes: Uint8Array;
@@ -211,22 +104,6 @@ export function makeImportVectorsPanel(host: BundleHost) {
        *  PDFium's error. */
       why: string | null;
     } | null>(null);
-
-    // The document's pages: read now and after every change (a page added
-    // or removed, another page in view).
-    useEffect(() => {
-      let stale = false;
-      const read = () =>
-        void readDocPages(host).then((d) => {
-          if (!stale) setDoc(d);
-        });
-      read();
-      const sub = host.document.onDidChange(read);
-      return () => {
-        stale = true;
-        sub.dispose();
-      };
-    }, []);
 
     // The chosen source page, drawn once per file and page.
     useEffect(() => {
@@ -257,131 +134,23 @@ export function makeImportVectorsPanel(host: BundleHost) {
       };
     }, [file, info, page]);
 
-    const reset = () => {
-      setFile(null);
-      setInfo(null);
-      setAnswer(null);
-      setMessage(null);
-      setPreview(null);
-      setTypedScale(undefined);
-    };
-
-    const choose = async () => {
-      if (!host.supports("shell.pickFile@1")) {
-        setMessage(strings.t(M.noPicker));
-        return;
-      }
-      const [picked] = await host.shell.pickFile({
-        accept: ACCEPT,
-        multiple: false,
-      });
-      if (!picked) return;
-      setFile({ name: picked.name, bytes: picked.bytes });
-      setInfo(null);
-      setAnswer(null);
-      setPreview(null);
-      setMessage(strings.t(M.reading, { name: picked.name }));
-      // No `try`: the React Compiler does not lower a conditional inside one.
-      const read = await inspectPdf(host, picked.bytes).then(
-        (r) => ({ ok: true as const, r }),
-        (err: unknown) => ({
-          ok: false as const,
-          why: err instanceof Error ? err.message : String(err),
-        }),
-      );
-      if (!read.ok) return setMessage(read.why);
-      setInfo(read.r);
-      setPage(1);
-      setMessage(null);
-    };
-
-    const destination =
-      doc.pages.find((p) => p.id === (target ?? doc.active)) ??
-      doc.pages[0] ??
-      null;
-    const source = info?.pages[page - 1] ?? null;
-    const scale =
-      typedScale !== undefined
-        ? typedScale
-        : source && destination
-          ? fitScale(source, destination.size)
-          : 100;
-    const problem = scaleProblem(scale);
-    const size =
-      source && problem === null && scale !== null
-        ? placedSize(source, scale)
-        : null;
     const blocked =
-      problem === "blank"
+      view.blocked === "blank"
         ? strings.t(M.scaleBlank)
-        : problem === "range"
+        : view.blocked === "range"
           ? strings.t(M.scaleOutOfRange)
-          : !destination
+          : view.blocked === "noTarget"
             ? strings.t(M.noTarget)
             : null;
-
-    const place = async () => {
-      if (!file || !info || !destination || scale === null || problem) return;
-      setBusy(true);
-      setMessage(null);
-      const outcome = await placeVectors(host, {
-        bytes: file.bytes,
-        name: file.name,
-        page,
-        pageId: destination.id,
-        pageBox: box,
-        scale,
-        text,
-      }).then(
-        (r) => ({ ok: true as const, r }),
-        (err: unknown) => ({
-          ok: false as const,
-          why: err instanceof Error ? err.message : String(err),
-        }),
-      );
-      setBusy(false);
-      if (!outcome.ok) return setMessage(outcome.why);
-      setAnswer(outcome.r);
-    };
+    const message = state.notice
+      ? noticeText(state.notice, (m, v) => strings.t(m, v))
+      : null;
 
     const report = answer ? splitReport(answer.losses) : null;
 
-    // The dry run: what the chosen page and box convert to on the chosen
-    // page, before anything is placed.
-    const destId = destination?.id ?? null;
-    const dryOn = info !== null && scale !== null && !problem && !answer;
-    const dryKey =
-      file && dryOn && destId
-        ? [page, destId, box, scale, text].join("\u0000")
-        : null;
-    const [dry, setDry] = useState<{
-      bytes: Uint8Array;
-      key: string;
-      result: PreviewVectorsResult | null;
-    } | null>(null);
-    useEffect(() => {
-      if (!file || !dryKey || !destId || scale === null) return;
-      let stale = false;
-      const settle = (result: PreviewVectorsResult | null) => {
-        if (!stale) setDry({ bytes: file.bytes, key: dryKey, result });
-      };
-      void previewVectors(host, {
-        bytes: file.bytes,
-        name: file.name,
-        page,
-        pageId: destId,
-        pageBox: box,
-        scale,
-        text,
-      }).then(settle, () => settle(null));
-      return () => {
-        stale = true;
-      };
-    }, [file, dryKey, destId, page, box, scale, text]);
-    const dryRun =
-      dry && file && dry.bytes === file.bytes && dry.key === dryKey
-        ? dry
-        : null;
+    // The dry run (the flow runs it): what the chosen page and box convert
+    // to on the chosen page, before anything is placed.
+    const { dryKey, dryRun } = view;
     const exceptions = dryRun?.result
       ? splitReport(dryRun.result.losses).losses
       : [];
@@ -397,7 +166,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
           <button
             type="button"
             data-pdf-vectors-choose=""
-            onClick={() => void choose()}
+            onClick={() => void flow.choose()}
           >
             {strings.t(M.choose)}
           </button>
@@ -413,7 +182,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
                   data-pdf-vectors-page=""
                   aria-label={strings.t(M.sourcePage)}
                   value={page}
-                  onChange={(e) => setPage(Number(e.currentTarget.value))}
+                  onChange={(e) => flow.setPage(Number(e.currentTarget.value))}
                 >
                   {info.pages.map((_, i) => (
                     <option key={i} value={i + 1}>
@@ -450,7 +219,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
                   aria-label={strings.t(M.pageBox)}
                   value={box}
                   onChange={(e) =>
-                    setBox(
+                    flow.setBox(
                       PAGE_BOXES.find((b) => b === e.currentTarget.value) ??
                         "crop",
                     )
@@ -481,7 +250,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
                   aria-label={strings.t(M.destination)}
                   value={destination?.id ?? ""}
                   disabled={doc.pages.length === 0}
-                  onChange={(e) => setTarget(e.currentTarget.value)}
+                  onChange={(e) => flow.setTarget(e.currentTarget.value)}
                 >
                   {doc.pages.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -499,9 +268,9 @@ export function makeImportVectorsPanel(host: BundleHost) {
                   max={SCALE_MAX}
                   precision={1}
                   ariaLabel={strings.t(M.scale)}
-                  onCommit={(v) => setTypedScale(v)}
+                  onCommit={(v) => flow.setScale(v)}
                   // A blank scale stays blank, and Place waits for one.
-                  onClear={() => setTypedScale(null)}
+                  onClear={() => flow.setScale(null)}
                 />
               </div>
               <div style={rowStyle} data-pdf-vectors-final-size="">
@@ -530,7 +299,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
                 aria-label={strings.t(M.textHandling)}
                 value={text}
                 onChange={(e) =>
-                  setText(
+                  flow.setText(
                     e.currentTarget.value === "outlines"
                       ? "outlines"
                       : "frames",
@@ -688,7 +457,14 @@ export function makeImportVectorsPanel(host: BundleHost) {
           {message ?? (info && !answer ? blocked : null)}
         </StatusLine>
         <div style={{ ...rowStyle, justifyContent: "flex-end", marginTop: 12 }}>
-          <button type="button" data-pdf-vectors-reset="" onClick={reset}>
+          <button
+            type="button"
+            data-pdf-vectors-reset=""
+            onClick={() => {
+              flow.reset();
+              setPreview(null);
+            }}
+          >
             {strings.t(M.cancel)}
           </button>
           {answer ? null : (
@@ -696,7 +472,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
               type="button"
               data-pdf-vectors-place=""
               disabled={!info || busy || blocked !== null}
-              onClick={() => void place()}
+              onClick={() => void flow.place()}
             >
               {strings.t(busy ? M.placing : M.place)}
             </button>

@@ -33,7 +33,7 @@ Commands:
   style-impact              What a style reaches and what a change of it would move (engine ADR 1389): its uses, the uses that override it, their pages, and with `--path`/`--value` a dry run's changed pages and page-count delta
   explain                   Document X-Ray (engine ADRs 1309, 1389): why an item or a text range looks and behaves as it does; `--aspect overset` adds the lines overset text would set
   ink-at                    The inks the press puts down at a page point (engine ADR 1391): each plate's tint off the separations plate view, knockout and overprint as printed, the Ink Manager's routing applied; the total and how much of the point the plates cannot measure
-  lookup                    The direct editor's lookups (engine ADR 1390): a glyph coverage, a range's numbering, a table's shape, condition, swatch and gradient use, the text fields and variables
+  lookup                    The direct editor's lookups (engine ADRs 1390, 1394): a glyph coverage, a range's numbering, a table's shape, condition, swatch and gradient use, the text fields and variables, the cross-references, a text wrap's outline, the styles' export tags
   page-delete-consequences  What deleting pages takes with it (engine ADR 1390): the threads it breaks, the frames and pictures on the pages, their bookmarks and hyperlink destinations. Nothing is deleted
   help                      Print this message or the help of the given subcommand(s)
 

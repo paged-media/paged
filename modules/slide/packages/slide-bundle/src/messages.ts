@@ -649,3 +649,35 @@ export const MASTERS = defineMessages("slide.masters", {
   phFtr: "Footer",
   phSldNum: "Slide number",
 });
+
+/** The deck's control bar (Direct Layout 09.67, slide ADR 727). */
+export const DECK_BAR = defineMessages("slide.deckBar", {
+  slide: "Slide",
+  slideOf: "{at} of {of}",
+  previous: "Previous slide",
+  next: "Next slide",
+  layout: "Layout",
+  insert: "Insert",
+  picture: "Picture",
+  shapes: "Shapes",
+  transition: "Transition",
+  none: "None",
+  duration: "Duration",
+  preview: "Preview",
+  previewTitle:
+    "Preview the transition: slide {at}, then this slide {of}; back on this slide when the preview ends",
+  previewFirst: "The first slide has no slide before it to preview from",
+  notes: "Notes",
+  openNotes: "Open notes",
+  show: "Slide show",
+  fromSlide: "From slide {at}",
+  showTitle:
+    "Start the slide show on this slide; the editor comes back to the slide it ends on",
+  placeholder: "Placeholder",
+  noPlaceholder: "No placeholder selected",
+  fit: "Fit",
+  focus: "Focus",
+  replaceHere: "Replace on this slide",
+  viewMaster: "View master",
+  needsPicture: "Select a picture placeholder",
+});

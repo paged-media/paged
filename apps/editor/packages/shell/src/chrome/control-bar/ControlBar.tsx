@@ -441,6 +441,7 @@ function MorePopover({
 function contextName(
   strings: ReturnType<typeof useStrings>,
   context: string,
+  modeTitle?: (id: string) => string | undefined,
 ): string {
   switch (context) {
     case BAR_CONTEXT.empty:
@@ -462,32 +463,61 @@ function contextName(
     case BAR_CONTEXT.loaded:
       return strings.t(M.ctxLoaded);
     default:
+      if (context.startsWith(MODE_PREFIX))
+        return strings.t(M.ctxMode, {
+          mode:
+            modeTitle?.(context.slice(MODE_PREFIX.length)) ??
+            context.slice(MODE_PREFIX.length),
+        });
       return context.startsWith(`${LAYOUT_CONTEXT}tool:`)
         ? strings.t(M.ctxTool)
         : context;
   }
 }
 
+const MODE_PREFIX = `${LAYOUT_CONTEXT}mode:`;
+
+/** A workflow mode's title, from the modes registry, read through a view. */
+function useModeTitle(): (id: string) => string | undefined {
+  const modes = useRegistryView(useRegistries().modes);
+  return (id) => modes.list().find((m) => m.id === id)?.title;
+}
+
+/** One arrangement Customize can change: the primary context's, or the
+ *  workspace's beside it. */
+interface Arrangeable {
+  context: string;
+  candidates: readonly ControlContribution[];
+  pins: readonly string[];
+}
+
 function CustomizePopover({
-  context,
+  arrangeable,
   views,
-  candidates,
-  pins,
   onDone,
   surface = "popover",
 }: {
-  context: string;
+  /** The primary context's first; the workspace's after it, if any. */
+  arrangeable: readonly Arrangeable[];
   views: readonly BarGroupView[];
-  candidates: readonly ControlContribution[];
-  pins: readonly string[];
   onDone?: () => void;
   surface?: "popover" | "panel";
 }) {
   const strings = useStrings();
   const scope = useEditorScope();
+  const modeTitle = useModeTitle();
   const [query, setQuery] = useState("");
-  const name = contextName(strings, context);
-  const placed = views.filter((v) => !v.id.startsWith(OFFERED));
+  const [chosen, setChosen] = useState<string | null>(null);
+  const target =
+    arrangeable.find((a) => a.context === chosen) ?? arrangeable[0]!;
+  const { context, candidates, pins } = target;
+  const primary = target === arrangeable[0];
+  const name = contextName(strings, context, modeTitle);
+  const placed = views.filter(
+    (v) =>
+      !v.id.startsWith(OFFERED) &&
+      (primary ? v.keptIn === undefined : v.keptIn === context),
+  );
   const order = placed.map((v) => v.id);
   const found =
     query.trim() === ""
@@ -497,10 +527,35 @@ function CustomizePopover({
     <div
       data-customize-popover={surface === "popover" ? "" : undefined}
       data-customize-panel={surface === "panel" ? "" : undefined}
+      data-customize-context={context}
       role={surface === "popover" ? "dialog" : "group"}
       aria-label={strings.t(M.customizeTitle)}
       style={surface === "popover" ? popoverStyle : panelStyle}
     >
+      {arrangeable.length > 1 ? (
+        <div
+          role="radiogroup"
+          aria-label={strings.t(M.customizeFor)}
+          style={{ display: "flex", gap: 4 }}
+        >
+          {arrangeable.map((a) => (
+            <button
+              key={a.context}
+              type="button"
+              role="radio"
+              aria-checked={a === target}
+              data-customize-choose={a.context}
+              onClick={() => setChosen(a.context)}
+              style={{
+                ...linkButton,
+                ...(a === target ? { fontWeight: 600 } : {}),
+              }}
+            >
+              {contextName(strings, a.context, modeTitle)}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div style={sectionLabel}>{strings.t(M.when, { context: name })}</div>
       <input
         type="search"
@@ -670,6 +725,9 @@ function useBarOffer() {
   const bar = useBarContexts();
   const gate = useFeatureGate(registries.features);
   const prefs = offeredPrefs(useBarPrefs(bar.primary), gate);
+  // The workspace's arrangement, beside the primary's (read always; used
+  // while a workspace adds its context).
+  const modePrefs = offeredPrefs(useBarPrefs(bar.mode ?? bar.primary), gate);
   const offer = {
     contexts: bar.contexts,
     controls: controls.list().filter(
@@ -684,26 +742,32 @@ function useBarOffer() {
     groups: groups.list(),
     legacy: legacy.forContext(bar.editContext),
     prefs,
+    ...(bar.mode ? { secondary: { context: bar.mode, prefs: modePrefs } } : {}),
   };
   const views = barGroupViews(offer);
-  const candidates = applicableControls(offer).filter((c) =>
-    appliesIn(c, [bar.primary]),
-  );
-  return { bar, prefs, views, candidates };
+  const applicable = applicableControls(offer);
+  const candidates = applicable.filter((c) => appliesIn(c, [bar.primary]));
+  const arrangeable: Arrangeable[] = [
+    { context: bar.primary, candidates, pins: prefs.pins },
+    ...(bar.mode
+      ? [
+          {
+            context: bar.mode,
+            candidates: applicable.filter((c) => appliesIn(c, [bar.mode!])),
+            pins: modePrefs.pins,
+          },
+        ]
+      : []),
+  ];
+  return { bar, prefs, views, arrangeable };
 }
 
 /** Customize the toolbar outside the bar: the `paged.control` panel
  *  (study 22.05), the same rows, pins and order as the bar's Customize. */
 export function CustomizeBar() {
-  const { bar, prefs, views, candidates } = useBarOffer();
+  const { views, arrangeable } = useBarOffer();
   return (
-    <CustomizePopover
-      context={bar.primary}
-      views={views}
-      candidates={candidates}
-      pins={prefs.pins}
-      surface="panel"
-    />
+    <CustomizePopover arrangeable={arrangeable} views={views} surface="panel" />
   );
 }
 
@@ -714,7 +778,7 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   // The tool in hand's options are controls of its context (editor ADR 1255).
   useToolOptionControls();
   useViewToolControls();
-  const { bar, prefs, views, candidates } = useBarOffer();
+  const { bar, prefs, views, arrangeable } = useBarOffer();
   const [measure] = useState(createLabelMeasure);
   const entries = views.map((v) => barEntryOf(v, measure));
 
@@ -958,10 +1022,8 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
       ) : null}
       {panel === "customize" ? (
         <CustomizePopover
-          context={bar.primary}
+          arrangeable={arrangeable}
           views={views}
-          candidates={candidates}
-          pins={prefs.pins}
           onDone={() => open(null)}
         />
       ) : null}

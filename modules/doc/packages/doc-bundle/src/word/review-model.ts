@@ -378,3 +378,41 @@ export function createReviewStore(host: BundleHost): ReviewStore {
     },
   };
 }
+
+/** The reviewer the changes are filtered to ("" for every reviewer): ONE
+ *  per document session, read and written by the Review panel's Author
+ *  list and the control bar's (Direct Layout 09.61, 26.04), so a filter
+ *  chosen in one is the other's. */
+export interface ReviewFilterStore {
+  get(): string;
+  set(author: string): void;
+  subscribe(listener: () => void): () => void;
+}
+
+export function createReviewFilterStore(): ReviewFilterStore {
+  let author = "";
+  const listeners = new Set<() => void>();
+  return {
+    get: () => author,
+    set(next) {
+      if (next === author) return;
+      author = next;
+      for (const l of [...listeners]) l();
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+}
+
+/** The filter in force over `changes`: a reviewer who has no change left
+ *  reads as every reviewer. */
+export function filterInForce(
+  changes: readonly ReviewChange[],
+  author: string,
+): string {
+  return author !== "" && changes.some((c) => c.author === author)
+    ? author
+    : "";
+}

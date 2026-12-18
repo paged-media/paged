@@ -608,8 +608,14 @@ describe("keyboard focus across the main chrome", () => {
 
   test("the arrows, Home and End walk a toolbar and move its one tab stop", async () => {
     const s = await mountShell();
+    // The toolbar's items as the rail walks them: the tool slots and All
+    // tools at the end (ToolRail's roving set).
     const slots = () =>
-      Array.from(s.root.querySelectorAll<HTMLElement>("[data-tool-slot]"));
+      Array.from(
+        s.root.querySelectorAll<HTMLElement>(
+          "[data-tool-slot], [data-all-tools-open]",
+        ),
+      );
     const first = slots()[0];
     await act(async () => first.focus());
     await s.key({ key: "ArrowDown" });

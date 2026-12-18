@@ -39,15 +39,19 @@ import { t, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
 import { REVIEW } from "../messages.js";
+import { contributeReviewBar } from "./review-bar.js";
 import {
   authorColor,
   changeAt,
+  createReviewFilterStore,
   createReviewStore,
+  filterInForce,
   initialsOf,
   MARKUP_VIEWS,
   stepTo,
   type MarkupView,
   type ReviewChange,
+  type ReviewFilterStore,
   type ReviewStore,
   type ReviewThread,
 } from "./review-model.js";
@@ -746,13 +750,19 @@ function ChangeRow(props: {
 // Reject act on the focused change; decisions over an author or the whole
 // document sit in their own fold that names the scope and the count
 // before anything is committed.
-export function makeReviewPanel(store: ReviewStore, commands: Commands) {
+// The Author filter is the session's one (`ReviewFilterStore`), shared
+// with the control bar's Review group (09.61).
+export function makeReviewPanel(
+  store: ReviewStore,
+  commands: Commands,
+  filters: ReviewFilterStore = createReviewFilterStore(),
+) {
   function ReviewPanel(_props: PanelProps) {
     const strings = useStrings();
     const s = useLive(store, subscribeOf).get();
+    const by = useLive(filters, subscribeOf).get();
     const [name, setName] = React.useState(s.author ?? "");
     const [tab, setTab] = React.useState<"changes" | "comments">("changes");
-    const [by, setBy] = React.useState("");
     const [focused, setFocused] = React.useState<string | null>(null);
     const listRef = React.useRef<HTMLUListElement | null>(null);
     React.useEffect(() => {
@@ -767,7 +777,7 @@ export function makeReviewPanel(store: ReviewStore, commands: Commands) {
     const authors = [
       ...new Set(s.changes.flatMap((c) => (c.author ? [c.author] : []))),
     ];
-    const filter = by !== "" && authors.includes(by) ? by : "";
+    const filter = filterInForce(s.changes, by);
     const shown = filter
       ? s.changes.filter((c) => c.author === filter)
       : s.changes;
@@ -866,7 +876,7 @@ export function makeReviewPanel(store: ReviewStore, commands: Commands) {
               <select
                 data-review-filter
                 value={filter}
-                onChange={(e) => setBy(e.currentTarget.value)}
+                onChange={(e) => filters.set(e.currentTarget.value)}
               >
                 <option value="">
                   {strings.t(REVIEW.authorAll, { count: total })}
@@ -1092,6 +1102,8 @@ export function contributeReview(
 ): ReviewContribution {
   const disposers: Array<() => void> = [];
   const store = createReviewStore(host);
+  // The reviewer the changes are filtered to: the panel's and the bar's.
+  const filters = createReviewFilterStore();
   const commands = reviewCommands(host, store, deps);
   const run = (name: ReviewCommandName, args?: ReviewArgs) =>
     commands.run(name, args).catch((err: unknown) => {
@@ -1124,7 +1136,7 @@ export function contributeReview(
       title: t(REVIEW.panelTitle),
       // Its title before Direct Layout 26.04: search still finds it so.
       aliases: ["Review", "Revision review"],
-      component: makeReviewPanel(store, commands),
+      component: makeReviewPanel(store, commands, filters),
       defaultDock: "right",
       icon: "panel-outline",
     }).dispose,
@@ -1137,6 +1149,16 @@ export function contributeReview(
       order: 35,
       render: makeTrackStatus(store, commands),
     }).dispose,
+  );
+  // Direct Layout 09.61 — the Review group of the host's control bar.
+  disposers.push(
+    contributeReviewBar(
+      host,
+      store,
+      filters,
+      { run, reveal: commands.reveal },
+      deps.editContext,
+    ),
   );
   const listeners = new Set<() => void>();
   const off = store.subscribe(() => {

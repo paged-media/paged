@@ -152,9 +152,10 @@ export const COCKPIT_MODES: ModeContribution[] = [
   {
     id: "review",
     toolbarLeft: ReviewToolbar,
-    // UX audit F-23 — Approve, Request changes, Compare versions and the
-    // approvals are all "soon": the mode waits for its backend off the
-    // mode bar (still reachable as a mode, e.g. `__canvas.setMode`).
+    // UX audit F-23 — the mode stays off the mode bar (still reachable as
+    // a mode, e.g. `__canvas.setMode`). Its bar is the review task
+    // (Direct Layout 09.62: threads, Show pin, Reply, Resolve, Return); no
+    // approval is offered while there is nowhere to store a decision.
     placeholder: true,
     get title() {
       return t(M.review);

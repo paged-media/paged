@@ -1,0 +1,26 @@
+$ paged read lookup doc.paged '{"kind":"wrapContour","itemId":"textFrame:u1"}'
+--- exit: 0
+--- stdout
+{
+  "kind": "lookup",
+  "payload": {
+    "answer": {
+      "invert": false,
+      "item": "textFrame:u1",
+      "mode": "None",
+      "offsets": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pageId": "usp",
+      "polygons": [],
+      "reach": 0.0,
+      "side": null
+    },
+    "kind": "wrapContour"
+  }
+}
+--- stderr
+(empty)

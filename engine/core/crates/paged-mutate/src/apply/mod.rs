@@ -876,6 +876,79 @@ pub(crate) fn apply_inner(
             index,
         } => bookmark::apply_move_bookmark(doc, bookmark_id, parent.as_deref(), *index),
         Operation::RestoreBookmarks { state } => bookmark::apply_restore_bookmarks(doc, state),
+        // Engine ADR 1394 — a bookmark re-aimed; articles.
+        Operation::SetBookmarkDestination {
+            bookmark_id,
+            destination,
+            page,
+            dest_id,
+        } => bookmark::apply_set_bookmark_destination(
+            doc,
+            bookmark_id,
+            destination.as_deref(),
+            page.as_deref(),
+            dest_id,
+        ),
+        Operation::CreateArticle {
+            article_id,
+            name,
+            members,
+            index,
+        } => article::apply_create(doc, article_id, name, members, *index),
+        Operation::RenameArticle { article_id, name } => {
+            article::apply_rename(doc, article_id, name)
+        }
+        Operation::DeleteArticle { article_id } => article::apply_delete(doc, article_id),
+        Operation::AddArticleMember {
+            article_id,
+            item,
+            index,
+        } => article::apply_add_member(doc, article_id, item, *index),
+        Operation::RemoveArticleMember { article_id, item } => {
+            article::apply_remove_member(doc, article_id, item)
+        }
+        Operation::MoveArticleMember {
+            article_id,
+            item,
+            index,
+        } => article::apply_move_member(doc, article_id, item, *index),
+        Operation::RestoreArticles { state } => article::apply_restore(doc, state),
+        Operation::AnchorFrame {
+            node,
+            story_id,
+            offset,
+            paragraph,
+            custom,
+            x_offset,
+            y_offset,
+        } => anchor_frame::apply_anchor_frame(
+            doc, node, story_id, *offset, *paragraph, *custom, *x_offset, *y_offset,
+        ),
+        Operation::SetStyleExportTag {
+            style_id,
+            export_type,
+            tag,
+            class,
+        } => export_tag::apply_set_style_export_tag(
+            doc,
+            style_id,
+            export_type,
+            tag.as_deref(),
+            class.as_deref(),
+        ),
+        // Engine ADR 1394 — Replace Font.
+        Operation::ReplaceFont {
+            family,
+            style,
+            with_family,
+            with_style,
+        } => replace_font::apply_replace_font(
+            doc,
+            family,
+            style.as_deref(),
+            with_family,
+            with_style.as_deref(),
+        ),
         Operation::InsertEndnote {
             story_id,
             offset,
@@ -920,6 +993,7 @@ pub(crate) fn apply_inner(
             dest_id,
             hyperlink_id,
             page,
+            anchor,
         } => hyperlink::apply_insert_hyperlink(
             doc,
             story_id,
@@ -930,6 +1004,7 @@ pub(crate) fn apply_inner(
             dest_id,
             hyperlink_id,
             page.as_deref(),
+            anchor.as_deref(),
         ),
         Operation::RemoveHyperlink {
             story_id,
@@ -978,6 +1053,7 @@ pub(crate) fn apply_inner(
             url,
             page,
             dest_id,
+            anchor,
         } => hyperlink_edit::apply_edit_hyperlink(
             doc,
             hyperlink_id,
@@ -985,6 +1061,7 @@ pub(crate) fn apply_inner(
             url.as_deref(),
             page.as_deref(),
             dest_id,
+            anchor.as_deref(),
         ),
         Operation::RestoreHyperlink { state } => {
             hyperlink_edit::apply_restore_hyperlink(doc, state)
@@ -1519,10 +1596,13 @@ pub use symbol::{
     expand_symbols_for_interchange, restore_symbols_from_labels, symbol_break_demand,
     symbol_break_root, SYMBOLS_LABEL, SYMBOL_INSTANCE_LABEL, SYMBOL_INSTANCE_LABELS_LABEL,
 };
+mod anchor_frame;
+mod article;
 mod bookmark;
 mod content_control;
 mod duplicate_page;
 mod endnote;
+mod export_tag;
 mod flow;
 mod footnote;
 mod guides;
@@ -1532,6 +1612,7 @@ mod hyperlink_edit;
 mod insert_node;
 mod layer;
 mod metadata_gate;
+mod replace_font;
 pub use metadata_gate::{label_gate, ITEM_LABEL_KEY};
 mod layer_ops;
 mod list_ops;
@@ -1584,6 +1665,7 @@ mod replace_image_bytes;
 mod sections;
 mod set_property;
 mod story;
+mod table_styles;
 mod text_on_path;
 
 use batch_page::*;

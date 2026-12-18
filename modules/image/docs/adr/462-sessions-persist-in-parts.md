@@ -66,6 +66,17 @@ are deleted (`host.parts.delete`; `glue/src/session-store.ts`, `collectGarbage`)
 collection is awaited inside the commit, so it never overlaps the next commit's writes,
 which store buffers before the record that names them.
 
+## Amendment 2026-12-18 — the session is a draft the host applies
+
+Where the host applies drafts (`editContext.draft@1`, extensions ADR 1116), the rasterImage
+context declares `exitPolicy: "draft"`: the host calls `commitToDocument` through `onApply`
+before the context leaves, and a commit that fails keeps the context, the session and the
+frame's placed picture as they were, with the session's status as the reason. Leaving no longer
+commits on its own there. The journal steps since the last commit are the context's pending
+work; Save a copy writes the composite as a PNG through `shell.saveFile`; Discard takes the
+frame's picture in again. Entering arms no tool (inspect first). A host without drafts keeps
+`commit-if-safe`, and leaving commits as before. The context moved to `glue/src/raster-context.ts`.
+
 ## Related
 
 - [ADR 460](460-document-is-not-the-store.md) — superseded

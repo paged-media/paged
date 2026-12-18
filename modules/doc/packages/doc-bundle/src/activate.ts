@@ -43,7 +43,7 @@ import {
 import { DOC, FILES, OUTLINE } from "./messages.js";
 import { contributeMenu } from "./menu";
 import { contributeStory, type StoryContribution } from "./story/contribute.js";
-import { createDocStore, paragraphRange } from "./panels/outline-model.js";
+import { createDocStore, headingRangeIn } from "./panels/outline-model.js";
 import {
   INSERT_LABEL,
   NO_PICKER_REASON,
@@ -600,10 +600,23 @@ function activateDoc(
               revealHeading: async (text: string, occurrence: number) => {
                 const storyId = docStore.get()?.storyId;
                 if (!storyId) return false;
-                const content = await host.document.storyContent(storyId);
-                const range = content
-                  ? paragraphRange(content.paragraphs, text, occurrence)
-                  : null;
+                // Every section's story, in order: the outline counts a
+                // heading's occurrences across the whole document, and the
+                // one asked for can sit in a later section.
+                const ids =
+                  last && last.storyIds[0] === storyId
+                    ? last.storyIds
+                    : [storyId];
+                const stories = [];
+                for (const id of ids) {
+                  const content = await host.document.storyContent(id);
+                  if (content)
+                    stories.push({
+                      storyId: id,
+                      paragraphs: content.paragraphs,
+                    });
+                }
+                const range = headingRangeIn(stories, text, occurrence);
                 if (!range) return false;
                 const viewport = host.viewport as typeof host.viewport & {
                   revealText(r: {
@@ -612,7 +625,7 @@ function activateDoc(
                     end: number;
                   }): Promise<boolean>;
                 };
-                return viewport.revealText({ storyId, ...range });
+                return viewport.revealText(range);
               },
             }
           : {}),
@@ -706,6 +719,10 @@ function activateDoc(
       // of plugin code, and that tension is recorded in the RFI rather
       // than resolved here.
       toolIds: ["paged.tool.type", "paged.tool.select"],
+      // A Word story is entered to type in it: the Type tool is armed on
+      // entry (extensions ADR 1116; a context that does not say so starts
+      // in inspection, with nothing armed).
+      entryMode: "tool",
       panelIds: [PANEL_ID],
       // No `onEnter` openPanel: the declaration above already opens
       // it, and it is the only path that can WITHHOLD a raise which
@@ -726,6 +743,7 @@ function activateDoc(
       );
     },
     structure: () => last?.structure ?? null,
+    saveDocx: () => exportDocx(),
   });
 
   // ADR 323 — the object model: the placed document, its blocks, runs and

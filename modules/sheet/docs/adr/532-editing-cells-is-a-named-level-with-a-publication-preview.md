@@ -82,3 +82,39 @@ workbook panel, its format section and the Top 10 filter card typed numbers into
   and the keys edit cells in the frame; the bar says so and how to leave.
 - The page still prints only what the frame's box holds; the preview says so, it does not grow
   the frame. Growing or threading a frame to fit stays the user's (Paginate, a resize).
+
+## Amendment 2026-12-18 — the control bar of the cells (Direct Layout 09.63, 09.64)
+
+With the editor's control bar (editor ADR 1254), the `sheet` edit context also has controls on
+the host's bar (`src/bar/`, ids `media.paged.sheet.bar.<group>[.<control>]`), registered behind
+`contribute.control@1`:
+
+- **Back** leaves the cells (`shell.exitEditContext({ commit: true })`); a cell still being typed
+  is entered first, as with Done.
+- **Cell**: the sheet, the cell, its formula with its result beside it, the cell's format, and
+  ✓/✕. The formula field types into the session's one open cell edit, the same text the cell
+  editor over the frame and the surface's formula field show; Escape cancels it and the field
+  and the result read the cell again. Nothing is written while it is typed.
+- **Range format**: the selection, its cell count and its weight (Mixed when it differs); a kind
+  (General, Number, Currency, Percent), a currency and decimals, written by **Format range** as
+  one `setStyle({ numFmt })` step of the session's journal. Values, formulas and fonts are not
+  part of the patch.
+- **Source** says where the cells come from: an opened file, a snapshot, a linked dataset or a
+  source table (`sourceRelationship`).
+- **Expand grid** asks the frame surface showing the session's grid to go full screen (its ⤢,
+  through `bar/expand-request.ts`); without one the Grid panel opens. The open cell edit is the
+  session's, so it stays bound to its cell.
+
+**One draft (31.02 with 09.63).** The Grid panel's formula bar and cell editor type into the same
+open cell edit as the control bar's formula field, the frame surface's field and the cell editor
+over the frame: the session's one edit (`src/cell-edit.ts`), which carries its sheet as well as
+its cell. Typed in one, it shows in the others; Escape in any drops it and they read the cell
+again; Enter writes it once, to its own cell, as one undo step. The Grid panel still asks before
+a selection change leaves it (the pending switch; a move from the panel's keys leaves the edit
+where it is), keeps where it shows the draft (in the cell or in its bar) as its own view state,
+and opens it without the protection read, as before: its write (`editCell`) decides.
+`test/one-draft.dom.test.tsx` holds the two surfaces to it.
+
+`test/dl-bar.dom.test.tsx` holds the bar to the real engine: the formula changed in D2 and
+Escape leave the formula, the €72.00 result, the history and the placed table as they were; two
+decimals over D2–D25 keep all 24 formulas and the mixed weights, in one undo step.

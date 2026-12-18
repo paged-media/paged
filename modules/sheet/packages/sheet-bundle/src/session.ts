@@ -165,6 +165,7 @@ import {
   type SnapshotReview,
 } from "./snapshot-review";
 import { isReadOnlySource } from "./source-relationship";
+import { openEditOf, type EditMode, type OpenEdit } from "./cell-edit";
 import {
   createRefreshSteps,
   STEP_WAIT_MS,
@@ -564,15 +565,12 @@ export interface WorkbookSession extends DataToolsApi {
   /** Status-bar statistics of the selection (Sum, Average, Count), or null
    *  without a selection or an engine that cannot say. */
   selectionStats(): RangeStats | null;
-  cellEditState(): {
-    row: number;
-    col: number;
-    text: string;
-    mode: "enter" | "edit";
-  } | null;
+  cellEditState(): (OpenEdit & { mode: EditMode }) | null;
   /** Open an edit on the active cell: with `text` it replaces the value
-   *  (typing), with `null` it starts from the cell's input (F2). */
-  beginCellEdit(text: string | null, mode: "enter" | "edit"): boolean;
+   *  (typing), with `null` it starts from the cell's input (F2). The Grid
+   *  panel's draft skips the protection read (`"atWrite"`): the write
+   *  decides. */
+  beginCellEdit(text: string | null, mode: EditMode, ask?: "atWrite"): boolean;
   /** Replace the open edit's text (a text field owns the caret); opens an
    *  `"enter"` edit on the active cell when none is open. */
   setCellEditText(text: string): boolean;
@@ -1096,8 +1094,9 @@ export interface WorkbookSession extends DataToolsApi {
    *  drag). */
   extendSelection(row: number, col: number): void;
   /** A key on the grid (in-frame or the panel): navigation, editing,
-   *  clipboard, fill, clear, find, undo. Whether the grid took it. */
-  handleGridKey(e: KeyLike): boolean;
+   *  clipboard, fill, clear, find, undo. Whether the grid took it. With
+   *  `keep`, an open edit is not entered by a move (the panel asks). */
+  handleGridKey(e: KeyLike, keep?: "keepEdit"): boolean;
   /** K-1 pointer in FRAME-CONTENT coordinates: a press selects (shift
    *  extends) or grabs the fill handle; a move drags; a release ends the
    *  gesture (a fill-handle release fills). Whether the grid took it. */
@@ -1451,7 +1450,7 @@ export function createWorkbookSession(
   // overlay): the cell being typed into + its in-progress text. The grid
   // re-renders with this text overlaid until commit (→ engine.setCell) or
   // cancel. `null` ⇒ not editing (the context is not "dirty").
-  let cellEdit: { row: number; col: number; text: string } | null = null;
+  let cellEdit: OpenEdit | null = null;
   // Wave 5 — how the open edit began: typing ("enter": arrows commit and
   // move, Excel's Enter mode) or F2 ("edit": arrows belong to the editor).
   let cellEditMode: "enter" | "edit" = "enter";
@@ -2149,7 +2148,7 @@ export function createWorkbookSession(
     if (!cellEdit) {
       const at = activeOf();
       if (!at || !data.mayEdit(at.row, at.col)) return false;
-      cellEdit = { row: at.row, col: at.col, text: ch };
+      cellEdit = openEditOf(state.activeSheet, at, ch);
       cellEditMode = "enter";
     } else {
       cellEdit = { ...cellEdit, text: cellEdit.text + ch };
@@ -2165,11 +2164,7 @@ export function createWorkbookSession(
     if (!cellEdit) {
       const at = activeOf();
       if (!at) return false;
-      cellEdit = {
-        row: at.row,
-        col: at.col,
-        text: cellDisplay(at.row, at.col),
-      };
+      cellEdit = openEditOf(state.activeSheet, at, cellDisplay(at.row, at.col));
       cellEditMode = "edit";
     }
     cellEdit = { ...cellEdit, text: cellEdit.text.slice(0, -1) };
@@ -2195,7 +2190,7 @@ export function createWorkbookSession(
     } catch {
       text = cellDisplay(at.row, at.col);
     }
-    cellEdit = { row: at.row, col: at.col, text };
+    cellEdit = openEditOf(state.activeSheet, at, text);
     cellEditMode = "edit";
     emitter.emit({ kind: "edit" });
     void submitInFrameGrid();
@@ -2206,10 +2201,10 @@ export function createWorkbookSession(
    *  Whether an edit was committed. */
   function commitEdit(): boolean {
     if (!cellEdit) return false;
-    const { row, col, text } = cellEdit;
+    // Written to its own cell, on its own sheet (31.02).
+    const { sheet, row, col, text } = cellEdit;
     cellEdit = null;
-    const sheet = state.activeSheet;
-    if (state.engine && sheet !== null) {
+    if (state.engine) {
       // Sheet ADR 517 — protection and validation decide; a held-back
       // entry waits on its alert (Retry / Yes / OK reopen or apply it).
       if (!data.enterTyped(sheet, row, col, fromDisplay(row, col, text))) {
@@ -2911,9 +2906,10 @@ export function createWorkbookSession(
     if (!base) return false;
     // K-1 — overlay the in-progress cell-edit text on its cell (the engine
     // scene still shows the COMMITTED value; the buffer is uncommitted).
-    const edited = cellEdit
-      ? withCellText(base, cellEdit.row, cellEdit.col, cellEdit.text)
-      : base;
+    const edited =
+      cellEdit?.sheet === state.activeSheet
+        ? withCellText(base, cellEdit.row, cellEdit.col, cellEdit.text)
+        : base;
     // Wave 5 — a fill-handle drag shows its target (a copy: the engine
     // window is memoised).
     const scene = fillPreview ? { ...edited, fillPreview } : edited;
@@ -4712,7 +4708,7 @@ export function createWorkbookSession(
     enter: journaledEnterCell,
     reopenEdit: (row, col, text) => {
       applyModel(collapsed({ row, col }));
-      cellEdit = { row, col, text };
+      cellEdit = openEditOf(state.activeSheet, { row, col }, text);
       cellEditMode = "edit";
       emitter.emit({ kind: "edit" });
       void submitInFrameGrid();
@@ -4995,15 +4991,15 @@ export function createWorkbookSession(
       return cellEdit ? { ...cellEdit, mode: cellEditMode } : null;
     },
 
-    beginCellEdit(text, mode) {
+    beginCellEdit(text, mode, ask) {
       if (text === null) {
         const ok = openEdit();
         if (ok) cellEditMode = mode;
         return ok;
       }
       const at = activeOf();
-      if (!at || !data.mayEdit(at.row, at.col)) return false;
-      cellEdit = { row: at.row, col: at.col, text };
+      if (!at || (!ask && !data.mayEdit(at.row, at.col))) return false;
+      cellEdit = openEditOf(state.activeSheet, at, text);
       cellEditMode = mode;
       emitter.emit({ kind: "edit" });
       void submitInFrameGrid();
@@ -7305,8 +7301,9 @@ export function createWorkbookSession(
       applyModel(m ? extendTo(m, { row, col }) : collapsed({ row, col }));
     },
 
-    handleGridKey(e) {
-      return runGridAction(gridKeyAction(e, cellEdit ? cellEditMode : null));
+    handleGridKey(e, keep) {
+      const mode = cellEdit && !keep ? cellEditMode : null;
+      return runGridAction(gridKeyAction(e, mode));
     },
 
     pointerDownInFrame(contentX, contentY, mods) {

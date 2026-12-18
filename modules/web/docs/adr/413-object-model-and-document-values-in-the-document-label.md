@@ -55,3 +55,27 @@ in undo and which InDesign drops.
 - Writes are planned by one plugin-level planner (the contribution's `batch`), so a batch
   that writes a frame through two kinds (`webFrame.css` and a `cssVar` of the same frame)
   composes both from one state.
+
+## Amendment (2026-12-18): a source draft is reconciled with the frame before it is saved
+
+Direct Layout 27.02. The Web source panel keeps an unsaved draft per frame, and the
+Properties panel writes the same frame through these kinds while the draft waits (its
+overflow, a CSS variable). Saving the draft as it stood wrote the old values back over those
+writes.
+
+- The draft store records, per frame, the saved source the draft was begun from (its base).
+  A save reads the frame's source as it is now and merges the three
+  (`packages/web-bundle/src/panels/draft-reconcile.ts`): what only the draft changed is the
+  draft's, what only the frame changed since is the frame's, and the CSS lane is merged one
+  custom property at a time, so a `cssVar` write survives a draft that restyled other rules.
+- A setting both changed differently is a conflict. The panel writes nothing until the user
+  chooses the draft's or the frame's version of each (`draft-review.tsx`), or cancels and
+  keeps the draft. Two structural CSS edits, or one property set differently on both sides,
+  conflict as the whole CSS lane.
+- The Properties panel names each section's reach: Rendering and CSS variables are this
+  frame's, Document values the entire document's. While the selected frame's draft has an
+  overflow other than the frame's, it says so and offers Review draft, which opens Web
+  source at Layout with the review open (`media.paged.web.command.openWebSource`, payload
+  `{ tab, review }`); Local inputs opens it at Inputs.
+- What is saved is still one write of the frame's label (Decision 2): the merge happens
+  before it, in the panel.

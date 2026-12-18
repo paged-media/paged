@@ -147,6 +147,7 @@ fn a_text_range_links_to_a_page() {
         end: 3,
         url: String::new(),
         page: Some(PageId(page.to_string())),
+        anchor: None,
     };
 
     assert!(m.apply_mutation(&link("nope")).is_err());

@@ -46,6 +46,7 @@ import {
 
 import { unmountAll } from "./harness";
 import {
+  editZip,
   headlessDocument,
   mountModulePanel,
   replaceZipPart,
@@ -91,6 +92,40 @@ const deck = (
     });
     await edit(h, host);
   });
+
+/** A 1 × 1 PNG. */
+const PNG = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  ),
+  (c) => c.charCodeAt(0),
+);
+
+/** placeholders.pptx with slide 8's picture placeholder (`p:ph type="pic"
+ *  idx="1"`, the Picture with Caption layout) holding a picture named
+ *  "Paper fold", as PowerPoint writes one: a `p:pic` with the same `p:ph`
+ *  and no box of its own. */
+function withPaperFold(): Uint8Array {
+  const pic =
+    '<p:pic><p:nvPicPr><p:cNvPr id="6" name="Paper fold"/><p:cNvPicPr><a:picLocks noGrp="1" noChangeAspect="1"/></p:cNvPicPr><p:nvPr><p:ph type="pic" idx="1"/></p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr/></p:pic>';
+  return editZip(new Uint8Array(readFileSync(PLACEHOLDERS)), {
+    edit: {
+      "ppt/slides/slide8.xml": (xml) =>
+        xml.replace(/<p:sp><p:nvSpPr><p:cNvPr id="6"[\s\S]*?<\/p:sp>/, pic),
+      "ppt/slides/_rels/slide8.xml.rels": (xml) =>
+        xml.replace(
+          "</Relationships>",
+          '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/paper-fold.png"/></Relationships>',
+        ),
+      "[Content_Types].xml": (xml) =>
+        xml.replace(
+          "<Default ",
+          '<Default Extension="png" ContentType="image/png"/><Default ',
+        ),
+    },
+    add: { "ppt/media/paper-fold.png": PNG },
+  });
+}
 
 type H = ModulePanelHarness<undefined>;
 
@@ -321,31 +356,43 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
     );
   });
 
-  // DL-28.05 is not claimed: a filled picture placeholder imports as a
-  // plain frame (slide-resolve keeps no `p:ph` for a `p:pic`), so there is
-  // no picture placeholder to select. The text half of the panel:
-  test("the Placeholder panel leads with the role and the layout, keeps the index in Details and edits a title's text", async () => {
+  test("DL-28.05 — from the title, selecting the picture drops the text editor and Crop targets Paper fold; back on the title its text is unchanged", async () => {
     const h = await mountModulePanel(slideBundle, PANEL.placeholder, {
-      document: await deck(),
+      document: await deck(undefined, withPaperFold()),
+    });
+    // Crop is the host's command on the selected picture: what it was
+    // run on is what was selected when it ran.
+    const cropped: unknown[][] = [];
+    h.registries.commands.register({
+      id: "paged.picture.crop",
+      title: "Crop",
+      handler: () => {
+        cropped.push([...h.paged.selection.elementSelection]);
+      },
     });
     const title = await placeholderItem(h, 8, "title");
+    const picture = await placeholderItem(h, 8, "pic");
     const titleText = await valueAt(h, title.placeholder, "content");
     expect(titleText).toBe("Layout 8 placeholder 1");
+    expect(await valueAt(h, picture.placeholder, "index")).toBe(1);
     const command = (id: string) =>
       h.root.querySelector<HTMLElement>(`[data-schema-command="${id}"]`);
     const words = () =>
       h.root.querySelector("[data-schema-panel]")!.textContent;
+    const editor = () =>
+      h.root.querySelector<HTMLElement>(
+        '[data-plugin-property-field="content"]',
+      );
 
+    // The title: its role and layout first, the text editor, no picture
+    // commands.
     await selectItem(h, title.item);
     expect(words()).toContain("Title");
     expect(words()).toMatch(/From the layout /);
-    const editor = fieldOf(h, "content");
-    expect(editor).not.toBeNull();
-    const field = editor.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-      "textarea, input",
-    )!;
+    const field = editor()!.querySelector<
+      HTMLTextAreaElement | HTMLInputElement
+    >("textarea, input")!;
     expect(field.value).toBe(titleText as string);
-    // No picture: no Crop, no Replace image.
     expect(command("paged.picture.crop")).toBeNull();
     expect(command("paged.picture.replace")).toBeNull();
     // The type and index sit in Details, closed.
@@ -357,5 +404,53 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
     ).toBe("false");
     expect(details.contains(fieldOf(h, "index"))).toBe(true);
     expect(details.contains(fieldOf(h, "type"))).toBe(true);
+
+    // The picture: the text editor goes at once; the panel names the
+    // picture, and Crop and Replace image are offered.
+    const from = h.mark();
+    await selectItem(h, picture.item);
+    expect(editor()).toBeNull();
+    expect(words()).toContain("Picture");
+    expect(words()).toContain("Paper fold");
+    expect(words()).toMatch(/From the layout /);
+    expect(command("paged.picture.replace")).not.toBeNull();
+    await h.click(
+      command("paged.picture.crop")!.querySelector<HTMLButtonElement>(
+        "[data-schema-command-run]",
+      )!,
+    );
+    await h.settle();
+    expect(cropped).toHaveLength(1);
+    const [target] = cropped[0] as { kind: string; id: string }[];
+    expect(`${target!.kind}:${target!.id}`).toBe(picture.item);
+    expect(await valueAt(h, picture.item, "name")).toBe("Paper fold");
+
+    // Back on the title: its text as it was, and nothing was written.
+    await selectItem(h, title.item);
+    expect(
+      editor()!.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+        "textarea, input",
+      )!.value,
+    ).toBe(titleText as string);
+    expect(await valueAt(h, title.placeholder, "content")).toBe(titleText);
+    expect(h.mutations(from)).toEqual([]);
+  });
+
+  test("an empty picture placeholder is kept: the panel names it the layout's picture and offers no text editor", async () => {
+    const h = await mountModulePanel(slideBundle, PANEL.placeholder, {
+      document: await deck(),
+    });
+    const slot = await placeholderItem(h, 8, "pic");
+    expect(await valueAt(h, slot.placeholder, "index")).toBe(1);
+    await selectItem(h, slot.item);
+    const words = h.root.querySelector("[data-schema-panel]")!.textContent;
+    expect(words).toContain("Picture");
+    expect(words).toMatch(/From the layout /);
+    expect(
+      h.root.querySelector('[data-plugin-property-field="content"]'),
+    ).toBeNull();
+    expect(
+      h.root.querySelector('[data-schema-command="paged.picture.replace"]'),
+    ).not.toBeNull();
   });
 });

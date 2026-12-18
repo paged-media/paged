@@ -55,6 +55,7 @@ import {
   resolveHeaderFooter,
   type WordStructure,
 } from "./structure.js";
+import { contributeWordBar } from "./word-bar.js";
 import { createWordStore, type WordStore } from "./word-state.js";
 import {
   contributeReview,
@@ -72,6 +73,9 @@ export interface WordDeps {
   /** Doc ADR 611 — the sections and masters of the Word document opened in
    *  this session, for the header and footer editing; `null` otherwise. */
   structure?(): WordStructure | null;
+  /** The Word document with the edits written back, for the bar's
+   *  "Export Word file…" (Direct Layout 09.60). */
+  saveDocx?(): Promise<{ bytes: Uint8Array; fileName: string } | null>;
 }
 
 /** The command titles, by command name. */
@@ -413,6 +417,14 @@ export function contributeWord(
     );
   }
 
+  // Direct Layout 09.60 — the bar's Save and Return groups.
+  const bar = contributeWordBar(
+    host,
+    deps.saveDocx ? { saveDocx: deps.saveDocx } : {},
+    WORD_CONTEXT,
+  );
+  disposers.push(() => bar.dispose());
+
   // The document context: a Word document opened as the document IS Word
   // content on every page. The importer holds it after an open; a document
   // opened later (a saved .paged of a Word document) is recognised by its
@@ -422,6 +434,7 @@ export function contributeWord(
     asked++;
     if (!host.supports("shell.documentContext@1")) return;
     host.shell.setDocumentContext(on ? WORD_CONTEXT : null);
+    bar.setDocumentContext(on);
     if (on) {
       void store.refreshDocument();
       void store.refreshPage();

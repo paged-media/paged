@@ -16,7 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// What `host.shell.exitEditContext` takes (extensions ADR 334).
+// What `host.shell.exitEditContext` takes (extensions ADR 334), and the
+// shapes of a draft context's answers (extensions ADR 1116, Direct Layout
+// C3).
 
 /** How a bundle leaves its active edit context. */
 export interface ExitEditContextOptions {
@@ -34,4 +36,35 @@ export interface ExitEditContextOptions {
    * as one that predates the field does.
    */
   pending?: string;
+}
+
+/** Extensions ADR 1116 — what applying a draft (`onCommit`) or saving a
+ *  copy of it (`onSaveCopy`) answers. */
+export interface EditContextCommitResult {
+  /** The work reached the document (or the copy was written). */
+  ok: boolean;
+  /** Why not, in the editor's language, when `ok` is false: the host says
+   *  it beside the context that stays. */
+  reason?: string;
+}
+
+/** Extensions ADR 1116 — one unfinished adjustment of a context
+ *  (`pendingWork`): "Exposure", "+0.3 EV". */
+export interface EditContextPendingWork {
+  /** What was adjusted, in the editor's language. */
+  label: string;
+  /** Its value, as the user reads it; absent when there is none to show. */
+  value?: string;
+}
+
+/** Extensions ADR 1116 — how an edit context starts (`entryMode`). */
+export type EditContextEntryMode = "inspect" | "tool";
+
+/** Extensions ADR 1116 — what `host.shell.enterEditContext` may ask for
+ *  beyond the plain entry. */
+export interface EnterEditContextOptions {
+  /** Arm this tool on entry (one of the context's `toolIds`): an explicit
+   *  request ("paint on this image") instead of the inspect-first start.
+   *  A tool the context does not offer is ignored. */
+  tool?: string;
 }

@@ -974,3 +974,15 @@
 //   - `StorySummary.excerpt`, `frames` and `pages`; `FindHit.pageId`, `frameId` and
 //     `skip`.
 //   Added under the same protocol number as the package plan (both land in v92).
+// v92, with them — the Direct Layout panels' edits and reads (engine ADR 1394; EN-2b):
+//   - Mutations `replaceFont`, `setBookmarkDestination`, `createArticle`,
+//     `renameArticle`, `deleteArticle`, `addArticleMember`, `removeArticleMember`,
+//     `moveArticleMember`, `anchorFrame` and `setStyleExportTag`; `insertHyperlink` and
+//     `editHyperlink` take `anchor` (a text anchor).
+//   - Lookups `wrapContour`, `crossReferences` and `exportTags`; a table cell's
+//     `paragraphStyles`, `characterStyles` and `text`; a text field's `printed` (page by
+//     page); `numbering` labels as printed, a list continued across stories counted on.
+//   - `FontFaceResolution.pages` and `firstUse`; `UndoLogEntryWire.storyId`, `pageId`,
+//     `snippet` and `at`.
+//   - A cell style's `cellInsetTop` … `cellInsetRight` are settable style paths.
+//   Additive, under the same protocol number.

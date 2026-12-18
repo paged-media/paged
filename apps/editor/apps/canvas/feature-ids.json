@@ -3601,6 +3601,11 @@
       "owner": "media.paged.web"
     },
     {
+      "id": "command:media.paged.web.command.openWebSource",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
       "id": "command:media.paged.web.command.renderWebFlow",
       "kind": "command",
       "owner": "media.paged.web"

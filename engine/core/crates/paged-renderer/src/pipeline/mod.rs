@@ -52,6 +52,8 @@ mod blend_shadow;
 mod build_engine;
 mod color_paint;
 mod compose_opts;
+mod composition;
+pub use composition::{LineComposer, LineComposition};
 mod conditions;
 mod datefmt;
 mod decorations;
@@ -60,7 +62,7 @@ mod direction;
 mod equations;
 mod font_table;
 mod footnotes;
-mod geom;
+pub mod geom;
 pub mod image_adjust;
 mod image_convert;
 mod image_decode;
@@ -167,10 +169,10 @@ use image_decode::decode_image_bytes_with_target_max;
 use metrics::map_tab_alignment;
 pub use metrics::*;
 pub use nested_styles::*;
-pub use numbering::story_list_labels;
 use numbering::{bullet_marker_character_style, list_prefix_with_levels, marker_run_attrs};
 #[cfg(test)]
 use numbering::{format_number, list_prefix, substitute_numbering_expression};
+pub use numbering::{printed_list_labels, story_list_labels};
 pub(crate) use pattern_paint::rebase_to_box as rebase_pattern_to_box;
 pub use resume::{EditSpan, StoryResume, StoryResumeStore};
 pub(crate) use text_frame::paint_as_solid_with_icc;
@@ -959,7 +961,7 @@ pub struct CellAddr {
 /// Page-local means: `(0, 0)` is the page's top-left in spread
 /// coordinates; subtract the page's `spread_origin` from spread-space
 /// values to land here. Y grows downward.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct LineLayout {
     /// IDML `<Story Self="...">` of the source story.
     pub story_id: String,
@@ -1014,82 +1016,10 @@ pub struct LineLayout {
     /// Debugger's evidence; a blank line and a table cell's line carry
     /// what they know.
     pub composition: LineComposition,
-}
-
-/// The composer's record of one line (engine ADR 1310), kept from the
-/// build that set it: nothing here is recomputed, so a reader sees what
-/// the composer decided, not an estimate of it.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct LineComposition {
-    /// The measure the line was composed into, pt: the column less the
-    /// paragraph's indents, narrowed for this line by a wrap or a drop
-    /// cap.
-    pub available_pt: f32,
-    /// The line's width at its natural (desired) spacing, pt, before
-    /// justification.
-    pub natural_pt: f32,
-    /// The breaker's adjustment ratio as it computed it: 0 natural, above
-    /// 0 stretched, below 0 shrunk. Its scale is the breaker's own (the
-    /// justified breaker's is unbounded and reads 100 for a line it could
-    /// only letter-space); a ragged line reads 0.
-    pub ratio: f32,
-    /// The line ends at a hyphenation point and the composer added the
-    /// hyphen.
-    pub hyphenated: bool,
-    /// The composer that set the paragraph.
-    pub composer: LineComposer,
-    /// The paragraph is justified (its lines but the last are stretched
-    /// to the measure).
-    pub justified: bool,
-    /// The baseline was moved onto the baseline grid by this much, pt
-    /// (0 when it already stood on it); `None` when the line does not
-    /// align to the grid.
-    pub grid_shift_pt: Option<f32>,
-}
-
-/// Which composer set a paragraph (IDML's `Composer`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum LineComposer {
-    /// The Paragraph Composer (Knuth-Plass over the whole paragraph).
-    #[default]
-    Paragraph,
-    /// The Single-line Composer: one line at a time.
-    SingleLine,
-    /// Word's first-fit, a line at a time (engine ADR 1016).
-    WordFirstFit,
-}
-
-impl LineComposer {
-    /// The composer `options` set a paragraph with.
-    pub fn of(options: &paged_text::LayoutOptions<'_>) -> Self {
-        match &options.compose.single_line {
-            Some(s) if s.word => Self::WordFirstFit,
-            Some(_) => Self::SingleLine,
-            None => Self::Paragraph,
-        }
-    }
-}
-
-impl LineComposition {
-    /// The record of `line`, the `index`-th line `options` composed;
-    /// `grid_shift_pt` as for the field.
-    pub fn of(
-        options: &paged_text::LayoutOptions<'_>,
-        index: usize,
-        line: &paged_text::LaidOutLine,
-        grid_shift_pt: Option<f32>,
-    ) -> Self {
-        let pt = |v: i32| v as f32 / paged_text::shape::ADVANCE_PRECISION;
-        Self {
-            available_pt: pt(options.line_measure(index)),
-            natural_pt: pt(line.width),
-            ratio: line.ratio,
-            hyphenated: line.hyphenated,
-            composer: LineComposer::of(options),
-            justified: options.alignment == paged_text::Alignment::Justify,
-            grid_shift_pt,
-        }
-    }
+    /// The text variables and fields that start on this line (engine ADR
+    /// 1394): each one's byte in its paragraph and the text set for it on
+    /// this page, which a variable that reads the page may change.
+    pub fields: Vec<(u32, Box<str>)>,
 }
 
 /// One glyph cluster's page-local position. Cluster bytes are
