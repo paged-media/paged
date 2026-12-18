@@ -5,7 +5,7 @@
     "chrome": 5,
     "command": 1049,
     "keybinding": 221,
-    "menu": 745,
+    "menu": 744,
     "panel": 141,
     "tool": 123
   },
@@ -6786,11 +6786,6 @@
       "owner": "media.paged.draw"
     },
     {
-      "id": "menu:Draw/Re-trace image",
-      "kind": "menu",
-      "owner": "media.paged.draw"
-    },
-    {
       "id": "menu:Draw/Repeat/Expand",
       "kind": "menu",
       "owner": "media.paged.draw"
@@ -11497,6 +11492,12 @@
       "replacement": "menu:Draw/Trace image…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Draw/Re-trace image",
+      "replacement": "menu:Draw/Trace image…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     },
     {
       "id": "menu:Draw/Type/Create outlines",
