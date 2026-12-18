@@ -36,7 +36,9 @@ import type {
   TabStopSpec,
   Value,
 } from "@paged-media/client";
-import { contentToChar, paragraphTexts } from "@paged-media/plugin-sdk";
+import type { StoryRangeId } from "@paged-media/shell";
+
+import { storyRangeAddress } from "../../document/story-range";
 
 import type { TabColumn } from "./tab-ruler-state";
 
@@ -123,9 +125,9 @@ export async function readTabColumn(
 
 /** The caret's paragraph: where its stops are read and written. */
 export interface CaretTabs {
-  storyId: string;
-  /** The caret as a story character offset. */
-  char: number;
+  /** The caret as the engine addresses it: its story character and its
+   *  paragraph (`useStoryRange`). */
+  range: StoryRangeId;
   stops: TabStopSpec[];
   /** Null when the column cannot be read (no frame: overset text). */
   column: TabColumn | null;
@@ -137,19 +139,13 @@ export async function readCaretTabs(
     "send" | "caretGeometry" | "elementGeometry" | "elementProperties"
   >,
   sel: ContentSelection,
+  range: StoryRangeId,
 ): Promise<CaretTabs> {
   const at = Math.min(sel.start, sel.end);
-  const content = await client.send({
-    kind: "requestStoryContent",
-    payload: { storyId: sel.storyId },
-  });
-  if (content.kind !== "storyContentResult" || content.payload.content == null)
-    throw new Error("the story cannot be read");
-  const char = contentToChar(paragraphTexts(content.payload.content), at);
   const reply = await client.send({
     kind: "requestGet",
     payload: {
-      address: `storyRange:${sel.storyId}@${char}..${char}`,
+      address: storyRangeAddress(range) ?? "",
       path: "paragraphTabStops",
     },
   });
@@ -160,5 +156,5 @@ export async function readCaretTabs(
   const column = await readTabColumn(client, { ...sel, start: at, end: at })
     // An unreadable column leaves the stops editable, the ruler off.
     .catch(() => null);
-  return { storyId: sel.storyId, char, stops, column };
+  return { range, stops, column };
 }
