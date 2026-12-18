@@ -33,7 +33,7 @@
 import { DEV_TOOLS } from "../app/build-flags";
 import type { HostActions } from "../app/instance";
 import type { EditorConfig, EditorHandle } from "./create-editor";
-import type { Diagnostic } from "./diagnostics";
+import type { Diagnostic, IntegrationReport } from "./diagnostics";
 import {
   HOST_TIMEOUT_MS,
   hostTimeout,
@@ -88,6 +88,17 @@ export function serveBridge(
   };
   const report = (d: Diagnostic) =>
     post({ type: "paged:diagnostic", diagnostic: d });
+  // A framed editor's report names the page that drives it: the one
+  // origin, and the one window, whose messages it hears.
+  const reportOf = (h: EditorHandle): IntegrationReport | null => {
+    if (typeof h.diagnose !== "function") return null;
+    return {
+      ...h.diagnose(),
+      transport: "iframe",
+      messages: "originChecked",
+      ...(origin ? { parentOrigin: origin } : {}),
+    };
+  };
   const ask = (
     action: HostActionName,
     extra: Omit<
@@ -182,6 +193,11 @@ export function serveBridge(
             (h) => {
               handle = h;
               h.on((event) => post({ type: "paged:event", event }));
+              // The set-up, checked before a customer starts (the brief's
+              // 14.11): sent before ready, so the host has it, and has heard
+              // a missing handler, by the time it is told the editor is up.
+              const report = reportOf(h);
+              if (report) post({ type: "paged:report", report });
               post({ type: "paged:ready" });
               resolveReady(h);
             },
@@ -236,6 +252,8 @@ export function serveBridge(
       const method = msg.method;
       if (!(BRIDGED_METHODS as readonly string[]).includes(method))
         return reply({ ok: false, error: `no method ${String(method)}` });
+      if (method === "diagnose")
+        return reply({ ok: true, value: reportOf(handle) });
       const fn = handle[method] as (...a: unknown[]) => unknown;
       Promise.resolve()
         .then(() => fn.apply(handle, msg.args ?? []))
