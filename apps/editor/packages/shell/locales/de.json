@@ -1600,9 +1600,8 @@
   "settings.owner.locked": "Von der einbettenden Anwendung festgelegt",
   "settings.pages.effectiveTheme": "System ist jetzt {theme}",
   "settings.pages.headerSwitch": "Der Designschalter in der Kopfzeile ändert dieselbe Einstellung.",
-  "settings.pages.sample": "Beispiel",
-  "settings.pages.sampleSelected": "Ausgewählte Zeile",
-  "settings.pages.sampleField": "Feld",
+  "settings.pages.sample": "Inspektor-Vorschau",
+  "settings.pages.sampleSelected": "Featuretitel",
   "settings.pages.sampleUnavailable": "Nicht verfügbar",
   "settings.pages.textSize": "{size} px",
   "settings.pages.widthNow": "Bei dieser Breite ({width} px)",
@@ -1812,5 +1811,14 @@
   "settings.viewScale.measure": "Messen …",
   "settings.viewScale.note": "Nur die Ansicht ändert sich. Seitenmaße und Exportauflösung bleiben fest.",
   "settings.viewScale.use": "Ansicht verwenden",
-  "settings.viewScale.cancel": "Abbrechen"
+  "settings.viewScale.cancel": "Abbrechen",
+  "settings.pages.sampleSelectedState": "Ausgewählt",
+  "settings.pages.sampleIndent": "Einzug links",
+  "settings.pages.sampleSpaceAfter": "Abstand danach",
+  "settings.pages.sampleLinked": "Verknüpftes Format",
+  "settings.pages.sampleReadOnly": "Schreibgeschützt",
+  "settings.pages.sampleRestore": "Diesen Abschnitt wiederherstellen",
+  "settings.pages.sampleChanges": "{count, plural, one {# Änderung} other {# Änderungen}}",
+  "settings.pages.sampleNote": "Text- und Zeilenhöhen wachsen zusammen.",
+  "settings.pages.sampleZoom": "Der Dokumentzoom bleibt bei {zoom} %."
 }
