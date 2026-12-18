@@ -35,6 +35,7 @@ import {
   bounds,
   boundsCell,
   imageScene,
+  len,
   set,
   shown,
   state,
@@ -118,7 +119,14 @@ describe("Frame Fitting panel: states", () => {
 });
 
 describe("Frame Fitting panel: every control writes the frame", () => {
-  for (const value of ["FillProportionally", "Proportionally", "None"]) {
+  // Each differs from the frame's own (None): picking the value the
+  // frame already has writes nothing (Direct Layout 11.05).
+  for (const value of [
+    "FillProportionally",
+    "Proportionally",
+    "ContentToFrame",
+    "CenterContent",
+  ]) {
     test(`Fitting method: choosing ${value} writes it`, async () => {
       covers("panel:paged.frame-fitting");
       const h = await mount();
@@ -287,14 +295,17 @@ describe("Frame Fitting panel: the fitting method (Direct Layout 11.05)", () => 
   test("DL-11.05 — an unrecognised fitting value stays as it is, and no familiar option is chosen for it", async () => {
     covers("panel:paged.frame-fitting");
     const h = await mount();
-    // What an imported file the engine keeps verbatim reads as.
-    await h.mutate(
-      set(
-        addr(h.scene.imageFrame),
-        "frameFittingType",
-        text("SmartFitLegacy"),
-      ) as never,
-    );
+    // What an imported file the engine keeps verbatim reads as: the
+    // engine's own write keeps the value as an import does (the object
+    // model's `set` refuses a value the catalog does not list).
+    await h.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: h.scene.imageFrame,
+        path: "frameFittingType",
+        value: text("SmartFitLegacy"),
+      },
+    } as never);
     await h.select([h.scene.imageFrame]);
     const select = fittingSelect(h);
     expect(select.value).toBe("SmartFitLegacy");
@@ -314,6 +325,104 @@ describe("Frame Fitting panel: the fitting method (Direct Layout 11.05)", () => 
     );
     expect(select.value).toBe("SmartFitLegacy");
     expect(select.options[0]?.selected).toBe(false);
+  });
+});
+
+const dial = (h: H) =>
+  h.root.querySelector<HTMLElement>('[data-content-rotation] [role="slider"]')!;
+const transform = (value: number[] | null) => ({ type: "transform", value });
+
+/** The picture placed at half size inside the frame: a transform of its
+ *  own, which the dial turns. */
+async function picture(h: H) {
+  await h.mutate(
+    set(
+      addr(h.scene.imageFrame),
+      "imageContentTransform",
+      transform([0.5, 0, 0, 0.5, 10, 20]),
+    ) as never,
+  );
+  await h.select([h.scene.imageFrame]);
+}
+
+describe("Frame Fitting panel: the picture's rotation (Direct Layout 11.18)", () => {
+  test("DL-11.18 — a typed angle turns the picture; scrolling past the unfocused dial keeps it, and the frame's angle and size stay", async () => {
+    covers("panel:paged.frame-fitting");
+    const h = await mount();
+    await picture(h);
+    const frame = addr(h.scene.imageFrame);
+    const frameAngle = await h.get(frame, "frameRotationAngle");
+    const frameBounds = await h.get(frame, "frameBounds");
+    expect(dial(h).getAttribute("aria-valuenow")).toBe("0");
+
+    // Type −7.25° and confirm.
+    const valueButton = h.root.querySelector<HTMLButtonElement>(
+      "[data-content-rotation] [data-smart-dial] button",
+    )!;
+    const from = h.mark();
+    await h.click(valueButton);
+    const input = h.root.querySelector<HTMLInputElement>(
+      "[data-content-rotation] input",
+    )!;
+    await h.typeInto(input, "-7.25");
+    expect(h.mutations(from)).toEqual([
+      set(frame, "imageContentRotationAngle", len(-7.25)),
+    ] as never);
+    const turned = (await h.get(frame, "imageContentRotationAngle")) as {
+      value: number;
+    };
+    expect(turned.value).toBeCloseTo(-7.25, 4);
+
+    // Scroll past the unfocused control.
+    const after = h.mark();
+    await h.act(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await h.act(() => {
+      dial(h).dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaY: 120,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await new Promise((r) => setTimeout(r, 450));
+    expect(h.mutations(after)).toEqual([]);
+    const kept = (await h.get(frame, "imageContentRotationAngle")) as {
+      value: number;
+    };
+    expect(kept.value).toBeCloseTo(-7.25, 4);
+
+    // The frame's own angle and dimensions are unchanged.
+    expect(await h.get(frame, "frameRotationAngle")).toEqual(frameAngle);
+    expect(await h.get(frame, "frameBounds")).toEqual(frameBounds);
+  });
+
+  test("Reset angle writes 0; a picture without its own transform has nothing to turn", async () => {
+    covers("panel:paged.frame-fitting");
+    const h = await mount();
+    await picture(h);
+    const frame = addr(h.scene.imageFrame);
+    await h.mutate(set(frame, "imageContentRotationAngle", len(12)) as never);
+    await h.select([h.scene.imageFrame]);
+    const reset = h.root.querySelector<HTMLButtonElement>(
+      "[data-reset-content-angle]",
+    )!;
+    expect(reset.disabled).toBe(false);
+    const from = h.mark();
+    await h.click(reset);
+    expect(h.mutations(from)).toEqual([
+      set(frame, "imageContentRotationAngle", len(0)),
+    ] as never);
+    expect(reset.disabled).toBe(true);
+
+    await h.mutate(
+      set(frame, "imageContentTransform", transform(null)) as never,
+    );
+    await h.select([h.scene.imageFrame]);
+    expect(dial(h).getAttribute("aria-disabled")).toBe("true");
+    expect(reset.disabled).toBe(true);
   });
 });
 

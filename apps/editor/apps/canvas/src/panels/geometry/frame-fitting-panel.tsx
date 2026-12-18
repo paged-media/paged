@@ -22,6 +22,13 @@
 // content") → Crop 4-up → auto-fit check rows.
 // Rectangle-only — other kinds em-dash.
 //
+// Direct Layout 11.18 — the picture's own turn: a dial on
+// `imageContentRotationAngle` (engine ADR 1393), which turns the picture
+// about the centre of the frame's box and keeps its scale, mirror and the
+// point under that centre; the frame's own angle and size stay. Wheel and
+// arrow keys reach a FOCUSED dial only (SmartDialMicro), so scrolling the
+// panel past it changes nothing.
+//
 // W2.3 (2026-06-06) — the reference-point grid flips LIVE on
 // `frameFittingReferencePoint`. It's bespoke (not a composition leaf)
 // because the 3×3 grid maps a row-major cell index ↔ the raw IDML
@@ -34,6 +41,7 @@ import {
   ReferencePointGrid,
   useObjectBinding,
 } from "@paged-media/shell";
+import { SmartDialMicro } from "@paged-media/ui";
 import type { Value } from "@paged-media/client";
 
 import { appCatalogRegistry } from "../catalog-registry";
@@ -46,6 +54,9 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 const M = defineMessages("app.frameFittingPanel", {
   alignContent: "Align content",
   fillFrameProportionally: "Fill frame proportionally",
+  rotationAboutCenter: "Rotation about center",
+  pivotCenter: "Pivot · Center",
+  resetAngle: "Reset angle",
 });
 
 // Row-major 3×3 ↔ IDML `FittingAlignment`, which takes the `AnchorPoint`
@@ -80,6 +91,18 @@ const FITTING_TYPE_BINDING = {
   value: { scope: "element" as const, path: "frameFittingType" },
 };
 
+// Direct Layout 11.18 — the picture's angle in its frame (engine ADR 1393).
+const CONTENT_ROTATION_BINDING = {
+  value: { scope: "element" as const, path: "imageContentRotationAngle" },
+};
+
+/** The picture's angle, or null when mixed, absent, or when the picture
+ *  fills its frame with no transform of its own to turn. */
+function contentAngle(v: Value | null): number | null {
+  if (!v || v.type !== "length") return null;
+  return typeof v.value === "number" ? v.value : null;
+}
+
 /** Resolve the bound anchor string to a grid index, or null when the
  *  value is absent / mixed / an unrecognised anchor (→ inert grid). */
 function anchorToIndex(v: Value | null): number | null {
@@ -106,6 +129,13 @@ export function FrameFittingPanel() {
   const fitting = useObjectBinding(FITTING_TYPE_BINDING.value);
   const fittingDisabled = fitting.onCommit == null;
   const isFillProp = fittingType(fitting.value) === "FillProportionally";
+
+  const turn = useObjectBinding(CONTENT_ROTATION_BINDING.value);
+  const angle = contentAngle(turn.value);
+  const canTurn = turn.onCommit != null && angle !== null;
+  const commitTurn = (next: number) => {
+    turn.onCommit?.({ type: "length", value: next } as Value);
+  };
 
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
@@ -136,6 +166,45 @@ export function FrameFittingPanel() {
           >
             {strings.t(M.alignContent)}
           </span>
+        </ObjectFieldFrame>
+        <ObjectFieldFrame
+          field={turn}
+          className="relative flex flex-col gap-[2px]"
+          data-content-rotation=""
+        >
+          <SmartDialMicro
+            label={strings.t(M.rotationAboutCenter)}
+            value={angle}
+            min={-180}
+            max={180}
+            unit="°"
+            precision={2}
+            signed
+            disabled={!canTurn}
+            onChange={() => {
+              /* a drag previews on the dial; it commits on release */
+            }}
+            onCommit={commitTurn}
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className="text-[10.5px]"
+              style={{ color: "var(--pg-muted-fg)" }}
+              data-content-rotation-pivot=""
+            >
+              {strings.t(M.pivotCenter)}
+            </span>
+            <button
+              type="button"
+              disabled={!canTurn || angle === 0}
+              data-reset-content-angle=""
+              className="h-[22px] rounded-[5px] border px-[8px] text-[10.5px] disabled:opacity-55"
+              style={{ borderColor: "var(--pg-control-border)" }}
+              onClick={() => commitTurn(0)}
+            >
+              {strings.t(M.resetAngle)}
+            </button>
+          </div>
         </ObjectFieldFrame>
         <CompositionRenderer
           composition={frameFittingCropComposition(strings)}
