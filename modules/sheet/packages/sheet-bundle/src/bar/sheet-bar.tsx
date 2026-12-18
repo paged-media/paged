@@ -40,6 +40,7 @@ import type {
   ControlGroupContribution,
   ControlProps,
 } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import {
@@ -439,7 +440,7 @@ export function makeSheetBar(
     const { t: tr } = useStrings();
     const { target, choice, set } = useRange();
     return (
-      <select
+      <FieldSelect
         data-sheet-bar-format-kind
         aria-label={tr(BAR.format)}
         value={choice.kind}
@@ -453,7 +454,7 @@ export function makeSheetBar(
             {tr(BAR[k])}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
   }
 
@@ -461,7 +462,7 @@ export function makeSheetBar(
     const { t: tr } = useStrings();
     const { target, choice, set } = useRange();
     return (
-      <select
+      <FieldSelect
         data-sheet-bar-currency
         aria-label={tr(BAR.currency)}
         value={choice.currency}
@@ -477,7 +478,7 @@ export function makeSheetBar(
             {c.code}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
   }
 
