@@ -51,7 +51,7 @@ export interface CheckboxDifference {
 
 /** Data attributes (`data-*`), a test's hooks among them. */
 type DataProps = {
-  [data: `data-${string}`]: string | boolean | undefined;
+  [data: `data-${string}`]: string | number | boolean | undefined;
 };
 
 /** The input's own attributes, but those the checkbox sets. */
