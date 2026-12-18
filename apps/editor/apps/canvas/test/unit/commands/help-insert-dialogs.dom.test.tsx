@@ -125,7 +125,7 @@ describe("Help ▸ Report an issue…", () => {
       const engine = versionDetails().split("\n")[1]!;
       expect(q("[data-help-report-preview]")!.textContent).toContain(engine);
       await act(async () =>
-        q<HTMLInputElement>("[data-help-report-versions]")!.click(),
+        q<HTMLInputElement>("[data-help-report-versions] input")!.click(),
       );
       expect(q("[data-help-report-preview]")).toBeNull();
       expect(open).not.toHaveBeenCalled();

@@ -25,7 +25,7 @@
 // before they submit it.
 
 import { PROTOCOL_VERSION, ENGINE_VERSION } from "@paged-media/client";
-import { color, radius } from "@paged-media/panel-kit";
+import { Checkbox, color, FieldTextarea, radius } from "@paged-media/panel-kit";
 import {
   createValueStore,
   ModalDialog,
@@ -260,7 +260,7 @@ function ReportDialog({ close }: { close: () => void }) {
       </label>
       <label style={labelStyle}>
         {strings.t(M.details)}
-        <textarea
+        <FieldTextarea
           data-help-report-details=""
           value={details}
           rows={5}
@@ -268,15 +268,13 @@ function ReportDialog({ close }: { close: () => void }) {
           style={{ ...fieldStyle, resize: "vertical" }}
         />
       </label>
-      <label style={{ ...labelStyle, flexDirection: "row", gap: 6 }}>
-        <input
-          type="checkbox"
-          data-help-report-versions=""
+      <div data-help-report-versions="">
+        <Checkbox
           checked={include}
-          onChange={(e) => setInclude(e.currentTarget.checked)}
+          onChange={setInclude}
+          label={strings.t(M.includeVersions)}
         />
-        {strings.t(M.includeVersions)}
-      </label>
+      </div>
       {versions && (
         <pre data-help-report-preview="" style={previewStyle}>
           {versions}
