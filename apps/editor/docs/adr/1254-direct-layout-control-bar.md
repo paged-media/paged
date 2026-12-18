@@ -248,7 +248,8 @@ Evidence: `apps/canvas/test/control-bar/object-contexts.dom.test.tsx` (DL-09.06,
   the field's read or the provenance read: a range whose runs differ reads null from the
   engine), and Auto when the value is computed. A local override carries a Local badge that
   clears that one property (`clearProperty`); the bar's fixed part names every local
-  override however narrow the bar is, and a group shrunk to its label reads its values
+  override of a text control (over its style; an item's geometry is always its own) however
+  narrow the bar is, and a group shrunk to its label reads its values
   ("112 / 106 pt").
 - **Leading's bracket.** While leading is focused, an overlay (`paged.layout.baselineBracket`)
   brackets the two baselines it spaces, from the engine's line evidence, naming the

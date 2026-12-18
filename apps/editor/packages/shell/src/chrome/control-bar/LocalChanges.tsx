@@ -17,8 +17,8 @@
  */
 
 // The bar's local changes (study 09.75; 09.17): beside the target chip, in
-// the bar's fixed part that never leaves, every control of the bar whose
-// value is the selection's own override of an inherited one, by name
+// the bar's fixed part that never leaves, every text control of the bar
+// whose value is the selection's own override of its style's, by name
 // ("Local Leading"). However narrow the bar, the change stays readable;
 // pressing it takes that one override off, as the field's own Local badge
 // does (`clearProperty` on that path, one undo step). Each control is
@@ -80,9 +80,15 @@ export function BarLocalChanges({
   controls: readonly ControlContribution[];
   contexts: readonly string[];
 }) {
+  // Text only: a text property's standing is its style's or the text's
+  // own, while an item's geometry is always its own.
+  const text: readonly string[] = contexts.filter(
+    (c) => c === BAR_CONTEXT.text || c === BAR_CONTEXT.cell,
+  );
   const seen = new Set<string>();
   const probes = controls.filter((c) => {
     if (!c.property || seen.has(c.property)) return false;
+    if (!c.contexts.some((x) => text.includes(x))) return false;
     seen.add(c.property);
     return true;
   });
