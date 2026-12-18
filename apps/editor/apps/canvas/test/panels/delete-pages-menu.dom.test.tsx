@@ -161,7 +161,9 @@ describe("Layout ▸ Delete pages…", () => {
     const row = h.registries.menus.list().find((m) => m.path === ADDRESS)!;
     expect(row.command).toBe(PAGED_INSERT_DELETE_PAGE);
     expect(row.labelFor?.(h.paged)).toBe("Delete pages 6–7…");
-    expect(h.registries.commands.applicability(row.command).state).toBe("here");
+    expect(h.registries.commands.applicability!(row.command).state).toBe(
+      "here",
+    );
 
     // The row asks first, about pages 6 and 7 only.
     await h.act(() => h.registries.commands.invoke(row.command));

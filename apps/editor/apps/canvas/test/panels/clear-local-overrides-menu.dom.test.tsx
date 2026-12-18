@@ -168,7 +168,7 @@ describe("Type ▸ Character formatting and Clear local overrides", () => {
     // Type ▸ Clear local overrides: one write, one undo step.
     const clear = rows.find((m) => m.path === CLEAR)!;
     expect(clear.command).toBe(TEXT_COMMAND_IDS.clearLocalOverrides);
-    expect(h.registries.commands.applicability(clear.command).state).toBe(
+    expect(h.registries.commands.applicability!(clear.command).state).toBe(
       "here",
     );
     const from = h.mark();
@@ -206,7 +206,7 @@ describe("Type ▸ Character formatting and Clear local overrides", () => {
         for (const row of TARGET_MENU_ITEMS) r.menus.register(row);
       },
     });
-    const verdict = h.registries.commands.applicability(
+    const verdict = h.registries.commands.applicability!(
       TEXT_COMMAND_IDS.clearLocalOverrides,
     );
     expect(verdict.state).toBe("disabled");
