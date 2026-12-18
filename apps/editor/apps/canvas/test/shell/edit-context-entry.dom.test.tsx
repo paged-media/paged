@@ -160,7 +160,7 @@ function imageDraft(state: {
     historySteps: () => ({
       undo: state.work.map((w) => w.label),
       redo: [],
-      step: () => false,
+      step: () => {},
     }),
     onDidChangeHistory: (l) => {
       listeners.add(l);
@@ -192,7 +192,7 @@ async function mount() {
   });
   const blank = await client.newBlankDocument(612, 792);
   const pageId = blank.pageIds[0]!;
-  const insert = async (bounds: number[]) =>
+  const insert = async (bounds: [number, number, number, number]) =>
     (
       (await client.mutate({
         op: "insertFrame",
@@ -604,7 +604,7 @@ describe("DL-13.13 — Keep image changes?: the question lists the unfinished ad
       { label: "Exposure", value: "+0.3 EV" },
       { label: "Crop", value: "3 × 4" },
     );
-    const docId = (await m.client.documentMeta()).docId;
+    const docId = m.client.openDocument;
     const undo = await m.undoLen();
 
     let replaced: Promise<boolean> | null = null;
@@ -653,7 +653,7 @@ describe("DL-13.13 — Keep image changes?: the question lists the unfinished ad
     expect(m.image.calls).toEqual(["enter"]);
     expect(m.p().camera.peekCamera()).toEqual(ZOOMED);
     // No document replaced, no step added.
-    expect((await m.client.documentMeta()).docId).toBe(docId);
+    expect(m.client.openDocument).toBe(docId);
     expect(await m.undoLen()).toBe(undo);
 
     // Escape in the question is Keep editing too.
