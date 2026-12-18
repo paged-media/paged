@@ -56,6 +56,16 @@ export const HELP_ROUTES: readonly RoutePlacement[] = [
     group: "learn",
     icon: "ui-component",
   },
+  // Direct Layout PN-2 (the brief's 22.10; the migration table's address):
+  // the journal, the program's local record, under Help ▸ Diagnostics, in
+  // the wide bottom dock. Its panel keeps its id and its name.
+  {
+    command: "paged.panel.show.paged.journal",
+    path: "Help/Diagnostics",
+    label: "Journal",
+    order: 25,
+    group: "feedback",
+  },
   {
     command: "paged.help.reportIssue",
     path: "Help",

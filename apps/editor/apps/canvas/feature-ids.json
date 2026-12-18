@@ -5,7 +5,7 @@
     "chrome": 5,
     "command": 1008,
     "keybinding": 221,
-    "menu": 727,
+    "menu": 728,
     "panel": 150,
     "tool": 123
   },
@@ -7022,6 +7022,11 @@
     },
     {
       "id": "menu:Help/About",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Help/Diagnostics/Journal",
       "kind": "menu",
       "owner": "editor"
     },

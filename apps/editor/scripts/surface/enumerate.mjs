@@ -793,7 +793,9 @@ export function enumerateSurface(root) {
   const patterns = [];
 
   // Host panels and tools.
-  const panelsFile = "apps/editor/apps/canvas/src/app/mount.tsx";
+  // The step that registers an editor's surfaces (createEditorInstance
+  // calls it), where the built-in panel list is imported.
+  const panelsFile = "apps/editor/apps/canvas/src/app/registered-surfaces.ts";
   const hostPanels = constValue(ev, root, panelsFile, "BUILT_IN_PANELS");
   const hostPanelIds = Array.isArray(hostPanels)
     ? hostPanels.map((p) => p?.id).filter((x) => typeof x === "string")

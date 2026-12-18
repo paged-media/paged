@@ -403,10 +403,10 @@
     Margins and columns  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
     Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
     Master pages  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
-    Navigator  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
     Object  (when)  {paged.panel.show.paged.object-transform, order 40, group Panels}
     Object options  (when)  {paged.panel.show.paged.object-options, order 40, group Panels}
+    Overview and zoom  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
     Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 40, group Panels}
     Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 40, group Panels}
     Stroke  (when)  {paged.panel.show.paged.stroke, order 40, group Panels}
@@ -430,11 +430,11 @@
     Separations  (when)  {paged.panel.show.paged.separations, order 60, group Panels}
   > Utilities  {order 70, group Panels}
     Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
+    Activity and errors  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
     AI assistant  (when)  {paged.panel.show.paged.ai-assistant, order 70, group Panels}
     Attributes  (when)  {paged.panel.show.paged.attributes, order 70, group Panels}
     Compatibility report  (when)  {paged.panel.show.paged.import-report, order 70, group Panels}
     Control  (when)  {paged.panel.show.paged.control, order 70, group Panels}
-    Data  (when)  {paged.panel.show.paged.data, order 70, group Panels}
     History  (when)  {paged.panel.show.paged.history, order 70, group Panels}
     Info  (when)  {paged.panel.show.paged.info, order 70, group Panels}
     Inspector  (when)  {paged.panel.show.paged.inspector, order 70, group Panels}
@@ -442,7 +442,7 @@
     Keyboard shortcuts  (when)  {paged.panel.show.paged.keyboard-shortcuts, order 70, group Panels}
     Models  (when)  {paged.panel.show.paged.models, order 70, group Panels}
     Object tree  (when)  {paged.panel.show.paged.tree, order 70, group Panels}
-    Problems  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
+    Records table  (when)  {paged.panel.show.paged.data, order 70, group Panels}
     Review  (when)  {paged.panel.show.paged.review-inspector, order 70, group Panels}
     Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}
     Template  (when)  {paged.panel.show.paged.template, order 70, group Panels}
@@ -456,6 +456,8 @@
   IDML format reference  icon ui-component  {paged.help.idmlReference, order 11, group learn}
   Keyboard shortcuts  {paged.panel.show.paged.keyboard-shortcuts, order 20, group learn}
   ---
+  > Diagnostics  {order 25, group feedback}
+    Journal  {paged.panel.show.paged.journal, order 25, group feedback}
   Report an issue…  icon ui-warn  {paged.help.reportIssue, order 30, group feedback}
   ---
   About  = paged editor · engine <version>  (label line)  {paged.help.version, order 90, group about}
@@ -864,10 +866,10 @@
     Ränder und Spalten  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
     Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
     Master pages  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
-    Navigator  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
     Objekt  (when)  {paged.panel.show.paged.object-transform, order 40, group Panels}
     Object options  (when)  {paged.panel.show.paged.object-options, order 40, group Panels}
+    Overview and zoom  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
     Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 40, group Panels}
     Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 40, group Panels}
     Stroke  (when)  {paged.panel.show.paged.stroke, order 40, group Panels}
@@ -891,11 +893,11 @@
     Separations  (when)  {paged.panel.show.paged.separations, order 60, group Panels}
   > Hilfsprogramme  {order 70, group Panels}
     Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
+    Activity and errors  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
     AI assistant  (when)  {paged.panel.show.paged.ai-assistant, order 70, group Panels}
     Attributes  (when)  {paged.panel.show.paged.attributes, order 70, group Panels}
     Compatibility report  (when)  {paged.panel.show.paged.import-report, order 70, group Panels}
     Control  (when)  {paged.panel.show.paged.control, order 70, group Panels}
-    Data  (when)  {paged.panel.show.paged.data, order 70, group Panels}
     Protokoll  (when)  {paged.panel.show.paged.history, order 70, group Panels}
     Info  (when)  {paged.panel.show.paged.info, order 70, group Panels}
     Inspector  (when)  {paged.panel.show.paged.inspector, order 70, group Panels}
@@ -903,7 +905,7 @@
     Tastaturbefehle  (when)  {paged.panel.show.paged.keyboard-shortcuts, order 70, group Panels}
     Models  (when)  {paged.panel.show.paged.models, order 70, group Panels}
     Object tree  (when)  {paged.panel.show.paged.tree, order 70, group Panels}
-    Problems  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
+    Records table  (when)  {paged.panel.show.paged.data, order 70, group Panels}
     Review  (when)  {paged.panel.show.paged.review-inspector, order 70, group Panels}
     Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}
     Template  (when)  {paged.panel.show.paged.template, order 70, group Panels}
@@ -917,6 +919,8 @@
   IDML-Formatreferenz  icon ui-component  {paged.help.idmlReference, order 11, group learn}
   Tastaturbefehle  {paged.panel.show.paged.keyboard-shortcuts, order 20, group learn}
   ---
+  > Diagnostics  {order 25, group feedback}
+    Journal  {paged.panel.show.paged.journal, order 25, group feedback}
   Problem melden…  icon ui-warn  {paged.help.reportIssue, order 30, group feedback}
   ---
   Über  = paged editor · engine <version>  (label line)  {paged.help.version, order 90, group about}
