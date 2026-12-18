@@ -1185,5 +1185,18 @@
   "draw.bar.y": "Y",
   "draw.tools.familyAnchorsAndPaths": "Draw · Ankerpunkte und Pfade",
   "draw.tools.familyRegionsAndCuts": "Draw · Bereiche und Schnitte",
-  "draw.tools.familyRepeatAndSpace": "Draw · Wiederholen und Raum"
+  "draw.tools.familyRepeatAndSpace": "Draw · Wiederholen und Raum",
+  "draw.tools.familyAnchorsAndPathsHint": "Text auf Pfad hängt einen Textabschnitt an. Prüfen Sie zuerst Text und Zielpfad in der Vorschau.",
+  "draw.tools.selectionAndReshaping": "Auswahl und Umformen",
+  "draw.tools.familyVectorBrushes": "Draw · Vektorpinsel",
+  "draw.tools.familyVectorBrushesHint": "Jeder Pinsel behält seine eigene Spitzengröße und seinen Winkel. Das Breitenwerkzeug wirkt auf eine Kontur.",
+  "draw.tools.familyRegionsAndCutsHint": "Der hervorgehobene Bereich zeigt, was zusammengefügt, gefüllt oder ausgewählt wird. Das Messer schneidet quer durch das Bildmaterial, die Schere an einem Punkt.",
+  "draw.tools.shapeAndCut": "Formen und Schneiden",
+  "draw.tools.familyLiquify": "Draw · Verflüssigen",
+  "draw.tools.familyLiquifyHint": "Jeder Pinsel behält seine eigene Größe und Stärke.",
+  "draw.tools.familyRepeatAndSpaceHint": "Wiederholen steuert eine ausgewählte Wiederholung. Wählen Sie eine Wiederholung aus, um ihre Griffe zu zeigen.",
+  "draw.tools.perspective": "Perspektive",
+  "draw.tools.familySymbols": "Draw · Symbole",
+  "draw.tools.familySymbolsHint": "Die Symbol-Werkzeuge ändern die ausgewählten Instanzen. 9-Slice-Hilfslinien ändern das Symbol, und jede Instanz folgt.",
+  "draw.tools.selectedInstance": "Ausgewählte Instanz"
 }

@@ -114,14 +114,16 @@ describe("draw conformance — the distortion tools (WP6.7) [plugin-draw.distort
     await h.host.selection.set([]);
   });
 
-  it("every new tool is keyless and in the flyout Illustrator keeps it in", () => {
+  it("every new tool is keyless, in its Draw family's slot", () => {
     const tools = h.toolsContributed();
     const of = (id: string) => tools.find((t) => t.id === id);
+    // Liquify has its own; Puppet Warp and the perspective tools are
+    // Repeat and space's (Direct Layout 10.10, 10.11).
     expect(DISTORTION_TOOL_IDS.map((id) => of(id)?.group)).toEqual([
       ...Array(7).fill("liquify"),
-      "transform",
-      "perspective",
-      "perspective",
+      "repeat",
+      "repeat",
+      "repeat",
     ]);
     for (const id of DISTORTION_TOOL_IDS)
       expect(of(id)?.shortcut).toBeUndefined();

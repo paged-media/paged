@@ -139,28 +139,27 @@ test.describe("Concept 1 — tool rail", () => {
   test("AC-RAIL-5 — flyout reveals hidden tools and promotes the pick @feat:editor-shell.tool-rail @level:happy", async ({
     page,
   }) => {
-    // Right-click opens the Pen flyout (long-press is the other path).
-    await page.locator('[data-tool-slot="pen"]').click({ button: "right" });
-    const flyout = page.locator('[data-tool-flyout="pen"]');
+    // Right-click opens a slot's flyout (long-press is the other path):
+    // paged.draw's Anchors and paths, a family of its own since Direct
+    // Layout 10.08 (draw-bundle `tool-families.ts`), Add Anchor its face.
+    const slot = "anchors";
+    await page.locator(`[data-tool-slot="${slot}"]`).click({ button: "right" });
+    const flyout = page.locator(`[data-tool-flyout="${slot}"]`);
     await expect(flyout).toBeVisible();
-    // The "pen" slot's members: the built-in Pen (group default) plus
-    // the three anchor-editing tools the paged.draw BUNDLE contributes
-    // into the same slot (namespaced `media.paged.draw.tool.*` since the
-    // D-series refactor moved them out of the inline catalog).
-    const addAnchor = "media.paged.draw.tool.addAnchor";
+    const deleteAnchor = "media.paged.draw.tool.deleteAnchor";
     for (const id of [
-      "paged.tool.pen",
-      addAnchor,
-      "media.paged.draw.tool.deleteAnchor",
+      "media.paged.draw.tool.addAnchor",
+      deleteAnchor,
       "media.paged.draw.tool.convertAnchor",
+      "media.paged.draw.tool.curvature",
     ]) {
       await expect(flyout.locator(`[data-tool="${id}"]`)).toBeVisible();
     }
-    // Pick Add Anchor → it becomes the slot face and the active tool.
-    await flyout.locator(`[data-tool="${addAnchor}"]`).click();
+    // Pick Delete Anchor → it becomes the slot face and the active tool.
+    await flyout.locator(`[data-tool="${deleteAnchor}"]`).click();
     await expect(
       page.locator(
-        `[data-tool-slot="pen"][data-tool="${addAnchor}"][data-active="true"]`,
+        `[data-tool-slot="${slot}"][data-tool="${deleteAnchor}"][data-active="true"]`,
       ),
     ).toBeVisible();
   });

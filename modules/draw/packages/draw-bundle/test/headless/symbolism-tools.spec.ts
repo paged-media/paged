@@ -147,7 +147,7 @@ describe("draw conformance — live symbols (WP6.8) [plugin-draw.symbols]", () =
     await h.host.selection.set([]);
   });
 
-  it("the eight tools are keyless, in one Symbolism flyout", () => {
+  it("the eight tools are keyless, in one Symbols slot", () => {
     const tools = h.toolsContributed();
     const of = (id: string) => tools.find((t) => t.id === id);
     expect(SYMBOLISM_TOOL_IDS.map((id) => of(id)?.group)).toEqual(
