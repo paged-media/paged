@@ -1362,7 +1362,7 @@
       "source": "modules/slide/packages/slide-bundle/schema/placeholder.json",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`slide-bundle/schema/placeholder.json`"
     },
     {
