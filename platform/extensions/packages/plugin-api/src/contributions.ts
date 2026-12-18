@@ -75,6 +75,8 @@ export type {
   FrameSurfaceRegistry,
   // Commands + keybindings.
   CommandContribution,
+  CommandApplicability,
+  CommandApplicabilityState,
   KeybindingContribution,
   // Control bar + status bar (extensions ADR 348).
   ControlBarGroupContribution,

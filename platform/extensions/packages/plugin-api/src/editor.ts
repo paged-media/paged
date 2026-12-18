@@ -306,6 +306,16 @@ export interface ToolContribution {
   id: ToolId;
   title: string;
   icon: string;
+  /**
+   * Extensions ADR 348, amendment 4 (Direct Layout MC) — the tool's own
+   * glyph, from the bundle's icon set: the inner markup of a 24×24
+   * viewBox, line strokes in currentColor, no script, foreignObject or
+   * event handlers (the host sanitizes it, as `PanelContribution.iconSvg`).
+   * The rail, its family cards and All tools draw it in place of `icon`,
+   * which stays the host glyph other surfaces (the palette) show, so a
+   * module's tools need no glyph in the host's first load.
+   */
+  iconSvg?: string;
   /** Single-key shortcut (`"p"`, `"shift+c"`). Wire it through the
    *  SDK's `contributeTool` so the activation command + guard exist. */
   shortcut?: string;
@@ -528,6 +538,31 @@ export interface CommandContribution {
   icon?: string;
   handler: (paged: unknown, payload?: unknown) => unknown | Promise<unknown>;
   when?: VisibilityPredicate;
+  /**
+   * Extensions ADR 348, amendment 4 (Direct Layout 08.11) — whether the
+   * command applies now and, when not, why, in the user's words: the menus
+   * keep the row and grey it with the reason, the palette lists it with
+   * the reason, and an invocation that does not apply runs nothing. Asked
+   * with the editor handle, as `when` is, whenever a menu or the palette
+   * draws the command: answer synchronously from what the bundle already
+   * knows (its own record of the selection). Absent: the command applies
+   * whenever its `when` holds.
+   */
+  applicability?: (state: unknown) => CommandApplicability;
+}
+
+/** Where a command stands (extensions ADR 348, amendment 4): `here` it
+ *  applies; `elsewhere` it applies, but not in the context the user is in;
+ *  `disabled` nothing it could act on is there; `absent` it does not exist
+ *  in this build or profile. */
+export type CommandApplicabilityState =
+  "here" | "elsewhere" | "absent" | "disabled";
+
+/** A command's {@link CommandContribution.applicability}: its state and,
+ *  when it is not `here`, the reason the host shows. */
+export interface CommandApplicability {
+  state: CommandApplicabilityState;
+  reason?: string;
 }
 
 export interface KeybindingContribution {
