@@ -4985,7 +4985,7 @@
       "source": "modules/web/packages/web-bundle/src/panels/properties-panel.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "properties-panel.ts",
       "delta": "Label scope \"This frame\" / \"Entire document\", link to variables, warn on conflicts with an unsaved draft, and state the media-class behaviour."
     },
@@ -5050,7 +5050,7 @@
       "source": "modules/slide/packages/slide-bundle/schema/placeholder.json",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "schema/placeholder.json",
       "delta": "Lead with role and source layout, move the index to Details, show the text editor only for text-bearing targets."
     },
@@ -5128,7 +5128,7 @@
       "source": "modules/slide/packages/slide-bundle/src/panels/smartart-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "src/panels/smartart-panel.tsx",
       "delta": "Rename to \"SmartArt text\", link to diagram highlight, show a read-only state, move key hints next to the editor."
     },
