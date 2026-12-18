@@ -281,6 +281,7 @@ describe("Settings ▸ Models and processing", () => {
     // Nothing installed, the service stopped: nothing generates.
     expect(svc.snapshot().models.every((m) => m.installed === null)).toBe(true);
     expect(svc.canGenerate()).toBe(false);
+    expect(q(h.root, "[data-ml-gpu]")!.dataset["mlGpu"]).toBe("wasm");
     // Reopen Models: the same, said the same way, capability first.
     unmountAll();
     const again = await mountPanel(ModelsPanel, {
