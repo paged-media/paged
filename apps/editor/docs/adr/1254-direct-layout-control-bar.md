@@ -276,6 +276,11 @@ Evidence: `apps/canvas/test/control-bar/place-cursor.dom.test.tsx` (DL-09.25),
   selection's groups is their `order`; a control that applies only before a caret, or only
   with one, says so with `availability` over the contexts (the bar drops an unavailable
   control). Design adds nothing.
+- **The workspace's arrangement.** The mode context keeps its own pins and order
+  (`BarContexts.mode`, `BarOffer.secondary`): its groups and pins (`keptIn`) take that order
+  within the places the host's order gives them, and the primary's order sorts the rest
+  within theirs. Customize offers both: the primary context's arrangement first, the
+  workspace's ("Content workspace") beside it; Reset clears only the one chosen.
 - **Content (09.58, 09.59).** Before a caret: Story (Choose story… opens the Stories list;
   with one text frame selected, Edit <its story> places the caret at its start), Browse (the
   stories with a frame, counted), Find (Edit ▸ Find) and Manage (Paragraph styles) come
@@ -292,15 +297,24 @@ Evidence: `apps/canvas/test/control-bar/place-cursor.dom.test.tsx` (DL-09.25),
   thread in focus is the editor's one (`focusThread`), shared with the pins and the Comments
   panel. No approval is offered: the editor has nowhere to store a decision, so the cockpit
   Review toolbar's disabled Approve, Request changes and Compare versions chips are gone.
-  Review stays a placeholder mode (off the mode switcher and the workspace chooser); listing
-  it is not part of this amendment.
+  Review stays a placeholder mode (off the mode switcher and the workspace chooser): the
+  brief's workspace chapters (03, 07) list no Review workspace.
 - **A module's controls take the bar inside its context.** The Direct body's bar is the
   control bar inside an entered edit context whose module contributed controls
   (`ControlContribution`s for that context); the older context toolbar remains for a context
   without any, until each module moves (tool options inside such a context are the tool
   options track's).
+- **A module's own strip is the one text bar there.** Inside an edit context whose module
+  brought a strip through the older group door (ADR 298: the strip was the whole toolbar of
+  its context, its type controls included), a caret adds no `paged.layout.text`
+  (`moduleStrip`): Word's Home group is the text bar inside a Word document (09.60's Style,
+  Font, Size, Emphasis, Lists and Paragraph), not the host's text groups beside it. A context
+  without such a strip (a slide deck) keeps the host's text bar. A module that moves its
+  strip to controls needs a way to say the same, which the contract does not have yet.
 - **Module bars.** Word (doc ADR 613 amendment), and the other modules' amendments, record
   their own groups.
 
 Evidence: `apps/canvas/test/control-bar/mode-bars.dom.test.tsx` (DL-09.58, 09.59, 09.62);
-`packages/shell/test/chrome/control-bar/bar-model.test.ts` (the mode context's place).
+`apps/canvas/test/control-bar/context-bars.dom.test.tsx` (the workspace's arrangement in
+Customize; the strip as the text bar); `packages/shell/test/chrome/control-bar/bar-model.test.ts`
+(the mode context's place, the strip rule, the two arrangements).
