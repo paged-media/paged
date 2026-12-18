@@ -24,17 +24,25 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import type {
+  BookmarkSummary,
   HyperlinkSummary,
   Mutation,
   PageSummary,
 } from "@paged-media/client";
 import { cockpitActionsOf } from "@paged-media/shell";
 
+import { BookmarksPanel } from "../../src/panels/structure/bookmarks-panel";
 import { HyperlinksPanel } from "../../src/panels/structure/hyperlinks-panel";
 import { STRUCTURE_PANELS } from "../../src/panels/structure/contributions";
+import { pageDoorsOf } from "../../src/plugins/plugin-pages";
 import { apply, richScene, type SceneBuilder } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { rows } from "./support/structure";
+import {
+  rows,
+  structureIdml,
+  STRUCTURE,
+  withViewport,
+} from "./support/structure";
 
 afterEach(unmountAll);
 
@@ -50,6 +58,9 @@ async function waitFor(h: H, ok: () => boolean): Promise<void> {
   }
   if (!ok()) throw new Error("the panel never got there");
 }
+
+const pagesOf = async (h: { client: H["client"] }) =>
+  (await h.client.collection("pages")) as PageSummary[];
 
 /** A blank document with `count` pages. */
 const pagesScene =
@@ -68,6 +79,22 @@ const pagesScene =
     const pages = (await client.collection("pages")) as PageSummary[];
     return { pages: pages.map((p) => p.selfId) };
   };
+
+/** The PDF's outline as `[title, 1-based page]`: each outline item's
+ *  `/Dest` page, found in the page tree's `/Kids`. */
+function pdfOutline(bytes: Uint8Array): Array<[string, number]> {
+  const text = new TextDecoder("latin1").decode(bytes);
+  const kids = [...text.matchAll(/\/Kids \[([^\]]*)\]/g)]
+    .map((m) => [...m[1]!.matchAll(/(\d+) 0 R/g)].map((r) => Number(r[1])))
+    .reduce((a, b) => (b.length > a.length ? b : a), [] as number[]);
+  const out: Array<[string, number]> = [];
+  for (const chunk of text.split("endobj")) {
+    const title = /\/Title \(([^)]*)\)/.exec(chunk);
+    const dest = /\/Dest \[(\d+) 0 R/.exec(chunk);
+    if (title && dest) out.push([title[1]!, kids.indexOf(Number(dest[1])) + 1]);
+  }
+  return out;
+}
 
 /** Page 6 carries "paper archive" and "Sources", both linked to one
  *  address, and "Read", linked to page 94 (of 94). */
@@ -178,6 +205,229 @@ describe("References family", () => {
     await h.click(q(h, '[data-family-member="paged.bookmarks"]')!);
     expect(opened).toEqual(["paged.bookmarks"]);
     expect(closed).toEqual(["paged.hyperlinks"]);
+  });
+});
+
+describe("Bookmarks", () => {
+  test("DL-20.02 — Move page 6 to position 10: the bookmark shows page 10 in the panel and the exported PDF outline goes to page 10; deleting the page flags it Missing", async () => {
+    covers("panel:paged.bookmarks");
+    const h = await mountPanel(BookmarksPanel, {
+      id: "paged.bookmarks",
+      scene: pagesScene(10),
+    });
+    const [page6] = [h.scene.pages[5]!];
+    await h.mutate({
+      op: "createBookmark",
+      args: { name: "Feature", page: page6 },
+    } as Mutation);
+    await waitFor(h, () => rows(h.root).length === 1);
+    expect(rows(h.root)[0]).toMatchObject({
+      primary: "Feature",
+      secondary: "→ Page 6",
+      badge: null,
+    });
+
+    await h.mutate({
+      op: "movePage",
+      args: { page: page6, after: h.scene.pages[9]! },
+    } as Mutation);
+    await waitFor(h, () => rows(h.root)[0]?.secondary === "→ Page 10");
+    expect((await pagesOf(h))[9]!.selfId).toBe(page6);
+
+    const pdf = await h.client.exportPdf({
+      standard: "pdf17",
+      bookmarks: true,
+    } as never);
+    expect(pdfOutline(pdf.bytes)).toEqual([["Feature", 10]]);
+
+    await h.mutate({ op: "deletePage", args: { pageId: page6 } } as Mutation);
+    await waitFor(h, () => rows(h.root)[0]?.badge === "Missing");
+    expect(rows(h.root)[0]).toMatchObject({
+      primary: "Feature",
+      secondary: "Its page is gone",
+      badge: "Missing",
+    });
+    // The export leaves it out, and the panel says so where it says what
+    // the export does with the bookmarks.
+    const after = await h.client.exportPdf({
+      standard: "pdf17",
+      bookmarks: true,
+    } as never);
+    expect(pdfOutline(after.bytes)).toEqual([]);
+  });
+
+  test("Bookmark this view adds the page on screen, named after its heading unless a name is typed", async () => {
+    covers("panel:paged.bookmarks");
+    const h = await mountPanel(BookmarksPanel, {
+      id: "paged.bookmarks",
+      document: structureIdml({ headings: true }),
+    });
+    await withViewport(h);
+    const name = () => q<HTMLInputElement>(h, "[data-bookmark-name]")!;
+    await waitFor(h, () => name()?.placeholder === "Chapter One");
+    let from = h.mark();
+    await h.click(q(h, "[data-add-bookmark]")!);
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "createBookmark",
+        args: { name: "Chapter One", page: STRUCTURE.page1 },
+      },
+    ] as never);
+    await waitFor(h, () => rows(h.root).length === 1);
+    expect(rows(h.root)[0]).toMatchObject({
+      primary: "Chapter One",
+      secondary: "→ Page sp1",
+    });
+    expect(q(h, "[data-reference-outcome]")!.textContent).toBe(
+      "Bookmarked page sp1.",
+    );
+
+    await h.typeInto(name(), "Opening");
+    from = h.mark();
+    await h.click(q(h, "[data-add-bookmark]")!);
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "createBookmark",
+        args: { name: "Opening", page: STRUCTURE.page1 },
+      },
+    ] as never);
+  });
+
+  test("a chosen bookmark goes to its page, is renamed and deleted; a nested one sits under its parent", async () => {
+    covers("panel:paged.bookmarks");
+    const h = await mountPanel(BookmarksPanel, {
+      id: "paged.bookmarks",
+      scene: pagesScene(2),
+    });
+    const [p1, p2] = h.scene.pages as [string, string];
+    await h.mutate({
+      op: "createBookmark",
+      args: { name: "Part", page: p1 },
+    } as Mutation);
+    const part = (
+      (await h.client.collection("bookmarks")) as BookmarkSummary[]
+    )[0]!.selfId;
+    await h.mutate({
+      op: "createBookmark",
+      args: { name: "Chapter", page: p2, parent: part },
+    } as Mutation);
+    await waitFor(h, () => rows(h.root).length === 2);
+    expect(rows(h.root).map((r) => [r.primary, r.secondary])).toEqual([
+      ["Part", "→ Page 1"],
+      ["Chapter", "→ Page 2"],
+    ]);
+    const went: string[] = [];
+    pageDoorsOf(h.scope).setPageGoTo((id) => {
+      went.push(id);
+      return true;
+    });
+    await h.click(q(h, `[data-list-row="${part}"]`)!);
+    expect(q(h, "[data-delete-bookmark]")!.textContent).toBe(
+      "Delete with the bookmark under it",
+    );
+    await h.click(q(h, "[data-go-to-bookmark]")!);
+    expect(went).toEqual([p1]);
+
+    await h.typeInto(
+      q<HTMLInputElement>(h, "[data-bookmark-rename-field]")!,
+      "Book",
+    );
+    let from = h.mark();
+    await h.click(q(h, "[data-rename-bookmark]")!);
+    expect(h.mutations(from)).toEqual([
+      { op: "renameBookmark", args: { bookmarkId: part, name: "Book" } },
+    ] as never);
+    await waitFor(h, () => rows(h.root)[0]?.primary === "Book");
+
+    from = h.mark();
+    await h.click(q(h, "[data-delete-bookmark]")!);
+    expect(h.mutations(from)).toEqual([
+      { op: "deleteBookmark", args: { bookmarkId: part } },
+    ] as never);
+    await waitFor(h, () => q(h, "[data-empty-bookmarks]") !== null);
+  });
+
+  test("a Missing bookmark with nothing under it points at the page on screen in one undo step", async () => {
+    covers("panel:paged.bookmarks");
+    const h = await mountPanel(BookmarksPanel, {
+      id: "paged.bookmarks",
+      scene: pagesScene(2),
+    });
+    await withViewport(h);
+    const [p1, p2] = h.scene.pages as [string, string];
+    await h.mutate({
+      op: "createBookmark",
+      args: { name: "Gone", page: p2 },
+    } as Mutation);
+    await h.mutate({ op: "deletePage", args: { pageId: p2 } } as Mutation);
+    await waitFor(h, () => rows(h.root)[0]?.badge === "Missing");
+    const id = rows(h.root)[0]!.key;
+    await h.click(q(h, `[data-list-row="${id}"]`)!);
+    expect(q(h, "[data-go-to-bookmark]")).toBeNull();
+    expect(q(h, "[data-retarget-bookmark]")!.textContent).toBe(
+      "Point at page 1",
+    );
+    const from = h.mark();
+    await h.click(q(h, "[data-retarget-bookmark]")!);
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "batch",
+        args: {
+          ops: [
+            { op: "deleteBookmark", args: { bookmarkId: id } },
+            {
+              op: "createBookmark",
+              args: { name: "Gone", page: p1, index: 0 },
+            },
+          ],
+        },
+      },
+    ] as never);
+    await waitFor(h, () => rows(h.root)[0]?.secondary === "→ Page 1");
+    expect(rows(h.root)[0]!.badge).toBeNull();
+  });
+
+  test("a Missing bookmark with bookmarks under it says why it cannot be re-aimed here", async () => {
+    covers("panel:paged.bookmarks");
+    const h = await mountPanel(BookmarksPanel, {
+      id: "paged.bookmarks",
+      scene: pagesScene(2),
+    });
+    await withViewport(h);
+    const [p1, p2] = h.scene.pages as [string, string];
+    await h.mutate({
+      op: "createBookmark",
+      args: { name: "Gone", page: p2 },
+    } as Mutation);
+    const gone = (
+      (await h.client.collection("bookmarks")) as BookmarkSummary[]
+    )[0]!.selfId;
+    await h.mutate({
+      op: "createBookmark",
+      args: { name: "Child", page: p1, parent: gone },
+    } as Mutation);
+    await h.mutate({ op: "deletePage", args: { pageId: p2 } } as Mutation);
+    await waitFor(h, () => rows(h.root)[0]?.badge === "Missing");
+    await h.click(q(h, `[data-list-row="${gone}"]`)!);
+    expect(q(h, "[data-retarget-bookmark]")).toBeNull();
+    expect(q(h, "[data-retarget-gated]")!.textContent).toContain(
+      "needs an engine operation this version does not have",
+    );
+  });
+
+  test("the panel says what the PDF export does with the bookmarks and leads to its options", async () => {
+    covers("panel:paged.bookmarks");
+    const h = await mountPanel(BookmarksPanel, { id: "paged.bookmarks" });
+    await waitFor(h, () => q(h, "[data-bookmarks-pdf]") !== null);
+    expect(
+      q(h, "[data-bookmarks-pdf]")!.getAttribute("data-bookmarks-pdf"),
+    ).toBe("off");
+    expect(q(h, "[data-bookmarks-pdf]")!.textContent).toContain(
+      "The PDF export leaves the bookmarks out: Bookmarks is off in its options.",
+    );
+    const calls = h.spyCommand("paged.file.exportPdf");
+    await h.click(q(h, "[data-pdf-options]")!);
+    expect(calls).toHaveLength(1);
   });
 });
 
