@@ -3,12 +3,14 @@
 - **Status:** Accepted 2026-12-18. Implements CB-2c of
   [`direct-layout-plan.md`](../direct-layout-plan.md) (the tool-option bars of ch09 and the rail
   of ch07 and ch10) on the bar contract of [ADR 1254](1254-direct-layout-control-bar.md).
-- **Scope:** extensions ADR 348, amendment 3 (plugin-sdk and plugin-api 0.74.3-canary.168,
-  API_VERSION 0.2.612); `packages/shell/src/chrome/control-bar/tool-options.tsx`,
-  `packages/shell/src/chrome/ToolOptionsPopover.tsx` (`ToolOptionControl`),
+- **Scope:** extensions ADR 348, amendment 3 (plugin-sdk and plugin-api 0.74.3-canary.170,
+  API_VERSION 0.2.614); `packages/shell/src/chrome/control-bar/tool-options.tsx`,
+  `packages/shell/src/chrome/tool-option-control.tsx` (`ToolOptionControl`),
+  `packages/shell/src/chrome/ToolOptionsPopover.tsx` (the popover and the context toolbar's row,
+  their fields loaded on demand),
   `packages/shell/src/tools/tool-options.ts`; the Polygon, Pencil and Measure tools of
   `packages/tools`; the rail, `packages/shell/src/chrome/rail/` (`arrangement.ts`,
-  `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.30, 09.31, 09.33, 09.34, 09.36); ch10 (10.01–10.06).
+  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.30, 09.31, 09.33, 09.34, 09.36); ch10 (10.01–10.06).
 
 ## Context
 
@@ -79,6 +81,10 @@ inset only while Star is on), offers presets beside a field and lets a tool show
    sub-sections and notes. Draw's and Image's tools keep their slots and name no family yet: their
    families (10.07–10.21) are a later track's, so a Draw tool in a core slot (Flare beside the
    shapes, the Knife beside the Scissors) is listed with the core family until it names its own.
+   The rail reads what a card lists as it draws (`familyToolsOf`); the card (`family-card.ts`), the
+   flyout's items (`SlotFlyout.tsx`), the torn-off palette and a tool's option fields
+   (`tool-option-control.tsx`) load on demand, prefetched by the first hover, press or focus on a
+   slot, so the editor's first paint carries none of them.
 10. **All tools** (loaded when first opened) lists every family by sub-section to pick a tool from
     or pin its slot, finds a tool by name or key, sets the layout and what a family opens with,
     orders the pins, and lists the planned tools, inert and without their reserved keys, under
