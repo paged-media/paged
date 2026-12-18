@@ -24,6 +24,7 @@
 // Every component here is PURE over the state it is handed.
 
 import { defineMessages, t } from "@paged-media/strings";
+import { Checkbox } from "@paged-media/panel-kit";
 
 import type {
   CafWorkspace,
@@ -176,12 +177,11 @@ export function ContentAwareFillWorkspace({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-show">{t(M.showSampling)}</label>
-        <input
-          id="pg-image-caf-show"
-          type="checkbox"
-          data-image-caf-show
+        <Checkbox
+          label={null}
           checked={caf.showSampling}
-          onChange={(e) => onChange({ showSampling: e.target.checked })}
+          onChange={(on) => onChange({ showSampling: on })}
+          inputProps={{ id: "pg-image-caf-show", "data-image-caf-show": true }}
         />
       </div>
       <div style={row}>
@@ -204,12 +204,14 @@ export function ContentAwareFillWorkspace({
       <div style={note}>{t(M.brushNote)}</div>
       <div style={row}>
         <label htmlFor="pg-image-caf-all">{t(M.sampleAll)}</label>
-        <input
-          id="pg-image-caf-all"
-          type="checkbox"
-          data-image-caf-sample-all
+        <Checkbox
+          label={null}
           checked={caf.sampleAll}
-          onChange={(e) => onChange({ sampleAll: e.target.checked })}
+          onChange={(on) => onChange({ sampleAll: on })}
+          inputProps={{
+            id: "pg-image-caf-all",
+            "data-image-caf-sample-all": true,
+          }}
         />
       </div>
 
@@ -252,22 +254,26 @@ export function ContentAwareFillWorkspace({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-scale">{t(M.scale)}</label>
-        <input
-          id="pg-image-caf-scale"
-          type="checkbox"
-          data-image-caf-scale
+        <Checkbox
+          label={null}
           checked={caf.fill.scale}
-          onChange={(e) => onChange({ fill: { scale: e.target.checked } })}
+          onChange={(on) => onChange({ fill: { scale: on } })}
+          inputProps={{
+            id: "pg-image-caf-scale",
+            "data-image-caf-scale": true,
+          }}
         />
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-mirror">{t(M.mirror)}</label>
-        <input
-          id="pg-image-caf-mirror"
-          type="checkbox"
-          data-image-caf-mirror
+        <Checkbox
+          label={null}
           checked={caf.fill.mirror}
-          onChange={(e) => onChange({ fill: { mirror: e.target.checked } })}
+          onChange={(on) => onChange({ fill: { mirror: on } })}
+          inputProps={{
+            id: "pg-image-caf-mirror",
+            "data-image-caf-mirror": true,
+          }}
         />
       </div>
       <div style={row}>
@@ -431,22 +437,26 @@ export function RetouchOptionsSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-cam-tod">{t(MV.transformOnDrop)}</label>
-        <input
-          id="pg-image-cam-tod"
-          type="checkbox"
-          data-image-cam-transform-on-drop
+        <Checkbox
+          label={null}
           checked={move.transformOnDrop}
-          onChange={(e) => onMove({ transformOnDrop: e.target.checked })}
+          onChange={(on) => onMove({ transformOnDrop: on })}
+          inputProps={{
+            id: "pg-image-cam-tod",
+            "data-image-cam-transform-on-drop": true,
+          }}
         />
       </div>
       <div style={row}>
         <label htmlFor="pg-image-cam-all">{t(MV.sampleAll)}</label>
-        <input
-          id="pg-image-cam-all"
-          type="checkbox"
-          data-image-cam-sample-all
+        <Checkbox
+          label={null}
           checked={move.sampleAll}
-          onChange={(e) => onMove({ sampleAll: e.target.checked })}
+          onChange={(on) => onMove({ sampleAll: on })}
+          inputProps={{
+            id: "pg-image-cam-all",
+            "data-image-cam-sample-all": true,
+          }}
         />
       </div>
       {pending ? (

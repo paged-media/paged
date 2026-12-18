@@ -46,6 +46,7 @@ import {
 } from "@paged-media/strings";
 import {
   About,
+  Checkbox,
   color,
   Disclosure,
   font,
@@ -274,25 +275,22 @@ function Gate({
   disabled: boolean;
   testAttr?: string;
 }) {
-  const attrs = testAttr ? { [testAttr]: "" } : {};
   return (
-    <label
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        font: `12px ${font.sans}`,
+    <Checkbox
+      label={label}
+      checked={checked}
+      disabled={disabled}
+      onChange={onChange}
+      labelProps={{
+        style: {
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          font: `12px ${font.sans}`,
+        },
       }}
-    >
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.checked)}
-        {...attrs}
-      />
-      {label}
-    </label>
+      inputProps={testAttr ? { [testAttr]: "" } : undefined}
+    />
   );
 }
 
@@ -923,18 +921,14 @@ export function WarpTextSection({
         disabled={disabled}
         onChange={(v) => onChange({ ...warp, vertical: v / 100 })}
       />
-      <label style={row}>
-        <input
-          type="checkbox"
-          data-image-warp-vertical
-          checked={warp.rotateVertical === true}
-          disabled={disabled}
-          onChange={(e) =>
-            onChange({ ...warp, rotateVertical: e.target.checked })
-          }
-        />
-        {t(TYPE.verticalOrientation)}
-      </label>
+      <Checkbox
+        label={t(TYPE.verticalOrientation)}
+        checked={warp.rotateVertical === true}
+        disabled={disabled}
+        onChange={(on) => onChange({ ...warp, rotateVertical: on })}
+        labelProps={{ style: row }}
+        inputProps={{ "data-image-warp-vertical": true }}
+      />
       <div style={note}>{t(TYPE.warpNote)}</div>
     </Section>
   );
@@ -1062,13 +1056,15 @@ export function RetouchSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-clone-aligned">{t(RETOUCH.aligned)}</label>
-        <input
-          id="pg-image-clone-aligned"
-          type="checkbox"
-          data-image-clone-aligned
+        <Checkbox
+          label={null}
           checked={source?.aligned ?? true}
           disabled={!source}
-          onChange={(e) => onAligned(e.target.checked)}
+          onChange={onAligned}
+          inputProps={{
+            id: "pg-image-clone-aligned",
+            "data-image-clone-aligned": true,
+          }}
         />
       </div>
       <div style={note}>{t(RETOUCH.setSource)}</div>
@@ -1482,12 +1478,12 @@ export function LayersSection({
                     style={{ ...row, fontWeight: 600 }}
                     data-image-group-row={g.id}
                   >
-                    <input
-                      type="checkbox"
-                      data-image-group-visible={g.id}
+                    <Checkbox
+                      label={null}
                       checked={g.visible}
                       disabled={disabled}
-                      onChange={(e) => onGroupVisible(g.id, e.target.checked)}
+                      onChange={(on) => onGroupVisible(g.id, on)}
+                      inputProps={{ "data-image-group-visible": g.id }}
                     />
                     <span data-image-group-name={g.id}>{g.name}</span>
                     <Slider
@@ -1543,13 +1539,15 @@ export function LayersSection({
                 minWidth: 0,
               }}
             >
-              <input
-                type="checkbox"
-                title={t(LAYERS.visible)}
-                data-image-layer-visible={l.index}
+              <Checkbox
+                label={null}
                 checked={l.visible}
                 disabled={disabled}
-                onChange={(e) => onVisible(l.index, e.target.checked)}
+                onChange={(on) => onVisible(l.index, on)}
+                inputProps={{
+                  title: t(LAYERS.visible),
+                  "data-image-layer-visible": l.index,
+                }}
               />
               {onColor ? (
                 <ColorLabelPicker
@@ -1612,13 +1610,15 @@ export function LayersSection({
                 onChange={(e) => onOpacity(l.index, Number(e.target.value))}
                 style={{ width: 56 }}
               />
-              <input
-                type="checkbox"
-                title={t(LAYERS.lock)}
-                data-image-layer-lock={l.index}
+              <Checkbox
+                label={null}
                 checked={l.locked}
                 disabled={disabled}
-                onChange={(e) => onLock(l.index, e.target.checked)}
+                onChange={(on) => onLock(l.index, on)}
+                inputProps={{
+                  title: t(LAYERS.lock),
+                  "data-image-layer-lock": l.index,
+                }}
               />
               {/* MASK. Three states in two controls, because "no mask",
                 "masked" and "masked but disabled" are genuinely
@@ -1656,17 +1656,17 @@ export function LayersSection({
                   >
                     M
                   </button>
-                  <input
-                    type="checkbox"
-                    title={
-                      l.maskEnabled
-                        ? t(LAYERS.maskApplying)
-                        : t(LAYERS.maskDisabled)
-                    }
-                    data-image-layer-mask={l.index}
+                  <Checkbox
+                    label={null}
                     checked={l.maskEnabled}
                     disabled={disabled}
-                    onChange={(e) => onMaskToggle(l.index, e.target.checked)}
+                    onChange={(on) => onMaskToggle(l.index, on)}
+                    inputProps={{
+                      title: l.maskEnabled
+                        ? t(LAYERS.maskApplying)
+                        : t(LAYERS.maskDisabled),
+                      "data-image-layer-mask": l.index,
+                    }}
                   />
                   <IconButton
                     label={t(LAYERS.deleteMask)}
@@ -2345,15 +2345,13 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             >
               {t(P.ingestFrame)}
             </button>
-            <label title={t(P.liveTitle)}>
-              <input
-                type="checkbox"
-                data-image-live-preview
-                checked={s.livePreview}
-                onChange={(e) => session.setLivePreview(e.target.checked)}
-              />{" "}
-              {t(P.live)}
-            </label>
+            <Checkbox
+              label={t(P.live)}
+              checked={s.livePreview}
+              onChange={(on) => session.setLivePreview(on)}
+              labelProps={{ title: t(P.liveTitle) }}
+              inputProps={{ "data-image-live-preview": true }}
+            />
             <button
               type="button"
               disabled={disabled}
@@ -3429,25 +3427,21 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               disabled={disabled}
               onChange={(v) => setBase("hueDegrees", v)}
             />
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                font: `12px ${font.sans}`,
+            <Checkbox
+              label={t(P.invert)}
+              checked={p.invert}
+              disabled={disabled}
+              onChange={(on) => session.setParams({ invert: on })}
+              labelProps={{
+                style: {
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 6,
+                  font: `12px ${font.sans}`,
+                },
               }}
-            >
-              <input
-                type="checkbox"
-                data-image-invert
-                checked={p.invert}
-                disabled={disabled}
-                onChange={(e) =>
-                  session.setParams({ invert: e.target.checked })
-                }
-              />
-              {t(P.invert)}
-            </label>
+              inputProps={{ "data-image-invert": true }}
+            />
 
             {/* EFFECTS over the new kernel classes — Gradient Map
             (adjust.gradient_map) and the parametric distortions

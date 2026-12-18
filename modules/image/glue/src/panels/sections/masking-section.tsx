@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, font, space } from "@paged-media/panel-kit";
 
 import type {
   ColorRangeOptions,
@@ -441,15 +441,12 @@ export function ColorRangeDialog({
       {opts.select === "sampled" && (
         <>
           <div style={row}>
-            <label>
-              <input
-                type="checkbox"
-                data-masking-localized
-                checked={opts.localized}
-                onChange={(e) => onChange({ localized: e.target.checked })}
-              />{" "}
-              {t(M.localized)}
-            </label>
+            <Checkbox
+              label={t(M.localized)}
+              checked={opts.localized}
+              onChange={(on) => onChange({ localized: on })}
+              inputProps={{ "data-masking-localized": true }}
+            />
             <span style={mono}>
               {t(M.samples, { count: opts.samples.length })}
             </span>
@@ -499,15 +496,12 @@ export function ColorRangeDialog({
         />
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-invert
-            checked={opts.invert}
-            onChange={(e) => onChange({ invert: e.target.checked })}
-          />{" "}
-          {t(M.invert)}
-        </label>
+        <Checkbox
+          label={t(M.invert)}
+          checked={opts.invert}
+          onChange={(on) => onChange({ invert: on })}
+          inputProps={{ "data-masking-invert": true }}
+        />
         <label>
           {t(M.canvasPreview)}{" "}
           <select
@@ -626,15 +620,12 @@ export function LoadSelectionDialog({
               ))}
           </select>
         </label>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-load-invert
-            checked={invert}
-            onChange={(e) => onChange({ invert: e.target.checked })}
-          />{" "}
-          {t(M.invert)}
-        </label>
+        <Checkbox
+          label={t(M.invert)}
+          checked={invert}
+          onChange={(on) => onChange({ invert: on })}
+          inputProps={{ "data-masking-load-invert": true }}
+        />
       </div>
       <div>
         {MODES.map(([m, l]) => (
@@ -726,15 +717,12 @@ export function SelectAndMaskWorkspace({
         onChange={(v) => onChange({ radius: v })}
       />
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-smart
-            checked={opts.smartRadius}
-            onChange={(e) => onChange({ smartRadius: e.target.checked })}
-          />{" "}
-          {t(M.smartRadius)}
-        </label>
+        <Checkbox
+          label={t(M.smartRadius)}
+          checked={opts.smartRadius}
+          onChange={(on) => onChange({ smartRadius: on })}
+          inputProps={{ "data-masking-smart": true }}
+        />
       </div>
       <Slider
         label={t(M.smooth)}
@@ -773,15 +761,12 @@ export function SelectAndMaskWorkspace({
         onChange={(v) => onChange({ shiftEdge: v })}
       />
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-masking-decontaminate
-            checked={opts.decontaminate}
-            onChange={(e) => onChange({ decontaminate: e.target.checked })}
-          />{" "}
-          {t(M.decontaminate)}
-        </label>
+        <Checkbox
+          label={t(M.decontaminate)}
+          checked={opts.decontaminate}
+          onChange={(on) => onChange({ decontaminate: on })}
+          inputProps={{ "data-masking-decontaminate": true }}
+        />
       </div>
       {opts.decontaminate && (
         <Slider
@@ -1026,17 +1011,12 @@ export function ChannelsListSection({
       </div>
       {info.channels.some((c) => c.kind === "spot") && (
         <div style={row}>
-          <label>
-            <input
-              type="checkbox"
-              data-masking-show-spots
-              checked={view.kind === "composite" && !!view.spots}
-              onChange={(e) =>
-                onView({ kind: "composite", spots: e.target.checked })
-              }
-            />{" "}
-            {t(M.spotsShown)}
-          </label>
+          <Checkbox
+            label={t(M.spotsShown)}
+            checked={view.kind === "composite" && !!view.spots}
+            onChange={(on) => onView({ kind: "composite", spots: on })}
+            inputProps={{ "data-masking-show-spots": true }}
+          />
         </div>
       )}
       <div style={note}>{t(M.channelsNote)}</div>

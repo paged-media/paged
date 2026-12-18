@@ -463,16 +463,13 @@ function Check({
 }) {
   return (
     <div style={row}>
-      <label>
-        <input
-          type="checkbox"
-          checked={value}
-          disabled={disabled}
-          data-brush-field={field}
-          onChange={(e) => onChange(e.target.checked)}
-        />{" "}
-        {label}
-      </label>
+      <Checkbox
+        label={label}
+        checked={value}
+        disabled={disabled}
+        onChange={onChange}
+        inputProps={{ "data-brush-field": field }}
+      />
     </div>
   );
 }
@@ -1762,13 +1759,15 @@ export function BrushSettingsView(p: BrushSettingsViewProps) {
               return (
                 <li key={pane} style={{ display: "flex", gap: space[1] }}>
                   {on ? (
-                    <input
-                      type="checkbox"
-                      aria-label={t(M.enablePane, { pane: name })}
+                    <Checkbox
+                      label={null}
                       checked={on.on}
                       disabled={p.disabled}
-                      data-brush-pane-enable={pane}
-                      onChange={(e) => p.onDynamics(on.patch(e.target.checked))}
+                      onChange={(next) => p.onDynamics(on.patch(next))}
+                      inputProps={{
+                        "aria-label": t(M.enablePane, { pane: name }),
+                        "data-brush-pane-enable": pane,
+                      }}
                     />
                   ) : (
                     <span style={{ width: "1.2em" }} />

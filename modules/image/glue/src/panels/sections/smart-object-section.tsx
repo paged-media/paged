@@ -11,7 +11,7 @@ import type { ImageSession } from "../../session";
 import type { SmartInfo, TransformFields } from "../../smart-engine";
 import { IDENTITY_FIELDS } from "../../smart-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, font, space } from "@paged-media/panel-kit";
 
 import { mono, note, row, sectionTitle } from "./styles";
 
@@ -237,32 +237,29 @@ export function SmartObjectSection({
       {info ? (
         <div data-image-smart-filters>
           <div style={row}>
-            <label>
-              <input
-                type="checkbox"
-                data-image-smart-filters-on
-                checked={filters?.enabled ?? true}
-                disabled={disabled || !filters}
-                onChange={(e) =>
-                  void smart().setFiltersEnabled(active, e.target.checked)
-                }
-              />
-              {t(M.filters)}
-            </label>
+            <Checkbox
+              label={t(M.filters)}
+              checked={filters?.enabled ?? true}
+              disabled={disabled || !filters}
+              onChange={(on) => void smart().setFiltersEnabled(active, on)}
+              inputProps={{ "data-image-smart-filters-on": true }}
+            />
           </div>
           {(filters?.filters ?? []).map((f, i) => (
             <div style={row} key={`${i}-${f.id}`} data-image-smart-filter={i}>
-              <input
-                type="checkbox"
-                aria-label={f.name}
-                data-image-smart-filter-toggle={i}
+              <Checkbox
+                label={null}
                 checked={f.enabled}
                 disabled={disabled}
-                onChange={(e) =>
+                onChange={(on) =>
                   void smart().setFilter(active, i, {
-                    enabled: e.target.checked,
+                    enabled: on,
                   })
                 }
+                inputProps={{
+                  "aria-label": f.name,
+                  "data-image-smart-filter-toggle": i,
+                }}
               />
               <span>{f.name}</span>
               {f.known ? null : <span style={mono}>{t(M.unknown)}</span>}
@@ -312,18 +309,13 @@ export function SmartObjectSection({
           ))}
           {filters ? (
             <div style={row} data-image-smart-filter-mask>
-              <label>
-                <input
-                  type="checkbox"
-                  data-image-smart-mask-on
-                  checked={filters.maskEnabled}
-                  disabled={disabled}
-                  onChange={(e) =>
-                    void smart().setFilterMaskEnabled(active, e.target.checked)
-                  }
-                />
-                {t(M.mask)}
-              </label>
+              <Checkbox
+                label={t(M.mask)}
+                checked={filters.maskEnabled}
+                disabled={disabled}
+                onChange={(on) => void smart().setFilterMaskEnabled(active, on)}
+                inputProps={{ "data-image-smart-mask-on": true }}
+              />
               <button
                 type="button"
                 data-image-smart-mask-selection

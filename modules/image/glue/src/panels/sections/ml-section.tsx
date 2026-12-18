@@ -24,6 +24,7 @@
 // message, nothing here names or fetches one.
 
 import { useState } from "react";
+import { Checkbox } from "@paged-media/panel-kit";
 
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -118,26 +119,25 @@ function References({
       {links.map((l) => {
         const on = ml.references.includes(l.id);
         return (
-          <label key={l.id} style={row}>
-            <input
-              type="checkbox"
-              data-image-ml-reference={l.id}
-              checked={on}
-              disabled={
-                disabled || (!on && ml.references.length >= MAX_REFERENCES)
-              }
-              onChange={(e) =>
-                session
-                  .ml()
-                  .setReferences(
-                    e.target.checked
-                      ? [...ml.references, l.id]
-                      : ml.references.filter((x) => x !== l.id),
-                  )
-              }
-            />{" "}
-            <span style={mono}>{l.uri}</span>
-          </label>
+          <Checkbox
+            key={l.id}
+            label={<span style={mono}>{l.uri}</span>}
+            checked={on}
+            disabled={
+              disabled || (!on && ml.references.length >= MAX_REFERENCES)
+            }
+            onChange={(next) =>
+              session
+                .ml()
+                .setReferences(
+                  next
+                    ? [...ml.references, l.id]
+                    : ml.references.filter((x) => x !== l.id),
+                )
+            }
+            labelProps={{ style: row }}
+            inputProps={{ "data-image-ml-reference": l.id }}
+          />
         );
       })}
     </div>

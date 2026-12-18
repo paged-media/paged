@@ -9,7 +9,7 @@ import { useState } from "react";
 import type { ResampleFilter, TrimBy } from "../../engine";
 import type { IndexedPalette } from "../../mode-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, font, space } from "@paged-media/panel-kit";
 
 import { mono, note, row } from "./styles";
 
@@ -259,35 +259,29 @@ export function ImageSizeDialog({
         <span style={mono}>{t(M.ppi)}</span>
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-image-size-constrain
-            checked={constrain}
-            onChange={(e) => {
-              setConstrain(e.target.checked);
-              if (e.target.checked) setH(Math.max(1, Math.round(w / aspect)));
-            }}
-          />{" "}
-          {t(M.constrain)}
-        </label>
+        <Checkbox
+          label={t(M.constrain)}
+          checked={constrain}
+          onChange={(on) => {
+            setConstrain(on);
+            if (on) setH(Math.max(1, Math.round(w / aspect)));
+          }}
+          inputProps={{ "data-image-size-constrain": true }}
+        />
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-image-size-resample
-            checked={resample}
-            onChange={(e) => {
-              setResample(e.target.checked);
-              if (!e.target.checked) {
-                setW(width);
-                setH(height);
-              }
-            }}
-          />{" "}
-          {t(M.resample)}
-        </label>
+        <Checkbox
+          label={t(M.resample)}
+          checked={resample}
+          onChange={(on) => {
+            setResample(on);
+            if (!on) {
+              setW(width);
+              setH(height);
+            }
+          }}
+          inputProps={{ "data-image-size-resample": true }}
+        />
         <select
           data-image-resize-filter
           value={filter}

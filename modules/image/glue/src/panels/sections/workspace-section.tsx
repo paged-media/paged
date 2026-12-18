@@ -11,7 +11,7 @@ import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
-import { space } from "@paged-media/panel-kit";
+import { Checkbox, space } from "@paged-media/panel-kit";
 
 import type { ImageSession } from "../../session";
 import { RULER_UNITS, type RulerUnit } from "../../workspace";
@@ -104,36 +104,27 @@ export function WorkspaceSection({
         </select>
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-image-show-guides
-            checked={ws.view.guidesVisible}
-            disabled={off}
-            onChange={(e) => w.setGuidesVisible(e.target.checked)}
-          />
-          {t(M.showGuides)}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            data-image-lock-guides
-            checked={ws.view.guidesLocked}
-            disabled={off}
-            onChange={(e) => w.setGuidesLocked(e.target.checked)}
-          />
-          {t(M.lockGuides)}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            data-image-snap-guides
-            checked={ws.view.snapToGuides}
-            disabled={off}
-            onChange={(e) => w.setSnapToGuides(e.target.checked)}
-          />
-          {t(M.snapToGuides)}
-        </label>
+        <Checkbox
+          label={t(M.showGuides)}
+          checked={ws.view.guidesVisible}
+          disabled={off}
+          onChange={(on) => w.setGuidesVisible(on)}
+          inputProps={{ "data-image-show-guides": true }}
+        />
+        <Checkbox
+          label={t(M.lockGuides)}
+          checked={ws.view.guidesLocked}
+          disabled={off}
+          onChange={(on) => w.setGuidesLocked(on)}
+          inputProps={{ "data-image-lock-guides": true }}
+        />
+        <Checkbox
+          label={t(M.snapToGuides)}
+          checked={ws.view.snapToGuides}
+          disabled={off}
+          onChange={(on) => w.setSnapToGuides(on)}
+          inputProps={{ "data-image-snap-guides": true }}
+        />
       </div>
       <div style={row}>
         <span data-image-guide-count style={mono}>
@@ -215,18 +206,15 @@ export function WorkspaceSection({
               </option>
             ))}
           </select>
-          <label>
-            <input
-              type="checkbox"
-              data-image-count-visible
-              checked={group.visible}
-              disabled={off}
-              onChange={(e) =>
-                w.setCountGroup(info.activeCount, { visible: e.target.checked })
-              }
-            />
-            {t(M.visible)}
-          </label>
+          <Checkbox
+            label={t(M.visible)}
+            checked={group.visible}
+            disabled={off}
+            onChange={(on) =>
+              w.setCountGroup(info.activeCount, { visible: on })
+            }
+            inputProps={{ "data-image-count-visible": true }}
+          />
         </div>
       )}
       <div style={row}>

@@ -1,6 +1,7 @@
 // SELECT ▸ Modify, and the magic wand / paint bucket options.
 
 import type { SelectionModifyOp } from "../../engine";
+import { Checkbox } from "@paged-media/panel-kit";
 import type { ImageSession } from "../../session";
 import type { WandOptions } from "../../selection-machine";
 import { defineMessages, t } from "@paged-media/strings";
@@ -88,13 +89,11 @@ export function SelectModifySection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-wand-contiguous">{t(M.contiguous)}</label>
-        <input
-          id="pg-image-wand-contiguous"
-          type="checkbox"
+        <Checkbox
+          label={null}
           checked={wand.contiguous}
-          onChange={(e) =>
-            session.setWandOptions({ contiguous: e.target.checked })
-          }
+          onChange={(on) => session.setWandOptions({ contiguous: on })}
+          inputProps={{ id: "pg-image-wand-contiguous" }}
         />
       </div>
       <div style={note}>{t(M.note)}</div>

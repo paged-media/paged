@@ -9,7 +9,7 @@ import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 
 import { defineMessages, t } from "@paged-media/strings";
-import { color, space } from "@paged-media/panel-kit";
+import { Checkbox, color, space } from "@paged-media/panel-kit";
 
 import {
   PRESET_KINDS,
@@ -405,15 +405,13 @@ export function HistoryOptionsDialog({
           max: HISTORY_MEMORY_RANGE[1],
         })}
       </div>
-      <label style={{ ...row, justifyContent: "flex-start" }}>
-        <input
-          type="checkbox"
-          data-history-auto-snapshot
-          checked={autoSnapshot}
-          onChange={(e) => setAutoSnapshot(e.target.checked)}
-        />
-        {t(H.autoSnapshot)}
-      </label>
+      <Checkbox
+        label={t(H.autoSnapshot)}
+        checked={autoSnapshot}
+        onChange={setAutoSnapshot}
+        labelProps={{ style: { ...row, justifyContent: "flex-start" } }}
+        inputProps={{ "data-history-auto-snapshot": true }}
+      />
       <div style={note} data-history-memory-used>
         {t(H.used, { history: mb(usedBytes), snapshots: mb(snapshotBytes) })}
       </div>

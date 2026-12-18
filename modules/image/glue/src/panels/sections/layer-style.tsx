@@ -29,7 +29,7 @@ import { DialogFrame } from "./dialog-frame";
 import { ColorInput } from "./color-input";
 import { useState } from "react";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, font, space } from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
 
 import type { LayerInfo } from "../../engine";
@@ -277,16 +277,16 @@ function Check({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label style={{ ...row, ...small, justifyContent: "flex-start", gap: 6 }}>
-      <input
-        type="checkbox"
-        checked={value}
-        disabled={disabled}
-        data-image-style-check={field}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      {label}
-    </label>
+    <Checkbox
+      label={label}
+      checked={value}
+      disabled={disabled}
+      onChange={onChange}
+      labelProps={{
+        style: { ...row, ...small, justifyContent: "flex-start", gap: 6 },
+      }}
+      inputProps={{ "data-image-style-check": field }}
+    />
   );
 }
 
@@ -1562,24 +1562,26 @@ export function LayerStyleDialog({
             const e = firstEffect(s, k);
             return (
               <div key={k} style={{ ...row, gap: 4 }}>
-                <input
-                  type="checkbox"
-                  aria-label={effectLabel(k)}
+                <Checkbox
+                  label={null}
                   checked={e?.enabled ?? false}
                   disabled={disabled}
-                  data-image-style-enable={k}
-                  onChange={(ev) =>
+                  onChange={(on) =>
                     onStyle(
                       setEffectEnabled(
                         s,
                         k,
-                        ev.target.checked,
-                        k === "patternOverlay" && ev.target.checked && !e
+                        on,
+                        k === "patternOverlay" && on && !e
                           ? (onUsePattern() ?? undefined)
                           : undefined,
                       ),
                     )
                   }
+                  inputProps={{
+                    "aria-label": effectLabel(k),
+                    "data-image-style-enable": k,
+                  }}
                 />
                 <button
                   type="button"

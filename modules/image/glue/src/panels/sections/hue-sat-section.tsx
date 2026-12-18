@@ -3,6 +3,7 @@
 // setParams, so they preview live and edit a bound adjustment layer.
 
 import { defineMessages, t } from "@paged-media/strings";
+import { Checkbox } from "@paged-media/panel-kit";
 
 import { HUE_SAT_RANGES, type HueSatParams } from "../../engine";
 import { hueSatRangeLabel } from "../../words";
@@ -134,13 +135,15 @@ export function HueSatSection({
       )}
       <div style={row}>
         <label htmlFor="pg-image-hs-colorize">{t(M.colorize)}</label>
-        <input
-          id="pg-image-hs-colorize"
-          type="checkbox"
-          data-image-hs-colorize
+        <Checkbox
+          label={null}
           checked={hueSat.colorize.on}
           disabled={disabled}
-          onChange={(e) => setColorize({ on: e.target.checked })}
+          onChange={(next) => setColorize({ on: next })}
+          inputProps={{
+            id: "pg-image-hs-colorize",
+            "data-image-hs-colorize": true,
+          }}
         />
       </div>
       {hueSat.colorize.on &&

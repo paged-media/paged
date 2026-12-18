@@ -12,7 +12,7 @@ import { DialogFrame } from "./dialog-frame";
 import { ColorInput } from "./color-input";
 import { useState } from "react";
 import { defineMessages, t } from "@paged-media/strings";
-import { About, color, font, space } from "@paged-media/panel-kit";
+import { About, Checkbox, color, font, space } from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
 
 import {
@@ -760,20 +760,20 @@ function Toggle({
   onValues: (v: number[]) => void;
 }) {
   return (
-    <label style={{ ...row, ...small, justifyContent: "flex-start", gap: 6 }}>
-      <input
-        type="checkbox"
-        checked={(values[at] ?? 0) >= 0.5}
-        disabled={disabled}
-        data-image-prop-toggle={at}
-        onChange={(e) => {
-          const next = values.slice();
-          next[at] = e.target.checked ? 1 : 0;
-          onValues(next);
-        }}
-      />
-      {label}
-    </label>
+    <Checkbox
+      label={label}
+      checked={(values[at] ?? 0) >= 0.5}
+      disabled={disabled}
+      onChange={(on) => {
+        const next = values.slice();
+        next[at] = on ? 1 : 0;
+        onValues(next);
+      }}
+      labelProps={{
+        style: { ...row, ...small, justifyContent: "flex-start", gap: 6 },
+      }}
+      inputProps={{ "data-image-prop-toggle": at }}
+    />
   );
 }
 
@@ -1588,15 +1588,15 @@ export function LayerCompsSection({
     appearance: true,
   });
   const check = (key: keyof typeof record, label: string) => (
-    <label style={{ ...small, display: "flex", gap: 4, alignItems: "center" }}>
-      <input
-        type="checkbox"
-        checked={record[key]}
-        data-image-comp-record={key}
-        onChange={(e) => setRecord({ ...record, [key]: e.target.checked })}
-      />
-      {label}
-    </label>
+    <Checkbox
+      label={label}
+      checked={record[key]}
+      onChange={(on) => setRecord({ ...record, [key]: on })}
+      labelProps={{
+        style: { ...small, display: "flex", gap: 4, alignItems: "center" },
+      }}
+      inputProps={{ "data-image-comp-record": key }}
+    />
   );
   return (
     <div data-image-layer-comps>

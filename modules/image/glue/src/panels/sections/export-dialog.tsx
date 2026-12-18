@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import type { ExportOptions, RasterFormat } from "../../engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, font, space } from "@paged-media/panel-kit";
 
 import { mono, note, row } from "./styles";
 
@@ -366,26 +366,20 @@ export function ExportAsDialog({
         </>
       )}
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-export-keep-metadata
-            checked={keepMetadata}
-            onChange={(e) => setKeepMetadata(e.target.checked)}
-          />{" "}
-          {t(M.keepMetadata)}
-        </label>
+        <Checkbox
+          label={t(M.keepMetadata)}
+          checked={keepMetadata}
+          onChange={setKeepMetadata}
+          inputProps={{ "data-export-keep-metadata": true }}
+        />
       </div>
       <div style={row}>
-        <label>
-          <input
-            type="checkbox"
-            data-export-embed-profile
-            checked={embedProfile}
-            onChange={(e) => setEmbedProfile(e.target.checked)}
-          />{" "}
-          {t(M.embedProfile)}
-        </label>
+        <Checkbox
+          label={t(M.embedProfile)}
+          checked={embedProfile}
+          onChange={setEmbedProfile}
+          inputProps={{ "data-export-embed-profile": true }}
+        />
       </div>
       <div style={{ ...note, marginTop: 0 }} data-export-source-metadata>
         {carried.length > 0

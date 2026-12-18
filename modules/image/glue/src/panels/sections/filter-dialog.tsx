@@ -16,7 +16,7 @@ import type { FilterDef, FilterValue, ParamSpec } from "../../filters";
 import type { FilterDialogState } from "../../session";
 import { GalleryWorkspace } from "./filter-gallery-workspace";
 import { defineMessages, t } from "@paged-media/strings";
-import { color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, font, space } from "@paged-media/panel-kit";
 
 import type { ReactNode } from "react";
 
@@ -252,13 +252,12 @@ function Param({
       return (
         <div style={row}>
           {label}
-          <input
-            id={id}
-            type="checkbox"
-            data-filter-param={p.key}
+          <Checkbox
+            label={null}
             checked={value === true}
             disabled={disabled}
-            onChange={(e) => onChange(e.target.checked)}
+            onChange={onChange}
+            inputProps={{ id, "data-filter-param": p.key }}
           />
         </div>
       );
@@ -590,15 +589,13 @@ export function FilterDialog({
         </div>
       )}
       <div style={{ ...row, borderBottom: "none", flexWrap: "wrap" }}>
-        <label style={{ font: `12px ${font.sans}` }}>
-          <input
-            type="checkbox"
-            data-filter-preview
-            checked={dialog.preview}
-            onChange={(e) => onPreview(e.target.checked)}
-          />{" "}
-          {t(M.preview)}
-        </label>
+        <Checkbox
+          label={t(M.preview)}
+          checked={dialog.preview}
+          onChange={onPreview}
+          labelProps={{ style: { font: `12px ${font.sans}` } }}
+          inputProps={{ "data-filter-preview": true }}
+        />
         <button
           type="button"
           data-filter-before
@@ -610,19 +607,17 @@ export function FilterDialog({
           {dialog.before ? t(M.before) : t(M.after)}
         </button>
         {onSplit ? (
-          <label
-            style={{ font: `12px ${font.sans}` }}
-            title={t(FILTER_SPLIT.splitTitle)}
-          >
-            <input
-              type="checkbox"
-              data-filter-split-toggle
-              checked={dialog.split !== null}
-              disabled={!dialog.preview || dialog.before}
-              onChange={(e) => onSplit(e.target.checked ? 0.5 : null)}
-            />{" "}
-            {t(FILTER_SPLIT.split)}
-          </label>
+          <Checkbox
+            label={t(FILTER_SPLIT.split)}
+            checked={dialog.split !== null}
+            disabled={!dialog.preview || dialog.before}
+            onChange={(on) => onSplit(on ? 0.5 : null)}
+            labelProps={{
+              style: { font: `12px ${font.sans}` },
+              title: t(FILTER_SPLIT.splitTitle),
+            }}
+            inputProps={{ "data-filter-split-toggle": true }}
+          />
         ) : null}
         <span style={{ flex: 1 }} />
         <button type="button" data-filter-cancel onClick={onCancel}>
