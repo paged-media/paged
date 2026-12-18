@@ -30,7 +30,12 @@
 //   · Typing reads ONE grammar (`./expression`): units, + − × ÷, brackets,
 //     relative "+=5 mm" / "*110%", mixed units resolved to the field's
 //     unit, a decimal comma or point in every locale, no thousands
-//     grouping (editor ADR 1248). The Unicode minus is read and shown.
+//     grouping (editor ADR 1248). The Unicode minus is read and shown,
+//     and a number is written with the UI locale's decimal separator
+//     ("1,125 in" in German). A pasted number a reader of the locale could
+//     take as thousands ("1.250" in German) reads as a decimal and the
+//     field offers the other reading before it applies (Direct Layout
+//     12.14).
 //   · A value keeps its full precision until it is shown (editor ADR 1216,
 //     amended by ADR 1248): a typed "1 in + 12 mm" commits exactly
 //     37.4 mm; the shown digits are the field's precision, and more while
@@ -85,7 +90,9 @@ import { useStrings, type Strings } from "@paged-media/strings";
 import { INPUT } from "../messages";
 import { unitDigits, useDocumentUnit } from "./document-unit";
 import {
+  ambiguousReadings,
   applyRelative,
+  decimalSeparator,
   parseNumericExpression,
   type NumericParseError,
   type RelativeEdit,
@@ -249,11 +256,16 @@ const MINUS = "\u2212";
 export const STEP_BURST_MS = 1000;
 
 /** `v` rounded to `digits` places, as the field writes it: no "-0", the
- *  Unicode minus. */
-export function formatNumber(v: number, digits: number): string {
+ *  Unicode minus, `decimal` as the decimal separator (the UI locale's). */
+export function formatNumber(
+  v: number,
+  digits: number,
+  decimal: "." | "," = ".",
+): string {
   const factor = Math.pow(10, digits);
   const n = Math.round(v * factor) / factor;
-  const text = String(Object.is(n, -0) ? 0 : n);
+  let text = String(Object.is(n, -0) ? 0 : n);
+  if (decimal !== ".") text = text.replace(".", decimal);
   return text.startsWith("-") ? MINUS + text.slice(1) : text;
 }
 
@@ -440,9 +452,11 @@ export function NumericField(props: NumericFieldProps) {
     !readOnly &&
     (props.relativeToggle ?? (targets !== undefined && targets.length > 1));
 
-  /** A shown number as text, at the places it needs. */
+  /** A shown number as text, at the places it needs, with the locale's
+   *  decimal separator. */
+  const decimal = decimalSeparator(strings.locale);
   const fmt = (v: number) =>
-    formatNumber(v, adaptiveDigits(v, precision, step));
+    formatNumber(v, adaptiveDigits(v, precision, step), decimal);
   const display = (v: number | null): string => {
     if (displayText != null) return displayText;
     if (v === null) {
@@ -462,6 +476,14 @@ export function NumericField(props: NumericFieldProps) {
   const [dirty, setDirty] = useState(false);
   // The explicit relative-entry mode (a bare number is a change).
   const [relativeMode, setRelativeMode] = useState(false);
+  // A pasted number with two readings, offered until the text is settled
+  // or typed in (Direct Layout 12.14); the input's next change is the
+  // paste's when `pastedRef` is set.
+  const [ambiguous, setAmbiguous] = useState<{
+    decimal: string;
+    grouped: string;
+  } | null>(null);
+  const pastedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
   const errorId = useId();
@@ -664,23 +686,24 @@ export function NumericField(props: NumericFieldProps) {
 
   /** Commit the typed text; false when it is refused (the field keeps it
    *  and says why). */
-  const commitText = (): boolean => {
+  const commitText = (raw: string = text): boolean => {
     if (readOnly) return true;
-    if (text.trim() === "" && dirty && props.onClear) {
+    setAmbiguous(null);
+    if (raw.trim() === "" && dirty && props.onClear) {
       setError(null);
       setDirty(false);
       dropDraft();
       if (shownValue !== null) props.onClear();
       return true;
     }
-    if (text.trim() === "" || !dirty) {
+    if (raw.trim() === "" || !dirty) {
       setText(display(shownValue));
       setError(null);
       setDirty(false);
       dropDraft();
       return true;
     }
-    const r = read(text);
+    const r = read(raw);
     if (!r.ok) {
       setError(r.error);
       return false;
@@ -730,6 +753,7 @@ export function NumericField(props: NumericFieldProps) {
   const restore = () => {
     const raw = shownValue === null ? "" : fmt(shownValue);
     setText(raw);
+    setAmbiguous(null);
     setError(null);
     setDirty(false);
     dropDraft();
@@ -806,6 +830,7 @@ export function NumericField(props: NumericFieldProps) {
       e.preventDefault();
       endBurst();
       setText(display(shownValue));
+      setAmbiguous(null);
       setError(null);
       setDirty(false);
       dropDraft();
@@ -968,9 +993,21 @@ export function NumericField(props: NumericFieldProps) {
         e.currentTarget.value = text;
         e.currentTarget.select();
       }}
+      onPaste={() => {
+        pastedRef.current = true;
+      }}
       onChange={(e) => {
         setText(e.target.value);
         setDirty(true);
+        // A paste whose number reads two ways offers both; typing on
+        // takes the offer away.
+        const pasted = pastedRef.current;
+        pastedRef.current = false;
+        setAmbiguous(
+          pasted && !relativeMode
+            ? ambiguousReadings(e.target.value, decimal)
+            : null,
+        );
         props.onDraft?.(e.target.value);
         endBurst();
         // Typed text is the next step's base, not the last step.
@@ -1151,8 +1188,55 @@ export function NumericField(props: NumericFieldProps) {
     </span>
   ) : null;
 
+  /** Commit one reading of an ambiguous paste; the field keeps focus. */
+  const choose = (reading: string) => {
+    setText(reading);
+    commitText(reading);
+  };
+  const readingText = (reading: string) => {
+    const r = read(reading);
+    return r.ok && r.shown !== null ? withUnit(r.shown) : reading;
+  };
+  const readings =
+    ambiguous && dirty && !errorText ? (
+      <span
+        data-numeric-paste-readings=""
+        role="group"
+        aria-label={strings.t(INPUT.pasteReading)}
+        className="text-[10.5px] inline-flex items-center gap-2"
+        style={{
+          ...floating,
+          whiteSpace: "nowrap",
+          border: "1px solid var(--pg-border)",
+          color: "var(--pg-fg)",
+        }}
+      >
+        <span>{strings.t(INPUT.pasteReading)}</span>
+        {(["decimal", "grouped"] as const).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            data-numeric-paste-reading={kind}
+            // Enter takes the decimal reading.
+            aria-pressed={kind === "decimal"}
+            className="underline bg-transparent"
+            style={{
+              border: "none",
+              padding: 0,
+              color: "var(--pg-fg)",
+              fontWeight: kind === "decimal" ? 600 : undefined,
+            }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => choose(ambiguous[kind])}
+          >
+            {readingText(ambiguous[kind])}
+          </button>
+        ))}
+      </span>
+    ) : null;
+
   const previewBox =
-    !errorText && (preview || signedHint) ? (
+    !errorText && !readings && (preview || signedHint) ? (
       <span
         id={previewId}
         data-numeric-preview=""
@@ -1266,6 +1350,7 @@ export function NumericField(props: NumericFieldProps) {
         ) : null}
         {reset}
         {message}
+        {readings}
         {previewBox}
         {live}
       </span>
@@ -1301,6 +1386,7 @@ export function NumericField(props: NumericFieldProps) {
         {toggle}
         {reset}
         {message}
+        {readings}
         {previewBox}
         {live}
       </label>
@@ -1334,6 +1420,7 @@ export function NumericField(props: NumericFieldProps) {
       {toggle}
       {reset}
       {message}
+      {readings}
       {previewBox}
       {live}
     </div>

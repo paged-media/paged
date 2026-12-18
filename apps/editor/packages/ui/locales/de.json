@@ -68,6 +68,7 @@
   "ui.input.rightShort": "R",
   "ui.input.scrubbing": "Ziehen: {value}",
   "ui.input.signedHint": "Setzt {value}. Um den Wert um einen Betrag zu ändern, geben Sie {example} ein.",
+  "ui.input.pasteReading": "Den eingefügten Wert lesen als",
   "ui.input.top": "oben",
   "ui.input.topShort": "O",
   "ui.input.unavailable": "Nicht verfügbar",

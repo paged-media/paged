@@ -74,7 +74,9 @@ import { useBindingValue, useSetting } from "../use-bindings";
 import { ShortcutLookup } from "./shortcuts";
 import { GridPage, SmartGuidesPage, SnappingPage } from "./guides";
 import { PixelInspection } from "./pixel";
+import { NumericEntryPage } from "./numeric-entry";
 import { ToolOptionsPage } from "./tool-options";
+import { UNITS } from "./units-messages";
 import { ViewScalePage } from "./view-scale";
 
 export const PAGE = defineMessages("settings.pages", {
@@ -586,20 +588,6 @@ function HintsPage() {
   );
 }
 
-export const UNITS = defineMessages("settings.units", {
-  pt: "Points (pt)",
-  pc: "Picas (pc)",
-  in: "Inches (in)",
-  mm: "Millimeters (mm)",
-  cm: "Centimeters (cm)",
-  px: "Pixels (px)",
-  note: "Lengths are shown in this unit. A length typed with its own unit is read in that unit, and no length of a document changes with this choice.",
-  example: "A4 reads {size}",
-  conversion: "{mm} · {in} · {pt}",
-  keptInPoints:
-    "Kept in points: type sizes and leading ({type}), stroke weights ({stroke}).",
-});
-
 const UNIT_IDS = ["pt", "pc", "in", "mm", "cm", "px"] as const;
 
 /** Units and measurement (the brief's 12.13): a display choice only. */
@@ -949,6 +937,7 @@ registerSettingsPage("appearance", AppearancePage);
 registerSettingsPage("density", DensityPage);
 registerSettingsPage("workspace-behavior", WorkspaceBehaviorPage);
 registerSettingsPage("units", UnitsPage);
+registerSettingsPage("numeric", NumericEntryPage);
 registerSettingsPage("keyboard", KeyboardPage);
 registerSettingsPage("shortcuts", ShortcutLookup);
 registerSettingsPage("hints", HintsPage);

@@ -1831,5 +1831,18 @@
   "settings.toolOptions.unchanged": "Vorhandene Objekte bleiben unverändert. Wählen Sie ein Objekt auf der Seite aus, um seine Form zu bearbeiten.",
   "settings.toolOptions.session": "Diese Optionen formen das nächste Objekt, das Sie zeichnen, für diese Sitzung.",
   "settings.toolOptions.reset": "Dieses Werkzeug zurücksetzen",
-  "settings.toolOptions.none": "Kein Werkzeug hier hat Optionen."
+  "settings.toolOptions.none": "Kein Werkzeug hier hat Optionen.",
+  "settings.numericEntry.displayUnit": "Anzeigeeinheit",
+  "settings.numericEntry.tryValue": "Wert ausprobieren",
+  "settings.numericEntry.positionX": "Position X",
+  "settings.numericEntry.interpreted": "Gelesener Wert",
+  "settings.numericEntry.stepOnce": "Ein Schritt",
+  "settings.numericEntry.fineStep": "Feiner Schritt · {key}",
+  "settings.numericEntry.largeStep": "Großer Schritt · {key}",
+  "settings.numericEntry.mixed": "Gemischte Auswahl",
+  "settings.numericEntry.relative": "Relative Änderungen",
+  "settings.numericEntry.noteComma": "Hier markiert ein Komma die Dezimalstelle. Prüfen Sie einen mehrdeutigen eingefügten Wert, bevor Sie ihn anwenden.",
+  "settings.numericEntry.notePoint": "Hier markiert ein Punkt die Dezimalstelle. Prüfen Sie einen mehrdeutigen eingefügten Wert, bevor Sie ihn anwenden.",
+  "settings.numericEntry.reset": "Beispiel zurücksetzen",
+  "settings.numericEntry.step": "Schritt ausprobieren"
 }
