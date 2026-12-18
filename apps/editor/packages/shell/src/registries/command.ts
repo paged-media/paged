@@ -120,8 +120,11 @@ export interface CommandRegistry extends Api.CommandRegistry {
    *  not offered read `absent`; then the command's `applicability`; then
    *  its `when` (false: `disabled`, "Does not apply here"). `invoke` runs
    *  only what reads `here`; menus grey the rest with the reason, the
-   *  palette lists them with it. */
-  applicability?(id: string): CommandApplicability;
+   *  palette lists them with it. A surface asking while it renders passes
+   *  the editor it renders with (`usePaged()`): the registry's own editor
+   *  is the one of the last commit, what `invoke` runs against. Absent or
+   *  null, the registry's own. */
+  applicability?(id: string, editor?: unknown): CommandApplicability;
   /** The editor a command invoked NOW would run against: the live one,
    *  not a value captured at some earlier render. A flow that changes the
    *  document and then goes on (File ▸ Open of a picture with nothing
@@ -168,6 +171,8 @@ export function createCommandRegistry(
   // the menus and the palette alike.
   const applicabilityOf = (
     cmd: CommandContribution | undefined,
+    // The editor to ask about; absent, the registry's own.
+    editorOf: () => unknown = getEditor,
   ): CommandApplicability => {
     if (!cmd)
       return { state: "absent", reason: t(APPLICABILITY.unknownCommand) };
@@ -176,7 +181,7 @@ export function createCommandRegistry(
     if (cmd.applicability) {
       let verdict: CommandApplicability;
       try {
-        verdict = cmd.applicability(getEditor());
+        verdict = cmd.applicability(editorOf());
       } catch {
         // An applicability check that throws cannot say the command applies:
         // it is disabled here, not run.
@@ -184,7 +189,7 @@ export function createCommandRegistry(
       }
       if (verdict.state !== "here") return verdict;
     }
-    if (!isEnabled(cmd.when, getEditor))
+    if (!isEnabled(cmd.when, editorOf))
       return { state: "disabled", reason: t(APPLICABILITY.notHere) };
     return { state: "here" };
   };
@@ -220,8 +225,11 @@ export function createCommandRegistry(
       if (byId.delete(id)) changed();
     },
     offered,
-    applicability(id) {
-      return applicabilityOf(byId.get(id));
+    applicability(id, editor) {
+      return applicabilityOf(
+        byId.get(id),
+        editor === undefined || editor === null ? getEditor : () => editor,
+      );
     },
     async invoke(id, payload) {
       const cmd = byId.get(id);

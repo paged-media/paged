@@ -281,12 +281,13 @@ export function ToolRail({
     return m;
   }, [sections]);
 
-  useEffect(() => {
-    const group = groupOf.get(effectiveTool);
-    if (group && lastUsed[group] !== effectiveTool) {
-      setLastUsed((prev) => ({ ...prev, [group]: effectiveTool }));
-    }
-  }, [effectiveTool, groupOf, lastUsed]);
+  // The effective tool is its group's face (set while rendering, React's
+  // "storing information from previous renders": no frame shows the old
+  // face).
+  const effectiveGroup = groupOf.get(effectiveTool);
+  if (effectiveGroup && lastUsed[effectiveGroup] !== effectiveTool) {
+    setLastUsed({ ...lastUsed, [effectiveGroup]: effectiveTool });
+  }
 
   // K-1 residual closed — an active edit context that declares `toolIds`
   // restricts the rail: every other tool renders dimmed. Picking a dimmed
