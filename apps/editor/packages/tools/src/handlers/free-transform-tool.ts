@@ -40,6 +40,12 @@
 //                                                     in the Control bar
 //                                                     picks one)
 //
+// The reference point is the EDITOR's one point (editor ADR 1254,
+// `state/reference-point.ts`): the origin the bar, the inspector and the
+// Transform panel show, on the item's own turned box with its mirror
+// undone, or on the union box of several. A point dragged by hand stays
+// this selection's until the selection changes.
+//
 // Move, scale, rotate and shear are ONE ENGINE GESTURE each: the same
 // translate / scale / rotate / shear arms the selection chrome, the Rotate,
 // Scale and Shear tools and the Transform panel drive, through the same
@@ -74,7 +80,15 @@ import type {
   PagedEditor,
   ToolPreviewShape,
 } from "@paged-media/shell";
-import { layoutPageRects } from "@paged-media/shell";
+import {
+  layoutPageRects,
+  originFractions,
+  originOfKey,
+  originUv,
+  REFERENCE_POINT,
+  scopeOf,
+  type ReferenceOrigin,
+} from "@paged-media/shell";
 import {
   BOX_OPPOSITE,
   ROTATE_CURSOR,
@@ -227,6 +241,30 @@ export function freeTransformBoxOf(
 export function referencePointOf(quad: BoxQuad, key: ReferenceKey): BoxPoint {
   const h = unitToQuad(quad);
   return h ? applyMatrix3(h, REFERENCE_UV[key]) : quadCentre(quad);
+}
+
+/** The editor's reference origin on a Free Transform box (editor ADR
+ *  1254): on one item's turned box with its mirror undone, on the union
+ *  box of several. */
+export function originPointOf(
+  box: FreeTransformBox,
+  origin: ReferenceOrigin,
+): BoxPoint {
+  const h = unitToQuad(box.quad);
+  if (!h) return quadCentre(box.quad);
+  const one = box.geometry.length === 1 ? box.geometry[0] : null;
+  const uv: BoxPoint = one
+    ? originUv(origin, one.itemTransform)
+    : (() => {
+        const { fx, fy } = originFractions(origin);
+        return [fx, fy] as BoxPoint;
+      })();
+  return applyMatrix3(h, uv);
+}
+
+/** A Free Transform reference key as the editor's origin. */
+export function originOfReferenceKey(key: ReferenceKey): ReferenceOrigin {
+  return originOfKey(key) ?? 4;
 }
 
 /** Why an item cannot be distorted destructively, or null when it can
@@ -476,10 +514,20 @@ export function createFreeTransformHandler(): GestureHandler {
     return box;
   };
 
+  const sharedOrigin = (): ReferenceOrigin =>
+    paged ? scopeOf(paged).get(REFERENCE_POINT).get().origin : 4;
   const referenceOf = (box: FreeTransformBox): BoxPoint => {
     const key = selectionKeyOf(box.targets);
     if (customRef && customRef.key === key) return customRef.point;
-    return referencePointOf(box.quad, setting<ReferenceKey>("reference", "c"));
+    return originPointOf(box, sharedOrigin());
+  };
+  /** The reference point as a press target: not where it sits on a corner
+   *  or a side (an origin other than the centre), so the handle there
+   *  still scales; it is picked in the grid, or dragged from the centre. */
+  const referenceTarget = (box: FreeTransformBox): BoxPoint | null => {
+    const key = selectionKeyOf(box.targets);
+    if (customRef && customRef.key === key) return customRef.point;
+    return sharedOrigin() === 4 ? referenceOf(box) : null;
   };
 
   /** Draw the tool's own marks: the reference point, a client-side arm's
@@ -681,8 +729,14 @@ export function createFreeTransformHandler(): GestureHandler {
       paged = p;
       notice = null;
       void loadPageRects();
-      unsubscribe =
+      const offSettings =
         paged.toolSettings.subscribe?.(FREE_TRANSFORM_TOOL_ID, redraw) ?? null;
+      // The editor's reference point moves the mark too (editor ADR 1254).
+      const offOrigin = scopeOf(paged).get(REFERENCE_POINT).subscribe(redraw);
+      unsubscribe = () => {
+        offSettings?.();
+        offOrigin();
+      };
       redraw();
     },
     onDeactivate(reason) {
@@ -715,7 +769,12 @@ export function createFreeTransformHandler(): GestureHandler {
         const at = pointOnPage(e, box.pageId);
         if (!at) return;
         const reference = referenceOf(box);
-        const hit = hitTestBox(box.quad, at, unitsPerPx(), reference);
+        const hit = hitTestBox(
+          box.quad,
+          at,
+          unitsPerPx(),
+          referenceTarget(box),
+        );
         const op = operationFor(hit, mode(), mods);
         if (!op) {
           draw(box, null);
@@ -822,7 +881,7 @@ export function createFreeTransformHandler(): GestureHandler {
       if (!box) return undefined;
       const at = pointOnPage(e, box.pageId);
       if (!at) return undefined;
-      const hit = hitTestBox(box.quad, at, unitsPerPx(), referenceOf(box));
+      const hit = hitTestBox(box.quad, at, unitsPerPx(), referenceTarget(box));
       switch (hit.kind) {
         case "handle": {
           const op = operationFor(hit, mode(), boxModifiers(e.modifiers));

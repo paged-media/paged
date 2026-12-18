@@ -283,6 +283,7 @@ export {
 // 13.15): the one impact model of every shared-definition edit.
 // "Edit style…" as a review and its faces (16.05, 16.06, 09.20).
 export * from "./style-review";
+export * from "./control-bar";
 export {
   createStyleImpactCheck,
   describesNow,
@@ -1131,6 +1132,7 @@ export {
   DIRECT_LAYOUT_FEATURE,
   DIRECT_LAYOUT_PARAM,
   DIRECT_LAYOUT_VALUE,
+  chooseDirectLayout,
   directLayoutChosen,
   directLayoutRequest,
   directLayoutSetting,

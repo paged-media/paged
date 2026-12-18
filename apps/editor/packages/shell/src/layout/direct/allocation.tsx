@@ -25,19 +25,29 @@
 //
 // · The root's font size (large interface text), the density and the
 //   rows as drawn go in; the browser's zoom is already in CSS px.
-// · The bar's own allocation is CB-1's (`chrome/control-bar/bar-layout.ts`,
-//   with the bar's samples and their widths): until it lands the bar hands
-//   in nothing, and the bar keeps its own overflow (see BAR_ALLOCATION).
+// · The bar's own allocation is the bar's (`chrome/control-bar/
+//   bar-layout.ts`, editor ADR 1254): the mounted bar publishes its
+//   required width and its allocator (`bar-allocation.ts`), and the step
+//   that moves its groups to More asks that allocator; with no bar
+//   mounted the bar hands in nothing.
 // · The document row's file switcher is MD's: with one document it has
 //   nothing to condense (see DOCUMENT_TABS).
 // · Edit ▸ Settings ▸ "Adapt the workspace to the window" off: nothing is
 //   hidden but what keeps the canvas at its floor (ADR 1208, amendment of
 //   2026-12-18).
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
+import { workspaceBarStoreOf } from "../../chrome/control-bar/bar-allocation";
 import { useAdaptiveWorkspace } from "../../cockpit/workspace-class";
 import { useDensity, type Density } from "../../state/density";
+import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import {
@@ -61,11 +71,6 @@ const NOMINAL_ROWS = { header: 48, bar: 76, documentRow: 36, shelf: 40 };
 
 /** The tool rail's width at Standard density (the brief's 54 px). */
 const NOMINAL_RAIL = 54;
-
-/** CB-1's call site: the control bar's own allocation (its required width,
- *  its samples and `allocate(width)`), from `chrome/control-bar/
- *  bar-layout.ts` once it lands. Until then the bar hands in nothing. */
-export const BAR_ALLOCATION: AllocatorInput["bar"] = null;
 
 /** MD's call site: the document row's controls and its file switcher's
  *  full and condensed widths. One document: nothing to condense. */
@@ -96,6 +101,13 @@ export function useAllocator(root: HTMLElement | null): void {
   const registries = useRegistries();
   const panels = useRegistryView(registries.panels);
   const features = useRegistryView(registries.features);
+  // The bar's allocation (CB's call site): what the mounted bar published.
+  const barStore = workspaceBarStoreOf(useEditorScope());
+  const bar = useSyncExternalStore(
+    barStore.subscribe,
+    barStore.get,
+    barStore.get,
+  );
   const [size, setSize] = useState<readonly [number, number]>([0, 0]);
 
   useEffect(() => {
@@ -180,9 +192,9 @@ export function useAllocator(root: HTMLElement | null): void {
         ? NOMINAL_RAIL * d
         : 0,
       docks,
-      bar: BAR_ALLOCATION,
+      bar,
       documentRow: DOCUMENT_TABS,
     });
     live.setAllocation(next);
-  }, [root, size, adaptive, density, workspace, keptOpen, collapsed]);
+  }, [root, size, adaptive, density, workspace, keptOpen, collapsed, bar]);
 }

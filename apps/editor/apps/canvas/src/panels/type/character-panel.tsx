@@ -81,6 +81,11 @@ import type { ElementId, FontSummary, Value } from "@paged-media/client";
 
 import { appCatalogRegistry } from "../catalog-registry";
 import { characterComposition } from "./character.composition";
+import {
+  featureTags,
+  OPENTYPE_FEATURES,
+  withFeature,
+} from "./opentype-features";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.characterPanel", {
@@ -96,54 +101,29 @@ const M = defineMessages("app.characterPanel", {
   selectFrameText: "Select text in frame",
 });
 
-// W2.4 — UI chip label → the OpenType feature tag it toggles in the
-// `characterOtfFeatures` string. Standard 4-char OT feature tags:
-//   Liga = standard ligatures, Frac = fractions, Ordn = ordinals,
-//   OldS = oldstyle figures (`onum`). Each chip names its feature beside
-// an example of what it sets (Direct Layout 17.02); `label` stays the
-// chip's key.
-const OPENTYPE_CHIPS: ReadonlyArray<{
-  label: string;
-  tag: string;
-  name: keyof typeof M;
-  example: string;
-}> = [
-  { label: "Liga", tag: "liga", name: "ligatures", example: "fi fl" },
-  { label: "Frac", tag: "frac", name: "fractions", example: "1/2 → ½" },
-  { label: "Ordn", tag: "ordn", name: "ordinals", example: "1st → 1ˢᵗ" },
-  { label: "OldS", tag: "onum", name: "oldstyle", example: "2026" },
-];
+// W2.4 — each chip toggles its OpenType feature's tag in the
+// `characterOtfFeatures` string (`./opentype-features.ts`, the table the
+// control bar's OpenType controls share). Each chip names its feature
+// beside an example of what it sets (Direct Layout 17.02).
 
 const OTF_BINDING = {
   otf: { scope: "content" as const, path: "characterOtfFeatures" },
 };
-
-/** Parse the opaque space-separated tag string into a tag set. */
-function parseTags(v: Value | null): Set<string> {
-  if (!v || v.type !== "text") return new Set();
-  const s = (v.value as string) ?? "";
-  return new Set(s.split(/\s+/).filter(Boolean));
-}
 
 /** OpenType feature chips — each toggles its tag in the run's
  *  `characterOtfFeatures` string, preserving the other tags (W2.4). */
 function OpenTypeChips() {
   const strings = useStrings();
   const otf = useObjectBinding(OTF_BINDING.otf);
-  const active = parseTags(otf.value);
+  const active = featureTags(otf.value);
   const disabled = otf.onCommit == null;
   const absent = otf.bindingState === "absent";
   const commit = (tag: string) => {
     if (disabled) return;
-    const next = new Set(active);
-    if (next.has(tag)) next.delete(tag);
-    else next.add(tag);
-    // Stable order: emit in the chip-row order so round-trips read
-    // deterministically.
-    const ordered = OPENTYPE_CHIPS.map((c) => c.tag).filter((t) => next.has(t));
-    // Preserve any tags the chip row doesn't surface (forward-compat).
-    for (const t of next) if (!ordered.includes(t)) ordered.push(t);
-    otf.onCommit?.({ type: "text", value: ordered.join(" ") } as Value);
+    otf.onCommit?.({
+      type: "text",
+      value: withFeature(active, tag, !active.has(tag)),
+    } as Value);
   };
   return (
     <ObjectFieldFrame
@@ -155,7 +135,7 @@ function OpenTypeChips() {
       <div style={{ opacity: absent ? 0.55 : 1 }}>
         <div className="pg-label mb-2">{strings.t(M.openType)}</div>
         <div className="flex flex-wrap gap-[6px]">
-          {OPENTYPE_CHIPS.map(({ label, tag, name, example }) => {
+          {OPENTYPE_FEATURES.map(({ label, tag, name, example }) => {
             const on = active.has(tag);
             return (
               <button

@@ -116,6 +116,8 @@ export {
   distortRefusal,
   freeTransformBoxOf,
   referencePointOf,
+  originPointOf,
+  originOfReferenceKey,
   shearSelectionBy,
   type FreeTransformBox,
   type ShearClient,

@@ -35,3 +35,8 @@ interprets the keys; a tool whose handler changes keeps its hints in one place.
 - Additive: a bundle that does not name hints is unchanged; a host that does not read them
   ignores them.
 - The contract's version moves (plugin-sdk and plugin-api `0.74.3-canary.104`).
+
+## Note (2026-12-17)
+
+`GestureHandler.hints?(state)` (ADR 348, amendment 2) answers per phase and held modifiers; a
+handler that answers it takes the status area, and `modifierHints` stays the static fallback.

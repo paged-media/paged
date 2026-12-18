@@ -207,6 +207,38 @@ export interface GestureHandler {
    *  always, when the user asks), and lights the ones held (extensions
    *  ADR 1109). Static; absent, the host says nothing for the tool. */
   modifierHints?: readonly ModifierHint[];
+  /**
+   * Extensions ADR 348, amendment 2 (Direct Layout C1) — what to do NOW,
+   * for the phase the gesture is in: the host's status area shows the
+   * answer ("Click a frame or draw one · Esc to cancel" while a story is
+   * loaded; "Drag to size · Shift keeps proportions" while dragging).
+   * Asked again whenever the phase or the held modifiers change; keep it
+   * cheap and free of side effects. Absent, or an empty answer: the host
+   * shows `modifierHints` as before.
+   */
+  hints?(state: GestureHintState): readonly GestureHint[];
+}
+
+/** The phase of a gesture a {@link GestureHandler.hints} answer is for:
+ *  the tool is in hand and nothing is pressed (`idle`), the pointer is
+ *  over something the tool acts on (`hover`), pressed but not yet moved
+ *  past the drag threshold (`pressed`), dragging (`dragging`), or the
+ *  tool holds something to place (`loaded`: a story, a picture). */
+export type GesturePhase = "idle" | "hover" | "pressed" | "dragging" | "loaded";
+
+/** What a {@link GestureHandler.hints} call is told. */
+export interface GestureHintState {
+  phase: GesturePhase;
+  /** The modifiers held now, in {@link ModifierHint}'s vocabulary. */
+  modifiers: ReadonlyArray<ModifierHint["keys"][number]>;
+}
+
+/** One instruction of a {@link GestureHandler.hints} answer, in the
+ *  user's language: what a click, drag or key does in this phase, and the
+ *  keys it names (the host lights the held ones). */
+export interface GestureHint {
+  label: string;
+  keys?: ModifierHint["keys"];
 }
 
 // ---------------------------------------------------------------- tools
@@ -215,23 +247,54 @@ export type ToolId = string;
 export type ToolGroupId = string;
 export type ToolSectionId = "selection" | "drawType" | "transform" | "modNav";
 
+/** A tool option value: what the tool-settings store holds per key. */
+export type ToolOptionValue = number | boolean | string;
+
+/**
+ * Extensions ADR 348, amendment 2 (Direct Layout C1) — show a field only
+ * while another option has one of these values (the star inset while the
+ * polygon tool draws stars). Declarative, so a host can evaluate it
+ * without calling into the bundle.
+ */
+export interface ToolOptionCondition {
+  key: string;
+  is: ToolOptionValue | readonly ToolOptionValue[];
+}
+
+/** A named set of option values offered beside a field ("A4", "Hairline"):
+ *  choosing it writes every key it names, the field's own included. */
+export interface ToolOptionPreset {
+  label: string;
+  values: Readonly<Record<string, ToolOptionValue>>;
+}
+
+/** What every {@link ToolOptionField} may carry besides its kind
+ *  (extensions ADR 348, amendment 2). */
+export interface ToolOptionFieldBase {
+  key: string;
+  label: string;
+  /** Shown only while the condition holds. Absent: always shown. */
+  when?: ToolOptionCondition;
+  /** A value the TOOL writes and the bar only shows (the measure tool's
+   *  distance, the page the page tool is over): never edited by the user. */
+  readout?: boolean;
+  /** Named values offered beside the field. */
+  preset?: readonly ToolOptionPreset[];
+}
+
 export type ToolOptionField =
-  | {
+  | (ToolOptionFieldBase & {
       kind: "number";
-      key: string;
-      label: string;
       min?: number;
       max?: number;
       step?: number;
       unit?: string;
-    }
-  | { kind: "toggle"; key: string; label: string }
-  | {
+    })
+  | (ToolOptionFieldBase & { kind: "toggle" })
+  | (ToolOptionFieldBase & {
       kind: "select";
-      key: string;
-      label: string;
       options: Array<{ value: string; label: string }>;
-    };
+    });
 
 export interface ToolOptionsSpec {
   toolId: string;
@@ -268,6 +331,20 @@ export interface ToolContribution {
    * tools. Absent = the host's spring-load applies.
    */
   cmdIsModifier?: boolean;
+  /**
+   * Extensions ADR 348, amendment 2 (Direct Layout C1) — the FAMILY the
+   * tool's rail slot stands for, as its card names it ("Frame tools").
+   * The tools of one `group` are one family; the first member that names
+   * it wins. Absent: the host names the family after its default tool.
+   */
+  family?: string;
+  /** A sub-section of the family card the tool is listed under ("Frames",
+   *  "Shapes"). Absent: the card's unnamed first section. */
+  subsection?: string;
+  /** One sentence the family card and the tooltip show: what the tool
+   *  does, in the user's terms ("Drag to draw a frame; click to type its
+   *  size"). The title names the tool; this says what a drag does. */
+  hint?: string;
 }
 
 // --------------------------------------------------------------- panels
@@ -444,8 +521,13 @@ export interface KeybindingContribution {
  * (the group borrows its declaration, like a frame surface), or the
  * document context the bundle holds. Groups render in `order`, after the
  * host's own context segment.
+ *
+ * Since amendment 2 (Direct Layout C1) a group may also say how it yields
+ * when the bar is short ({@link ControlGroupLayout}); the host lays it out
+ * as one {@link ControlContribution} of type `custom` in a group of its
+ * own, so a group written against the first version keeps working.
  */
-export interface ControlBarGroupContribution {
+export interface ControlBarGroupContribution extends ControlGroupLayout {
   /** `<namespace>.<group>`, namespace-checked at register. */
   id: string;
   /** A short label the host may show before the group (Word's tab name
@@ -461,6 +543,185 @@ export interface ControlBarGroupContribution {
 export interface ControlBarGroupProps {
   /** The context the group is shown for. */
   editContext: string;
+  /** The group is drawn in its compact form (amendment 2): the bar is
+   *  short, and the group said it has one (`compact`). Absent: full. */
+  compact?: boolean;
+}
+
+// ------------------------------------------ control-bar controls (C1)
+
+/**
+ * Extensions ADR 348, amendment 2 (Direct Layout C1) — how a group of the
+ * control bar yields when the bar is short. The host fills the bar in a
+ * stable order and, when the controls do not fit, first draws groups in
+ * their compact form, then moves whole groups into More (lowest priority
+ * first, the rightmost of equals first), keeping a route to every control
+ * it displaces. It never rearranges while a pointer is down, a value is
+ * being typed or a picker is open.
+ */
+export interface ControlGroupLayout {
+  /** Higher stays on the bar longer. 0–100; default 50. */
+  priority?: number;
+  /** Where the group goes when it no longer fits: into More (`"more"`, the
+   *  default), onto the bar as a labelled entry that opens the group
+   *  (`"label"`), or nowhere (`"never"`: an urgent warning, a readout the
+   *  user must see). */
+  collapse?: "more" | "label" | "never";
+  /** The inspector section the group's ↗ opens: the full set of what the
+   *  group shows a few of. Absent: no ↗. */
+  detail?: ControlExpandedSurface;
+  /** The group's compact form: the controls it moves into More first (its
+   *  optional samples and secondary readouts), and for a group the host
+   *  cannot measure (a `custom` control) the width it then needs, in CSS
+   *  px. Absent: the group has no compact form. */
+  compact?: { hides?: readonly string[]; minWidth?: number };
+}
+
+/** Where a control or group opens in full: a panel, and the section of it
+ *  (the inspector's "Transform", Character's "OpenType"). */
+export interface ControlExpandedSurface {
+  panel: string;
+  section?: string;
+}
+
+/**
+ * The kind of a {@link ControlContribution}, which decides what the host
+ * draws for a control without a `render`:
+ *
+ * - `number`, `length`, `angle`, `percent`: a numeric field (one grammar,
+ *   expressions and relative entry, a scrubbed label) on `property`;
+ * - `toggle`: a pressed/unpressed button on a boolean `property`, or a
+ *   command's checked state;
+ * - `select`: a list of the property's values;
+ * - `swatch`: a colour chip on a colour `property`;
+ * - `action`: a button that runs `command`;
+ * - `readout`: a value the user reads and never edits;
+ * - `custom`: the contribution's own `render` draws it (a curve, a mask,
+ *   a range).
+ */
+export type ControlType =
+  | "number"
+  | "length"
+  | "angle"
+  | "percent"
+  | "toggle"
+  | "select"
+  | "swatch"
+  | "action"
+  | "readout"
+  | "custom";
+
+/**
+ * How a control's value is shown and typed: in the document's unit (a
+ * geometry length, ADR 245), always in points (a type size), in the
+ * control's own fixed unit (°, %), or without a unit.
+ */
+export type ControlUnitPolicy = "document" | "points" | "fixed" | "none";
+
+/** What {@link ControlContribution.availability} is asked about. */
+export interface ControlAvailabilityState {
+  /** The bar's contexts now, most specific first. */
+  contexts: readonly string[];
+  /** The page items selected (0 for a text selection or none). */
+  selectionCount: number;
+  /** The active edit context's type, or null. */
+  editContext: string | null;
+}
+
+/** A control is available, or says why not: an unavailable control stays
+ *  visible with the reason as its description, never silently gone. */
+export type ControlAvailability =
+  { available: true } | { available: false; reason: string };
+
+/**
+ * Extensions ADR 348, amendment 2 (Direct Layout C1) — one CONTROL of the
+ * host's control bar: a field, toggle or action with a stable identity
+ * the host can allocate, move into More, pin, reorder and find by search.
+ * The bar is the host's: a control declares what it is and where it
+ * applies, and the host decides where it goes.
+ *
+ * A control reads and writes through ONE canonical door, `property` (an
+ * object-model path, written through the same operation as the
+ * inspector's field, so the two share one draft) or `command` (a command
+ * id); a `custom` control draws itself with `render` and may name either
+ * for search and permissions. A control that fails to render disables
+ * only itself: the host keeps the document and offers "Reload controls".
+ */
+export interface ControlContribution {
+  /** `<namespace>.<control>`, namespace-checked at register. */
+  id: string;
+  /** The short label over the field ("Leading"), in the user's language. */
+  label: string;
+  /** A glyph for compact and icon-only forms. */
+  icon?: string;
+  /**
+   * Where the control applies: the bundle's own edit-context types, or
+   * the host's layout contexts — `paged.layout.document` (nothing
+   * selected), `paged.layout.object` (page items), `paged.layout.text` (a
+   * caret or range), `paged.layout.cell` (a table cell),
+   * `paged.layout.loaded` (a story or picture held for placing),
+   * `paged.layout.locked` (a locked selection) and
+   * `paged.layout.tool:<tool id>` (a tool in hand).
+   */
+  contexts: readonly string[];
+  /** The group it belongs to ({@link ControlGroupContribution}'s id, the
+   *  bundle's or the host's). A group nobody registered is the control's
+   *  own, labelled with its label. */
+  group: string;
+  /** The object-model path it edits (`characterLeading`). */
+  property?: string;
+  /** The command it runs (`paged.object.group`). */
+  command?: string;
+  type: ControlType;
+  /** Default `"document"` for a length, `"fixed"` for an angle or a
+   *  percent, `"none"` otherwise. */
+  unitPolicy?: ControlUnitPolicy;
+  /** Whether it can act now, and why not. Asked on every selection
+   *  change; keep it cheap. Absent: always available. */
+  availability?(state: ControlAvailabilityState): ControlAvailability;
+  /** The narrowest width, in CSS px, at which the control is still useful.
+   *  The host widens it for a longer label. */
+  minWidth?: number;
+  /** Higher stays on the bar longer, within and across groups. 0–100,
+   *  default 50. `0` offers the control in More, search and Customize
+   *  without placing it on the bar until the user pins it. */
+  priority?: number;
+  /** Where the control opens in full (its inspector field). */
+  expandedSurface?: ControlExpandedSurface;
+  /** More words search finds it by ("1/2", "fraction"), in the user's
+   *  language. */
+  aliases?: readonly string[];
+  /** A specialised editor: required for `custom`, optional otherwise. */
+  render?: ComponentType<ControlProps>;
+}
+
+/** What the host hands a {@link ControlContribution}'s `render`. */
+export interface ControlProps {
+  /** The context the control is shown for. */
+  context: string;
+  /** Where it is drawn: on the bar or in the More popover. The same
+   *  control in either place is the same field, with the same draft. */
+  placement: "bar" | "more";
+  /** Its group is drawn in its compact form. */
+  compact: boolean;
+}
+
+/**
+ * Extensions ADR 348, amendment 2 (Direct Layout C1) — a labelled GROUP
+ * of controls: the bar draws its controls together under their labels,
+ * with ↗ when it names a `detail`, and moves it as a whole.
+ */
+export interface ControlGroupContribution extends ControlGroupLayout {
+  /** `<namespace>.<group>`, namespace-checked at register. */
+  id: string;
+  /** The group's name, said for the group and shown in More and
+   *  Customize ("Tracking and kerning"). */
+  label: string;
+  /** The contexts it applies in (as {@link ControlContribution.contexts}). */
+  contexts: readonly string[];
+  /** The default position among the context's groups: lower comes first.
+   *  Default 100. The user's order wins. */
+  order?: number;
 }
 
 /**
@@ -933,6 +1194,14 @@ export interface FrameSurfaceRegistry {
 export interface ControlBarGroupRegistry {
   register(contribution: ControlBarGroupContribution): Disposable;
 }
+/** Control-bar controls (extensions ADR 348, amendment 2). */
+export interface ControlRegistry {
+  register(contribution: ControlContribution): Disposable;
+}
+/** Control-bar control groups (extensions ADR 348, amendment 2). */
+export interface ControlGroupRegistry {
+  register(contribution: ControlGroupContribution): Disposable;
+}
 /** Status-bar items (extensions ADR 348, C3). */
 export interface StatusItemRegistry {
   register(contribution: StatusItemContribution): Disposable;
@@ -984,6 +1253,11 @@ export interface ShellRegistries {
    *  it the door warns and `supports("contribute.controlBarGroup@1")`'s
    *  dynamic twin `controlBar.groups@1` is false. */
   controlBarGroups?: ControlBarGroupRegistry;
+  /** Control-bar controls and their groups (extensions ADR 348, amendment
+   *  2). Optional likewise: without them the doors warn and
+   *  `controlBar.controls@1` is false. */
+  controls?: ControlRegistry;
+  controlGroups?: ControlGroupRegistry;
   /** Status-bar items (extensions ADR 348). Optional likewise
    *  (`statusBar.items@1`). */
   statusItems?: StatusItemRegistry;

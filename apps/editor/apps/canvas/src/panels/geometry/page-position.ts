@@ -58,12 +58,22 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 import {
+  boxReadout,
+  leafReadout,
   lockRefusalOf,
+  moveDelta,
   refusedMutationReport,
+  resizedBounds,
+  scoped,
   useCanvasClient,
+  useEditorScope,
+  useObjectModel,
   useOperationFeedback,
   useSelection,
+  type EditorScope,
   type OperationReport,
+  type ReferenceOrigin,
+  type ReferenceReadout,
 } from "@paged-media/shell";
 
 import {
@@ -75,8 +85,7 @@ import {
 } from "../../commands/object";
 import {
   composedBox,
-  edgesWritable,
-  innerBoundsFor,
+  resizableLeaf,
   unionBox,
   type PageBox,
   type PlacedLeaf,
@@ -134,15 +143,50 @@ export type { PageBox, PlacedLeaf } from "./page-box";
 export interface PagePosition {
   /** The selection's footprint, or `null` (nothing placeable selected). */
   box: PageBox | null;
-  /** The one selected leaf, when its edges can be written. */
-  edgeLeaf: PlacedLeaf | null;
+  /** The one selected leaf, turned, mirrored or sheared (null for several
+   *  items or a group). */
+  leaf: PlacedLeaf | null;
+  /** W / H can be written about a reference point: one box kind that
+   *  keeps its own box (editor ADR 1254). */
+  resizable: boolean;
   /** Move the whole selection by `(dx, dy)`, rigidly, in one undo step. */
   moveBy: (dx: number, dy: number) => Promise<void>;
-  /** Set the edges of `edgeLeaf` (a resize). No-op without one. */
-  setEdges: (box: PageBox) => Promise<void>;
+  /** What X / Y / W / H read about `origin` (editor ADR 1254). */
+  readout: (origin: ReferenceOrigin) => ReferenceReadout | null;
+  /** Move the selection so the point at `origin` lands at `(x, y)`; a null
+   *  axis stays. One undo step. */
+  moveTo: (
+    origin: ReferenceOrigin,
+    x: number | null,
+    y: number | null,
+  ) => Promise<void>;
+  /** Resize the one leaf to `width` × `height` in its own axes about the
+   *  point at `origin`, which stays where it is on the page. One undo step;
+   *  no-op unless `resizable`. */
+  resizeTo: (
+    origin: ReferenceOrigin,
+    width: number,
+    height: number,
+  ) => Promise<void>;
 }
 
-const EMPTY = { box: null, edgeLeaf: null } as const;
+interface Footprint {
+  box: PageBox | null;
+  leaf: PlacedLeaf | null;
+}
+
+const EMPTY: Footprint = { box: null, leaf: null };
+
+/** What X / Y / W / H read about `origin` for a footprint: the one leaf's
+ *  own box where it keeps one, else the page box. */
+export function footprintReadout(
+  footprint: Footprint,
+  origin: ReferenceOrigin,
+): ReferenceReadout | null {
+  if (footprint.leaf && footprint.leaf.id.kind !== "group")
+    return leafReadout(origin, footprint.leaf);
+  return footprint.box ? boxReadout(origin, footprint.box) : null;
+}
 
 function report(problemsSink: ProblemsStore, message: string): void {
   problemsSink.publish(OBJECT_DIAGNOSTIC_SOURCE, "object", [
@@ -158,7 +202,7 @@ function report(problemsSink: ProblemsStore, message: string): void {
 async function readFootprint(
   client: ReturnType<typeof useCanvasClient>,
   ids: ElementId[],
-): Promise<{ box: PageBox | null; edgeLeaf: PlacedLeaf | null }> {
+): Promise<Footprint> {
   try {
     const leaves = ids.filter((id) => id.kind !== "group");
     const groups = ids.filter((id) => id.kind === "group");
@@ -183,13 +227,46 @@ async function readFootprint(
             transform: only.itemTransform ?? null,
           }
         : null;
-    return {
-      box: unionBox(boxes),
-      edgeLeaf: edgesWritable(leaf) ? leaf : null,
-    };
+    return { box: unionBox(boxes), leaf };
   } catch {
     return EMPTY;
   }
+}
+
+/** One footprint read per selection and document state, shared by every
+ *  field that asks: the bar's X, Y, W and H and the inspector's Transform
+ *  section are separate controls over the same read. Kept per editor,
+ *  keyed by the client's edit count (it moves with every reply that may
+ *  change the document, before the change is heard), dropped on every
+ *  load. */
+const FOOTPRINT_READS = scoped("pagePosition.footprintReads", () => ({
+  client: null as object | null,
+  reads: new Map<string, Promise<Footprint>>(),
+}));
+
+function readFootprintShared(
+  scope: EditorScope,
+  client: ReturnType<typeof useCanvasClient>,
+  ids: ElementId[],
+  selectionKey: string,
+): Promise<Footprint> {
+  const cache = scope.get(FOOTPRINT_READS);
+  const { reads } = cache;
+  if (cache.client !== client) {
+    cache.client = client;
+    reads.clear();
+    client.subscribe((msg) => {
+      if (msg.kind === "documentLoaded" && cache.client === client)
+        reads.clear();
+    });
+  }
+  const key = `${client.editMark}|${selectionKey}`;
+  const known = reads.get(key);
+  if (known) return known;
+  if (reads.size > 16) reads.clear();
+  const read = readFootprint(client, ids);
+  reads.set(key, read);
+  return read;
 }
 
 /**
@@ -201,12 +278,11 @@ export function usePagePosition(): PagePosition {
   const problemsSink = useProblems();
   const feedback = useOperationFeedback();
   const client = useCanvasClient();
+  const scope = useEditorScope();
+  const model = useObjectModel();
   const { elementSelection, elementGeometry, setElementGeometry } =
     useSelection();
-  const [state, setState] = useState<{
-    box: PageBox | null;
-    edgeLeaf: PlacedLeaf | null;
-  }>(EMPTY);
+  const [state, setState] = useState<Footprint>(EMPTY);
   const selectionKey = JSON.stringify(elementSelection);
   // No page item selected, no footprint (set while rendering, not from
   // the effect).
@@ -219,7 +295,7 @@ export function usePagePosition(): PagePosition {
     if (ids.length === 0) return;
     let cancelled = false;
     const refetch = async () => {
-      const next = await readFootprint(client, ids);
+      const next = await readFootprintShared(scope, client, ids, selectionKey);
       if (!cancelled) setState(next);
     };
     void refetch();
@@ -228,32 +304,34 @@ export function usePagePosition(): PagePosition {
       cancelled = true;
       off();
     };
-  }, [client, selectionKey]);
+  }, [scope, client, selectionKey]);
 
   /** Send one batch; report a refusal; re-read the selection chrome
    *  (it caches geometry and refreshes only on clicks and gestures). */
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const send = useCallback(
     async (refused: string, ops: Mutation[]) => {
-      if (ops.length === 0) return;
-      const mutation = asOneMutation(ops);
-      const reply = await client.mutate(mutation);
-      const refusal = refusalOf(reply);
-      if (refusal) {
-        report(problemsSink, t(refused, { reason: refusal }));
-        // This editor's feedback, and only this one's: the refusal is of
-        // the write this editor sent.
-        if (reply.kind === "mutationFailed")
-          feedback.report(
-            await refusalReport(
-              client,
-              reply,
-              mutation,
-              refused,
-              elementSelection[0],
-            ),
-          );
-        return;
+      // No ops: the write went through another door; refresh the chrome.
+      if (ops.length > 0) {
+        const mutation = asOneMutation(ops);
+        const reply = await client.mutate(mutation);
+        const refusal = refusalOf(reply);
+        if (refusal) {
+          report(problemsSink, t(refused, { reason: refusal }));
+          // This editor's feedback, and only this one's: the refusal is of
+          // the write this editor sent.
+          if (reply.kind === "mutationFailed")
+            feedback.report(
+              await refusalReport(
+                client,
+                reply,
+                mutation,
+                refused,
+                elementSelection[0],
+              ),
+            );
+          return;
+        }
       }
       const key = FEEDBACK_KEY[refused];
       if (key) feedback.clear(key);
@@ -291,25 +369,66 @@ export function usePagePosition(): PagePosition {
     [problemsSink, client, elementSelection, send],
   );
 
-  const edgeLeaf = state.edgeLeaf;
-  // eslint-disable-next-line no-restricted-syntax -- a hook's result: callers may compare it (ADR 229)
-  const setEdges = useCallback(
-    async (box: PageBox) => {
-      problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
-      if (!edgeLeaf) return;
-      await send(M.resizeRefused, [
-        {
-          op: "setElementProperty",
-          args: {
-            elementId: edgeLeaf.id,
-            path: "frameBounds",
-            value: { type: "bounds", value: innerBoundsFor(edgeLeaf, box) },
-          },
+  const leaf = state.leaf;
+  const resizable = resizableLeaf(leaf);
+  const readout = (origin: ReferenceOrigin) => footprintReadout(state, origin);
+  const moveTo = async (
+    origin: ReferenceOrigin,
+    x: number | null,
+    y: number | null,
+  ) => {
+    const r = footprintReadout(state, origin);
+    if (!r) return;
+    const [dx, dy] = moveDelta(r, x, y);
+    await moveBy(dx, dy);
+  };
+  const resizeTo = async (
+    origin: ReferenceOrigin,
+    width: number,
+    height: number,
+  ) => {
+    problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
+    if (!resizableLeaf(leaf)) return;
+    const bounds = resizedBounds(origin, leaf, width, height);
+    if (!bounds) return;
+    // The object-model door (ADR 323) where the editor serves it: the
+    // write every inspector field makes, provenance and bindings included.
+    if (model) {
+      const r = await model.objects.set(
+        model.addressOf(leaf.id),
+        "frameBounds",
+        bounds,
+        { label: "frameBounds" },
+      );
+      if (!r.applied) {
+        report(
+          problemsSink,
+          t(M.resizeRefused, { reason: r.reason ?? r.code ?? "refused" }),
+        );
+        return;
+      }
+      await send(M.resizeRefused, []);
+      return;
+    }
+    await send(M.resizeRefused, [
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: leaf.id,
+          path: "frameBounds",
+          value: { type: "bounds", value: bounds },
         },
-      ]);
-    },
-    [problemsSink, edgeLeaf, send],
-  );
+      },
+    ]);
+  };
 
-  return { box: state.box, edgeLeaf, moveBy, setEdges };
+  return {
+    box: state.box,
+    leaf,
+    resizable,
+    moveBy,
+    readout,
+    moveTo,
+    resizeTo,
+  };
 }
