@@ -912,6 +912,7 @@ export {
   type OperationFeedback,
   type OperationOutcome,
   type OperationReport,
+  type RetryRequest,
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";

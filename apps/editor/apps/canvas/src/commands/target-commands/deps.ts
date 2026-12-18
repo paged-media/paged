@@ -21,6 +21,7 @@
 // handle their handlers receive (Direct Layout MN-3).
 
 import type { ElementId, Role } from "@paged-media/client";
+import type { OperationReport } from "@paged-media/shell";
 
 import type { TableCellTarget } from "./table";
 
@@ -44,4 +45,8 @@ export interface TargetCommandDeps {
   selectTableCell?(cell: TableCellTarget): void;
   /** Pick a new picture for a frame (File ▸ Place's picker, then relink). */
   replacePicture?(paged: unknown, frameSelfId: string): Promise<void>;
+  /** Say a refusal as this editor's operation feedback (a toast, and a
+   *  row in Activity and errors with its remedy and Retry; Direct Layout
+   *  22.15). Without it a refusal goes to `report`. */
+  refuse?(report: OperationReport): void;
 }

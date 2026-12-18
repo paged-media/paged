@@ -42,6 +42,7 @@
 // contract's `host.notify` (extensions ADR "host.notify").
 
 import { useSyncExternalStore } from "react";
+import type { ElementId } from "@paged-media/client";
 import type { Notification } from "@paged-media/plugin-api";
 import { defineMessages, t as translate } from "@paged-media/strings";
 
@@ -126,6 +127,18 @@ export interface OperationReport {
    *  feedback shows it, and once the document moves on says the result
    *  still describes that revision; it never takes a later one's. */
   revision?: { docId: string; revision: number };
+  /** The same operation again, on the same objects (Direct Layout PN-2,
+   *  the brief's 22.15): Activity and errors offers Retry on a refusal
+   *  while every target still exists and none is locked. `command` runs
+   *  with `args`, which name the targets for it. */
+  retry?: RetryRequest;
+}
+
+/** What Retry runs, and the objects it must find unlocked. */
+export interface RetryRequest {
+  command: string;
+  args?: unknown;
+  targets: readonly ElementId[];
 }
 
 /** A report on the toast channel. */
