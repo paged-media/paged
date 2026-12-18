@@ -533,7 +533,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "built-in-tools.ts:124",
       "delta": "Gesture exists. Add page, preset, W/H, master, Alt-click group."
     },
@@ -546,7 +546,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "built-in-tools.ts:141",
       "delta": "Add board, X/Y, size, snap, Alt-drag."
     },
@@ -842,7 +842,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "built-in-tools.ts:199",
       "delta": "No options spec. Text defaults (style/font/size) are not stored; only the fill/stroke triple is."
     },
@@ -894,7 +894,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "built-in-tools.ts:485",
       "delta": "Only `mode`. Add angle, length, stops."
     },
@@ -933,7 +933,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`shell/tools/use-spring-loaded-tools.ts`",
       "delta": "Bar shows nothing. Check that a pending path survives the pan."
     },
@@ -1490,7 +1490,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "groups select, directSelect, page{page, artboard}",
       "delta": "Build the family card (sub-section \"Pages and artboards\", hint, Edit tools…). Page folio/insertion preview: verify `handlers/page-tool.ts`."
     },
@@ -1503,7 +1503,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "type, line, pen, pencil{pencil, smooth}",
       "delta": "T/P/N suppressed while typing: done. Add pen close/finish hint and Smooth tolerance preview (verify `pen-states.ts`)."
     },
@@ -1516,7 +1516,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "frame{3}, shape{3, plus Draw Flare}",
       "delta": "Move Flare to 10.11. Share polygon sides and star inset between frame and shape. Add \"Painted shapes\" sub-head."
     },
@@ -1529,7 +1529,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "transform{4, plus reshape/puppet/envelope}, scissors{scissors, knife}",
       "delta": "Move reshape to 10.07, puppet/envelope to 10.11, knife to 10.09 with cross-links. Label the \"page frame\" target in Image. Add pivot readouts."
     },
@@ -1542,7 +1542,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "gradientSwatch{gradient, mesh}, gradientFeather, eyedropper{+4 Image tools}, measure, hand, zoom",
       "delta": "Space restore: done. Split the Image inspect tools out of eyedropper. Add sample-scope label and ramp previews."
     },
