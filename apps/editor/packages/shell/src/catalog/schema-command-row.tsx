@@ -37,7 +37,9 @@ import { SCHEMA } from "./messages";
 import { resolveNumber } from "./schema-arrange";
 import type { BindingsSurface, SchemaCommandSpec } from "./schema-panel-types";
 
-export function SchemaCommandRow({
+/** Loaded on demand (`schema-panel-renderer.tsx`), as the v1.3 property
+ *  rows are. */
+export default function SchemaCommandRow({
   spec,
   bindings,
   disabled,

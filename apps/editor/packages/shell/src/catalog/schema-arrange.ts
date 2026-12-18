@@ -26,6 +26,7 @@ import { pathWords, matchesQuery } from "./property-search";
 import { resolveGate } from "./schema-gate";
 import type {
   PanelSchemaArrange,
+  PanelSchemaPropertyRow,
   PanelSchemaRow,
   PanelSchemaSection,
   SchemaNumber,
@@ -129,4 +130,15 @@ export function sectionMatches(
     ...s.rows.flatMap((r) => rowTerms(r, get)),
   ];
   return matchesQuery(query, terms);
+}
+
+/** Whether a property row needs the v1.3 presentation (read-only, a
+ *  duration, "never", thumbnails), not PropertyField's. */
+export function isV2PropertyRow(row: PanelSchemaPropertyRow): boolean {
+  return (
+    row.readOnly === true ||
+    row.time !== undefined ||
+    row.never !== undefined ||
+    row.style === "thumbnails"
+  );
 }

@@ -48,16 +48,6 @@ import type {
   SchemaChoice,
 } from "./schema-panel-types";
 
-/** Whether a property row needs this presentation, not PropertyField's. */
-export function isV2PropertyRow(row: PanelSchemaPropertyRow): boolean {
-  return (
-    row.readOnly === true ||
-    row.time !== undefined ||
-    row.never !== undefined ||
-    row.style === "thumbnails"
-  );
-}
-
 /** `value` in `from` units, in `to` units. */
 function convert(value: number, from: "ms" | "s", to: "ms" | "s"): number {
   if (from === to) return value;
@@ -75,7 +65,9 @@ function choicesOf(v: unknown): SchemaChoice[] {
   );
 }
 
-export function SchemaPropertyRowV2({
+/** Loaded on demand (`schema-panel-renderer.tsx`): only a v1.3 panel's
+ *  rows reach it, and none is on the first paint. */
+export default function SchemaPropertyRowV2({
   row,
   bindings,
   disabled,

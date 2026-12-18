@@ -47,7 +47,7 @@
 // own no-write-path disable still applies on top (so a row with no
 // selection stays disabled regardless).
 
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 
 import type { Binding, CompositionNode } from "@paged-media/catalog";
 import type {
@@ -73,10 +73,13 @@ import type {
 } from "./list-leaf";
 import { CompositionRenderer } from "./render";
 import { resolveGate } from "./schema-gate";
-import { arrangeSections, resolveText, sectionKey } from "./schema-arrange";
-import { SchemaCommandRow } from "./schema-command-row";
+import {
+  arrangeSections,
+  isV2PropertyRow,
+  resolveText,
+  sectionKey,
+} from "./schema-arrange";
 import { hasSchemaTop, SchemaPanelTop } from "./schema-panel-top";
-import { isV2PropertyRow, SchemaPropertyRowV2 } from "./schema-property-v2";
 import { SchemaSectionFrame, type SchemaView } from "./schema-section";
 import type {
   BindingsSurface,
@@ -99,6 +102,11 @@ import {
   type SchemaTreeRow,
 } from "./schema-tree";
 import { mutateReported } from "../state/mutate-reported";
+
+// Schema v1.3's command and presentation rows: only module panels use them
+// and none is on the first paint, so they load with the first such row.
+const SchemaCommandRow = lazy(() => import("./schema-command-row"));
+const SchemaPropertyRowV2 = lazy(() => import("./schema-property-v2"));
 
 /** Map a schema `WidgetValueBinding` onto a catalog `Binding`. The
  *  shapes are structurally identical (panel-schema.ts mirrors the
@@ -572,11 +580,13 @@ function SchemaRow({
     // v1.3 — a read-only, duration, "never" or thumbnails row.
     if (isV2PropertyRow(row)) {
       return (
-        <SchemaPropertyRowV2
-          row={row}
-          bindings={bindings}
-          disabled={!enabled}
-        />
+        <Suspense fallback={null}>
+          <SchemaPropertyRowV2
+            row={row}
+            bindings={bindings}
+            disabled={!enabled}
+          />
+        </Suspense>
       );
     }
     return (
@@ -586,11 +596,13 @@ function SchemaRow({
   // v1.3 — a command row owns its disabled state (the button's).
   if (row.widget === COMMAND_WIDGET && row.command) {
     return (
-      <SchemaCommandRow
-        spec={row.command}
-        bindings={bindings}
-        disabled={!enabled}
-      />
+      <Suspense fallback={null}>
+        <SchemaCommandRow
+          spec={row.command}
+          bindings={bindings}
+          disabled={!enabled}
+        />
+      </Suspense>
     );
   }
   const rendered = row.list ? (
