@@ -1045,6 +1045,7 @@ export { ContextToolbar } from "./chrome/ContextToolbar";
 export { ModeSwitcher } from "./chrome/ModeSwitcher";
 export { PanelRail, type PanelRailItem } from "./chrome/PanelRail";
 export { ThemeToggle } from "./chrome/Header";
+export { SoftProofToggle } from "./chrome/SoftProofToggle";
 export {
   DEFAULT_THEME,
   THEME_COMMANDS,
