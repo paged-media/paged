@@ -109,7 +109,12 @@ const document = () =>
     const importer = h.contributions.find(
       (c) => c.kind === "importer" && c.id === "media.paged.doc.importer.docx",
     )!.value as ImporterContribution;
-    await importer.import({ name: "Paper study.docx", bytes: paperStudy() });
+    await importer.import({
+      name: "Paper study.docx",
+      bytes: paperStudy(),
+      mimeType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
   });
 
 describe.skipIf(!built)("paged.doc's Properties panel in the editor", () => {

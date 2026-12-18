@@ -36,7 +36,7 @@ const ROWS: Record<string, PropertySchema[]> = {
   [SLIDE]: [
     { path: "duration", type: { kind: "number" } },
     { path: "advanceAfter", type: { kind: "number" }, nullable: true },
-    { path: "layout", type: { kind: "string" } },
+    { path: "layout", type: { kind: "text" } },
   ],
 };
 const opts = { schemaOf: (k: string) => ROWS[k], pluginId: "acme.deck" };
@@ -87,23 +87,27 @@ describe("panel schema v1.3", () => {
           [
             {
               ...propertyRow("duration", at, { kind: SLIDE }),
-              time: { stored: "ms", shown: "s" },
+              time: { stored: "ms", shown: "s" } as const,
             },
             {
               ...propertyRow("advanceAfter", at, { kind: SLIDE }),
-              time: { stored: "ms", shown: "s" },
+              time: { stored: "ms", shown: "s" } as const,
               never: { label: "Never", toggle: "Advance automatically" },
             },
             {
               ...propertyRow("layout", at, { kind: SLIDE }),
-              style: "thumbnails",
+              style: "thumbnails" as const,
               choices: { bind: "layouts" },
             },
             { ...propertyRow("layout", at, { kind: SLIDE }), readOnly: true },
           ],
           {
             header: { title: { bind: "deckName" }, scope: "Entire deck" },
-            arrange: { changedFirst: true, views: true, search: true },
+            arrange: {
+              changedFirst: true,
+              views: { changed: "Changed", all: "All" },
+              search: { placeholder: "Find a setting" },
+            },
           },
         ),
       ),
@@ -122,10 +126,13 @@ describe("panel schema v1.3", () => {
         // a duration over a string
         {
           ...propertyRow("layout", at, { kind: SLIDE }),
-          time: { stored: "ms", shown: "s" },
+          time: { stored: "ms", shown: "s" } as const,
         },
         // thumbnails without their choices
-        { ...propertyRow("layout", at, { kind: SLIDE }), style: "thumbnails" },
+        {
+          ...propertyRow("layout", at, { kind: SLIDE }),
+          style: "thumbnails" as const,
+        },
         // units that are not ms | s
         {
           ...propertyRow("duration", at, { kind: SLIDE }),
