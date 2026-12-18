@@ -46,6 +46,7 @@ import {
   mapBacking,
 } from "@paged-media/plugin-sdk";
 import type {
+  DataBackend,
   DataProviderBackend,
   HeadlessHost,
 } from "@paged-media/plugin-sdk";
@@ -193,6 +194,7 @@ function withEditorDoors(
   scene: SceneCall[],
   pickQueue: PickedFile[][],
   mutations: Array<{ op: string; applied: boolean; amended?: boolean }>,
+  saveFile?: BundleHost["shell"]["saveFile"],
 ): BundleHost {
   const surface = {
     submit: async (elementId: string, layer: { items: unknown[] }) => {
@@ -220,6 +222,7 @@ function withEditorDoors(
       if (p === "openPanel") return (id: string) => void opened.push(id);
       if (p === "closePanel") return () => {};
       if (p === "pickFile") return async () => pickQueue.shift() ?? [];
+      if (p === "saveFile" && saveFile) return saveFile;
       return Reflect.get(o, p, r);
     },
   });
@@ -253,6 +256,7 @@ function withEditorDoors(
           f === "rendering.sceneLayer@1" ||
           f === "shell.openPanel@1" ||
           f === "shell.pickFile@1" ||
+          (f === "shell.saveFile@1" && !!saveFile) ||
           o.supports(f);
       }
       if (p === "contribute") return contribute;
@@ -282,7 +286,13 @@ export async function initSheetWasm(): Promise<void> {
  *  `schemaPanelRenderer` stands in for the editor's schema-panel renderer
  *  (without one the SDK registers its honest seam). */
 export function unitEnv(
-  options: { schemaPanelRenderer?: SchemaPanelRenderer } = {},
+  options: {
+    schemaPanelRenderer?: SchemaPanelRenderer;
+    /** The document's data tables (`host.data`, data@1). */
+    data?: DataBackend;
+    /** The app's file saver (`shell.saveFile@1`); none by default. */
+    saveFile?: BundleHost["shell"]["saveFile"];
+  } = {},
 ): SheetEnv & { fake: FakeEditor } {
   const logs: LogLine[] = [];
   const opened: string[] = [];
@@ -308,6 +318,7 @@ export function unitEnv(
       console: consoleInto(logs),
       storage: mapBacking(),
       dataProviders: providers,
+      ...(options.data ? { data: options.data } : {}),
       ...(options.schemaPanelRenderer
         ? { schemaPanelRenderer: options.schemaPanelRenderer }
         : {}),
@@ -327,6 +338,7 @@ export function unitEnv(
     scene,
     pickQueue,
     mutations,
+    options.saveFile,
   );
   const { out: bundle, session } = sessionOf(() => sheetBundle.activate(host));
   const reg = <T extends { id?: string; type?: string }>(

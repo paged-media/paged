@@ -65,6 +65,7 @@ import {
 } from "../import-xlsx";
 import { columnLabel, type WorkbookSession } from "../session";
 import { CHART_STYLE, COMMANDS, DOC_STYLES, WORKBOOK as M } from "../messages";
+import { SourceLine } from "./source-line";
 import { ChartStyleSection } from "./chart-style-section";
 import { FormatSection, NamesSection, tokenLabel } from "./format-section";
 import { PROPERTIES_PANEL_ID } from "./properties-panel";
@@ -460,6 +461,7 @@ export function makeWorkbookPanel(
             <span style={{ fontFamily: font.mono }}>{st.fileName}</span>.
           </p>
         )}
+        <SourceLine state={st} />
 
         {sheets.length > 0 && (
           <>

@@ -158,7 +158,12 @@ import {
   chainPlacementSummary,
   type ChainPlacementSummary,
 } from "./placement-summary";
-import { reviewSnapshot, type SnapshotReview } from "./snapshot-review";
+import {
+  reviewSnapshot,
+  snapshotOf,
+  type SnapshotBase,
+  type SnapshotReview,
+} from "./snapshot-review";
 import { isReadOnlySource } from "./source-relationship";
 import {
   createRefreshSteps,
@@ -3032,7 +3037,7 @@ export function createWorkbookSession(
   /** The extent the linked dataset last wrote (a re-pull clears beyond). */
   let seededExtent: { rows: number; cols: number } | null = null;
   /** A snapshot's seeded records, to compare an update with (31.03). */
-  let snapshotBase: ProviderRecordSet | null = null;
+  let snapshotBase: SnapshotBase | null = null;
 
   /** Live dataset (object-model wave): pull the provider's newest snapshot
    *  into the SAME workbook — sheet 0 rewritten in one batch write, cells
@@ -3061,7 +3066,7 @@ export function createWorkbookSession(
       prev ?? undefined,
     );
     const live = state.dataSource.live !== false; // a snapshot stays one
-    snapshotBase = live ? null : snapshot.records;
+    snapshotBase = live ? null : snapshotOf(engine, snapshot.records);
     state.dataSource = {
       providerId,
       revision: snapshot.revision,
@@ -6334,7 +6339,7 @@ export function createWorkbookSession(
 
       linkedTable = null; // a published dataset is read only
       seededExtent = seedSheetFromRecords(engine, snapshot.records);
-      snapshotBase = live ? null : snapshot.records;
+      snapshotBase = live ? null : snapshotOf(engine, snapshot.records);
 
       cancelPendingPersist(); // the prior workbook is replaced
       loadEpoch += 1; // a new workbook: its version history starts here

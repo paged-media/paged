@@ -20,18 +20,44 @@
 // takes a newer revision, compare what would change. Three versions of each
 // cell are at hand: the snapshot as it was seeded (`base`, kept by the
 // session), the cell's input now (the author's local edits) and the
-// incoming revision. A cell both the author and the provider changed, to
-// different values, OVERLAPS: the update would replace a local edit.
+// incoming revision. A cell both the author and the provider changed
+// OVERLAPS: the update would replace a local edit.
 //
 // Records are matched by the first field (the snapshot's key, "SKU"), and
-// fields by name. The comparison is of the inputs the snapshot wrote
-// (`cellToString`, the seed's transport), never a typed reading of them:
-// the engine owns what a value means; this only notices that a cell is no
-// longer what the snapshot put there.
+// fields by name. Nothing here reads what a value means (the engine owns
+// that): a local edit is a cell whose input is no longer the one the engine
+// held right after the seed (read back then, so its own normalisation of
+// "0042" or "4.50" is no edit), and an incoming change is a provider value
+// that differs from the one seeded (both through `cellToString`, the seed's
+// transport).
 
 import type { BundleHost, ProviderRecordSet } from "@paged-media/plugin-api";
 
 import { cellToString } from "./session-helpers";
+
+/** What a snapshot was seeded from, kept to compare an update with: the
+ *  provider's records and, per record and field, the input the engine held
+ *  right after the seed. */
+export interface SnapshotBase {
+  records: ProviderRecordSet;
+  seeded: string[][];
+}
+
+/** Read back the seeded body (sheet 0, rows 1..) of a fresh snapshot. */
+export function snapshotOf(
+  engine: { getCellInput(sheet: number, row: number, col: number): string },
+  records: ProviderRecordSet,
+): SnapshotBase {
+  const cols = records.schema.fields.length;
+  const seeded: string[][] = [];
+  for (let r = 0; r < records.rowCount; r++) {
+    const row: string[] = [];
+    for (let c = 0; c < cols; c++)
+      row.push(engine.getCellInput(0, r + 1, c) ?? "");
+    seeded.push(row);
+  }
+  return { records, seeded };
+}
 
 /** A local edit the incoming revision would replace. */
 export interface SnapshotOverlap {
@@ -75,13 +101,14 @@ function keyIndex(set: ProviderRecordSet): Map<string, number> {
   return out;
 }
 
-/** Compare the seeded `base`, the cells now (`localInput(row, col)`, sheet
- *  0, row 0 the field names) and `incoming`. */
+/** Compare the snapshot, the cells now (`localInput(row, col)`, sheet 0,
+ *  row 0 the field names) and `incoming`. */
 export function diffSnapshot(
-  base: ProviderRecordSet,
+  snapshot: SnapshotBase,
   incoming: ProviderRecordSet,
   localInput: (row: number, col: number) => string,
 ): SnapshotDiff {
+  const base = snapshot.records;
   const fields = base.schema.fields.map((f) => f.name);
   const incomingCol = new Map(
     incoming.schema.fields.map((f, i) => [f.name, i] as const),
@@ -102,11 +129,11 @@ export function diffSnapshot(
         ir === undefined || ic === undefined
           ? was
           : cellToString(incoming.columns[ic]?.[ir]);
-      const local = now !== was;
+      const local = now !== (snapshot.seeded[r]?.[c] ?? was);
       const changed = next !== was;
       if (local) localEdits += 1;
       if (changed) incomingChanges += 1;
-      if (local && changed && now !== next)
+      if (local && changed)
         overlaps.push({
           key,
           field: fields[c]!,
@@ -136,7 +163,7 @@ export function diffSnapshot(
 export async function reviewSnapshot(
   host: BundleHost,
   link: { providerId: string; revision: string },
-  base: ProviderRecordSet,
+  base: SnapshotBase,
   localInput: (row: number, col: number) => string,
 ): Promise<SnapshotReview | null> {
   if (!host.dataProviders) return null;
