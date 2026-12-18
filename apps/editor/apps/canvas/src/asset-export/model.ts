@@ -319,21 +319,21 @@ export interface PlannedFile {
   asset: Asset;
   setting: ExportSetting;
   fileName: string;
-  /** The name it would have had, taken by an earlier file: the clash the
-   *  panel flags before the export runs (ADR 288, amended 2026-12-17). */
-  clashesWith?: string;
+  /** Another planned file has the same name (letter case aside): the
+   *  export is blocked until every name is unique — a clash is never
+   *  renumbered behind the person's back (ADR 288, amended 2026-12-18). */
+  clash?: true;
 }
 
-/** The files `assets` × `settings` make, each name unique (a clash gets
- *  ` 2`, ` 3` … before its suffix, and says what it clashed with). A
- *  vector format ignores the scale, so two rows that differ only in scale
- *  make one vector file. */
+/** The files `assets` × `settings` make, each under the name its asset
+ *  and setting give it; two with one name are marked `clash`. A vector
+ *  format ignores the scale, so two rows that differ only in scale make
+ *  one vector file. */
 export function planFiles(
   assets: readonly Asset[],
   settings: readonly ExportSetting[],
 ): PlannedFile[] {
   const out: PlannedFile[] = [];
-  const taken = new Set<string>();
   for (const asset of assets) {
     const vector = new Set<string>();
     for (const setting of settings) {
@@ -342,20 +342,35 @@ export function planFiles(
         if (vector.has(key)) continue;
         vector.add(key);
       }
-      const stem = fileStem(asset.name);
-      const ext = EXTENSION[setting.format];
-      const wanted = `${stem}${setting.suffix}.${ext}`;
-      let name = wanted;
-      for (let n = 2; taken.has(name.toLowerCase()); n++) {
-        name = `${stem} ${n}${setting.suffix}.${ext}`;
-      }
-      taken.add(name.toLowerCase());
-      out.push(
-        name === wanted
-          ? { asset, setting, fileName: name }
-          : { asset, setting, fileName: name, clashesWith: wanted },
-      );
+      const fileName = `${fileStem(asset.name)}${setting.suffix}.${EXTENSION[setting.format]}`;
+      out.push({ asset, setting, fileName });
     }
   }
-  return out;
+  const count = new Map<string, number>();
+  for (const f of out) {
+    const key = f.fileName.toLowerCase();
+    count.set(key, (count.get(key) ?? 0) + 1);
+  }
+  return out.map((f) =>
+    (count.get(f.fileName.toLowerCase()) ?? 0) > 1 ? { ...f, clash: true } : f,
+  );
+}
+
+/** A name more than one planned file has, with the assets that write it. */
+export interface NameClash {
+  fileName: string;
+  assets: string[];
+}
+
+/** The names `plan` gives more than one file, in plan order. */
+export function nameClashes(plan: readonly PlannedFile[]): NameClash[] {
+  const out = new Map<string, NameClash>();
+  for (const f of plan) {
+    if (!f.clash) continue;
+    const key = f.fileName.toLowerCase();
+    const entry = out.get(key) ?? { fileName: f.fileName, assets: [] };
+    entry.assets.push(f.asset.name);
+    out.set(key, entry);
+  }
+  return [...out.values()];
 }

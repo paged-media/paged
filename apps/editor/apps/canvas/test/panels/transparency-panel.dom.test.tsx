@@ -28,6 +28,8 @@ import { covers } from "@paged-media/test-kit";
 import type { ElementId, Mutation } from "@paged-media/client";
 
 import { TransparencyPanel } from "../../src/panels/appearance/transparency-panel";
+import { EffectsPanel } from "../../src/panels/appearance/effects-panel";
+import { AppearancePanel } from "../../src/panels/appearance/appearance-panel";
 import {
   apply,
   shapesScene,
@@ -198,5 +200,125 @@ describe("Transparency panel", () => {
     ] as never);
     expect(await h.get(addr(h.scene.rect), "opacityMask")).toEqual(text(""));
     expect(state(h)).toBe("none");
+  });
+});
+
+// Direct Layout 18.24: the three panels of one target together.
+function ThreePanels() {
+  return (
+    <>
+      <TransparencyPanel />
+      <EffectsPanel />
+      <AppearancePanel />
+    </>
+  );
+}
+
+describe("DL-18.24 — Transparency: one target, the mask edited in place", () => {
+  test("DL-18.24 — Enter mask editing, invert the mask and exit: Paper fold is selected again, and Effects, Appearance and Transparency all report Multiply at 85% on the object", async () => {
+    covers(
+      "panel:paged.transparency",
+      "panel:paged.effects",
+      "panel:paged.appearance",
+    );
+    const h = (await mountPanel(ThreePanels, {
+      id: "paged.transparency",
+      scene,
+    })) as H;
+    const fold = h.scene.rect;
+    await h.mutate({
+      op: "setElementProperty",
+      args: { elementId: fold, path: "itemName", value: text("Paper fold") },
+    } as never);
+    await makeMask(h);
+    // Multiply at 85 % on the object.
+    await h.choose(
+      q<HTMLSelectElement>(h, "[data-transparency-blend]")!,
+      "Multiply",
+    );
+    await h.typeInto(
+      q<HTMLInputElement>(
+        h,
+        '[data-transparency-panel] input[aria-label="Opacity"]',
+      )!,
+      "85",
+    );
+    // Edit the mask: the artwork is selected, the masked item's options
+    // stay, and the panel says whose mask it edits.
+    await h.click(action(h, "edit")!);
+    expect(state(h)).toBe("editing");
+    expect(h.paged.selection.elementSelection).toEqual([h.scene.art]);
+    expect(q(h, "[data-mask-editing]")!.textContent).toContain("Paper fold");
+    const from = h.mark();
+    await h.click(pill(h, "mask:invert"));
+    expect(h.mutations(from)).toHaveLength(1);
+    expect(await h.get(addr(fold), "opacityMaskInvert")).toEqual(bool(true));
+    // Exit: Paper fold again.
+    await h.click(action(h, "stop")!);
+    expect(h.paged.selection.elementSelection).toEqual([fold]);
+    // The three panels report the object's Multiply at 85 %.
+    expect(q<HTMLSelectElement>(h, "[data-transparency-blend]")!.value).toBe(
+      "Multiply",
+    );
+    expect(
+      q<HTMLInputElement>(
+        h,
+        '[data-transparency-panel] input[aria-label="Opacity"]',
+      )!.value,
+    ).toBe("85 %");
+    expect(q(h, '[data-effects-target-summary="object"]')!.textContent).toBe(
+      "Multiply 85%",
+    );
+    expect(q(h, '[data-appearance-transparency="object"]')!.textContent).toBe(
+      "Multiply 85%",
+    );
+  });
+
+  test("the target is one: picked in Appearance, Effects and Transparency follow; a stroke target has no mask", async () => {
+    covers(
+      "panel:paged.transparency",
+      "panel:paged.effects",
+      "panel:paged.appearance",
+    );
+    const h = (await mountPanel(ThreePanels, {
+      id: "paged.transparency",
+      scene,
+    })) as H;
+    await h.select([h.scene.rect]);
+    const selects = () => [
+      ...h.root.querySelectorAll<HTMLSelectElement>("[data-target-select]"),
+    ];
+    expect(selects()).toHaveLength(2);
+    await h.choose(
+      q<HTMLSelectElement>(h, "[data-appearance-target] [data-target-select]")!,
+      "stroke",
+    );
+    expect(selects().map((s) => s.value)).toEqual(["stroke", "stroke"]);
+    expect(
+      q(h, '[data-effects-target="stroke"]')!.getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(q(h, "[data-mask-object-only]")).not.toBeNull();
+    // Its blend is the stroke's own.
+    const from = h.mark();
+    await h.choose(
+      q<HTMLSelectElement>(h, "[data-transparency-blend]")!,
+      "Screen",
+    );
+    expect(JSON.stringify(h.mutations(from))).toContain("frameStrokeBlendMode");
+  });
+
+  test("Make mask says why it is not offered, and what it would do", async () => {
+    covers("panel:paged.transparency");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    expect(q(h, "[data-make-reason]")!.textContent).toBe(
+      "Select two frames or paths: the upper one becomes the mask of the lower.",
+    );
+    expect(action(h, "make")!.disabled).toBe(true);
+    await h.select([h.scene.rect, h.scene.art]);
+    expect(q(h, "[data-make-reason]")!.textContent).toBe(
+      "The upper of the two becomes the mask of the lower.",
+    );
+    expect(action(h, "make")!.disabled).toBe(false);
   });
 });

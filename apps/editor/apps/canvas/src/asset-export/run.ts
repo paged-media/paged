@@ -38,7 +38,9 @@ import type {
 } from "@paged-media/client";
 import { zip } from "@paged-media/helpers";
 import { regionAround } from "@paged-media/plugin-sdk";
+import { itemKey } from "@paged-media/shell";
 
+import { objectNames } from "../panels/output/object-names";
 import { elementKey } from "../panels/structure/layer-objects";
 import {
   MIME,
@@ -111,7 +113,10 @@ function labels(roots: readonly SceneTreeNode[]): Map<string, string> {
  *  of them on the first item's page. An item on the pasteboard belongs to
  *  no page and is left out (`skipped`). */
 export async function itemDrafts(
-  client: Pick<CanvasClient, "elementGeometry" | "sceneTree">,
+  client: Pick<
+    CanvasClient,
+    "elementGeometry" | "sceneTree" | "elementProperties"
+  >,
   ids: readonly ElementId[],
   single: boolean,
   names: AssetNames,
@@ -123,10 +128,20 @@ export async function itemDrafts(
   for (const g of geometry) {
     if (g.pageId) pageOf.set(elementKey(g.id), g.pageId);
   }
-  const named = await client
-    .sceneTree()
-    .then(labels)
-    .catch(() => new Map<string, string>());
+  // An item's own name (Object options ▸ Name) first, as the Layers
+  // panel shows it; else the scene tree's label for it.
+  const [labelled, own] = await Promise.all([
+    client
+      .sceneTree()
+      .then(labels)
+      .catch(() => new Map<string, string>()),
+    objectNames(client, ids).catch(() => new Map<string, string>()),
+  ]);
+  const named = new Map(labelled);
+  for (const id of ids) {
+    const name = own.get(itemKey(id));
+    if (name) named.set(elementKey(id), name);
+  }
   const placed = ids.filter((id) => pageOf.has(elementKey(id)));
   let skipped = ids.length - placed.length;
   if (placed.length === 0) return { drafts: [], skipped };

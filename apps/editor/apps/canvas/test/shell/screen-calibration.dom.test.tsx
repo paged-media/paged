@@ -25,7 +25,13 @@
 // (Happy-dom lays nothing out: the track's width is the window's here,
 // as a test sets it.)
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import type { CanvasClient } from "@paged-media/client";
@@ -99,7 +105,7 @@ function recording(initial: Record<string, string> = {}) {
   return { adapter, data, touched };
 }
 
-function mount(scope: EditorScope) {
+async function mount(scope: EditorScope) {
   const client = { setCamera() {} } as unknown as CanvasClient;
   render(
     <EditorScopeProvider scope={scope}>
@@ -113,6 +119,12 @@ function mount(scope: EditorScope) {
     </EditorScopeProvider>,
   );
   act(() => openScreenCalibration(scope));
+  // The form loads the first time the dialog opens.
+  await waitFor(() =>
+    expect(
+      document.body.querySelector("[data-calibration-bar]"),
+    ).not.toBeNull(),
+  );
 }
 
 const $ = <T extends Element = HTMLElement>(sel: string) =>
@@ -132,10 +144,10 @@ const drag = (px: number) =>
   });
 
 describe("display calibration", () => {
-  test("DL-12.16 — at 640 px and another browser zoom the reported length is the drawn bar, the slider stops at the window, and a cut-off reference cannot be saved", () => {
+  test("DL-12.16 — at 640 px and another browser zoom the reported length is the drawn bar, the slider stops at the window, and a cut-off reference cannot be saved", async () => {
     const scope = createEditorScope();
     setEditorStorage(scope, recording().adapter);
-    mount(scope);
+    await mount(scope);
     // 10 cm at 96 CSS px an inch: 378 px, room for it at 1280 px.
     expect(bar().getAttribute("data-calibration-rendered")).toBe("378");
     expect(save().disabled).toBe(false);

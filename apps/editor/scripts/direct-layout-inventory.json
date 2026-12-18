@@ -2685,7 +2685,7 @@
       "source": "apps/editor/apps/canvas/src/panels/open-recent-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/open-recent-dialog.tsx`, `session-continuity.ts:openRecent`",
       "delta": "Name where each row lives; search; \"Locate file\" for expired access (today it only warns `noPermission`); focus returns to the row."
     },
@@ -2724,7 +2724,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CommandPalette.tsx",
       "track": "MN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`chrome/CommandPalette.tsx` (`GO_TO_PAGE_COMMAND`, recents, local search)",
       "delta": "Direct navigation ranked first; localised aliases; IME Enter guard (R10); Back exists (`paged.view.navigateBack`)."
     },
@@ -2776,7 +2776,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FileDrop.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`FileDrop.tsx`, `resolveDropIntent` (ADR 1205 ghost label, `replace-frame-content`)",
       "delta": "Optional confirmation sheet: crop preview, New frame option, keep effects, Cancel."
     },
@@ -2880,7 +2880,7 @@
       "source": "apps/editor/apps/canvas/src/panels/library-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`compare/compare-dialog.tsx`, `side-engine.ts` (ADR 1234/1235; \"No page {n} here\")",
       "delta": "Opened from the timeline, recovery and variants, not `library-panel.tsx`. Sync page and zoom; highlight both locations; return to the original canvas position."
     },
@@ -2906,7 +2906,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ExportPdfDialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ExportPdfDialog.tsx` (ADR 1221 single flow; pure live readiness `lib/export-readiness.ts`)",
       "delta": "Review / Options / Checks layout; \"active output job\" concept; review repeats the filename."
     },
@@ -2984,7 +2984,7 @@
       "source": "apps/editor/packages/shell/src/chrome/EngineFailureNotice.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`EngineFailureNotice.tsx` (host `setEngineRestart`)",
       "delta": "Show the last confirmed recovery point and revision, or say none is confirmed; Copy report."
     },
@@ -3127,7 +3127,7 @@
       "source": "apps/editor/apps/canvas/src/embed/frame.ts",
       "track": "EM",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`embed/frame.ts`, `bridge.ts`, `connect.ts`",
       "delta": "Validate each message type's shape. Add a diagnostics message: isolation, worker, fonts, engine, profile and role, storage callback, and region commands that have no handler. Keep host policy errors apart from document errors."
     },
@@ -3210,7 +3210,7 @@
       "reg": "paged.links",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`links-panel.tsx`",
       "delta": "Brief makes it the Links browser. Remove the disabled Update, history and Go-to buttons (lines 59-61). Lead with thumbnail, name (`embedded`, `inline:` ids), page and effective PPI. Relink one placement (`relinkImage` works per element) with a preview through `RequestPreview`. Locate uses the existing issue reveal path."
     },
@@ -3252,7 +3252,7 @@
       "reg": "paged.library",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`library-panel.tsx`",
       "delta": "Brief moves it to Document → Versions. Line 79 hard-codes \"Cmd+S\". Add a This document timeline (releases already exist), Compare (missing: needs a page diff between versions), other files under Open recent, and device or server beside the active copy (save-state store). Restore already commits a new head version."
     },
@@ -3630,7 +3630,7 @@
       "reg": "paged.appearance",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "appearance-panel.tsx",
       "delta": "The ADR 312 stack exists. Lead with it instead of the empty prompt. Add keyboard layer targeting, canvas highlight, hide/show preview and a link to Transparency."
     },
@@ -3924,7 +3924,7 @@
       "reg": "paged.transparency",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "transparency-panel.tsx",
       "delta": "Shared Object/Stroke/Fill/Text target selector. Today it writes the object level only (ADR 309). Add a reason text for disabled Make mask."
     },
@@ -4106,7 +4106,7 @@
       "reg": "paged.bookmarks",
       "track": "PN",
       "phase": "D",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "bookmarks-panel.tsx",
       "delta": "No create/edit/delete ops (\"land with their Operations\"). Add \"Bookmark this view\", outline, folio, unresolved state."
     },
@@ -4134,7 +4134,7 @@
       "reg": "paged.hyperlinks",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "hyperlinks-panel.tsx",
       "delta": "`insertHyperlink` exists but the panel offers no create path. Validation separate from network. Edit/delete ops (unverified E)."
     },
@@ -4148,7 +4148,7 @@
       "reg": "paged.object-export",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "asset-export-panel.tsx, canvas/src/asset-export/",
       "delta": "Lead with Add selection / Combined / Add pages. Per-row filename and pixel preview. Flag collisions; ADR 288 renumbers them silently."
     },
@@ -4190,7 +4190,7 @@
       "reg": "paged.export-inspector",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/export-views.tsx",
       "delta": "Pull the dialog's OUTPUT body (`shell/src/chrome/ExportPdfDialog.tsx`) into one shared settings component."
     },
@@ -4246,7 +4246,7 @@
       "reg": "paged.outputs",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/export-views.tsx",
       "delta": "Becomes the target selector inside the job. Recent presets first."
     },
@@ -4274,7 +4274,7 @@
       "reg": "paged.publication-contract",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "contract-panel.tsx, canvas/src/contract/",
       "delta": "\"Create from this document\" becomes a proposed checklist confirmed per group. Compare revisions."
     },
@@ -4344,7 +4344,7 @@
       "reg": "paged.import-report",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "import-report-panel.tsx",
       "delta": "Replace \"Nothing was lost\" (:57) with a dated result. Localise. Keep the report on the document."
     },

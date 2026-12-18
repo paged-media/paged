@@ -825,6 +825,8 @@ export {
   PAGED_FILE_NEW,
   PAGED_FILE_OPEN_IDML,
 } from "./state/commands/file-commands";
+// File ▸ Open's picker (Open recent's Locate file, Direct Layout 13.02).
+export { pickDocumentFile } from "./shell/registration/pick-document-file";
 // Editor ADR 1220 — File ▸ New document…: the dialog, its presets and the
 // setup a document is created from.
 export {
@@ -997,6 +999,7 @@ export {
 // Editor ADR 1204 — the recovery journal, as an editor uses it.
 export {
   attachRecovery,
+  recoveryCloseFor,
   discardCheckpoint,
   postponeCheckpoint,
   purgeCheckpoints,
@@ -1065,11 +1068,8 @@ export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
-export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
-export {
-  notifyExportPdfDialog,
-  PDF_EXPORT_FEEDBACK_KEY,
-} from "./chrome/export-pdf/dialog-events";
+// The Export PDF dialog and the job's PDF form (export-pdf.ts).
+export * from "./export-pdf";
 // The check results (Direct Layout plan §3): layout, PDF and file claims,
 // each with its job, revision, run time and findings (checks.ts).
 export * from "./checks";

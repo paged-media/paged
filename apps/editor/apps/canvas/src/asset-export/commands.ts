@@ -39,6 +39,8 @@ import { downloadBytes } from "../document/shell-file-saver";
 import {
   addAssets,
   assetExportStoreOf,
+  nameClashes,
+  planFiles,
   type Asset,
   type AssetExportState,
 } from "./model";
@@ -67,6 +69,9 @@ export const M = defineMessages("app.assetExport", {
   nothingToExport: "Collect an asset to export it.",
   exported: "Exported {count, plural, one {# file} other {# files}}.",
   exportedZip: "Exported {count} files as one ZIP.",
+  blocked:
+    "Nothing was exported: {names} would be written more than once. Give the assets different file names.",
+  blockedName: "{name} ({count, plural, one {# time} other {# times}})",
   nothingDrawn: "{name}: the asset draws nothing.",
   unsupported: "{name}: this engine cannot write the format.",
   pdfObject:
@@ -207,7 +212,7 @@ export async function collectPages(
 }
 
 /** The archive's name: the document's, `-assets.zip`. */
-function archiveName(paged: PagedEditor): string {
+export function archiveName(paged: Pick<PagedEditor, "document">): string {
   const source = paged.document.sourceName ?? "document";
   return `${source.replace(/\.[^.]+$/, "") || "document"}-assets.zip`;
 }
@@ -230,6 +235,8 @@ function problemLine(p: AssetProblem): string {
 export interface AssetExportRun extends AssetExportResult {
   downloads: number;
   message: string;
+  /** Two planned files had one name: nothing was written. */
+  blocked?: boolean;
 }
 
 /** The delivery door: the browser download, or a test's recorder. */
@@ -251,6 +258,26 @@ export async function runAssetExport(
     const message = t(M.nothingToExport);
     report(paged, [{ severity: "info", message }]);
     return { files: [], problems: [], svgNotes: 0, downloads: 0, message };
+  }
+  // Two files under one name: nothing is written until each is unique.
+  const clashes = nameClashes(planFiles(list, state.settings));
+  if (clashes.length > 0) {
+    const message = t(M.blocked, {
+      names: clashes
+        .map((c) =>
+          t(M.blockedName, { name: c.fileName, count: c.assets.length }),
+        )
+        .join(", "),
+    });
+    report(paged, [{ severity: "error", message }]);
+    return {
+      files: [],
+      problems: [],
+      svgNotes: 0,
+      downloads: 0,
+      message,
+      blocked: true,
+    };
   }
   const result = await exportAssets(
     {

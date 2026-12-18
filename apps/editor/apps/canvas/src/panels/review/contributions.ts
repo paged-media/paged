@@ -149,12 +149,16 @@ export const REVIEW_PANELS = {
     defaultGroup: "console",
   },
   library: {
-    // ADR 180 — the local library: this document's versions (save = a
-    // version; restore commits an old one again on top) and every document
-    // kept in the browser's private file system.
+    // ADR 180 — Document ▸ Versions (Direct Layout 15.08): this document's
+    // versions in the local library (save = a version; restore commits an
+    // old one again on top) and the other documents kept there.
     id: "paged.library",
     get title() {
       return t(M.library);
+    },
+    // Its former name (English and the editor's).
+    get aliases() {
+      return [...new Set(["Library", t(M.libraryFormer)])];
     },
     component: LibraryPanel,
     defaultDock: "right",

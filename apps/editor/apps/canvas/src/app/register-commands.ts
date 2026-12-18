@@ -72,6 +72,7 @@ import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
 import { buildCoreCommandEntries } from "../commands/core-command-entries";
 import { pickFiles } from "../document/shell-file-picker";
+import { pageDoorsOf } from "../plugins/plugin-pages";
 import { cockpitActionsOf } from "@paged-media/shell";
 import { APP_KEYBINDINGS, buildAppCommands } from "../commands/app";
 import {
@@ -170,7 +171,7 @@ import type { ProblemsStore } from "../panels/review/problems-store";
 import { recordCompatReport } from "../panels/review/compatibility-report-store";
 import { ADD_CONSTRAINT_COMMAND } from "../constraints/add-constraint";
 import { pageStep, selectionRect, spreadRect } from "../ui/fit-views";
-import { openScreenCalibration } from "../panels/view/screen-calibration-dialog";
+import { openScreenCalibration } from "../panels/view/screen-calibration-command";
 import { documentBounds, fitCamera, layoutPages } from "../ui/layout";
 import {
   SELECT_ALL_COMMAND,
@@ -526,14 +527,11 @@ export function registerCanvasCommands({
         strategy: "fitPage",
       });
     },
-    // ADR 1218 — the palette's "Go to page …": fit that page.
-    goToPageId: (pageId) => {
-      const index = handle?.pageIds.map(String).indexOf(pageId) ?? -1;
-      const rect = index >= 0 ? rects[index] : undefined;
-      if (!rect) return;
-      const { vw, vh, rot } = liveView();
-      animateCamera(fitCamera(vw, vh, rect, 40, rot));
-    },
+    // ADR 1218 — the palette's "Go to page …": the editor's one page
+    // go-to, the Go to page dialog's (Direct Layout 13.05, 13.06). It fits
+    // the page and records the place it leaves, so Back returns there.
+    goToPageId: (pageId) =>
+      void pageDoorsOf(instance.scope).pages.goToPage(pageId, "page"),
     showPanel: (panelId) =>
       cockpitActionsOf(instance.scope).openPanel?.(panelId, {
         activate: true,

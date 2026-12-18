@@ -65,7 +65,7 @@ const M = defineMessages("app.emptyCanvas", {
   privacy:
     "Files you open are read in this browser and are not uploaded. Before a request goes to Claude, the editor lists what leaves this device and waits for you to agree.",
   privacyServer:
-    "Files you open are read in this browser. They reach {server} only when you push a document or connect this tab to Claude in the Library panel. Before a request goes to Claude, the editor lists what leaves this device and waits for you to agree.",
+    "Files you open are read in this browser. They reach {server} only when you push a document or connect this tab to Claude in the Versions panel. Before a request goes to Claude, the editor lists what leaves this device and waits for you to agree.",
 });
 
 // ADR 225 — the paged.server this build syncs with (`PAGED_SERVER_URL` at

@@ -182,6 +182,71 @@ export function ContractPanel() {
   );
 }
 
+const CheckWorkspace = lazy(() =>
+  import("./output/check/check-workspace").then((m) => ({
+    default: m.CheckWorkspacePanel,
+  })),
+);
+export function CheckWorkspacePanel() {
+  return (
+    <Deferred>
+      <CheckWorkspace />
+    </Deferred>
+  );
+}
+
+const ExportCenter = lazy(() =>
+  import("./output/export-center-panel").then((m) => ({
+    default: m.ExportCenterPanel,
+  })),
+);
+export function ExportCenterPanel() {
+  return (
+    <Deferred>
+      <ExportCenter />
+    </Deferred>
+  );
+}
+
+const Outputs = lazy(() =>
+  import("./output/export-views").then((m) => ({
+    default: m.OutputsPanel,
+  })),
+);
+export function OutputsPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <Outputs {...props} />
+    </Deferred>
+  );
+}
+
+const ExportInspector = lazy(() =>
+  import("./output/export-views").then((m) => ({
+    default: m.ExportInspectorPanel,
+  })),
+);
+export function ExportInspectorPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <ExportInspector {...props} />
+    </Deferred>
+  );
+}
+
+const ExportTagging = lazy(() =>
+  import("./output/export-tagging-panel").then((m) => ({
+    default: m.ExportTaggingPanel,
+  })),
+);
+export function ExportTaggingPanel() {
+  return (
+    <Deferred>
+      <ExportTagging />
+    </Deferred>
+  );
+}
+
 const AssetExport = lazy(() =>
   import("./output/asset-export-panel").then((m) => ({
     default: m.AssetExportPanel,
@@ -245,6 +310,73 @@ export function StoriesPanel() {
   );
 }
 
+// Direct Layout 20.01–20.04 — Reading order and the References family
+// load when first shown.
+const Articles = lazy(() =>
+  import("./structure/articles-panel").then((m) => ({
+    default: m.ArticlesPanel,
+  })),
+);
+export function ArticlesPanel() {
+  return (
+    <Deferred>
+      <Articles />
+    </Deferred>
+  );
+}
+
+const Inspector = lazy(() =>
+  import("./inspector/inspector-panel").then((m) => ({
+    default: m.InspectorPanel,
+  })),
+);
+export function InspectorPanel() {
+  return (
+    <Deferred>
+      <Inspector />
+    </Deferred>
+  );
+}
+
+const Appearance = lazy(() =>
+  import("./appearance/appearance-panel").then((m) => ({
+    default: m.AppearancePanel,
+  })),
+);
+export function AppearancePanel() {
+  return (
+    <Deferred>
+      <Appearance />
+    </Deferred>
+  );
+}
+
+const Effects = lazy(() =>
+  import("./appearance/effects-panel").then((m) => ({
+    default: m.EffectsPanel,
+  })),
+);
+export function EffectsPanel() {
+  return (
+    <Deferred>
+      <Effects />
+    </Deferred>
+  );
+}
+
+const Transparency = lazy(() =>
+  import("./appearance/transparency-panel").then((m) => ({
+    default: m.TransparencyPanel,
+  })),
+);
+export function TransparencyPanel() {
+  return (
+    <Deferred>
+      <Transparency />
+    </Deferred>
+  );
+}
+
 const PictureAdjustments = lazy(() =>
   import("./appearance/picture-adjustments-panel").then((m) => ({
     default: m.PictureAdjustmentsPanel,
@@ -254,6 +386,45 @@ export function PictureAdjustmentsPanel() {
   return (
     <Deferred>
       <PictureAdjustments />
+    </Deferred>
+  );
+}
+
+const Hyperlinks = lazy(() =>
+  import("./structure/hyperlinks-panel").then((m) => ({
+    default: m.HyperlinksPanel,
+  })),
+);
+export function HyperlinksPanel() {
+  return (
+    <Deferred>
+      <Hyperlinks />
+    </Deferred>
+  );
+}
+
+const Bookmarks = lazy(() =>
+  import("./structure/bookmarks-panel").then((m) => ({
+    default: m.BookmarksPanel,
+  })),
+);
+export function BookmarksPanel() {
+  return (
+    <Deferred>
+      <Bookmarks />
+    </Deferred>
+  );
+}
+
+const CrossReferences = lazy(() =>
+  import("./structure/cross-references-panel").then((m) => ({
+    default: m.CrossReferencesPanel,
+  })),
+);
+export function CrossReferencesPanel() {
+  return (
+    <Deferred>
+      <CrossReferences />
     </Deferred>
   );
 }

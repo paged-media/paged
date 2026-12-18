@@ -22,11 +22,13 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { AppearancePanel } from "./appearance-panel";
-import { EffectsPanel } from "./effects-panel";
-import { PictureAdjustmentsPanel } from "../lazy-panels";
+import {
+  AppearancePanel,
+  EffectsPanel,
+  PictureAdjustmentsPanel,
+  TransparencyPanel,
+} from "../lazy-panels";
 import { StrokePanel } from "./stroke-panel";
-import { TransparencyPanel } from "./transparency-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

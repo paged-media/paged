@@ -162,6 +162,23 @@ test("restoring a version keeps the history", async () => {
   assert.deepEqual(await library(fs).lib.exportPaged(id, v1), first);
 });
 
+// Direct Layout 15.08 — a save whose write did not reach the disk is no
+// version: the library reads the document as the disk has it again.
+test("a save whose write fails is not listed as a version", async () => {
+  const fs = memoryFs();
+  const { lib } = library(fs);
+  const { id } = await lib.importFile(doc(noise(300_000, 7)), "d.paged");
+  const write = fs.write;
+  fs.write = async () => {
+    throw new Error("storage disconnected");
+  };
+  await assert.rejects(lib.save(id, doc(noise(300_000, 8))), /disconnected/);
+  fs.write = write;
+  assert.equal((await lib.log(id)).length, 1);
+  assert.equal((await lib.save(id, doc(noise(300_000, 9)))).changed, true);
+  assert.equal((await library(fs).lib.log(id)).length, 2);
+});
+
 test("a file can carry its history into another library", async () => {
   const { lib } = library();
   const { id } = await lib.importFile(doc(noise(300_000, 6)), "d.paged");

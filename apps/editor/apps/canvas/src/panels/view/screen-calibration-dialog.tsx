@@ -27,17 +27,15 @@
 // screen's density (`zoom-calibration.ts`), an editor preference; no
 // document changes, so nothing here is an undo step.
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 
 import {
   calibratedScale,
-  createValueStore,
   CSS_PX_PER_INCH,
   densityFromMeasurement,
   ModalDialog,
   ModalDialogTitle,
-  scoped,
   setScreenCalibration,
   useCamera,
   useEditorScope,
@@ -45,10 +43,19 @@ import {
   useScoped,
   useScreenCalibration,
   zoomCameraTo,
-  type EditorScope,
 } from "@paged-media/shell";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+
+import { SCREEN_CALIBRATION_OPEN } from "./screen-calibration-command";
+
+// The command's half (the open state, the opener and the lazy host) lives in
+// ./screen-calibration-command, which the first load carries; this form
+// loads when the dialog first opens.
+export {
+  openScreenCalibration,
+  ScreenCalibrationDialog,
+} from "./screen-calibration-command";
 
 const M = defineMessages("app.screenCalibrationDialog", {
   title: "Calibrate screen size",
@@ -87,30 +94,6 @@ const SHORTER: Readonly<Record<LengthKey, LengthKey>> = {
   cm5: "cm5",
   in2: "in2",
 };
-
-interface OpenState {
-  open: boolean;
-  /** Apply Print size once saved (opened from that command). */
-  apply: boolean;
-}
-
-const OPEN = scoped("screenCalibrationDialog", () =>
-  createValueStore<OpenState>({ open: false, apply: false }),
-);
-
-/** Open the calibration; `apply` zooms to Print size on Save. */
-export function openScreenCalibration(
-  scope: EditorScope,
-  opts: { apply?: boolean } = {},
-): void {
-  scope.get(OPEN).set({ open: true, apply: opts.apply ?? false });
-}
-
-export function ScreenCalibrationDialog() {
-  const store = useScoped(OPEN);
-  const state = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return state.open ? <CalibrationForm apply={state.apply} /> : null;
-}
 
 /** The bar's CSS length for a density and a reference length. */
 function barFor(
@@ -155,10 +138,10 @@ function useBarRoom(track: RefObject<HTMLDivElement | null>) {
   return measure;
 }
 
-function CalibrationForm({ apply }: { apply: boolean }) {
+export function CalibrationForm({ apply }: { apply: boolean }) {
   const strings = useStrings();
   const scope = useEditorScope();
-  const store = useScoped(OPEN);
+  const store = useScoped(SCREEN_CALIBRATION_OPEN);
   const stored = useScreenCalibration();
   const { peekCamera, setCamera, viewportSize } = useCamera();
   const track = useRef<HTMLDivElement | null>(null);
