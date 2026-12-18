@@ -1,6 +1,6 @@
 {
   "name": "@paged-media/plugin-sdk",
-  "version": "0.74.3-canary.167",
+  "version": "0.74.3-canary.168",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

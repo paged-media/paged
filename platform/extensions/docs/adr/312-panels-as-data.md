@@ -88,7 +88,7 @@ the door is the separate `contribute.schemaPanel`.
 
 Direct Layout's module panels (editor ADR 1248; studies 24.01–31.04 and 23.03–23.04) asked
 for more than a column of controls, and the schema grew by data only (plugin-sdk
-0.74.3-canary.167, API 0.2.611). The row union is unchanged: the new rows are widget rows
+0.74.3-canary.168, API 0.2.612). The row union is unchanged: the new rows are widget rows
 and the new presentations are fields of the property row, so a renderer that predates them
 still discriminates every row.
 
