@@ -29,6 +29,7 @@ import { useId } from "react";
 
 import type { BrushDynamics, JitterSetting } from "../brush-dynamics";
 import type { BrushParams } from "../engine";
+import { fnv1a32Utf16 } from "@paged-media/helpers";
 
 export interface SampleDab {
   x: number;
@@ -142,13 +143,14 @@ export function sampleDabs(
 
 /** A short key of the dabs: changes when the picture does. */
 export function sampleKey(dabs: readonly SampleDab[]): string {
-  let h = 0x811c9dc5;
-  for (const d of dabs)
-    for (const v of [d.x, d.y, d.rx, d.ry, d.angle, d.opacity]) {
-      h ^= Math.round(v * 10);
-      h = Math.imul(h, 0x01000193) >>> 0;
-    }
-  return `${dabs.length}:${h.toString(36)}`;
+  const text = dabs
+    .map((d) =>
+      [d.x, d.y, d.rx, d.ry, d.angle, d.opacity]
+        .map((v) => Math.round(v * 10))
+        .join(","),
+    )
+    .join(";");
+  return `${dabs.length}:${fnv1a32Utf16(text).toString(36)}`;
 }
 
 export function SampleStroke({
