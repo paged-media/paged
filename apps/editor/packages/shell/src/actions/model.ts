@@ -154,6 +154,11 @@ export interface ActionStep {
   failed?: boolean;
   /** User toggle: skip this step on replay without deleting it. */
   disabled?: boolean;
+  /** Editor ADR 1240, amendment 2: a canvas gesture's step (a
+   *  `paged.object.transformSelection`). It is recorded skipped: the
+   *  Actions panel lists it under Skipped edits, and a replay leaves it
+   *  out until "Include in replay" clears `disabled`. */
+  gesture?: boolean;
   /** WP4.11 — a breakpoint: playback pauses BEFORE this step and waits
    *  for Continue (Photoshop's "toggle dialog" stop, minus the dialog). */
   pause?: boolean;
