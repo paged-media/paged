@@ -3700,7 +3700,7 @@
       "reg": "paged.generate-image",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "generate-image-panel.tsx",
       "delta": "\"Fit the selected frame\" (:43) contradicts the new-frame copy. Show destination, aspect, content policy and model readiness first. Preview, then explicit Replace or Place."
     },
@@ -3854,7 +3854,7 @@
       "reg": "paged.pathfinder",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "pathfinder-panel.tsx, pathfinder-preview.ts",
       "delta": "A dry-run preview already exists (`client.preview`). Restructure into four primary results plus a gallery, split anchor editing out, and show the front object and the surviving style."
     },
@@ -4316,7 +4316,7 @@
       "reg": "paged.ai-assistant",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "shell/src/components/cockpit/ai-assistant.tsx",
       "delta": "Move local diagnosis into publication issues. Deliberate \"Ask about this selection\"."
     },
@@ -4372,7 +4372,7 @@
       "reg": "paged.data",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "data-panel.tsx",
       "delta": "Rename Records table. Bottom or wide area, frozen columns. Viewing sort vs record change."
     },
@@ -4498,7 +4498,7 @@
       "reg": "paged.problems",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "problems-panel.tsx",
       "delta": "Rename \"Activity and errors\". Cross-link publication issues. `Diagnostic` has no document locator (SDK gap)."
     },
@@ -4540,7 +4540,7 @@
       "reg": "paged.template",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "template/template-panel.tsx",
       "delta": "Replace \"Take up authoring\" (messages.ts:168) with direct field actions and a policy editor."
     },
@@ -4554,7 +4554,7 @@
       "reg": "paged.template.form",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "template/form-panel.tsx",
       "delta": "Lead with required-field completion. Host-facing missing-template error."
     },
