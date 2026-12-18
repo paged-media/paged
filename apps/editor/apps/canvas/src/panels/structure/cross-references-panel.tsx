@@ -256,18 +256,22 @@ function ReferTo({
         onChange={(e) => setQuery(e.target.value)}
         data-xref-search
       />
-      <div
-        role="listbox"
-        aria-label={strings.t(M.referTo)}
-        className="flex flex-col max-h-[180px] overflow-y-auto"
-        data-xref-targets
-      >
-        {shown.length === 0 ? (
-          <div className="text-[11px] italic text-muted-foreground px-1 py-1">
-            {strings.t(M.noTargets)}
-          </div>
-        ) : (
-          shown.map((t) => {
+      {/* An empty list is no listbox: nothing in it takes focus. */}
+      {shown.length === 0 ? (
+        <div
+          className="text-[11px] italic text-muted-foreground px-1 py-1"
+          data-xref-targets
+        >
+          {strings.t(M.noTargets)}
+        </div>
+      ) : (
+        <div
+          role="listbox"
+          aria-label={strings.t(M.referTo)}
+          className="flex flex-col max-h-[180px] overflow-y-auto"
+          data-xref-targets
+        >
+          {shown.map((t) => {
             const page = t.pageId ? pages.get(t.pageId)?.folio : undefined;
             return (
               <button
@@ -299,9 +303,9 @@ function ReferTo({
                 </span>
               </button>
             );
-          })
-        )}
-      </div>
+          })}
+        </div>
+      )}
       <label className="text-xs text-muted-foreground flex items-center gap-2">
         {strings.t(M.prefix)}
         <input
