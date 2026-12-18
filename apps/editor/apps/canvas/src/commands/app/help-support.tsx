@@ -22,29 +22,26 @@
 // them, and Report an issue… opens a report the user writes and reviews.
 // Choosing a row never sends anything: the report leaves only when the
 // user opens the issue form, in their browser, where they review it again
-// before they submit it.
+// before they submit it. The commands and the open state load with the
+// editor; the two dialogs (`help-support-dialogs.tsx`) the first time one
+// opens.
 
 import { PROTOCOL_VERSION, ENGINE_VERSION } from "@paged-media/client";
-import { Checkbox, color, FieldTextarea, radius } from "@paged-media/panel-kit";
 import {
   createValueStore,
-  ModalDialog,
-  ModalDialogTitle,
   placed,
   reportOperation,
   scoped,
   scopeOf,
-  useEscapeHandler,
-  useOptionalPaged,
   useScoped,
   type CommandContribution,
   type EditorScope,
   type RouteContribution,
 } from "@paged-media/shell";
-import { defineMessages, t, useStrings } from "@paged-media/strings";
-import { useState, useSyncExternalStore, type CSSProperties } from "react";
+import { defineMessages, t } from "@paged-media/strings";
+import { lazy, Suspense, useSyncExternalStore } from "react";
 
-const M = defineMessages("app.helpSupport", {
+export const M = defineMessages("app.helpSupport", {
   about: "About Paged…",
   aboutTitle: "About Paged",
   copyVersion: "Copy version details",
@@ -112,7 +109,8 @@ export function openHelpDialogOf(scope: EditorScope): Dialog {
   return scope.get(OPEN).get();
 }
 
-async function copy(paged: unknown, text: string, done: string) {
+/** Copy `text`, and say whether it was copied. */
+export async function copy(paged: unknown, text: string, done: string) {
   try {
     await navigator.clipboard.writeText(text);
     reportOperation(paged, {
@@ -167,222 +165,26 @@ export const HELP_SUPPORT_MENU_ITEMS: RouteContribution[] = [
   placed(ABOUT_COMMAND),
 ];
 
+const AboutDialog = lazy(() =>
+  import("./help-support-dialogs").then((m) => ({ default: m.AboutDialog })),
+);
+const ReportDialog = lazy(() =>
+  import("./help-support-dialogs").then((m) => ({ default: m.ReportDialog })),
+);
+
 /** The About and Report dialogs, one at a time. */
 export function HelpSupportDialogs() {
   const store = useScoped(OPEN);
   const open = useSyncExternalStore(store.subscribe, store.get, store.get);
-  if (open === "about") return <AboutDialog close={() => store.set(null)} />;
-  if (open === "report") return <ReportDialog close={() => store.set(null)} />;
-  return null;
-}
-
-function useModalEscape(id: string, close: () => void) {
-  // Escape closes: the modal tier of the Escape arbiter (ADR 1207).
-  useEscapeHandler({
-    id,
-    tier: "modal",
-    isActive: () => true,
-    resolve: () => close(),
-  });
-}
-
-function AboutDialog({ close }: { close: () => void }) {
-  const strings = useStrings();
-  const paged = useOptionalPaged();
-  useModalEscape("paged.help.about", close);
-  const details = versionDetails().split("\n");
+  const close = () => store.set(null);
+  if (open === null) return null;
   return (
-    <ModalDialog
-      onClose={close}
-      dismissOnOutside
-      data-help-about=""
-      style={dialogStyle(360)}
-    >
-      <ModalDialogTitle id="help-about-title" style={titleStyle}>
-        {strings.t(M.aboutTitle)}
-      </ModalDialogTitle>
-      <dl style={{ margin: 0, fontSize: 12, lineHeight: 1.6 }}>
-        {details.map((line) => (
-          <dd key={line} style={{ margin: 0 }} data-help-version-line="">
-            {line}
-          </dd>
-        ))}
-      </dl>
-      <div style={footerStyle}>
-        <button
-          type="button"
-          data-help-copy-version=""
-          onClick={() => void copy(paged, versionDetails(), t(M.copied))}
-          style={secondaryButton}
-        >
-          {strings.t(M.copyVersion)}
-        </button>
-        <button
-          type="button"
-          data-help-close=""
-          onClick={close}
-          style={primaryButton}
-        >
-          {strings.t(M.close)}
-        </button>
-      </div>
-    </ModalDialog>
-  );
-}
-
-function ReportDialog({ close }: { close: () => void }) {
-  const strings = useStrings();
-  const paged = useOptionalPaged();
-  const [summary, setSummary] = useState("");
-  const [details, setDetails] = useState("");
-  const [include, setInclude] = useState(true);
-  useModalEscape("paged.help.report", close);
-  const versions = include ? versionDetails() : null;
-  const report = [summary.trim(), details.trim(), versions ?? ""]
-    .filter(Boolean)
-    .join("\n\n");
-  return (
-    <ModalDialog onClose={close} data-help-report="" style={dialogStyle(480)}>
-      <ModalDialogTitle id="help-report-title" style={titleStyle}>
-        {strings.t(M.reportTitle)}
-      </ModalDialogTitle>
-      <p style={{ margin: "0 0 10px", fontSize: 12, color: color.mutedFg }}>
-        {strings.t(M.reportNote)}
-      </p>
-      <label style={labelStyle}>
-        {strings.t(M.summary)}
-        <input
-          data-help-report-summary=""
-          value={summary}
-          onChange={(e) => setSummary(e.currentTarget.value)}
-          style={fieldStyle}
-        />
-      </label>
-      <label style={labelStyle}>
-        {strings.t(M.details)}
-        <FieldTextarea
-          data-help-report-details=""
-          value={details}
-          rows={5}
-          onChange={(e) => setDetails(e.currentTarget.value)}
-          style={{ ...fieldStyle, resize: "vertical" }}
-        />
-      </label>
-      <div data-help-report-versions="">
-        <Checkbox
-          checked={include}
-          onChange={setInclude}
-          label={strings.t(M.includeVersions)}
-        />
-      </div>
-      {versions && (
-        <pre data-help-report-preview="" style={previewStyle}>
-          {versions}
-        </pre>
+    <Suspense fallback={null}>
+      {open === "about" ? (
+        <AboutDialog close={close} />
+      ) : (
+        <ReportDialog close={close} />
       )}
-      <div style={footerStyle}>
-        <button
-          type="button"
-          data-help-report-cancel=""
-          onClick={close}
-          style={secondaryButton}
-        >
-          {strings.t(M.cancel)}
-        </button>
-        <button
-          type="button"
-          data-help-report-copy=""
-          disabled={report === ""}
-          onClick={() => void copy(paged, report, t(M.reportCopied))}
-          style={secondaryButton}
-        >
-          {strings.t(M.copyReport)}
-        </button>
-        <button
-          type="button"
-          data-help-report-open=""
-          disabled={summary.trim() === ""}
-          onClick={() => {
-            window.open(
-              issueFormUrl(summary, details, versions),
-              "_blank",
-              "noopener,noreferrer",
-            );
-            close();
-          }}
-          style={primaryButton}
-        >
-          {strings.t(M.openForm)} ↗
-        </button>
-      </div>
-    </ModalDialog>
+    </Suspense>
   );
 }
-
-const dialogStyle = (width: number): CSSProperties => ({
-  width: `min(${width}px, 92vw)`,
-  padding: 16,
-  borderRadius: radius.lg,
-  border: `1px solid ${color.border}`,
-  background: color.elevated,
-  color: color.fg,
-  boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-});
-
-const titleStyle: CSSProperties = {
-  margin: "0 0 12px",
-  fontSize: 14,
-  fontWeight: 600,
-};
-
-const labelStyle: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-  marginBottom: 10,
-  fontSize: 12,
-};
-
-const fieldStyle: CSSProperties = {
-  font: "inherit",
-  padding: "5px 8px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-};
-
-const previewStyle: CSSProperties = {
-  margin: "0 0 10px",
-  padding: 8,
-  maxHeight: 120,
-  overflow: "auto",
-  fontSize: 11,
-  whiteSpace: "pre-wrap",
-  borderRadius: radius.sm,
-  background: color.bg,
-  color: color.mutedFg,
-};
-
-const footerStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: 8,
-  marginTop: 14,
-};
-
-const secondaryButton: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-};
-
-const primaryButton: CSSProperties = {
-  ...secondaryButton,
-  background: color.primary,
-  color: color.primaryFg,
-};

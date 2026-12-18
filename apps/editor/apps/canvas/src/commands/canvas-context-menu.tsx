@@ -78,7 +78,9 @@ import {
 } from "./context-menus";
 import { cellStyleChoices, styleChoices } from "./target-commands";
 import { currentPageTarget } from "./insert/geometry";
-import { columnLetters } from "@paged-media/sheet-host-model";
+// The A1 letters alone: the package's index would bring the whole sheet
+// host model into the first load.
+import { columnLetters } from "@paged-media/sheet-host-model/a1";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.canvasContextMenu", {

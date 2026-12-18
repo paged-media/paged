@@ -22,9 +22,16 @@
 // 2026-12-17). About shows the version lines and copies them; the report
 // is the user's to write and review, and nothing leaves the editor unless
 // the user opens the issue form; Table… asks for the size and inserts that
-// table through paged.insert.table. Rendered in a DOM: the dialogs portal.
+// table through paged.insert.table. Rendered in a DOM: the dialogs portal,
+// and each loads the first time it opens.
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import type { ReactNode } from "react";
 
@@ -58,6 +65,12 @@ afterEach(cleanup);
 const q = <T extends Element = HTMLElement>(sel: string) =>
   document.querySelector<T>(sel);
 
+/** `sel` once its dialog has loaded. */
+async function loaded<T extends Element = HTMLElement>(sel: string) {
+  await waitFor(() => expect(q(sel)).not.toBeNull());
+  return q<T>(sel)!;
+}
+
 function helpRegistry() {
   const registry = createCommandRegistry(() => null);
   for (const c of HELP_SUPPORT_COMMANDS) registry.register(c);
@@ -76,7 +89,7 @@ describe("Help ▸ About Paged… and Copy version details", () => {
     render(<HelpSupportDialogs />);
     expect(q("[data-help-about]")).toBeNull();
     await act(() => registry.invoke(ABOUT_COMMAND));
-    const about = q("[data-help-about]")!;
+    const about = await loaded("[data-help-about]");
     expect(about.getAttribute("role")).toBe("dialog");
     const lines = [...about.querySelectorAll("[data-help-version-line]")].map(
       (l) => l.textContent,
@@ -110,7 +123,7 @@ describe("Help ▸ Report an issue…", () => {
       const registry = helpRegistry();
       render(<HelpSupportDialogs />);
       await act(() => registry.invoke(REPORT_ISSUE_COMMAND));
-      expect(q("[data-help-report]")).not.toBeNull();
+      await loaded("[data-help-report]");
       // Choosing the row opened a form to fill, nothing else.
       expect(open).not.toHaveBeenCalled();
       expect(fetches).not.toHaveBeenCalled();
@@ -189,7 +202,7 @@ describe("Insert ▸ Table…", () => {
     });
     for (const c of INSERT_TABLE_DIALOG_COMMANDS) r.commands.register(c);
     await act(() => r.commands.invoke(PAGED_INSERT_TABLE_DIALOG));
-    const rows = q<HTMLInputElement>("[data-insert-table-rows]")!;
+    const rows = await loaded<HTMLInputElement>("[data-insert-table-rows]");
     const cols = q<HTMLInputElement>("[data-insert-table-cols]")!;
     fireEvent.change(rows, { target: { value: "4" } });
     fireEvent.change(cols, { target: { value: "5" } });

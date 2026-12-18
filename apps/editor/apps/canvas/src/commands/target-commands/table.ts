@@ -34,7 +34,9 @@
 import type { CommandContribution, PagedEditor } from "@paged-media/shell";
 import type { CanvasClient, Mutation } from "@paged-media/client";
 import { formatAddress } from "@paged-media/plugin-sdk";
-import { columnLetters } from "@paged-media/sheet-host-model";
+// The A1 letters alone: the package's index would bring the whole sheet
+// host model into the first load.
+import { columnLetters } from "@paged-media/sheet-host-model/a1";
 import { t } from "@paged-media/strings";
 
 import { refusalOf } from "../object";
