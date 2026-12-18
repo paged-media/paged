@@ -66,6 +66,7 @@ function fakeSession() {
   let active: { row: number; col: number } = { row: 3, col: 1 };
   let areas: GridSelection[] = [];
   let edit: {
+    sheet: number;
     row: number;
     col: number;
     text: string;
@@ -96,7 +97,7 @@ function fakeSession() {
     isCellEditing: () => edit !== null,
     cellEditState: () => edit,
     beginCellEdit: (text, mode) => {
-      edit = { ...active, text: text ?? "", mode };
+      edit = { sheet: 0, ...active, text: text ?? "", mode };
       changed();
       return true;
     },

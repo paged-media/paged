@@ -50,6 +50,14 @@
 // Data 09.65–09.66, Review 09.62).
 //
 //   paged.layout.mode:<id> the workflow mode `<id>` (content, data, review…)
+//
+// The workspace's context keeps its own arrangement (pins and order) beside
+// the primary's: Customize offers both.
+//
+// Inside an edit context whose module brought a strip through the older
+// group door (ADR 298: the strip was the whole toolbar there, its type
+// controls included), a caret adds no `text` context: the strip is the one
+// text bar (Word's Home group, Direct Layout 09.60).
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -67,6 +75,8 @@ import {
 import { useOptionalSelection } from "../../state/selection-context";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
 import { useOptionalTool } from "../../state/tool-context";
+import { useRegistryView } from "../../state/live";
+import { useRegistries } from "../../state/registries-context";
 import { useOptionalWorkflowMode } from "../../state/workflow-mode-context";
 
 export const LAYOUT_CONTEXT = "paged.layout.";
@@ -139,6 +149,10 @@ export interface BarContextInput {
   textFrame?: boolean;
   /** The workflow mode (the workspace's task); Design adds no context. */
   mode?: string | null;
+  /** The edit context has a strip through the older group door (ADR 298):
+   *  that strip was the whole toolbar of its context, its type controls
+   *  included, so a caret there adds no host text context. */
+  moduleStrip?: boolean;
 }
 
 export interface BarContexts {
@@ -146,6 +160,10 @@ export interface BarContexts {
   readonly contexts: readonly string[];
   /** The first: the one pins and order are kept for. */
   readonly primary: string;
+  /** The workspace's context, when a workflow mode other than Design adds
+   *  one: its controls keep their own pins and order beside the
+   *  primary's. */
+  readonly mode: string | null;
   readonly selectionCount: number;
   readonly editContext: string | null;
 }
@@ -162,7 +180,10 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
     // character controls (09.22); a caret in a cell is the text's (09.21).
     if (input.cell)
       out.push(input.text ? BAR_CONTEXT.cell : BAR_CONTEXT.cellRange);
-    if (input.text) out.push(BAR_CONTEXT.text);
+    // Inside a context whose module brought its own strip (Word's Home
+    // group, 09.60), the strip is the one text bar there.
+    if (input.text && !(input.editContext && input.moduleStrip))
+      out.push(BAR_CONTEXT.text);
     if (!input.text && !input.cell && input.elements > 0) {
       if (input.lockedElements === input.elements) out.push(BAR_CONTEXT.locked);
       out.push(BAR_CONTEXT.object);
@@ -177,11 +198,15 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   // the document's.
   if (out.length === 0) out.push(BAR_CONTEXT.document);
   // The workspace's task joins whatever the bar is for, never first.
-  if (input.mode && input.mode !== DEFAULT_MODE && input.documentOpen)
-    out.push(modeContext(input.mode));
+  const mode =
+    input.mode && input.mode !== DEFAULT_MODE && input.documentOpen
+      ? modeContext(input.mode)
+      : null;
+  if (mode) out.push(mode);
   return {
     contexts: out,
     primary: out[0]!,
+    mode,
     selectionCount: input.text || input.cell ? 0 : input.elements,
     editContext: input.editContext,
   };
@@ -287,6 +312,8 @@ export function useBarContexts(): BarContexts {
   const locked = useLockedCount();
   const qualifiers = useObjectQualifiers();
   const mode = useOptionalWorkflowMode()?.mode ?? null;
+  const editContext = activeScopeContext(paged);
+  const strips = useRegistryView(useRegistries().controlBarGroups);
   return resolveBarContexts({
     ...qualifiers,
     mode,
@@ -298,6 +325,7 @@ export function useBarContexts(): BarContexts {
     cell: !!table?.cell,
     loaded,
     tool: tool?.effectiveTool ?? null,
-    editContext: activeScopeContext(paged),
+    editContext,
+    moduleStrip: strips.forContext(editContext).length > 0,
   });
 }

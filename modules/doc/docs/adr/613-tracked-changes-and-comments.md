@@ -156,8 +156,10 @@ group, three groups of controls (`contribute.control`, extensions ADR 348 amendm
 - **Review** (09.61): Track Changes, the markup view, the reviewer filter, the change shown ("1 of 2",
   in the filtered list) with ‹ › that show the previous or next one in the text, Accept and Reject on
   the change shown and on no other, and a decision over the filtered list that first names the reviewer
-  (or the document) and the count. The bar keeps its own filter and position; every write is the review
-  command the panel and the keys run, one mutation and one undo step each. Its ↗ opens the Review panel.
+  (or the document) and the count. The reviewer filter is the session's one (`ReviewFilterStore`,
+  `src/word/review-model.ts`), shared with the Review panel's Author list: chosen in either, it is the
+  other's. The change shown is the bar's own. Every write is the review command the panel and the keys
+  run, one mutation and one undo step each. Its ↗ opens the Review panel.
 - **Save** (09.60): "Export Word file…" with the route in words: Save keeps the edits in the
   publication; the export writes them into the original `.docx` through the save-back splice (ADR 602),
   so only the edited paragraphs change. It hands the bytes to the host's file saver; nothing in the

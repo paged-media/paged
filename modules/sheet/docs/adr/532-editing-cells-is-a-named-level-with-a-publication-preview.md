@@ -105,8 +105,15 @@ the host's bar (`src/bar/`, ids `media.paged.sheet.bar.<group>[.<control>]`), re
   through `bar/expand-request.ts`); without one the Grid panel opens. The open cell edit is the
   session's, so it stays bound to its cell.
 
-The Grid panel's formula bar keeps its own draft (31.02: one draft between that bar and that
-panel's cell editor, with the pending switch); the control bar does not share it.
+**One draft (31.02 with 09.63).** The Grid panel's formula bar and cell editor type into the same
+open cell edit as the control bar's formula field, the frame surface's field and the cell editor
+over the frame: the session's one edit (`src/cell-edit.ts`), which carries its sheet as well as
+its cell. Typed in one, it shows in the others; Escape in any drops it and they read the cell
+again; Enter writes it once, to its own cell, as one undo step. The Grid panel still asks before
+a selection change leaves it (the pending switch; a move from the panel's keys leaves the edit
+where it is), keeps where it shows the draft (in the cell or in its bar) as its own view state,
+and opens it without the protection read, as before: its write (`editCell`) decides.
+`test/one-draft.dom.test.tsx` holds the two surfaces to it.
 
 `test/dl-bar.dom.test.tsx` holds the bar to the real engine: the formula changed in D2 and
 Escape leave the formula, the €72.00 result, the history and the placed table as they were; two

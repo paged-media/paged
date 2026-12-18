@@ -52,6 +52,7 @@ import {
 import { crc32 } from "@paged-media/helpers";
 
 import { appCatalogRegistry } from "../../../src/panels/catalog-registry";
+import { pageDoorsOf } from "../../../src/plugins/plugin-pages";
 import {
   createEditorHostOptions,
   hostOptionsForPlugin,
@@ -265,6 +266,12 @@ export async function mountModulePanel<S = undefined>(
   options: MountOptions<S> & {
     /** Registrations before the bundle loads (host commands). */
     before?: MountOptions<S>["registries"];
+    /** A surface of the editor mounted beside the panel (the control
+     *  bar), in the same editor. */
+    beside?: ComponentType;
+    /** The editor's page doors (`viewport.pages@1`): a module that
+     *  follows the active page (a deck's store) runs as in the editor. */
+    pages?: boolean;
   },
 ): Promise<ModulePanelHarness<S>> {
   // The panel shown in the harness's slot: an element made outside render.
@@ -283,7 +290,16 @@ export async function mountModulePanel<S = undefined>(
       () => shown,
     );
   }
-  const h = await mountPanel(Slot, {
+  const Beside = options.beside;
+  function Root() {
+    return (
+      <>
+        <Slot />
+        {Beside ? <Beside /> : null}
+      </>
+    );
+  }
+  const h = await mountPanel(Beside ? Root : Slot, {
     ...options,
     id: options.id ?? "test.module-panel",
     registries: options.before ?? options.registries,
@@ -297,7 +313,7 @@ export async function mountModulePanel<S = undefined>(
     workerResolvers: {},
     moduleManifest: { modules: {} },
     origin: "http://localhost",
-    pages: {},
+    pages: options.pages ? pageDoorsOf(h.scope) : {},
     objects: h.objects.registry,
   } as unknown as EditorHostOptionDeps;
   const { shared } = createEditorHostOptions(deps);
