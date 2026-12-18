@@ -56,7 +56,12 @@ export const BAR = defineMessages("draw.bar", {
   preset: "Preset",
   presetEdited: "{name} (edited)",
   savePreset: "Save preset",
-  presetSaved: "Saved as {name}",
+  presetSavedAlready: "This nib is a saved preset already.",
+  brushResult: "Result",
+  brushLiveNote: "Stays adjustable",
+  brushOutlineNote: "Becomes a filled outline",
+  brushOutlineTitle:
+    "The stroke is outlined when you let go: its width can no longer be adjusted.",
   ink: "Ink",
   inkDefault: "New object fill",
   presetInk: "Ink nib",
@@ -65,7 +70,7 @@ export const BAR = defineMessages("draw.bar", {
   presetNamed: "Brush {n}",
   // 09.41 — variable width.
   widthResult: "Result",
-  widthLiveNote: "Width points stay editable",
+  widthLiveNote: "Width points stay adjustable",
   widthOutlineNote: "Outlining ends live width editing",
   widthOutlineTitle:
     "The stroke becomes a filled shape: its width points can no longer be edited.",

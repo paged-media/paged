@@ -77,6 +77,7 @@ export function BarReadout(props: {
   return (
     <output
       data-bar-readout={props.id}
+      data-tone={props.tone}
       aria-live="polite"
       title={props.title}
       style={{

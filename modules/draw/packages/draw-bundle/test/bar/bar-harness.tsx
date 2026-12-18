@@ -30,18 +30,41 @@ import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import { mountPanel, type MountedPanel } from "../panels/harness";
 
-/** The controls `h`'s bundle contributed that apply in `context`, in the
- *  bar's order (group order, then registration). */
+/** Where the bar's contributions are read from: the headless host's
+ *  recording, or the unit rig's fake registries. */
+export interface BarSource {
+  host: HeadlessHost["host"];
+  controls(): ControlContribution[];
+  groups(): ControlGroupContribution[];
+}
+
+export const headlessBar = (h: HeadlessHost): BarSource => ({
+  host: h.host,
+  controls: () => h.controlsContributed(),
+  groups: () => h.controlGroupsContributed(),
+});
+
+export const fakeBar = (r: {
+  host: HeadlessHost["host"];
+  fake: { registered<T>(name: "controls" | "controlGroups"): T[] };
+}): BarSource => ({
+  host: r.host,
+  controls: () => r.fake.registered<ControlContribution>("controls"),
+  groups: () => r.fake.registered<ControlGroupContribution>("controlGroups"),
+});
+
+/** The controls that apply in `context`, in the bar's order (group
+ *  order, then registration). */
 export function barControls(
-  h: HeadlessHost,
+  source: BarSource,
   context: string,
 ): {
   group: ControlGroupContribution | undefined;
   controls: ControlContribution[];
 }[] {
-  const groups = h.controlGroupsContributed();
-  const controls = h
-    .controlsContributed()
+  const groups = source.groups();
+  const controls = source
+    .controls()
     .filter((c) => c.contexts.includes(context));
   const ids: string[] = [];
   for (const c of controls) if (!ids.includes(c.group)) ids.push(c.group);
@@ -55,12 +78,13 @@ export function barControls(
 
 /** Mount the bar of `context`. */
 export function mountBar(
-  h: HeadlessHost,
+  from: HeadlessHost | BarSource,
   context: string,
 ): Promise<MountedPanel> {
+  const source = "controlsContributed" in from ? headlessBar(from) : from;
   const Bar = () => (
     <div data-test-bar={context}>
-      {barControls(h, context).map(({ group, controls }) => (
+      {barControls(source, context).map(({ group, controls }) => (
         <div
           key={group?.id ?? controls[0]!.group}
           role="group"
@@ -82,7 +106,7 @@ export function mountBar(
       ))}
     </div>
   );
-  return mountPanel(h, () => ({
+  return mountPanel({ host: source.host } as HeadlessHost, () => ({
     title: "bar",
     defaultDock: "right",
     component: Bar,

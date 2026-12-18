@@ -41,6 +41,7 @@ import {
   createAnchorBar,
   type AnchorBar,
 } from "./anchor-bar";
+import { BRUSH_GROUP, WIDTH_GROUP, brushControls } from "./brush-bar";
 import { BAR } from "./messages";
 
 /** The host's context of a tool in hand. */
@@ -74,8 +75,29 @@ export function drawBarContributions(
         order: 20,
         priority: 80,
       },
+      {
+        id: BRUSH_GROUP,
+        label: t(BAR.brushGroup),
+        contexts: [
+          toolContext("media.paged.draw.tool.paintbrush"),
+          toolContext("media.paged.draw.tool.blobBrush"),
+        ],
+        order: 5,
+        priority: 80,
+      },
+      {
+        id: WIDTH_GROUP,
+        label: t(BAR.widthGroup),
+        contexts: [toolContext("media.paged.draw.tool.width")],
+        order: 40,
+        priority: 90,
+        collapse: "never",
+      },
     ],
-    controls: [...anchorControls(host, bar.anchor, anchorContexts)],
+    controls: [
+      ...anchorControls(host, bar.anchor, anchorContexts),
+      ...brushControls(host),
+    ],
   };
 }
 
