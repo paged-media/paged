@@ -30,10 +30,10 @@ import {
   SwatchOptionsPanel,
   TextVariablesPanel,
 } from "./object-options-panels";
-import { ObjectOptionsPanel } from "./object-options-panel";
 import {
   ConditionOptionsPanel,
   NumberingListOptionsPanel,
+  ObjectOptionsPanel,
 } from "../lazy-panels";
 import {
   MasterDefinitionPanel,
