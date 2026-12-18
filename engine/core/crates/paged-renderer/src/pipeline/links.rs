@@ -563,6 +563,48 @@ pub(crate) fn resolve_link_target(
     }
 }
 
+/// True when the story's text depends on the page numbering: a page
+/// marker or a text variable anywhere in it (table cells included).
+pub(super) fn story_prints_page_context(story: &paged_model::Story) -> bool {
+    fn paragraphs_print(paragraphs: &[paged_model::Paragraph]) -> bool {
+        paragraphs.iter().any(|p| {
+            p.runs
+                .iter()
+                .any(|r| r.reads_layout() || r.text.chars().any(paged_model::is_page_marker))
+                || p.table
+                    .as_ref()
+                    .is_some_and(|t| t.cells.iter().any(|c| paragraphs_print(&c.paragraphs)))
+        })
+    }
+    paragraphs_print(&story.paragraphs)
+}
+
+/// The text variables and fields of a line (engine ADR 1394): of `runs`,
+/// a paragraph piece whose first byte is `base` in its paragraph, those
+/// that start in `line` (bytes of the piece; one that stores no text, at
+/// its end too) and were set with a text of their own (`resolved`, by
+/// run), each as its byte in the paragraph and that text.
+pub(super) fn line_fields(
+    runs: &[paged_model::CharacterRun],
+    resolved: &[Option<String>],
+    base: u32,
+    line: std::ops::Range<u32>,
+) -> Vec<(u32, Box<str>)> {
+    if resolved.is_empty() {
+        return Vec::new();
+    }
+    let mut at = 0u32;
+    let mut out = Vec::new();
+    for (run, text) in runs.iter().zip(resolved) {
+        let on_line = line.contains(&at) || (run.text.is_empty() && at == line.end);
+        if let Some(text) = text.as_deref().filter(|_| on_line) {
+            out.push((base + at, text.into()));
+        }
+        at += run.text.len() as u32;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -61,7 +61,11 @@ use tsify_next::Tsify;
 mod address;
 mod find;
 mod virtual_target;
+mod vocabulary;
 pub use find::{FindHit, FindMode, FindSkip, FindSpec};
+pub use vocabulary::wire_tag_of;
+#[cfg(feature = "mutations")]
+pub use vocabulary::MUTATION_NAMES;
 #[cfg(all(feature = "schema", feature = "mutations"))]
 pub mod schema;
 pub use address::{address_forms, Address, AddressForm, AddressKind, GrammarError, StyleFamily};
@@ -739,6 +743,10 @@ pub enum Mutation {
         url: String,
         #[serde(default)]
         page: Option<PageId>,
+        /// v92 (engine ADR 1394) — a link to this text anchor (a
+        /// `HyperlinkTextDestination` id; wins over `page` and `url`).
+        #[serde(default)]
+        anchor: Option<String>,
     },
     /// v0.71.13 — insert a footnote (ADR 163): its reference at story char
     /// `offset` (contiguous char offsets, the `InsertHyperlink` address
@@ -799,6 +807,10 @@ pub enum Mutation {
         url: Option<String>,
         #[serde(default)]
         page: Option<PageId>,
+        /// v92 (engine ADR 1394) — send the link to this text anchor (a
+        /// `HyperlinkTextDestination` id; wins over `page` and `url`).
+        #[serde(default)]
+        anchor: Option<String>,
     },
     /// v0.71.13 — Update Table of Contents (ADR 165): rewrite TOC story
     /// `story_id` (one whose story or frame names a TOC style) from its
@@ -2712,260 +2724,115 @@ pub enum Mutation {
         control_id: String,
         index: u32,
     },
-}
-
-/// The wire op vocabulary, written once.
-///
-/// `discriminant` and [`MUTATION_NAMES`] come from this one list, so the
-/// enum's names and the enumerable roster of them cannot drift. Before
-/// it, `discriminant` was the only place the 117 ops were written down
-/// and it was not enumerable — anything that needed the POPULATION (the
-/// render sweep, the capability catalog, `state`'s op map) had to
-/// re-derive it, by scraping this function's match arms out of the
-/// source text or by hand-copying them into another repo. Both happened.
-#[cfg(feature = "mutations")]
-macro_rules! mutation_vocabulary {
-    ($($variant:ident,)*) => {
-        impl Mutation {
-            /// Short string discriminant for logging + `NotImplemented`
-            /// errors. PascalCase, matching the variant; the WIRE spells
-            /// it camelCase — see [`Mutation::wire_tag`].
-            pub fn discriminant(&self) -> &'static str {
-                match self {
-                    $(Self::$variant { .. } => stringify!($variant),)*
-                }
-            }
-        }
-
-        /// Every wire op, PascalCase. The population `discriminant`
-        /// names one at a time.
-        pub const MUTATION_NAMES: &[&str] = &[$(stringify!($variant),)*];
-    };
-}
-
-#[cfg(feature = "mutations")]
-mutation_vocabulary! {
-    InsertText,
-    DeleteRange,
-    ApplyStyle,
-    InsertField,
-    InsertAnchoredFrame,
-    InsertHyperlink,
-    InsertFootnote,
-    DeleteFootnote,
-    DeleteHyperlink,
-    InsertItemHyperlink,
-    EditHyperlink,
-    UpdateTableOfContents,
-    GenerateIndex,
-    UpdateCrossReferences,
-    InsertNote,
-    EditNote,
-    DeleteNote,
-    AcceptTrackedChange,
-    RejectTrackedChange,
-    ConvertNoteToText,
-    CreateBookmark,
-    DeleteBookmark,
-    RenameBookmark,
-    MoveBookmark,
-    InsertEndnote,
-    DeleteEndnote,
-    ConvertFootnoteToEndnote,
-    SetFieldValue,
-    PlaceImage,
-    ReplaceImageBytes,
-    RelinkImage,
-    MoveFrame,
-    ResizeFrame,
-    LinkFrames,
-    UnlinkFrames,
-    InsertPage,
-    DeletePage,
-    SetFacingPages,
-    ResizePage,
-    InsertFrame,
-    InsertTextFrame,
-    DeleteFrame,
-    InsertLine,
-    InsertPath,
-    SetDocumentDefaults,
-    SetTextDefaults,
-    SetColorSettings,
-    SetProofSetup,
-    ImportSwatchLibrary,
-    SetInkSetting,
-    SetUseStandardLabForSpots,
-    PathPointInsert,
-    PathPointRemove,
-    PathOpenAt,
-    OutlineStroke,
-    OffsetPath,
-    SimplifyPath,
-    ClosePath,
-    JoinPaths,
-    PasteInto,
-    ReleaseFrom,
-    ReorderElement,
-    ApplyOpacityMask,
-    ReleaseOpacityMask,
-    AttachTextToPath,
-    DetachTextFromPath,
-    CreateGroup,
-    DissolveGroup,
-    DuplicateElements,
-    PasteElements,
-    SetGroupTransform,
-    SetPluginMetadata,
-    SetPageMetadata,
-    SetDocumentMetadata,
-    CreateTextVariable,
-    DeleteTextVariable,
-    CreateXmlTag,
-    DeleteXmlTag,
-    TagItem,
-    UntagItem,
-    TagRange,
-    UntagRange,
-    SetXmlAttribute,
-    PathPointCurveType,
-    PathPointSet,
-    Batch,
-    BindCreated,
-    LayerSetVisible,
-    LayerSetLocked,
-    LayerSetPrintable,
-    LayerSetName,
-    LayerMove,
-    LayerInsert,
-    LayerRemove,
-    SetElementProperty,
-    Set,
-    ClearProperty,
-    PathfinderBoolean,
-    PathfinderDivide,
-    PathfinderTrim,
-    PathfinderMerge,
-    PathfinderCrop,
-    PathfinderOutline,
-    PathfinderMinusBack,
-    PathfinderFaces,
-    CreateSwatch,
-    EditSwatch,
-    DeleteSwatch,
-    CreateGradient,
-    EditGradient,
-    DeleteGradient,
-    CreateColorGroup,
-    EditColorGroup,
-    DeleteColorGroup,
-    CreateNumberingList,
-    EditNumberingList,
-    DeleteNumberingList,
-    CreateParagraphStyle,
-    RenameParagraphStyle,
-    DeleteParagraphStyle,
-    CreateCharacterStyle,
-    RenameCharacterStyle,
-    DeleteCharacterStyle,
-    CreateObjectStyle,
-    RenameObjectStyle,
-    DeleteObjectStyle,
-    CreateCellStyle,
-    RenameCellStyle,
-    DeleteCellStyle,
-    CreateTableStyle,
-    RenameTableStyle,
-    DeleteTableStyle,
-    SetStyleProperty,
-    SetStyleBasedOn,
-    SetListLevel,
-    RestartNumbering,
-    FindReplace,
-    UpdateFields,
-    InsertTextAnchor,
-    DeleteTextAnchor,
-    InsertCrossReference,
-    InsertTableOfContents,
-    InsertIndexMarker,
-    RecordChange,
-    AcceptChange,
-    RejectChange,
-    InsertComment,
-    ReplyComment,
-    ResolveComment,
-    DeleteComment,
-    EditComment,
-    InsertCommentThread,
-    SetCommentAnchor,
-    SetPerson,
-    SetTheme,
-    SetThemeColor,
-    SetThemeFonts,
-    CreateThemeFromSwatches,
-    SetStyleThemeFont,
-    InsertOval,
-    InsertGuide,
-    MoveGuide,
-    DeleteGuide,
-    SetConditionVisible,
-    SetFlowGrowRule,
-    ActivateConditionSet,
-    ApplyMasterToPage,
-    DuplicatePage,
-    MovePage,
-    PlacePage,
-    CreateSymbol,
-    RedefineSymbol,
-    PlaceSymbolInstance,
-    BreakSymbolLink,
-    DeleteSymbol,
-    ExpandAppearance,
-    OnMaster,
-    CreateMaster,
-    DeleteMaster,
-    RenameMaster,
-    SetPageOverrides,
-    OverrideMasterItems,
-    InsertSection,
-    EditSection,
-    DeleteSection,
-    SetRowHeight,
-    SetColumnWidth,
-    InsertTableRow,
-    DeleteTableRow,
-    InsertTableColumn,
-    DeleteTableColumn,
-    InsertHeaderRow,
-    RemoveHeaderRow,
-    InsertFooterRow,
-    RemoveFooterRow,
-    SetCellSpan,
-    InsertTable,
-    DeleteTable,
-    SetContentControlValue,
-    ToggleContentControl,
-    ChooseContentControlItem,
-}
-
-#[cfg(feature = "mutations")]
-impl Mutation {
-    /// The op's tag as it travels on the wire — what `serde` writes for
-    /// `#[serde(tag = "op", rename_all = "camelCase")]`, and therefore
-    /// the spelling every surface addresses it by. `wire_tag_of` is the
-    /// same rule applied to a name from [`MUTATION_NAMES`].
-    pub fn wire_tag(&self) -> String {
-        wire_tag_of(self.discriminant())
-    }
-}
-
-/// PascalCase → camelCase, serde's rule for a variant name: lowercase
-/// the first character and leave the rest alone. Pinned against real
-/// serde output by `wire_tags_are_what_serde_writes`.
-pub fn wire_tag_of(name: &str) -> String {
-    let mut chars = name.chars();
-    match chars.next() {
-        Some(first) => first.to_lowercase().collect::<String>() + chars.as_str(),
-        None => String::new(),
-    }
+    /// v92 (engine ADR 1394) — Replace Font: every use of `family` (of its
+    /// face `style` only, when given) is set in `withFamily` (and
+    /// `withStyle`, when given; else each use keeps its style): the
+    /// paragraph and character styles that hold the face, then the runs
+    /// whose face is still the old one. Undoable in one step; refused when
+    /// nothing asks for the face.
+    ReplaceFont {
+        family: String,
+        #[serde(default)]
+        style: Option<String>,
+        with_family: String,
+        #[serde(default)]
+        with_style: Option<String>,
+    },
+    /// v92 (engine ADR 1394) — re-aim bookmark `bookmark_id` at page
+    /// `page` (through a page destination of its own, as a new bookmark
+    /// goes) or at the existing destination `destination` (a text anchor,
+    /// a page destination). Its name, place and the bookmarks under it
+    /// stay, so a bookmark whose destination went missing is repaired
+    /// without losing its children; a page destination nothing goes to any
+    /// more is dropped. Undoable in one step.
+    SetBookmarkDestination {
+        bookmark_id: String,
+        #[serde(default)]
+        page: Option<PageId>,
+        #[serde(default)]
+        destination: Option<String>,
+    },
+    /// v92 (engine ADR 1394) — a new article `name`: the page items
+    /// `members` (each a `Self` id or a `kind:id` address, as every article
+    /// member) in reading order, at `index` among the articles (the end
+    /// when absent). The model mints the article's id and reports it in the
+    /// reply. Undoable in one step.
+    CreateArticle {
+        name: String,
+        #[serde(default)]
+        members: Vec<String>,
+        #[serde(default)]
+        index: Option<u32>,
+    },
+    /// v92 (engine ADR 1394) — rename article `article_id`. Undoable in one
+    /// step.
+    RenameArticle {
+        article_id: String,
+        name: String,
+    },
+    /// v92 (engine ADR 1394) — delete article `article_id`; its members stay
+    /// on their pages. Undoable in one step.
+    DeleteArticle {
+        article_id: String,
+    },
+    /// v92 (engine ADR 1394) — add page item `item` to article `article_id`
+    /// at `index` in its reading order (the end when absent); refused when
+    /// it is already a member. Undoable in one step.
+    AddArticleMember {
+        article_id: String,
+        item: String,
+        #[serde(default)]
+        index: Option<u32>,
+    },
+    /// v92 (engine ADR 1394) — take page item `item` out of article
+    /// `article_id`. Undoable in one step.
+    RemoveArticleMember {
+        article_id: String,
+        item: String,
+    },
+    /// v92 (engine ADR 1394) — move member `item` of article `article_id` to
+    /// `index` in its reading order (clamped to its end). Undoable in one
+    /// step.
+    MoveArticleMember {
+        article_id: String,
+        item: String,
+        index: u32,
+    },
+    /// v92 (engine ADR 1394) — anchor the existing frame `frame_id` (a text
+    /// or graphic frame on a page) in story `story_id` at char `offset`
+    /// (the `InsertAnchoredFrame` address space; `paragraph` says which
+    /// paragraph an offset at a break stands in): it leaves the page and
+    /// becomes an anchored object, keeping its id, look, picture or story.
+    /// `position` `"custom"` places it from the anchor by (`x_offset`,
+    /// `y_offset`) pt; `"inline"` (the default) makes it a character of
+    /// its line. Refused for a threaded text frame, a group's member and a
+    /// text frame in its own story. Undoable in one step.
+    AnchorFrame {
+        frame_id: String,
+        story_id: String,
+        offset: u32,
+        #[serde(default)]
+        paragraph: Option<u32>,
+        #[serde(default)]
+        position: Option<String>,
+        #[serde(default)]
+        x_offset: f32,
+        #[serde(default)]
+        y_offset: f32,
+    },
+    /// v92 (engine ADR 1394) — Export Tagging: style `style_id`'s tag for
+    /// export `export_type` (`PDF`, or `EPUB` for EPUB and HTML), `tag` and
+    /// an EPUB/HTML `class`; neither removes the mapping (the exporter's
+    /// default then). A paragraph style takes its PDF tag only (the
+    /// `paragraphStylePdfExportTag` property); a character style takes
+    /// both types. Read with the `exportTags` lookup. Undoable in one
+    /// step.
+    SetStyleExportTag {
+        style_id: String,
+        export_type: String,
+        #[serde(default)]
+        tag: Option<String>,
+        #[serde(default)]
+        class: Option<String>,
+    },
 }

@@ -312,15 +312,17 @@ pub enum ReadCommand {
         #[arg(long)]
         aspect: Option<String>,
     },
-    /// The direct editor's lookups (engine ADR 1390): a glyph coverage, a
-    /// range's numbering, a table's shape, condition, swatch and gradient
-    /// use, the text fields and variables.
+    /// The direct editor's lookups (engine ADRs 1390, 1394): a glyph
+    /// coverage, a range's numbering, a table's shape, condition, swatch and
+    /// gradient use, the text fields and variables, the cross-references, a
+    /// text wrap's outline, the styles' export tags.
     Lookup {
         #[command(flatten)]
         on: ReadTarget,
         /// The query, as JSON: `{"kind":"table","tableId":"u12"}`,
         /// `{"kind":"conditionUsage"}`, `{"kind":"glyphCoverage","family":
-        /// "Minion Pro","text":"ſ"}`, ….
+        /// "Minion Pro","text":"ſ"}`, `{"kind":"wrapContour","itemId":
+        /// "rectangle:u5"}`, ….
         query: String,
     },
     /// What deleting pages takes with it (engine ADR 1390): the threads it

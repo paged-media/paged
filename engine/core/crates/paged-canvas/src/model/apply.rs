@@ -541,6 +541,7 @@ impl CanvasModel {
                                 next: Box::new(m),
                             },
                             label: None,
+                            at_ms: None,
                         });
                         self.redo_log.clear();
                         Ok(outcome)
@@ -1126,6 +1127,7 @@ impl CanvasModel {
                 inverse: applied.inverse.clone(),
             },
             label: None,
+            at_ms: None,
         });
         self.redo_log.clear();
         Ok(MutationOutcome {
@@ -1302,6 +1304,7 @@ impl CanvasModel {
                     applied_seq,
                     kind: LoggedMutation::Defaults { prev, next },
                     label: None,
+                    at_ms: None,
                 });
                 continue;
             }
@@ -1383,6 +1386,7 @@ impl CanvasModel {
                 applied_seq,
                 kind: LoggedMutation::Composite(entries),
                 label: None,
+                at_ms: None,
             });
         }
         self.redo_log.clear();

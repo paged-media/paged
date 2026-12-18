@@ -281,6 +281,110 @@ pub(super) fn apply_move_bookmark(
     )
 }
 
+/// Engine ADR 1394 — re-aim bookmark `bookmark_id`: to page `page` through
+/// a page destination of its own (`dest_id`), as a new bookmark goes, or to
+/// the existing destination `destination`. Its name, its place and the
+/// bookmarks under it stay; a page destination nothing goes to any more is
+/// dropped, as a deleted bookmark's is. A bookmark whose destination is
+/// missing is re-aimed the same way, its children kept.
+pub(super) fn apply_set_bookmark_destination(
+    doc: &mut Document,
+    bookmark_id: &str,
+    destination: Option<&str>,
+    page: Option<&str>,
+    dest_id: &str,
+) -> Result<AppliedOperation, OperationError> {
+    let i = position(doc, bookmark_id)?;
+    let before = capture(doc);
+    let target = match (destination, page) {
+        (Some(d), _) => {
+            // A destination of the document's, or a text anchor a story
+            // holds (registered, as a link to it registers it).
+            if !doc
+                .designmap
+                .hyperlink_destinations
+                .iter()
+                .any(|x| x.self_id == d)
+            {
+                let Ok(Some(mirror)) = super::hyperlink::text_anchor_destination(doc, d) else {
+                    return Err(OperationError::CollectionEntryNotFound {
+                        collection: "hyperlinkDestinations".to_string(),
+                        id: d.to_string(),
+                    });
+                };
+                doc.designmap.hyperlink_destinations.push(mirror);
+            }
+            d.to_string()
+        }
+        (None, Some(pid)) => {
+            let exists = doc.spreads.iter().any(|parsed| {
+                parsed
+                    .spread
+                    .pages
+                    .iter()
+                    .any(|p| p.self_id.as_deref() == Some(pid))
+            });
+            if !exists {
+                return Err(OperationError::NodeNotFound(NodeId::Page(pid.to_string())));
+            }
+            if doc
+                .designmap
+                .hyperlink_destinations
+                .iter()
+                .any(|x| x.self_id == dest_id)
+            {
+                return Err(OperationError::DuplicateNodeId {
+                    id: dest_id.to_string(),
+                });
+            }
+            doc.designmap
+                .hyperlink_destinations
+                .push(HyperlinkDestination {
+                    self_id: dest_id.to_string(),
+                    kind: HyperlinkDestinationKind::Page(pid.to_string()),
+                });
+            dest_id.to_string()
+        }
+        (None, None) => {
+            return Err(OperationError::InvalidParent {
+                parent: NodeId::Document(String::new()),
+                child_kind: "bookmark re-aimed at neither a page nor a destination".to_string(),
+            })
+        }
+    };
+    let dm = &mut doc.designmap;
+    let old = std::mem::replace(&mut dm.bookmarks[i].destination, Some(target));
+    // The page destination it went to, when nothing else goes there now.
+    if let Some(old) = old {
+        let used = dm
+            .bookmarks
+            .iter()
+            .any(|b| b.destination.as_deref() == Some(old.as_str()))
+            || dm
+                .hyperlinks
+                .iter()
+                .any(|h| h.destination.as_deref() == Some(old.as_str()))
+            || dm
+                .cross_references
+                .iter()
+                .any(|x| x.destination.as_deref() == Some(old.as_str()));
+        if !used {
+            dm.hyperlink_destinations.retain(|d| {
+                !(d.self_id == old && matches!(d.kind, HyperlinkDestinationKind::Page(_)))
+            });
+        }
+    }
+    applied(
+        Operation::SetBookmarkDestination {
+            bookmark_id: bookmark_id.to_string(),
+            destination: destination.map(str::to_string),
+            page: page.map(str::to_string),
+            dest_id: dest_id.to_string(),
+        },
+        before,
+    )
+}
+
 pub(super) fn apply_delete_bookmark(
     doc: &mut Document,
     bookmark_id: &str,

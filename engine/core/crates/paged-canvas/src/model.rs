@@ -32,6 +32,9 @@ pub mod virtual_set;
 // Engine ADR 1389 — `ClearProperty`, beside the `Set` it resolves to.
 #[path = "virtual_set/clear.rs"]
 mod virtual_set_clear;
+// The style definitions' reads, beside the `Set` they answer.
+#[path = "virtual_set/style_read.rs"]
+mod virtual_set_style_read;
 /// Engine ADR 1022 — Word's fields, cross-references, tables of contents.
 #[path = "word_structure.rs"]
 pub(crate) mod word_structure;
@@ -45,7 +48,7 @@ mod element_properties;
 mod fonts;
 mod history;
 mod load;
-mod lowering;
+pub(crate) mod lowering;
 mod object_rows;
 mod package;
 mod page_item_entries;

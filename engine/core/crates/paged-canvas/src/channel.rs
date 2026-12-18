@@ -43,7 +43,9 @@ mod export_wire;
 pub use export_wire::{ExportPdfWireOptions, ExportedLinkWire};
 mod story_grow;
 pub use story_grow::StoryGrowRule;
+mod fonts;
 pub mod protocol_history;
+pub use fonts::{FontAlert, FontFaceResolution, FontSummary, FontUse};
 mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
 
@@ -217,7 +219,7 @@ pub struct MintedElement {
 }
 
 /// v77 (engine ADR 1030) — one named undo step on the wire.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]
 pub struct UndoLogEntryWire {
@@ -232,6 +234,29 @@ pub struct UndoLogEntryWire {
     /// the step.
     #[serde(default)]
     pub key: Option<String>,
+    /// v92 (engine ADR 1394) — the story the step edited: a text edit's,
+    /// a range write's, a text frame's. History groups typing by it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub story_id: Option<String>,
+    /// v92 (engine ADR 1394) — the page the step's text or item is on now
+    /// (the step's paragraph's, else the item's); absent when it is on
+    /// none (overset text, the pasteboard, a document setting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub page_id: Option<String>,
+    /// v92 (engine ADR 1394) — the text the step typed, deleted or
+    /// formatted, whitespace collapsed, at most 40 characters (an ellipsis
+    /// after a longer one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub snippet: Option<String>,
+    /// v92 (engine ADR 1394) — when the step was last written, in
+    /// milliseconds since the Unix epoch (the host's clock); a step undone
+    /// and redone keeps its time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub at: Option<f64>,
 }
 
 impl From<crate::model::UndoLogEntry> for UndoLogEntryWire {
@@ -240,6 +265,10 @@ impl From<crate::model::UndoLogEntry> for UndoLogEntryWire {
             applied_seq: e.applied_seq,
             label: e.label.text,
             key: e.label.key,
+            story_id: e.story_id,
+            page_id: e.page_id,
+            snippet: e.snippet,
+            at: e.at_ms,
         }
     }
 }
@@ -3678,85 +3707,6 @@ pub struct TableStyleSummary {
     pub self_id: String,
     pub name: String,
     pub based_on: Option<String>,
-}
-
-/// SDK Phase 5 (v1 sweep) — one font family/style entry derived
-/// from the document's content. The parse layer doesn't carry a
-/// font registry — fonts are referenced from runs + paragraph
-/// styles. The accessor walks them and dedups; the result is the
-/// set of typefaces *used* by the document.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct FontSummary {
-    /// Family name (`"Open Sans"`, `"Helvetica Neue"`, …). Used as
-    /// the row react-key.
-    pub family: String,
-    /// Number of runs/styles that reference this family. Surfaces
-    /// "this font is used N times" without a full audit pass.
-    pub reference_count: u32,
-    /// panels.md gap 4 — `true` when the family can't be resolved to
-    /// face bytes by the worker's font registry (`BytesResolver`),
-    /// so the renderer substituted a fallback. The Fonts/Preflight
-    /// panel flags these in red. `false` means at least one style of
-    /// the family resolved.
-    ///
-    /// `embedded` is intentionally omitted: IDML packages reference
-    /// fonts by name (the `Fonts/Font_*.xml` resource carries no face
-    /// bytes), so the engine can't honestly say whether a font is
-    /// "embedded" — only whether it's installed/registered. Surfacing
-    /// a fabricated `embedded` flag would mislead the panel.
-    #[serde(default)]
-    pub is_missing: bool,
-    /// W1.23 — the distinct style strings observed for this family,
-    /// sorted. Populated from the document's own `FontStyle` strings
-    /// (character runs + paragraph/character style defaults) unioned
-    /// with the styles registered for the family via `RegisterFont`.
-    /// The glyphs / fonts panel renders these as the per-family style
-    /// list. Additive field (rides v35) — `#[serde(default)]` keeps the
-    /// wire backward-compatible, so an older consumer that doesn't know
-    /// the field reads an empty list.
-    #[serde(default)]
-    pub styles: Vec<String>,
-    /// v91 (engine ADR 1389) — each face the text asks of the family (its
-    /// style, `None` for unstyled runs) and the face that sets it: the
-    /// family's own, or, for a missing family, the fallback face's family
-    /// and style.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[tsify(optional)]
-    pub faces: Vec<FontFaceResolution>,
-}
-
-/// v91 (engine ADR 1389) — a face the text asks for and the face that sets
-/// it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct FontFaceResolution {
-    /// The style the runs ask for (`Bold`, `Italic`, …); `None` unstyled.
-    pub requested_style: Option<String>,
-    /// The family and style of the face that sets them; `None` when no
-    /// face does (no fallback face either) or its name cannot be read.
-    pub resolved_family: Option<String>,
-    pub resolved_style: Option<String>,
-    /// The face is not the family's own: a substitute sets the text.
-    pub substituted: bool,
-    /// Runs set in this face.
-    pub runs: u32,
-}
-
-/// v91 (engine ADR 1389) — a missing face, as a load reports it: the family
-/// and style the text asks for, the face that sets it instead, and how
-/// many runs.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct FontAlert {
-    pub family: String,
-    pub requested_style: Option<String>,
-    pub resolved_family: Option<String>,
-    pub resolved_style: Option<String>,
-    pub runs: u32,
 }
 
 /// SDK Phase 5 (v1 sweep) — resolved colour readout for a single
