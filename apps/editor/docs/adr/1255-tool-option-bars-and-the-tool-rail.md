@@ -3,12 +3,15 @@
 - **Status:** Accepted 2026-12-18. Implements CB-2c of
   [`direct-layout-plan.md`](../direct-layout-plan.md) (the tool-option bars of ch09 and the rail
   of ch07 and ch10) on the bar contract of [ADR 1254](1254-direct-layout-control-bar.md).
-- **Scope:** extensions ADR 348, amendment 3 (plugin-sdk and plugin-api 0.74.3-canary.168,
-  API_VERSION 0.2.612); `packages/shell/src/chrome/control-bar/tool-options.tsx`,
-  `packages/shell/src/chrome/ToolOptionsPopover.tsx` (`ToolOptionControl`),
+- **Scope:** extensions ADR 348, amendment 3 (plugin-sdk and plugin-api 0.74.3-canary.170,
+  API_VERSION 0.2.614); `packages/shell/src/chrome/control-bar/tool-options.tsx`,
+  `packages/shell/src/chrome/tool-option-control.tsx` (`ToolOptionControl`),
+  `packages/shell/src/chrome/ToolOptionsPopover.tsx` (the popover and the context toolbar's row,
+  their fields loaded on demand),
   `packages/shell/src/tools/tool-options.ts`; the Polygon, Pencil and Measure tools of
   `packages/tools`; the rail, `packages/shell/src/chrome/rail/` (`arrangement.ts`,
-  `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.30, 09.31, 09.33, 09.34, 09.36); ch10 (10.01–10.06).
+  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.04, 09.05, 09.28, 09.29, 09.30, 09.31, 09.32, 09.33, 09.34, 09.36); ch10
+  (10.01–10.06).
 
 ## Context
 
@@ -76,9 +79,14 @@ inset only while Star is on), offers presets beside a field and lets a tool show
    family is named by `ToolContribution.family`, else by the first member of its group that names
    one, else by the group's default tool. The core tools name the brief's five core families
    (Selection; Type and paths; Frames and shapes; Transform and cut; Color and view), with their
-   sub-sections and notes. Draw's and Image's tools keep their slots and name no family yet: their
-   families (10.07–10.21) are a later track's, so a Draw tool in a core slot (Flare beside the
-   shapes, the Knife beside the Scissors) is listed with the core family until it names its own.
+   sub-sections and notes. Draw's and Image's tools keep their slots; those in a core slot name a
+   family of their own module (Draw · Regions and cuts beside the Scissors, Image · Inspect and
+   slice beside the Eyedropper), so the core card lists them apart, under that name. Their full
+   families (10.07–10.21) are a later track's.
+   The rail reads what a card lists as it draws (`familyToolsOf`); the card (`family-card.ts`), the
+   flyout's items (`SlotFlyout.tsx`), the torn-off palette and a tool's option fields
+   (`tool-option-control.tsx`) load on demand, prefetched by the first hover, press or focus on a
+   slot, so the editor's first paint carries none of them.
 10. **All tools** (loaded when first opened) lists every family by sub-section to pick a tool from
     or pin its slot, finds a tool by name or key, sets the layout and what a family opens with,
     orders the pins, and lists the planned tools, inert and without their reserved keys, under
@@ -95,8 +103,86 @@ inset only while Star is on), offers presets beside a field and lets a tool show
     as the rail's foot and the mode switcher, so there is one zoom, one screen mode and one proof.
     The screen-mode menu takes the focus when it opens and gives it back to its button on Escape
     or a pick.
+13. **The frame tools share one set of options** (09.29), `paged.tool.frame`: Ratio and Fitting,
+    as host controls with a Shape switch that changes the tool within the family and a Content
+    readout ("Empty"). Ratio constrains the drag of all three frame tools. Fitting is a rule for a
+    later placement: the Rectangle Frame writes it as `frameFittingType` in the batch that makes
+    the frame, and loads no picture; a later `placeImage` without `fit` is fitted by that rule.
+    Fitting is offered on the Rectangle Frame only, because the engine keeps the rule on rectangles
+    alone. A tool's option spec names one settings namespace and the Polygon Frame's is the
+    polygon's, so these are bar controls, not tool options: Settings ▸ Tool options and the rail's
+    popover do not list them.
+14. **Frames and shapes share the polygon** (10.03). The Polygon Frame and the Polygon read one set,
+    `paged.tool.polygon` (`polygonOptionsOf`): sides and star inset. A Next drag readout on all six
+    frame and shape bars names what the next drag makes ("Empty 6-sided frame", "Painted 6-sided
+    polygon"). Draw's Flare moves from the core's `shape` slot to a Draw slot `flare`, keeping its
+    family (Draw · Repeat and space), so the shape flyout holds the core's shapes only.
+15. **The Type tool's bar is the text defaults** (09.28): its two gestures (Click: Place caret;
+    Drag: New frame) as readouts, then Style, Font and Size over `documentMeta().textDefaults`,
+    and Reset. A change writes one `setTextDefaults` merged with the current values (the mutation
+    replaces every field), one undo step; a new text frame is set in them. Both groups give way
+    while text is selected, whose own controls the bar shows. The Font list is the document's
+    fonts, as the Character controls' is.
+16. **The Page tool acts on one page, its target** (09.04). On activation the target is the
+    selection's page, else the page nearest the view's centre, else the first; a click on a page
+    makes it the target (`pages/page-tool-state.ts`). The bar's Page readout ("7 of 96") and its
+    Preset (A4, A3, A5, Letter, Legal, Tabloid in either orientation; Custom otherwise), Width,
+    Height, Master, Insert after and Margins (which opens Margins and Columns) act on that page
+    alone; the controls are host controls in a module that loads on demand. A resize writes
+    `resizePage` on the one page, so a facing page keeps its size; Alt-click and Insert after write
+    `insertPage` after the target. Before a page changes, hovering highlights the physical page
+    under the pointer with its folio and size, and Alt adds the insertion edge in the gap after it
+    ("Insert after 7"); while a bar field has focus the target stays highlighted and in view.
+17. **The Artboard tool shows what a drag will do** (09.05). Board name and Snap to boards (on by
+    default) are tool options; X, Y, Size and the Alt-drag hint are host controls. Before a press,
+    over a handle of the selected board the tool names the handle, the edges it moves and
+    "Resize" with a resize cursor; over a board, its outline, "Move" and the move cursor. A moved
+    board snaps to its neighbours' edges. An Alt-drag shows the copy dashed where it would land,
+    with the original outlined, and Escape ends any drag with nothing written.
+18. **Shift+P names the selection's page first** (10.01): the Page tool's target, readout and
+    highlight are the selection's page before any insertion, so the page an Alt-click inserts
+    after is visible before it changes.
+19. **The Gradient tool's bar is the fill's ramp** (09.32): what a drag sets ("Frame fill"), the
+    tool's Mode, the fill's first and last stops as solid-colour chips, the selection's Angle and
+    Length, and Stops…. A chip pick rewrites the shared gradient as one `editGradient`; Stops…
+    opens the definition drawer, loaded on first use. Angle and Length are the shell's property
+    fields over `frameGradientFillAngle` and `frameGradientFillLength`, the paths a drag writes, so
+    a typed value is one undo step. Gradient Feather's bar is its opacity ramp, two tool options
+    (start and end opacity, 100 → 0 by default) that every feather drag writes into its stops;
+    Mesh's bar reads the selected points' colour ("Node color", or Mixed).
+20. **Ramps show before release** (10.05). A Gradient Swatch drag shows the selection's stops
+    along the axis at their positions, by name; a Feather drag labels each end with its opacity; a
+    Mesh hover rings the point a click would add; the Eyedropper names its sample scope (Pixel
+    color or Object appearance) beside the pointer. Held Space over the Feather pans and gives the
+    Feather back with its opacities and the slot's remembered member unchanged.
+21. **The Pen and Smooth show the next step** (10.02). From the second point the Pen marks the
+    first as the close point and lights it when the pointer is over it, beside the rubber band and
+    the live finish or cancel hint. Before a click over a path, Smooth shows what its tolerance
+    removes: those points, the redrawn portion and a count with the tolerance in the document's
+    unit, measured as the engine's simplify measures.
+22. **Transforms read at the pivot; Scissors shows its cut** (10.04). While Rotate, Scale or Shear
+    drags, the pivot is marked and the angle, size (in the document's unit) or skew reads before
+    and after, by the engine's own arithmetic (`handlers/pivot-readout.ts`); Escape or the release
+    removes it with the drag. A Scissors hover rings the point a click would cut at ("Cut here"),
+    found by the planner the click uses, so the cut lands where it was shown.
 
 ## Consequences
+
+- 09.29 is not claimed: its test places a photograph in an elliptical frame by the chosen rule.
+  `paged_model::Oval` and `paged_model::Polygon` have no `frame_fitting`; the
+  `PropertyPath::FrameFittingType` setter (`paged-mutate`, `apply/set_property/image.rs`) has a
+  `NodeId::Rectangle` arm only; `apply_place_image` refuses `fit` on anything but a rectangle; and
+  `emit_oval_image` / `emit_polygon_image` stretch the picture with no named fit. The hollow
+  placeholder and painted shape previews wait for a fill primitive in the tool preview vocabulary.
+- The ramps are named, not painted: the tool preview vocabulary (`ToolPreviewShape`) has no
+  colour or paint fill. Smooth previews the engine's first step (points dropped at the tolerance),
+  not the curve refit after it. The pivot readout reads the first target; for an item inside a
+  group, Scale reads its page axes where the engine uses the group's.
+- `GestureHandler.hints()` (the Pen, Eyedropper, transforms, Smooth and Scissors give them) are
+  read by plugin-sdk's gesture DSL only; the shell shows no hint area yet, so the on-canvas labels
+  carry the studies.
+- 09.28's Leading and Columns are not on the bar: `TextDefaults` and `Mutation::SetTextDefaults`
+  hold no leading and no column count, and `insertTextFrame {pageId, bounds}` takes no columns.
 
 - The cockpit's context toolbar keeps its inline strip of the same fields until the flip.
 - Writing a readout notifies the tool's option subscribers on every measured move; the bar's
@@ -105,5 +191,6 @@ inset only while Star is on), offers presets beside a field and lets a tool show
   polygon. The e2e spec `gesture-polygon.spec.ts` switches Star on first.
 - The Direct Layout rail is narrower (54 px, one column); a user who wants the old toolbox picks
   Expanded once. The rail's foot (fill and stroke, proof, screen mode) is unchanged.
-- A Draw or Image tool that should leave a core card names its family; until then the core
-  cards of 10.03–10.05 list it (the regrouping those studies ask for is not done here).
+- A Draw or Image tool in a core slot is listed on that core card under its own module's family;
+  the regrouping of the module families (10.07–10.21) is a later track's. Draw's Flare has left
+  the core's shape slot (decision 14).

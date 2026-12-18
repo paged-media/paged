@@ -443,6 +443,19 @@ export const OBJECTS = defineMessages("data.objects", {
   variables: "Variables",
   variablesEmpty:
     "No variables yet. They appear once a source or a query defines them.",
+  // Direct Layout 30.02 — each list's search, and the way back from the
+  // workspace step a row opened.
+  findSource: "Find a source",
+  findQuery: "Find a query",
+  findBinding: "Find a binding",
+  findDataSet: "Find a data set",
+  findVariable: "Find a variable",
+  fromOverview: "From the Data overview",
+  readsFrom: "Reads {expr} from {query}",
+  inFrame: "In {frame} on p. {page}",
+  notPlaced: "Not placed on a page",
+  showFrame: "Show frame",
+  backToOverview: "Back to overview",
 });
 
 /** Template field problems (a filler reads them in the form). */

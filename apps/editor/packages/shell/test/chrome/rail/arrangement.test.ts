@@ -19,18 +19,21 @@
 
 // The rail's arrangement (chrome/rail/arrangement.ts, editor ADR 1255): the
 // stored preference, the slots a pinned or short rail draws, a slot's face
-// and a family's card.
+// and a family's card (chrome/rail/family-card.ts).
 
 import { describe, expect, test } from "bun:test";
 
 import {
   arrangeRail,
-  familyCardOf,
   familyNamer,
+  familyToolsOf,
   railFaceOf,
-  railInventory,
   railPrefsOf,
 } from "../../../src/chrome/rail/arrangement";
+import {
+  familyCardOf,
+  railInventory,
+} from "../../../src/chrome/rail/family-card";
 import type { SlotModel } from "../../../src/chrome/rail/model";
 import type { ToolContribution } from "../../../src/registries/tool";
 
@@ -166,6 +169,16 @@ describe("familyCardOf", () => {
     ]);
     expect(card.hint).toBe("The pivot stays visible.");
     expect(card.count).toBe(3);
+    // What the rail reads as it draws (a slot with more than one has a
+    // flyout): the card's tools, not yet arranged.
+    const listed = familyToolsOf(cut, scissors, tools, familyOf, all);
+    expect(listed.family).toBe(card.family);
+    expect(listed.members.map((t) => t.id)).toEqual([
+      "rotate",
+      "reshape",
+      "scissors",
+    ]);
+    expect(listed.others).toEqual([knife]);
   });
 
   test("the inventory lists each family once and the planned tools apart", () => {

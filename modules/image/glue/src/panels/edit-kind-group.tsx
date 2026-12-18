@@ -16,24 +16,49 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The raster context's control-bar group (image ADR 487): "Editing:
-// Pixels", "Editing: Mask · non-destructive", "Editing: Adjustment ·
-// non-destructive" — what the next edit inside the image changes, beside
-// the tool in hand, read from the session as it changes.
+// The raster context's Target (image ADR 487; Direct Layout 09.51–09.57):
+// "Editing: Pixels", "Editing: Mask · non-destructive", "Editing: Image
+// type · non-destructive" — what the next edit inside the image changes,
+// read from the session as it changes, and, on a layer with a mask, the
+// Pixels | Mask switch. It leads the bar, ahead of the tool in hand's
+// options, in the Direct Layout bar and the context toolbar alike.
 
+import type {
+  BundleHost,
+  ControlBarGroupProps,
+  Disposable,
+} from "@paged-media/plugin-api";
+import { BarSegments } from "@paged-media/panel-kit";
+import { t } from "@paged-media/strings";
 import { useSyncExternalStore, type ComponentType } from "react";
 
-import type { ControlBarGroupProps } from "@paged-media/plugin-api";
-
-import { editKindOf, type EditKind } from "../edit-kind";
+import { EDIT_KIND, editKindOf, type EditKind } from "../edit-kind";
+import type { EditTarget, LayerInfo } from "../engine";
 import type { ImageSession } from "../session";
 import { EditKindBadge } from "./sections/edit-kind-badge";
 
-/** The session's current edit kind (a string, so the snapshot is stable). */
-function editKindNow(session: ImageSession): EditKind {
+export const TARGET_GROUP_ID = "media.paged.image.controlBar.editKind";
+
+export interface TargetReading {
+  kind: EditKind;
+  layerKind: LayerInfo["kind"] | null;
+  index: number;
+  hasMask: boolean;
+  editTarget: EditTarget;
+}
+
+/** What the next edit changes, now. */
+export function targetOf(session: ImageSession): TargetReading {
   const layers = session.state().layers;
   const active = layers.layers.find((l) => l.index === layers.active);
-  return editKindOf(active, layers.editTarget ?? "pixels");
+  const editTarget = layers.editTarget ?? "pixels";
+  return {
+    kind: editKindOf(active, editTarget),
+    layerKind: active?.kind ?? null,
+    index: layers.active,
+    hasMask: !!active?.hasMask,
+    editTarget,
+  };
 }
 
 export function makeEditKindGroup(
@@ -43,10 +68,56 @@ export function makeEditKindGroup(
     const sub = session.onDidChange(listener);
     return () => sub.dispose();
   };
-  const read = () => editKindNow(session);
-  const EditKindGroup = () => {
-    const kind = useSyncExternalStore(subscribe, read, read);
-    return <EditKindBadge kind={kind} />;
+  let key = "";
+  let last = targetOf(session);
+  const read = () => {
+    const next = targetOf(session);
+    const k = JSON.stringify(next);
+    if (k !== key) {
+      key = k;
+      last = next;
+    }
+    return last;
   };
-  return EditKindGroup;
+  const TargetGroup = () => {
+    const now = useSyncExternalStore(subscribe, read, read);
+    return (
+      <span
+        data-image-target={now.kind}
+        style={{ display: "inline-flex", gap: 4, alignItems: "center" }}
+      >
+        <EditKindBadge kind={now.kind} layerKind={now.layerKind} />
+        {now.hasMask && now.layerKind === "pixels" ? (
+          <BarSegments<EditTarget>
+            id="image.target"
+            label={t(EDIT_KIND.target)}
+            value={now.editTarget}
+            options={[
+              { value: "pixels", label: t(EDIT_KIND.pixels) },
+              { value: "mask", label: t(EDIT_KIND.mask) },
+            ]}
+            onChange={(v) => void session.setEditTarget(now.index, v)}
+          />
+        ) : null}
+      </span>
+    );
+  };
+  return TargetGroup;
+}
+
+/** Register the Target: first in the image's bar, never folded. */
+export function contributeTargetGroup(
+  host: BundleHost,
+  session: ImageSession,
+): Disposable | null {
+  if (!host.supports("contribute.controlBarGroup@1")) return null;
+  return host.contribute.controlBarGroup({
+    id: TARGET_GROUP_ID,
+    title: t(EDIT_KIND.target),
+    scope: { editContext: "rasterImage" },
+    order: 0,
+    priority: 100,
+    collapse: "never",
+    render: makeEditKindGroup(session),
+  });
 }

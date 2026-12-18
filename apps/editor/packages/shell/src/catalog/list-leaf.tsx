@@ -36,6 +36,10 @@
 //   · The focused row keeps the focus when the rows re-render in a new
 //     order (a move, its undo): rows are keyed by id, and a row the DOM
 //     moved under the focus takes it back.
+//   · A focus request (`openPanel(id, { focus })`, extensions ADR 348
+//     amendment 4) shows its row — in the search it names, or the one the
+//     list has unless that hides the row — highlights it, scrolls it into
+//     view and focuses it, once.
 
 import {
   useLayoutEffect,
@@ -234,6 +238,25 @@ function parseListFilter(
     : null;
 }
 
+/** Amendment 4 — the row a focus request names, as the leaf ids it. */
+export interface ListLeafFocusRequest {
+  id: string;
+  seq: number;
+  query?: string;
+}
+
+function parseFocusRequest(
+  props: Record<string, unknown>,
+): ListLeafFocusRequest | null {
+  const r = props.focusRequest as ListLeafFocusRequest | undefined;
+  return r &&
+    typeof r === "object" &&
+    typeof r.id === "string" &&
+    typeof r.seq === "number"
+    ? r
+    : null;
+}
+
 /** The select button of row `id` inside `root`. */
 function rowButton(root: HTMLElement | null, id: string): HTMLElement | null {
   if (!root) return null;
@@ -304,9 +327,17 @@ export function ListLeaf({ props }: LeafProps) {
     text: "",
     count: 0,
   });
+  // Amendment 4 — the focus request taken last, and the row it named.
+  const [focusSeq, setFocusSeq] = useState(0);
+  const [focusTarget, setFocusTarget] = useState<{
+    id: string;
+    seq: number;
+  } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   // The row that holds the focus, kept across re-renders that move it.
   const focusedRef = useRef<string | null>(null);
+  // The focus request whose row has had the focus (its effect runs once).
+  const focusDoneRef = useRef(0);
 
   const items: unknown[] = Array.isArray(props.items)
     ? (props.items as unknown[])
@@ -358,21 +389,53 @@ export function ListLeaf({ props }: LeafProps) {
   // whole-list affair, so it waits until nothing narrows.
   const narrowed =
     query.trim() !== "" || (filter != null && filterValue !== null);
-  const kept = items
-    .map((row, i) => ({ row, i }))
-    .filter(({ row, i }) => {
-      if (filter && filterValue !== null) {
-        const v = fieldAt(row, filter.field);
-        if (v == null || String(v) !== filterValue) return false;
-      }
-      if (!search || query.trim() === "") return true;
-      const words = [
-        labelOf(row, i),
-        fieldText(row, secondaryField) ?? "",
-        ...(search.fields ?? []).map((f) => fieldText(row, f) ?? ""),
-      ];
-      return rowMatches(query, words);
-    });
+  const inFilter = (row: unknown, value: string | null) => {
+    if (!filter || value === null) return true;
+    const v = fieldAt(row, filter.field);
+    return v != null && String(v) === value;
+  };
+  const inSearch = (row: unknown, i: number, words: string) => {
+    if (!search || words.trim() === "") return true;
+    return rowMatches(words, [
+      labelOf(row, i),
+      fieldText(row, secondaryField) ?? "",
+      ...(search.fields ?? []).map((f) => fieldText(row, f) ?? ""),
+    ]);
+  };
+  const keptBy = (words: string, value: string | null) =>
+    items
+      .map((row, i) => ({ row, i }))
+      .filter(({ row, i }) => inFilter(row, value) && inSearch(row, i, words));
+
+  // Amendment 4 — a new focus request for a row of this list: show the
+  // row (its search, or ours unless that hides it; no filter that hides
+  // it; a window that reaches it), highlight it; the effect below focuses
+  // it once it is drawn.
+  const focusRequest = parseFocusRequest(props);
+  const onFocusDone =
+    typeof props.onFocusDone === "function"
+      ? (props.onFocusDone as (seq: number) => void)
+      : null;
+  const requested =
+    focusRequest && focusRequest.seq !== focusSeq
+      ? items.findIndex((row, i) => idOf(row, i) === focusRequest.id)
+      : -1;
+  if (focusRequest && requested >= 0) {
+    const row = items[requested];
+    const words =
+      focusRequest.query ?? (inSearch(row, requested, query) ? query : "");
+    const value = inFilter(row, filterValue) ? filterValue : null;
+    const at = keptBy(words, value).findIndex(({ i }) => i === requested);
+    setFocusSeq(focusRequest.seq);
+    if (words !== query) setQuery(words);
+    if (value !== filterValue) setFilterValue(value);
+    if (at >= shown)
+      setShown(Math.ceil((at + 1) / LIST_ROW_PAGE) * LIST_ROW_PAGE);
+    setActiveId(focusRequest.id);
+    setFocusTarget({ id: focusRequest.id, seq: focusRequest.seq });
+  }
+
+  const kept = keptBy(query, filterValue);
   const visible = kept.slice(0, shown);
   const places = visible.map(({ row, i }) => {
     const id = idOf(row, i);
@@ -400,6 +463,19 @@ export function ListLeaf({ props }: LeafProps) {
     focusedRef.current = id;
     rowButton(rootRef.current, id)?.focus();
   };
+
+  // Amendment 4 — the requested row, once drawn: in view and focused, then
+  // the request is done.
+  useLayoutEffect(() => {
+    if (!focusTarget || focusDoneRef.current === focusTarget.seq) return;
+    const button = rowButton(rootRef.current, focusTarget.id);
+    if (!button) return;
+    focusDoneRef.current = focusTarget.seq;
+    focusedRef.current = focusTarget.id;
+    button.scrollIntoView?.({ block: "nearest" });
+    button.focus();
+    onFocusDone?.(focusTarget.seq);
+  });
 
   // A row the DOM moved (a reorder, its undo) loses the focus in a browser;
   // give it back to the row that had it.

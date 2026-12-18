@@ -55,6 +55,7 @@ import { WorkflowSteps } from "./data-workflow";
 import { compactSteps, StepSelector } from "./step-selector";
 import { makeDatasetPanel } from "./dataset-panel";
 import { OutputScope } from "./output-scope";
+import { OverviewReturn } from "./overview-return";
 import { makePaginationPanel } from "./pagination-panel";
 import { makeQueryPanel } from "./query-panel";
 import { makeSourcesPanel } from "./sources-panel";
@@ -132,6 +133,9 @@ export function makeWorkspacePanel(
             controls={body}
             onGo={setStep}
           />
+        )}
+        {request.from !== undefined && (
+          <OverviewReturn host={host} session={session} from={request.from} />
         )}
         <div
           role={narrow ? "group" : "tabpanel"}

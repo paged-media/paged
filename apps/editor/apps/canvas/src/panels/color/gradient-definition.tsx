@@ -126,7 +126,9 @@ interface Draft {
   stops: RampStop[];
 }
 
-function draftOf(d: GradientDetail): Draft {
+/** The definition as a draft (the Gradient tool's bar changes one stop of
+ *  it and writes it back through `updateGradient`, Direct Layout 09.32). */
+export function draftOf(d: GradientDetail): Draft {
   return {
     name: d.name,
     kind: d.kind,

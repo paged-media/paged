@@ -45,6 +45,7 @@ import type {
 
 import type { ImageSession } from "./session";
 import type { SelectionShapeKind } from "./selection-machine";
+import { bumpSelection, selectionCombine } from "./bar/state";
 import { modeFromModifiers } from "./selection-machine";
 import {
   imageToPage as toPage,
@@ -125,7 +126,10 @@ export function makeSelectionGesture(
     onPointerDown(e: CanvasPointerEvent) {
       const machine = session.selectionMachine();
       if (!machine || !e.pagePoint || !fit) return;
-      const mode = modeFromModifiers(e.modifiers);
+      const mode = modeFromModifiers(
+        e.modifiers,
+        selectionCombine(session).get(),
+      );
       const point = pageToImage(e.pagePoint);
       // An armed Curves eyedropper takes the click.
       if (session.takeCurvesPick(point)) return;
@@ -155,6 +159,7 @@ export function makeSelectionGesture(
           if (dx * dx + dy * dy <= tol * tol) {
             if (machine.polygonCommit()) session.refreshSelection();
             renderOverlay();
+            bumpSelection(session);
             return;
           }
         }
@@ -163,6 +168,7 @@ export function makeSelectionGesture(
         machine.begin(kind, point, mode);
       }
       renderOverlay();
+      bumpSelection(session);
     },
     onKey(e: KeyboardEvent) {
       const machine = session.selectionMachine();
@@ -189,6 +195,7 @@ export function makeSelectionGesture(
       }
       e.preventDefault();
       renderOverlay();
+      bumpSelection(session);
     },
     onPointerMove(e: CanvasPointerEvent) {
       const machine = session.selectionMachine();

@@ -1046,6 +1046,11 @@
       "owner": "media.paged.draw"
     },
     {
+      "id": "command:media.paged.draw.command.openRecipeOptions",
+      "kind": "command",
+      "owner": "media.paged.draw"
+    },
+    {
       "id": "command:media.paged.draw.command.outlineStroke",
       "kind": "command",
       "owner": "media.paged.draw"
