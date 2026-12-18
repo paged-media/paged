@@ -49,7 +49,7 @@ import type {
   Mutation,
   PageSummary,
 } from "@paged-media/client";
-import { refusalText } from "@paged-media/panel-kit";
+import { FieldSelect, refusalText } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { M as PANEL_TITLES } from "../panel-titles";
 
@@ -319,7 +319,7 @@ function ReferTo({
       </label>
       <label className="text-xs text-muted-foreground flex items-center gap-2">
         {strings.t(M.insertAs)}
-        <select
+        <FieldSelect
           className={field}
           style={line}
           value={referTo}
@@ -329,7 +329,7 @@ function ReferTo({
           <option value="pageNumber">{strings.t(M.asPage)}</option>
           <option value="text">{strings.t(M.asText)}</option>
           <option value="aboveBelow">{strings.t(M.asAboveBelow)}</option>
-        </select>
+        </FieldSelect>
       </label>
       {result !== null && (
         <div className="text-xs" data-xref-preview>

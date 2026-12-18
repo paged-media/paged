@@ -267,12 +267,12 @@ export function FillStrokeCluster() {
   // instead of a generic two-tone face.
   const [chipStops, setChipStops] = useState<RampStop[] | null>(null);
   const chipTarget = lastGradient ?? gradients[0]?.selfId ?? null;
+  // No target, no stops (set while rendering: the effect below only
+  // loads).
+  if (!chipTarget && chipStops !== null) setChipStops(null);
   useEffect(() => {
+    if (!chipTarget) return;
     let cancelled = false;
-    if (!chipTarget) {
-      setChipStops(null);
-      return;
-    }
     void client
       .gradientDetail(chipTarget)
       .then((d) => {
@@ -734,11 +734,11 @@ function Well({
 function useColorHex(ref: string | null): string | null {
   const client = useCanvasClient();
   const [hex, setHex] = useState<string | null>(null);
+  // No colour, no swatch (set while rendering: the effect below only
+  // loads).
+  if (!ref && hex !== null) setHex(null);
   useEffect(() => {
-    if (!ref) {
-      setHex(null);
-      return;
-    }
+    if (!ref) return;
     let cancelled = false;
     const load = () =>
       void client

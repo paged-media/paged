@@ -47,6 +47,7 @@ import type {
 import type { TemplateFieldKindInfo } from "@paged-media/plugin-api";
 import {
   FieldInput,
+  FieldSelect,
   NamedAs,
   StatusLine,
   refusalText,
@@ -63,6 +64,7 @@ import {
   useSetSessionRole,
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { TemplateFormPanel } from "./form-panel";
 import { PANEL, PREFLIGHT, findingText } from "./messages";
@@ -388,10 +390,12 @@ function FieldEditor({
     onDone(refused);
   };
 
+  // The row's title names its control (the editor sits in the panel's
+  // "Field" naming, which would otherwise name every row's control).
   const row = (title: string, control: ReactElement) => (
     <label style={{ display: "grid", gap: space[1], fontSize: 11.5 }}>
       <span style={{ fontWeight: 600 }}>{title}</span>
-      {control}
+      <NamedAs name={title}>{control}</NamedAs>
     </label>
   );
   const text = (
@@ -414,7 +418,7 @@ function FieldEditor({
       {row(strings.t(PANEL.label), text(label, setLabel, "label"))}
       {row(
         strings.t(PANEL.kind),
-        <select
+        <FieldSelect
           data-template-edit="kind"
           value={kind}
           onChange={(e) => setKind(e.currentTarget.value as Kind)}
@@ -425,7 +429,7 @@ function FieldEditor({
           {kinds.length ? (
             <option value="module">{strings.t(PANEL.kindModule)}</option>
           ) : null}
-        </select>,
+        </FieldSelect>,
       )}
       {kind === "text"
         ? row(
@@ -464,21 +468,21 @@ function FieldEditor({
             .map((c) => {
               const id = c.name ?? styleName(c.selfId);
               return (
-                <label key={c.selfId} style={{ fontSize: 11.5 }}>
-                  <input
-                    type="checkbox"
-                    data-template-style={id}
-                    checked={allowedStyles.includes(id)}
-                    onChange={(e) =>
-                      setAllowedStyles(
-                        e.currentTarget.checked
-                          ? [...allowedStyles, id]
-                          : allowedStyles.filter((x) => x !== id),
-                      )
-                    }
-                  />{" "}
+                <KitCheckbox
+                  key={c.selfId}
+                  data-template-style={id}
+                  checked={allowedStyles.includes(id)}
+                  onChange={(e) =>
+                    setAllowedStyles(
+                      e.currentTarget.checked
+                        ? [...allowedStyles, id]
+                        : allowedStyles.filter((x) => x !== id),
+                    )
+                  }
+                  labelProps={{ style: { fontSize: 11.5 } }}
+                >
                   {id}
-                </label>
+                </KitCheckbox>
               );
             })}
         </fieldset>
@@ -486,7 +490,7 @@ function FieldEditor({
       {kind === "text"
         ? row(
             strings.t(PANEL.breaks),
-            <select
+            <FieldSelect
               data-template-edit="breaks"
               value={breaks}
               onChange={(e) => setBreaks(e.currentTarget.value as Breaks | "")}
@@ -497,13 +501,13 @@ function FieldEditor({
               <option value="paragraph">
                 {strings.t(PANEL.breaksParagraph)}
               </option>
-            </select>,
+            </FieldSelect>,
           )
         : null}
       {kind === "module"
         ? row(
             strings.t(PANEL.moduleField),
-            <select
+            <FieldSelect
               data-template-edit="module"
               value={moduleKind}
               onChange={(e) => setModuleKind(e.currentTarget.value)}
@@ -513,7 +517,7 @@ function FieldEditor({
                   {k.title}
                 </option>
               ))}
-            </select>,
+            </FieldSelect>,
           )
         : null}
       {kind === "module"
@@ -521,35 +525,34 @@ function FieldEditor({
         : null}
       {row(strings.t(PANEL.group), text(group, setGroup, "group"))}
       {row(strings.t(PANEL.help), text(help, setHelp, "help"))}
-      <label style={{ fontSize: 11.5 }}>
-        <input
-          type="checkbox"
-          data-template-edit="required"
-          checked={required}
-          onChange={(e) => setRequired(e.currentTarget.checked)}
-        />{" "}
+      <KitCheckbox
+        data-template-edit="required"
+        checked={required}
+        onChange={(e) => setRequired(e.currentTarget.checked)}
+        labelProps={{ style: { fontSize: 11.5 } }}
+      >
         {strings.t(PANEL.required)}
-      </label>
+      </KitCheckbox>
       <fieldset style={{ border: 0, padding: 0, display: "grid", gap: 2 }}>
         <legend style={{ fontSize: 11.5, fontWeight: 600 }}>
           {strings.t(PANEL.fillerMayAlso)}
         </legend>
         {EXTRA.map(([perm, title]) => (
-          <label key={perm} style={{ fontSize: 11.5 }}>
-            <input
-              type="checkbox"
-              data-template-allow={perm}
-              checked={allow.includes(perm)}
-              onChange={(e) =>
-                setAllow(
-                  e.currentTarget.checked
-                    ? [...allow, perm]
-                    : allow.filter((p) => p !== perm),
-                )
-              }
-            />{" "}
+          <KitCheckbox
+            key={perm}
+            data-template-allow={perm}
+            checked={allow.includes(perm)}
+            onChange={(e) =>
+              setAllow(
+                e.currentTarget.checked
+                  ? [...allow, perm]
+                  : allow.filter((p) => p !== perm),
+              )
+            }
+            labelProps={{ style: { fontSize: 11.5 } }}
+          >
             {strings.t(title)}
-          </label>
+          </KitCheckbox>
         ))}
       </fieldset>
       <div style={{ display: "flex", gap: space[2] }}>
@@ -597,18 +600,18 @@ function DocumentDefaults({ version }: { version: unknown }): ReactElement {
     <section style={{ display: "grid", gap: space[1] }}>
       <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.everywhere)}</h3>
       {DOCUMENT.map(([perm, title]) => (
-        <label key={perm} style={{ fontSize: 11.5 }}>
-          <input
-            type="checkbox"
-            data-template-default={perm}
-            checked={(current.defaults ?? []).includes(perm)}
-            onChange={(e) => {
-              const on = e.currentTarget.checked;
-              asAuthor(() => void toggle(perm, on));
-            }}
-          />{" "}
+        <KitCheckbox
+          key={perm}
+          data-template-default={perm}
+          checked={(current.defaults ?? []).includes(perm)}
+          onChange={(e) => {
+            const on = e.currentTarget.checked;
+            asAuthor(() => void toggle(perm, on));
+          }}
+          labelProps={{ style: { fontSize: 11.5 } }}
+        >
           {strings.t(title)}
-        </label>
+        </KitCheckbox>
       ))}
       <StatusLine tone="error" attr="data-template-default-problem">
         {message}
@@ -651,18 +654,17 @@ function PageGrant({ version }: { version: unknown }): ReactElement | null {
   return (
     <section style={{ display: "grid", gap: space[1] }}>
       <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.thisPage)}</h3>
-      <label style={{ fontSize: 11.5 }}>
-        <input
-          type="checkbox"
-          data-template-page-copies
-          checked={open}
-          onChange={(e) => {
-            const on = e.currentTarget.checked;
-            asAuthor(() => void toggle(on));
-          }}
-        />{" "}
+      <KitCheckbox
+        data-template-page-copies
+        checked={open}
+        onChange={(e) => {
+          const on = e.currentTarget.checked;
+          asAuthor(() => void toggle(on));
+        }}
+        labelProps={{ style: { fontSize: 11.5 } }}
+      >
         {strings.t(PANEL.pageCopies)}
-      </label>
+      </KitCheckbox>
       <StatusLine tone="error" attr="data-template-page-problem">
         {message}
       </StatusLine>
@@ -1084,7 +1086,7 @@ export function TemplatePanel(): ReactElement {
               {strings.t(PANEL.previewHeading)}
             </h3>
             <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
-              <select
+              <FieldSelect
                 data-template-preview-width
                 aria-label={strings.t(PANEL.previewWidth)}
                 value={previewPx}
@@ -1095,7 +1097,7 @@ export function TemplatePanel(): ReactElement {
                     {strings.t(title, { px })}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
               <button
                 type="button"
                 data-template-role="preview"

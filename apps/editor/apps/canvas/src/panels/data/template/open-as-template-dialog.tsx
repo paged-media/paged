@@ -53,6 +53,7 @@ import type {
 } from "@paged-media/shell";
 import { StatusLine, color, radius, refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 const M = defineMessages("app.openAsTemplate", {
   command: "Open as template…",
@@ -264,32 +265,32 @@ function OpenAsTemplateForm(): ReactElement {
           >
             {fields.map((f) => (
               <li key={f.field.name} data-open-as-template-field={f.field.name}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={!skipped.includes(f.field.name)}
-                    onChange={(e) =>
-                      setSkipped(
-                        e.currentTarget.checked
-                          ? skipped.filter((n) => n !== f.field.name)
-                          : [...skipped, f.field.name],
-                      )
-                    }
-                  />{" "}
-                  <strong>{f.field.label ?? f.field.name}</strong>{" "}
-                  <span style={{ color: color.mutedFg }}>
-                    {KIND_NAMES[f.field.kind]
-                      ? strings.t(KIND_NAMES[f.field.kind]!)
-                      : f.field.kind}{" "}
-                    — {targetText(f, strings.t)}
-                  </span>{" "}
-                  <span
-                    data-open-as-template-status={f.field.name}
-                    style={{ color: color.mutedFg, fontStyle: "italic" }}
-                  >
-                    ({status(f)})
+                <KitCheckbox
+                  checked={!skipped.includes(f.field.name)}
+                  onChange={(e) =>
+                    setSkipped(
+                      e.currentTarget.checked
+                        ? skipped.filter((n) => n !== f.field.name)
+                        : [...skipped, f.field.name],
+                    )
+                  }
+                >
+                  <span>
+                    <strong>{f.field.label ?? f.field.name}</strong>{" "}
+                    <span style={{ color: color.mutedFg }}>
+                      {KIND_NAMES[f.field.kind]
+                        ? strings.t(KIND_NAMES[f.field.kind]!)
+                        : f.field.kind}{" "}
+                      — {targetText(f, strings.t)}
+                    </span>{" "}
+                    <span
+                      data-open-as-template-status={f.field.name}
+                      style={{ color: color.mutedFg, fontStyle: "italic" }}
+                    >
+                      ({status(f)})
+                    </span>
                   </span>
-                </label>
+                </KitCheckbox>
               </li>
             ))}
           </ul>

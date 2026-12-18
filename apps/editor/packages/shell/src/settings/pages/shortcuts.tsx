@@ -36,6 +36,7 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 import { prettyKey } from "../../chrome/menu/accelerators";
 import {
@@ -264,7 +265,7 @@ export function ShortcutLookup() {
         />
         <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
           <span>{t(SHORTCUTS.context)}</span>
-          <select
+          <FieldSelect
             data-shortcut-context=""
             value={context}
             onChange={(e) => setContext(e.currentTarget.value)}
@@ -276,7 +277,7 @@ export function ShortcutLookup() {
                 {c}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         <button
           ref={recorder}

@@ -46,6 +46,7 @@ import {
 } from "@paged-media/shell";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { Slider } from "@paged-media/ui";
 
 import { SCREEN_CALIBRATION_OPEN } from "./screen-calibration-command";
 
@@ -229,15 +230,14 @@ export function CalibrationForm({ apply }: { apply: boolean }) {
           style={{ ...barStyle, width: rendered }}
         />
       </div>
-      <input
-        type="range"
+      <Slider
         data-calibration-slider=""
         aria-label={strings.t(M.bar)}
         min={BAR_MIN_PX}
         max={Math.max(BAR_MIN_PX, room)}
         step={1}
         value={rendered}
-        onChange={(e) => setBar(Number(e.target.value))}
+        onChange={setBar}
         style={{ width: "100%" }}
       />
       <p data-calibration-density="" style={metaStyle}>
