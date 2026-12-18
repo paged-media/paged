@@ -80,6 +80,7 @@ export {
 } from "./states";
 export {
   FIELD_STATE,
+  fieldStateReveal,
   fieldStateText,
   isFieldStateReadOnly,
   type FieldValueState,

@@ -65,6 +65,7 @@ import {
   STYLE_OPTIONS_PANEL,
   targetStyleOptions,
 } from "../panels/styles/style-options-panel";
+import { installSourceReveal } from "../panels/inspector/source-reveal";
 import { createEditorNativeDocumentBackend } from "../plugins/plugin-native-document";
 import { CodeEditor } from "@paged-media/ui";
 import { HostColorPicker } from "../plugins/plugin-color-picker";
@@ -153,6 +154,9 @@ export function PluginBundles() {
   // through an effect event, as the undo routing reads it.
   const exitStack = useEditContextStack();
   const liveExitStack = useEffectEvent(() => exitStack);
+  // A field's inherited value shows its style's definition (Direct Layout
+  // ch32 "Inherited").
+  useEffect(() => installSourceReveal(scope), [scope]);
   useEffect(() => {
     const {
       bindingProviders,

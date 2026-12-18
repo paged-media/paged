@@ -1054,10 +1054,44 @@ export function NumericField(props: NumericFieldProps) {
           >
             <Icon name="ui-database" size={10} />
           </span>
+        ) : fieldState.state === "mixed" && (fieldState.count ?? 0) > 1 ? (
+          // Mixed, and over how many values (Direct Layout ch32 "Mixed").
+          <span
+            data-badge="mixed"
+            title={stateText}
+            className="inline-flex items-center px-[4px] text-[10px]"
+            style={{
+              color: "var(--pg-muted-fg)",
+              fontVariantNumeric: "tabular-nums",
+            }}
+            aria-hidden="true"
+          >
+            {fieldState.count}
+          </span>
         ) : null}
         <span id={stateId} className="sr-only" data-field-state-text="">
           {stateText}
         </span>
+        {(fieldState.state === "inherited" || fieldState.state === "bound") &&
+        fieldState.reveal ? (
+          // The definition the value comes from, shown without applying it.
+          <button
+            type="button"
+            data-field-reveal=""
+            aria-label={strings.t(FIELD_STATE.reveal, {
+              source: fieldState.source,
+            })}
+            title={strings.t(FIELD_STATE.reveal, {
+              source: fieldState.source,
+            })}
+            className="inline-flex items-center px-[4px] bg-transparent"
+            style={{ color: "var(--pg-link)", border: "none" }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={fieldState.reveal}
+          >
+            <Icon name="ui-detail" size={11} />
+          </button>
+        ) : null}
       </>
     ) : null;
   const reset =

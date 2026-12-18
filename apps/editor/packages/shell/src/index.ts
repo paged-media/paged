@@ -1681,10 +1681,12 @@ export {
   clearPropertyMutation,
   lockOwnerOf,
   provenanceOf,
+  setSourceReveal,
   usePropertyProvenance,
   useResetProperty,
   withProvenance,
   type PropertyProvenance,
+  type SourceRevealDoor,
 } from "./catalog/property-provenance";
 export type {
   ShellObjectModelHost,

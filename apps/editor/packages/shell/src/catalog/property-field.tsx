@@ -928,7 +928,8 @@ export function PropertyField(props: PropertyFieldProps) {
           .join(" ")
       : String(v),
   );
-  if (numeric && !seam && standing && standing.state !== "mixed") {
+  // Mixed goes too: the field names it with its count (Direct Layout ch32).
+  if (numeric && !seam && standing) {
     chrome.fieldState = standing;
     if (reset && standing.state === "local") chrome.onReset = () => reset();
   }
