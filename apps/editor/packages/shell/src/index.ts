@@ -1553,12 +1553,7 @@ export {
   type StatusTone,
   type PanelStatus,
 } from "./components/cockpit/kit";
-export {
-  AIAssistant,
-  type AssistantKind,
-} from "./components/cockpit/ai-assistant";
-// Editor ADR 1241 amendment — the one consent card, also the Script panel's.
-export { ConsentCard } from "./components/cockpit/ai-proposals";
+// The AI Assistant panel and its consent card: `@paged-media/shell/ai-assistant-ui`.
 export type { ClaudeRequest, ConsentPatch } from "./ai/proposal-session";
 export {
   assistantSession,

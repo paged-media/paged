@@ -22,8 +22,11 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { AIAssistant } from "@paged-media/shell";
-import { GenerateImagePanel, ModelsPanel } from "../lazy-panels";
+import {
+  AIAssistantPanel,
+  GenerateImagePanel,
+  ModelsPanel,
+} from "../lazy-panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
@@ -36,7 +39,7 @@ export const ML_PANELS = {
     get title() {
       return t(M.aiAssistant);
     },
-    component: AIAssistant,
+    component: AIAssistantPanel,
     defaultDock: "right",
     defaultGroup: "properties",
   },

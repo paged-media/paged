@@ -51,7 +51,6 @@ import { useRef, useState, useSyncExternalStore } from "react";
 
 import {
   aiUnavailableText,
-  ConsentCard,
   createValueStore,
   describeAiError,
   plainSummary,
@@ -64,6 +63,7 @@ import {
   useEditorScope,
   type ClaudeRequest,
 } from "@paged-media/shell";
+import { ConsentCard } from "@paged-media/shell/ai-assistant-ui";
 import type { CanvasClient } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
