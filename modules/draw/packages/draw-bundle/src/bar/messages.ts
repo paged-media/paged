@@ -94,6 +94,8 @@ export const BAR = defineMessages("draw.bar", {
   // 09.43 — type on a path.
   story: "Story",
   storyNone: "No free story",
+  storyNoneTitle:
+    "Only a story that flows in no frame can run along a path: delete a text frame to free its story.",
   destination: "Destination",
   destinationNone: "Select a path",
   text: "Text",
@@ -106,6 +108,10 @@ export const BAR = defineMessages("draw.bar", {
   previewAttach: "Preview",
   cancelPreview: "Cancel",
   ineligible: "Pick a rectangle, line or polygon to run the story along.",
+  carriesText: "This path carries a story already.",
+  flip: "Reading direction",
+  forward: "Along the path",
+  reversed: "Reversed",
   // 09.44 — repeat editing.
   mode: "Mode",
   radial: "Radial",

@@ -34,7 +34,12 @@ import type {
 import { t } from "@paged-media/strings";
 
 import { VECTOR_GRAPHIC_CONTEXT } from "../edit-context";
-import { DRAW_TOOL_IDS, REPEAT_TOOL_IDS, SYMBOLISM_TOOL_IDS } from "../tools";
+import {
+  DRAW_TOOL_IDS,
+  REPEAT_TOOL_IDS,
+  SYMBOLISM_TOOL_IDS,
+  TEXT_ON_PATH_TOOL_IDS,
+} from "../tools";
 import {
   ANCHOR_GROUP,
   anchorControls,
@@ -64,6 +69,12 @@ import {
   symbolControls,
   type SymbolBar,
 } from "./symbol-bar";
+import {
+  TYPE_PATH_GROUP,
+  createTypePathBar,
+  typePathControls,
+  type TypePathBar,
+} from "./type-path-bar";
 
 /** The host's context of a tool in hand. */
 export const toolContext = (toolId: string): string =>
@@ -75,6 +86,7 @@ export interface DrawBar {
   repeat: RepeatBar;
   symbol: SymbolBar;
   region: RegionBar;
+  typePath: TypePathBar;
 }
 
 export function createDrawBar(host: BundleHost): DrawBar {
@@ -83,6 +95,7 @@ export function createDrawBar(host: BundleHost): DrawBar {
     repeat: createRepeatBar(host),
     symbol: createSymbolBar(host),
     region: createRegionBar(host),
+    typePath: createTypePathBar(host),
   };
 }
 
@@ -139,6 +152,13 @@ export function drawBarContributions(
         priority: 90,
       },
       {
+        id: TYPE_PATH_GROUP,
+        label: t(BAR.typePathGroup),
+        contexts: TEXT_ON_PATH_TOOL_IDS.map(toolContext),
+        order: 10,
+        priority: 90,
+      },
+      {
         id: SYMBOL_GROUP,
         label: t(BAR.symbolGroup),
         contexts: SYMBOLISM_TOOL_IDS.map(toolContext),
@@ -152,6 +172,7 @@ export function drawBarContributions(
       ...repeatControls(host, bar.repeat),
       ...symbolControls(host, bar.symbol),
       ...regionControls(host, bar.region),
+      ...typePathControls(host, bar.typePath),
     ],
   };
 }
