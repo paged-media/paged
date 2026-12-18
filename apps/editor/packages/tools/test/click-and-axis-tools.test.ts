@@ -43,7 +43,7 @@ import { createGradientFeatherHandler } from "../src/handlers/gradient-feather-t
 import { createGradientSwatchHandler } from "../src/handlers/gradient-tool";
 import { createScissorsHandler } from "../src/handlers/scissors-tool";
 import { createSmoothHandler } from "../src/handlers/smooth-tool";
-import { harness, leaves, previews, quietWarnings } from "./support";
+import { harness, leaves, quietWarnings } from "./support";
 
 const PATH = { kind: "polygon", id: "p1" } as ElementId;
 const SQUARE = {
@@ -172,7 +172,13 @@ describe("Gradient Swatch tool", () => {
       .drag({ from: [100, 100], to: [100, 200] })
       .settle();
     expectOneCommit(fake, mark);
-    expect(previews(fake).at(-1)).toEqual({
+    // The axis leads the drag's preview (the ramp, or the note that the
+    // fill is no gradient, follows it: Direct Layout 10.05).
+    const last = fake
+      .previews()
+      .filter((p) => p !== null)
+      .at(-1);
+    expect(Array.isArray(last) ? last[0] : last).toEqual({
       pageId: "page-1",
       points: [
         [100, 100],

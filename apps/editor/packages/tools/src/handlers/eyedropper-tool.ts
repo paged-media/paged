@@ -41,6 +41,11 @@
 // `eyedropper-sample.ts`; the arithmetic lives there too. This file is
 // only the wiring: pointer → snapshot → pixel → mutations.
 //
+// Direct Layout 10.05 (editor ADR 1255): the SCOPE is named before the
+// click. While the pointer is over a page, a label beside it says what a
+// click samples ("Samples: Pixel color" or "Object appearance"), and the
+// tool's hints say the same for the host's status area.
+//
 // HOW THE PIXEL IS OBTAINED, and its honest cost. There is no
 // raster-readback door: the page renders to an `OffscreenCanvas` inside
 // the worker, so the main thread cannot `getImageData` it. What DOES
@@ -64,6 +69,7 @@
 // convention), so sampling the same pixel twice reuses one swatch
 // instead of growing the document on every click.
 
+import type { GestureHint } from "@paged-media/plugin-api";
 import type {
   CanvasPointerEvent,
   GestureHandler,
@@ -77,7 +83,7 @@ import {
   type SampledRgb,
   type SwatchLike,
 } from "./eyedropper-sample";
-import { CLICK_DRAG_THRESHOLD_PX } from "./shared";
+import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
 import {
   SAMPLE_SIZES,
   averageRgba8,
@@ -95,6 +101,7 @@ import type { ElementId } from "@paged-media/client";
 import type { ToolOptionField } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 
+import { EYEDROPPER_SCOPE } from "../feedback-messages";
 import { EYEDROPPER_TOOL } from "../messages";
 
 export const EYEDROPPER_TOOL_ID = "paged.tool.eyedropper";
@@ -289,6 +296,27 @@ export function eyedropperSampleSizeOf(paged: PagedEditor): SampleSize {
 export function eyedropperModeOf(paged: PagedEditor): EyedropperMode {
   const raw = paged.toolSettings?.getValue(EYEDROPPER_TOOL_ID, "mode");
   return raw === "object" ? "object" : "pixel";
+}
+
+/** The overlay layer of the scope label, and its offset from the pointer
+ *  (screen px, right of and below the cursor). */
+export const EYEDROPPER_SCOPE_LAYER = "paged.tool.eyedropper.scope";
+const SCOPE_OFFSET_PX: readonly [number, number] = [16, 28];
+
+/** What a click samples, in the user's words: the mode's name. */
+export function eyedropperScopeWord(mode: EyedropperMode): string {
+  return t(mode === "object" ? EYEDROPPER_TOOL.object : EYEDROPPER_TOOL.pixel);
+}
+
+/** The tool's hints: the scope a click samples, and in Object appearance
+ *  the Alt-click that only reviews. */
+export function eyedropperHints(mode: EyedropperMode): GestureHint[] {
+  const out: GestureHint[] = [
+    { label: t(EYEDROPPER_SCOPE.click, { scope: eyedropperScopeWord(mode) }) },
+  ];
+  if (mode === "object")
+    out.push({ label: t(EYEDROPPER_SCOPE.review), keys: ["alt"] });
+  return out;
 }
 
 // The last style an Alt+click sampled, held for inspection: one per editor,
@@ -514,16 +542,50 @@ export function createEyedropperHandler(): GestureHandler {
   let contextPress: { taken: Promise<boolean>; secondary: boolean } | null =
     null;
 
+  // A button is down: the label is for the hover before a click.
+  let pressed = false;
+
+  /** Name the scope beside the pointer while it is over a page. */
+  const showScope = (e: CanvasPointerEvent) => {
+    const signals = paged?.overlaySignals;
+    if (!paged || !signals) return;
+    if (pressed || !e.pageId || !e.pagePoint) {
+      signals.removeOverlayLayer?.(EYEDROPPER_SCOPE_LAYER);
+      return;
+    }
+    const k = pxToPt(paged, 1);
+    signals.setOverlayLayer?.(EYEDROPPER_SCOPE_LAYER, [
+      {
+        kind: "text",
+        pageId: e.pageId,
+        x: e.pagePoint[0] + SCOPE_OFFSET_PX[0] * k,
+        y: e.pagePoint[1] + SCOPE_OFFSET_PX[1] * k,
+        text: t(EYEDROPPER_SCOPE.samples, {
+          scope: eyedropperScopeWord(eyedropperModeOf(paged)),
+        }),
+        size: 11,
+        background: true,
+      },
+    ]);
+  };
+
   return {
     onActivate(p) {
       paged = p;
     },
     onDeactivate() {
+      paged?.overlaySignals.removeOverlayLayer?.(EYEDROPPER_SCOPE_LAYER);
       paged = null;
       sampling = false;
       contextPress = null;
+      pressed = false;
+    },
+    hints(): readonly GestureHint[] {
+      return paged ? eyedropperHints(eyedropperModeOf(paged)) : [];
     },
     onPointerDown(e) {
+      pressed = true;
+      paged?.overlaySignals.removeOverlayLayer?.(EYEDROPPER_SCOPE_LAYER);
       // Pixel sampling on the page happens on release, so a drag can be
       // rejected; a context that takes the sample takes it now.
       contextPress = null;
@@ -533,6 +595,7 @@ export function createEyedropperHandler(): GestureHandler {
       contextPress = { taken: offerToContext(e, secondary), secondary };
     },
     onPointerMove(e) {
+      if (!pressed) showScope(e);
       const press = contextPress;
       if (!press) return;
       void press.taken.then((taken) => {
@@ -541,6 +604,7 @@ export function createEyedropperHandler(): GestureHandler {
       });
     },
     onPointerUp(e) {
+      pressed = false;
       const press = contextPress;
       contextPress = null;
       const page = () => {
