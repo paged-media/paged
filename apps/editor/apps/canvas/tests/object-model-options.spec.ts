@@ -71,16 +71,37 @@ async function roundTrip(
   return field;
 }
 
+/** The layout fixture, opened through the file input: the React path,
+ *  which gives the editor its document, so a command that needs one (File
+ *  ▸ Publication setup…) applies. */
+async function openLayout(page: Page): Promise<void> {
+  await page.setInputFiles('input[type="file"]', fixture("layout"));
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (
+              globalThis as unknown as {
+                __canvas: {
+                  registries: {
+                    commands: { applicability(id: string): { state: string } };
+                  };
+                };
+              }
+            ).__canvas.registries.commands.applicability(
+              "paged.file.publicationSetup",
+            ).state,
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe("here");
+}
+
 /** File ▸ Publication setup… at `section` (the Document setup, Margins
  *  and columns and Color settings panels are its sections since Direct
  *  Layout 18.05). */
 async function openSetup(page: Page, section: string): Promise<void> {
-  await page.waitForFunction(() =>
-    Boolean(
-      (globalThis as unknown as { __canvas?: { registries?: unknown } })
-        .__canvas?.registries,
-    ),
-  );
   await page.evaluate(
     (s) =>
       (
@@ -280,7 +301,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
   test("OM-OPT-6 — Publication setup's Document section: bleed is staged, Apply writes it on doc as one undo step; Bind to data… targets doc @feat:layout-model.spreads-pages @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("layout"));
+    await openLayout(page);
     await openSetup(page, "document");
     const panel = page.locator('[data-document-setup-panel="ready"]');
     const before = await objGet(page, "doc", "documentBleedTop");
@@ -312,7 +333,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
   }) => {
     // (Core 71 final: a `Set` that lowers to setColorSettings is one undo
     // step that restores the previous settings.)
-    await loadIdml(page, fixture("layout"));
+    await openLayout(page);
     await openSetup(page, "color");
     const intent = page.locator('[data-setting="intent"]');
     const was = await objGet(page, "doc", "renderingIntent");
@@ -328,7 +349,7 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
   test("OM-OPT-7 — Margins and columns: All pages stages, Apply writes ONE batch over every page = one undo @feat:layout-model.spreads-pages @feat:layout-model.text-columns @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("layout"));
+    await openLayout(page);
     await openSetup(page, "margins");
     const panel = page.locator('[data-margins-columns-panel="ready"]');
     await panel.locator("[data-page-select]").selectOption("__all__");
