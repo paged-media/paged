@@ -345,6 +345,16 @@ function activateDoc(
     // as the typed exportDocx reads it.
     if (!last) return (await exportPersisted()) ?? exportNative();
     const verbatim = { bytes: last.source, fileName: last.fileName };
+    // Direct Layout 26.01 — the export says so when it keeps the original.
+    const keepsOriginal = () => {
+      host.notify({
+        action: t(OUTLINE.exportWord),
+        outcome: "recoverable-failure",
+        reason: t(OUTLINE.keepsOriginal),
+        documentChanged: false,
+      });
+      return verbatim;
+    };
     // The persisted state wins: object-model writes advance the label's .docx.
     const frame = last.frameId ? (last.frameId as { id: string }).id : null;
     const state = frame
@@ -360,10 +370,10 @@ function activateDoc(
         host.log.warn(
           `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
         );
-        return verbatim;
+        return keepsOriginal();
       }
     }
-    if (last.storyIds.length === 0) return verbatim;
+    if (last.storyIds.length === 0) return keepsOriginal();
     try {
       const readStory = host.document.storyContent;
       // One read per story, merged in order into the one body the import
@@ -374,7 +384,7 @@ function activateDoc(
           host.document,
           id,
         )) as StoryContentLike | null;
-        if (!c) return verbatim;
+        if (!c) return keepsOriginal();
         contents.push(c);
       }
       const content = mergeSectionContents(contents, last.pouredParagraphs);
@@ -427,7 +437,7 @@ function activateDoc(
       host.log.warn(
         `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
       );
-      return verbatim;
+      return keepsOriginal();
     }
   }
 
@@ -553,6 +563,33 @@ function activateDoc(
       ...makeOutlinePanel(docStore, {
         insert: () => void pickAndIngest(),
         canInsert: () => host.supports("shell.pickFile@1"),
+        // Direct Layout 26.01 — the folio a shown heading landed on, and a
+        // Paged copy when the Word export would keep the original text.
+        pageInView: async () => {
+          if (!host.supports("viewport.pages@1")) return null;
+          const at = host.viewport.activePage();
+          if (!at) return null;
+          const pages = await host.document.collection<{
+            selfId: string;
+            name?: string;
+          }>("pages");
+          const i = pages.findIndex((p) => p.selfId === at);
+          return i < 0 ? null : (pages[i]!.name ?? String(i + 1));
+        },
+        ...(host.supports("shell.saveFile@1")
+          ? {
+              saveCopy: () =>
+                host.documents
+                  .exportPaged()
+                  .then((bytes) =>
+                    host.shell.saveFile({
+                      suggestedName: `${(docStore.get()?.fileName ?? "document").replace(/\.docx$/i, "")}.paged`,
+                      bytes,
+                    }),
+                  )
+                  .catch(() => false),
+            }
+          : {}),
         selectFrame: (frameId) =>
           void host.selection.set([frameId as ElementId]),
         // A heading click goes to the heading's text in the placed story.

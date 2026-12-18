@@ -136,6 +136,24 @@ target, applies the paragraph style read back, keeps atomic run content inside a
 run's text in place, and records that save-back works across sessions through the stored
 source part. The "Consequences" above that say otherwise are superseded there.
 
+## Amendment 2026-12-18 — the export line beside the filename (Direct Layout 26.01)
+
+The Document outline says what Word export will do in its sticky header, beside the filename, so it
+stays in view while the outline scrolls: "Your edits are written back into the .docx when you export
+it." when the text was captured, and "Word export keeps the original text. Save a Paged copy to keep
+your edits." (with Save a copy, `documents.exportPaged` through `shell.saveFile@1`) when it was not.
+An export that falls back to the original bytes — no captured text, or a save-back that failed —
+also says so as a notification at export. Headings that repeat their words are labelled by
+occurrence ("Fold tests · Second occurrence"), Find a heading filters them, a shown heading names the
+printed folio it landed on, and Styles and colors and Import details are folds behind their counts.
+A heading with direct formatting (a "docx direct format" style based on a heading style) counts as
+that heading.
+
+The study's acceptance asks for the "keeps the original text" warning while navigating to a
+heading. The two cannot hold at once: the warning means the document's text was not captured into a
+story, and heading navigation reveals text in that story; a save-back failure is known only at
+export. `test/panels/outline-occurrence.dom.test.tsx` holds the rest on the real engine.
+
 ## Related
 
 - [ADR 601](601-own-package-container.md), [ADR 600](600-docx-lowered-onto-native-model.md), [ADR 603](603-two-entry-points.md) — the container that carries untouched parts; the lowering that is diffed; where the source bytes come from

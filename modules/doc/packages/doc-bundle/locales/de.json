@@ -347,5 +347,17 @@
   "doc.word.refNotesHere": "Notizen in diesem Abschnitt",
   "doc.word.refNoNotes": "In diesem Abschnitt gibt es noch keine Notizen.",
   "doc.word.refReturn": "Zurück zur Einfügestelle",
-  "doc.word.refSectionPages": "Abschnitt {section} · Seiten {first}–{last}"
+  "doc.word.refSectionPages": "Abschnitt {section} · Seiten {first}–{last}",
+  "doc.outline.keepsOriginal": "Der Word-Export behält den Originaltext. Speichern Sie eine Paged-Kopie, um Ihre Änderungen zu behalten.",
+  "doc.outline.saveCopy": "Kopie speichern",
+  "doc.outline.headings": "Überschriften",
+  "doc.outline.findHeading": "Überschrift suchen",
+  "doc.outline.occurrenceFirst": "Erstes Vorkommen",
+  "doc.outline.occurrenceSecond": "Zweites Vorkommen",
+  "doc.outline.occurrenceThird": "Drittes Vorkommen",
+  "doc.outline.occurrenceN": "Vorkommen {n}",
+  "doc.outline.shownOn": "angezeigt auf S. {page}",
+  "doc.outline.stylesAndColors": "Stile und Farben · {count, plural, one {# Stil} other {# Stile}}",
+  "doc.outline.importDetails": "Importdetails · {count, plural, one {# Hinweis} other {# Hinweise}}",
+  "doc.outline.exportWord": "das Word-Dokument exportieren"
 }

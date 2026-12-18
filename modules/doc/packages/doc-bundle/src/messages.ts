@@ -45,6 +45,22 @@ export const OUTLINE = defineMessages("doc.outline", {
   live: "Your edits are written back into the .docx when you export it.",
   notCaptured:
     "Export writes the original .docx unchanged: this document's text was not captured.",
+  // Direct Layout 26.01 — the export line, the heading search, the folds.
+  keepsOriginal:
+    "Word export keeps the original text. Save a Paged copy to keep your edits.",
+  saveCopy: "Save a copy",
+  exportWord: "export the Word document",
+  headings: "Headings",
+  findHeading: "Find a heading",
+  occurrenceFirst: "First occurrence",
+  occurrenceSecond: "Second occurrence",
+  occurrenceThird: "Third occurrence",
+  occurrenceN: "Occurrence {n}",
+  shownOn: "shown on p. {page}",
+  stylesAndColors:
+    "Styles and colors · {count, plural, one {# style} other {# styles}}",
+  importDetails:
+    "Import details · {count, plural, one {# note} other {# notes}}",
   empty: "Insert a Word document to see its outline, styles and diagnostics.",
   paragraphs: "{count, plural, one {# paragraph} other {# paragraphs}}",
   tables: "{count, plural, one {# table} other {# tables}}",
