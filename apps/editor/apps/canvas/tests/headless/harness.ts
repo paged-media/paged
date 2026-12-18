@@ -223,6 +223,7 @@ import { COCKPIT_MENU_SEAMS } from "../../src/commands/cockpit-menus";
 import { buildCreateGuidesCommands } from "../../src/panels/pages/create-guides-dialog";
 import { buildPrintCommands } from "../../src/app/print-pdf";
 import { buildPackageCommands } from "../../src/app/package/package-command";
+import { buildPublicationSetupCommands } from "../../src/app/publication-setup/publication-setup-command";
 import { PAGED_FILE_SAVE_COPY } from "../../src/commands/app/ids";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
 import { editorObjectsOf } from "../../src/document/object-model";
@@ -1200,12 +1201,13 @@ export async function createHeadlessEditor(
       ),
       ...reflectCommands,
       ...buildBatchCommands(),
-      // Direct Layout DG — Layout ▸ Create guides… and File ▸ Package… open
-      // their dialogs; File ▸
+      // Direct Layout DG — Layout ▸ Create guides…, File ▸ Package… and
+      // File ▸ Publication setup… open their dialogs; File ▸
       // Print… hands the PDF to a print frame (recorded here); File ▸ Save a
       // copy… asks for a destination with the browser's picker (recorded).
       ...buildCreateGuidesCommands(),
       ...buildPackageCommands(),
+      ...buildPublicationSetupCommands(),
       ...buildPrintCommands({
         sourceName: () => null,
         print: async (bytes) => {
