@@ -228,3 +228,41 @@ More and its draft, Customize with Fractions, the pin door, the boundary, the ta
 
 Evidence: `apps/canvas/test/control-bar/object-contexts.dom.test.tsx` (DL-09.06, 09.07,
 09.08, 09.09, 09.10, 09.11, 09.12, 09.23, 09.24, 09.26, 09.77).
+
+## Amendment 2026-12-18 (MC-g: the workspaces' bars and the module bars)
+
+- **A workspace's context.** A workflow mode other than Design adds `paged.layout.mode:<id>`
+  as the LAST context while a document is open (`modeContext`, `useBarContexts` reads
+  `useOptionalWorkflowMode`). It is never primary: the selection's bar keeps its pins, order
+  and target chip in every workspace, and the mode's controls join it. Their place among the
+  selection's groups is their `order`; a control that applies only before a caret, or only
+  with one, says so with `availability` over the contexts (the bar drops an unavailable
+  control). Design adds nothing.
+- **Content (09.58, 09.59).** Before a caret: Story (Choose story… opens the Stories list;
+  with one text frame selected, Edit <its story> places the caret at its start), Browse (the
+  stories with a frame, counted), Find (Edit ▸ Find) and Manage (Paragraph styles) come
+  ahead of the selection's groups; Navigation (the story before or after, its first frame
+  revealed as the Stories panel reveals it) and View (Focus) follow them. No type setting is
+  offered without a caret. With a caret or a range the text bar is as it is in Design (the
+  same fields, order, target and range), and Story after it says whether the story fits or
+  the page it runs over on, from the last composition (`StorySummary.overset`, `pages`).
+- **Review (09.62).** Scope (This spread, the spread of the current page; or Document, where
+  threads on text count too), Filter (Open, All, Resolved), the thread in focus ("2 of 4")
+  with ‹ ›, Show pin (the camera goes to the pin's page; the selection stays), Reply (the
+  Comments panel on that thread), Resolve or Reopen (one undo step; a thread the filter no
+  longer keeps hands the focus to the next one) and Return (the Design workspace). The
+  thread in focus is the editor's one (`focusThread`), shared with the pins and the Comments
+  panel. No approval is offered: the editor has nowhere to store a decision, so the cockpit
+  Review toolbar's disabled Approve, Request changes and Compare versions chips are gone.
+  Review stays a placeholder mode (off the mode switcher and the workspace chooser); listing
+  it is not part of this amendment.
+- **A module's controls take the bar inside its context.** The Direct body's bar is the
+  control bar inside an entered edit context whose module contributed controls
+  (`ControlContribution`s for that context); the older context toolbar remains for a context
+  without any, until each module moves (tool options inside such a context are the tool
+  options track's).
+- **Module bars.** Word (doc ADR 613 amendment), and the other modules' amendments, record
+  their own groups.
+
+Evidence: `apps/canvas/test/control-bar/mode-bars.dom.test.tsx` (DL-09.58, 09.59, 09.62);
+`packages/shell/test/chrome/control-bar/bar-model.test.ts` (the mode context's place).
