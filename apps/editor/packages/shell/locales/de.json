@@ -1912,5 +1912,10 @@
   "shell.aiAssistant.local.documentFits": "Jeder Textabschnitt passt in seine Rahmen.",
   "shell.aiAssistant.local.documentOverset": "{count, plural, one {# Textabschnitt passt nicht in seine Rahmen.} other {# Textabschnitte passen nicht in ihre Rahmen.}}",
   "shell.aiAssistant.local.fitFailed": "Die Textanpassung konnte nicht gelesen werden: {reason}",
-  "shell.aiProposal.consentExcerpt": "der ausgewählte Text: „{text}“ ({words, plural, one {# Wort} other {# Wörter}})"
+  "shell.aiProposal.consentExcerpt": "der ausgewählte Text: „{text}“ ({words, plural, one {# Wort} other {# Wörter}})",
+  "shell.controlBar.unavailable": "Steuerelemente nicht verfügbar",
+  "shell.controlBar.retained": "Änderungen bleiben",
+  "shell.controlBar.retainedTitle": "Was Sie in {context} getan haben, ist noch da; das Neuladen der Steuerelemente ändert daran nichts",
+  "shell.controlBar.reviewChanges": "Änderungen prüfen",
+  "shell.controlBar.reviewChangesTitle": "{context} verlassen: die Änderungen bleiben erhalten, oder Sie werden zuerst gefragt, was mit ihnen geschehen soll"
 }
