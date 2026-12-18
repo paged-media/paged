@@ -123,7 +123,7 @@ batch C1 of the Direct Layout plan; plugin-sdk and plugin-api 0.74.3-canary.166,
 
 Amendment 2 named the tool-option fields; the editor's tool-option bars (editor ADR 1255) draw them
 as controls of the tool's context (`paged.layout.tool:<id>`) and found three things the contract
-did not yet say (plugin-sdk and plugin-api 0.74.3-canary.168, API_VERSION 0.2.612, renumbered on
+did not yet say (plugin-sdk and plugin-api 0.74.3-canary.169, API_VERSION 0.2.613, renumbered on
 landing).
 
 - **`tools.setReadout(toolId, key, value)`**: a readout field (`readout: true`) is written by the
