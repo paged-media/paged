@@ -38,6 +38,7 @@ import { focusCanvasViewport } from "../../focus/canvas-surface";
 import type { ToolContribution, ToolGroupId } from "../../registries/tool";
 import { TOOL_RAIL } from "../messages";
 import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
+import type { FamilyCard } from "./arrangement";
 import { formatShortcut, isPlanned, tooltipFor, type SlotModel } from "./model";
 import { popoverAnchor, type RailAnchor } from "./RailTooltip";
 import {
@@ -50,6 +51,10 @@ import {
   flyoutLabelStyle,
   flyoutShortcutStyle,
   tearOffStyle,
+  cardHeadStyle,
+  cardSectionStyle,
+  cardHintStyle,
+  cardEditStyle,
 } from "./styles";
 
 const LONG_PRESS_MS = 240;
@@ -57,22 +62,33 @@ const LONG_PRESS_MS = 240;
 export function ToolSlot({
   slot,
   face,
+  card,
+  temporary = false,
   activeGroup,
   effectiveTool,
   restricted,
   onPick,
   onTearOff,
+  onEditTools,
   onHint,
   onUnhint,
 }: {
   slot: SlotModel;
   face: ToolContribution;
+  /** The slot's family card (editor ADR 1255): the flyout lists the
+   *  family across its slots, by sub-section, with its note. Absent: the
+   *  slot's own members. */
+  card?: FamilyCard;
+  /** Drawn only for now (a specialist picked from All tools). */
+  temporary?: boolean;
   activeGroup: ToolGroupId | undefined;
   effectiveTool: string;
   /** Active edit context's declared tool set — tools outside it dim. */
   restricted?: Set<string> | null;
   onPick: (tool: ToolContribution) => void;
   onTearOff?: (group: ToolGroupId, pos: { x: number; y: number }) => void;
+  /** The card's Edit tools…: the rail's Customize. */
+  onEditTools?: () => void;
   /** Hover/focus — ask the rail to show this tool's tooltip. */
   onHint?: (tool: ToolContribution, anchor: RailAnchor) => void;
   onUnhint?: () => void;
@@ -108,7 +124,37 @@ export function ToolSlot({
     items: '[role="menuitem"]',
     typeahead: true,
   });
-  const hasFlyout = slot.members.length > 1;
+  // The flyout's rows: the card's sections and the other families' tools,
+  // or the slot's members.
+  const rows: Array<
+    | { kind: "head"; text: string; id: string }
+    | { kind: "tool"; tool: ToolContribution }
+  > = card
+    ? [
+        ...card.sections.flatMap((section) => [
+          ...(section.title
+            ? [
+                {
+                  kind: "head" as const,
+                  text: section.title,
+                  id: `s:${section.title}`,
+                },
+              ]
+            : []),
+          ...section.tools.map((tool) => ({ kind: "tool" as const, tool })),
+        ]),
+        ...card.others.flatMap((other) => [
+          {
+            kind: "head" as const,
+            text: other.family,
+            id: `f:${other.family}`,
+          },
+          ...other.tools.map((tool) => ({ kind: "tool" as const, tool })),
+        ]),
+      ]
+    : slot.members.map((tool) => ({ kind: "tool" as const, tool }));
+  const flyoutTools = rows.flatMap((r) => (r.kind === "tool" ? [r.tool] : []));
+  const hasFlyout = flyoutTools.length > 1;
   const isActive = activeGroup === slot.group;
 
   const clearTimer = () => {
@@ -151,7 +197,7 @@ export function ToolSlot({
     // Shift+key combos are real tool shortcuts of their own).
     // Planned members are skipped: cycling onto one would park the
     // slot on an inert face.
-    if (e.altKey && hasFlyout) {
+    if (e.altKey && slot.members.length > 1) {
       const start = slot.members.findIndex((m) => m.id === face.id);
       for (let step = 1; step <= slot.members.length; step++) {
         const next = slot.members[(start + step) % slot.members.length];
@@ -209,6 +255,7 @@ export function ToolSlot({
         aria-disabled={isPlanned(face) ? true : undefined}
         data-tool-slot={slot.group}
         data-tool={face.id}
+        data-tool-temporary={temporary ? "" : undefined}
         data-tool-status={isPlanned(face) ? "planned" : undefined}
         data-active={isActive ? "true" : "false"}
         data-context-dimmed={
@@ -303,10 +350,18 @@ export function ToolSlot({
             }}
             style={{ ...flyoutStyle, left: flyoutPos.left, top: flyoutPos.top }}
             role="menu"
-            aria-label={strings.t(TOOL_RAIL.groupTools, {
-              tool: slot.defaultTool.title,
-            })}
+            aria-label={
+              card
+                ? strings.t(TOOL_RAIL.familyCard, {
+                    family: card.family,
+                    count: card.count,
+                  })
+                : strings.t(TOOL_RAIL.groupTools, {
+                    tool: slot.defaultTool.title,
+                  })
+            }
             data-tool-flyout={slot.group}
+            data-tool-family={card?.family}
             onFocus={flyoutRoving.onFocus}
             onKeyDown={(e) => {
               if (e.key === "Escape" || e.key === "Tab") {
@@ -336,7 +391,27 @@ export function ToolSlot({
                 ⠿ {strings.t(TOOL_RAIL.tearOff)}
               </button>
             )}
-            {slot.members.map((member) => {
+            {card && (
+              <div style={cardHeadStyle} data-family-card-head="">
+                {strings.t(TOOL_RAIL.familyCard, {
+                  family: card.family,
+                  count: card.count,
+                })}
+              </div>
+            )}
+            {rows.map((row) => {
+              if (row.kind === "head")
+                return (
+                  <div
+                    key={row.id}
+                    role="presentation"
+                    data-family-section={row.text}
+                    style={cardSectionStyle}
+                  >
+                    {row.text}
+                  </div>
+                );
+              const member = row.tool;
               const memberActive = member.id === effectiveTool;
               const memberDimmed = restricted
                 ? !restricted.has(member.id)
@@ -389,6 +464,25 @@ export function ToolSlot({
                 </button>
               );
             })}
+            {card?.hint && (
+              <div role="note" data-family-hint="" style={cardHintStyle}>
+                {card.hint}
+              </div>
+            )}
+            {card && onEditTools && (
+              <button
+                type="button"
+                role="menuitem"
+                data-family-edit-tools=""
+                onClick={() => {
+                  setFlyoutOpen(false);
+                  onEditTools();
+                }}
+                style={cardEditStyle}
+              >
+                {strings.t(TOOL_RAIL.editTools)}
+              </button>
+            )}
           </div>,
           portalContainer ?? document.body,
         )}

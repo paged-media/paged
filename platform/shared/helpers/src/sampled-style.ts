@@ -174,6 +174,34 @@ export function sampledStyleFrom(
   }
   return any ? style : null;
 }
+/** The transparency of an element besides its effects: what "Keep
+ *  opacity" leaves alone. */
+const TRANSPARENCY_PATHS = new Set<string>([...LOOK_PATHS]);
+
+/** Is `path` one of the effects (a shadow, glow, bevel, satin, feather)? */
+export function isEffectPath(path: string): boolean {
+  return SWITCHED.some(([prefix]) => path.startsWith(prefix));
+}
+
+/** `style` without what the target keeps: its opacity (and blend mode),
+ *  its effects, or both (the Eyedropper's Opacity and Effects options,
+ *  Direct Layout 09.33). Pure; `null` when nothing is left to apply. */
+export function sampledStyleKeeping(
+  style: SampledStyle,
+  keep: { opacity?: boolean; effects?: boolean },
+): SampledStyle | null {
+  const out: SampledStyle = { ...style };
+  if (keep.opacity) delete out.opacity;
+  const look = (style.look ?? []).filter(
+    (e) =>
+      !(keep.opacity && TRANSPARENCY_PATHS.has(e.path)) &&
+      !(keep.effects && isEffectPath(e.path)),
+  );
+  if (look.length > 0) out.look = look;
+  else delete out.look;
+  return Object.values(out).some((v) => v !== undefined) ? out : null;
+}
+
 /** One apply target: the element and the property paths its own snapshot
  *  exposes. */
 export interface SampledTarget<Id = unknown> {

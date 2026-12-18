@@ -17,7 +17,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useStrings } from "@paged-media/strings";
 import { applicabilityOf, applicabilityStyle } from "../applicability";
@@ -35,6 +44,8 @@ import type { ToolContribution, ToolGroupId } from "../../registries/tool";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { TOOL_RAIL } from "../messages";
 import { usePortalContainer } from "../../state/editor-root";
+import { Icon } from "../../icons";
+import { popoverAnchor } from "./RailTooltip";
 import { useEditorScope } from "../../state/editor-scope";
 import {
   deriveClusters,
@@ -45,16 +56,36 @@ import {
   writeLastUsed,
   type SlotModel,
 } from "./model";
+import {
+  arrangeRail,
+  familyCardOf,
+  familyNamer,
+  railFaceOf,
+  railInventory,
+  readRailPrefs,
+  TOOL_RAIL_PREFS_SETTING,
+  writeRailPrefs,
+  type RailLayout,
+  type RailPrefs,
+} from "./arrangement";
 import { FloatingToolPalette } from "./FloatingPalette";
 import { useRailTooltip } from "./RailTooltip";
 import { ToolSlot } from "./ToolSlot";
 import {
   railStyle,
   railToolsStyle,
+  railToolbarStyle,
   clusterStyle,
   footStyle,
   dividerStyle,
+  allToolsStyle,
+  DIVIDER_HEIGHT,
+  SINGLE_RAIL_WIDTH,
+  SLOT_PITCH,
 } from "./styles";
+
+// All tools and Customize (editor ADR 1255), loaded when first opened.
+const AllTools = lazy(() => import("./AllTools"));
 
 // Concept 1 (T4) — the left tool rail. Shell CHROME, rendered as a
 // sibling of the cockpit layout, NOT a dock panel: fixed, not
@@ -70,12 +101,17 @@ import {
 // tools interleaved by section. Two columns fit it; clusters say what
 // each run of tools is for.
 //
-// Honest stubs — a contribution with `status: "planned"` renders as a
-// dimmed, non-activating entry (`data-tool-status="planned"`, tooltip
-// "… — coming soon") instead of a slot that accepts a click and then
-// does nothing. The silent no-op is worse than an empty rail: it reads
-// as a bug in the user's own input. A planned tool also never takes
-// the slot FACE while a working sibling exists.
+// Honest stubs — a contribution with `status: "planned"` has no slot
+// (ADR 207, amendment of 2026-12-18): All tools lists it, inert, under
+// "Unavailable in this build", instead of a slot that accepts a click
+// and then does nothing.
+//
+// Editor ADR 1255 — the rail's arrangement (arrangement.ts): one column
+// (Direct Layout) or two (Expanded), the user's pins in their order, a
+// temporary slot for the tool in hand when it is not pinned, and on a
+// short rail the Selection slot and the tool in hand first. A slot's
+// flyout is its family's card; All tools (AllTools.tsx, loaded on first
+// open) is the inventory and Customize.
 //
 // The pieces: the model (model.ts), a slot and its flyout (ToolSlot.tsx),
 // a torn-off group (FloatingPalette.tsx), the tooltip (RailTooltip.tsx)
@@ -84,8 +120,16 @@ import {
 export function ToolRail({
   foot,
   hostToolIds,
+  defaultLayout = "expanded",
+  height: fixedHeight,
 }: {
   foot?: ReactNode;
+  /** The layout while the user has chosen none: Direct Layout's rail is
+   *  one column (54 px), the cockpit's two (editor ADR 1255). */
+  defaultLayout?: RailLayout;
+  /** The height the tools have, when the caller knows it (a test);
+   *  otherwise measured. */
+  height?: number;
   /** The tools the HOST registered (the built-ins). Every other tool came
    *  from a plugin bundle; one that a bundle's edit context claims in its
    *  `toolIds` is a frame tool and shows only inside that frame. Absent ⇒
@@ -96,7 +140,7 @@ export function ToolRail({
   const strings = useStrings();
   const registries = useRegistries();
   const chrome = useChromeRegions();
-  const { effectiveTool, setBaseTool } = useTool();
+  const { effectiveTool, setBaseTool, toolState } = useTool();
 
   // Re-derive when the tool or edit-context registry changes (bundles
   // add/remove tools; a context's `toolIds` decide undeclared clusters):
@@ -105,8 +149,17 @@ export function ToolRail({
   const tools = useRegistryView(registries.tools);
   const contextRegistry = useRegistryView(registries.editContexts);
 
+  // A planned tool has no slot (ADR 207, amendment of 2026-12-18): All
+  // tools lists it, inert, under "Unavailable in this build".
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const sections = useMemo(() => deriveSections(tools.groups()), [tools]);
+  const sections = useMemo(() => {
+    const groups = new Map<ToolGroupId, ToolContribution[]>();
+    for (const [group, members] of tools.groups()) {
+      const ready = members.filter((m) => !isPlanned(m));
+      if (ready.length > 0) groups.set(group, ready);
+    }
+    return deriveSections(groups);
+  }, [tools]);
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const clusters = useMemo(
     () => deriveClusters(sections, contextRegistry.list()),
@@ -125,7 +178,8 @@ export function ToolRail({
   // stroke, proof, screen mode) is a second group.
   const toolsRoving = useRovingFocus({
     orientation: "both",
-    items: "[data-tool-slot]",
+    // All tools is the run's last stop (editor ADR 1255).
+    items: "[data-tool-slot], [data-all-tools-open]",
   });
   const footRoving = useRovingFocus({ orientation: "both", items: "button" });
 
@@ -153,6 +207,42 @@ export function ToolRail({
       }),
     [scope],
   );
+
+  // The arrangement the user saved (layout, pins, what a family opens
+  // with); Settings ▸ Stored choices may reset it.
+  const [prefs, setPrefs] = useState<RailPrefs>(() => readRailPrefs(scope));
+  useEffect(
+    () =>
+      TOOL_RAIL_PREFS_SETTING.subscribe(scope, () =>
+        setPrefs(readRailPrefs(scope)),
+      ),
+    [scope],
+  );
+  const layout = prefs.layout ?? defaultLayout;
+  const [allToolsAt, setAllToolsAt] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const allToolsRef = useRef<HTMLButtonElement | null>(null);
+  const openAllTools = () => {
+    const at = popoverAnchor(allToolsRef.current);
+    tooltip.hide();
+    setAllToolsAt(at ?? { left: 72, top: 48 });
+  };
+
+  // How many slots fit: the tools' measured height, in rows of slots.
+  const toolsRef = useRef<HTMLDivElement | null>(null);
+  const [measured, setMeasured] = useState(0);
+  useLayoutEffect(() => {
+    const el = toolsRef.current;
+    if (!el || fixedHeight !== undefined) return;
+    const read = () => setMeasured(el.clientHeight);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fixedHeight]);
 
   // T8 v2 — torn-off flyouts: group → floating-palette position. The
   // palette is just another projection of the group, so the data model
@@ -191,15 +281,6 @@ export function ToolRail({
       setLastUsed((prev) => ({ ...prev, [group]: effectiveTool }));
     }
   }, [effectiveTool, groupOf, lastUsed]);
-
-  const faceToolOf = (slot: SlotModel): ToolContribution => {
-    const id = lastUsed[slot.group];
-    // `pick` refuses planned tools, so a planned id here can only be
-    // stale localStorage (a tool that was live when it was parked).
-    return (
-      slot.members.find((m) => m.id === id && !isPlanned(m)) ?? slot.defaultTool
-    );
-  };
 
   // K-1 residual closed — an active edit context that declares `toolIds`
   // restricts the rail: every other tool renders dimmed. Picking a dimmed
@@ -266,6 +347,15 @@ export function ToolRail({
       .map((t) => t.id as string)
       .filter((id) => chrome.offersTool(id) && features.allows("tool", id)),
   );
+  // The tool a slot shows: never one the profile, the features or the
+  // build leave out (Direct Layout 07.07).
+  const usable = (tool: ToolContribution) => keptTools.has(tool.id);
+  const faceToolOf = (slot: SlotModel): ToolContribution =>
+    railFaceOf(slot, {
+      lastUsed: lastUsed[slot.group],
+      usable,
+      opensWith: prefs.opensWith,
+    });
   const slotVisible = (slot: SlotModel): boolean => {
     if (slot.members.some((m) => m.id === effectiveTool)) return true;
     if (!slot.members.some((m) => keptTools.has(m.id))) return false;
@@ -289,17 +379,76 @@ export function ToolRail({
     return !frameSlot;
   };
 
+  // What the rail draws (editor ADR 1255): the pins in their order, or
+  // every slot; the tool in hand's slot when it is not pinned, for now;
+  // and on a short rail the Selection slot, the tool in hand and All
+  // tools first.
+  const visibleSlots = clusters.flatMap((c) => c.slots.filter(slotVisible));
+  const columns = layout === "single" ? 1 : 2;
+  const height = fixedHeight ?? measured;
+  const baseGroup = groupOf.get(toolState.base) ?? null;
+  const arrangement = arrangeRail({
+    slots: visibleSlots,
+    pins: prefs.pins,
+    active: groupOf.get(effectiveTool) ?? baseGroup,
+    picked: baseGroup,
+    // Unmeasured (no layout yet): everything. A divider between
+    // clusters takes a little of the height.
+    capacity:
+      height > 0
+        ? Math.floor(
+            (height -
+              DIVIDER_HEIGHT *
+                (prefs.pins ? 0 : Math.max(0, clusters.length - 1))) /
+              SLOT_PITCH,
+          ) * columns
+        : Infinity,
+  });
+  const drawn = new Set(arrangement.slots.map((s) => s.group));
   // A cluster whose every slot is hidden drops out whole, so it leaves
-  // no orphaned divider behind.
-  const visibleClusters = clusters
-    .map((c) => ({ ...c, slots: c.slots.filter(slotVisible) }))
-    .filter((c) => c.slots.length > 0);
+  // no orphaned divider behind. Pinned, the rail is the pins' one run.
+  const visibleClusters = prefs.pins
+    ? [
+        {
+          cluster: "pinned",
+          label: strings.t(TOOL_RAIL.pinned),
+          slots: arrangement.slots.filter(
+            (s) => s.group !== arrangement.temporary,
+          ),
+        },
+        ...arrangement.slots
+          .filter((s) => s.group === arrangement.temporary)
+          .map((s) => ({
+            cluster: "temporary",
+            label: clusterOf.get(s.group) ?? "",
+            slots: [s],
+          })),
+      ].filter((c) => c.slots.length > 0)
+    : clusters
+        .map((c) => ({
+          ...c,
+          slots: c.slots.filter((s) => drawn.has(s.group)),
+        }))
+        .filter((c) => c.slots.length > 0);
+
+  // The family cards and the All tools inventory, over the tools the user
+  // can use, in rail order.
+  const railTools = sections.flatMap((sec) =>
+    sec.slots.flatMap((slot) => slot.members),
+  );
+  const familyOf = familyNamer(sections.flatMap((sec) => sec.slots));
 
   return (
     <nav
-      style={railStyle}
+      style={
+        layout === "single"
+          ? { ...railStyle, width: SINGLE_RAIL_WIDTH }
+          : railStyle
+      }
       aria-label={strings.t(TOOL_RAIL.tools)}
       data-tool-rail="ready"
+      data-rail-layout={layout}
+      data-rail-pinned={prefs.pins ? "" : undefined}
     >
       {/* The tools scroll on a short window; the foot (fill/stroke,
        *  proof, screen mode) stays pinned below them, never scrolled
@@ -308,47 +457,120 @@ export function ToolRail({
         role="toolbar"
         aria-label={strings.t(TOOL_RAIL.tools)}
         aria-orientation="vertical"
-        style={railToolsStyle}
-        onScroll={tooltip.hide}
+        style={railToolbarStyle}
         {...toolsRoving}
       >
-        {visibleClusters.map((c, i) => (
-          <div
-            key={c.cluster}
-            role="group"
-            aria-label={c.label}
-            data-tool-cluster={c.cluster}
-          >
-            {i > 0 && <div style={dividerStyle} aria-hidden />}
-            <div style={clusterStyle}>
-              {c.slots.map((slot) => (
-                <ToolSlot
-                  key={slot.group}
-                  slot={slot}
-                  face={faceToolOf(slot)}
-                  activeGroup={groupOf.get(effectiveTool)}
-                  effectiveTool={effectiveTool}
-                  restricted={restrictedTools}
-                  onPick={pick}
-                  onTearOff={tearOff}
-                  onHint={(tool, anchor) =>
-                    tooltip.show({
-                      tool,
-                      cluster: clusterOf.get(slot.group),
-                      more: slot.members.filter(
-                        (m) => m.id !== tool.id && !isPlanned(m),
-                      ).length,
-                      anchor,
-                    })
-                  }
-                  onUnhint={tooltip.hide}
-                />
-              ))}
+        <div ref={toolsRef} style={railToolsStyle} onScroll={tooltip.hide}>
+          {visibleClusters.map((c, i) => (
+            <div
+              key={c.cluster}
+              role="group"
+              aria-label={c.label}
+              data-tool-cluster={c.cluster}
+            >
+              {i > 0 && <div style={dividerStyle} aria-hidden />}
+              <div
+                style={
+                  columns === 1
+                    ? { ...clusterStyle, gridTemplateColumns: "28px" }
+                    : clusterStyle
+                }
+              >
+                {c.slots.map((slot) => (
+                  <ToolSlot
+                    key={slot.group}
+                    slot={slot}
+                    face={faceToolOf(slot)}
+                    card={familyCardOf(
+                      slot,
+                      faceToolOf(slot),
+                      railTools,
+                      familyOf,
+                      usable,
+                    )}
+                    temporary={slot.group === arrangement.temporary}
+                    onEditTools={openAllTools}
+                    activeGroup={groupOf.get(effectiveTool)}
+                    effectiveTool={effectiveTool}
+                    restricted={restrictedTools}
+                    onPick={pick}
+                    onTearOff={tearOff}
+                    onHint={(tool, anchor) =>
+                      tooltip.show({
+                        tool,
+                        cluster: clusterOf.get(slot.group),
+                        more: slot.members.filter(
+                          (m) => m.id !== tool.id && !isPlanned(m),
+                        ).length,
+                        anchor,
+                      })
+                    }
+                    onUnhint={tooltip.hide}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        <button
+          ref={allToolsRef}
+          type="button"
+          data-all-tools-open=""
+          data-rail-hidden={arrangement.hidden || undefined}
+          aria-label={
+            arrangement.hidden > 0
+              ? strings.t(TOOL_RAIL.allToolsHidden, {
+                  count: arrangement.hidden,
+                })
+              : strings.t(TOOL_RAIL.allTools)
+          }
+          title={strings.t(TOOL_RAIL.allTools)}
+          aria-haspopup="dialog"
+          aria-expanded={allToolsAt !== null}
+          onClick={() => (allToolsAt ? setAllToolsAt(null) : openAllTools())}
+          style={allToolsStyle}
+        >
+          <Icon name="ui-dots" size={16} />
+        </button>
       </div>
       {tooltip.node}
+      {allToolsAt &&
+        createPortal(
+          <Suspense fallback={null}>
+            <AllTools
+              {...railInventory(
+                sections.flatMap((sec) => sec.slots),
+                tools.list(),
+                usable,
+              )}
+              slots={visibleSlots}
+              faceOf={faceToolOf}
+              prefs={prefs}
+              defaultLayout={defaultLayout}
+              effectiveTool={effectiveTool}
+              onPick={(tool) => {
+                setAllToolsAt(null);
+                pick(tool);
+              }}
+              onSave={(next) => {
+                writeRailPrefs(scope, next);
+                setPrefs(next);
+                setAllToolsAt(null);
+              }}
+              onReset={() => {
+                TOOL_RAIL_PREFS_SETTING.clear(scope);
+                setPrefs({});
+                setAllToolsAt(null);
+              }}
+              onClose={() => {
+                setAllToolsAt(null);
+                allToolsRef.current?.focus();
+              }}
+              style={{ left: allToolsAt.left, top: allToolsAt.top }}
+            />
+          </Suspense>,
+          portalContainer ?? document.body,
+        )}
       {foot != null && (
         <div
           role="toolbar"

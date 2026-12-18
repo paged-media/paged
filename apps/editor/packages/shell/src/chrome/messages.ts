@@ -419,6 +419,10 @@ export const CONTEXT_EXIT = defineMessages("shell.contextExit", {
 
 export const TOOL_OPTIONS = defineMessages("shell.toolOptions", {
   label: "Tool options",
+  preset: "{field} preset",
+  custom: "Custom",
+  reset: "Reset",
+  resetTitle: "Reset this tool's options",
 });
 
 export const CONTEXT_MENU = defineMessages("shell.contextMenu", {
@@ -632,4 +636,36 @@ export const TOOL_RAIL = defineMessages("shell.toolRail", {
   comingSoon: "Coming soon",
   toolComingSoon: "{tool} — coming soon",
   more: "Hold or right-click for {count, plural, one {# more tool} other {# more tools}}",
+  familyCard: "{family} · {count, plural, one {# tool} other {# tools}}",
+  editTools: "Edit tools…",
+  allTools: "All tools",
+  allToolsHidden:
+    "All tools ({count, plural, one {# more tool} other {# more tools}} not on the rail)",
+  layout: "Rail layout",
+  layoutSingle: "Single column",
+  layoutExpanded: "Expanded",
+  find: "Find a tool to pin",
+  pinned: "Pinned tools",
+  pin: "Pin {tool}",
+  unpin: "Unpin {tool}",
+  moveUp: "Move {tool} up",
+  moveDown: "Move {tool} down",
+  opensWith: "A family opens with",
+  opensLastUsed: "Last used tool",
+  opensDefault: "Default tool",
+  unavailable: "Unavailable in this build",
+  noMatch: "No tool matches",
+  shortWindows:
+    "Short windows keep Selection, the active tool and All tools within reach.",
+  resetRail: "Reset rail",
+  savePins: "Save pins",
+  close: "Close",
+});
+
+// Direct Layout 09.36 — the Zoom tool's bar.
+export const VIEW_TOOL = defineMessages("shell.viewTool", {
+  group: "View",
+  zoom: "Zoom",
+  view: "Screen mode",
+  proof: "Proof",
 });
