@@ -1442,7 +1442,7 @@ export {
 // ── W3.1 — the plugin SCHEMA-PANEL renderer (closes plugin-draw B-01):
 //    renders a bundle's declarative `PanelSchema` from the catalog and
 //    gates rows/sections on the bundle's published bindings.
-export { SchemaPanelRenderer } from "./catalog/schema-panel-renderer";
+export { SchemaPanelRenderer } from "./catalog/schema-panel-door";
 export { resolveGate as resolveSchemaGate } from "./catalog/schema-gate";
 export * from "./catalog/schema-panel-public";
 // ── ADR 023 phase C — the HOST side of the binding-provider seam: the
