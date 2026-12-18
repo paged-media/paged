@@ -93,6 +93,15 @@ export const EYEDROPPER_TOOL = defineMessages("tools.eyedropper", {
   sampleSize: "Sample size",
   pointSample: "Point sample",
   average: "{n} by {n} average",
+  applyTo: "Apply to",
+  fill: "Fill",
+  stroke: "Stroke",
+  opacity: "Opacity",
+  effects: "Effects",
+  copy: "Copy",
+  keep: "Keep",
+  preview: "Preview",
+  nothing: "Nothing to apply",
 });
 
 export const GRADIENT_TOOL = defineMessages("tools.gradient", {

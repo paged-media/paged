@@ -30,6 +30,7 @@ import { shownToolOptions, type ToolSettings } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import { BUILT_IN_TOOLS } from "../src/built-in-tools";
+import { createEyedropperHandler } from "../src/handlers/eyedropper-tool";
 import {
   createMeasureHandler,
   measureEdgeName,
@@ -40,6 +41,7 @@ import {
   PENCIL_TOOL_ID,
 } from "../src/handlers/pencil-tool";
 import { createPolygonHandler } from "../src/handlers/polygon-tool";
+import { TOOL_OPTION_DEFAULTS } from "../src/tool-option-defaults";
 import { harness, leaves, previews } from "./support";
 
 const POLYGON = "paged.tool.polygon";
@@ -276,5 +278,215 @@ describe("DL-09.34 — Measure: named edges, signed deltas beside the unsigned d
       .key("Escape")
       .settle();
     expect(settingsOf(fake).get(MEASURE_TOOL_ID)).toEqual({});
+  });
+});
+
+// ── 09.33 Eyedropper ────────────────────────────────────────────────────
+
+const EYEDROPPER = "paged.tool.eyedropper";
+const BADGE = { kind: "rectangle", id: "badge" } as ElementId;
+const FOLD = { kind: "rectangle", id: "fold" } as ElementId;
+/** The red fold, as the page's pixels show it. */
+const RED: [number, number, number] = [0xe9, 0x43, 0x2f];
+
+/** A realm that decodes a page snapshot to one color (Node has no
+ *  `createImageBitmap`): what the tool reads under the click. */
+function paintedPage(rgb: [number, number, number]) {
+  const g = globalThis as Record<string, unknown>;
+  const before = {
+    createImageBitmap: g.createImageBitmap,
+    OffscreenCanvas: g.OffscreenCanvas,
+  };
+  g.createImageBitmap = async () => ({ width: 100, height: 100, close() {} });
+  g.OffscreenCanvas = class {
+    getContext() {
+      return {
+        drawImage() {},
+        getImageData: (_x: number, _y: number, w: number, h: number) => ({
+          data: Uint8ClampedArray.from(
+            { length: w * h * 4 },
+            (_, i) => [...rgb, 255][i % 4]!,
+          ),
+        }),
+      };
+    }
+  };
+  return () => Object.assign(g, before);
+}
+
+/** The Badge selected, the page painted red, the document's defaults a
+ *  Paper fill and a 1 pt Black stroke. */
+function eyedropperOnBadge(settings: ToolSettings) {
+  const h = harness({
+    selection: [BADGE],
+    hitTest: () => FOLD,
+    toolSettings: { [EYEDROPPER]: settings as Record<string, string> },
+    snapshot: () => ({ pngBytes: [0], widthPx: 100, heightPx: 100 }),
+  });
+  const client = h.fake.shell.client as Record<string, unknown>;
+  let swatches: { selfId: string; name: string }[] = [];
+  client.collection = async (name: string) =>
+    name === "pages"
+      ? [{ selfId: "page-1", sizePt: [612, 792] }]
+      : name === "swatches"
+        ? swatches
+        : [];
+  client.documentMeta = async () => ({
+    defaultFillColor: "Color/Paper",
+    defaultStrokeColor: "Color/Black",
+    defaultStrokeWeight: 1,
+  });
+  const mutate = client.mutate as (m: unknown) => Promise<unknown>;
+  client.mutate = async (m: {
+    op: string;
+    args: { spec: { name: string } };
+  }) => {
+    if (m.op === "createSwatch")
+      swatches = [{ selfId: "Color/sampled", name: m.args.spec.name }];
+    return mutate(m);
+  };
+  client.elementProperties = async (id: ElementId) => ({
+    id,
+    kind: id.kind,
+    entries:
+      id === FOLD
+        ? [
+            ["frameFillColor", "colorRef", "Color/Red"],
+            ["frameStrokeColor", "colorRef", "Color/None"],
+            ["frameOpacity", "length", 60],
+            ["frameDropShadowMode", "enum", "drop"],
+            ["frameDropShadowDistance", "length", 4],
+          ].map(([path, type, value]) => ({ path, value: { type, value } }))
+        : [
+            "frameFillColor",
+            "frameStrokeColor",
+            "frameOpacity",
+            "frameDropShadowMode",
+            "frameDropShadowDistance",
+          ].map((path) => ({ path, value: { type: "length", value: 0 } })),
+  });
+  return h;
+}
+
+/** The paths each write of the last batch sets, by target. */
+function batchPaths(fake: ReturnType<typeof harness>["fake"]) {
+  const last = fake.mutations().at(-1) as {
+    op: string;
+    args: { ops: { op: string; args: { path?: string } }[] };
+  };
+  return last.args.ops.map((o) => o.args.path ?? o.op);
+}
+
+describe("DL-09.33 — Eyedropper: a pixel sample sets the chosen paint only; Object appearance shows what it copies and keeps what the target keeps", () => {
+  it("Pixel color applied to the Badge's fill: the fill and the default fill change, the stroke, opacity and effects do not, the preview names the color @level:gesture", async () => {
+    covers(
+      "tool:paged.tool.eyedropper",
+      "setting:paged.tool.eyedropper.applyTo",
+    );
+    const restore = paintedPage(RED);
+    try {
+      const { fake, g } = eyedropperOnBadge({ mode: "pixel" });
+      await g.tool(createEyedropperHandler).click([50, 50]).settle();
+      const writes = fake.mutations();
+      expect(writes.map((m) => (m as { op: string }).op)).toEqual([
+        "createSwatch",
+        "batch",
+      ]);
+      expect(writes[1]).toEqual({
+        op: "batch",
+        args: {
+          ops: [
+            {
+              op: "setDocumentDefaults",
+              args: {
+                fillColor: "Color/sampled",
+                strokeColor: "Color/Black",
+                strokeWeight: 1,
+              },
+            },
+            {
+              op: "setElementProperty",
+              args: {
+                elementId: BADGE,
+                path: "frameFillColor",
+                value: { type: "colorRef", value: "Color/sampled" },
+              },
+            },
+          ],
+        },
+      } as never);
+      expect(settingsOf(fake).get(EYEDROPPER).preview).toBe("#E9432F");
+
+      // Apply to Stroke: the stroke and the default stroke, the fill kept.
+      const stroke = eyedropperOnBadge({ mode: "pixel", applyTo: "stroke" });
+      await stroke.g.tool(createEyedropperHandler).click([50, 50]).settle();
+      expect(batchPaths(stroke.fake)).toEqual([
+        "setDocumentDefaults",
+        "frameStrokeColor",
+      ]);
+      const defaults = (
+        stroke.fake.mutations().at(-1) as {
+          args: { ops: { args: Record<string, unknown> }[] };
+        }
+      ).args.ops[0]!.args;
+      expect(defaults).toEqual({
+        fillColor: "Color/Paper",
+        strokeColor: "Color/sampled",
+        strokeWeight: 1,
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it("Object appearance: Alt+click reviews what the click would copy; Keep opacity and Keep effects leave them on the Badge @level:gesture", async () => {
+    covers(
+      "setting:paged.tool.eyedropper.opacity",
+      "setting:paged.tool.eyedropper.effects",
+    );
+    const review = eyedropperOnBadge({ mode: "object" });
+    await review.g
+      .tool(createEyedropperHandler)
+      .click([50, 50], { mods: ["alt"] })
+      .settle();
+    expect(review.fake.mutations()).toEqual([]);
+    expect(settingsOf(review.fake).get(EYEDROPPER).preview).toBe(
+      "Fill, Stroke, Opacity, Effects",
+    );
+    await review.g.tool(createEyedropperHandler).click([50, 50]).settle();
+    expect(batchPaths(review.fake)).toEqual([
+      "frameFillColor",
+      "frameStrokeColor",
+      "frameOpacity",
+      "frameDropShadowMode",
+      "frameDropShadowDistance",
+    ]);
+
+    const keep = eyedropperOnBadge({
+      mode: "object",
+      opacity: "keep",
+      effects: "keep",
+    });
+    await keep.g.tool(createEyedropperHandler).click([50, 50]).settle();
+    expect(batchPaths(keep.fake)).toEqual([
+      "frameFillColor",
+      "frameStrokeColor",
+    ]);
+    expect(settingsOf(keep.fake).get(EYEDROPPER).preview).toBe("Fill, Stroke");
+  });
+
+  it("the bar shows Sample size and Apply to for a pixel, Opacity and Effects for Object appearance, the preview always", () => {
+    const spec = BUILT_IN_TOOLS.find((t) => t.id === EYEDROPPER)!.options!;
+    const keys = (values: ToolSettings) =>
+      shownToolOptions(spec, values).map((f) => f.key);
+    expect(keys({ ...TOOL_OPTION_DEFAULTS[EYEDROPPER] })).toEqual([
+      "mode",
+      "sampleSize",
+      "applyTo",
+      "preview",
+    ]);
+    expect(
+      keys({ ...TOOL_OPTION_DEFAULTS[EYEDROPPER], mode: "object" }),
+    ).toEqual(["mode", "opacity", "effects", "preview"]);
   });
 });
