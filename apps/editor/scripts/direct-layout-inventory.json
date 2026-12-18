@@ -182,7 +182,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ToolRail.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`lastUsed` per group (L329/L377) excludes planned tools only. Fixed two columns.",
       "delta": "Pins, Expanded mode, temporary specialist slot. The face must pass `features.allows` and availability. Short-window priority."
     },
@@ -868,7 +868,7 @@
       "source": "apps/editor/packages/tools/src/handlers/polygon-tool.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`handlers/polygon-tool.ts:91`",
       "delta": "Options are popover only. `ToolOptionField` needs `when` to hide inset when star is off."
     },
@@ -881,7 +881,7 @@
       "source": "apps/editor/packages/tools/src/handlers/pencil-tool.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`handlers/pencil-tool.ts:76`",
       "delta": "Options are popover only. Add closing-segment overlay."
     },
@@ -907,7 +907,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "built-in-tools.ts:570",
       "delta": "Add Apply to, Keep opacity/effects, preview."
     },
@@ -920,7 +920,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "built-in-tools.ts:591",
       "delta": "Readout is pt only. Add named edges, signed Δ, document unit."
     },
@@ -946,7 +946,7 @@
       "source": "apps/editor/packages/shell/src/chrome/SoftProofToggle.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`SoftProofToggle`/`ScreenModeSelector` (rail foot), `ZoomControl` (ModeSwitcher)",
       "delta": "These live off the bar. Persistence of paper and intent across toggles not yet checked."
     },
@@ -1555,7 +1555,7 @@
       "source": "apps/editor/packages/tools/src/built-in-tools.ts",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "gap(U), contentCollector(B), contentPlacer, note (`status:\"planned\"`)",
       "delta": "They render dimmed in the rail today. Remove them from the rail into a \"View available tools\" inventory (ADR 207, see D)."
     },

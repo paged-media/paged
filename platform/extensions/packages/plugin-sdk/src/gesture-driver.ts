@@ -44,11 +44,16 @@ import type {
   CanvasPointerEvent,
   CursorSpec,
   GestureHandler,
+  GestureHint,
+  GestureHintState,
+  GesturePhase,
+  ModifierHint,
   PagedEditor,
   ToolContribution,
 } from "@paged-media/plugin-api";
 
 import type { FakeEditor, FakePage } from "./fake-editor.js";
+import { CLICK_DRAG_THRESHOLD_PX } from "./gestures.js";
 import {
   replayTape,
   type DblclickTapeSample,
@@ -126,6 +131,11 @@ export interface GestureBackend extends TapeReplayTarget {
   cursorAt(pos: [number, number]): Promise<string | CursorSpec | undefined>;
   /** The current camera scale (CSS px per pt). */
   scale(): Promise<number>;
+  /** Extensions ADR 348, amendments 2 and 3 — what the mounted handler's
+   *  `hints(state)` answers for the phase the input has reached (idle,
+   *  hover, pressed, dragging) and the modifiers held, as the host's
+   *  status area would show it. Absent on a backend that cannot tell. */
+  hints?(): Promise<{ state: GestureHintState; hints: readonly GestureHint[] }>;
 }
 
 /** A tool to mount: a registered id (or short name), a contribution, a
@@ -163,6 +173,9 @@ export interface GestureDsl extends PromiseLike<void> {
   do(fn: () => unknown | Promise<unknown>): GestureDsl;
   /** The cursor at a point (runs the queue first). */
   cursorAt(at: GesturePoint): Promise<string | CursorSpec | undefined>;
+  /** The phase the input is in now and the handler's `hints` for it (runs
+   *  the queue first). An empty list when the handler gives none. */
+  hints(): Promise<{ state: GestureHintState; hints: readonly GestureHint[] }>;
   /** Everything sent so far, as a tape. */
   tape(name?: string): PointerTape;
   /** Replay a tape through this DSL's backend (recorded as well). */
@@ -440,6 +453,14 @@ export function createGestureDsl(backend: GestureBackend): GestureDsl {
       await queue;
       return backend.cursorAt(await backend.resolve(at));
     },
+    async hints() {
+      await queue;
+      if (!backend.hints)
+        throw new Error(
+          `${backend.name} backend: cannot tell the gesture's phase (hints)`,
+        );
+      return backend.hints();
+    },
     tape(name) {
       return {
         version: 1,
@@ -604,6 +625,10 @@ export function unitBackend(
   let handler: GestureHandler | null = null;
   let start: [number, number] | null = null;
   let maxDelta = 0;
+  // What `hints` is asked about: the phase the last sample left and the
+  // modifiers it held.
+  let phase: GesturePhase = "idle";
+  let held: readonly ModifierName[] = [];
 
   const pageAt = (pos: readonly [number, number]): FakePage | null =>
     pages.find(
@@ -711,15 +736,18 @@ export function unitBackend(
     async pointer(s) {
       const h = active();
       const k = scale();
+      held = s.mods;
       if (s.type === "pointerdown") {
         start = s.pos;
         maxDelta = 0;
+        phase = "pressed";
         h.onPointerDown(eventOf(s.pos, s.mods, s, 0));
         return;
       }
       if (s.type === "pointercancel") {
         start = null;
         maxDelta = 0;
+        phase = "idle";
         h.onKey?.(keyboardEventLike("Escape"));
         return;
       }
@@ -731,6 +759,14 @@ export function unitBackend(
         if (d > maxDelta) maxDelta = d;
       }
       if (s.type === "pointermove") {
+        phase =
+          start && s.buttons !== 0
+            ? maxDelta > CLICK_DRAG_THRESHOLD_PX
+              ? "dragging"
+              : "pressed"
+            : pageAt(s.pos)
+              ? "hover"
+              : "idle";
         h.onPointerMove(
           eventOf(s.pos, s.mods, s, start && s.buttons !== 0 ? maxDelta : 0),
         );
@@ -738,6 +774,7 @@ export function unitBackend(
       }
       h.onPointerUp(eventOf(s.pos, s.mods, s, maxDelta));
       start = null;
+      phase = pageAt(s.pos) ? "hover" : "idle";
     },
     async key(s) {
       if (s.type === "keydown")
@@ -802,8 +839,20 @@ export function unitBackend(
     async scale() {
       return scale();
     },
+    async hints() {
+      const state: GestureHintState = {
+        phase,
+        modifiers: held.map(hintKeyOf),
+      };
+      return { state, hints: handler?.hints?.(state) ?? [] };
+    },
   };
   return backend;
+}
+
+/** A tape's modifier in the hints' vocabulary: Cmd is the primary key. */
+function hintKeyOf(m: ModifierName): ModifierHint["keys"][number] {
+  return m === "cmd" ? "primary" : m;
 }
 
 /** The DSL over the unit backend: `gestures(fake)` or

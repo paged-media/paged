@@ -105,6 +105,33 @@ export const POLYGON_OPTION_FIELDS: ToolOptionField[] = [
     min: 3,
     max: 100,
     step: 1,
+    // Direct Layout 09.30 — the shapes people draw most, one choice each.
+    preset: [
+      {
+        get label() {
+          return t(POLYGON_TOOL.presetTriangle);
+        },
+        values: { sides: 3, star: false },
+      },
+      {
+        get label() {
+          return t(POLYGON_TOOL.presetHexagon);
+        },
+        values: { sides: 6, star: false },
+      },
+      {
+        get label() {
+          return t(POLYGON_TOOL.presetStar);
+        },
+        values: { sides: 5, star: true, starInset: STAR_OPTION_DEFAULT_INSET },
+      },
+      {
+        get label() {
+          return t(POLYGON_TOOL.presetBurst);
+        },
+        values: { sides: 12, star: true, starInset: 25 },
+      },
+    ],
   },
   {
     kind: "toggle",
@@ -119,6 +146,9 @@ export const POLYGON_OPTION_FIELDS: ToolOptionField[] = [
     get label() {
       return t(POLYGON_TOOL.starInset);
     },
+    // Direct Layout 09.30 — the inset is the star's: hidden while Star is
+    // off, and kept, so switching Star on again draws the same star.
+    when: { key: "star", is: true },
     min: 0,
     // Engine ADR 1047: a live star's inset stops at 99 %.
     max: 99,
@@ -127,10 +157,24 @@ export const POLYGON_OPTION_FIELDS: ToolOptionField[] = [
   },
 ];
 
-/** The inset a drag commits: the star inset as set, except that the Star
- *  switch with no inset set gives Illustrator's default star. */
-export function effectiveStarInset(star: boolean, starInset: number): number {
-  return star && starInset <= 0 ? STAR_OPTION_DEFAULT_INSET : starInset;
+/** The inset a drag commits. Star on: the inset as set, or Illustrator's
+ *  default star when none is set. Star off: a plain polygon, whatever the
+ *  (hidden, kept) inset says (Direct Layout 09.30). A store that holds no
+ *  Star value at all (a host without the defaults) reads the inset alone,
+ *  as before the switch existed. */
+export function effectiveStarInset(
+  star: boolean | undefined,
+  starInset: number,
+): number {
+  if (star === false) return 0;
+  return star === true && starInset <= 0
+    ? STAR_OPTION_DEFAULT_INSET
+    : starInset;
+}
+
+/** The Star switch as the store holds it: on, off, or not set at all. */
+function starSetting(value: unknown): boolean | undefined {
+  return value === true ? true : value === undefined ? undefined : false;
 }
 
 /** Clamp a tool-setting number, falling back to `fallback` when the
@@ -232,7 +276,7 @@ export function createPolygonHandler(
       settingNumber(paged!, "sides", DEFAULT_SIDES, MIN_SIDES, MAX_SIDES),
     ),
     starInset: effectiveStarInset(
-      paged!.toolSettings.getValue(TOOL_ID, "star") === true,
+      starSetting(paged!.toolSettings.getValue(TOOL_ID, "star")),
       settingNumber(paged!, "starInset", DEFAULT_STAR_INSET, 0, MAX_STAR_INSET),
     ),
   });

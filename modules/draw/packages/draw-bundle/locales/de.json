@@ -1062,5 +1062,8 @@
   "menu.Unlock grid": "Raster entsperren",
   "menu.Update": "Aktualisieren",
   "menu.Update linked recipes": "Verknüpfte Rezepte aktualisieren",
-  "menu.Width profile…": "Breitenprofil…"
+  "menu.Width profile…": "Breitenprofil…",
+  "draw.tools.familyAnchorsAndPaths": "Draw · Ankerpunkte und Pfade",
+  "draw.tools.familyRegionsAndCuts": "Draw · Bereiche und Schnitte",
+  "draw.tools.familyRepeatAndSpace": "Draw · Wiederholen und Raum"
 }

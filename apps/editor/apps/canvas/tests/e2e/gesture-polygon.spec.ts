@@ -77,14 +77,17 @@ async function activatePolygon(page: Page): Promise<void> {
  *  face so `face.options` exists. */
 async function setPolygonOption(
   page: Page,
-  key: "sides" | "starInset",
-  value: number,
+  key: "sides" | "star" | "starInset",
+  value: number | boolean,
 ): Promise<void> {
   const popover = page.locator('[data-tool-options="paged.tool.polygon"]');
   await page.locator('[data-tool-slot="shape"]').dblclick();
   const input = popover.locator(`[data-tool-option="${key}"]`);
   await expect(input).toBeVisible();
-  await input.fill(String(value));
+  // Star is a switch; the inset shows only while it is on (Direct Layout
+  // 09.30).
+  if (typeof value === "boolean") await input.setChecked(value);
+  else await input.fill(String(value));
   // Commit the change (React onChange fires on input; blur for safety).
   await input.blur();
   // DISMISS the popover. The T8 popover renders a full-screen click-away
@@ -224,6 +227,7 @@ test.describe("gestures.md DR-01/DR-02 — built-in Polygon tool", () => {
     const before = await treeCount(page, "polygon");
     await activatePolygon(page);
     await setPolygonOption(page, "sides", 5);
+    await setPolygonOption(page, "star", true);
     await setPolygonOption(page, "starInset", 50);
     const ref = await drawPolygon(page, [120, 120], [260, 220]);
 
