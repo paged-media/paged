@@ -90,7 +90,14 @@ import { OutputSection } from "./OutputSection";
 import { PresetRows } from "./PresetRows";
 import { PreviewSection } from "./PreviewSection";
 import { ReadinessSection } from "./ReadinessSection";
+import { ReviewSection, type PdfDestination } from "./ReviewSection";
 import { RunStatus } from "./RunStatus";
+import { SectionNav } from "./SectionNav";
+import {
+  canChooseSaveLocation,
+  pickFileDestination,
+  writeToChosenFile,
+} from "../../state/open-file-handle";
 
 export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   const strings = useStrings();
@@ -123,6 +130,10 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     ...client.colorProfileNames(),
   ]);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  // Where the PDF goes (Direct Layout 13.19): the browser's downloads, or
+  // a file the user chooses when Export is pressed.
+  const [destination, setDestination] = useState<PdfDestination>("downloads");
+  const canChoose = canChooseSaveLocation();
   const abortRef = useRef<AbortController | null>(null);
   const [standardSeeded, setStandardSeeded] = useState(false);
 
@@ -221,13 +232,29 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     });
   };
 
+  const span = pageSpan(form, pageCount, currentPage, docFacts.pages);
+  const fileName = `${docName}.pdf`;
+  const jobName =
+    allPresets.find((p) => p.id === presetId)?.name ??
+    strings.t(EXPORT_PDF.presetCustom);
+
   const onExport = async () => {
-    const span = pageSpan(form, pageCount, currentPage, docFacts.pages);
     if (!canExport || !span) return;
     const options = pdfWireOptions(form, span, pageCount, print, docName);
-    const fileName = `${docName}.pdf`;
     const feedback = operationFeedbackOf(scope);
     const action = strings.t(EXPORT_PDF.action, { file: fileName });
+    // A file the user chooses is asked for first, while the press still
+    // counts as theirs. Cancelled: nothing starts.
+    const chosen =
+      destination === "file" && canChoose
+        ? await pickFileDestination(fileName, {
+            description: strings.t(EXPORT_PDF.pdfFiles),
+            mimeType: "application/pdf",
+            extension: ".pdf",
+          })
+        : null;
+    if (chosen?.kind === "cancelled") return;
+    const handle = chosen?.kind === "picked" ? chosen.handle : null;
     // What this export checks, stamped before it starts (the check-result
     // store): its job and the revision it exports. A page range is a
     // partial check, kept apart from the job's full one; a late reply is
@@ -254,7 +281,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
             total,
           }),
       })
-      .then((result) => {
+      .then(async (result) => {
         const { bytes, revision } = result;
         const diagnostics = result.diagnostics ?? [];
         const findings = result.findings ?? [];
@@ -273,13 +300,30 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
           if (run) failCheckRun(scope, run, worded.sentence);
           return;
         }
-        const blob = new Blob([bytes.slice()], { type: "application/pdf" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
+        // Delivered: written to the file the user chose, or handed to the
+        // browser as a download (a request, never a file written).
+        const delivered = handle
+          ? await writeToChosenFile(scope, handle, bytes, "application/pdf", {
+              commit: false,
+            })
+          : downloadPdf(bytes, fileName);
+        if (delivered.kind === "failed") {
+          const worded = feedback.report({
+            action,
+            outcome: "recoverable-failure",
+            reason: strings.t(EXPORT_PDF.writeFailed, {
+              reason: delivered.detail ?? delivered.code,
+            }),
+            document: "unchanged",
+            channel: "inline",
+            source: "paged.export",
+          });
+          setPhase({ kind: "error", message: worded.sentence });
+          if (run) failCheckRun(scope, run, worded.sentence);
+          return;
+        }
+        const written = delivered.kind === "written";
+        const shownName = written ? delivered.name : fileName;
         // The export's findings are a PDF check of its job; the download
         // is a file claim of its own, never inferred from the check.
         if (run && job) {
@@ -312,12 +356,19 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
           prominent: true,
           title:
             found > 0
-              ? strings.t(EXPORT_PDF.exportedFindings, {
-                  file: fileName,
-                  count,
-                  findings: found,
-                })
-              : strings.t(EXPORT_PDF.exportedTo, { file: fileName, count }),
+              ? strings.t(
+                  written
+                    ? EXPORT_PDF.writtenFindings
+                    : EXPORT_PDF.exportedFindings,
+                  { file: shownName, count, findings: found },
+                )
+              : strings.t(
+                  written ? EXPORT_PDF.writtenTo : EXPORT_PDF.exportedTo,
+                  {
+                    file: shownName,
+                    count,
+                  },
+                ),
           ...(list.length > 0 ? { detail: list.join("\n") } : {}),
           ...(found > 0
             ? {
@@ -404,6 +455,20 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
 
+        <SectionNav strings={strings} />
+        <ReviewSection
+          strings={strings}
+          form={form}
+          job={jobName}
+          span={span}
+          fileName={fileName}
+          destination={destination}
+          canChoose={canChoose}
+          onDestination={setDestination}
+          blockers={blockers}
+          warnings={warnings}
+          exporting={exporting}
+        />
         <OutputSection
           strings={strings}
           form={form}
@@ -461,4 +526,20 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Hand `bytes` to the browser as a download named `fileName`: a request
+ *  the browser carries out, so the result says the download started. */
+function downloadPdf(
+  bytes: Uint8Array,
+  fileName: string,
+): { kind: "downloaded" } {
+  const blob = new Blob([bytes.slice()], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+  return { kind: "downloaded" };
 }

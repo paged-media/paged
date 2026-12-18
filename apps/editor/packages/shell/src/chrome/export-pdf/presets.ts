@@ -102,6 +102,9 @@ function builtInPresets(t: (key: string) => string): Preset[] {
         downsample: "150",
         bookmarks: true,
         tagged: true,
+        // A proof for the screen carries no review comments (Direct
+        // Layout 13.19).
+        comments: false,
       },
     },
   ];

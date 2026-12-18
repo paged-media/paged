@@ -232,25 +232,44 @@ export async function pickPagedDestination(
   suggestedName: string,
   description: string,
 ): Promise<DestinationChoice> {
+  const choice = await pickFileDestination(suggestedName, {
+    description,
+    mimeType: "application/x-paged+zip",
+    extension: ".paged",
+  });
+  return choice.kind === "picked" && !writesBackTo(choice.handle.name)
+    ? { kind: "unavailable" }
+    : choice;
+}
+
+/**
+ * Ask the user where a file of one kind goes (`showSaveFilePicker`): an
+ * exported PDF, say (Direct Layout 13.19). The same rules as
+ * `pickPagedDestination`: from the gesture, never under automation, and a
+ * cancel is an answer (nothing is written), not a failure.
+ */
+export async function pickFileDestination(
+  suggestedName: string,
+  kind: { description: string; mimeType: string; extension: string },
+): Promise<DestinationChoice> {
   const picker = (
     globalThis as {
       showSaveFilePicker?: (o: unknown) => Promise<WritableFileHandle>;
     }
   ).showSaveFilePicker;
-  const underAutomation =
-    typeof navigator !== "undefined" &&
-    (navigator as unknown as { webdriver?: boolean }).webdriver === true;
-  if (typeof picker !== "function" || underAutomation)
+  if (typeof picker !== "function" || !canChooseSaveLocation())
     return { kind: "unavailable" };
   return picker({
     suggestedName,
     excludeAcceptAllOption: true,
-    types: [{ description, accept: { "application/x-paged+zip": [".paged"] } }],
+    types: [
+      {
+        description: kind.description,
+        accept: { [kind.mimeType]: [kind.extension] },
+      },
+    ],
   }).then(
-    (handle): DestinationChoice =>
-      writesBackTo(handle.name)
-        ? { kind: "picked", handle }
-        : { kind: "unavailable" },
+    (handle): DestinationChoice => ({ kind: "picked", handle }),
     (err: unknown): DestinationChoice =>
       (err as { name?: unknown } | null)?.name === "AbortError"
         ? { kind: "cancelled" }
