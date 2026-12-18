@@ -49,6 +49,7 @@ import type { RouteChecked } from "../../registries/menu";
 import type { CommandApplicability } from "../applicability";
 import { Icon, hasIcon } from "../../icons";
 import { useRovingFocus } from "../../focus/roving-focus";
+import { useStillPointer } from "./still-pointer";
 import { useFocusReturn } from "../../focus/focus-return";
 import { filterByRegion } from "../../profile/region-filter";
 import { useChromeRegions } from "../../state/chrome-regions";
@@ -139,6 +140,9 @@ export function MenuBar() {
   const [held, setHeld] = useState<ReadonlySet<string>>(NO_SUBS);
   // The row "Show in menu" revealed: marked and focused, never chosen.
   const [revealed, setRevealed] = useState<RevealedRow | null>(null);
+  // A pointer that clicked Show in menu and has not moved takes no hover
+  // from the menus the reveal draws under it (./still-pointer.ts).
+  const stillPointer = useStillPointer();
   const focusReturn = useFocusReturn();
   // How the open menu was opened and where focus was before it: read
   // and written by the event handlers below, never during render.
@@ -370,6 +374,7 @@ export function MenuBar() {
           // menu opened with the pointer.
           navRef.current.origin = "pointer";
           navRef.current.returnTo = returnTo;
+          stillPointer.hold();
           const subs = new Set(
             row.within
               .slice(1)
