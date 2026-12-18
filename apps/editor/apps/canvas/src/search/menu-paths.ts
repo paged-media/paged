@@ -30,12 +30,9 @@ import type {
   PanelRegistry,
   SearchProviderContribution,
 } from "@paged-media/shell";
-import {
-  activeStrings,
-  BUILT_IN_LOCALES,
-  createStrings,
-  type Strings,
-} from "@paged-media/strings";
+import { activeStrings, BUILT_IN_LOCALES } from "@paged-media/strings";
+
+import { loadSearchLanguages, searchLanguages } from "./languages";
 
 // The table is search's alone, and large: it loads right after the first
 // paint, not with it. Until it is in, a menu path adds no words.
@@ -44,16 +41,6 @@ type MenuMigration = typeof import("../commands/menu-migration");
 export const MENU_PATHS_SEARCH_PROVIDER = "paged.search.menu-paths";
 
 const PANEL_SHOW = "paged.panel.show.";
-
-/** English and every shipped language. */
-function locales(): Strings[] {
-  return [
-    createStrings("en"),
-    ...Object.keys(BUILT_IN_LOCALES).map((locale) =>
-      createStrings(locale, BUILT_IN_LOCALES[locale]),
-    ),
-  ];
-}
 
 export function menuPathsSearchProvider(
   panels: Pick<PanelRegistry, "get">,
@@ -70,11 +57,17 @@ export function menuPathsSearchProvider(
     words: Map<string, string[]>;
     moved: Map<string, string[]>;
   } | null = null;
+  // The shipped languages, asked for when search first wants the words:
+  // the index is built again once they are in.
+  let languages: Promise<void> | null = null;
   const index = (t: MenuMigration) => {
     const { MENU_MIGRATION, menuSearchAliases } = t;
+    languages ??= loadSearchLanguages().then(() => {
+      cache = null;
+    });
     const key = `${activeStrings().locale}:${Object.keys(BUILT_IN_LOCALES).join(",")}`;
     if (cache?.key === key) return cache;
-    const all = locales();
+    const all = searchLanguages();
     const words = new Map<string, string[]>();
     const moved = new Map<string, string[]>();
     for (const move of MENU_MIGRATION) {

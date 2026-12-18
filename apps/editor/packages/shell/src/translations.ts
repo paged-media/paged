@@ -17,13 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The shell's German, registered when the shell loads (plan E10). It
+// The shell's German, registered when the shell loads (plan E10) and
+// loaded only when the editor's language is German (`loadLocale`). It
 // loads every message file too, so the catalogue never names a key the
 // running code has not defined.
 
-import { defineTranslations } from "@paged-media/strings";
+import { defineTranslationsLoader } from "@paged-media/strings";
 
-import de from "../locales/de.json" with { type: "json" };
 import "./messages";
 import "./actions/messages";
 import "./ai/messages";
@@ -36,4 +36,7 @@ import "./lib/messages";
 import "./registries/messages";
 import "./state/messages";
 
-defineTranslations("de", de);
+defineTranslationsLoader(
+  "de",
+  () => import("../locales/de.json", { with: { type: "json" } }),
+);

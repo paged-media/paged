@@ -14,6 +14,20 @@ Internal: the words the editor and the built-in modules show. Never published.
   is not a component (two editors on one page share it). `loadLocale` takes
   the host's messages, the locales shipped here, or
   `<assetBase>/locales/<locale>.json`.
+- A package registers its translation with `defineTranslations` (the
+  catalogue is part of the package's code) or, when it is large and in the
+  editor's first load, with `defineTranslationsLoader("de", load)`, where
+  `load` is a dynamic `import()` of `../locales/de.json`: the file is a
+  chunk of its own, loaded only when the language is asked for. `loadLocale`
+  awaits every loader of the language before it answers, so each start of
+  the editor (the page, `createEditor`) paints in the language from the
+  first frame; a chunk that does not load leaves the English and says why.
+  `shippedLocales()` lists the languages with a translation, loaded or not;
+  `BUILT_IN_LOCALES` holds what is loaded. The built-in modules' catalogues
+  travel with their own lazy chunks and stay `defineTranslations`.
+- Tests read German synchronously: the test preload
+  (`tooling/js/bun-test-setup.ts`) registers every on-demand catalogue at
+  once, and `test/lazy-catalogues.test.ts` holds its list to the loaders.
 - `englishSource()` lists every defined key with its English text: the source
   a translation starts from. The editor's tests check that a shipped locale
   covers the keys of the parts it translates and names no key the code does

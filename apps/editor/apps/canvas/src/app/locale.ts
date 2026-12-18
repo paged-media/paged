@@ -30,6 +30,12 @@
 // A locale named by the URL or by the stored choice is taken as given (a
 // host may serve its catalogue beside the app); the browser's languages
 // only ever pick a catalogue the editor ships.
+//
+// The page starts in that language (`startInLocale`): a language other
+// than English loads its catalogue before the editor mounts, so the first
+// paint is in that language. The catalogues are not part of the page's
+// first load: each package registers a loader (`defineTranslationsLoader`)
+// and `loadLocale` awaits them all.
 
 import {
   createEditorScope,
@@ -38,6 +44,7 @@ import {
   TEXT_CODEC,
   type StorageAdapter,
 } from "@paged-media/shell";
+import { loadLocale, type Strings } from "@paged-media/strings";
 
 /** The user's language choice, in the page's storage. */
 export const LOCALE_KEY = "paged.locale";
@@ -99,4 +106,27 @@ function storedLocale(storage: LocaleSources["storage"]): string | null {
 /** Does `locale` need a catalogue (anything but English)? */
 export function needsCatalogue(locale: string): boolean {
   return !isEnglish(locale);
+}
+
+/**
+ * Starts the page's editor in its language: `chooseLocale` picks it, and a
+ * language other than English has every package's catalogue of it loaded
+ * (`loadLocale`) before `mount` runs, so nothing shows in English first.
+ * A catalogue that does not load leaves the English in place and says why
+ * (`problem`). English mounts at once, in the caller's turn, with no
+ * catalogue to wait for.
+ */
+export function startInLocale(
+  sources: LocaleSources,
+  mount: (strings?: Strings) => void,
+): Promise<{ locale: string; problem: string | null }> {
+  const { locale } = chooseLocale(sources);
+  if (!needsCatalogue(locale)) {
+    mount();
+    return Promise.resolve({ locale, problem: null });
+  }
+  return loadLocale(locale).then(({ strings, problem }) => {
+    mount(strings);
+    return { locale, problem };
+  });
 }
