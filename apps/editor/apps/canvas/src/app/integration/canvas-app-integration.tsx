@@ -73,7 +73,7 @@ export function CanvasAppIntegration() {
   const { pages } = instance.services;
   const problemsSink = problemsOf(instance.scope);
 
-  useDocumentReports(instance);
+  useDocumentReports(instance, client);
   // Editor ADR 1223 — the publication's issues, gathered for the markers,
   // the page overview and Publication health.
   usePublicationIssuesSource();
