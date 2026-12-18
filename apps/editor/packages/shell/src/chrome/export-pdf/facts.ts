@@ -64,6 +64,7 @@ export function pdfDocumentFacts({
     pages: pages
       ? pages.map((p) => ({
           sizePt: p.sizePt,
+          label: p.name ?? null,
           bleedTopPt: p.bleedTopPt,
           bleedLeftPt: p.bleedLeftPt,
           bleedBottomPt: p.bleedBottomPt,

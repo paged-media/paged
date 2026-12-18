@@ -17,17 +17,17 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The page selection in the Pages panel (the Direct Layout brief's three
-// concepts) over the real engine: the tiles pick pages apart from the
-// viewed spread, and Delete pages pins the range it asks about. Nine
-// pages: a blank document and eight more.
+// The page selection in the Pages module's Thumbnails (the Direct Layout
+// brief's three concepts) over the real engine: the tiles pick pages apart
+// from the viewed spread, and Delete pages pins the range it asks about.
+// Nine pages: a blank document and eight more.
 
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { getPageSelection } from "@paged-media/shell";
 
-import { NavigatorPanel } from "../../src/panels/pages/navigator-panel";
+import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll } from "./harness";
 import {
@@ -39,7 +39,7 @@ import {
 afterEach(unmountAll);
 
 async function nine() {
-  const h = await mountPanel(NavigatorPanel, {
+  const h = await mountPanel(PagesPanel, {
     id: "paged.pages",
     document: "blank",
   });
@@ -62,14 +62,14 @@ type H = Awaited<ReturnType<typeof nine>>;
 const ids = (h: H) => h.paged.document.handle!.pageIds.map(String);
 const tile = (h: H, page: number) =>
   h.root.querySelector<HTMLButtonElement>(
-    `button[data-near="${ids(h)[page - 1]}"]`,
+    `button[data-page-tile="${ids(h)[page - 1]}"]`,
   )!;
 const pressed = (h: H) =>
   ids(h)
     .map((_, i) => i + 1)
     .filter((n) => tile(h, n).getAttribute("aria-pressed") === "true");
 const deleteButton = (h: H) =>
-  h.root.querySelector<HTMLButtonElement>('[data-toolbar-btn="delete-pages"]')!;
+  h.root.querySelector<HTMLButtonElement>("[data-pages-delete]")!;
 const dialog = () => document.querySelector<HTMLElement>("[data-delete-pages]");
 const modified = async (h: H, el: Element, init: MouseEventInit) => {
   await h.act(() => {
@@ -143,7 +143,7 @@ describe("Pages panel: Delete pages pins its range", () => {
     ).toBe(true);
 
     // Scroll the panel and move the camera to page 1 under the dialog.
-    const list = tile(h, 1).parentElement!;
+    const list = h.root.querySelector<HTMLElement>("[data-pages-list]")!;
     await h.act(() => {
       list.scrollTop = 400;
       fireEvent.scroll(list);

@@ -153,6 +153,8 @@ from the camera last written (`peekCamera`), not from the last rendered one.
 - [ADR 247](247-stored-settings-are-shape-checked.md) — the calibration's shape check.
 - [ADR 1251](1251-direct-layout-shell.md) — the Direct Layout shell, whose shelf opens Locations
   (amendment 2026-12-17).
+- [ADR 1248](1248-direct-layout-decisions.md) — the Pages module's named page and Previous view
+  (amendment 2026-12-18).
 
 ## Amendment 2026-11-15 — a resize moves a tween, it does not stop it
 
@@ -233,3 +235,19 @@ Tests: `packages/shell/test/state/navigation-history.test.ts` (the location trai
 real engine: from table cell B3 at 180 % to the last frame of an overset story and spread 6–7;
 Back twice restores B3 at 180 %, Forward the same frame, with the undo list and the tabs
 unchanged; a deleted page's place).
+
+## Amendment 2026-12-18 — the Pages module's named page and Previous view
+
+Direct Layout PN-2 ([ADR 1248](1248-direct-layout-decisions.md), studies 15.01, 18.18 and 18.21)
+keeps the three concepts apart in the Pages module: the page in view (the one current page of this
+ADR, an eye in the List), the pages picked (the page selection, a checkbox in the List, a pressed
+tile in the Thumbnails) and the object selection. Scrolling the canvas moves only the eye. The page
+verbs — Insert after, Duplicate, Move, Delete, Start section — act on the NAMED page: the last page
+picked, else the page in view, and say which ("Insert after 7", "Actions on page 8"). Layout ▸ Add
+page, its key (Cmd+Option+P, Ctrl+Alt+P) and the Thumbnails' footer are one command
+(`paged.insert.newPage`, a `{ count, master }` payload) inserting after the named page with that
+page's master; the menu row names its page ("Insert page after 7"). A refused verb says why in the
+engine's words and leaves the page selection as it was. A jump from the module (a page, a spread
+fitted whole, a search hit) is a recorded navigation through `useAnimatedCamera`; the Spreads
+view's Previous view goes back through this history (`travel` when locations are attached, else
+`back`) to the exact former zoom and position.

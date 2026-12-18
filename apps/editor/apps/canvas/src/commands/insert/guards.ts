@@ -83,6 +83,7 @@ const VERB_KEYS: Readonly<Record<string, string>> = {
   "Place image": M.placeImageVerb,
   "Generate image": M.generateImage,
   "Add page": M.addPage,
+  "Append page": M.appendPage,
   "Facing pages": M.facingPages,
 };
 

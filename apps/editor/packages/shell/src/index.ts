@@ -1085,6 +1085,7 @@ export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
+  pageSpan,
   pdfPreviewFacts,
   pdfReadiness,
   type PdfDocumentFacts,

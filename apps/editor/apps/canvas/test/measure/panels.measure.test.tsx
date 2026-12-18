@@ -34,12 +34,13 @@
 import { afterEach, expect, test } from "bun:test";
 
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
-import { NavigatorPanel } from "../../src/panels/pages/navigator-panel";
+import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { PropertiesPanel } from "../../src/panels/inspector/properties-panel";
 import { SwatchesPanel } from "../../src/panels/color/swatches-panel";
 import type { RenderCounter } from "../../tests/perf/render-counter";
 import { richScene, type RichScene } from "../panels/fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
+import { registerPageCommands } from "../panels/support/pages-module";
 import {
   routeShellEvents,
   structureIdml,
@@ -137,23 +138,24 @@ test("layers", async () => {
 test("pages", async () => {
   await measure(
     "pages",
-    NavigatorPanel,
+    PagesPanel,
     async () => {
-      const h = await mountPanel(NavigatorPanel, {
+      const h = await mountPanel(PagesPanel, {
         id: "paged.pages",
         document: structureIdml(),
+        // Append is the Layout command the footer invokes.
+        registries: registerPageCommands,
       });
       routeShellEvents(h);
       await withViewport(h, [800, 600]);
       return h;
     },
     (h) => {
-      const tiles = () =>
-        [...h.root.querySelectorAll<HTMLButtonElement>("button")].filter((b) =>
-          b.title.startsWith("Jump to page"),
-        );
+      const tiles = () => [
+        ...h.root.querySelectorAll<HTMLButtonElement>("button[data-page-tile]"),
+      ];
       const addPage = () =>
-        h.root.querySelector<HTMLButtonElement>('[aria-label="Add page"]')!;
+        h.root.querySelector<HTMLButtonElement>("[data-pages-append]")!;
       // A tile click ANIMATES the camera: happy-dom runs the frames as fast
       // as it can, so the commit count is the number of frames that fit in
       // the animation and depends on the machine. Compare renders per

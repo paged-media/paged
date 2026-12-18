@@ -79,7 +79,7 @@ describe("pdfDocumentFacts", () => {
     ).toBe(0);
   });
 
-  test("the name, the pages' sizes and bleeds, the overset stories", () => {
+  test("the name, the pages' sizes, bleeds and folios, the overset stories", () => {
     const page = {
       selfId: "p1",
       sizePt: [612, 792],
@@ -105,6 +105,8 @@ describe("pdfDocumentFacts", () => {
         bleedLeftPt: 9,
         bleedBottomPt: 9,
         bleedRightPt: 9,
+        // The folio a page range names it by ("F–1", "iii").
+        label: "1",
       },
     ]);
     expect(f.oversetStories).toBe(2);

@@ -420,7 +420,10 @@ export async function fitPageForGesture(
   pageIndex: number,
 ): Promise<void> {
   await ctx.doc.designer.openPanel(PAGES_PANEL);
-  const thumb = ctx.page.locator(`[title^="Jump to page ${pageIndex + 1} ("]`);
+  // The Pages module's Thumbnails: one tile per page, in page order.
+  const thumb = ctx.page
+    .locator(`[data-panel-host="${PAGES_PANEL}"] [data-page-tile]`)
+    .nth(pageIndex);
   await thumb.waitFor({ state: "visible", timeout: 120_000 });
   await thumb.click();
   const readCamera = () =>

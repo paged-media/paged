@@ -63,7 +63,7 @@ Doors per surface:
 | `resizeFrame` | 1 | =t | =t | =n | =t | =n | =n | – |
 | `linkFrames` | 1 | =t | =t | =n | =t | =n | =n | – |
 | `unlinkFrames` | 1 | =t | =t | =n | =t | =n | =n | – |
-| `insertPage` | 1 | =n | =t | =n | =n | =n | =n | – |
+| `insertPage` | 2 | =n | =t | =n | =n | =n | =n | – |
 | `deletePage` | 2 | =n | =t | =n | =n | =n | =n | – |
 | `setFacingPages` | 1 | =n | =t | =n | =n | =n | =n | – |
 | `resizePage` | 1 | =t | =t | =n | =t | =n | =n | – |

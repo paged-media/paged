@@ -267,7 +267,8 @@
   ---
   New index entry…  {paged.insert.indexEntry, order 60.4, group references}
 # Layout
-  Add page  (when)  icon ui-plus  {paged.insert.newPage, order 5, group pages}
+  Add page  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 5, group pages}
+  Append page  (when)  {paged.insert.appendPage, order 5.5, group pages}
   Delete page  (when)  icon ui-minus  {paged.insert.deletePage, order 6, group pages}
   Move page…  {paged.core.movePage, order 7, group pages}
   ---
@@ -404,10 +405,8 @@
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
     Object  (when)  {paged.panel.show.paged.object-transform, order 40, group Panels}
     Object options  (when)  {paged.panel.show.paged.object-options, order 40, group Panels}
-    Page list  (when)  {paged.panel.show.paged.pages-list, order 40, group Panels}
     Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 40, group Panels}
     Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 40, group Panels}
-    Spreads  (when)  {paged.panel.show.paged.spreads, order 40, group Panels}
     Stroke  (when)  {paged.panel.show.paged.stroke, order 40, group Panels}
     Text wrap  (when)  {paged.panel.show.paged.text-wrap, order 40, group Panels}
     Transparency  (when)  {paged.panel.show.paged.transparency, order 40, group Panels}
@@ -441,7 +440,6 @@
     Keyboard shortcuts  (when)  {paged.panel.show.paged.keyboard-shortcuts, order 70, group Panels}
     Models  (when)  {paged.panel.show.paged.models, order 70, group Panels}
     Object tree  (when)  {paged.panel.show.paged.tree, order 70, group Panels}
-    Outline  (when)  {paged.panel.show.paged.outline, order 70, group Panels}
     Problems  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
     Review  (when)  {paged.panel.show.paged.review-inspector, order 70, group Panels}
     Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}
@@ -728,7 +726,8 @@
   ---
   Neuer Indexeintrag …  {paged.insert.indexEntry, order 60.4, group references}
 # Layout
-  Seite hinzufügen  (when)  icon ui-plus  {paged.insert.newPage, order 5, group pages}
+  Seite hinzufügen  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 5, group pages}
+  Seite anhängen  (when)  {paged.insert.appendPage, order 5.5, group pages}
   Seite löschen  (when)  icon ui-minus  {paged.insert.deletePage, order 6, group pages}
   Seite verschieben…  {paged.core.movePage, order 7, group pages}
   ---
@@ -865,10 +864,8 @@
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
     Objekt  (when)  {paged.panel.show.paged.object-transform, order 40, group Panels}
     Object options  (when)  {paged.panel.show.paged.object-options, order 40, group Panels}
-    Page list  (when)  {paged.panel.show.paged.pages-list, order 40, group Panels}
     Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 40, group Panels}
     Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 40, group Panels}
-    Spreads  (when)  {paged.panel.show.paged.spreads, order 40, group Panels}
     Stroke  (when)  {paged.panel.show.paged.stroke, order 40, group Panels}
     Text wrap  (when)  {paged.panel.show.paged.text-wrap, order 40, group Panels}
     Transparency  (when)  {paged.panel.show.paged.transparency, order 40, group Panels}
@@ -902,7 +899,6 @@
     Tastaturbefehle  (when)  {paged.panel.show.paged.keyboard-shortcuts, order 70, group Panels}
     Models  (when)  {paged.panel.show.paged.models, order 70, group Panels}
     Object tree  (when)  {paged.panel.show.paged.tree, order 70, group Panels}
-    Kontur aufteilen  (when)  {paged.panel.show.paged.outline, order 70, group Panels}
     Problems  (when)  {paged.panel.show.paged.problems, order 70, group Panels}
     Review  (when)  {paged.panel.show.paged.review-inspector, order 70, group Panels}
     Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}

@@ -2650,7 +2650,8 @@
     },
     {
       "cases": [
-        "insertPage"
+        "insertPage",
+        "insertPage/command"
       ],
       "cells": {
         "automation": {

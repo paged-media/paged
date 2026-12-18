@@ -175,6 +175,8 @@ import {
 } from "../../src/commands/clipboard-commands";
 import {
   addPage,
+  appendPage,
+  insertOptionsOf,
   buildInsertCommands,
   deleteCurrentPage,
   setFacingPages,
@@ -1101,7 +1103,14 @@ export async function createHeadlessEditor(
         },
         report: insertReport,
       })(p, payload),
-    newPage: freshInsert((p) => addPage(p, insertReport)),
+    newPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return addPage(p, insertReport, insertOptionsOf(payload));
+    },
+    appendPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return appendPage(p, insertReport, insertOptionsOf(payload));
+    },
     facingPages: (p, facing) => {
       problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
       return setFacingPages(p, insertReport, facing);

@@ -348,6 +348,54 @@ export function resolveLayout(
   return { layout: defaultLayout(), source: "default" };
 }
 
+/** `layout` with each retired panel's tab read as the panel that replaces
+ *  it (`PANEL_RENAMES`, from the app's deprecated ids), or dropped (a null
+ *  replacement, or a replacement the workspace already shows). A group
+ *  left with no tab is dropped. Unchanged when nothing is renamed. */
+export function renamePanels(
+  layout: LayoutV2,
+  renames: ReadonlyMap<string, string | null>,
+): LayoutV2 {
+  if (renames.size === 0) return layout;
+  let changed = false;
+  const workspaces: Record<string, WorkspaceLayout> = {};
+  for (const [key, ws] of Object.entries(layout.workspaces)) {
+    const shown = new Set<string>();
+    for (const d of Object.values(ws.docks))
+      for (const g of d.groups)
+        for (const t of g.tabs) if (!renames.has(t.id)) shown.add(t.id);
+    const docks: Record<string, LayoutDock> = {};
+    for (const [side, d] of Object.entries(ws.docks)) {
+      const groups: LayoutGroup[] = [];
+      for (const g of d.groups) {
+        if (!g.tabs.some((t) => renames.has(t.id))) {
+          groups.push(g);
+          continue;
+        }
+        changed = true;
+        const tabs: LayoutTab[] = [];
+        for (const t of g.tabs) {
+          const id = renames.has(t.id) ? renames.get(t.id)! : t.id;
+          if (id === null) continue;
+          if (id !== t.id && shown.has(id)) continue;
+          shown.add(id);
+          tabs.push({ ...t, id, order: tabs.length });
+        }
+        if (tabs.length === 0) continue;
+        const wanted =
+          g.active !== null && renames.has(g.active)
+            ? renames.get(g.active)!
+            : g.active;
+        const active = tabs.some((t) => t.id === wanted) ? wanted : tabs[0]!.id;
+        groups.push({ ...g, tabs, active });
+      }
+      docks[side] = { ...d, groups };
+    }
+    workspaces[key] = { ...ws, docks };
+  }
+  return changed ? { ...layout, workspaces } : layout;
+}
+
 // ── operations (pure) ────────────────────────────────────────────────
 
 /** Where a tab is: its dock key, group and index. */
