@@ -82,7 +82,8 @@ describe("Text Frame panel: states", () => {
     expect(shown(h, "textFrameVerticalJustification")).toBe("TopAlign");
     expect(shown(h, "textFrameAutoSizing")).toBe("Off");
     expect(shown(h, "textFrameFirstBaseline")).toBe("AscentOffset");
-    expect(boundsCell(h, "frameInsetSpacing", "T").value).toBe("0");
+    // The insets read in points (the measure's own fields, ADR 1248).
+    expect(boundsCell(h, "frameInsetSpacing", "T").value).toBe("0 pt");
     expect(
       h.root.querySelector("[data-flow-grow]")?.getAttribute("data-flow-grow"),
     ).toBe(`story:${h.scene.storyId}`);
@@ -134,6 +135,11 @@ describe("Text Frame panel: every control writes the selected frame", () => {
   test("Gutter: typing 18 writes it", async () => {
     covers("panel:paged.text-frame-options");
     const h = await mount();
+    // A gutter lies between columns: with one it is shown and inactive
+    // (DL-17.16), so the frame gets two first.
+    await h.mutate(
+      set(addr(h.scene.textFrame), "textFrameColumnCount", len(2)) as never,
+    );
     await h.select([h.scene.textFrame]);
     const from = h.mark();
     await h.typeInto("textFrameColumnGutter", "18");
@@ -247,6 +253,9 @@ describe("Text Frame panel: every control writes the selected frame", () => {
   test("two text frames: one edit is one batch, one undo restores both", async () => {
     covers("panel:paged.text-frame-options");
     const h = await mount();
+    // Two columns each: a one-column frame's gutter is inactive (DL-17.16).
+    for (const id of [h.scene.textFrame, h.scene.tableFrame])
+      await h.mutate(set(addr(id), "textFrameColumnCount", len(2)) as never);
     await h.select([h.scene.textFrame, h.scene.tableFrame]);
     const before = await Promise.all(
       [h.scene.textFrame, h.scene.tableFrame].map((id) =>

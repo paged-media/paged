@@ -111,6 +111,9 @@ development build's page entry, or on a page that asks with `?debug=panels`:
 - **Panels without an engine behind them** (the new `unbacked` flag on `PanelContribution`):
   the components stub (`paged.component-library`), the story status inspector
   (`paged.story-inspector`) and the export tagging concept (`paged.export-tagging`).
+  Amended 2026-12-18: the story status inspector is backed now and ships in production: it
+  shows the selected story's fit, chain, final frame, language and page growth from the
+  engine (Direct Layout 17.12); see ADR 1248.
 
 The gate is at registration (`apps/canvas/src/panels/development-panels.ts`, applied in
 `createEditorInstance` before the profile): a panel that is not registered has no palette

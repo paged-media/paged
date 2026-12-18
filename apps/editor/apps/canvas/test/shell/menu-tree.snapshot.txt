@@ -381,6 +381,7 @@
     Index  (when)  {paged.panel.show.paged.index, order 30, group Panels}
     Numbering list options  (when)  {paged.panel.show.paged.numbering-list-options, order 30, group Panels}
     Paragraph  (when)  {paged.panel.show.paged.paragraph, order 30, group Panels}
+    Story status  (when)  {paged.panel.show.paged.story-inspector, order 30, group Panels}
     Table  (when)  {paged.panel.show.paged.table, order 30, group Panels}
     Tabs  (when)  {paged.panel.show.paged.tabs, order 30, group Panels}
     Text fields  (when)  {paged.panel.show.paged.text-fields, order 30, group Panels}
@@ -842,6 +843,7 @@
     Index  (when)  {paged.panel.show.paged.index, order 30, group Panels}
     Numbering list options  (when)  {paged.panel.show.paged.numbering-list-options, order 30, group Panels}
     Paragraph  (when)  {paged.panel.show.paged.paragraph, order 30, group Panels}
+    Story status  (when)  {paged.panel.show.paged.story-inspector, order 30, group Panels}
     Tabelle  (when)  {paged.panel.show.paged.table, order 30, group Panels}
     Tabs  (when)  {paged.panel.show.paged.tabs, order 30, group Panels}
     Text fields  (when)  {paged.panel.show.paged.text-fields, order 30, group Panels}

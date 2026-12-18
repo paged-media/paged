@@ -94,11 +94,22 @@ describe("Character panel: states", () => {
     }
   });
 
-  test("a frame selected, no caret: the text fields stay disabled", async () => {
+  test("a frame selected, no caret: the ways into its text replace the fields (DL 17.02)", async () => {
     covers("panel:paged.character");
     const h = await mount();
     await h.select([h.scene.textFrame]);
     expect(state(h, "characterFontSize")).toBe("none");
+    expect(h.root.querySelector("[data-character-frame-level]")).not.toBeNull();
+    expect(h.field("characterFontSize").closest("[hidden]")).not.toBeNull();
+    // Select text in frame: the frame's text, as a range.
+    await h.click(h.root.querySelector('[data-frame-text="select"]')!);
+    await h.settle();
+    expect(h.paged.contentSelection.contentSelection).toMatchObject({
+      storyId: h.scene.storyId,
+      start: 0,
+    });
+    expect(h.root.querySelector("[data-character-frame-level]")).toBeNull();
+    expect(state(h, "characterFontSize")).not.toBe("none");
   });
 
   test("a caret: the fields read the text at the caret", async () => {

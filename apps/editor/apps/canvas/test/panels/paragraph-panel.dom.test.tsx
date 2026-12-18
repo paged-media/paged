@@ -91,13 +91,10 @@ function expectOneSet(h: H, sent: Sent, path: string, value: unknown) {
 }
 
 describe("Paragraph panel: states", () => {
-  test("no text: every field disabled, the seams too", async () => {
+  test("no text: every field disabled", async () => {
     covers("panel:paged.paragraph");
     const h = await mount();
     for (const path of FIELDS) expect(state(h, path)).toBe("none");
-    expect(
-      h.view.getByRole("switch", { name: "Align to baseline grid" }),
-    ).toHaveProperty("disabled", true);
     for (const id of ["rule-above", "rule-below"]) {
       const pill = h.root.querySelector<HTMLButtonElement>(
         `[data-toggle-switch="${id}"]`,
@@ -135,15 +132,13 @@ describe("Paragraph panel: states", () => {
     expect(state(h, "paragraphSpaceAfter")).toBe("value");
   });
 
-  test("Align to baseline grid stays an honest seam with text selected", async () => {
+  test("Align to baseline grid has no path on the wire: it is omitted, not a dead switch (DL-D6)", async () => {
     covers("panel:paged.paragraph");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
-    const seam = h.view.getByRole("switch", { name: "Align to baseline grid" });
-    expect(seam).toHaveProperty("disabled", true);
-    const from = h.mark();
-    await h.click(seam);
-    expect(h.mutations(from)).toEqual([]);
+    expect(
+      h.view.queryByRole("switch", { name: "Align to baseline grid" }),
+    ).toBeNull();
   });
 });
 
