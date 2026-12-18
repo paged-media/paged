@@ -35,6 +35,32 @@ export const POLYGON_TOOL = defineMessages("tools.polygon", {
   sides: "Number of Sides",
   star: "Star",
   starInset: "Star Inset",
+  presetTriangle: "Triangle",
+  presetHexagon: "Hexagon",
+  presetStar: "Five-point star",
+  presetBurst: "Burst",
+});
+
+// Direct Layout 09.34 — the Measure tool's readouts and the edges it names.
+export const MEASURE_TOOL = defineMessages("tools.measure", {
+  from: "From",
+  to: "To",
+  across: "Across",
+  down: "Down",
+  distance: "Distance",
+  angle: "Angle",
+  page: "Page",
+  object: "Object",
+  textFrame: "Text frame",
+  rectangle: "Rectangle",
+  ellipse: "Ellipse",
+  polygon: "Polygon",
+  line: "Line",
+  group: "Group",
+  edgeTop: "{object} top",
+  edgeBottom: "{object} bottom",
+  edgeLeft: "{object} left",
+  edgeRight: "{object} right",
 });
 
 export const EYEDROPPER_TOOL = defineMessages("tools.eyedropper", {

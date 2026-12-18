@@ -50,22 +50,25 @@ const PATH = { kind: "polygon", id: "path-1" } as ElementId;
 
 /** Every host tool option, as declared. One settings key may back
  *  several tools (Polygon and Polygon Frame share `paged.tool.polygon`,
- *  as InDesign's one Polygon Settings dialog does); it is one setting. */
+ *  as InDesign's one Polygon Settings dialog does); it is one setting. A
+ *  readout (the Measure's) is the tool's to write, not a setting. */
 const DECLARED = [
   ...new Map(
     BUILT_IN_TOOLS.flatMap((t) =>
-      (t.options?.fields ?? []).map((f) => {
-        const field = f as {
-          key: string;
-          kind: string;
-          min?: number;
-          max?: number;
-        };
-        return [
-          `${t.options!.toolId}.${field.key}`,
-          { toolId: t.options!.toolId, field },
-        ] as const;
-      }),
+      (t.options?.fields ?? [])
+        .filter((f) => !f.readout)
+        .map((f) => {
+          const field = f as {
+            key: string;
+            kind: string;
+            min?: number;
+            max?: number;
+          };
+          return [
+            `${t.options!.toolId}.${field.key}`,
+            { toolId: t.options!.toolId, field },
+          ] as const;
+        }),
     ),
   ).values(),
 ];

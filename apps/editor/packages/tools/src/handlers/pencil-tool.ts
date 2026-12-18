@@ -163,6 +163,33 @@ function seedDefaults(paged: PagedEditor): void {
   }
 }
 
+/** The stroke with the closing segment the release would add (dashed,
+ *  from the pointer back to the start) and a marker on the start. */
+export function closingPreview(
+  pageId: string,
+  stroke: { pageId: string; points: [number, number][] },
+  at: readonly [number, number],
+  start: [number, number],
+) {
+  const pin = (p: readonly [number, number]) => ({
+    anchor: [p[0], p[1]] as [number, number],
+    left: [p[0], p[1]] as [number, number],
+    right: [p[0], p[1]] as [number, number],
+  });
+  return [
+    stroke,
+    { pageId, anchors: [pin(at), pin(start)], dashed: true },
+    {
+      kind: "handle" as const,
+      pageId,
+      x: start[0],
+      y: start[1],
+      shape: "round" as const,
+      active: true,
+    },
+  ];
+}
+
 export function createPencilHandler(): GestureHandler {
   let paged: PagedEditor | null = null;
   let drag: PageDrag | null = null;
@@ -268,17 +295,30 @@ export function createPencilHandler(): GestureHandler {
     },
     onPointerMove(e: CanvasPointerEvent) {
       if (!paged || !drag || !machine) return;
+      const at = endLocalFor(drag, e);
       const snap = machine.handle({
         type: "move",
-        point: endLocalFor(drag, e),
+        point: at,
         pressure: e.pressure,
       });
       // The machine's (decimated) samples, the one array a stroke hands
       // the overlay; the overlay only reads it.
-      paged.overlaySignals.setToolPreview({
+      const stroke = {
         pageId: drag.pageId,
         points: snap.points as [number, number][],
-      });
+      };
+      // Direct Layout 09.31 — inside the closing radius, the segment the
+      // release would add, dashed, and the start it closes on: shown by
+      // the same rule the release applies (`closesAt`), so what is shown
+      // is what is drawn.
+      const start = machine.start;
+      if (start && machine.closesAt(at)) {
+        paged.overlaySignals.setToolPreviews(
+          closingPreview(drag.pageId, stroke, at, [start[0], start[1]]),
+        );
+        return;
+      }
+      paged.overlaySignals.setToolPreview(stroke);
     },
     onPointerUp(e: CanvasPointerEvent) {
       if (!paged || !drag || !machine) {

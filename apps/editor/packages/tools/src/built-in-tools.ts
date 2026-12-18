@@ -59,7 +59,11 @@ import {
   GRADIENT_SWATCH_TOOL_ID,
 } from "./handlers/gradient-tool";
 import { createLineHandler } from "./handlers/line-tool";
-import { createMeasureHandler } from "./handlers/measure-tool";
+import {
+  createMeasureHandler,
+  MEASURE_OPTION_FIELDS,
+  MEASURE_TOOL_ID,
+} from "./handlers/measure-tool";
 import { createMeshHandler, MESH_TOOL_ID } from "./handlers/mesh-tool";
 import {
   createPolygonHandler,
@@ -599,6 +603,8 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "view",
     order: 1,
     gesture: createMeasureHandler,
+    // Direct Layout 09.34 — what it reads, on the bar.
+    options: { toolId: MEASURE_TOOL_ID, fields: MEASURE_OPTION_FIELDS },
   },
   {
     id: "paged.tool.hand",

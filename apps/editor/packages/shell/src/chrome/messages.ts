@@ -419,6 +419,10 @@ export const CONTEXT_EXIT = defineMessages("shell.contextExit", {
 
 export const TOOL_OPTIONS = defineMessages("shell.toolOptions", {
   label: "Tool options",
+  preset: "{field} preset",
+  custom: "Custom",
+  reset: "Reset",
+  resetTitle: "Reset this tool's options",
 });
 
 export const CONTEXT_MENU = defineMessages("shell.contextMenu", {
