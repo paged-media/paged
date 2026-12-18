@@ -1022,6 +1022,7 @@ export { RecoveryPrompt } from "./chrome/RecoveryPrompt";
 export {
   CanvasContextMenu,
   closeCanvasContextMenu,
+  isCanvasContextMenuOpen,
   openCanvasContextMenu,
   type ContextMenuEntry,
   type PickableObject,
