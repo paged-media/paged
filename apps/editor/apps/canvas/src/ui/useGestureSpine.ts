@@ -61,12 +61,18 @@ import {
 export interface ToolGestureDispatch {
   onDown: (e: CanvasPointerEvent) => void;
   onMove: (e: CanvasPointerEvent) => void;
+  /** The press's release, to the handler that took the press, even one a
+   *  spring-load suspended since (D-09). */
   onUp: (e: CanvasPointerEvent) => void;
   /** Abort an in-flight tool gesture WITHOUT committing (pointer
    *  capture loss / window blur). The pointer-up path commits; this
    *  one rolls back. Delivered as the handler's Escape, the uniform
-   *  zero-mutation cancel every draw handler implements (INV-8). */
+   *  zero-mutation cancel every draw handler implements (INV-8), to the
+   *  handler that took the press. */
   onCancel: () => void;
+  /** Does the handler in hand declare that its drag suspends losslessly
+   *  (D-09)? The canvas asks at the press and records it on the session. */
+  suspendsLosslessly: () => boolean;
   /** Per-position cursor from the handler's `cursorAt`, resolved to a
    *  CSS string; undefined falls back to the tool's base cursor. */
   hoverCursor?: (e: CanvasPointerEvent) => string | undefined;
@@ -204,9 +210,10 @@ export function useGestureSpine(): {
               endPress();
             },
             onCancel: () => {
-              spine.key(escapeKeyEvent());
+              spine.cancelPress(escapeKeyEvent());
               endPress();
             },
+            suspendsLosslessly: () => spine.suspendsLosslessly(),
             hoverCursor: hasCursorAt
               ? (e: CanvasPointerEvent) => {
                   const spec = spine.cursorAt(e);
