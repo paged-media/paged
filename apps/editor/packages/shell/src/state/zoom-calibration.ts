@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The screen calibration behind View ▸ Calibrated size (ADR 1201, D-12;
+// The screen calibration behind View ▸ Print size (ADR 1201, D-12;
 // editor ADR "Navigation history and one current page"). The user holds a
 // ruler to the screen and stretches a bar to a known length; the bar's
 // length in DEVICE pixels over that length in inches is this screen's
@@ -72,7 +72,7 @@ export function currentDisplay(): string | null {
 
 /** Kept as `{ "devicePxPerInch": n, "display": "2560x1440" }`, the display
  *  it was measured on (the configuration inventory: the record names its
- *  display). On another display it does not apply, and Calibrated size
+ *  display). On another display it does not apply, and Print size
  *  asks for a measurement there. A record without a display (an older
  *  one) applies anywhere. Never calibrated, by the key's absence. */
 const CALIBRATION_CODEC: SettingCodec<ScreenCalibration> = {

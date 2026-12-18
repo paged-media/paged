@@ -156,7 +156,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "MoreChip opens Properties (ADR 1217). The bar clips.",
       "delta": "More popover with count + search. Overflowed fields keep their identity, so the draft and focus move with them. Escape reverts with no undo step."
     },
@@ -169,7 +169,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "None.",
       "delta": "Per-context order and pins (`paged.bar.v1` in the layout). Drag + Move up/down. Target and warning slots locked. Reset per context."
     },
@@ -494,7 +494,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:253",
       "delta": "Only a hint string. Proof chip still shows with no document (control-bar.tsx:246). Add Create/Open/Library/Recent/Import/Help; focus returns to Open."
     },
@@ -520,7 +520,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:271",
       "delta": "‹n/N› is a readout only. Add a Go-to field reusing ADR 1218's page resolver (`app-commands.ts:184`), Folio, size→Page setup, View menu."
     },
@@ -2309,7 +2309,7 @@
       "source": "apps/editor/packages/shell/src/styles/theme.css",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`density.ts`, `contrast.ts`, `theme.css`",
       "delta": "Label Professional as \"Standard\" but keep the stored `professional`. Add an interface text-size preference with row heights that scale. Preview pane."
     },
@@ -2400,7 +2400,7 @@
       "source": "apps/editor/packages/tools/src/handlers/polygon-tool.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`tools/src/handlers/polygon-tool.ts`; double-click ToolOptionsPopover (T8)",
       "delta": "Expose the same tool-declared options in Settings and the contextual bar. Show shared tools (Polygon frame). Reset per tool."
     },
@@ -2426,7 +2426,7 @@
       "source": "apps/editor/packages/ui/src/inputs/NumericField.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ui/src/inputs/NumericField.tsx`",
       "delta": "Practice field; check regional decimal and step-from-original behaviour against R03. Ambiguous-paste chooser is new."
     },
@@ -2439,7 +2439,7 @@
       "source": "apps/editor/apps/canvas/src/app/mount.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "View ▸ Zoom to 100% / Actual size / Calibrated size (`mount.tsx` ~1482)",
       "delta": "Rename to 100% / Standard size / Print size and keep the old names as aliases. Uncalibrated Print size opens the ruler first."
     },
@@ -2569,7 +2569,7 @@
       "source": "apps/editor/apps/canvas/src/panels/document-setup-panel.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/document-setup-panel.tsx`",
       "delta": "Directory rows that focus the owning editor. Pin the target page and recheck it before applying (re-target after a page is deleted)."
     },
@@ -2595,7 +2595,7 @@
       "source": "apps/editor/apps/canvas/src/panels/history-store.ts",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`history-panel.tsx:269-273`: `onDepth` writes `paged.history.depth` **before** `store.setDepth` and ignores its result; no confirmation",
       "delta": "Split \"future documents\" from \"also shorten this one\". Write the preference only after `setHistoryDepth` resolves; on rejection roll back the displayed value."
     },
@@ -2608,7 +2608,7 @@
       "source": "apps/editor/apps/canvas/src/panels/history-panel.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "delta": "Confirmation with Cancel focused. Re-read the retained count and docId right before trimming; if either changed, refresh and ask again. Never part of a settings reset."
     },
     {
@@ -2620,7 +2620,7 @@
       "source": "apps/editor/apps/canvas/src/panels/models-panel.tsx",
       "track": "ST",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/models-panel.tsx` (ADR 290: size, origins, licence acknowledgement, install/remove/try)",
       "delta": "Lead with task and where it runs; offline local-service estimate; reset never accepts a licence."
     },
@@ -3266,7 +3266,7 @@
       "reg": "paged.cell-styles",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`cell-styles-panel.tsx`",
       "delta": "Brief moves it to the shared Styles browser (Styles → Cell). Mixed selection names each cell's source style. Tiny cell preview. Create from this cell can be built as a Batch of `CreateCellStyle` plus `SetStyleProperty` from Explain facts (unverified: Explain may not cover cell properties). Keep regional banding separate."
     },
@@ -3350,7 +3350,7 @@
       "reg": "paged.table-styles",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`table-styles-panel.tsx`",
       "delta": "Start from the selected table with a header/body/footer preview using real cell content. Link region cell styles. Local exceptions need an engine read of per-cell overrides. New style opens a draft; assigning is separate (the `AppliedTableStyle` path exists)."
     },
@@ -3364,7 +3364,7 @@
       "reg": "paged.bullets-numbering",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`concept/bullets-panel.tsx`",
       "delta": "Brief moves it to Type → Lists. The applied numbering list is write-only (lines 37 and 115): needs an engine read. Show \"Current list unknown\"; opening writes nothing; show bullet or numbering details, not both; link to Named lists."
     },
@@ -3434,7 +3434,7 @@
       "reg": "paged.find-results",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`find/find-ui.tsx`",
       "delta": "Visible scope picker (story, selection, publication; `FindSpec.story_id` and `range` exist, plus a \"Current story only\" toggle). Excerpts grouped by page. Replace all reports editable, locked, hidden and overset matches separately. `FindHit` has no page, frame or eligibility (engine)."
     },
@@ -3546,7 +3546,7 @@
       "reg": "paged.tabs",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`concept/tabs-panel.tsx`",
       "delta": "Ruler as a canvas overlay aligned to the selected column. Precise list of position, alignment and leader. Keyboard steps. Zoom changes screen coordinates only."
     },
@@ -3560,7 +3560,7 @@
       "reg": "paged.text-fields",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-options-panels.tsx:890`",
       "delta": "Fields are addressed as `field:<story>@<offset>`, which breaks when text moves: needs a stable occurrence id (engine). Insert only at a caret. Edit this occurrence separate from the repeating rule, with an occurrence count."
     },
@@ -5270,7 +5270,7 @@
       "chapter": "06",
       "track": "FC",
       "phase": "B",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-R05",
@@ -5378,7 +5378,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-hover",
@@ -5396,7 +5396,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-pressed-or-dragging",
@@ -5405,7 +5405,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-selected",
@@ -5414,7 +5414,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-no-target",
@@ -5423,7 +5423,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-empty-collection",
@@ -5432,7 +5432,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-no-results",
@@ -5441,7 +5441,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-mixed",
@@ -5450,7 +5450,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-inherited",
@@ -5459,7 +5459,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-local",
@@ -5468,7 +5468,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-bound",
@@ -5486,7 +5486,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-temporarily-disabled",
@@ -5495,7 +5495,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-forbidden",
@@ -5504,7 +5504,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-dirty-draft",
@@ -5513,7 +5513,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-invalid",
@@ -5522,7 +5522,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-composition",
@@ -5531,7 +5531,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-loading",
@@ -5540,7 +5540,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-partial-result",
@@ -5549,7 +5549,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-stale",
@@ -5567,7 +5567,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-conflicting-change",
@@ -5576,7 +5576,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-destructive",
@@ -5585,7 +5585,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-completed",
@@ -5594,7 +5594,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-removed-target",
@@ -5603,7 +5603,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.ml.settings",
@@ -5793,7 +5793,7 @@
       "storage": "localStorage",
       "track": "ST",
       "phase": "D",
-      "status": "partial"
+      "status": "done"
     },
     {
       "id": "DL-C-paged.keyboard.tabHidesPanels",

@@ -271,7 +271,7 @@ describe("Layers panel: every action, through its control", () => {
     expect(ask?.textContent).toContain(
       "Delete “Artwork” and the 1 object on it?",
     );
-    await h.click(ask!.querySelector("[data-layer-remove-cancel]")!);
+    await h.click(ask!.querySelector("[data-confirm-cancel]")!);
     expect(h.root.querySelector("[data-layer-remove-confirm]")).toBeNull();
     expect(h.mutations(from)).toEqual([]);
     expect((await layer(h, id))?.name).toBe("Artwork");
@@ -289,7 +289,7 @@ describe("Layers panel: every action, through its control", () => {
       h.root.querySelector("[data-layer-remove-confirm]")?.textContent,
     ).toContain("the 2 objects on it");
     const from = h.mark();
-    await h.click(h.root.querySelector("[data-layer-remove-go]")!);
+    await h.click(h.root.querySelector("[data-confirm-action]")!);
     expect(h.mutations(from)).toEqual([
       { op: "layerRemove", args: { layerId: id } },
     ] as never);
@@ -325,13 +325,13 @@ describe("Layers panel: every action, through its control", () => {
     expect(ask?.textContent).toContain(
       "Delete “Artwork” and any objects on it? Their number could not be read.",
     );
-    await h.click(ask!.querySelector("[data-layer-remove-cancel]")!);
+    await h.click(ask!.querySelector("[data-confirm-cancel]")!);
     expect(h.mutations(from)).toEqual([]);
     expect((await layer(h, id))?.name).toBe("Artwork");
     expect(await sceneIds(h)).toContain(addr(h.scene.rect));
     // Confirmed, it goes with its objects.
     await h.click((await labelled(h, id, "Delete"))!);
-    await h.click(h.root.querySelector("[data-layer-remove-go]")!);
+    await h.click(h.root.querySelector("[data-confirm-action]")!);
     expect(h.mutations(from)).toEqual([
       { op: "layerRemove", args: { layerId: id } },
     ] as never);
@@ -714,7 +714,7 @@ describe("Layers panel: one tree (Direct Layout 15.06)", () => {
     expect(h.root.querySelector("[data-layer-remove-confirm]")).not.toBeNull();
     expect(h.mutations(before)).toEqual([]);
     expect((await layer(h, type))?.name).toBe("Type");
-    await h.click(h.root.querySelector("[data-layer-remove-go]")!);
+    await h.click(h.root.querySelector("[data-confirm-action]")!);
     expect(h.mutations(before)).toEqual([
       { op: "layerRemove", args: { layerId: type } },
     ] as never);

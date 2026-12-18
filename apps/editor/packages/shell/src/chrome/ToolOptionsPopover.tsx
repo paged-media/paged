@@ -27,7 +27,10 @@ import { TOOL_OPTIONS } from "./messages";
 
 // Concept 1 (T8) — the double-click tool-options popover. Renders a
 // spec's fields against the tool-settings store (app-state). Single-
-// property writes; no document mutation.
+// property writes; no document mutation. The same fields are the
+// contextual bar's (`ToolOptionsInline`) and Settings ▸ Tool options'
+// (`ToolOptionsFields`): one set of options, read alike (Direct Layout
+// 12.12).
 
 export function ToolOptionsPopover({
   spec,
@@ -44,10 +47,19 @@ export function ToolOptionsPopover({
       aria-label={strings.t(TOOL_OPTIONS.label)}
       data-tool-options={spec.toolId}
     >
+      <ToolOptionsFields spec={spec} />
+    </div>
+  );
+}
+
+/** A spec's fields, each bound to the tool-settings store. */
+export function ToolOptionsFields({ spec }: { spec: ToolOptionsSpec }) {
+  return (
+    <>
       {spec.fields.map((field) => (
         <Field key={field.key} toolId={spec.toolId} field={field} />
       ))}
-    </div>
+    </>
   );
 }
 
@@ -62,9 +74,7 @@ export function ToolOptionsInline({ spec }: { spec: ToolOptionsSpec }) {
       data-tool-options-inline={spec.toolId}
       style={inlineStyle}
     >
-      {spec.fields.map((field) => (
-        <Field key={field.key} toolId={spec.toolId} field={field} />
-      ))}
+      <ToolOptionsFields spec={spec} />
     </span>
   );
 }

@@ -32,7 +32,7 @@ import {
 
 interface OpenState {
   open: boolean;
-  /** Apply Calibrated size once saved (opened from that command). */
+  /** Apply Print size once saved (opened from that command). */
   apply: boolean;
 }
 
@@ -40,7 +40,7 @@ export const SCREEN_CALIBRATION_OPEN = scoped("screenCalibrationDialog", () =>
   createValueStore<OpenState>({ open: false, apply: false }),
 );
 
-/** Open the calibration; `apply` zooms to Calibrated size on Save. */
+/** Open the calibration; `apply` zooms to Print size on Save. */
 export function openScreenCalibration(
   scope: EditorScope,
   opts: { apply?: boolean } = {},

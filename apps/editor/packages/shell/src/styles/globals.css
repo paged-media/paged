@@ -121,6 +121,37 @@
     outline-offset: 2px;
     box-shadow: 0 0 0 2px hsl(var(--background));
   }
+  /* The numeric field (packages/ui) is one control: the ring goes round
+   * its whole box (label, value and unit), outside its border with a gap,
+   * not round the bare input inside it (the Direct Layout brief's ch32
+   * Keyboard focus state). The caret marks text entry inside. */
+  :where([data-paged-editor]) [data-numeric-field]:has(input:focus-visible) {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 1px;
+  }
+  [data-paged-editor][data-contrast="more"]
+    [data-numeric-field]:has(input:focus-visible) {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px hsl(var(--background));
+  }
+  :where([data-paged-editor]) [data-numeric-field] input:focus-visible,
+  [data-paged-editor][data-contrast="more"]
+    [data-numeric-field]
+    input:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+  /* The control bar scrolls sideways, so it clips at its box, which is no
+   * taller than its controls: a ring round a field there lost its top and
+   * bottom. Its clip box (and the toolbar side's that holds it) gets room
+   * for the heaviest ring (3 px and a 2 px gap) on every side, and the
+   * negative margin gives the room back, so nothing moves. */
+  :where([data-paged-editor]) [data-control-bar],
+  :where([data-paged-editor]) :has(> [data-control-bar]) {
+    padding: 5px;
+    margin: -5px;
+  }
   /* The canvas viewport draws the ring inside its edge. */
   [data-canvas-surface="viewport"]:focus-visible {
     outline-offset: -2px;

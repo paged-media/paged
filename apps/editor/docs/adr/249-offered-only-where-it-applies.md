@@ -2,7 +2,8 @@
 
 - **Status:** Accepted 2026-10-19. Amended 2026-12-17: the menus offer a command only once
   it exists, see [ADR 1248](1248-direct-layout-decisions.md). Amended 2026-12-18: Remove picture
-  stands greyed in the picture's menu and says why, see ADR 1248.
+  stands greyed in the picture's menu and says why, see ADR 1248. Amended again 2026-12-18: Remove
+  picture is not registered until the engine empties a frame, see ADR 1248.
 - **Scope:** `packages/shell/src/registries/types.ts` (`entryApplies`), `chrome/MenuBar.tsx`,
   plugin-sdk's `contribute.menu`, `apps/canvas/src/object-commands.ts`,
   `catalog/object-model.tsx` and `object-field.tsx` (not applicable), `catalog/leaves.tsx` and
@@ -58,14 +59,16 @@ Amended 2026-12-17: the menus of the brief's chapter 33, see
 [ADR 1248](1248-direct-layout-decisions.md). A row the chapter names whose command does not exist
 yet is not offered as if it did (ADR 207 as amended): no route, no seam that looks enabled. The
 row keeps its old place until its command does: Layout ▸ Delete page and Object ▸ Generate
-image… are the moves the migration table still lists
+image… were the moves the migration table still listed (both made on 2026-12-18: Delete pages…,
+below, and Generate image…, [ADR 313](313-generate-image-fills-any-image-frame.md) as amended)
 (`apps/canvas/src/commands/menu-migration.ts`, `hostMenuMoves`). File ▸ Package for handoff… came
 back once its command worked (`paged.file.package`, the brief's 13.22), at chapter 33's address. A context-menu row
 whose command is not registered is left out (ADR 232 §1), so a target's menu names only what
 runs. The rows chapter 08 names that wait on engine or editor support are not offered:
 
 - Remove picture (08.14): no operation takes the picture out of a frame and keeps the frame
-  (amended 2026-12-18, below: the row stands greyed with its reason).
+  (amended 2026-12-18, below: the row stood greyed with its reason; the second amendment of
+  that day takes it out again).
 - Select › row, column or table (08.16): neither the engine nor the editor selects more than one
   cell or a whole table; Select cell stays.
 - Edit ▸ Settings ▸ Customize quick controls as a Settings page: the Settings window has none; the
@@ -92,3 +95,18 @@ image… changes it and Delete frame removes both ([ADR 1218](1218-commands-say-
 elsewhere it says what to select. It runs nothing, so no row looks enabled without a command
 behind it. Once an operation empties a frame, the command applies and the brief's acceptance can
 be claimed.
+
+## Amendment (2026-12-18, second): Remove picture waits unregistered
+
+Amended 2026-12-18: Remove picture (08.14) again, see [ADR 1248](1248-direct-layout-decisions.md)
+(DL-D6: a surface without engine support is not offered in production) and ADR 207 as amended.
+The greyed row of the amendment above is withdrawn: `paged.picture.remove` is not registered, so
+the picture's menu, the palette and search do not offer it, as the amendment of 2026-12-17 had it.
+A command that can never apply is a seam, however honestly it explains itself. The engine has no
+operation that empties a graphic frame and keeps it: `placeImage` needs a source,
+`replaceImageBytes` without bytes clears only the embedded bytes and keeps the link and the image
+element, `relinkImage` keeps the image element, and `deleteFrame` resolves page items only, which
+a placed picture is not. Remove picture comes with an operation that takes out the frame's link,
+bytes, image element and its transform in one undo step, the frame's box, path and text wrap
+kept; the brief's acceptance (crop, enter the image, return, remove, undo restores the cropped
+picture) is claimed then.

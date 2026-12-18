@@ -45,7 +45,7 @@ import {
   useEscapeHandler,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 
 import type { Mutation } from "@paged-media/client";
 
@@ -177,6 +177,20 @@ export function DeletePagesDialog({
         : keepsOne
           ? strings.t(DELETE_PAGES.keepOne)
           : null;
+  // Delete waits while the note says why (a document keeps one page; the
+  // pages changed; a refusal): it stays focusable, described by the note,
+  // and runs nothing (Direct Layout §32). A page inserted by another
+  // route while it waits lifts "keeps one page".
+  const noteId = useId();
+  const blocked = keepsOne || phase !== "ready";
+  const confirmGate = {
+    "aria-disabled": blocked,
+    "aria-describedby": note ? noteId : undefined,
+    onClick: () => {
+      if (!blocked) void confirm();
+    },
+    style: blocked ? primaryOffStyle : primaryStyle,
+  };
   const count = pin.ids.length;
   const shown =
     consequences && hasConsequences(consequences) ? consequences : null;
@@ -268,7 +282,7 @@ export function DeletePagesDialog({
           </div>
         )}
         {note && (
-          <p role="alert" data-delete-pages-note style={noteStyle}>
+          <p id={noteId} role="alert" data-delete-pages-note style={noteStyle}>
             {note}
           </p>
         )}
@@ -305,13 +319,7 @@ export function DeletePagesDialog({
               {strings.t(DELETE_PAGES.review)}
             </button>
           ) : (
-            <button
-              type="button"
-              data-delete-pages-confirm
-              disabled={keepsOne || phase !== "ready"}
-              onClick={() => void confirm()}
-              style={primaryStyle}
-            >
+            <button type="button" data-delete-pages-confirm {...confirmGate}>
               {strings.t(DELETE_PAGES.remove, { count })}
             </button>
           )}
@@ -330,7 +338,7 @@ export function DeletePagesDialog({
       </ModalDialogTitle>
       <p style={bodyStyle}>{strings.t(DELETE_PAGES.body, { count })}</p>
       {note && (
-        <p role="alert" data-delete-pages-note style={noteStyle}>
+        <p id={noteId} role="alert" data-delete-pages-note style={noteStyle}>
           {note}
         </p>
       )}
@@ -343,13 +351,7 @@ export function DeletePagesDialog({
         >
           {strings.t(DELETE_PAGES.cancel)}
         </button>
-        <button
-          type="button"
-          data-delete-pages-confirm
-          disabled={keepsOne || phase !== "ready"}
-          onClick={() => void confirm()}
-          style={primaryStyle}
-        >
+        <button type="button" data-delete-pages-confirm {...confirmGate}>
           {strings.t(DELETE_PAGES.delete)}
         </button>
       </div>
@@ -408,4 +410,11 @@ const primaryStyle: CSSProperties = {
   border: "none",
   background: color.primary,
   color: color.primaryFg,
+};
+
+/** Delete while it waits: dimmed, still a tab stop. */
+const primaryOffStyle: CSSProperties = {
+  ...primaryStyle,
+  opacity: 0.55,
+  cursor: "default",
 };

@@ -50,6 +50,7 @@ import {
 import type { ElementId, Value } from "@paged-media/client";
 import {
   FIELD_STATE,
+  fieldStateReveal,
   fieldStateText,
   refusalText,
   status,
@@ -210,6 +211,7 @@ export function Badges({
       standing.state === "locked");
   if (!bound && !inferred && !shown) return null;
   const words = shown ? fieldStateText(strings, standing) : null;
+  const reveal = shown ? fieldStateReveal(strings, standing) : null;
   const resetLabel =
     standing?.state === "local"
       ? standing.inherited !== undefined
@@ -244,6 +246,20 @@ export function Badges({
             {words}
           </span>
         </span>
+      ) : null}
+      {reveal ? (
+        // The definition the value comes from, shown without applying it.
+        <button
+          type="button"
+          data-field-reveal=""
+          aria-label={reveal.label}
+          title={reveal.label}
+          className="inline-flex items-center bg-transparent"
+          style={{ color: "var(--pg-link)", border: "none", padding: 0 }}
+          onClick={reveal.run}
+        >
+          <Icon name="ui-detail" size={10} />
+        </button>
       ) : null}
       {resetLabel !== null && onReset ? (
         <button

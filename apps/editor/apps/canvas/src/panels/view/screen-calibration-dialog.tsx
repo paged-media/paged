@@ -18,7 +18,7 @@
  */
 
 // View ▸ Calibrate screen size… (ADR 1201, D-12; editor ADR "Navigation
-// history and one current page"). Calibrated size shows an inch of the
+// history and one current page"). Print size shows an inch of the
 // document as an inch on this screen, which no browser can know: CSS
 // says an inch is 96 CSS px, and a CSS px is whatever the screen, the
 // system's display scaling and the browser's zoom make it. So the user
@@ -61,12 +61,12 @@ const M = defineMessages("app.screenCalibrationDialog", {
   title: "Calibrate screen size",
   instructions:
     "Hold a ruler against the screen and drag the slider until the bar " +
-    "is exactly {length} long. Calibrated size then shows the document at " +
-    "its printed size on this screen.",
+    "is exactly {length} long. Print size then shows the document at its " +
+    "printed size on this screen.",
   length: "Length",
   bar: "Bar length",
   density: "{dpi} device pixels per inch",
-  notCalibrated: "Not calibrated: Calibrated size asks for this first.",
+  notCalibrated: "Not calibrated: Print size asks for this first.",
   rendered: "The bar is {px} px wide on screen.",
   clipped:
     "The bar does not fit in this window: an end is cut off, so it cannot be measured. Use the shorter reference, or widen the window.",

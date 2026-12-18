@@ -25,7 +25,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { SharedStylePreview } from "@paged-media/shell";
+import { SharedStylePreview } from "@paged-media/shell/control-bar-ui";
 
 import { ParagraphStylesPanel } from "../../src/panels/styles/paragraph-styles-panel";
 import { pageDoorsOf } from "../../src/plugins/plugin-pages";

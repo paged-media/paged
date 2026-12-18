@@ -2,7 +2,7 @@
 
 - **Status:** Accepted 2026-11-13. Amended 2026-12-17: §5, one command with several named
   routes ([ADR 1248](1248-direct-layout-decisions.md)). Amended 2026-12-17: the menus of the
-  brief's chapter 33, see ADR 1248.
+  brief's chapter 33, see ADR 1248. Amended 2026-12-18: a row's reason is its description.
 - **Scope:** `packages/shell/src/registries/command.ts` (`applicability`, on the contribution
   and the registry), `registries/command-reasons.ts` (new: `commandNeeds`, `whenNeeds`),
   `registries/types.ts` (`entryApplicability`), `chrome/applicability.ts` (`CommandState`,
@@ -212,3 +212,11 @@ menu, and its description (`aria-describedby`) is the footer's Shift+Enter hint.
 highlighted row is a controlled value of cmdk, which reports the row it moves to only to a
 controlled value; until then Shift+Enter and the hint had no row to act on. Tests:
 `packages/shell/test/chrome/command-search.dom.test.tsx`, `command-why.dom.test.tsx`.
+
+## Amendment (2026-12-18): the reason is reachable without a pointer (Direct Layout §32)
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(the brief's "Temporarily disabled": "verify the reason without relying on pointer hover"): a
+menu-bar or context-menu row that does not apply stays focusable and is described
+(`aria-describedby`) by its reason, a note beside the row (`chrome/menu/why.tsx`), not only by
+its title. Tests: `apps/canvas/test/states/action-temporarily-disabled.dom.test.tsx` (`DL-S-temporarily-disabled`).

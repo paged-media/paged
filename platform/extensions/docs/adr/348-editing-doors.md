@@ -71,3 +71,50 @@ the existing ones):
   the host's command ids (`paged.edit.find`, `paged.edit.replace`, `paged.edit.goTo`).
 - Versions: the lockstep plugin-sdk / plugin-api bump happens at integration.
 
+
+## Amendment 2 (2026-12-17): controls, groups that yield, tool options and phase hints (Direct Layout C1)
+
+The Direct Layout brief (editor ADR 1247) makes the control bar the host's: it fills the bar in a
+stable order, collapses whole groups when the bar is short, keeps a route to every displaced
+control in More, and lets the user pin and order controls per context (the brief, §05, "How to keep
+an advanced bar predictable"). A group of C1 is one opaque component, so the host could only show
+it or hide it. Editor ADR 1254 holds the host side; this amendment is the contract's (contract
+batch C1 of the Direct Layout plan; plugin-sdk and plugin-api 0.74.3-canary.166, API_VERSION
+0.2.610).
+
+- **`contribute.control(ControlContribution)`**: one control with a stable identity: `id`,
+  `label`, `icon?`, `contexts[]`, `group`, one canonical door (`property`, an object-model path,
+  or `command`), `type` (`number`, `length`, `angle`, `percent`, `toggle`, `select`, `swatch`,
+  `action`, `readout`, `custom`), `unitPolicy?` (`document`, `points`, `fixed`, `none`),
+  `availability?(state)` (available, or a reason the host shows), `minWidth?`, `priority?`
+  (0–100, higher stays longer; 0 offers the control in More, search and Customize without placing
+  it), `expandedSurface?` (the panel and section where it opens in full), `aliases?` and
+  `render?` (a specialised editor: a curve, a mask, a range; required for `custom`). A control
+  without `render` is drawn by the host: a property control is the inspector's own field
+  (one operation, one draft across bar, More and inspector).
+- **`contribute.controlGroup(ControlGroupContribution)`**: a labelled group (`id`, `label`,
+  `contexts[]`, `order?`) with the layout fields every group now has.
+- **`ControlGroupLayout`**, also on `ControlBarGroupContribution`: `priority?`, `collapse?`
+  (`more`, the default; `label`: a labelled entry on the bar that opens the group; `never`),
+  `detail?` (the inspector section ↗ opens) and `compact?` (`hides`: the controls that move into
+  More first; `minWidth`: the compact width of a group the host cannot measure).
+  `ControlBarGroupProps.compact` tells a group's component to draw that form.
+- **Contexts.** A control or group applies in the host's layout contexts (`paged.layout.document`,
+  `object`, `text`, `cell`, `loaded`, `locked`, `tool:<tool id>`; any bundle may name them) or in
+  edit contexts the bundle declared and registered (borrowed, as for C1).
+- **The adapter.** A `ControlBarGroupContribution` keeps working: the host lays it out as one
+  `custom` control in a group of its own, with the group's layout fields, so a group written
+  against the first version is allocated, moved into More and recovered like any other.
+- **`ToolOptionField`** gains `when?` (`{ key, is }`: shown only while another option has one of
+  these values), `readout?` (a value the tool writes and the bar only shows) and `preset?` (named
+  sets of values offered beside the field). **`ToolContribution`** gains `family?`, `subsection?`
+  and `hint?` for the rail's family cards (the brief, chapter 10).
+- **`GestureHandler.hints?(state)`**: phase-dependent instructions (`idle`, `hover`, `pressed`,
+  `dragging`, `loaded`, with the held modifiers), shown in the host's status area; absent or
+  empty, the host shows `modifierHints` (ADR 1109) as before.
+- **Probes.** Static doors `contribute.control@1` and `contribute.controlGroup@1`; the host
+  backing `controlBar.controls@1` (true when the editor's handle carries `registries.controls`).
+  The headless harness records both (`controlsContributed()`, `controlGroupsContributed()`).
+- **Shape errors** throw at registration (`controlShapeProblem`): no label, no group, an unknown
+  type, both `property` and `command`, a `custom` without `render`, an `action` without a
+  command or a render.

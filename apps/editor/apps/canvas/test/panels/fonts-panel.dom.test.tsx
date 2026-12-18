@@ -68,7 +68,7 @@ describe("Fonts panel: states", () => {
     covers("panel:paged.fonts");
     const h = await mount("none");
     expect(h.root.querySelector("[data-empty-fonts]")?.textContent).toBe(
-      "No fonts in use.",
+      "No fonts in use. The faces the text asks for are listed here.",
     );
     expect(tab(h.root, "used").getAttribute("data-active")).toBe("true");
     expect(h.root.querySelector("[data-font-find]")).toBeNull();
@@ -139,9 +139,10 @@ describe("Fonts panel: filters and find", () => {
     expect(needing(h.root)).toEqual([STRUCTURE.font]);
     await h.user.clear(find);
     await h.user.type(find, "Garamond");
-    expect(h.root.querySelector("[data-font-no-match]")?.textContent).toBe(
-      "No family or face matches “Garamond”.",
-    );
+    expect(
+      h.root.querySelector("[data-font-no-match] [data-no-results-message]")
+        ?.textContent,
+    ).toBe("No family or face matches “Garamond”.");
   });
 
   test("the filters work in the panel only: nothing is sent to the engine", async () => {

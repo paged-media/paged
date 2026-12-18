@@ -179,8 +179,9 @@ describe("Models panel", () => {
     covers("panel:paged.models");
     const { h } = await mount();
     expect(q(h.root, "[data-ml-host]")!.dataset["mlHost"]).toBe("down");
-    expect(q(h.root, "[data-ml-host]")!.textContent).toContain(
-      "Local image model not running",
+    expect(q(h.root, "[data-ml-host]")!.textContent).toBe("Offline");
+    expect(q(h.root, "[data-ml-host-hint]")!.textContent).toContain(
+      "Start the local image service",
     );
     const row = q(h.root, '[data-ml-model="qwen-image-2.1"]')!;
     expect(q(row, "[data-ml-not-redistributed]")!.textContent).toContain(

@@ -50,6 +50,7 @@ export const CHECK = defineMessages("shell.checks", {
   checkedLine: "Checked revision {revision} · {job} · {pages}",
   partial:
     "{pages} only: {count, plural, =0 {no findings} one {# finding} other {# findings}}. The other pages were not checked.",
+  checkWholeJob: "Check every page of the job",
   findings:
     "{count, plural, =0 {No findings} one {# finding} other {# findings}}",
   clean: "No findings. The job's checks pass at this revision.",

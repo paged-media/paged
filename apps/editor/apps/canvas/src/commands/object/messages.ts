@@ -31,6 +31,9 @@ export const M = defineMessages("app.objectCommands", {
   ungroup: "Ungroup",
   selectParentGroup: "Select parent group",
   delete: "Delete",
+  /** Object ▸ Delete over more than one object names the count (the
+   *  brief's chapter 33: before a multi-object deletion). */
+  deleteCount: "Delete {count} objects",
   makeClippingMask: "Make clipping mask",
   releaseClippingMask: "Release clipping mask",
   editClippingContents: "Edit clipping mask contents",

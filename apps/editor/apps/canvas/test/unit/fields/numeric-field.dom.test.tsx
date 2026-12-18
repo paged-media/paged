@@ -427,6 +427,10 @@ function WidthField({
   );
 }
 
+/** `text` as `locale` writes it: German with a decimal comma (12.14). */
+const written = (locale: string, text: string) =>
+  locale.startsWith("de") ? text.replace(".", ",") : text;
+
 function widthIn(locale: string) {
   const onCommit = mock((_v: number, _m: NumericCommitMeta) => {});
   const view = render(
@@ -447,7 +451,7 @@ describe("DL-R03 — numeric entry never groups thousands", () => {
     test(`${locale}: one arrow step moves A4's width in inches by one step`, async () => {
       const user = userEvent.setup();
       const { field, commits } = widthIn(locale);
-      expect(field.value).toBe("8.268 in");
+      expect(field.value).toBe(written(locale, "8.268 in"));
       await user.click(field);
       await user.keyboard("{ArrowUp}");
       expect(commits).toHaveLength(1);
@@ -455,7 +459,7 @@ describe("DL-R03 — numeric entry never groups thousands", () => {
       // From the stored width, not from the rounded "8.268" (which moved
       // it by the rounding too) nor from 8268 (a thousands reading).
       expect(commits[0]![0]).toBeCloseTo(A4_WIDTH_PT + ONE_INCH_PT, 6);
-      expect(field.value).toBe("9.268");
+      expect(field.value).toBe(written(locale, "9.268"));
       await user.keyboard("{ArrowDown}");
       expect(commits[1]![0]).toBeCloseTo(A4_WIDTH_PT, 6);
     });
@@ -475,10 +479,63 @@ describe("DL-R03 — numeric entry never groups thousands", () => {
       await user.keyboard("{Enter}");
       expect(commits).toHaveLength(1);
       expect(commits[0]![0]).toBeCloseTo(8.268 * ONE_INCH_PT, 9);
-      expect(field.value).toBe("8.268 in");
+      expect(field.value).toBe(written(locale, "8.268 in"));
       await user.click(field);
       await user.keyboard("{ArrowUp}");
       expect(commits[1]![0]).toBeCloseTo(9.268 * ONE_INCH_PT, 6);
+    });
+
+  // Direct Layout 12.14: a pasted number a reader of the locale could take
+  // as thousands offers both readings; Enter takes the decimal one (above),
+  // the other is one press away, and a plain decimal offers nothing.
+  for (const [locale, pasted, decimal, grouped] of [
+    ["de-AT", "1.250", "1,25 in", "1250 in"],
+    ["en-US", "1,250", "1.25 in", "1250 in"],
+  ] as const)
+    test(`${locale}: a pasted "${pasted}" offers ${decimal} and ${grouped}`, async () => {
+      const user = userEvent.setup();
+      const { field, commits } = widthIn(locale);
+      await user.click(field);
+      await user.clear(field);
+      await user.paste(pasted);
+      const offer = field
+        .closest("[data-numeric-field]")!
+        .querySelector("[data-numeric-paste-readings]")!;
+      const reading = (kind: string) =>
+        offer.querySelector<HTMLButtonElement>(
+          `[data-numeric-paste-reading="${kind}"]`,
+        )!;
+      expect(reading("decimal").textContent).toBe(decimal);
+      expect(reading("decimal").getAttribute("aria-pressed")).toBe("true");
+      expect(reading("grouped").textContent).toBe(grouped);
+      expect(commits).toHaveLength(0);
+      await user.click(reading("grouped"));
+      expect(commits).toHaveLength(1);
+      expect(commits[0]![0]).toBeCloseTo(1250 * ONE_INCH_PT, 6);
+      expect(field.value).toBe("1250 in");
+      expect(
+        field
+          .closest("[data-numeric-field]")!
+          .querySelector("[data-numeric-paste-readings]"),
+      ).toBeNull();
+    });
+
+  for (const [locale, pasted] of [
+    ["de-AT", "1,250"],
+    ["en-US", "1.250"],
+    ["de-AT", "0.125"],
+  ] as const)
+    test(`${locale}: a pasted "${pasted}" reads one way and offers nothing`, async () => {
+      const user = userEvent.setup();
+      const { field } = widthIn(locale);
+      await user.click(field);
+      await user.clear(field);
+      await user.paste(pasted);
+      expect(
+        field
+          .closest("[data-numeric-field]")!
+          .querySelector("[data-numeric-paste-readings]"),
+      ).toBeNull();
     });
 
   test("a value with two separators is refused and the typed text kept", async () => {

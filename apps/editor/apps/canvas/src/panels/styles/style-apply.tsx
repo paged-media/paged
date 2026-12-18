@@ -38,7 +38,7 @@
 // differences ("+") and its use count; a list that could not be read says
 // so with Retry, never as an empty document.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   ApplyList,
@@ -51,7 +51,7 @@ import {
   useEditorScope,
   type ObjectField,
 } from "@paged-media/shell";
-import { LoadFailed } from "@paged-media/panel-kit";
+import { LoadFailed, offersSearch } from "@paged-media/panel-kit";
 import type { CollectionName, Mutation, Value } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -151,6 +151,7 @@ export function StyleApplyPanel({
   const read = useCollectionRead<StyleRow>(collection);
   const items = read.items ?? [];
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const shown =
     normalizeSearch(query) === ""
       ? items
@@ -184,17 +185,29 @@ export function StyleApplyPanel({
 
   return (
     <ObjectFieldFrame field={applied} data-style-apply={collection}>
-      <StyleSearch family={family} query={query} onQuery={setQuery} />
+      {offersSearch(items.length, query) && (
+        <StyleSearch
+          family={family}
+          query={query}
+          onQuery={setQuery}
+          inputRef={searchRef}
+        />
+      )}
       {read.error !== null && (
         <LoadFailed
           message={strings.t(M.readFailed)}
           detail={read.error}
           onRetry={read.retry}
+          busy={read.loading}
           attr="data-style-list-failed"
         />
       )}
       {read.error === null && shown.length === 0 && query !== "" && (
-        <NoStyleMatch query={query} />
+        <NoStyleMatch
+          query={query}
+          search={searchRef}
+          onClear={() => setQuery("")}
+        />
       )}
       <ApplyList
         appliedId={appliedId}

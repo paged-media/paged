@@ -23,6 +23,11 @@
 //     name is `label`, in words, as `aria-label` (and the tooltip); the
 //     glyph is hidden from the accessibility tree. A `title` alone names
 //     nothing (accessible-name computation skips it when there is text).
+//     A button that cannot act yet says why (`unavailable`: the missing
+//     prerequisite, Direct Layout §32 Temporarily disabled): it stays a
+//     tab stop, `aria-disabled`, its reason its description, so the reason
+//     is read from the keyboard, never only from a hover tooltip; a press
+//     runs nothing.
 //   · `Segment`: one segment of a toggle group or a filter row. It says
 //     whether it is on with `aria-pressed`, beside the `data-active` the
 //     panels style and test by.
@@ -44,20 +49,41 @@ export type IconButtonProps = {
   label: string;
   /** The glyph. */
   children: React.ReactNode;
+  /** Why it cannot act now, in words ("Pick the pages to delete first."):
+   *  it stays focusable, `aria-disabled`, with the reason as its
+   *  description; a press runs nothing. Null or absent: it acts. */
+  unavailable?: string | null;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label">;
 
 /** A button that shows a glyph and is named in words. */
 export function IconButton(props: IconButtonProps): React.ReactElement {
-  const { label, children, title, type, ...rest } = props;
+  const { label, children, title, type, unavailable, onClick, ...rest } = props;
+  const whyId = React.useId();
+  const off = unavailable != null && unavailable !== "";
+  const described = [rest["aria-describedby"], off ? whyId : undefined]
+    .filter(Boolean)
+    .join(" ");
   return (
-    <button
-      type={type ?? "button"}
-      {...rest}
-      aria-label={label}
-      title={title ?? label}
-    >
-      <span aria-hidden="true">{children}</span>
-    </button>
+    <>
+      <button
+        type={type ?? "button"}
+        {...rest}
+        aria-label={label}
+        title={title ?? (off ? `${label}: ${unavailable}` : label)}
+        aria-disabled={off ? true : rest["aria-disabled"]}
+        aria-describedby={described === "" ? undefined : described}
+        data-unavailable={off ? "" : undefined}
+        onClick={off ? (e) => e.preventDefault() : onClick}
+      >
+        <span aria-hidden="true">{children}</span>
+      </button>
+      {/* Beside the button, not in it: its text stays the glyph. */}
+      {off ? (
+        <span id={whyId} hidden data-unavailable-reason="">
+          {unavailable}
+        </span>
+      ) : null}
+    </>
   );
 }
 

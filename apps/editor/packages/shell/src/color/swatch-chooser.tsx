@@ -45,7 +45,9 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
+import { NoResults } from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 import type {
   ColorGroupSummary,
@@ -210,6 +212,12 @@ export interface SwatchChooserProps {
   groupEnd?: (group: ColorGroupSummary) => ReactNode;
   /** The list's name for assistive technology. */
   label?: string;
+  /** Clear the query (and any filter of the panel's): with it, a search
+   *  that hides every swatch offers Clear filters (Direct Layout ch32, No
+   *  results). */
+  onClearQuery?: () => void;
+  /** The search field Clear filters returns the focus to. */
+  searchRef?: RefObject<HTMLInputElement | null>;
 }
 
 interface Row {
@@ -577,7 +585,14 @@ export function SwatchChooser(props: SwatchChooserProps) {
           </div>
         );
       })}
-      {total === 0 && (
+      {total === 0 && searching && props.onClearQuery ? (
+        <NoResults
+          attr="data-swatch-chooser-empty"
+          message={strings.t(COLOR.noResults, { query: query.trim() })}
+          search={props.searchRef}
+          onClear={props.onClearQuery}
+        />
+      ) : total === 0 ? (
         <div
           data-swatch-chooser-empty=""
           style={{ ...mutedStyle, padding: "6px 2px" }}
@@ -586,7 +601,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
             ? strings.t(COLOR.noResults, { query: query.trim() })
             : strings.t(COLOR.empty)}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

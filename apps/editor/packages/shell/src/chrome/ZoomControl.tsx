@@ -30,7 +30,7 @@
 //
 // The menu groups the fits (Fit page, Fit spread, Fit selection, Fit
 // document), 100 % (a camera scale of 1: a point per CSS px), the named
-// views of ADR 1201 D-12 (Actual size: an inch as 96 CSS px; Calibrated
+// views of ADR 1201 D-12 (Standard size: an inch as 96 CSS px; Print
 // size: an inch as an inch on this screen), the zoom steps and presets,
 // and the screen calibration. Every entry but the presets invokes the
 // registered command, so it behaves as the View menu and the keys do.

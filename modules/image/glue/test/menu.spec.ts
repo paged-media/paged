@@ -187,7 +187,7 @@ describe("the Direct Layout routes (editor ADR 1248)", () => {
     ]);
   });
 
-  it("the rows the host's Edit and View menus held name their former paths", () => {
+  it("the rows the host's Object, Edit and View menus held name their former paths", () => {
     const former = new Map(
       MENU_ENTRIES.flatMap(([path, , , formerPaths]) =>
         (formerPaths ?? []).map((f) => [f, path] as const),
@@ -227,6 +227,9 @@ describe("the Direct Layout routes (editor ADR 1248)", () => {
         "Image/Slices, notes and counts/Delete all notes",
       "View/Clear count": "Image/Slices, notes and counts/Clear count",
       "View/New count group": "Image/Slices, notes and counts/New count group",
+      // The page's generator (the brief's chapter 33): outside the image
+      // the row opens the host's Generate image panel.
+      "Object/Generate image…": "Image/Generate/Generate image…",
     });
     // Every row but the new Back to frame and those that kept their path
     // (Adjust…, Auto-enhance, Selection, Generate) names where it was.

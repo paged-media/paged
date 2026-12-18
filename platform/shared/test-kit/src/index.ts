@@ -68,6 +68,7 @@ export {
   textFrame,
   GESTURE_TARGETS,
   type FixturePageSpec,
+  type FixtureParagraph,
   type FixtureSpec,
   type GestureFixtureName,
 } from "./gestures/fixture-idml.ts";
