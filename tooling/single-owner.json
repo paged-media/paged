@@ -407,7 +407,6 @@
         "modules/image/glue/src/panels/sections/retouch-sections.tsx",
         "modules/image/glue/src/panels/sections/tone-section.tsx",
         "modules/image/glue/src/panels/sections/workspace-section.tsx",
-        "modules/publish/packages/pdf-bundle/src/vectors/import-panel.tsx",
         "modules/sheet/packages/sheet-bundle/src/panels/chart-style-section.tsx",
         "modules/sheet/packages/sheet-bundle/src/panels/doc-styles-section.tsx",
         "modules/sheet/packages/sheet-bundle/src/panels/format-section.tsx",
