@@ -65,6 +65,10 @@ export const segmentGroupStyle: CSSProperties = {
   border: "1px solid var(--pg-border)",
 };
 
+/** A segment of the dialog's choices (the kit's `Segment`, which adds the
+ *  pressed mark): the one that is on in the selected-reference pair, the
+ *  others in primary text, both held to 7:1 in high contrast
+ *  (theme-contrast.test.ts; Direct Layout 11.09). */
 export function segmentStyle(active: boolean, divider: boolean): CSSProperties {
   return {
     height: 28,
@@ -74,8 +78,8 @@ export function segmentStyle(active: boolean, divider: boolean): CSSProperties {
     fontFamily: "var(--font-sans)",
     fontSize: 12,
     cursor: "pointer",
-    background: active ? "var(--chrome-slot-active)" : "var(--pg-bg)",
-    color: active ? "var(--chrome-icon-active)" : "var(--pg-muted-fg)",
+    background: active ? "var(--pg-selected-ref)" : "transparent",
+    color: active ? "var(--pg-selected-ref-fg)" : "var(--pg-text-primary)",
   };
 }
 

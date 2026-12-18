@@ -458,3 +458,16 @@
     animation-duration: 1ms;
   }
 }
+
+/* The kit's segments (panel-kit `Segment`, Direct Layout 11.09). The one
+   that is on wears a bar along its foot (an inline box-shadow), which
+   forced colours do not draw: there the pressed segment takes the
+   system's Highlight pair, so both captions stay legible and the pressed
+   one still differs from the rest, and from the focus ring. */
+@media (forced-colors: active) {
+  [data-kit-segment][aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight !important;
+    color: HighlightText !important;
+  }
+}
