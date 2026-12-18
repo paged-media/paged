@@ -115,7 +115,6 @@ import { makeWorkspaceBindingProvider } from "./workspace";
 import {
   contributeImageTool,
   contributeWorkspace,
-  IMAGE_INSPECT_FAMILY,
   WORKSPACE_TOOL_IDS,
 } from "./workspace-contrib";
 import {
@@ -658,7 +657,6 @@ export function activate(host: BundleHost): BundleHandle {
     id: COLOR_SAMPLER_TOOL_ID,
     ...optionsFor(COLOR_SAMPLER_TOOL_ID),
     title: t(TOOL.colorSampler),
-    family: t(IMAGE_INSPECT_FAMILY),
     icon: "tool-eyedropper",
     // In the host Eyedropper's flyout (Photoshop's pairing).
     group: "eyedropper",

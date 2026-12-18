@@ -26,7 +26,8 @@
 import { describe, expect, it } from "bun:test";
 
 import type { ElementId, Mutation } from "@paged-media/client";
-import { shownToolOptions, type ToolSettings } from "@paged-media/shell";
+import type { ToolSettings } from "@paged-media/shell";
+import { shownToolOptions } from "@paged-media/shell/control-bar-ui";
 import { covers } from "@paged-media/test-kit";
 
 import { BUILT_IN_TOOLS } from "../src/built-in-tools";

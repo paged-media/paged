@@ -77,6 +77,7 @@ import type { ClipboardSurface } from "./clipboard.js";
 import type { ExitEditContextOptions } from "./context-exit.js";
 import type { MlSurface } from "./ml.js";
 import type { ModelDoor } from "./model.js";
+import type { ToolsSurface } from "./tools-surface.js";
 import type { PublicationDoor } from "./publication.js";
 import type {
   DataAssetColumn,
@@ -3438,31 +3439,7 @@ export interface BindingsSurface {
 
 // ---------------------------------------------------------------- tools
 
-/** A tool-option value as the host's tool-options UI stores it. */
-export type ToolSettingValue = number | boolean | string;
-
-/** Read access to the values the host's tool-options UI holds for this
- *  bundle's tools (the fields declared in `ToolContribution.options`).
- *  `toolId` must be one of this bundle's own tool ids. Probe
- *  `supports("tools.settings@1")`: without a host backend `settings`
- *  answers `{}` and `onDidChangeSettings` never fires. */
-export interface ToolsSurface {
-  settings(toolId: string): Readonly<Record<string, ToolSettingValue>>;
-  onDidChangeSettings(
-    toolId: string,
-    listener: (settings: Readonly<Record<string, ToolSettingValue>>) => void,
-  ): Disposable;
-  /**
-   * Extensions ADR 348, amendment 3 (Direct Layout CB-2c) — write the
-   * value of one of this tool's READOUT fields (`ToolOptionField.readout`:
-   * the distance a measure reads, the page a page tool is over). The host
-   * shows it on the control bar and never lets the user edit it. Only a
-   * key the tool's options declare `readout: true` is written; any other
-   * key throws, so a readout cannot set an option the user chose. Probe
-   * `supports("tools.readouts@1")`: without it the call does nothing.
-   */
-  setReadout(toolId: string, key: string, value: ToolSettingValue): void;
-}
+export type { ToolSettingValue, ToolsSurface } from "./tools-surface.js";
 
 // ----------------------------------------------------------------- host
 

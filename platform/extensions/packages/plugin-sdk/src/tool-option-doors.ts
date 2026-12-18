@@ -26,10 +26,26 @@
 // what the user never chose.
 
 import type {
+  Disposable,
   ToolContribution,
   ToolOptionField,
   ToolOptionsSpec,
+  ToolSettingValue,
+  ToolsSurface,
 } from "@paged-media/plugin-api";
+
+import { toDisposable, type DisposableStore } from "./disposables.js";
+
+/** The host's tool-options store: the values its tool-options UI holds per
+ *  tool id, a change subscription, and the readouts' write. */
+export interface ToolSettingsBackend {
+  get(toolId: string): Record<string, ToolSettingValue>;
+  subscribe(toolId: string, listener: () => void): () => void;
+  /** Write one value (extensions ADR 348, amendment 3): the readout door,
+   *  `host.tools.setReadout`, writes through it. Absent: readouts do
+   *  nothing and `supports("tools.readouts@1")` is false. */
+  set?(toolId: string, key: string, value: ToolSettingValue): void;
+}
 
 /** What is wrong with a tool's options, or null. */
 export function toolOptionsProblem(
@@ -85,4 +101,63 @@ export function isReadoutKey(
       t.options?.toolId === toolId &&
       t.options.fields.some((f) => f.key === key && f.readout === true),
   );
+}
+
+/**
+ * One bundle host's tool doors: the check `contribute.tool` runs, the
+ * bundle's own tools (what the readout door writes for), and the `tools`
+ * surface. Namespaced like every tool id: a bundle cannot read another
+ * plugin's tool state, and a readout key the options do not declare
+ * `readout` is refused, so the door never sets an option the user chose.
+ */
+export function createToolDoors(
+  backend: ToolSettingsBackend | undefined,
+  store: DisposableStore,
+) {
+  const own: ToolContribution[] = [];
+  return {
+    /** Throws when `c`'s options name a field they do not have. */
+    check(c: ToolContribution): void {
+      const problem = toolOptionsProblem(c.options);
+      if (problem)
+        throw new Error(`plugin-api: contribute.tool("${c.id}") — ${problem}`);
+    },
+    /** `c` is one of the bundle's tools while `registration` lives. */
+    track(c: ToolContribution, registration: Disposable): Disposable {
+      own.push(c);
+      return toDisposable(() => {
+        const at = own.indexOf(c);
+        if (at >= 0) own.splice(at, 1);
+        registration.dispose();
+      });
+    },
+    /** The `tools` surface; `assertNamespaced` refuses a foreign id. */
+    surface(
+      assertNamespaced: (id: string, kind: string) => void,
+    ): ToolsSurface {
+      return {
+        settings(toolId) {
+          assertNamespaced(toolId, "tools.settings tool");
+          return { ...(backend?.get(toolId) ?? {}) };
+        },
+        onDidChangeSettings(toolId, listener) {
+          assertNamespaced(toolId, "tools.onDidChangeSettings tool");
+          if (!backend) return store.add(toDisposable(() => {}));
+          const off = backend.subscribe(toolId, () =>
+            listener({ ...backend.get(toolId) }),
+          );
+          return store.add(toDisposable(off));
+        },
+        setReadout(toolId, key, value) {
+          assertNamespaced(toolId, "tools.setReadout tool");
+          if (!isReadoutKey(own, toolId, key))
+            throw new Error(
+              `plugin-api: tools.setReadout("${toolId}", "${key}") — the ` +
+                `tool's options declare no readout "${key}"`,
+            );
+          backend?.set?.(toolId, key, value);
+        },
+      };
+    },
+  };
 }

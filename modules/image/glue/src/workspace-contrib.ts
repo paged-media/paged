@@ -78,9 +78,6 @@ const TOOL = defineMessages("image.tool", {
   slice: "Slice",
 });
 
-/** The family of the image tools in the Eyedropper slot. */
-export const IMAGE_INSPECT_FAMILY = TOOL.familyInspectAndSlice;
-
 // Menu segments (keys are global across catalogues; none of these is
 // used by another package).
 defineMessages("menu", {
@@ -139,6 +136,11 @@ export function contributeImageTool(
   const gesture = c.gesture;
   return contributeTool(host, {
     ...c,
+    // The image tools in the host Eyedropper's slot name their family
+    // (Direct Layout 10.21), so the core card lists them apart.
+    ...(c.group === "eyedropper" && !c.family
+      ? { family: t(TOOL.familyInspectAndSlice) }
+      : {}),
     ...(gesture
       ? {
           gesture: trackCursor(session, () =>
@@ -171,7 +173,6 @@ export function contributeWorkspace(
   tool({
     id: RULER_TOOL_ID,
     title: t(TOOL.ruler),
-    family: t(TOOL.familyInspectAndSlice),
     icon: "tool-measure",
     group: "eyedropper",
     section: "modNav",
@@ -180,7 +181,6 @@ export function contributeWorkspace(
   tool({
     id: COUNT_TOOL_ID,
     title: t(TOOL.count),
-    family: t(TOOL.familyInspectAndSlice),
     icon: "tool-eyedropper",
     group: "eyedropper",
     section: "modNav",
@@ -189,7 +189,6 @@ export function contributeWorkspace(
   tool({
     id: NOTE_TOOL_ID,
     title: t(TOOL.note),
-    family: t(TOOL.familyInspectAndSlice),
     icon: "tool-note",
     group: "eyedropper",
     section: "modNav",

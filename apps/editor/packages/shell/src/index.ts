@@ -506,11 +506,6 @@ export type {
   ToolSettings,
 } from "./tools/tool-options";
 export {
-  editableToolOptions,
-  shownToolOptions,
-  toolOptionShown,
-} from "./tools/tool-options";
-export {
   ToolSettingsProvider,
   useToolSettings,
 } from "./state/tool-settings-context";
@@ -1333,7 +1328,6 @@ export {
   type EscapeResolution,
   type EscapeTier,
 } from "./interaction/escape-arbiter";
-// The tool rail (editor ADR 1255): a host lays it out in its own body.
 export { ToolRail } from "./chrome/rail/ToolRail";
 export {
   ContributedControlBarGroups,
@@ -1867,7 +1861,6 @@ export {
   documentUnitStore,
   EditorDocumentUnitProvider,
 } from "./state/document-unit";
-// The one length formatter, for a tool's on-canvas readout (editor ADR 1255).
 export { formatLength, type LengthUnit } from "@paged-media/ui";
 export {
   DEFAULT_VIEW_PREFERENCES,

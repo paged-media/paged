@@ -25,6 +25,7 @@
 
 import { useState, type CSSProperties } from "react";
 import { useStrings } from "@paged-media/strings";
+import { KitSelect } from "@paged-media/ui";
 
 import { Icon } from "../../icons";
 import type { ToolContribution } from "../../registries/tool";
@@ -216,15 +217,15 @@ export default function AllTools({
         </section>
         <label style={rowStyle}>
           <span style={labelStyle}>{t(TOOL_RAIL.opensWith)}</span>
-          <select
+          <KitSelect
             data-rail-opens-with=""
+            aria-label={t(TOOL_RAIL.opensWith)}
             value={opensWith}
             onChange={(e) => setOpensWith(e.target.value as RailOpensWith)}
-            style={selectStyle}
           >
             <option value="lastUsed">{t(TOOL_RAIL.opensLastUsed)}</option>
             <option value="default">{t(TOOL_RAIL.opensDefault)}</option>
-          </select>
+          </KitSelect>
         </label>
         {shown.map((family) => (
           <section
@@ -452,14 +453,6 @@ const segmentOnStyle: CSSProperties = {
 const searchStyle: CSSProperties = {
   height: 28,
   padding: "0 8px",
-  border: "1px solid var(--pg-field-outline, var(--chrome-divider))",
-  borderRadius: 4,
-  background: "var(--pg-field, transparent)",
-  color: "inherit",
-  fontSize: 12,
-};
-const selectStyle: CSSProperties = {
-  height: 26,
   border: "1px solid var(--pg-field-outline, var(--chrome-divider))",
   borderRadius: 4,
   background: "var(--pg-field, transparent)",
