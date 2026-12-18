@@ -22,8 +22,9 @@
 // (each a picture of the current slide drawn from a copy) and cancelled
 // leave the deck and its undo history as they were; a theme applied
 // recolors every slide's theme colours in one undo step, and one undo
-// restores the previous theme. (Not a DL-28.12 claim: the brief applies
-// "Vermilion", a theme the built-in gallery does not have; Paper stands in.)
+// restores the previous theme. The brief's example applies "Vermilion", a
+// name the built-in gallery does not have; its Paper theme stands in, and
+// the deck's theme colours are document swatches every slide reads.
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
@@ -50,9 +51,10 @@ async function swatch(id: string): Promise<string> {
 }
 
 describe("the Presentation themes panel (Direct Layout 28.12)", () => {
-  it("previews two variants and cancels with the undo history untouched; a theme applies deck-wide in one undo step", async () => {
+  it("DL-28.12 — previews two variants and cancels with the undo history untouched; a theme applies to every slide in one undo step and one undo restores the previous theme", async () => {
     covers("panel:media.paged.slide.panel.design");
     expect(d.panel(DESIGN_PANEL_ID).title).toBe("Presentation themes");
+    expect(d.panel(DESIGN_PANEL_ID).aliases).toContain("Design");
     const view = mount(d.panel(DESIGN_PANEL_ID));
     const q = (s: string) => view.container.querySelector<HTMLElement>(s);
     await waitFor(() =>
