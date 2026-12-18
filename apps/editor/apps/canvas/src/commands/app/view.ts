@@ -95,6 +95,7 @@ export function viewCommands(
     {
       id: PAGED_VIEW_ZOOM_100,
       title: t(M.zoom100),
+      keywords: t(M.zoom100Words),
       category: "View",
       handler: () => handlers.zoom100(),
     },
@@ -107,12 +108,14 @@ export function viewCommands(
     {
       id: PAGED_VIEW_ACTUAL_SIZE,
       title: t(M.actualSize),
+      keywords: t(M.actualSizeWords),
       category: "View",
       handler: () => handlers.actualSize(),
     },
     {
       id: PAGED_VIEW_CALIBRATED_SIZE,
       title: t(M.calibratedSize),
+      keywords: t(M.calibratedSizeWords),
       category: "View",
       handler: () => handlers.calibratedSize(),
     },

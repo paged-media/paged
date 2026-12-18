@@ -389,9 +389,9 @@ export function registerCanvasCommands({
       const docY = (cy - camera.ty) / camera.scale;
       animateCamera({ scale: 1, tx: cx - docX, ty: cy - docY });
     },
-    // ADR 1201 D-12 — the named views beside 100 %: Actual size (an inch
-    // as 96 CSS px) and the calibrated size (an inch as an inch on this
-    // screen). Zooms about the viewport's centre, not navigations.
+    // ADR 1201 D-12 — the named views beside 100 %: Standard size (an inch
+    // as 96 CSS px) and Print size (an inch as an inch on this screen).
+    // Zooms about the viewport's centre, not navigations.
     actualSize: () => {
       const { camera, vw, vh } = liveView();
       animateCamera(zoomCameraTo(camera, ACTUAL_SIZE_SCALE, [vw, vh]));

@@ -138,3 +138,25 @@ that hides the panels is configurable, and the host-reserved default stays.
 - **Tests.** `packages/shell/test/focus/chrome-chord.test.ts`;
   `apps/canvas/test/shell/direct-layout-focus.dom.test.tsx` (the chord hides the panels beside the
   default, each refusal keeps nothing, the dialog captures a press and keeps an accepted one).
+
+## Amendment 2026-12-18 (D-12: the three view scales are 100 %, Standard size and Print size)
+
+The Direct Layout brief (12.15, View scale) gives the three references one set of names, the same in
+View, the zoom menu, the command palette and Settings ▸ View scale.
+
+- **The names.** 100% (a camera scale of 1: a point is a CSS px), Standard size (an inch as 96 CSS
+  px, formerly Actual size and "Size at 96 CSS px per inch") and Print size (an inch as an inch on
+  this display, from the saved ruler measurement; formerly Calibrated size). The scales and the
+  commands (`paged.view.zoom100`, `paged.view.actualSize`, `paged.view.calibratedSize`) do not
+  change; Print size on a display without a measurement still opens the calibration first and
+  applies the view once it is saved.
+- **The old names still find them.** The rows keep their former addresses in `formerPaths`, so the
+  old `menu:` ids are filed as deprecations with the new ids as replacements
+  (`apps/canvas/deprecated-menu-ids.json`) and the menus' search finds them by the old paths; the
+  commands carry the old names as keywords.
+- **Code.** The View table of `packages/shell/src/chrome/menu/placement/view.ts` and its words, the
+  zoom menu's `ZOOM` messages (`packages/shell/src/chrome/messages.ts`), the commands of
+  `apps/canvas/src/commands/app/view.ts`, the menu migration table.
+- **Tests.** The menu snapshot (`apps/canvas/test/shell/menu-tree.snapshot.txt`); the Playwright specs
+  that name the rows (`tests/e2e/shell-menu-matrix.spec.ts`, `tests/e2e/uxi-navigation.spec.ts`,
+  `tests/menu.spec.ts`).

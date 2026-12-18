@@ -204,3 +204,29 @@ mixed dropdowns), Direct Layout 11.05:
    seven methods and their descriptions, "Mixed" over two frames, and `DL-11.05` (an imported
    value is shown and kept, and the first option stays unselected after the menu is dismissed).
 
+
+## Amendment (2026-12-18): the locale's decimal separator, and both readings of an ambiguous paste
+
+Amended 2026-12-18 by the Direct Layout study 12.14 (Numeric entry, Settings), which builds on
+the amendment of 2026-12-17 above:
+
+1. **A number is written with the UI locale's decimal separator.** The field showed "8.268 in"
+   in German as in English; it now writes "8,268 in" in German (`decimalSeparator`, the runtime's
+   answer per locale, asked once), in the field, its preview, its messages and its accessible
+   value. Reading is unchanged: either separator is a decimal in every locale, so a value copied
+   from a German field reads the same in an English one. Still no grouping.
+2. **A pasted number with two readings offers both.** One separator, the one the locale groups
+   thousands with, before exactly three digits ("1.250" in German, "1,250" in English) could be
+   meant as a thousand. The field reads it as the decimal, as decision 1 of the amendment above
+   says, and until the text is settled or typed in it offers both readings in words ("1,25 in" or
+   "1250 in"): Enter takes the decimal one, a press the other. A number the locale writes that way
+   itself ("1,250" in German), a leading zero ("0.125") or more or fewer digits offers nothing.
+3. **Settings ▸ Numeric entry** is a practice field (the same field, the sample 9 pt) with what one
+   step, a fine step (Alt, Option on a Mac: a tenth) and a large step (Shift: ten) give in the
+   display unit, a word for mixed selections (relative edits), and the locale's decimal note. Its
+   sample is not stored.
+4. **Tests.** `apps/canvas/test/unit/fields/numeric-field.dom.test.tsx` (the R03 block reads
+   German with the decimal comma; both readings offered in de-AT and en-US, none for a plain
+   decimal or a leading zero) and `apps/canvas/test/panels/numeric-entry-settings.dom.test.tsx`
+   (`DL-12.14`: in de-AT, X set to 9 pt, shown in inches, one Up at 1 in is "1,125 in" and 81 pt
+   in the engine, one Undo is exactly 9 pt; the practice page in German).

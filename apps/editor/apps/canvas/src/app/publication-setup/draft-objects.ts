@@ -50,6 +50,10 @@ export interface DraftObjects {
   subscribe(listener: () => void): () => void;
   /** Drop every staged value. */
   clear(): void;
+  /** Move the values staged for addresses `from` to each address of `to`
+   *  (a target the user chose again after the old one left the document:
+   *  Direct Layout 12.25). Values staged elsewhere stay. */
+  retarget(from: readonly string[], to: readonly string[]): void;
   /** Write every staged value as one batch (one undo step); a write
    *  the document applied clears the draft, a refused one keeps it. */
   apply(label: string): Promise<ShellObjectWriteResult>;
@@ -129,6 +133,17 @@ export function createDraftObjects(base: ShellObjectModelHost): DraftObjects {
       const addresses = [...staged.values()].map((s) => s.address);
       staged.clear();
       emit(addresses);
+    },
+    retarget(from, to) {
+      const gone = new Set(from);
+      const moving = [...staged.values()].filter((s) => gone.has(s.address));
+      if (moving.length === 0) return;
+      for (const s of moving) staged.delete(key(s.address, s.path));
+      stage(
+        to.flatMap((address) =>
+          moving.map((s) => ({ address, path: s.path, value: s.value })),
+        ),
+      );
     },
     async apply(label) {
       const ops = snapshot.map((s): ShellObjectOp => ({

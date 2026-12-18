@@ -9836,6 +9836,11 @@
       "owner": "editor"
     },
     {
+      "id": "menu:View/100%",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
       "id": "menu:View/Diagnostics/Typography debugger",
       "kind": "menu",
       "owner": "editor"
@@ -9981,12 +9986,12 @@
       "owner": "editor"
     },
     {
-      "id": "menu:View/Physical size/Calibrated size",
+      "id": "menu:View/Physical size/Print size",
       "kind": "menu",
       "owner": "editor"
     },
     {
-      "id": "menu:View/Physical size/Size at 96 CSS px per inch",
+      "id": "menu:View/Physical size/Standard size",
       "kind": "menu",
       "owner": "editor"
     },
@@ -10032,11 +10037,6 @@
     },
     {
       "id": "menu:View/Zoom out",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
-      "id": "menu:View/Zoom to 100%",
       "kind": "menu",
       "owner": "editor"
     },
@@ -14097,7 +14097,7 @@
     },
     {
       "id": "menu:View/Actual size",
-      "replacement": "menu:View/Physical size/Size at 96 CSS px per inch",
+      "replacement": "menu:View/Physical size/Standard size",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -14109,7 +14109,7 @@
     },
     {
       "id": "menu:View/Calibrated size",
-      "replacement": "menu:View/Physical size/Calibrated size",
+      "replacement": "menu:View/Physical size/Print size",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
@@ -14246,6 +14246,18 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:View/Physical size/Calibrated size",
+      "replacement": "menu:View/Physical size/Print size",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
+    },
+    {
+      "id": "menu:View/Physical size/Size at 96 CSS px per inch",
+      "replacement": "menu:View/Physical size/Standard size",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
+    },
+    {
       "id": "menu:View/Pixel Preview",
       "replacement": "menu:View/Preview options/Pixel preview",
       "deprecatedIn": "0.91.0",
@@ -14376,6 +14388,12 @@
       "replacement": "menu:View/Diagnostics/X-Ray",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:View/Zoom to 100%",
+      "replacement": "menu:View/100%",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     },
     {
       "id": "menu:Window/All panels…",

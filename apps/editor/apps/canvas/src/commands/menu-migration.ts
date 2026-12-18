@@ -552,16 +552,16 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
   ),
   row("View/Zoom in", "paged.view.zoomIn", "View/Zoom in"),
   row("View/Zoom out", "paged.view.zoomOut", "View/Zoom out"),
-  row("View/Zoom to 100%", "paged.view.zoom100", "View/Zoom to 100%"),
+  row("View/Zoom to 100%", "paged.view.zoom100", "View/100%"),
   row(
     "View/Actual size",
     "paged.view.actualSize",
-    "View/Physical size/Size at 96 CSS px per inch",
+    "View/Physical size/Standard size",
   ),
   row(
     "View/Calibrated size",
     "paged.view.calibratedSize",
-    "View/Physical size/Calibrated size",
+    "View/Physical size/Print size",
   ),
   row("View/Fit page in window", "paged.view.fitPage", "View/Fit page"),
   row("View/Fit spread in window", "paged.view.fitSpread", "View/Fit spread"),
@@ -1354,6 +1354,18 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
     "Type/Clear local overrides",
     "paged.text.clearLocalOverrides",
     "Type/Clear local overrides",
+  ),
+  // Direct Layout 12.15 — the view-scale rows under their names before
+  // ADR 1201 D-12's amendment of 2026-12-18.
+  row(
+    "View/Physical size/Size at 96 CSS px per inch",
+    "paged.view.actualSize",
+    "View/Physical size/Standard size",
+  ),
+  row(
+    "View/Physical size/Calibrated size",
+    "paged.view.calibratedSize",
+    "View/Physical size/Print size",
   ),
 ];
 

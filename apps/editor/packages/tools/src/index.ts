@@ -94,7 +94,9 @@ export {
 export {
   createPolygonHandler,
   livePolygonInsert,
+  POLYGON_OPTION_DEFAULTS,
 } from "./handlers/polygon-tool";
+export { TOOL_OPTION_DEFAULTS } from "./tool-option-defaults";
 // Engine ADR 1047 / editor ADR 310 — the live-shape geometry the
 // on-canvas widgets, the Transform panel's Shape section and the Polygon
 // tool share (the editor's twin of `paged_model::live_shape`).

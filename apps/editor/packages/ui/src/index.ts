@@ -75,6 +75,7 @@ export {
 } from "./inputs/NumericField";
 export { SliderField, type SliderFieldProps } from "./inputs/SliderField";
 export {
+  ambiguousReadings,
   applyRelative,
   decimalSeparator,
   parseNumericExpression,

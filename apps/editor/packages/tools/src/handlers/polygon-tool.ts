@@ -81,6 +81,13 @@ const DEFAULT_STAR_INSET = 0;
 const MIN_SIDES = 3;
 const MAX_SIDES = 100;
 const MIN_SIZE_PT = 1;
+/** What the options read as while unset, and what Reset this tool returns
+ *  them to (Direct Layout 12.12): a hexagon, the star off. */
+export const POLYGON_OPTION_DEFAULTS = {
+  sides: DEFAULT_SIDES,
+  star: false,
+  starInset: DEFAULT_STAR_INSET,
+} as const;
 /** The star inset the Star option gives when none is set: Illustrator's
  *  Star defaults to Radius 2 = half of Radius 1. */
 export const STAR_OPTION_DEFAULT_INSET = 50;

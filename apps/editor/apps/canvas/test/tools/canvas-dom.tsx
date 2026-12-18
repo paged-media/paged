@@ -57,7 +57,7 @@ import {
   type ResolvedProfile,
   type ShellRegistries,
 } from "@paged-media/shell";
-import { BUILT_IN_TOOLS } from "@paged-media/tools";
+import { BUILT_IN_TOOLS, TOOL_OPTION_DEFAULTS } from "@paged-media/tools";
 import {
   createGestureDsl,
   type DblclickTapeSample,
@@ -200,6 +200,7 @@ export async function mountCanvas(
         client={client}
         panels={[]}
         tools={BUILT_IN_TOOLS}
+        toolOptionDefaults={TOOL_OPTION_DEFAULTS}
         modes={MODES}
         initialMode="design"
         canvasComponent={CanvasPanel}

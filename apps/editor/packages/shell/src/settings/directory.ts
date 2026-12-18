@@ -94,6 +94,7 @@ export const PAGE_TITLES = defineMessages("settings.page", {
   language: "Interface language",
   "workspace-behavior": "Workspace behavior",
   "reset-workspace": "Reset workspace",
+  "tool-options": "Tool options",
   keyboard: "Keyboard navigation",
   shortcuts: "Shortcut lookup",
   hints: "Hints and learning",
@@ -128,7 +129,10 @@ export interface SettingsGroup {
 /** The navigation, in order: the editor's groups, then the document's. */
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { id: "appearance", pages: ["appearance", "density", "language"] },
-  { id: "workspace", pages: ["workspace-behavior", "reset-workspace"] },
+  {
+    id: "workspace",
+    pages: ["workspace-behavior", "reset-workspace", "tool-options"],
+  },
   { id: "keyboard", pages: ["keyboard", "shortcuts", "hints"] },
   {
     id: "units",
@@ -311,6 +315,9 @@ export interface DocumentRow {
   /** The command that opens its editor, and the command's arguments. */
   command: string;
   args?: unknown;
+  /** Its editor works on the page in view (pinned when it opens), not on
+   *  the whole document: the row names that page (the brief's 12.25). */
+  pageScoped?: true;
 }
 
 const setup = (section: "document" | "margins" | "color" | "theme") => ({
@@ -329,6 +336,7 @@ export const DOCUMENT_ROWS: readonly DocumentRow[] = [
     id: "doc.margins",
     title: DOCUMENT_ROW_TITLES.margins,
     page: "publication",
+    pageScoped: true,
     ...setup("margins"),
   },
   {
