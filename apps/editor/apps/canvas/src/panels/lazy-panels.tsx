@@ -195,6 +195,45 @@ export function CheckWorkspacePanel() {
   );
 }
 
+const ExportCenter = lazy(() =>
+  import("./output/export-center-panel").then((m) => ({
+    default: m.ExportCenterPanel,
+  })),
+);
+export function ExportCenterPanel() {
+  return (
+    <Deferred>
+      <ExportCenter />
+    </Deferred>
+  );
+}
+
+const Outputs = lazy(() =>
+  import("./output/export-views").then((m) => ({
+    default: m.OutputsPanel,
+  })),
+);
+export function OutputsPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <Outputs {...props} />
+    </Deferred>
+  );
+}
+
+const ExportInspector = lazy(() =>
+  import("./output/export-views").then((m) => ({
+    default: m.ExportInspectorPanel,
+  })),
+);
+export function ExportInspectorPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <ExportInspector {...props} />
+    </Deferred>
+  );
+}
+
 const Constraints = lazy(() =>
   import("./output/constraints-panel").then((m) => ({
     default: m.ConstraintsPanel,

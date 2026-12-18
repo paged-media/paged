@@ -28,13 +28,14 @@ import {
   CheckWorkspacePanel,
   ConstraintsPanel,
   ContractPanel,
+  ExportCenterPanel,
+  ExportInspectorPanel,
   ExportTaggingPanel,
+  OutputsPanel,
   PreflightPanel,
   PublicationHealthPanel,
   SeparationsPanel,
 } from "../lazy-panels";
-import { ExportCenterPanel } from "./export-center-panel";
-import { ExportInspectorPanel, OutputsPanel } from "./export-views";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
