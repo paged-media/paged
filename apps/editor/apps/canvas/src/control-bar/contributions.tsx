@@ -85,7 +85,12 @@ import {
   OPENTYPE_FEATURES,
   withFeature,
 } from "../panels/type/opentype-features";
-import { GeometryField, LinkControl, OriginControl } from "./geometry";
+import {
+  GeometryField,
+  LinkControl,
+  OriginControl,
+  RotationField,
+} from "./geometry";
 
 const M = defineMessages("app.hostControls", {
   start: "Start",
@@ -164,6 +169,11 @@ function AxisH() {
 
 function Origin() {
   return <OriginControl />;
+}
+
+/** The rotation turns one object about the reference point (18.16). */
+function Rotation() {
+  return <RotationField bareLabel testId="paged.layout.rotation" />;
 }
 
 function GoToPage() {
@@ -486,6 +496,8 @@ function controls(): ControlContribution[] {
     c("rotation", "rotationOpacity", t(M.rotation), OBJECT, {
       type: "angle",
       property: "frameRotationAngle",
+      minWidth: 72,
+      render: Rotation,
     }),
     c("stroke", "stroke", t(M.stroke), OBJECT, {
       type: "number",

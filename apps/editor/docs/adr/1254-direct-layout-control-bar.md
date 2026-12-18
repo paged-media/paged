@@ -137,6 +137,15 @@ and survives a control that fails.
   recovery of an image session through Reload controls (09.77), Library and Import on the
   empty bar, and drag to reorder.
 
+## Amendment (2026-12-18): Rotation turns about the reference point; Customize quick controls
+
+Amended 2026-12-18: the bar's Rotation (`paged.layout.rotation`, and the cockpit bar's angle)
+is one field, `RotationField` (`apps/canvas/src/control-bar/geometry.tsx`), that turns one item
+about the shared reference point as the Transform panel does (ADR 256, amendment of the same
+date). The Control panel is titled Customize quick controls (Control stays a finder alias): its
+body under Direct Layout is this bar's Customize, the one arrangement the bar reads (22.05); see
+ADR 1248.
+
 ## Evidence
 
 `packages/shell/test/chrome/control-bar/bar-layout.test.ts` (the four widths, German labels,
@@ -148,5 +157,6 @@ More and its draft, Customize with Fractions, the pin door, the boundary, the ta
 `apps/canvas/test/panels/reference-point-r04.dom.test.tsx`;
 `apps/canvas/test/control-bar/cross-surface.dom.test.tsx`;
 `apps/canvas/test/panels/control-panel.dom.test.tsx`;
+`apps/canvas/test/panels/transform-pivot.dom.test.tsx` (DL-18.16, DL-22.05);
 `packages/tools/test/free-transform-tool.test.ts`;
 `platform/extensions/packages/plugin-sdk/test/control-doors.spec.ts`.
