@@ -1796,5 +1796,12 @@
   "shell.engineFailure.whereDownload": "Download von {name}",
   "shell.engineFailure.reportSaved": "Gespeichert: {saved}",
   "shell.newDocumentDialog.columnFits": "Spalten {column} breit · {available} zwischen den Rändern",
-  "shell.newDocumentDialog.columnNeeds": "Die Spaltenabstände brauchen {needed} · {available} zwischen den Rändern"
+  "shell.newDocumentDialog.columnNeeds": "Die Spaltenabstände brauchen {needed} · {available} zwischen den Rändern",
+  "shell.typedField.conflict": "Anderswo geändert, während Sie getippt haben",
+  "shell.typedField.original": "Ursprünglich: {value}",
+  "shell.typedField.incoming": "Jetzt: {value}",
+  "shell.typedField.yours": "Ihre Eingabe: {value}",
+  "shell.typedField.keep": "{value} anwenden",
+  "shell.typedField.take": "{value} behalten",
+  "shell.typedField.empty": "leer"
 }
