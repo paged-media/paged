@@ -97,8 +97,9 @@ with `p:ph type="pic"`) imported as a picture with no placeholder label, and an 
 - A `p:pic` keeps its `p:ph` as the placeholder label (`{type, idx}`, the type canonical as for
   shapes), so the Placeholder panel names it the layout's picture placeholder and offers Crop and
   Replace image on it.
-- On a slide, an empty picture placeholder is kept as an item that draws nothing, at its layout's
-  place: the slot a picture goes into, selectable and named as PowerPoint names it while editing.
-  An empty placeholder of another type is still dropped, as before.
-- Export is unchanged: an unedited deck keeps its bytes; a moved picture placeholder is written
-  with its `p:ph` (`pptx-export/tests/pictures.rs`).
+- On a slide, an empty picture placeholder is kept at its layout's place and written as an empty
+  graphic frame (no fill, no stroke, no picture): the slot a picture goes into, selectable and
+  named as PowerPoint names it while editing. An empty placeholder of another type is still
+  dropped, as before.
+- Export is unchanged: an unedited deck keeps its bytes; a moved picture placeholder, filled or
+  empty, is written back as the element it was, with its `p:ph` (`pptx-export/tests/pictures.rs`).

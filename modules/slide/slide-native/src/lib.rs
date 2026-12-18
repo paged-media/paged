@@ -934,6 +934,41 @@ impl Builder<'_> {
         self.dml.stroke(s)
     }
 
+    /// An empty graphic frame over `outline`: no fill, no stroke, no
+    /// picture (an empty picture placeholder).
+    fn empty_frame(
+        &mut self,
+        sb: &mut SpreadBuilder,
+        it: &Item,
+        outline: &[SubPath],
+        label: Option<&str>,
+    ) {
+        let path = Outline::of(outline);
+        if path.anchors.is_empty() {
+            return;
+        }
+        self.element(&it.id, "rectangle", &it.id);
+        sb.name(&it.id, &it.name);
+        sb.label(&it.id, label);
+        let sf = self.stroke(None);
+        let mut rect = Rectangle {
+            item_transform: Some(matrix(&it.transform)),
+            fill_color: Some(NONE_SWATCH.into()),
+            stroke_color: sf.color,
+            stroke_weight: sf.weight,
+            applied_object_style: Some(NO_OBJECT_STYLE.into()),
+            ..Rectangle::new(it.id.clone(), path.bounds())
+        };
+        if !path.is_plain_box() {
+            rect.anchors = path.anchors;
+            rect.subpath_starts = path.starts;
+            rect.subpath_open = path.open;
+        }
+        let idx = sb.spread.rectangles.len();
+        sb.spread.rectangles.push(rect);
+        sb.register(FrameRef::Rectangle(idx));
+    }
+
     /// Write `it`; `key` is its shape key on a slide (`None` on a master
     /// or inside a drawn graphic frame).
     fn item(&mut self, sb: &mut SpreadBuilder, it: &Item, key: Option<&str>) {
@@ -1114,6 +1149,19 @@ impl Builder<'_> {
                             live_preset(it, key, Part::Detail),
                         );
                     }
+                }
+                let slot = key.is_some()
+                    && it
+                        .meta
+                        .placeholder
+                        .as_ref()
+                        .is_some_and(|(t, _)| t == "pic");
+                if slot && !has_fill && stroke.is_none() && text.is_none() {
+                    // An empty picture placeholder (slide-resolve keeps one
+                    // on a slide, slide ADR 712): an empty graphic frame at
+                    // its place, the slot a picture goes into.
+                    self.empty_frame(sb, it, outline, label);
+                    return;
                 }
                 if let Some(tf) = text {
                     self.text_frame(sb, it, tf, label);

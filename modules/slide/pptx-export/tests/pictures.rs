@@ -512,3 +512,54 @@ fn a_picture_placeholder_keeps_its_placeholder_through_export() {
     );
     assert!((it.transform[5] - 82.75).abs() < 0.05, "{:?}", it.transform);
 }
+
+#[test]
+fn an_empty_picture_placeholder_moves_as_the_placeholder_it_is() {
+    // Slide ADR 712, amended 2026-12-18: an empty picture placeholder is an
+    // empty graphic frame; moved, it is written back as the same p:sp, its
+    // placeholder kept and no picture made up.
+    let bytes = fixture("placeholders");
+    let base = imported(&bytes);
+    let out = export(&bytes, &base, &BTreeMap::new());
+    assert!(out.bytes == bytes, "an unedited deck is its original bytes");
+
+    let key = "ppt/slides/slide8.xml#6";
+    let mut doc = base.clone();
+    let sp = &mut doc.spreads[7].spread;
+    let label = |sp: &paged_model::Spread, id: &Option<String>| {
+        id.as_ref()
+            .map(|id| native::label_of(sp, id))
+            .filter(|l| l.shape.as_deref() == Some(key))
+    };
+    let i = (0..sp.rectangles.len())
+        .find(|&i| label(sp, &sp.rectangles[i].self_id).is_some())
+        .expect("the empty placeholder is a frame of slide 8");
+    assert!(!sp.rectangles[i].has_image_element);
+    let m = sp.rectangles[i]
+        .item_transform
+        .get_or_insert([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    m[4] += 10.0;
+    m[5] += 5.0;
+    let out = export(&bytes, &doc, &BTreeMap::new());
+    keep(&out.bytes, "empty-picture-placeholder-moved");
+    assert!(out.not_exported.is_empty(), "{:?}", out.not_exported);
+    let xml = text(&out.bytes, "ppt/slides/slide8.xml");
+    assert!(!xml.contains("<p:pic>"), "{xml}");
+    let deck = slide_resolve::resolve(&pptx_import::import_pptx(&out.bytes).unwrap());
+    let it = deck.slides[7]
+        .items
+        .iter()
+        .find(|it| it.meta.shape_id == 6)
+        .unwrap();
+    assert!(matches!(
+        it.kind,
+        slide_resolve::model::ItemKind::Shape { text: None, .. }
+    ));
+    assert_eq!(it.meta.placeholder, Some(("pic".to_string(), Some(1))));
+    assert!(
+        (it.transform[4] - 418.125).abs() < 0.05,
+        "{:?}",
+        it.transform
+    );
+    assert!((it.transform[5] - 82.75).abs() < 0.05, "{:?}", it.transform);
+}
