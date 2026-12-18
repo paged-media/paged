@@ -66,3 +66,13 @@ own overrides kept.
   (New variant, Open and a save on the variant, Compare with main listing the moved frame, Make
   main opening main with the variant's layout, a style main changed applied after its preview and
   nothing left to apply).
+
+## Amendment 2026-12-18 — Variants is a view of the Pages module
+
+Direct Layout PN-2 ([ADR 1248](1248-direct-layout-decisions.md), study 18.10) places the variants
+under Pages → Variants: `paged.variants` keeps its id and opens the Pages module at its Variants
+view, which is this panel unchanged. Still open of 18.10, and not offered until it is backed:
+"Save to Library and create variant…" for a publication the library does not hold yet (the panel
+keeps saying to save first), the source revision beside each variant, scaled previews with their
+differences (they wait for the engine's library version page diff, protocol 92), and a choice per
+shared change in the review.

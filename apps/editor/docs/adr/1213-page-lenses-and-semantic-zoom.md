@@ -94,4 +94,21 @@ before.
 
 - [ADR 263](263-ruler-labels-thin-as-you-zoom-out.md) — amended: minor ticks in detail.
 - [ADR 1211](1211-navigation-history-and-one-current-page.md) — the lenses' jumps are recorded.
+- [ADR 1248](1248-direct-layout-decisions.md) — Direct Layout; the Pages module (amendment
+  2026-12-18).
 - [ADR 1212](1212-editing-aids-and-proof-view.md) — the overlay rule the tiers join.
+
+## Amendment (2026-12-18): one Pages module; the Outline is the Structure lens
+
+Direct Layout PN-2 ([ADR 1248](1248-direct-layout-decisions.md)) leaves one surface for the
+document's pages. The Pages panel (`paged.pages`) is the Pages module
+(`panels/pages/module/`): one page map (pages with their folios, sections, spreads and masters,
+read from the engine's collections) with the views Thumbnails, List, Spreads, Artboards and
+Variants, and one search that finds a page by its folio ("F–1"), its position ("+6") or a range,
+a section by its prefix and a heading by its words. The Page list (`paged.pages-list`) and
+Spreads (`paged.spreads`) panels are its List and Spreads views; the Outline panel
+(`paged.outline`) is this map's Structure lens, which already lists the headings. The three ids
+are deprecated aliases (`deprecated-ids.json`): a saved layout opens the survivor, and a search
+for the old names finds it (`PanelContribution.aliases`, carried by the show command's keywords).
+The canvas filmstrip shares the page selection and the viewed spread with the module; in Direct
+Layout the left dock's Pages group shows the module, and the canvas shows no filmstrip.

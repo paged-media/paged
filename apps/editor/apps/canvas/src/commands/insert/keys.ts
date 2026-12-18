@@ -20,7 +20,7 @@
 // The insert layer's key bindings.
 
 import type { KeybindingContribution } from "@paged-media/shell";
-import { PAGED_INSERT_PLACE_IMAGE } from "./ids";
+import { PAGED_INSERT_NEW_PAGE, PAGED_INSERT_PLACE_IMAGE } from "./ids";
 
 /** Cmd+D — InDesign's Place. Both platform variants register, each a
  *  distinct key→command signature (INV-REG-3). Unguarded on purpose: a
@@ -30,4 +30,8 @@ import { PAGED_INSERT_PLACE_IMAGE } from "./ids";
 export const INSERT_KEYBINDINGS: KeybindingContribution[] = [
   { key: "cmd+d", command: PAGED_INSERT_PLACE_IMAGE },
   { key: "ctrl+d", command: PAGED_INSERT_PLACE_IMAGE },
+  // Direct Layout 15.01 — Insert page after the named page, the same
+  // command as Layout ▸ Add page and the Pages module's footer.
+  { key: "cmd+alt+p", command: PAGED_INSERT_NEW_PAGE },
+  { key: "ctrl+alt+p", command: PAGED_INSERT_NEW_PAGE },
 ];

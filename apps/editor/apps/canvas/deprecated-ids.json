@@ -72,6 +72,24 @@
       "replacement": null,
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.outline",
+      "replacement": "panel:paged.document-map",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.pages-list",
+      "replacement": "panel:paged.pages",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.spreads",
+      "replacement": "panel:paged.pages",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

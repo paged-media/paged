@@ -135,6 +135,8 @@ import { buildAssetExportCommands } from "../asset-export/commands";
 import { buildVerbCommands } from "../commands/verb-commands";
 import {
   addPage,
+  appendPage,
+  insertOptionsOf,
   buildInsertCommands,
   INSERT_DIAGNOSTIC_SOURCE,
   INSERT_KEYBINDINGS,
@@ -713,7 +715,14 @@ export function registerCanvasCommands({
         report: insertReport,
       })(p, payload);
     },
-    newPage: freshInsert((p) => addPage(p, insertReport)),
+    newPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return addPage(p, insertReport, insertOptionsOf(payload));
+    },
+    appendPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return appendPage(p, insertReport, insertOptionsOf(payload));
+    },
     facingPages: (p, facing) => {
       problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
       return setFacingPages(p, insertReport, facing);

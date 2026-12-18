@@ -216,7 +216,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   };
 
   const onExport = async () => {
-    const span = pageSpan(form, pageCount, currentPage);
+    const span = pageSpan(form, pageCount, currentPage, docFacts.pages);
     if (!canExport || !span) return;
     const options = pdfWireOptions(form, span, pageCount, print, docName);
     const fileName = `${docName}.pdf`;

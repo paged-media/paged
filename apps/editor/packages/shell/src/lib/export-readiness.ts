@@ -67,6 +67,8 @@ export interface PdfExportPlan {
 /** One page as the pages collection reports it. */
 export interface PdfPageFacts {
   sizePt: readonly [number, number];
+  /** Its printed label ("iv", "F–1"): what a page range names first. */
+  label?: string | null;
   bleedTopPt?: number;
   bleedLeftPt?: number;
   bleedBottomPt?: number;
@@ -166,11 +168,15 @@ const M = defineMessages("shell.exportReadiness", {
 });
 
 /** The pages the plan writes, 0-based and inclusive; null when its range
- *  names no page of the document. */
+ *  names no page of the document. A bound names a page by its printed
+ *  label first ("F–1", a section's folio: Direct Layout 18.15), else by
+ *  its position ("6", or "+6" whatever it is labelled), as Go to page
+ *  reads it. */
 export function pageSpan(
   plan: Pick<PdfExportPlan, "pageScope" | "pageFrom" | "pageTo">,
   pageCount: number,
   currentPage: number,
+  pages?: readonly Pick<PdfPageFacts, "label">[] | null,
 ): { from: number; to: number } | null {
   if (pageCount <= 0) return null;
   if (plan.pageScope === "all") return { from: 0, to: pageCount - 1 };
@@ -178,17 +184,25 @@ export function pageSpan(
     const at = Math.min(Math.max(currentPage, 0), pageCount - 1);
     return { from: at, to: at };
   }
-  const from = Number(plan.pageFrom.trim());
-  const to = Number(plan.pageTo.trim());
-  if (
-    !Number.isInteger(from) ||
-    !Number.isInteger(to) ||
-    from < 1 ||
-    to < from ||
-    to > pageCount
-  )
-    return null;
-  return { from: from - 1, to: to - 1 };
+  const from = pageNamed(plan.pageFrom, pageCount, pages);
+  const to = pageNamed(plan.pageTo, pageCount, pages);
+  if (from === null || to === null || to < from) return null;
+  return { from, to };
+}
+
+/** The 0-based page a range bound names; null for none. */
+function pageNamed(
+  text: string,
+  pageCount: number,
+  pages: readonly Pick<PdfPageFacts, "label">[] | null | undefined,
+): number | null {
+  const bound = text.trim();
+  if (bound === "") return null;
+  const labelled = pages ? pages.findIndex((p) => p.label === bound) : -1;
+  if (labelled >= 0 && labelled < pageCount) return labelled;
+  const n = Number(bound.startsWith("+") ? bound.slice(1) : bound);
+  if (!Number.isInteger(n) || n < 1 || n > pageCount) return null;
+  return n - 1;
 }
 
 /** The custom bleed in points; null when it is no length. */
@@ -241,7 +255,7 @@ export function pdfReadiness(
           : t(M.pdf17Ready),
     });
   }
-  if (!pageSpan(plan, doc.pageCount, doc.currentPage))
+  if (!pageSpan(plan, doc.pageCount, doc.currentPage, doc.pages))
     out.push({
       id: "range",
       level: "blocker",
@@ -309,7 +323,7 @@ export function pdfPreviewFacts(
   plan: PdfExportPlan,
   doc: PdfDocumentFacts,
 ): PreviewFact[] {
-  const span = pageSpan(plan, doc.pageCount, doc.currentPage);
+  const span = pageSpan(plan, doc.pageCount, doc.currentPage, doc.pages);
   const facts: PreviewFact[] = [];
   facts.push({
     id: "pages",

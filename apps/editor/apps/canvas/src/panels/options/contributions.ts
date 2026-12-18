@@ -27,14 +27,16 @@ import {
   FieldOptionsPanel,
   GradientOptionsPanel,
   GuidesPanel,
-  MasterOptionsPanel,
-  SectionOptionsPanel,
   SwatchOptionsPanel,
   TextVariablesPanel,
 } from "./object-options-panels";
 import { ObjectOptionsPanel } from "./object-options-panel";
 import { ConditionOptionsPanel } from "../type/condition-details";
 import { NumberingListOptionsPanel } from "../type/named-lists";
+import {
+  MasterDefinitionPanel,
+  PagesSectionsPanel,
+} from "../pages/module/panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
@@ -107,7 +109,7 @@ export const OPTIONS_PANELS = {
     get title() {
       return t(M.masterOptions);
     },
-    component: MasterOptionsPanel,
+    component: MasterDefinitionPanel,
     defaultDock: "right",
     defaultGroup: "structure",
   },
@@ -125,7 +127,7 @@ export const OPTIONS_PANELS = {
     get title() {
       return t(M.sectionOptions);
     },
-    component: SectionOptionsPanel,
+    component: PagesSectionsPanel,
     defaultDock: "right",
     defaultGroup: "structure",
   },

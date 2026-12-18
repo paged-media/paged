@@ -100,6 +100,9 @@ export function buildPanelToggleCommands(
     id: `paged.panel.show.${panel.id}`,
     title: t(COMMANDS.showPanel, { panel: panel.title }),
     category: "View",
+    ...(panel.aliases && panel.aliases.length > 0
+      ? { keywords: panel.aliases.join(", ") }
+      : {}),
     handler: (paged) => {
       cockpitActionsOf(scopeOf(paged)).openPanel?.(panel.id);
     },

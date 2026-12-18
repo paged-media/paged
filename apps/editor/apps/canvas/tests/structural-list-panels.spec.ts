@@ -19,7 +19,7 @@
 
 // SDK Phase 5 (v1 sweep) — Wave 1 structural collection panels.
 //
-// Smoke-test acceptance for Pages-list / Spreads / Master Pages /
+// Smoke-test acceptance for Pages → List / Spreads / Masters /
 // Cell Styles / Table Styles / Fonts. Each panel mounts and
 // renders either its row list or its empty-collection
 // placeholder — both prove the channel + accessor chain
@@ -42,54 +42,58 @@ test.describe("Phase 5 — Wave 1 structural panels", () => {
     await loadIdml(page, FIXTURE);
   });
 
-  test("AC-WAVE1-1b — Pages list toolbar: New inserts and selects its page, Delete removes the selected page @feat:editor-shell.panels.master-pages @feat:editor-shell.panels.pages-list @feat:editor-shell.panels.spreads @level:happy", async ({
+  // Direct Layout PN-2: the Page list is the Pages module's List view
+  // (`paged.pages`); `paged.pages-list` is a deprecated alias of it.
+  test("AC-WAVE1-1b — Pages → List: Insert after makes and picks its page; Delete removes it through the confirmation @feat:editor-shell.panels.master-pages @feat:editor-shell.panels.pages-list @feat:editor-shell.panels.spreads @level:happy", async ({
     page,
   }) => {
-    await openPanel(page, "paged.pages-list");
-    const rows = page.locator("[data-page-list] [data-list-row]");
+    await openPanel(page, "paged.pages");
+    await page.locator('[data-pages-view="list"]').click();
+    const rows = page.locator("[data-pages-list] [data-page-row]");
+    const selected = page.locator(
+      "[data-pages-list] [data-page-row][data-selected]",
+    );
     await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(1);
     const before = await rows.count();
-    // New rides insertPage (after the document end with nothing
-    // selected) and selects the page the engine reports it made.
-    await page.locator('[data-toolbar-btn="ui-plus"]').click();
+    // Insert after rides insertPage after the named page and picks the
+    // page the engine reports it made.
+    await page.locator('[data-page-verb="insert"]').click();
     await expect.poll(() => rows.count()).toBe(before + 1);
-    await expect(rows.last()).toHaveAttribute("data-selected", "true");
-    await expect(
-      page.locator('[data-page-list] [data-selected="true"]'),
-    ).toHaveCount(1);
-    // Delete rides deletePage, on that page, with nothing else clicked.
-    await page.locator('[data-toolbar-btn="ui-x"]').click();
+    await expect(selected).toHaveCount(1);
+    // Delete asks first (the Remove pages confirmation), then removes it.
+    await page.locator('[data-page-verb="delete"]').click();
+    await page.locator("[data-delete-pages-confirm]").click();
     await expect.poll(() => rows.count()).toBe(before);
-    // Nothing is selected after a delete, so Duplicate has nothing to copy.
-    await expect(
-      page.locator('[data-toolbar-btn="ui-component"]'),
-    ).toBeDisabled();
+    await expect(selected).toHaveCount(0);
   });
 
-  test("AC-WAVE1-1c — Pages list toolbar: Duplicate selects the copy it made @feat:editor-shell.panels.pages-list @level:happy", async ({
+  test("AC-WAVE1-1c — Pages → List: Duplicate picks the copy it made @feat:editor-shell.panels.pages-list @level:happy", async ({
     page,
   }) => {
-    await openPanel(page, "paged.pages-list");
-    const rows = page.locator("[data-page-list] [data-list-row]");
-    const selected = page.locator('[data-page-list] [data-selected="true"]');
+    await openPanel(page, "paged.pages");
+    await page.locator('[data-pages-view="list"]').click();
+    const rows = page.locator("[data-pages-list] [data-page-row]");
+    const selected = page.locator(
+      "[data-pages-list] [data-page-row][data-selected]",
+    );
     await expect.poll(() => rows.count()).toBeGreaterThanOrEqual(1);
     const before = await rows.count();
-    // New makes an empty page and selects it.
-    await page.locator('[data-toolbar-btn="ui-plus"]').click();
+    await page.locator('[data-page-verb="insert"]').click();
     await expect.poll(() => rows.count()).toBe(before + 1);
     await expect(selected).toHaveCount(1);
-    const made = await selected.getAttribute("data-list-row");
-    // Duplicate copies the selected page; the copy is the selection now.
-    await page.locator('[data-toolbar-btn="ui-component"]').click();
+    const made = await selected.getAttribute("data-page-row");
+    // Duplicate copies the picked page; the copy is picked now.
+    await page.locator("[data-page-duplicate]").click();
     await expect.poll(() => rows.count()).toBe(before + 2);
     await expect(selected).toHaveCount(1);
-    const copy = await selected.getAttribute("data-list-row");
+    const copy = await selected.getAttribute("data-page-row");
     expect(copy).not.toBe(made);
     // Delete takes the copy away; the page it was copied from stays.
-    await page.locator('[data-toolbar-btn="ui-x"]').click();
+    await page.locator('[data-page-verb="delete"]').click();
+    await page.locator("[data-delete-pages-confirm]").click();
     await expect.poll(() => rows.count()).toBe(before + 1);
     const ids = await rows.evaluateAll((els) =>
-      els.map((e) => e.getAttribute("data-list-row")),
+      els.map((e) => e.getAttribute("data-page-row")),
     );
     expect(ids).toContain(made);
     expect(ids).not.toContain(copy);

@@ -3154,7 +3154,7 @@
       "reg": "paged.pages",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`navigator-panel.tsx` (wraps `ui/Navigator`)",
       "delta": "Brief moves it to Pages → Thumbnails, a view of the map. The plus button appends after the last page (`onNew`): make it Insert after [folio] plus Append at end, one command shared with the Layout menu and keyboard. Add size slider, spreads, master labels (`PageSummary.applied_master` is already on the wire, `channel.rs:4308`) and an insertion line. Hide the duplicate canvas thumbnail rail. Fold `paged.pages-list` in."
     },
@@ -3644,7 +3644,7 @@
       "reg": "paged.artboards",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "artboards-panel.tsx",
       "delta": "Rows plus \"Rearrange all\" (:91). Make a thumbnail map. Rearrange as a preview that says whether artwork moves."
     },
@@ -3756,7 +3756,7 @@
       "reg": "paged.master-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:847",
       "delta": "\"Rename…\" duplicates the editable Name. Merge into one Master details view. Delete shows the exact dependency count."
     },
@@ -3770,7 +3770,7 @@
       "reg": "paged.master-pages",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "master-pages-panel.tsx",
       "delta": "No usage or thumbnails. Show \"used on N of M\" (from `appliedMaster`) and highlight those pages. Apply takes a range and an override policy."
     },
@@ -3798,7 +3798,7 @@
       "reg": "paged.section-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:666",
       "delta": "`insertSection` exists. Put \"Start section on page N\" on the page row. Preview folios with physical page numbers."
     },
@@ -3840,7 +3840,7 @@
       "reg": "paged.pages-list",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "pages-list-panel.tsx",
       "delta": "Separate viewed-page and selected-pages indicators. Becomes the map's list view. Named target; keep selection on refusal."
     },
@@ -3882,7 +3882,7 @@
       "reg": "paged.spreads",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "spreads-panel.tsx",
       "delta": "Replace the count list with a paired thumbnail map: binding, section, folio, issue badges."
     },
