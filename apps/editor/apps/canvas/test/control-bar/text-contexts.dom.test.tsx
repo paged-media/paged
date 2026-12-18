@@ -39,6 +39,7 @@ import {
   useCamera,
   useContentSelection,
   useDocument,
+  useOptionalThreading,
   useRegistries,
   useRegistryView,
 } from "@paged-media/shell";
@@ -73,6 +74,7 @@ const width = createValueStore(1680);
 let selected: ContentSelection | null = null;
 let setSelected: (s: ContentSelection | null) => void = () => {};
 let camera: Camera | null = null;
+let threading: ReturnType<typeof useOptionalThreading> = null;
 
 /** The bar, and the overlays it registers drawn over the pages. */
 function Bar() {
@@ -83,7 +85,9 @@ function Bar() {
   const { handle } = useDocument();
   const { contentSelection, setContentSelection } = useContentSelection();
   const cam = useCamera().camera;
+  const thread = useOptionalThreading();
   useEffect(() => {
+    threading = thread;
     selected = contentSelection;
     setSelected = setContentSelection;
     camera = cam;
@@ -790,6 +794,56 @@ describe("DL-09.14 — an overset frame: its hidden lines, Show text, Continue s
     expect(
       JSON.stringify(await h.client.elementGeometry([h.scene.second])),
     ).toBe(before.bounds);
+    expect(tbar(h).getAttribute("data-bar-contexts")).toContain(
+      BAR_CONTEXT.overset,
+    );
+  });
+});
+
+describe("the loaded thread's bar (09.15)", () => {
+  test("Continue story loads it: From, Remaining, Destination, Link here and Cancel, with Pages still there", async () => {
+    const h = await mountThread();
+    await h.select([h.scene.second]);
+    await h.settle();
+    const flow = (await h.client.explain(h.scene.second, { aspect: "overset" }))
+      .flow!;
+    await h.click(
+      tbar(h).querySelector('[data-control-field="continue-story"]')!,
+    );
+    await h.settle();
+    expect(threading!.loaded?.sourceFrameId).toBe(String(h.scene.second.id));
+    expect(tbar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.thread);
+    expect(tentries(h)).toContain("paged.layout.thread");
+    expect(tentries(h)).toContain("paged.layout.pages");
+    const field = (id: string) =>
+      tbar(h).querySelector<HTMLElement>(`[data-control-field="${id}"]`)!;
+    expect(field("thread-from").textContent).toBe("Page 1");
+    expect(field("thread-remaining").getAttribute("data-remaining-lines")).toBe(
+      String(flow.oversetLines),
+    );
+    expect(field("thread-destination").getAttribute("data-destination")).toBe(
+      "none",
+    );
+    // What the controller finds under the pointer, said on the bar.
+    await h.act(() =>
+      threading!.setDestination({
+        frameId: String(h.scene.first.id),
+        pageId: h.handle!.pageIds[0]!,
+        eligible: false,
+        reason: "inThread",
+      }),
+    );
+    expect(field("thread-destination").textContent).toBe(
+      "Frame on page 1: it already continues a story",
+    );
+    expect(field("thread-link-here").getAttribute("data-link-here")).toBe(
+      "refused",
+    );
+    const from = h.mark();
+    await h.click(field("thread-cancel"));
+    await h.settle();
+    expect(threading!.loaded).toBeNull();
+    expect(h.mutations(from)).toEqual([]);
     expect(tbar(h).getAttribute("data-bar-contexts")).toContain(
       BAR_CONTEXT.overset,
     );

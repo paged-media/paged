@@ -566,6 +566,8 @@ export {
   useOptionalThreading,
   type LoadedCursor,
   type ChainState,
+  type ThreadDestination,
+  type ThreadRefusal,
 } from "./state/threading-context";
 
 // W3.A2 — table cell selection state (hit handler + Table panel +

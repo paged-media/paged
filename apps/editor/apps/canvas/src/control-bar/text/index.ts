@@ -21,13 +21,19 @@
 //
 //   paged.layout.text, .cell, .caret  ./range (09.16–09.19, 09.75)
 //   paged.layout.textFrame, .overset  ./frame (09.13, 09.14)
+//   paged.layout.thread               ./thread (09.15)
 
 import { frameContribution } from "./frame";
 import type { TextBarContribution } from "./kit";
 import { rangeContribution } from "./range";
+import { threadContribution } from "./thread";
 
 export function textContextContributions(): TextBarContribution {
-  const parts = [rangeContribution(), frameContribution()];
+  const parts = [
+    rangeContribution(),
+    frameContribution(),
+    threadContribution(),
+  ];
   return {
     groups: parts.flatMap((p) => p.groups),
     controls: parts.flatMap((p) => p.controls),

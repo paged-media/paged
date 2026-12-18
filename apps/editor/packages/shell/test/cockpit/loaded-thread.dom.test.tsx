@@ -78,8 +78,14 @@ const HANDLE = {
 const PAGE_2: Camera = { scale: 1, tx: 0, ty: -816, rotation: 0 };
 
 /** An engine that answers what the controller asks and records every
- *  mutation: a hit test finds no frame, an insert names the new frame. */
-function fakeClient() {
+ *  mutation: a hit test finds no frame (or `hit`), an insert names the
+ *  new frame, a frame's flow facts are `flow`. */
+function fakeClient(
+  opts: {
+    hit?: { kind: string; id: string; storyId: string };
+    flow?: { previous: string | null; characters: number };
+  } = {},
+) {
   const mutations: Mutation[] = [];
   const known: Record<string, unknown> = {
     subscribe: () => () => undefined,
@@ -87,9 +93,18 @@ function fakeClient() {
     setCamera: () => undefined,
     async send(msg: { kind: string }) {
       return msg.kind === "hitTest"
-        ? { kind: "hitResult", payload: { element: null, storyId: null } }
+        ? {
+            kind: "hitResult",
+            payload: opts.hit
+              ? {
+                  element: { kind: opts.hit.kind, id: opts.hit.id },
+                  storyId: opts.hit.storyId,
+                }
+              : { element: null, storyId: null },
+          }
         : { kind: "ack" };
     },
+    explain: async () => ({ flow: opts.flow ?? null }),
     async mutate(mutation: Mutation) {
       mutations.push(mutation);
       return {
@@ -175,8 +190,8 @@ async function settle() {
     });
 }
 
-async function mount() {
-  const fake = fakeClient();
+async function mount(opts: Parameters<typeof fakeClient>[0] = {}) {
+  const fake = fakeClient(opts);
   // The host page around an embedded editor: its own link.
   host = document.createElement("a");
   host.setAttribute("href", "#basket");
@@ -313,5 +328,83 @@ describe("DL-R02 — a loaded story survives navigation", () => {
     // Unloaded, a canvas press is the canvas's again: nothing is linked.
     await press(q("[data-paged-canvas]"));
     expect(mutations).toEqual([]);
+  });
+});
+
+describe("DL-09.15 — a loaded thread: its destination, Escape, Pages", () => {
+  test("Go to another page while loaded, point at a frame that cannot take the story and press Escape: nothing is written and the thread is as it was", async () => {
+    const { q, mutations } = await mount({
+      // A frame on page 2 that sets text of its own.
+      hit: { kind: "textFrame", id: "u7", storyId: "Story/u6" },
+      flow: { previous: null, characters: 40 },
+    });
+    await loadThread();
+    // Pages stays: the page list moves the camera, the thread stays.
+    expect(await press(q("[data-page='p2']"))).toBe(true);
+    expect(probe!.camera.ty).toBe(PAGE_2.ty);
+    expect(probe!.threading.loaded?.sourceFrameId).toBe("u1");
+    expect(probe!.threading.destination).toBeNull();
+
+    // Pointing at the frame says, before any press, that it cannot.
+    await act(async () => {
+      q("[data-paged-canvas]").dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          clientX: 120,
+          clientY: 140,
+          buttons: 0,
+        }),
+      );
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    await settle();
+    expect(probe!.threading.destination).toEqual({
+      frameId: "u7",
+      pageId: "p2" as PageId,
+      eligible: false,
+      reason: "hasText",
+    });
+
+    // Escape: unloaded, the destination gone, nothing linked or inserted.
+    await act(async () => {
+      q("[data-paged-canvas]").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    });
+    await settle();
+    expect(probe!.threading.loaded).toBeNull();
+    expect(probe!.threading.destination).toBeNull();
+    expect(mutations).toEqual([]);
+  });
+
+  test("the frame the story comes from, and one that already continues a story, cannot take it; an empty frame can", async () => {
+    for (const [flow, id, want] of [
+      [{ previous: null, characters: 0 }, "u1", "source"],
+      [{ previous: "u3", characters: 0 }, "u7", "inThread"],
+      [{ previous: null, characters: 0 }, "u7", null],
+    ] as const) {
+      const { q } = await mount({
+        hit: { kind: "textFrame", id, storyId: "Story/u6" },
+        flow,
+      });
+      await loadThread();
+      await act(async () => {
+        q("[data-paged-canvas]").dispatchEvent(
+          new PointerEvent("pointermove", {
+            bubbles: true,
+            clientX: 120,
+            clientY: 140,
+            buttons: 0,
+          }),
+        );
+        await new Promise((r) => setTimeout(r, 40));
+      });
+      await settle();
+      expect(probe!.threading.destination?.reason ?? null).toBe(want);
+      expect(probe!.threading.destination?.eligible).toBe(want === null);
+      cleanup();
+      host?.remove();
+      host = null;
+    }
   });
 });

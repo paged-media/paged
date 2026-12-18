@@ -59,6 +59,7 @@ import { holdCursor } from "../../tools/cursor";
 
 import type {
   ElementGeometryItem,
+  ElementId,
   Mutation,
   PageId,
   StorySummary,
@@ -70,7 +71,12 @@ import { useCanvasClient } from "../../state/canvas-client-context";
 import { useDocument } from "../../state/document-context";
 import { useOptionalOverlaySignals } from "../../state/overlay-signals-context";
 import { useSelection } from "../../state/selection-context";
-import { useThreading, type LoadedCursor } from "../../state/threading-context";
+import {
+  useThreading,
+  type LoadedCursor,
+  type ThreadDestination,
+  type ThreadRefusal,
+} from "../../state/threading-context";
 import { layoutPageRects, type ShellPageRect } from "./page-layout";
 import { queryEditor, useEditorRoot } from "../../state/editor-root";
 import { pressOnCanvas } from "../../state/editor-dom";
@@ -150,6 +156,36 @@ async function hitFrameAt(
   } catch {
     return null;
   }
+}
+
+/** Whether the text frame `frameId` can take the loaded story (09.15),
+ *  by the engine's flow facts of it. */
+async function destinationOf(
+  client: ReturnType<typeof useCanvasClient>,
+  src: LoadedCursor,
+  frameId: string,
+  pageId: PageId,
+): Promise<ThreadDestination> {
+  const refuse = (reason: ThreadRefusal): ThreadDestination => ({
+    frameId,
+    pageId,
+    eligible: false,
+    reason,
+  });
+  if (frameId === src.sourceFrameId) return refuse("source");
+  try {
+    const flow = (
+      await client.explain(
+        { kind: "textFrame", id: frameId } as unknown as ElementId,
+        { aspect: "overview" },
+      )
+    ).flow;
+    if (flow?.previous) return refuse("inThread");
+    if ((flow?.characters ?? 0) > 0) return refuse("hasText");
+  } catch {
+    // Unread: the press decides (the engine refuses what it cannot link).
+  }
+  return { frameId, pageId, eligible: true, reason: null };
 }
 
 /** Fire one mutation; resolve the created id (if any) on success,
@@ -287,8 +323,13 @@ export function ThreadingController() {
   const { camera } = useCamera();
   const { handle } = useDocument();
   const { elementGeometry } = useSelection();
-  const { loaded, clearCursor, setChainState, setOversetFrames } =
-    useThreading();
+  const {
+    loaded,
+    clearCursor,
+    setChainState,
+    setOversetFrames,
+    setDestination,
+  } = useThreading();
   const setToolPreview = useOptionalOverlaySignals()?.setToolPreview ?? null;
 
   // The once-per-load window listeners read the latest render's values
@@ -549,6 +590,56 @@ export function ThreadingController() {
       window.removeEventListener("pointerdown", onDown, true);
     };
   }, [cursorLoaded, clearCursor, root]);
+
+  // 09.15 — Destination: while loaded, the text frame under the pointer
+  // and whether it can take the story, said before the press. The frame
+  // the story comes from cannot; a frame that already continues a story
+  // or sets text of its own cannot (the engine links only into an empty
+  // frame). One hit test per frame of the animation, the newest wins.
+  const hover = useEffectEvent(async (clientX: number, clientY: number) => {
+    const src = currentLoaded();
+    const doc = clientToDoc(clientX, clientY);
+    if (!src || !doc) return null;
+    const { rects, pageIds } = pageLayout();
+    const page = pageForDoc(rects, pageIds, doc[0], doc[1]);
+    if (!page) return null;
+    const frame = await hitFrame(page.pageId, doc[0], doc[1], page.rect);
+    if (!frame || frame.kind !== "textFrame") return null;
+    return destinationOf(client, src, frame.id, page.pageId);
+  });
+  useEffect(() => {
+    if (!cursorLoaded) return;
+    let frame = 0;
+    let asked = 0;
+    let last = "";
+    const onMove = (e: PointerEvent) => {
+      if (e.buttons !== 0) return;
+      if (!pressOnCanvas(root, e.target)) {
+        setDestination(null);
+        return;
+      }
+      if (frame) cancelAnimationFrame(frame);
+      const { clientX, clientY } = e;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const mine = ++asked;
+        void hover(clientX, clientY).then((d) => {
+          if (mine !== asked) return;
+          const key = JSON.stringify(d);
+          if (key === last) return;
+          last = key;
+          setDestination(d);
+        });
+      });
+    };
+    window.addEventListener("pointermove", onMove, true);
+    return () => {
+      window.removeEventListener("pointermove", onMove, true);
+      if (frame) cancelAnimationFrame(frame);
+      asked++;
+      setDestination(null);
+    };
+  }, [cursorLoaded, root, setDestination]);
 
   // The loaded cursor is a mode of the interaction coordinator (editor ADR
   // 1210, IC4): a document switch, a tool switch or unmount unloads it, with
