@@ -1765,5 +1765,19 @@
   "shell.newDocumentDialog.columnNeeds": "Die Spaltenabstände brauchen {needed} · {available} zwischen den Rändern",
   "menu.100%": "100 %",
   "menu.Standard size": "Standardgröße",
-  "menu.Print size": "Druckgröße"
+  "menu.Print size": "Druckgröße",
+  "settings.viewScale.reference": "Bezug wählen",
+  "settings.viewScale.zoom100": "1 Punkt pro CSS-Pixel des Bildschirms",
+  "settings.viewScale.standard": "96 CSS-Pixel pro Zoll",
+  "settings.viewScale.print": "Auf diesem Bildschirm, nach Ihrer gespeicherten Linealmessung",
+  "settings.viewScale.printUnmeasured": "Auf diesem Bildschirm nicht gemessen: Zuerst öffnet sich das Lineal",
+  "settings.viewScale.calibration": "Bildschirmkalibrierung",
+  "settings.viewScale.currentDisplay": "Aktueller Bildschirm",
+  "settings.viewScale.calibrated": "Kalibriert · {dpi} Gerätepixel pro Zoll",
+  "settings.viewScale.notCalibrated": "Nicht kalibriert",
+  "settings.viewScale.measureAgain": "Erneut messen …",
+  "settings.viewScale.measure": "Messen …",
+  "settings.viewScale.note": "Nur die Ansicht ändert sich. Seitenmaße und Exportauflösung bleiben fest.",
+  "settings.viewScale.use": "Ansicht verwenden",
+  "settings.viewScale.cancel": "Abbrechen"
 }
