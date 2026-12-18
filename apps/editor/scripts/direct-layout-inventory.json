@@ -3448,7 +3448,7 @@
       "reg": "paged.fonts",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`fonts-panel.tsx`",
       "delta": "A failed read must offer Retry, not \"No fonts in use\". Separate declared, resolved and substituted fonts (`FontSummary` lacks the resolved face). Replace is a placeholder with no engine op: offer only real remedies."
     },
@@ -3490,7 +3490,7 @@
       "reg": "paged.numbering-list-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-options-panels.tsx:808`",
       "delta": "Move under Bullets and numbering as Named lists. Preview the next number at a story break (engine; unverified). Continuation across documents only inside a book."
     },
@@ -3588,7 +3588,7 @@
       "reg": "paged.text-variables",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-options-panels.tsx:545`",
       "delta": "The shared `useQuery` returns `[]` when the read fails (lines 150-178), so failure looks like an empty collection: needs an error state and Retry. Separate the definition from occurrences. Resolved value per page (engine)."
     },
@@ -4120,7 +4120,7 @@
       "reg": "paged.cross-references",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cross-references-panel.tsx",
       "delta": "Inserts exist. Split \"Mark destination here\" from a searchable \"Refer to…\". Keep the insertion point."
     },
@@ -4386,7 +4386,7 @@
       "reg": "paged.history",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "history-panel.tsx",
       "delta": "Group typing by story. Undo entries have no story or page (engine `channel.rs:1128`). Move the depth setting out."
     },
@@ -4596,7 +4596,7 @@
       "reg": "paged.data-source",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "delta": "`data-source`, `data-grid`, `schema-list-demo`, `schema-tree-demo` and `repl` are reachable through the palette, `openPanel` and saved layouts; `devOnly` only hides them from Window. Gate them by profile at registration and label them."
     },
     {
