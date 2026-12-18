@@ -36,6 +36,9 @@ import { formatLength, formatLengthPair } from "@paged-media/ui";
 
 import { useEffectiveTheme } from "../../state/theme-context";
 import { useOptionalCamera } from "../../state/camera-context";
+import { useOptionalDocument } from "../../state/document-context";
+import { currentPageIndex } from "../../state/current-page";
+import { layoutPageRects } from "../../cockpit/canvas-frame/page-layout";
 import { SCREEN_MODES, type ScreenMode } from "../../state/screen-mode-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistries } from "../../state/registries-context";
@@ -137,6 +140,8 @@ export const PAGE = defineMessages("settings.pages", {
   documentNote:
     "These belong to the publication. A row opens the editor that owns it, for the active document.",
   openRow: "Open {name}",
+  scopeDocument: "The active document",
+  scopePage: "Page {current} of {total}",
 });
 
 /** A setting's name, translated. */
@@ -878,17 +883,40 @@ function CollaborationPage() {
 
 /** Publication and proof settings (the brief's 12.25, 12.26): a
  *  directory of the document's own settings; a row opens their editor. */
+/** The page in view (1-based) and the document's page count: what a
+ *  page-scoped row's editor pins when it opens. Null without a document. */
+function useViewedPage(): { current: number; total: number } | null {
+  const doc = useOptionalDocument();
+  const cam = useOptionalCamera();
+  const handle = doc?.handle;
+  if (!handle || !cam) return null;
+  const rects = layoutPageRects(handle.pageSizesPt, handle.pageOriginsPt);
+  const index = currentPageIndex(rects, cam.camera, cam.viewportSize);
+  return index >= 0 ? { current: index + 1, total: rects.length } : null;
+}
+
 function DocumentPage({ page }: { page: "publication" | "proof" }) {
   const strings = useStrings();
   const t = strings.t;
   const scope = useEditorScope();
   const registries = useRegistries();
+  const viewed = useViewedPage();
   return (
     <>
       <PageNote>{t(PAGE.documentNote)}</PageNote>
       {DOCUMENT_ROWS.filter((r) => r.page === page).map((r) => (
         <div key={r.id} style={documentRowStyle}>
-          <span>{t(r.title)}</span>
+          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span>{t(r.title)}</span>
+            <span
+              data-document-row-scope={r.id}
+              style={{ fontSize: 11, color: "var(--pg-text-secondary)" }}
+            >
+              {r.pageScoped && viewed
+                ? t(PAGE.scopePage, viewed)
+                : t(PAGE.scopeDocument)}
+            </span>
+          </span>
           <button
             type="button"
             data-setting-control={r.id}

@@ -311,6 +311,9 @@ export interface DocumentRow {
   /** The command that opens its editor, and the command's arguments. */
   command: string;
   args?: unknown;
+  /** Its editor works on the page in view (pinned when it opens), not on
+   *  the whole document: the row names that page (the brief's 12.25). */
+  pageScoped?: true;
 }
 
 const setup = (section: "document" | "margins" | "color" | "theme") => ({
@@ -329,6 +332,7 @@ export const DOCUMENT_ROWS: readonly DocumentRow[] = [
     id: "doc.margins",
     title: DOCUMENT_ROW_TITLES.margins,
     page: "publication",
+    pageScoped: true,
     ...setup("margins"),
   },
   {

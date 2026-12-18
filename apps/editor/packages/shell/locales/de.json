@@ -1646,6 +1646,8 @@
   "settings.pages.saveCopy": "Kopie speichern …",
   "settings.pages.documentNote": "Diese gehören zur Publikation. Eine Zeile öffnet den Editor, dem sie gehört, für das aktive Dokument.",
   "settings.pages.openRow": "{name} öffnen",
+  "settings.pages.scopeDocument": "Das aktive Dokument",
+  "settings.pages.scopePage": "Seite {current} von {total}",
   "settings.guides.gridEvery": "Rasterlinie alle",
   "settings.guides.subdivisions": "Unterteilungen",
   "settings.guides.snapStep": "Fangschritt · {step}",
