@@ -17,19 +17,17 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The data suite's built-in seams (paged.data-source "Data suite
-// (preview)", paged.data-grid "Generated pages"): developer-only panels
-// kept as honest stubs beside the live paged.data plugin panels. Asserted:
-// they say what is missing, the one control on them (the Source section's
-// fold) does what it shows, and they send nothing to the engine.
+// The data suite's built-in seam (paged.data-source "Data suite
+// (preview)"): a developer-only panel kept as an honest stub beside the
+// live paged.data plugin panels. Asserted: it says what is missing, the one
+// control on it (the Source section's fold) does what it shows, and it
+// sends nothing to the engine. (Generated pages, paged.data-grid, is
+// generated-pages.dom.test.tsx.)
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import {
-  DataGridPanel,
-  DataSourcePanel,
-} from "../../src/panels/data/data-views";
+import { DataSourcePanel } from "../../src/panels/data/data-views";
 import { BUILT_IN_PANELS } from "../../src/panels/built-in-panels";
 import { mountPanel, unmountAll } from "./harness";
 import { comingSoonTitles, enabledControls } from "./support/cockpit";
@@ -79,25 +77,5 @@ describe("Data suite (preview) panel", () => {
       document: "none",
     });
     expect(comingSoonTitles(h.root)).toEqual(["Records & fields coming soon"]);
-  });
-});
-
-describe("Generated pages panel", () => {
-  test("is a developer surface with one honest card and no control", async () => {
-    covers("panel:paged.data-grid");
-    const entry = BUILT_IN_PANELS.find((p) => p.id === "paged.data-grid")!;
-    expect(entry.devOnly).toBe(true);
-    for (const document of ["none", "blank"] as const) {
-      const h = await mountPanel(DataGridPanel, {
-        id: "paged.data-grid",
-        document,
-      });
-      expect(comingSoonTitles(h.root)).toEqual([
-        "Generated layout preview coming soon",
-      ]);
-      expect(enabledControls(h.root)).toEqual([]);
-      expect(h.mutations()).toEqual([]);
-      h.unmount();
-    }
   });
 });

@@ -752,7 +752,9 @@ export function InkManagerPanel() {
 }
 
 const LazyDataGridPanel = lazy(() =>
-  import("./data/data-views").then((m) => ({ default: m.DataGridPanel })),
+  import("./data/generated-pages").then((m) => ({
+    default: m.GeneratedPagesPanel,
+  })),
 );
 export function DataGridPanel(props: PanelProps) {
   return (
