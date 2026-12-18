@@ -33,6 +33,8 @@
 import { fnv1a32 } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
+import type { SnapshotBase } from "./engine-snapshot";
+
 type PartsHost = Pick<BundleHost, "parts">;
 
 /** The workbook bytes + its display name, each a part relative to this
@@ -54,9 +56,21 @@ export async function writeWorkbookPart(
    *  `chartTombstones`); a later restore re-opens them. Null (a workbook
    *  no chart was deleted from) leaves the part alone. */
   chartSlots: readonly number[] | null = null,
+  /** Sheet ADR 535 — where the cells come from (null: an opened file). */
+  link: DatasetLink | null = null,
 ): Promise<void> {
   await host.parts.write(WORKBOOK_PART, bytes);
   await host.parts.write(WORKBOOK_NAME_PART, new TextEncoder().encode(name));
+  if (link) {
+    // Keyed to the bytes like the chart slots: a workbook written later
+    // without a source never reads an earlier one's.
+    await host.parts.write(
+      DATASET_PART,
+      new TextEncoder().encode(
+        JSON.stringify({ ...link, of: bytesKey(bytes) }),
+      ),
+    );
+  }
   if (chartSlots) {
     // Keyed to the bytes, so slots never reach another workbook's bytes (an
     // import over a workbook a chart was deleted from writes no slots).
@@ -74,14 +88,62 @@ const CHART_SLOTS_PART = "workbook.chart-slots.json";
 
 /** Read the workbook + name from the container parts, or `null` when absent /
  *  no container writer — the caller then falls back to the per-browser blob. */
-export async function readWorkbookPart(
-  host: PartsHost,
-): Promise<{ bytes: Uint8Array; name: string; chartSlots: number[] } | null> {
+export async function readWorkbookPart(host: PartsHost): Promise<{
+  bytes: Uint8Array;
+  name: string;
+  chartSlots: number[];
+  link: DatasetLink | null;
+} | null> {
   const bytes = await host.parts.read(WORKBOOK_PART);
   if (!bytes) return null;
   const nameBytes = await host.parts.read(WORKBOOK_NAME_PART);
   const name = nameBytes ? new TextDecoder().decode(nameBytes) : DEFAULT_NAME;
-  return { bytes, name, chartSlots: await readChartSlots(host, bytes) };
+  return {
+    bytes,
+    name,
+    chartSlots: await readChartSlots(host, bytes),
+    link: await readDatasetLink(host, bytes),
+  };
+}
+
+/** Sheet ADR 535 — the workbook's source relationship, stored beside it: a
+ *  published dataset (live, or a snapshot kept until the author updates
+ *  it) or a table of the document's data, the revision the cells hold, and
+ *  a snapshot's comparison base (`snapshotBase`, plain data the engine
+ *  reads back). */
+export interface DatasetLink {
+  providerId: string;
+  revision: string;
+  live: boolean;
+  kind?: "table";
+  writable?: boolean;
+  /** A table's field names, in column order (its edits are written back). */
+  fields?: string[];
+  /** The extent the source last wrote (a re-pull clears beyond it). */
+  extent?: { rows: number; cols: number };
+  base?: SnapshotBase;
+}
+
+const DATASET_PART = "dataset.json";
+
+/** The stored source relationship, when it belongs to `bytes`. */
+async function readDatasetLink(
+  host: PartsHost,
+  bytes: Uint8Array,
+): Promise<DatasetLink | null> {
+  try {
+    const raw = await host.parts.read(DATASET_PART);
+    if (!raw) return null;
+    const { of, ...link } = JSON.parse(new TextDecoder().decode(raw)) as {
+      of?: unknown;
+    } & Partial<DatasetLink>;
+    if (of !== bytesKey(bytes)) return null;
+    if (typeof link.providerId !== "string") return null;
+    if (typeof link.revision !== "string") return null;
+    return { ...link, live: link.live === true } as DatasetLink;
+  } catch {
+    return null;
+  }
 }
 
 /** The stored chart slots, when they belong to `bytes`. */

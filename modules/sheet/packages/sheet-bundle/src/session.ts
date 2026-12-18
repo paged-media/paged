@@ -137,6 +137,7 @@ import {
   readWorkbookPart,
   writeFilterViewsPart,
   writeWorkbookPart,
+  type DatasetLink,
 } from "./workbook-part";
 import {
   availableStyleIds,
@@ -164,7 +165,7 @@ import {
   type SnapshotBase,
   type SnapshotReview,
 } from "./snapshot-review";
-import { isReadOnlySource } from "./source-relationship";
+import { isReadOnlySource, storedLink } from "./source-relationship";
 import { openEditOf, type EditMode, type OpenEdit } from "./cell-edit";
 import {
   createRefreshSteps,
@@ -303,69 +304,6 @@ const BASIC_PARAGRAPH_STYLES = [
   "ParagraphStyle/$ID/NormalParagraphStyle",
   "ParagraphStyle/$ID/[No paragraph style]",
 ];
-
-/** A style property entry's text (an unset entry reads as "" or null). */
-function styleEntryText(v: unknown): string | null {
-  const raw =
-    v && typeof v === "object" && "value" in v
-      ? (v as { value: unknown }).value
-      : null;
-  return raw === null || raw === undefined || raw === "" ? null : String(raw);
-}
-
-/** A style property entry's number, or null. */
-function styleEntryNum(v: unknown): number | null {
-  const t = styleEntryText(v);
-  const n = t === null ? NaN : Number(t);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** The regions (one bounding box per sheet) covering `cells`. */
-export function regionsOf(
-  cells: readonly { sheet: number; row: number; col: number }[],
-): CellRegion[] {
-  const bySheet = new Map<number, CellRegion>();
-  for (const { sheet, row, col } of cells) {
-    const r = bySheet.get(sheet);
-    if (!r) {
-      bySheet.set(sheet, {
-        sheet,
-        firstRow: row,
-        firstCol: col,
-        lastRow: row,
-        lastCol: col,
-      });
-      continue;
-    }
-    r.firstRow = Math.min(r.firstRow, row);
-    r.firstCol = Math.min(r.firstCol, col);
-    r.lastRow = Math.max(r.lastRow, row);
-    r.lastCol = Math.max(r.lastCol, col);
-  }
-  return [...bySheet.values()];
-}
-
-/** Run `cb` at the next animation frame — or, with no
- *  `requestAnimationFrame` (a worker, the headless host), after the
- *  current microtask turn. A hidden tab never fires rAF, so a timeout
- *  races it: the work still lands, just not frame-aligned. */
-function nextFrame(cb: () => void): void {
-  const raf = (
-    globalThis as { requestAnimationFrame?: (f: () => void) => unknown }
-  ).requestAnimationFrame;
-  if (typeof raf !== "function") {
-    queueMicrotask(cb);
-    return;
-  }
-  let ran = false;
-  const once = () => {
-    if (ran) return;
-    ran = true;
-    cb();
-  };
-  raf(once);
-  setTimeout(once, 100);
-}
 
 /** A tiny synchronous event emitter (one channel: "did the session
  *  state change"). Avoids dragging a dependency for a single signal. */
@@ -1180,6 +1118,7 @@ export {
   cellToString,
   columnLabel,
   combinePaste,
+  regionsOf,
   selectionRangeA1,
   tsvToRows,
   usedRangeA1,
@@ -1188,7 +1127,11 @@ export {
 import {
   cellToString,
   combinePaste,
+  nextFrame,
+  regionsOf,
   selectionRangeA1,
+  styleEntryNum,
+  styleEntryText,
   tsvToRows,
   usedRangeA1,
   type PasteOptions,
@@ -3086,6 +3029,82 @@ export function createWorkbookSession(
     });
   }
 
+  /** Follow the linked dataset: a live link re-pulls a newer revision, a
+   *  snapshot is only marked stale (no auto-refetch, §1.1). */
+  function watchDataset(providerId: string): void {
+    dataSourceSub?.dispose();
+    dataSourceSub =
+      host.dataProviders?.onDidChange(providerId, (revision) => {
+        const ds = state.dataSource;
+        if (ds?.providerId !== providerId || revision === ds.revision) return;
+        if (ds.live) return void repullDataset(providerId);
+        state.dataSource = { ...ds, stale: true };
+        host.log.info(
+          `dataset "${providerId}" updated (revision ${revision}) — review the update to take it (no auto-refetch, §1.1)`,
+        );
+        emitter.emit();
+      }) ?? null;
+  }
+
+  /** Follow the linked data table: another writer's change re-pulls it. */
+  function watchTable(engine: SheetEngine): void {
+    dataSourceSub?.dispose();
+    dataSourceSub = host.data.onDidChange((change) => {
+      const link = linkedTable;
+      if (!link || change.table !== link.table) return;
+      if (link.written.delete(change.revision)) return; // our own write
+      if (state.engine !== engine) return;
+      void pullTable(link.table, engine).then((ok) => {
+        if (!ok || state.dataSource?.providerId !== link.table) return;
+        state.dataSource = { ...state.dataSource, revision: change.revision };
+        markEdited();
+        const row = Math.max((seededExtent?.rows ?? 1) - 1, 0);
+        const col = Math.max((seededExtent?.cols ?? 1) - 1, 0);
+        emitter.emit({
+          kind: "cells",
+          regions: regionsOf([
+            { sheet: 0, row: 0, col: 0 },
+            { sheet: 0, row, col },
+          ]),
+        });
+      });
+    });
+  }
+
+  /** Sheet ADR 535 — a restored workbook takes back the source relationship
+   *  stored with it: the link, a snapshot's comparison base and the watch.
+   *  A dataset that moved on while the document was closed marks a snapshot
+   *  stale (reviewed against the stored base) and re-pulls a live link; a
+   *  table of the document's data keeps whether it takes writes. */
+  function relink(link: DatasetLink, engine: SheetEngine): void {
+    seededExtent = link.extent ?? null;
+    snapshotBase = link.base ?? null;
+    const { providerId, revision, live } = link;
+    if (link.kind === "table") {
+      const writable = link.writable !== false;
+      const fields = link.fields ?? [];
+      linkedTable = { table: providerId, fields, writable, written: new Set() };
+      if (host.supports("data@1")) watchTable(engine);
+      state.dataSource = {
+        providerId,
+        revision,
+        stale: false,
+        live,
+        kind: "table",
+        writable,
+      };
+    } else {
+      const now = host.dataProviders
+        ?.discover()
+        .find((d) => d.id === providerId)?.revision;
+      const moved = now !== undefined && now !== revision;
+      watchDataset(providerId);
+      state.dataSource = { providerId, revision, stale: !live && moved, live };
+      if (live && moved) void repullDataset(providerId);
+    }
+    emitter.emit();
+  }
+
   /** Write one cell through the engine, tolerating a throw (an out-of-range
    *  or malformed input never aborts the whole seed — it logs + skips). */
   function writeCell(
@@ -3203,9 +3222,10 @@ export function createWorkbookSession(
     bytes: Uint8Array,
     name: string,
     chartSlots: readonly number[] | null = null,
+    link: DatasetLink | null = null,
   ): Promise<void> {
     try {
-      await writeWorkbookPart(host, bytes, name, chartSlots);
+      await writeWorkbookPart(host, bytes, name, chartSlots, link);
     } catch (err) {
       host.log.warn("workbook container-part persist failed", err);
     }
@@ -3242,12 +3262,15 @@ export function createWorkbookSession(
     bytes: Uint8Array,
     name: string,
     chartSlots: readonly number[] | null = null,
+    link: DatasetLink | null = null,
   ): Promise<void> {
     // A detached workbook is its owner's to keep (`saveXlsx`).
     if (detached) return persistChain;
     const epoch = docEpoch;
     persistChain = persistChain.then(() =>
-      epoch === docEpoch ? writeWorkbook(bytes, name, chartSlots) : undefined,
+      epoch === docEpoch
+        ? writeWorkbook(bytes, name, chartSlots, link)
+        : undefined,
     );
     return persistChain;
   }
@@ -3332,6 +3355,8 @@ export function createWorkbookSession(
       bytes,
       state.fileName ?? "workbook.xlsx",
       chartSlots,
+      // Sheet ADR 535 — the source relationship rides with the bytes.
+      storedLink(state.dataSource, snapshotBase, seededExtent, linkedTable),
     );
     if (views && (views.length > 0 || hadFilterViews)) {
       const epoch = docEpoch;
@@ -4507,6 +4532,7 @@ export function createWorkbookSession(
         fromPart.chartSlots,
       );
       if (ok) {
+        if (fromPart.link && state.engine) relink(fromPart.link, state.engine);
         // The named filter views saved beside the workbook (ADR 517).
         const views = await readFilterViewsPart(host);
         if (views.length > 0 && state.engine?.setFilterViews) {
@@ -6359,22 +6385,7 @@ export function createWorkbookSession(
       };
 
       // Replace the prior dataset subscription with one for this provider.
-      dataSourceSub?.dispose();
-      dataSourceSub = host.dataProviders.onDidChange(providerId, (revision) => {
-        if (state.dataSource?.providerId !== providerId) return;
-        if (revision === state.dataSource.revision) return;
-        if (state.dataSource.live) {
-          // Live (the object-model wave): re-pull now.
-          void repullDataset(providerId);
-          return;
-        }
-        state.dataSource = { ...state.dataSource, stale: true };
-        host.log.info(
-          `dataset "${providerId}" updated (revision ${revision}) — ` +
-            "re-source to refresh (no auto-refetch, §1.1)",
-        );
-        emitter.emit();
-      });
+      watchDataset(providerId);
 
       // The seeded workbook is document content: persist it like an edit.
       markEdited();
@@ -6451,30 +6462,7 @@ export function createWorkbookSession(
         kind: "table",
         writable: info.writable,
       };
-      dataSourceSub?.dispose();
-      dataSourceSub = host.data.onDidChange((change) => {
-        const link = linkedTable;
-        if (!link || change.table !== link.table) return;
-        if (link.written.delete(change.revision)) return; // our own write
-        if (state.engine !== engine) return;
-        void pullTable(link.table, engine).then((ok) => {
-          if (!ok || state.dataSource?.providerId !== link.table) return;
-          state.dataSource = { ...state.dataSource, revision: change.revision };
-          markEdited();
-          emitter.emit({
-            kind: "cells",
-            regions: [
-              {
-                sheet: 0,
-                firstRow: 0,
-                firstCol: 0,
-                lastRow: Math.max((seededExtent?.rows ?? 1) - 1, 0),
-                lastCol: Math.max((seededExtent?.cols ?? 1) - 1, 0),
-              },
-            ],
-          });
-        });
-      });
+      watchTable(engine);
       markEdited();
       emitter.emit();
       return true;
@@ -6661,9 +6649,7 @@ export function createWorkbookSession(
       const ds = state.dataSource;
       const engine = state.engine;
       if (!ds || ds.live !== false || !snapshotBase || !engine) return null;
-      const input = (r: number, c: number) =>
-        engine.getCellInput(0, r, c) ?? "";
-      return reviewSnapshot(host, ds, snapshotBase, input);
+      return reviewSnapshot(host, ds, snapshotBase, engine);
     },
 
     async applySnapshotUpdate() {
