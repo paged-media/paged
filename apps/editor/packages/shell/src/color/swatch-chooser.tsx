@@ -412,15 +412,16 @@ export function SwatchChooser(props: SwatchChooserProps) {
               ? undefined
               : "unresolved"
         }
+        data-swatch-symbol={RESERVED_SYMBOL[row.kind] ? row.kind : undefined}
         title={resolved ? undefined : strings.t(COLOR.unresolved)}
         style={{
           ...chipStyle(view === "grid" ? 20 : 16),
           background: paint,
           borderStyle: resolved ? "solid" : "dashed",
-          outline: isCurrent ? "2px solid var(--pg-focus)" : undefined,
-          outlineOffset: 1,
         }}
-      />
+      >
+        <ReservedSymbol kind={row.kind} />
+      </span>
     );
     return (
       <div
@@ -442,7 +443,9 @@ export function SwatchChooser(props: SwatchChooserProps) {
         }}
         style={
           view === "grid"
-            ? gridCell
+            ? isCurrent
+              ? { ...gridCell, boxShadow: CURRENT_CELL }
+              : gridCell
             : {
                 ...listRow,
                 background: isSelected ? "var(--pg-selected-ref)" : undefined,
@@ -453,6 +456,7 @@ export function SwatchChooser(props: SwatchChooserProps) {
         {chip}
         {view === "list" && (
           <>
+            <CurrentCheck on={isCurrent} />
             <span data-swatch-name="" style={nameStyle}>
               {row.name}
             </span>
@@ -493,7 +497,8 @@ export function SwatchChooser(props: SwatchChooserProps) {
         <div
           role="option"
           aria-selected={current === null && selected === undefined}
-          aria-label={strings.t(COLOR.none)}
+          aria-label={`${strings.t(COLOR.none)} · ${strings.t(COLOR.noFill)}`}
+          aria-current={current === null ? "true" : undefined}
           tabIndex={stop === "\u0000none" ? 0 : -1}
           data-chooser-option={"\u0000none"}
           data-swatch-none=""
@@ -503,6 +508,8 @@ export function SwatchChooser(props: SwatchChooserProps) {
         >
           <span
             aria-hidden
+            data-swatch-chip=""
+            data-swatch-symbol="none"
             style={{
               ...chipStyle(view === "grid" ? 20 : 16),
               background: "var(--pg-panel)",
@@ -511,7 +518,13 @@ export function SwatchChooser(props: SwatchChooserProps) {
             <NoneMark />
           </span>
           {view === "list" && (
-            <span style={nameStyle}>{strings.t(COLOR.none)}</span>
+            <>
+              <CurrentCheck on={current === null && selected === undefined} />
+              <span style={nameStyle}>{strings.t(COLOR.none)}</span>
+              <span data-swatch-identity="" style={identityStyle}>
+                {strings.t(COLOR.noFill)}
+              </span>
+            </>
           )}
         </div>
       )}
@@ -605,6 +618,59 @@ export function SwatchChooser(props: SwatchChooserProps) {
     </div>
   );
 }
+
+/** The mark of the swatch the destination holds (Direct Layout 11.26): a
+ *  check in a slot every row keeps, so marking a row moves no name. It is
+ *  not the focus ring, which the keyboard's focus draws round a row. */
+function CurrentCheck({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      data-swatch-current-check={on ? "" : undefined}
+      style={{
+        display: "inline-flex",
+        flexShrink: 0,
+        width: 12,
+        visibility: on ? "visible" : "hidden",
+        color: "var(--pg-text-primary)",
+      }}
+    >
+      <Icon name="ui-check" size={12} />
+    </span>
+  );
+}
+
+/** The swatches that are not an ink of their own carry a symbol on their
+ *  chip, so None, Paper and Registration are told apart by more than a
+ *  white or black square (the brief's 11.26): Paper the page, Registration
+ *  the target every plate prints. */
+const RESERVED_SYMBOL: Record<string, "ui-page" | "ui-target"> = {
+  paper: "ui-page",
+  registration: "ui-target",
+};
+
+function ReservedSymbol({ kind }: { kind: string }) {
+  const glyph = RESERVED_SYMBOL[kind];
+  if (!glyph) return null;
+  return (
+    <span
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "100%",
+        height: "100%",
+        color: kind === "registration" ? "#ffffff" : "#18191e",
+      }}
+    >
+      <Icon name={glyph} size={12} />
+    </span>
+  );
+}
+
+/** A grid cell's mark for the destination's swatch: a ring in the
+ *  caption's colour, outside the chip, never the focus colour. */
+const CURRENT_CELL = "0 0 0 1.5px var(--pg-text-primary)";
 
 function NoneMark() {
   return (

@@ -366,6 +366,7 @@
   "shell.color.gradients": "Verläufe",
   "shell.color.group": "{name} · {count, plural, one {# Farbe} other {# Farben}}",
   "shell.color.newObjectDefault": "Standard für neue Objekte",
+  "shell.color.noFill": "Keine Fläche",
   "shell.color.noResults": "Kein Farbfeld passt zu „{query}“.",
   "shell.color.none": "Ohne",
   "shell.color.outOfGamut": "Außerhalb des Farbumfangs",
