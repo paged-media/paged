@@ -23,6 +23,13 @@
 // the deck shows sit below; Browse for Themes… reads a .thmx, .potx or
 // .pptx. The theme's references the document no longer has are counted
 // with a remap, the sheet module's "N references missing · Remap".
+//
+// Direct Layout 28.12: the panel is "Presentation themes". Its scope (all
+// the deck's slides) and the fonts, with those drawn in another face, come
+// before the gallery. A card previews: the current slide drawn under that
+// theme from a copy of the document (a dry run: the deck, its undo history
+// and its revision stay as they are), with Cancel and Apply to all N
+// slides, which writes the deck-wide change in one undo step.
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
@@ -223,8 +230,23 @@ function Missing(props: {
   );
 }
 
+/** A PNG's bytes as a data URL. */
+function pngUrl(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:image/png;base64,${btoa(s)}`;
+}
+
+interface Staged {
+  id: string;
+  variant?: number;
+  name: string;
+  theme: ThemeIr;
+}
+
 export function makeDesignPanel(
-  _host: BundleHost,
+  host: BundleHost,
   store: DesignStore,
   browse: () => Promise<unknown>,
 ): React.ComponentType<PanelProps> {
@@ -234,6 +256,11 @@ export function makeDesignPanel(
     const { t } = useStrings();
     const snap = React.useSyncExternalStore(subscribe, snapshot, snapshot);
     const [msg, setMsg] = React.useState<string | null>(null);
+    const [staged, setStaged] = React.useState<Staged | null>(null);
+    // The preview's picture: null while it is drawn, "" where none can be.
+    const [shot, setShot] = React.useState<string | null>(null);
+    const [said, setSaid] = React.useState("");
+    const seq = React.useRef(0);
     if (!snap.deck) {
       return (
         <div
@@ -244,13 +271,46 @@ export function makeDesignPanel(
         </div>
       );
     }
-    const report = (p: Promise<boolean>) =>
-      void p
-        .then((ok) => setMsg(ok ? null : t(DESIGN.refused)))
+    const entry = currentEntry(snap.gallery, snap.current);
+    const stage = async (id: string, name: string, variant?: number) => {
+      const n = ++seq.current;
+      const theme = await store.resolve(id, variant);
+      if (n !== seq.current) return;
+      setStaged({ id, variant, name, theme });
+      setShot(null);
+      setSaid("");
+      const pageId = host.viewport.activePage();
+      const png = pageId
+        ? await store.preview(theme, pageId, 320).catch(() => null)
+        : null;
+      if (n === seq.current) setShot(png ? pngUrl(png) : "");
+    };
+    const cancel = () => {
+      seq.current++;
+      setStaged(null);
+      setShot(null);
+    };
+    const commit = (s: Staged) => {
+      seq.current++;
+      void store
+        .apply(s.id, s.variant)
+        .then((ok) => {
+          setMsg(ok ? null : t(DESIGN.refused));
+          if (!ok) return;
+          setSaid(t(DESIGN.applied, { name: s.name, count: snap.slides }));
+          setStaged(null);
+          setShot(null);
+        })
         .catch((e: unknown) =>
           setMsg(e instanceof Error ? e.message : String(e)),
         );
-    const entry = currentEntry(snap.gallery, snap.current);
+    };
+    const shown = staged?.theme ?? snap.current;
+    const substituted = shown
+      ? [shown.major, shown.minor].filter(
+          (f, i, all) => snap.substituted.includes(f) && all.indexOf(f) === i,
+        )
+      : [];
     const grid: React.CSSProperties = {
       display: "grid",
       gridTemplateColumns: "repeat(auto-fill, minmax(84px, 1fr))",
@@ -275,17 +335,74 @@ export function makeDesignPanel(
             </div>
           </div>
         )}
+        <div data-design-scope style={note}>
+          {t(DESIGN.scope, { count: snap.slides })}
+        </div>
+        {shown && (
+          <div data-design-fonts style={note}>
+            {t(DESIGN.themeFonts, { major: shown.major, minor: shown.minor })}
+            {substituted.map((f) => (
+              <div key={f} data-design-substituted={f}>
+                {t(DESIGN.substituted, { family: f })}
+              </div>
+            ))}
+          </div>
+        )}
+        {staged && (
+          <section
+            data-design-preview={staged.name}
+            aria-label={t(DESIGN.previewing, { name: staged.name })}
+            style={{ marginTop: 8 }}
+          >
+            <div style={heading}>
+              {t(DESIGN.previewing, { name: staged.name })}
+            </div>
+            {shot ? (
+              <img
+                data-design-preview-image
+                src={shot}
+                alt={t(DESIGN.previewAlt, { name: staged.name })}
+                style={{
+                  width: "100%",
+                  display: "block",
+                  border: "1px solid var(--pg-border)",
+                }}
+              />
+            ) : shot === "" ? (
+              <div style={note}>{t(DESIGN.noPreview)}</div>
+            ) : null}
+            <div style={note}>{t(DESIGN.previewNote)}</div>
+            <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+              <button
+                type="button"
+                data-design-cancel
+                style={button}
+                onClick={cancel}
+              >
+                {t(DESIGN.cancel)}
+              </button>
+              <button
+                type="button"
+                data-design-apply
+                style={button}
+                onClick={() => commit(staged)}
+              >
+                {t(DESIGN.applyDeck, { count: snap.slides })}
+              </button>
+            </div>
+          </section>
+        )}
         <div style={heading}>{t(DESIGN.themes)}</div>
         <div data-design-gallery style={grid}>
           {snap.gallery.map((g) => (
             <ThemeCard
               key={g.id}
               theme={g.theme}
-              label={t(DESIGN.apply, { name: g.name })}
+              label={t(DESIGN.previewTheme, { name: g.name })}
               title={g.name}
               active={entry?.id === g.id}
               data={{ "data-design-theme": g.id }}
-              onApply={() => report(store.apply(g.id))}
+              onApply={() => void stage(g.id, g.name).catch(() => {})}
             />
           ))}
         </div>
@@ -297,7 +414,7 @@ export function makeDesignPanel(
                 <ThemeCard
                   key={`${entry.id}:${i}`}
                   theme={v}
-                  label={t(DESIGN.apply, {
+                  label={t(DESIGN.previewTheme, {
                     name: `${entry.name} ${v.variant ?? ""}`.trim(),
                   })}
                   title={t(DESIGN.variant, { name: v.variant ?? "" })}
@@ -307,7 +424,13 @@ export function makeDesignPanel(
                       (v.variant ?? "Original")
                   }
                   data={{ "data-design-variant": String(i) }}
-                  onApply={() => report(store.apply(entry.id, i))}
+                  onApply={() =>
+                    void stage(
+                      entry.id,
+                      `${entry.name} ${v.variant ?? ""}`.trim(),
+                      i,
+                    ).catch(() => {})
+                  }
                 />
               ))}
             </div>
@@ -333,6 +456,9 @@ export function makeDesignPanel(
             {msg}
           </p>
         )}
+        <div role="status" data-design-status style={note}>
+          {said}
+        </div>
         <p style={note}>{t(DESIGN.note)}</p>
       </div>
     );

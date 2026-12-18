@@ -534,7 +534,7 @@ export const SMARTART = defineMessages("slide.smartart", {
 /** Presentations ▸ Themes and the deck's document styles (slide ADRs 713, 719;
  *  panels/design-panel.tsx). */
 export const DESIGN = defineMessages("slide.design", {
-  title: "Design",
+  title: "Presentation themes",
   openDesign: "Design",
   themes: "Themes",
   variants: "Variants",
@@ -542,7 +542,6 @@ export const DESIGN = defineMessages("slide.design", {
   browse: "Browse for Themes…",
   listThemes: "List the themes",
   applyTheme: "Apply a theme",
-  apply: "Apply {name}",
   variant: "Variant: {name}",
   current: "{name}",
   fonts: "{major} / {minor}",
@@ -554,6 +553,18 @@ export const DESIGN = defineMessages("slide.design", {
   none: "(none)",
   refused: "The theme could not be applied.",
   note: "A theme recolors every theme color of the deck and sets its heading and body fonts, in one undo step.",
+  // Direct Layout 28.12: scope and fonts first, a local preview, one apply.
+  scope: "Applies to all {count} slides and their layouts.",
+  themeFonts: "Headings {major} · Body {minor}",
+  substituted: "{family} is not available here; another font stands in.",
+  previewTheme: "Preview {name}",
+  previewing: "Preview · {name}",
+  previewAlt: "The current slide under {name}",
+  previewNote: "Nothing changes until you apply it.",
+  noPreview: "This host cannot draw a preview.",
+  applyDeck: "Apply to all {count} slides",
+  cancel: "Cancel",
+  applied: "{name} applied to all {count} slides.",
 });
 
 defineTranslations("de", de);
