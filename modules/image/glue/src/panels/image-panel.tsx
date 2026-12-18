@@ -49,6 +49,7 @@ import {
   Checkbox,
   color,
   Disclosure,
+  FieldSelect,
   font,
   IconButton,
   space,
@@ -724,7 +725,7 @@ export function BrushSection({
       />
       <div style={row}>
         <label htmlFor="pg-image-brush-blend">{t(BRUSH.blend)}</label>
-        <select
+        <FieldSelect
           id="pg-image-brush-blend"
           data-image-brush-blend
           value={brush.blend}
@@ -742,13 +743,13 @@ export function BrushSection({
               {t(BRUSH.engineNotStarted, { blend: brush.blend })}
             </option>
           )}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-brush-color">{t(BRUSH.colour)}</label>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
           <span style={swatch(stopCss(brush.color))} aria-hidden="true" />
-          <select
+          <FieldSelect
             id="pg-image-brush-color"
             data-image-brush-color
             value={colorIndex < 0 ? 0 : colorIndex}
@@ -764,12 +765,12 @@ export function BrushSection({
                 {t(c.name)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </span>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-brush-pressure">{t(BRUSH.pressure)}</label>
-        <select
+        <FieldSelect
           id="pg-image-brush-pressure"
           data-image-brush-pressure
           value={brush.pressureTarget}
@@ -783,7 +784,7 @@ export function BrushSection({
               {PRESSURE_LABELS[target] ? t(PRESSURE_LABELS[target]) : target}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       {strokeActive ? (
         <div style={row}>
@@ -878,7 +879,7 @@ export function WarpTextSection({
     <Section title={t(TYPE.warpTitle)} data-image-warp-section>
       <div style={row}>
         <label htmlFor="pg-image-warp-style">{t(TYPE.warpStyle)}</label>
-        <select
+        <FieldSelect
           id="pg-image-warp-style"
           data-image-warp-style
           value={warp.style}
@@ -892,7 +893,7 @@ export function WarpTextSection({
               {t(WARP_NAMES[w])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <Slider
         label={t(TYPE.bend)}
@@ -1581,7 +1582,7 @@ export function LayersSection({
               <LayerKindBadge layer={l} />
             </span>
             <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-              <select
+              <FieldSelect
                 data-image-layer-blend={l.index}
                 value={l.blend}
                 disabled={disabled || blendModes.length === 0}
@@ -1597,7 +1598,7 @@ export function LayersSection({
                     {m}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
               <input
                 type="range"
                 min={0}
@@ -3003,7 +3004,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             </div>
             <div style={row}>
               <label htmlFor="pg-image-photofilter">{t(P.gel)}</label>
-              <select
+              <FieldSelect
                 id="pg-image-photofilter"
                 data-image-photo-filter
                 disabled={disabled}
@@ -3036,7 +3037,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                     {t(f.name)}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </div>
             <Slider
               label={t(P.density)}
@@ -3207,7 +3208,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             <div style={row}>
               <label htmlFor="pg-image-gradient">{t(P.gradient)}</label>
               <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                <select
+                <FieldSelect
                   id="pg-image-gradient"
                   data-image-gradient-kind
                   value={gradKind}
@@ -3219,12 +3220,12 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                       {gradientKindLabel(k)}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
                 <span
                   style={swatch(stopCss(STOPS[stop0].rgba))}
                   aria-hidden="true"
                 />
-                <select
+                <FieldSelect
                   data-image-gradient-stop0
                   value={stop0}
                   disabled={disabled}
@@ -3236,12 +3237,12 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                       {t(c.name)}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
                 <span
                   style={swatch(stopCss(STOPS[stop1].rgba))}
                   aria-hidden="true"
                 />
-                <select
+                <FieldSelect
                   data-image-gradient-stop1
                   value={stop1}
                   disabled={disabled}
@@ -3253,7 +3254,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                       {t(c.name)}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
                 <button
                   type="button"
                   data-image-fill-gradient
@@ -3912,7 +3913,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                 alignItems: "flex-start",
               }}
             >
-              <select
+              <FieldSelect
                 aria-label={t(P.curveChannel)}
                 data-image-curve-channel
                 value={curveChannel}
@@ -3925,7 +3926,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                 <option value="r">{t(P.red)}</option>
                 <option value="g">{t(P.green)}</option>
                 <option value="b">{t(P.blue)}</option>
-              </select>
+              </FieldSelect>
               <CurveEditor
                 points={curvePoints}
                 onChange={pushCurve}
@@ -3961,7 +3962,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             <div style={sectionTitle}>{t(P.crop)}</div>
             <div style={row}>
               <label htmlFor="pg-image-aspect">{t(P.aspect)}</label>
-              <select
+              <FieldSelect
                 id="pg-image-aspect"
                 value={aspect}
                 disabled={disabled || !machine}
@@ -3980,7 +3981,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                         : a}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </div>
             <Slider
               label={t(P.straighten)}

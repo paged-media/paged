@@ -29,7 +29,13 @@ import { DialogFrame } from "./dialog-frame";
 import { ColorInput } from "./color-input";
 import { useState } from "react";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
 
 import type { LayerInfo } from "../../engine";
@@ -308,7 +314,7 @@ function Choice<T extends string>({
   return (
     <div style={{ ...row, gap: 4 }}>
       <label style={{ ...small, flex: 1 }}>{label}</label>
-      <select
+      <FieldSelect
         aria-label={label}
         value={value}
         disabled={disabled}
@@ -321,7 +327,7 @@ function Choice<T extends string>({
             {l}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </div>
   );
 }
@@ -1662,7 +1668,7 @@ export function LayerStyleDialog({
                   style={{ ...row, gap: 4 }}
                   data-image-style-instances={count}
                 >
-                  <select
+                  <FieldSelect
                     value={i}
                     aria-label={effectLabel(pane)}
                     onChange={(e) => setAt(Number(e.target.value))}
@@ -1673,7 +1679,7 @@ export function LayerStyleDialog({
                         {t(M.instance, { at: n + 1, count })}
                       </option>
                     ))}
-                  </select>
+                  </FieldSelect>
                 </div>
               ) : null}
               {count > 0 ? (

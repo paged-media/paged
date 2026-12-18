@@ -24,7 +24,7 @@
 // message, nothing here names or fetches one.
 
 import { useState } from "react";
-import { Checkbox } from "@paged-media/panel-kit";
+import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
 
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -278,7 +278,7 @@ export function MlSection({
         />
         <span style={mono}>%</span>
         <label htmlFor="pg-image-ml-ax">{t(M.anchor)}</label>
-        <select
+        <FieldSelect
           id="pg-image-ml-ax"
           value={ax}
           onChange={(e) => setAx(Number(e.target.value))}
@@ -288,8 +288,8 @@ export function MlSection({
               {label}
             </option>
           ))}
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           aria-label={t(M.anchor)}
           value={ay}
           onChange={(e) => setAy(Number(e.target.value))}
@@ -299,7 +299,7 @@ export function MlSection({
               {label}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <button
           type="button"
           data-image-ml="expand"

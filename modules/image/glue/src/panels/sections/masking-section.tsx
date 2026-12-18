@@ -14,7 +14,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 
 import type {
   ColorRangeOptions,
@@ -384,7 +390,7 @@ export function ColorRangeDialog({
       <div style={row}>
         <label>
           {t(M.select)}{" "}
-          <select
+          <FieldSelect
             data-masking-select
             value={opts.select}
             onChange={(e) =>
@@ -396,7 +402,7 @@ export function ColorRangeDialog({
                 {t(l)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
       </div>
       {fuzzy && (
@@ -504,7 +510,7 @@ export function ColorRangeDialog({
         />
         <label>
           {t(M.canvasPreview)}{" "}
-          <select
+          <FieldSelect
             data-masking-canvas-preview
             value={canvasPreview}
             onChange={(e) =>
@@ -516,7 +522,7 @@ export function ColorRangeDialog({
             <option value="onBlack">{t(M.blackMatte)}</option>
             <option value="onWhite">{t(M.whiteMatte)}</option>
             <option value="overlay">{t(M.quickMaskPreview)}</option>
-          </select>
+          </FieldSelect>
         </label>
       </div>
       <div style={note}>{t(M.colorRangeNote)}</div>
@@ -606,7 +612,7 @@ export function LoadSelectionDialog({
       <div style={row}>
         <label>
           {t(M.channel)}{" "}
-          <select
+          <FieldSelect
             data-masking-load-channel
             value={channel}
             onChange={(e) => onChange({ channel: Number(e.target.value) })}
@@ -618,7 +624,7 @@ export function LoadSelectionDialog({
                   {c.name}
                 </option>
               ))}
-          </select>
+          </FieldSelect>
         </label>
         <Checkbox
           label={t(M.invert)}
@@ -683,7 +689,7 @@ export function SelectAndMaskWorkspace({
       <div style={row}>
         <label>
           {t(M.view)}{" "}
-          <select
+          <FieldSelect
             data-masking-view
             value={view}
             onChange={(e) => onView(e.target.value as MatteView)}
@@ -693,7 +699,7 @@ export function SelectAndMaskWorkspace({
                 {t(l)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
       </div>
       {view === "overlay" && (
@@ -791,7 +797,7 @@ export function SelectAndMaskWorkspace({
       <div style={row}>
         <label>
           {t(M.output)}{" "}
-          <select
+          <FieldSelect
             data-masking-output
             value={output}
             onChange={(e) => onOutput(e.target.value as RefineOutput)}
@@ -799,7 +805,7 @@ export function SelectAndMaskWorkspace({
             <option value="selection">{t(M.outSelection)}</option>
             <option value="layerMask">{t(M.outLayerMask)}</option>
             <option value="newLayerWithMask">{t(M.outNewLayer)}</option>
-          </select>
+          </FieldSelect>
         </label>
       </div>
       <div style={{ ...row, justifyContent: "center" }}>

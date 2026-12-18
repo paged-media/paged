@@ -11,7 +11,12 @@ import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  FieldSelect,
+  FieldTextarea,
+  space,
+} from "@paged-media/panel-kit";
 
 import type { ImageSession } from "../../session";
 import { RULER_UNITS, type RulerUnit } from "../../workspace";
@@ -89,7 +94,7 @@ export function WorkspaceSection({
     <Section title={t(M.title)} data-image-workspace-section>
       <div style={row}>
         <label htmlFor="pg-image-ruler-unit">{t(M.rulers)}</label>
-        <select
+        <FieldSelect
           id="pg-image-ruler-unit"
           data-image-ruler-unit
           value={ws.view.rulerUnit}
@@ -101,7 +106,7 @@ export function WorkspaceSection({
               {UNIT_WORD[u]()}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <Checkbox
@@ -193,7 +198,7 @@ export function WorkspaceSection({
         <div style={row}>
           <label htmlFor="pg-image-count-group">{t(M.group)}</label>
           <span style={swatch(rgb(group.color))} />
-          <select
+          <FieldSelect
             id="pg-image-count-group"
             data-image-count-group
             value={info.activeCount}
@@ -205,7 +210,7 @@ export function WorkspaceSection({
                 {g.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
           <Checkbox
             label={t(M.visible)}
             checked={group.visible}
@@ -255,7 +260,7 @@ export function WorkspaceSection({
       ) : (
         info.notes.map((n, i) => (
           <div key={i} style={{ ...row, alignItems: "flex-start" }}>
-            <textarea
+            <FieldTextarea
               aria-label={t(M.noteText, { n: i + 1 })}
               data-image-note-text={i}
               defaultValue={n.text}

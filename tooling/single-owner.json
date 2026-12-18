@@ -343,25 +343,7 @@
       ],
       "extensions": [".tsx"],
       "patterns": ["<select(\\s|>|$)"],
-      "baseline": [
-        "modules/image/glue/src/panels/brush-settings-panel.tsx",
-        "modules/image/glue/src/panels/image-panel.tsx",
-        "modules/image/glue/src/panels/sections/color-section.tsx",
-        "modules/image/glue/src/panels/sections/export-dialog.tsx",
-        "modules/image/glue/src/panels/sections/filter-dialog.tsx",
-        "modules/image/glue/src/panels/sections/history-section.tsx",
-        "modules/image/glue/src/panels/sections/hue-sat-section.tsx",
-        "modules/image/glue/src/panels/sections/image-dialogs.tsx",
-        "modules/image/glue/src/panels/sections/layer-parity.tsx",
-        "modules/image/glue/src/panels/sections/layer-style.tsx",
-        "modules/image/glue/src/panels/sections/masking-section.tsx",
-        "modules/image/glue/src/panels/sections/ml-section.tsx",
-        "modules/image/glue/src/panels/sections/more-filters.tsx",
-        "modules/image/glue/src/panels/sections/pixel-view.tsx",
-        "modules/image/glue/src/panels/sections/retouch-sections.tsx",
-        "modules/image/glue/src/panels/sections/tone-section.tsx",
-        "modules/image/glue/src/panels/sections/workspace-section.tsx"
-      ]
+      "baseline": []
     },
     {
       "name": "raw-range",
@@ -400,10 +382,7 @@
       ],
       "extensions": [".tsx"],
       "patterns": ["<textarea(\\s|>|$)"],
-      "baseline": [
-        "modules/image/glue/src/panels/sections/workspace-section.tsx",
-        "modules/image/glue/src/type-overlay.tsx"
-      ]
+      "baseline": []
     },
     {
       "name": "raw-number-input",

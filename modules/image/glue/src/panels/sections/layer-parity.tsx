@@ -12,7 +12,14 @@ import { DialogFrame } from "./dialog-frame";
 import { ColorInput } from "./color-input";
 import { useState } from "react";
 import { defineMessages, t } from "@paged-media/strings";
-import { About, Checkbox, color, font, space } from "@paged-media/panel-kit";
+import {
+  About,
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
 
 import {
@@ -303,7 +310,7 @@ export function LayerFilterBar({
         onChange={(e) => onFilter({ query: e.target.value })}
         style={{ ...small, flex: 1, minWidth: 80 }}
       />
-      <select
+      <FieldSelect
         aria-label={t(M.filterKind)}
         data-image-layer-filter-kind
         value={filter.kind}
@@ -318,8 +325,8 @@ export function LayerFilterBar({
         <option value="adjustment">{t(M.kindAdjustment)}</option>
         <option value="fill">{t(M.kindFill)}</option>
         <option value="smart">{t(M.kindSmart)}</option>
-      </select>
-      <select
+      </FieldSelect>
+      <FieldSelect
         aria-label={t(M.filterColor)}
         data-image-layer-filter-color
         value={filter.color}
@@ -335,7 +342,7 @@ export function LayerFilterBar({
             {colorLabelWord(c)}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       {shown !== total ? (
         <span style={{ ...note, marginTop: 0 }} data-image-layer-filtered>
           {t(M.filtered, { shown, total })}
@@ -358,7 +365,7 @@ export function ColorLabelPicker({
   onChange: (c: ColorLabel) => void;
 }) {
   return (
-    <select
+    <FieldSelect
       aria-label={t(M.label)}
       title={t(M.label)}
       value={value}
@@ -378,7 +385,7 @@ export function ColorLabelPicker({
           {colorLabelWord(c)}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }
 
@@ -599,7 +606,7 @@ export function LayerVerbs({
   return (
     <div data-image-layer-verbs>
       <div style={{ ...row, gap: 4, flexWrap: "wrap" }}>
-        <select
+        <FieldSelect
           aria-label={t(M.newFill)}
           data-image-new-fill
           value=""
@@ -613,8 +620,8 @@ export function LayerVerbs({
           <option value="solid">{t(M.solid)}</option>
           <option value="gradient">{t(M.gradient)}</option>
           <option value="pattern">{t(M.pattern)}</option>
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           aria-label={t(M.newAdjustment)}
           data-image-new-adjustment
           value=""
@@ -631,7 +638,7 @@ export function LayerVerbs({
               {adjustmentKindLabel(k)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={{ ...row, gap: 4, flexWrap: "wrap" }}>
         {verb("mergeDown", t(M.mergeDown), !gpu)}
@@ -672,7 +679,7 @@ export function LayerVerbs({
         >
           ⋮
         </button>
-        <select
+        <FieldSelect
           aria-label={t(M.alignTo)}
           data-image-layer-align-to
           value={alignTo}
@@ -683,7 +690,7 @@ export function LayerVerbs({
           <option value="canvas">{t(M.toCanvas)}</option>
           <option value="selection">{t(M.toSelection)}</option>
           <option value="layers">{t(M.toLayers)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={note}>{t(M.alignNote)}</div>
     </div>
@@ -911,7 +918,7 @@ function PartPicker({
   return (
     <div style={{ ...row, gap: 4 }}>
       <label style={small}>{label}</label>
-      <select
+      <FieldSelect
         aria-label={label}
         value={value}
         onChange={(e) => onPick(Number(e.target.value))}
@@ -923,7 +930,7 @@ function PartPicker({
             {p}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </div>
   );
 }
@@ -1190,7 +1197,7 @@ export function LayerPropertiesSection({
         <>
           <div style={{ ...row, gap: 4 }}>
             <label style={small}>{t(M.style)}</label>
-            <select
+            <FieldSelect
               aria-label={t(M.style)}
               data-image-prop-gradient-style
               value={v[0] ?? 0}
@@ -1209,7 +1216,7 @@ export function LayerPropertiesSection({
                   </option>
                 ),
               )}
-            </select>
+            </FieldSelect>
           </div>
           <Field
             label={t(M.angleDeg)}
@@ -1794,7 +1801,7 @@ export function BlendingOptionsDialog({
         <label style={small} htmlFor="pg-image-bo-knockout">
           {t(M.knockout)}
         </label>
-        <select
+        <FieldSelect
           id="pg-image-bo-knockout"
           value={layer.knockout}
           disabled={disabled || layer.kind === "adjustment"}
@@ -1805,7 +1812,7 @@ export function BlendingOptionsDialog({
           <option value="none">{t(M.knockoutNone)}</option>
           <option value="shallow">{t(M.knockoutShallow)}</option>
           <option value="deep">{t(M.knockoutDeep)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={sectionTitle}>{t(M.blendIf)}</div>
       <PartPicker

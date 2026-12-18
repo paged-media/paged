@@ -24,7 +24,7 @@
 // Every component here is PURE over the state it is handed.
 
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox } from "@paged-media/panel-kit";
+import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
 
 import type {
   CafWorkspace,
@@ -218,7 +218,7 @@ export function ContentAwareFillWorkspace({
       <div style={sectionTitle}>{t(M.fillSettings)}</div>
       <div style={row}>
         <label htmlFor="pg-image-caf-colour">{t(M.colourAdaptation)}</label>
-        <select
+        <FieldSelect
           id="pg-image-caf-colour"
           data-image-caf-colour
           value={caf.fill.colour}
@@ -231,11 +231,11 @@ export function ContentAwareFillWorkspace({
               {t(COLOUR_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-rotation">{t(M.rotationAdaptation)}</label>
-        <select
+        <FieldSelect
           id="pg-image-caf-rotation"
           data-image-caf-rotation
           value={caf.fill.rotation}
@@ -250,7 +250,7 @@ export function ContentAwareFillWorkspace({
               {t(ROTATION_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-scale">{t(M.scale)}</label>
@@ -278,7 +278,7 @@ export function ContentAwareFillWorkspace({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-output">{t(M.output)}</label>
-        <select
+        <FieldSelect
           id="pg-image-caf-output"
           data-image-caf-output
           value={caf.output}
@@ -289,7 +289,7 @@ export function ContentAwareFillWorkspace({
               {t(OUTPUT_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
 
       <div style={sectionTitle}>{t(M.preview)}</div>
@@ -399,7 +399,7 @@ export function RetouchOptionsSection({
       <div style={sectionTitle}>{t(MV.title)}</div>
       <div style={row}>
         <label htmlFor="pg-image-cam-mode">{t(MV.mode)}</label>
-        <select
+        <FieldSelect
           id="pg-image-cam-mode"
           data-image-cam-mode
           value={move.mode}
@@ -409,7 +409,7 @@ export function RetouchOptionsSection({
         >
           <option value="move">{t(MV.move)}</option>
           <option value="extend">{t(MV.extend)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-cam-structure">{t(MV.structure)}</label>
@@ -527,7 +527,7 @@ export function RetouchOptionsSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-heal-spot">{t(HL.spotType)}</label>
-        <select
+        <FieldSelect
           id="pg-image-heal-spot"
           data-image-heal-spot
           value={heal.spotType}
@@ -538,11 +538,11 @@ export function RetouchOptionsSection({
               {t(SPOT_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-heal-sample">{t(HL.sample)}</label>
-        <select
+        <FieldSelect
           id="pg-image-heal-sample"
           data-image-heal-sample
           value={heal.sample}
@@ -553,7 +553,7 @@ export function RetouchOptionsSection({
               {t(SAMPLE_LABEL[v])}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={note}>{t(HL.note)}</div>
     </div>

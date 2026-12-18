@@ -11,7 +11,13 @@ import { useState } from "react";
 
 import type { ExportOptions, RasterFormat } from "../../engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 
 import { mono, note, row } from "./styles";
 
@@ -217,7 +223,7 @@ export function ExportAsDialog({
       <div style={title}>{t(M.title)}</div>
       <div style={row}>
         <label htmlFor="pg-export-mode">{t(M.colour)}</label>
-        <select
+        <FieldSelect
           id="pg-export-mode"
           data-export-mode
           value={mode}
@@ -226,11 +232,11 @@ export function ExportAsDialog({
           <option value="rgb">{t(M.rgb)}</option>
           <option value="gray">{t(M.gray)}</option>
           <option value="cmyk">{t(M.cmyk)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-export-format">{t(M.format)}</label>
-        <select
+        <FieldSelect
           id="pg-export-format"
           data-export-format
           value={format}
@@ -241,7 +247,7 @@ export function ExportAsDialog({
               {formatLabel(f)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       {format === "jpeg" && (
         <div style={row}>
@@ -261,7 +267,7 @@ export function ExportAsDialog({
       {format === "tiff" && (
         <div style={row}>
           <label htmlFor="pg-export-compression">{t(M.compression)}</label>
-          <select
+          <FieldSelect
             id="pg-export-compression"
             data-export-compression
             value={compression}
@@ -272,12 +278,12 @@ export function ExportAsDialog({
             <option value="lzw">{t(M.lzw)}</option>
             <option value="deflate">{t(M.deflate)}</option>
             <option value="none">{t(M.none)}</option>
-          </select>
+          </FieldSelect>
         </div>
       )}
       <div style={row}>
         <label htmlFor="pg-export-bits">{t(M.depth)}</label>
-        <select
+        <FieldSelect
           id="pg-export-bits"
           data-export-bits
           value={can16 ? bits : 8}
@@ -286,7 +292,7 @@ export function ExportAsDialog({
         >
           <option value={8}>{t(M.bits8)}</option>
           <option value={16}>{t(M.bits16)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-export-scale">{t(M.scale)}</label>
@@ -349,7 +355,7 @@ export function ExportAsDialog({
           </div>
           <div style={row}>
             <label htmlFor="pg-export-intent">{t(M.intent)}</label>
-            <select
+            <FieldSelect
               id="pg-export-intent"
               data-export-intent
               value={intent}
@@ -361,7 +367,7 @@ export function ExportAsDialog({
               <option value="perceptual">{t(M.perceptual)}</option>
               <option value="saturation">{t(M.saturation)}</option>
               <option value="absoluteColorimetric">{t(M.absolute)}</option>
-            </select>
+            </FieldSelect>
           </div>
         </>
       )}

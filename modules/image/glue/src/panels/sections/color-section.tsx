@@ -15,7 +15,7 @@ import {
 } from "../../color-state";
 import type { ImageSession } from "../../session";
 import { mono, note, row, sectionTitle } from "./styles";
-import { color } from "@paged-media/panel-kit";
+import { color, FieldSelect } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { gradientKindLabel } from "../../words";
@@ -144,7 +144,7 @@ export function ColorSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-gradient-kind">{t(M.gradientTool)}</label>
-        <select
+        <FieldSelect
           id="pg-image-gradient-kind"
           data-image-gradient-kind
           value={gradientKind}
@@ -157,7 +157,7 @@ export function ColorSection({
               {gradientKindLabel(k)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={note}>{t(M.note)}</div>
       {eyedropper && (
@@ -167,7 +167,7 @@ export function ColorSection({
               reads inside the image (one layer or all) is the image's. */}
           <div style={row}>
             <label htmlFor="pg-image-sample-source">{t(M.sample)}</label>
-            <select
+            <FieldSelect
               id="pg-image-sample-source"
               data-image-sample-source
               value={eyedropper.source}
@@ -179,7 +179,7 @@ export function ColorSection({
             >
               <option value="layer">{t(M.currentLayer)}</option>
               <option value="all">{t(M.allLayers)}</option>
-            </select>
+            </FieldSelect>
           </div>
         </>
       )}

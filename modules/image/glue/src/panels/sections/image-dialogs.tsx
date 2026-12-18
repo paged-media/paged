@@ -9,7 +9,13 @@ import { useState } from "react";
 import type { ResampleFilter, TrimBy } from "../../engine";
 import type { IndexedPalette } from "../../mode-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 
 import { mono, note, row } from "./styles";
 
@@ -218,7 +224,7 @@ export function ImageSizeDialog({
           style={numberStyle}
           onChange={(e) => setLenW(Number(e.target.value))}
         />
-        <select
+        <FieldSelect
           aria-label={t(M.unit)}
           data-image-size-unit
           value={unit}
@@ -227,7 +233,7 @@ export function ImageSizeDialog({
           <option value="cm">{t(M.centimetres)}</option>
           <option value="mm">{t(M.millimetres)}</option>
           <option value="in">{t(M.inches)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-size-lh">{t(M.height)}</label>
@@ -282,7 +288,7 @@ export function ImageSizeDialog({
           }}
           inputProps={{ "data-image-size-resample": true }}
         />
-        <select
+        <FieldSelect
           data-image-resize-filter
           value={filter}
           disabled={!resample}
@@ -291,7 +297,7 @@ export function ImageSizeDialog({
           <option value="lanczos3">{t(M.lanczos)}</option>
           <option value="mitchell">{t(M.mitchell)}</option>
           <option value="nearest">{t(M.nearest)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <Buttons
         okDisabled={okDisabled}
@@ -453,7 +459,7 @@ export function IndexedColorDialog({
       <div style={title}>{t(M.indexedColor)}</div>
       <div style={row}>
         <label htmlFor="pg-image-indexed-palette">{t(M.palette)}</label>
-        <select
+        <FieldSelect
           id="pg-image-indexed-palette"
           data-image-indexed-palette
           value={palette}
@@ -464,7 +470,7 @@ export function IndexedColorDialog({
               {t(label)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-indexed-colours">{t(M.colours)}</label>

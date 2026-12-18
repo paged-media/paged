@@ -4,6 +4,7 @@
 // apply to these tools too (the sponge's strength IS the flow).
 
 import { defineMessages, t } from "@paged-media/strings";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 import { TONE_RANGES, type ToneOptions, type ToneRange } from "../../engine";
 import { toneRangeLabel } from "../../words";
@@ -38,7 +39,7 @@ export function ToneSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-tone-range">{t(M.range)}</label>
-        <select
+        <FieldSelect
           id="pg-image-tone-range"
           data-image-tone-range
           value={tone.range}
@@ -50,7 +51,7 @@ export function ToneSection({
               {toneRangeLabel(r)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </div>
       <div style={row}>
         <label htmlFor="pg-image-tone-exposure">{t(M.exposure)}</label>
@@ -69,7 +70,7 @@ export function ToneSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-tone-sponge">{t(M.sponge)}</label>
-        <select
+        <FieldSelect
           id="pg-image-tone-sponge"
           data-image-tone-sponge
           value={tone.saturate ? "saturate" : "desaturate"}
@@ -80,7 +81,7 @@ export function ToneSection({
         >
           <option value="desaturate">{t(M.desaturate)}</option>
           <option value="saturate">{t(M.saturate)}</option>
-        </select>
+        </FieldSelect>
       </div>
       <div style={note}>{t(M.note)}</div>
     </>

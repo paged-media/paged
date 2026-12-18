@@ -495,7 +495,7 @@ function Choice<T extends string>({
   return (
     <div style={row}>
       <label htmlFor={id}>{label}</label>
-      <select
+      <FieldSelect
         id={id}
         value={value}
         disabled={disabled}
@@ -507,7 +507,7 @@ function Choice<T extends string>({
             {labelOf(o)}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </div>
   );
 }

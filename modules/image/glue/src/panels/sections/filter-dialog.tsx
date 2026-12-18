@@ -16,7 +16,13 @@ import type { FilterDef, FilterValue, ParamSpec } from "../../filters";
 import type { FilterDialogState } from "../../session";
 import { GalleryWorkspace } from "./filter-gallery-workspace";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 
 import type { ReactNode } from "react";
 
@@ -233,7 +239,7 @@ function Param({
       return (
         <div style={row}>
           {label}
-          <select
+          <FieldSelect
             id={id}
             data-filter-param={p.key}
             value={typeof value === "number" ? value : p.default}
@@ -245,7 +251,7 @@ function Param({
                 {t(o.label)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
       );
     case "toggle":
@@ -428,7 +434,7 @@ function ImageParam({
   return (
     <div style={row}>
       <label htmlFor={id}>{t(p.label)}</label>
-      <select
+      <FieldSelect
         id={id}
         data-filter-param={p.key}
         value={value === 1 ? 1 : 0}
@@ -436,7 +442,7 @@ function ImageParam({
       >
         <option value={0}>{t(M.thisImage)}</option>
         <option value={1}>{file ?? t(M.aFile)}</option>
-      </select>
+      </FieldSelect>
     </div>
   );
 }
