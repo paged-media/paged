@@ -36,6 +36,7 @@ import { createPortal } from "react-dom";
 import { useStrings } from "@paged-media/strings";
 import { applicabilityOf, applicabilityStyle } from "../applicability";
 import { Icon, hasIcon } from "../../icons";
+import { PluginGlyph } from "../../icons/plugin-glyph";
 import {
   loadToolOptionFields,
   ToolOptionsPopover,
@@ -47,7 +48,7 @@ import { TOOL_RAIL } from "../messages";
 import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
 import { familyToolsOf, type RailFamilies } from "./arrangement";
 import { isPlanned, tooltipFor, type SlotModel } from "./model";
-import { popoverAnchor, type RailAnchor } from "./RailTooltip";
+import { flyoutPlacement, popoverAnchor, type RailAnchor } from "./RailTooltip";
 import {
   slotStyle,
   plannedStyle,
@@ -108,6 +109,7 @@ export function ToolSlot({
   const [flyoutPos, setFlyoutPos] = useState<{
     left: number;
     top: number;
+    place: ReturnType<typeof flyoutPlacement>;
   } | null>(null);
   // Double-click tool-options popover (T8), same portal treatment.
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -161,7 +163,13 @@ export function ToolSlot({
 
   const openFlyout = () => {
     const rect = popoverAnchor(containerRef.current);
-    if (rect) setFlyoutPos({ left: rect.left, top: rect.top });
+    const box = containerRef.current?.getBoundingClientRect();
+    if (rect && box)
+      setFlyoutPos({
+        left: rect.left,
+        top: rect.top,
+        place: flyoutPlacement(box, window.innerHeight),
+      });
     onUnhint?.();
     setFlyoutOpen(true);
   };
@@ -347,7 +355,12 @@ export function ToolSlot({
                 detach?.();
               };
             }}
-            style={{ ...flyoutStyle, left: flyoutPos.left, top: flyoutPos.top }}
+            style={{
+              ...flyoutStyle,
+              ...flyoutPos.place,
+              left: flyoutPos.left,
+              overflowY: "auto",
+            }}
             role="menu"
             aria-label={
               listed
@@ -439,8 +452,10 @@ export function ToolSlot({
   );
 }
 
-/** Icon if the glyph exists, else the shortcut letter as a fallback. */
+/** The module's own glyph (`iconSvg`, sanitized), else the host's icon,
+ *  else the shortcut letter as a fallback. */
 export function SlotGlyph({ tool }: { tool: ToolContribution }) {
+  if (tool.iconSvg) return <PluginGlyph svg={tool.iconSvg} size={18} />;
   if (hasIcon(tool.icon)) return <Icon name={tool.icon} size={18} />;
   const letter = tool.shortcut
     ? tool.shortcut

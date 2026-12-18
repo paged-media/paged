@@ -194,3 +194,30 @@ inset only while Star is on), offers presets beside a field and lets a tool show
 - A Draw or Image tool in a core slot is listed on that core card under its own module's family;
   the regrouping of the module families (10.07–10.21) is a later track's. Draw's Flare has left
   the core's shape slot (decision 14).
+
+## Amendment (2026-12-18): Draw's and Image's own families (Direct Layout 10.07–10.21)
+
+Decision 9's "later track" is this one (MC). Draw's and Image's tools now sit in the brief's
+families, one slot each, written in one table per module (`tool-families.ts` in
+`modules/draw/packages/draw-bundle/src` and `modules/image/glue/src`):
+
+- **Draw** (10.07–10.12): Anchors and paths (with Selection and reshaping: Lasso Select, Reshape,
+  Type on a Path), Vector brushes (apart from the anchor tools), Regions and cuts (Shape and cut),
+  Liquify, Repeat and space (Perspective) and Symbols (Selected instance: 9-Slice Guides). They
+  leave the core's Pen, Pencil, Transform and Type slots; the Knife alone stays beside the
+  Scissors, so both cards link the two. Each family's note says what its tools act on (Symbols:
+  the Symbolism tools change the selected instances, 9-Slice Guides the symbol).
+- **Image** (10.13–10.21): Selections, Pixels and crop (Move pixels leads), Brushes and history,
+  Erasers and fills, Repair (the Healing brush its face), Tone and detail, Image paths, Shapes and
+  type, and Inspect and slice (which leaves the core's Eyedropper slot, Slice under Image output).
+  The image context claims every one of the 53 tools, so a tool picked from a family card, by its
+  key or by name keeps the image open; the twelve its list left out are in it.
+- **The rail.** A slot leaves the rail outside a context only when every tool it offers is a plugin
+  tool a context claims, and a context's cluster holds only such slots: Draw's Anchors and paths
+  works on the page and inside a vector graphic, and stays. Inside a context that restricts the
+  rail, a slot's face is a member that works there. A family card stands inside the window: down
+  from its slot or up from it, whichever has the room, scrolling when taller (10.12 at 800 × 600).
+- **Glyphs.** A tool may carry its own glyph (`ToolContribution.iconSvg`, extensions ADR 348,
+  amendment 4); the rail draws it in place of `icon`. Image's tone and detail tools each have one,
+  drawn to the icon rules, in the module's bundle.
+

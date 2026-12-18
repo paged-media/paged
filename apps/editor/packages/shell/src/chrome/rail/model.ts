@@ -101,9 +101,9 @@ export function humanize(id: string): string {
 /**
  * Bucket the ordered slots into clusters. A slot's cluster is the first
  * one a member declares; failing that, the edit context whose `toolIds`
- * claim one of its members (a bundle's context-only tools — the raster
- * brushes — stay together instead of scattering across sections); and
- * failing that, its section's. Built-in clusters keep their fixed order
+ * claim every one of its members (a bundle's context-only tools — the
+ * raster brushes — stay together instead of scattering across sections);
+ * and failing that, its section's. Built-in clusters keep their fixed order
  * with `view` last; any other cluster sits before `view`, in first-seen
  * order. Slot order inside a cluster is the section order.
  */
@@ -128,9 +128,11 @@ export function deriveClusters(
     .sort((a, b) => a.rank - b.rank);
   for (const { sec, slot } of ordered) {
     const declared = slot.members.find((m) => m.cluster)?.cluster;
-    const ctx = slot.members
-      .map((m) => contextOf.get(m.id))
-      .find((t): t is string => t !== undefined);
+    // A context's cluster holds the slots whose every tool it claims; a
+    // slot that also works on the page keeps its section's cluster.
+    const ctx = slot.members.every((m) => contextOf.has(m.id))
+      ? contextOf.get(slot.members[0]!.id)
+      : undefined;
     const cluster =
       declared ??
       (ctx !== undefined

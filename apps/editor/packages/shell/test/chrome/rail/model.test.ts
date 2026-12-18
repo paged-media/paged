@@ -35,6 +35,7 @@ import {
   writeLastUsed,
   type SectionModel,
 } from "../../../src/chrome/rail/model";
+import { flyoutPlacement } from "../../../src/chrome/rail/RailTooltip";
 import type { EditContextContribution } from "../../../src/registries/edit-context";
 import type {
   ToolContribution,
@@ -160,6 +161,26 @@ describe("deriveClusters", () => {
     ]);
   });
 
+  test("a slot that also works on the page keeps its section's cluster", () => {
+    // Draw's Anchors and paths: the vector graphic claims its anchor
+    // tools, not Curvature, so the slot stays with the page's drawing.
+    const mixed = deriveSections(
+      groups(
+        tool("addAnchor", "anchors", "drawType"),
+        tool("curvature", "anchors", "drawType"),
+      ),
+    );
+    const claimed = [
+      { type: "vectorGraphic", toolIds: ["addAnchor"] },
+    ] as unknown as EditContextContribution[];
+    expect(
+      deriveClusters(mixed, claimed).map((c) => [
+        c.cluster,
+        c.slots.map((s) => s.group),
+      ]),
+    ).toEqual([["draw", ["anchors"]]]);
+  });
+
   test("an unknown cluster is labelled from its id", () => {
     const labels = deriveClusters(sections, contexts).map((c) => c.label);
     expect(labels).toContain("Foo bar");
@@ -247,5 +268,19 @@ describe("the stored faces", () => {
     const scope = editorOver(storage);
     expect(readLastUsed(scope)).toEqual({});
     expect(() => writeLastUsed(scope, { shape: "ellipse" })).not.toThrow();
+  });
+});
+
+describe("the flyout's place", () => {
+  test("down from a slot near the top, up from one near the bottom, inside the window", () => {
+    // Direct Layout 10.12: an 800 × 600 window.
+    expect(flyoutPlacement({ top: 120, bottom: 160 }, 600)).toEqual({
+      top: 120,
+      maxHeight: 472,
+    });
+    expect(flyoutPlacement({ top: 500, bottom: 540 }, 600)).toEqual({
+      bottom: 60,
+      maxHeight: 532,
+    });
   });
 });
