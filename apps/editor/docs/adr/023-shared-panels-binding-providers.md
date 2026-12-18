@@ -471,3 +471,28 @@ because they installed published canaries that predated or lagged the door. In t
 both bundles take the contract's types and call `host.contribute.bindingProvider` directly
 behind the `bindings.provider@1` probe (B3b; `docs/archive/migration/seams.md` at the repository
 root).
+
+## Amendment (2026-12-18): the Swatches browser
+
+Amended 2026-12-18 by Direct Layout track PN-2e (19.10, 19.03, 19.02, 19.09), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **One chooser.** The Swatches panel (`paged.swatches`) and the rail's fill and stroke picker
+  render the shell's one swatch chooser (`packages/shell/src/color/swatch-chooser.tsx`); the
+  panel's row component (`swatch-row.tsx`) and its composition are gone. Colour groups are the
+  chooser's collapsible sections, with their counts; the Color groups, Color group options and
+  Swatch options panels are retired into `paged.swatches` by id (`deprecated-ids.json`, their
+  names kept as finder aliases). A group's details and a swatch's Definition are drawers of the
+  panel that load the first time one opens.
+- **A destination before a colour.** The panel's first line names where a pick goes (the text or
+  its frame, fill or stroke, or the new-object default with nothing selected) and a press writes
+  there and nowhere else; with nothing selected and no default chosen it writes nothing and says
+  why. An edit context that owns the selection's colours still takes the pick on its own wells.
+- **The provider-first lane is unchanged.** Every write still offers core's own op to the active
+  providers first. Over the engine, a swatch's name, ink type and colour are the object model's
+  `name`, `model` and `color` of `swatch:<id>` (one set each), so an edit keeps the tint, the
+  alternate, the alpha and a theme link; a rebuilt `editSwatch` spec dropped the tint.
+- **A failed read is not an empty list.** `useProvidedCollection` carries the core read's error
+  and Retry; the panel shows them instead of "no swatches".
+- **Gated, with the reason shown:** how many objects use a swatch, and replace-on-delete, wait for
+  the engine's swatch use counts; a stroke on text waits for an engine text stroke.

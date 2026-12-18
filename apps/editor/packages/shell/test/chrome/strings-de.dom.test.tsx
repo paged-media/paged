@@ -45,6 +45,9 @@ import "../../src/translations";
 // beside their component, and "every shell message" means all of them. (The
 // input primitives used to pull the whole shell in; they no longer import it.)
 import "../../src/index";
+// Loaded when its flag is on (PagedShell.tsx): its messages too, so the
+// whole shell is here.
+import "../../src/layout/direct/DirectWorkspace";
 import { CommandPalette, notifyPalette } from "../../src/chrome/CommandPalette";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import { menuLabel } from "../../src/chrome/messages";

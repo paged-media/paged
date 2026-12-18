@@ -111,6 +111,9 @@ development build's page entry, or on a page that asks with `?debug=panels`:
 - **Panels without an engine behind them** (the new `unbacked` flag on `PanelContribution`):
   the components stub (`paged.component-library`), the story status inspector
   (`paged.story-inspector`) and the export tagging concept (`paged.export-tagging`).
+  Amended 2026-12-18: the story status inspector is backed now and ships in production: it
+  shows the selected story's fit, chain, final frame, language and page growth from the
+  engine (Direct Layout 17.12); see ADR 1248.
 
 The gate is at registration (`apps/canvas/src/panels/development-panels.ts`, applied in
 `createEditorInstance` before the profile): a panel that is not registered has no palette
@@ -130,3 +133,37 @@ answering its file requests itself.
 
 Evidence: `apps/canvas/test/unit/panels/development-panels.dom.test.ts` and
 `apps/canvas/test/unit/ml/registry.test.ts`.
+
+Amended 2026-12-18 (the Styles browser, Direct Layout 16.01–16.07), see ADR 1248: the style
+panels drop their inert seams. The shell's `ApplyList` shows the applied style in the list
+alone (no applied-style select above it), leaves out an action without a handler instead of
+greying it (the always-disabled Clear override and Redefine buttons are gone), and says when
+a selection has more than one style. The Cell and Table styles panels lose their disabled
+applied-style select, the fixed "Footer · notes" row and the part chips: they apply to the
+selected cell or table, or say what to select. The Components stub stays unbacked; a search
+for components, a component library or reusable elements finds the installed tools for each
+kind of reuse instead (`apps/canvas/src/search/reuse.ts`: Draw's symbols and graphic styles
+when Draw is there, master pages, object styles), and only those the editor has.
+
+## Amendment 2026-12-18: developer panels are gated by profile too, and labelled
+
+Amended 2026-12-18 by Direct Layout track PN (PN-2, the brief's §23), see
+[ADR 1248](1248-direct-layout-decisions.md) (its E6 row).
+
+- **Only a permitted development profile loads them.** The registration gate also asks the
+  resolved profile (`profileAllowsDevelopmentPanels`, `apps/canvas/src/panels/development-panels.ts`):
+  a restricted session (a filler or a viewer, the template and view presets) never registers
+  the developer and unbacked panels, in a development build too and even when the profile names
+  one in its panel list or a mode slot; a profile can also switch them off with the feature
+  `panels:development`. The step that builds an editor's surfaces from its profile moved out of
+  `mount.tsx` into `apps/canvas/src/app/registered-surfaces.ts`, which `createEditorInstance`
+  calls.
+- **Labelled.** Where a developer panel is registered, `PanelHost` shows "Development only" above
+  it (`data-developer-surface`).
+- **The REPL starts read only** (the brief's 23.05): an inspection runs, and a write, an undo or a
+  redo is refused with what to untick; its log is this editor session's.
+
+Evidence: `apps/canvas/test/shell/developer-surfaces.dom.test.tsx` (DL-23.05: a layout saved
+with the console open, restored under a restricted profile in a development build, has no
+console in the dock, the menus, search or the commands) and
+`apps/canvas/test/panels/repl-panel.dom.test.tsx`.

@@ -61,6 +61,7 @@ import {
   editorRootOf,
   queryEditor,
   useEditorScope,
+  useCharacterStyleProperty,
   useContentSelection,
   useDocument,
   useObjectModel,
@@ -744,10 +745,9 @@ export function ParagraphStyleSelect() {
 
 export function CharacterStyleSelect() {
   const strings = useStrings();
-  const field = useObjectProperty({
-    path: "appliedCharacterStyle",
-    scope: "content",
-  });
+  // At a caret the style is held for the text typed there, the same
+  // held style the Character styles panel shows (Direct Layout 16.02).
+  const field = useCharacterStyleProperty();
   const rows = useStyleRows("characterStyles");
   return (
     <PropertySelect

@@ -63,6 +63,15 @@ const E = (kind: string, id: string) => ({ kind, id });
 const A = (kind: string, id: string) => `${kind}:${id}`;
 const q = (v: unknown) => JSON.stringify(v);
 
+/** The master a page of the precondition applies (its `pages` row's). */
+function pageMaster(pre: ModelDump, pageId: string): string | null {
+  const pages = (pre.collections["pages"] ?? []) as Array<{
+    selfId: string;
+    appliedMaster?: string | null;
+  }>;
+  return pages.find((p) => p.selfId === pageId)?.appliedMaster ?? null;
+}
+
 /** The `selfId` (or `id`) of a collection's first / last item. */
 function itemId(pre: ModelDump, collection: string, at = 0): string {
   const items = (pre.collections[collection] ?? []) as Array<
@@ -724,6 +733,17 @@ export const PARITY_CASES: readonly ParityCase[] = [
     op: "insertPage",
     args: { afterPageId: P.page, masterId: null },
     boa: (a) => `paged.insertPage(${q(a.afterPageId)})`,
+  },
+  // Direct Layout 15.01: Add page inserts after the named page (here the
+  // page in view) with that page's master. The script's insertPage takes
+  // no master, so this case has no Boa call.
+  {
+    op: "insertPage",
+    variant: "command",
+    args: (pre) => ({
+      afterPageId: P.page,
+      masterId: pageMaster(pre, P.page),
+    }),
     command: { id: "paged.insert.newPage", select: [] },
   },
   {

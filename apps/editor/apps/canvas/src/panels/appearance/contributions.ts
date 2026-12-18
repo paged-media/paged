@@ -24,7 +24,7 @@
 import type { PanelContribution } from "@paged-media/shell";
 import { AppearancePanel } from "./appearance-panel";
 import { EffectsPanel } from "./effects-panel";
-import { PictureAdjustmentsPanel } from "./picture-adjustments-panel";
+import { PictureAdjustmentsPanel } from "../lazy-panels";
 import { StrokePanel } from "./stroke-panel";
 import { TransparencyPanel } from "./transparency-panel";
 import { t } from "@paged-media/strings";

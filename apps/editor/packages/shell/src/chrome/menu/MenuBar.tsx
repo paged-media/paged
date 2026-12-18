@@ -49,6 +49,7 @@ import type { RouteChecked } from "../../registries/menu";
 import type { CommandApplicability } from "../applicability";
 import { Icon, hasIcon } from "../../icons";
 import { useRovingFocus } from "../../focus/roving-focus";
+import { useStillPointer } from "./still-pointer";
 import { useFocusReturn } from "../../focus/focus-return";
 import { filterByRegion } from "../../profile/region-filter";
 import { useChromeRegions } from "../../state/chrome-regions";
@@ -59,6 +60,7 @@ import {
   useEditorRoot,
 } from "../../state/editor-root";
 import { acceleratorLookup, prettyKey } from "./accelerators";
+import { fitMenus, useMenuBarFit } from "./more";
 import { useMenuReveal, type MenuRevealRequest } from "./reveal";
 import {
   buildMenuTree,
@@ -82,6 +84,8 @@ const MENU_SURFACE = "menuBar";
 export function MenuBar() {
   const keys = useEditorKeys();
   const root = useEditorRoot();
+  const [barEl, setBarEl] = useState<HTMLElement | null>(null);
+  const fit = useMenuBarFit(barEl, root);
   const strings = useStrings();
   const registries = useRegistries();
   const chrome = useChromeRegions();
@@ -136,6 +140,9 @@ export function MenuBar() {
   const [held, setHeld] = useState<ReadonlySet<string>>(NO_SUBS);
   // The row "Show in menu" revealed: marked and focused, never chosen.
   const [revealed, setRevealed] = useState<RevealedRow | null>(null);
+  // A pointer that clicked Show in menu and has not moved takes no hover
+  // from the menus the reveal draws under it (./still-pointer.ts).
+  const stillPointer = useStillPointer();
   const focusReturn = useFocusReturn();
   // How the open menu was opened and where focus was before it: read
   // and written by the event handlers below, never during render.
@@ -232,8 +239,12 @@ export function MenuBar() {
     ([label]) => label,
     ([label]) => !CORE_MENUS.includes(label),
   );
-  const core = kept.filter(([label]) => CORE_MENUS.includes(label));
-  const context = kept.filter(([label]) => !CORE_MENUS.includes(label));
+  // A narrow editor nests whole menus under More or Menu (./more.ts).
+  const { core, context } = fitMenus(
+    kept.filter(([label]) => CORE_MENUS.includes(label)),
+    kept.filter(([label]) => !CORE_MENUS.includes(label)),
+    fit,
+  );
 
   const ctx: RenderCtx = {
     subOpen: (key) => openSubs.has(key),
@@ -350,7 +361,11 @@ export function MenuBar() {
   );
 
   return (
-    <nav aria-label={strings.t(MENU_BAR.mainMenu)} style={menuBarStyle}>
+    <nav
+      ref={setBarEl}
+      aria-label={strings.t(MENU_BAR.mainMenu)}
+      style={menuBarStyle}
+    >
       <RevealDoor
         shown={shown}
         reveal={(row, returnTo) => {
@@ -359,6 +374,7 @@ export function MenuBar() {
           // menu opened with the pointer.
           navRef.current.origin = "pointer";
           navRef.current.returnTo = returnTo;
+          stillPointer.hold();
           const subs = new Set(
             row.within
               .slice(1)
@@ -670,6 +686,17 @@ function renderLeaf(
       style={{ marginLeft: "auto", paddingLeft: 16 }}
     >
       {ctx.strings.t(MENU_BAR.soon)}
+    </span>
+  ) : item.external ? (
+    // Another site (the brief's 08.10): ↗ where a key would stand, with
+    // the words for a screen reader.
+    <span
+      className="pg-mono-meta"
+      style={{ marginLeft: "auto", paddingLeft: 16 }}
+      data-menu-external={item.command}
+      aria-label={ctx.strings.t(MENU_BAR.external)}
+    >
+      ↗
     </span>
   ) : (
     accel && (

@@ -47,6 +47,7 @@ import {
   type CopiedFormat,
 } from "./format-painter.js";
 import { CONTENT } from "./messages.js";
+import { routeExtras, type SlideMenuRow } from "./menu-routes.js";
 import { insertPicture, PICTURE_ACCEPT } from "./pictures.js";
 import { AUDIO_ACCEPT, insertMedia, VIDEO_ACCEPT } from "./media.js";
 import { setPointText, smartArtAt } from "./smartart.js";
@@ -85,17 +86,67 @@ export const CONTENT_TYPED = {
   setSmartArtText: `${P}.setSmartArtText`,
 } as const;
 
-/** `[path, command, group, order]`: Insert ▸ Pictures… and Icons… beside
- *  Shapes… (40); the format painter and the text pane in the Slide menu. */
-export const CONTENT_MENU: [string, string, string, number][] = [
-  ["Insert/Pictures…", CONTENT_CMD.insertPicture, "objects", 41],
-  ["Insert/Icons…", CONTENT_CMD.insertIcon, "objects", 42],
-  ["Slide/Format Painter", CONTENT_CMD.formatPainter, "format", 5],
-  ["Insert/Video…", CONTENT_CMD.insertVideo, "objects", 43],
-  ["Insert/Audio…", CONTENT_CMD.insertAudio, "objects", 44],
-  ["Slide/Copy formatting", CONTENT_CMD.copyFormat, "format", 10],
-  ["Slide/Paste formatting", CONTENT_CMD.pasteFormat, "format", 20],
-  ["Slide/SmartArt text pane", CONTENT_CMD.smartArtText, "format", 30],
+/** `[path, command, group, order, formerPaths]`: Insert ▸ Slide media ▸
+ *  Pictures…, Icons…, Video… and Audio… after Shapes… (60); the format
+ *  painter and the text pane in Presentations' Slide editing section
+ *  (menu-routes.ts). */
+export const CONTENT_MENU: SlideMenuRow[] = [
+  [
+    "Insert/Slide media/Pictures…",
+    CONTENT_CMD.insertPicture,
+    "content",
+    61,
+    ["Insert/Pictures…"],
+  ],
+  [
+    "Insert/Slide media/Icons…",
+    CONTENT_CMD.insertIcon,
+    "content",
+    62,
+    ["Insert/Icons…"],
+  ],
+  [
+    "Presentations/Format Painter",
+    CONTENT_CMD.formatPainter,
+    "format",
+    165,
+    ["Slide/Format Painter"],
+  ],
+  [
+    "Insert/Slide media/Video…",
+    CONTENT_CMD.insertVideo,
+    "content",
+    63,
+    ["Insert/Video…"],
+  ],
+  [
+    "Insert/Slide media/Audio…",
+    CONTENT_CMD.insertAudio,
+    "content",
+    64,
+    ["Insert/Audio…"],
+  ],
+  [
+    "Presentations/Copy formatting",
+    CONTENT_CMD.copyFormat,
+    "format",
+    170,
+    ["Slide/Copy formatting"],
+  ],
+  [
+    "Presentations/Paste formatting",
+    CONTENT_CMD.pasteFormat,
+    "format",
+    175,
+    ["Slide/Paste formatting"],
+  ],
+  [
+    "Presentations/SmartArt text pane",
+    CONTENT_CMD.smartArtText,
+    "format",
+    180,
+    ["Slide/SmartArt text pane"],
+  ],
 ];
 
 /** PowerPoint's format painter keys, a Cmd chord with its Ctrl twin,
@@ -559,9 +610,18 @@ export function contributeContentCommands(
     if (!deps.openTextPane())
       host.log.info("paged.slide smartArtText: this host cannot raise a panel");
   });
-  for (const [path, command, group, order] of CONTENT_MENU) {
+  for (const [path, command, group, order, formerPaths] of CONTENT_MENU) {
     if (ids.has(command))
-      handles.push(host.contribute.menu({ path, command, group, order }));
+      handles.push(
+        host.contribute.menu({
+          path,
+          command,
+          group,
+          order,
+          formerPaths,
+          ...routeExtras(path, group, formerPaths),
+        }),
+      );
   }
   if (gates.scopedKeys) {
     // Esc puts a locked (or armed) painter down.

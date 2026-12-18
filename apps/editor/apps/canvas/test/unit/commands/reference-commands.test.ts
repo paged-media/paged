@@ -119,11 +119,11 @@ describe("the reference inserts", () => {
 
   test("the Type menu lists them", () => {
     expect(REFERENCE_MENU_ITEMS.map((m) => routeAddress(m))).toEqual([
-      "Type/Insert footnote",
-      "Type/Insert endnote",
-      "Type/Insert bookmark…",
-      "Type/Insert cross-reference…",
-      "Type/New index entry…",
+      "Insert/Story elements/Footnote",
+      "Insert/Story elements/Endnote",
+      "Insert/Links and references/Bookmark…",
+      "Insert/Links and references/Cross-reference…",
+      "Insert/Links and references/New index entry…",
     ]);
   });
 });

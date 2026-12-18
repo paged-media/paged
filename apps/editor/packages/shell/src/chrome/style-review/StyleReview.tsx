@@ -100,8 +100,12 @@ function styleName(state: OpenState): string {
 /** The review's Styles-panel face. */
 export function StyleReviewPanel({
   fields,
+  labelOf,
 }: {
   fields: readonly StyleReviewField[];
+  /** The words of a drafted property the review has no field for (the
+   *  Style options form drafts any of the style's properties). */
+  labelOf?: (path: string) => string | undefined;
 }) {
   const strings = useStrings();
   const active = useActiveStyleReview();
@@ -109,7 +113,10 @@ export function StyleReviewPanel({
   const { review, state } = active;
   const impact = impactOf(state);
   const label = (path: string | null) =>
-    fields.find((f) => f.path === path)?.label ?? path ?? "";
+    fields.find((f) => f.path === path)?.label ??
+    (path ? labelOf?.(path) : undefined) ??
+    path ??
+    "";
   const drafted = (path: string) =>
     state.draft.find((c) => c.path === path)?.value;
   return (

@@ -95,12 +95,14 @@ test.describe("Phase 3 — element-scope declarative panels", () => {
     await expect(
       page.locator('[data-stroke-panel="ready"] [data-section="Stroke"]'),
     ).toBeVisible();
-    // W2.2 — nine LIVE controls, all em-dash with no selection:
-    // Weight, Color, Type, Cap, Join, Miter, Align, Gap color, Gap
-    // tint. The four "Dashes & arrows" controls stay disabled seams
-    // (no dash-array / arrowhead path), so they don't count as mixed.
-    const mixed = page.locator('[data-stroke-panel="ready"] [data-mixed]');
-    await expect(mixed).toHaveCount(9);
+    // W2.2 — seven LIVE controls, all em-dash with no selection:
+    // Weight, Color, Type, Cap, Join, Miter, Align. The gap's colour and
+    // tint show only while the stroke is dashed, and the arrowheads only
+    // on an open path (DL-18.22), so with nothing selected neither does.
+    const panel = page.locator('[data-stroke-panel="ready"]');
+    await expect(panel.locator("[data-stroke-gap]")).toHaveCount(0);
+    await expect(panel.locator("[data-stroke-arrows]")).toHaveCount(0);
+    await expect(panel.locator("[data-mixed]")).toHaveCount(7);
   });
 
   test("AC-STROKE-2 — selecting a frame populates the Stroke panel fields @feat:editor-shell.panels.object-transform @feat:editor-shell.panels.stroke @level:happy", async ({

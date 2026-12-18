@@ -1,18 +1,6 @@
 {
-  "$comment": "Feature ids that left feature-ids.json, each with its replacement (null: none) and its window: the release that deprecated it and the first release without the alias (docs/adr/PM-0013-editor-package.md, amendment 2). An editor reads an old id in a host's profile or feature set as its replacement and reports it once. A renamed region of the profile is named `region:<id>` and replaced by a region. Edited by hand, except a moved menu row's old id, which `bun scripts/feature-ids.mjs --deprecate-moved` files from its route's formerPaths (editor ADR 1248); apps/editor/scripts/feature-ids.mjs checks it and mirrors it into feature-ids.json.",
+  "$comment": "Feature ids that left feature-ids.json, each with its replacement (null: none) and its window: the release that deprecated it and the first release without the alias (docs/adr/PM-0013-editor-package.md, amendment 2). An editor reads an old id in a host's profile or feature set as its replacement and reports it once. A renamed region of the profile is named `region:<id>` and replaced by a region. A menu id is filed in deprecated-menu-ids.json, which an editor loads only when a host may name one. Edited by hand; apps/editor/scripts/feature-ids.mjs checks it and mirrors it into feature-ids.json.",
   "deprecated": [
-    {
-      "id": "menu:Data/Bindings…",
-      "replacement": "menu:Object/Insert data binding…",
-      "deprecatedIn": "0.91.0",
-      "removeIn": "0.93.0"
-    },
-    {
-      "id": "menu:Data/Dataset preview…",
-      "replacement": "menu:Data/Data query…",
-      "deprecatedIn": "0.91.0",
-      "removeIn": "0.93.0"
-    },
     {
       "id": "panel:media.paged.data.panel.bindings",
       "replacement": "panel:media.paged.data.panel.workspace",
@@ -62,14 +50,38 @@
       "removeIn": "0.93.0"
     },
     {
-      "id": "menu:Tools/Sample bundle hello",
-      "replacement": null,
+      "id": "panel:paged.outline",
+      "replacement": "panel:paged.document-map",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },
     {
-      "id": "menu:File/Package…",
-      "replacement": null,
+      "id": "panel:paged.pages-list",
+      "replacement": "panel:paged.pages",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.spreads",
+      "replacement": "panel:paged.pages",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-groups",
+      "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-group-options",
+      "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.swatch-options",
+      "replacement": "panel:paged.swatches",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     }

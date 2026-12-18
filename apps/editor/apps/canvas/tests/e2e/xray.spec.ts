@@ -205,7 +205,7 @@ test.describe("Document X-Ray (editor ADR 1237)", () => {
   }) => {
     await openXrayFixture(page);
     const model = await modelSnapshot(page);
-    covers("menu:View/X-Ray", "command:paged.view.toggleXray");
+    covers("menu:View/Diagnostics/X-Ray", "command:paged.view.toggleXray");
     await expectHistoryUnchanged(page, async () => {
       await clickMenuRow(page, "View/X-Ray");
       await expect(
@@ -236,7 +236,7 @@ test.describe("The Typography Debugger (editor ADR 1238)", () => {
   }) => {
     covers(
       "panel:paged.typography",
-      "menu:View/Typography debugger",
+      "menu:View/Diagnostics/Typography debugger",
       "command:paged.view.toggleTypographyDebugger",
     );
     await openXrayFixture(page);

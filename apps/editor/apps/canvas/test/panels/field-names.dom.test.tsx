@@ -74,8 +74,9 @@ describe("Field labels", () => {
     await h.caret(h.scene.storyId, 2);
     const paragraph = within(host(PARAGRAPH));
     const styleOptions = within(host(STYLE_OPTIONS));
-    // Paragraph's Span columns section has a Space before and a Space
-    // after, as Style Options' spacing does.
+    // Paragraph has a Space before and a Space after beside its alignment
+    // and again in its Span columns section, as Style Options' spacing and
+    // span sections do.
     await h.click(paragraph.getByRole("button", { name: "Span columns" }));
     const pairs = [
       [
@@ -83,17 +84,21 @@ describe("Field labels", () => {
         "paragraphSpanColumnMinSpaceBefore",
         "paragraphSpaceBefore",
       ],
+      ["Space before", "paragraphSpaceBefore", "paragraphSpaceBefore"],
       [
         "Space after",
         "paragraphSpanColumnMinSpaceAfter",
         "paragraphSpaceAfter",
       ],
+      ["Space after", "paragraphSpaceAfter", "paragraphSpaceAfter"],
     ] as const;
     // A screen reader hears which inspector each field is in.
     for (const [label, inParagraph, inStyle] of pairs) {
       expect(
-        paragraph.getByRole("spinbutton", { name: `${label} Paragraph` }),
-      ).toBe(input(PARAGRAPH, inParagraph));
+        paragraph
+          .getAllByRole("spinbutton", { name: `${label} Paragraph` })
+          .includes(input(PARAGRAPH, inParagraph)),
+      ).toBe(true);
       expect(
         styleOptions
           .getAllByRole("spinbutton", { name: `${label} Style options` })

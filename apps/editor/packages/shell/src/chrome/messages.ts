@@ -106,6 +106,7 @@ export const MENU_BAR = defineMessages("shell.menuBar", {
   mainMenu: "Main menu",
   soon: "soon",
   namesakePanel: "{name} panel",
+  external: "Opens another site",
 });
 
 export const PALETTE = defineMessages("shell.palette", {
@@ -270,6 +271,17 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   restart: "Restart",
   bodyNoCopy:
     "Nothing more can be changed in this session, and the change in progress was not applied. No recovery copy of the work since the last save could be confirmed: reloading may lose it.",
+  bodyRestartNoCopy:
+    "Nothing more can be changed in this session, and the change in progress was not applied. No copy of the edits since the last save is kept: restart the editor to go on from the last saved version.",
+  bodyHostNoCopy:
+    "Nothing more can be changed in this session, and the change in progress was not applied. No copy of the edits since the last save is kept: close the editor and open it again to go on from the last saved version.",
+  saved: "Last save: {where} · {time}",
+  savedRevision: "Last save: {where} · {time} · revision {revision}",
+  notSaved: "Not saved since it was opened",
+  whereHost: "the host",
+  whereLibrary: "this browser's library",
+  whereDownload: "download of {name}",
+  reportSaved: "Saved: {saved}",
   point: "Last recovery copy: {time} · {changes}",
   changes: "{count, plural, one {one change} other {# changes}}",
   noPoint: "No recovery copy could be confirmed",
@@ -459,6 +471,13 @@ export const TOOL_OPTIONS = defineMessages("shell.toolOptions", {
 export const CONTEXT_MENU = defineMessages("shell.contextMenu", {
   label: "Canvas",
   selectUnder: "Select",
+  // The chooser of the objects under the point (the brief's 07.09).
+  selectHere: "Select object here",
+  frontToBack: "Front to back",
+  pickHint:
+    "Move through the list to outline each object on the page. Enter selects it.",
+  openLayers: "Open Layers · {count, plural, one {# match} other {# matches}}",
+  locked: "Locked",
 });
 
 export const PANEL_RAIL = defineMessages("shell.panelRail", {

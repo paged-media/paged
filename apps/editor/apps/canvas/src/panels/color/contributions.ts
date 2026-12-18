@@ -22,27 +22,17 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { ColorGroupsPanel } from "./color-groups-panel";
+import { ThemePanel } from "../lazy-panels";
 import { ColorPanel } from "./color-panel";
 import { ColorSettingsPanel } from "./color-settings-panel";
 import { ColorWheelPanel } from "./color-wheel-panel";
 import { GradientsPanel } from "./gradients-panel";
 import { InkManagerPanel } from "./ink-manager-panel";
 import { SwatchesPanel } from "./swatches-panel";
-import { ThemePanel } from "./theme-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
 export const COLOR_PANELS = {
-  colorGroups: {
-    id: "paged.color-groups",
-    get title() {
-      return t(M.colorGroups);
-    },
-    component: ColorGroupsPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
   inkManager: {
     id: "paged.ink-manager",
     get title() {
@@ -71,15 +61,26 @@ export const COLOR_PANELS = {
     defaultGroup: "styles",
   },
   swatches: {
-    // SDK Phase 5 (named sweep) — Swatches. Validates the
-    // `valueType: "colorRef"` extension to
-    // PAGED_INPUT_COLLECTION_SELECT — same primitive that drives
-    // Paragraph / Character / Object Styles, now writing a
-    // Value::ColorRef payload. Element-scope binding to
-    // frameFillColor.
+    // The Swatches browser (Direct Layout 19.10, 19.03, 19.02, 19.09):
+    // groups are its sections, a group's details and a swatch's
+    // Definition its drawers. The Color groups, Color group options and
+    // Swatch options panels it replaced are retired by id
+    // (`deprecated-ids.json`); the finder knows their names.
     id: "paged.swatches",
     get title() {
       return t(M.swatches);
+    },
+    get aliases() {
+      return [
+        ...new Set([
+          "Color groups",
+          "Color group options",
+          "Swatch options",
+          t(M.colorGroups),
+          t(M.colorGroupOptions),
+          t(M.swatchOptions),
+        ]),
+      ];
     },
     component: SwatchesPanel,
     defaultDock: "right",

@@ -78,6 +78,7 @@
 
 export {
   INSERT_DIAGNOSTIC_SOURCE,
+  PAGED_INSERT_APPEND_PAGE,
   PAGED_INSERT_DELETE_PAGE,
   PAGED_INSERT_ELLIPSE,
   PAGED_INSERT_FACING_PAGES,
@@ -122,14 +123,29 @@ export {
   insertRectangle,
   insertTextFrame,
 } from "./shapes";
-export { insertTable } from "./table";
+export {
+  DEFAULT_TABLE_SIZE,
+  insertTable,
+  MAX_TABLE_COLS,
+  MAX_TABLE_ROWS,
+  tableSizeOf,
+  type TableSize,
+} from "./table";
 export {
   isPlaceDropPayload,
   placeDragBox,
   placeImage,
   psdHeaderSize,
 } from "./place-image";
-export { addPage, deleteCurrentPage, facingOf, setFacingPages } from "./pages";
+export {
+  addPage,
+  addPageAfter,
+  appendPage,
+  deleteCurrentPage,
+  facingOf,
+  insertOptionsOf,
+  setFacingPages,
+} from "./pages";
 export { type InsertCommandHandlers, buildInsertCommands } from "./commands";
 export { INSERT_MENU_ITEMS } from "./menu";
 export { INSERT_KEYBINDINGS } from "./keys";

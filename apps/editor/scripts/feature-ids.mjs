@@ -14,9 +14,12 @@
  *
  * Ids leave through a deprecation window (PM-0013, amendment 2). The committed file is the
  * ledger: an id it lists that the editor no longer has must be named in
- * `apps/canvas/deprecated-ids.json`, with its replacement and its window, and
- * the file mirrors those entries as `deprecated`. So both the write and the
- * check fail when:
+ * `apps/canvas/deprecated-ids.json` (a menu id in
+ * `apps/canvas/deprecated-menu-ids.json`), with its replacement and its
+ * window, and the file mirrors those entries as `deprecated`. The menu ids
+ * have their own file because an editor loads them only when a host may
+ * name one (its profile, its feature set); the others load with the page.
+ * So both the write and the check fail when:
  *
  *   · an id disappears without a deprecation entry;
  *   · an entry disappears before its window ends (`removeIn` is after the
@@ -24,7 +27,9 @@
  *   · an entry outlives its window (the tree builds `removeIn` or later):
  *     the alias is removed in the release that `removeIn` names, no later;
  *   · an entry's old id is still a live id, its replacement is not one, or
- *     its window is shorter than two minor releases.
+ *     its window is shorter than two minor releases;
+ *   · a menu id is in deprecated-ids.json, or another id in
+ *     deprecated-menu-ids.json.
  *
  *   bun scripts/feature-ids.mjs                    # write
  *   bun scripts/feature-ids.mjs --check            # gate
@@ -53,6 +58,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, "../../..");
 const TARGET = join(HERE, "../apps/canvas/feature-ids.json");
 const DEPRECATED = join(HERE, "../apps/canvas/deprecated-ids.json");
+const DEPRECATED_MENUS = join(HERE, "../apps/canvas/deprecated-menu-ids.json");
 const PACKAGE = join(HERE, "../packages/editor/package.json");
 
 const KINDS = ["command", "panel", "tool", "menu", "keybinding"];
@@ -126,6 +132,9 @@ const building = release(
 const source = JSON.parse(readFileSync(DEPRECATED, "utf8"));
 if (!Array.isArray(source.deprecated))
   fail("deprecated-ids.json: `deprecated` is not a list");
+const menuSource = JSON.parse(readFileSync(DEPRECATED_MENUS, "utf8"));
+if (!Array.isArray(menuSource.deprecated))
+  fail("deprecated-menu-ids.json: `deprecated` is not a list");
 
 // Moved menu rows (editor ADR 1248): file each old id a live route claims
 // among its `formerPaths`, before the entries are checked.
@@ -136,7 +145,9 @@ if (process.argv.includes("--deprecate-moved")) {
   } catch {
     /* missing: nothing promised yet */
   }
-  const filed = new Set(source.deprecated.map((d) => d?.id));
+  const filed = new Set(
+    [...source.deprecated, ...menuSource.deprecated].map((d) => d?.id),
+  );
   const gone = promised
     .map((f) => f.id)
     .filter((id) => !byId.has(id) && !filed.has(id));
@@ -146,11 +157,11 @@ if (process.argv.includes("--deprecate-moved")) {
     buildingVersion,
   );
   if (entries.length > 0) {
-    source.deprecated.push(...entries);
-    writeFileSync(DEPRECATED, `${JSON.stringify(source, null, 2)}\n`);
+    menuSource.deprecated.push(...entries);
+    writeFileSync(DEPRECATED_MENUS, `${JSON.stringify(menuSource, null, 2)}\n`);
   }
   console.log(
-    `feature-ids: ${entries.length} moved menu id(s) filed in apps/canvas/deprecated-ids.json`,
+    `feature-ids: ${entries.length} moved menu id(s) filed in apps/canvas/deprecated-menu-ids.json`,
   );
 }
 // A region id (`region:panel-rail`, editor ADR 1248) is not a feature: it
@@ -159,11 +170,18 @@ const isLive = (id) =>
   id.startsWith("region:")
     ? REGION_IDS.includes(id.slice("region:".length))
     : byId.has(id);
-const deprecated = source.deprecated
-  .map((d, i) => {
-    const where = `deprecated-ids.json [${i}] ${d?.id ?? ""}`;
+const deprecated = [
+  ...source.deprecated.map((d, i) => [d, "deprecated-ids.json", i]),
+  ...menuSource.deprecated.map((d, i) => [d, "deprecated-menu-ids.json", i]),
+]
+  .map(([d, file, i]) => {
+    const where = `${file} [${i}] ${d?.id ?? ""}`;
     if (!d || typeof d.id !== "string" || !/^[a-z]+:./.test(d.id))
       fail(`${where}: \`id\` is not a feature id`);
+    if (d.id.startsWith("menu:") !== (file === "deprecated-menu-ids.json"))
+      fail(
+        `${where}: a menu id is filed in deprecated-menu-ids.json, every other id in deprecated-ids.json`,
+      );
     if (d.replacement !== null && typeof d.replacement !== "string")
       fail(`${where}: \`replacement\` is a feature id or null`);
     const from = release(d.deprecatedIn, `${where} deprecatedIn`);
@@ -197,7 +215,7 @@ const deprecated = source.deprecated
   .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 const deprecatedIds = new Set(deprecated.map((d) => d.id));
 if (deprecatedIds.size !== deprecated.length)
-  fail("deprecated-ids.json lists an id twice");
+  fail("the deprecated ids list an id twice");
 
 // The ledger: what the committed file promised.
 let ledger = { features: [], deprecated: [] };
@@ -211,16 +229,19 @@ const lost = (ledger.features ?? [])
   .filter((id) => !byId.has(id) && !deprecatedIds.has(id));
 if (lost.length)
   fail(
-    `${lost.length} id(s) left the editor without a deprecation entry in apps/canvas/deprecated-ids.json (PM-0013, amendment 2):\n  ${lost.join("\n  ")}`,
+    `${lost.length} id(s) left the editor without a deprecation entry in apps/canvas/deprecated-ids.json or deprecated-menu-ids.json (PM-0013, amendment 2):\n  ${lost.join("\n  ")}`,
   );
+// An alias that is a live id again (its feature came back) keeps more
+// than its promise: only one that went nowhere is dropped early.
 const dropped = (ledger.deprecated ?? []).filter(
   (d) =>
     !deprecatedIds.has(d.id) &&
+    !byId.has(d.id) &&
     compare(building, release(d.removeIn, `feature-ids.json ${d.id}`)) < 0,
 );
 if (dropped.length)
   fail(
-    `deprecated-ids.json dropped an alias before its window ended:\n  ${dropped
+    `the deprecated ids dropped an alias before its window ended:\n  ${dropped
       .map((d) => `${d.id} (removeIn ${d.removeIn})`)
       .join("\n  ")}`,
   );

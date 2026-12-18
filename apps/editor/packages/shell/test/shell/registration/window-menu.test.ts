@@ -31,6 +31,7 @@ import {
   windowMenuGroup,
   windowMenuItem,
 } from "../../../src/shell/registration/window-menu";
+import { buildPanelToggleCommands } from "../../../src/state/commands/built-in-commands";
 
 const panel = (
   id: string,
@@ -64,20 +65,23 @@ describe("windowMenuGroup", () => {
       windowMenuGroup(panel("a", "A", { defaultGroup: "styles" })),
     ).toEqual({ label: "Styles", order: 20 });
     expect(windowMenuGroup(panel("a", "A", { defaultGroup: "text" }))).toEqual({
-      label: "Type & Tables",
+      label: "Type and tables",
       order: 30,
     });
+    expect(
+      windowMenuGroup(panel("a", "A", { defaultGroup: "structure" })).label,
+    ).toBe("Pages and layout");
     expect(
       windowMenuGroup(panel("a", "A", { defaultGroup: "cockpit" })).label,
     ).toBe("Workspace");
   });
 
-  test("else Utilities (an unknown group, or none)", () => {
+  test("else Diagnostics (an unknown group, or none)", () => {
     expect(windowMenuGroup(panel("a", "A", { defaultGroup: "nope" }))).toEqual({
-      label: "Utilities",
-      order: WINDOW_CATEGORIES.indexOf("Utilities") * 10,
+      label: "Diagnostics",
+      order: WINDOW_CATEGORIES.indexOf("Diagnostics") * 10,
     });
-    expect(windowMenuGroup(panel("a", "A")).label).toBe("Utilities");
+    expect(windowMenuGroup(panel("a", "A")).label).toBe("Diagnostics");
   });
 
   test("a plugin panel is listed under its source, after every category", () => {
@@ -101,14 +105,24 @@ describe("windowMenuGroup", () => {
       windowMenuGroup(
         panel("a", "A", { source: "  ", defaultGroup: "output" }),
       ),
-    ).toEqual({ label: "Output", order: 60 });
+    ).toEqual({
+      label: "Output and review",
+      order: WINDOW_CATEGORIES.indexOf("Output and review") * 10,
+    });
   });
 });
 
 describe("pluginDisplayName", () => {
   test("a reverse-domain id shows its last segment, capitalised", () => {
     expect(pluginDisplayName("paged.draw")).toBe("Draw");
-    expect(pluginDisplayName("media.paged.sheet")).toBe("Sheet");
+    expect(pluginDisplayName("media.paged.web")).toBe("Web");
+  });
+
+  test("a module that makes a kind of document is named by it (08.08)", () => {
+    expect(pluginDisplayName("media.paged.slide")).toBe("Presentations");
+    expect(pluginDisplayName("media.paged.sheet")).toBe("Spreadsheets");
+    expect(pluginDisplayName("media.paged.doc")).toBe("Documents");
+    expect(pluginDisplayName("media.paged.pdf")).toBe("PDF");
   });
 
   test("a display name passes unchanged", () => {
@@ -122,6 +136,12 @@ describe("windowMenuItem", () => {
     expect(windowMenuItem(panel("paged.canvas", "Canvas"))).toBeNull();
     expect(
       windowMenuItem(panel("paged.repl", "REPL", { devOnly: true })),
+    ).toBeNull();
+  });
+
+  test("a panel opened where it is used has no Window row", () => {
+    expect(
+      windowMenuItem(panel("paged.models", "Models", { pointOfUse: true })),
     ).toBeNull();
   });
 
@@ -176,5 +196,20 @@ describe("windowMenuItem", () => {
     expect(offered("paged.sheet.grid", editorIn(null, contexts))).toBe(true);
     // A panel no context claims is offered everywhere.
     expect(offered("paged.layers", editorIn("sheet", contexts))).toBe(true);
+  });
+});
+
+// Direct Layout PN-2: a panel that absorbed retired ones keeps their names
+// as aliases, carried by its show command's keywords, so the command
+// palette and the panel picker find it by an old name.
+describe("a merged panel's aliases", () => {
+  test("ride the show command as keywords; a panel without aliases has none", () => {
+    const [show] = buildPanelToggleCommands(
+      panel("paged.pages", "Pages", { aliases: ["Page list", "Spreads"] }),
+    );
+    expect(show.id).toBe("paged.panel.show.paged.pages");
+    expect(show.keywords).toBe("Page list, Spreads");
+    const [plain] = buildPanelToggleCommands(panel("paged.layers", "Layers"));
+    expect(plain.keywords).toBeUndefined();
   });
 });

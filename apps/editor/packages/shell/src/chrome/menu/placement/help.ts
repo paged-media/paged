@@ -17,21 +17,17 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Help menu's routes: where each command's row sits (editor ADR 1248,
-// Direct Layout MN-1). Command search, documentation and support.
+// The Help menu's routes: where each command's row sits (editor ADR 1248;
+// Direct Layout MN-1, moved to the brief's 08.10 by MN-3). Command search,
+// the guides and documentation (marked as other sites), the diagnostics,
+// and support: Report an issue… opens a report the user reviews, About
+// Paged… the running versions.
 // Data only: the module that registers a row adds its behaviour
 // (`placed(command, { when, checked, labelFor })`, ./index.ts).
 
 import type { RoutePlacement } from "../../../registries/menu";
 
 export const HELP_ROUTES: readonly RoutePlacement[] = [
-  {
-    command: "paged.panel.show.paged.keyboard-shortcuts",
-    path: "Help",
-    label: "Keyboard shortcuts",
-    order: 20,
-    group: "learn",
-  },
   {
     command: "paged.palette.toggle",
     path: "Help",
@@ -41,20 +37,68 @@ export const HELP_ROUTES: readonly RoutePlacement[] = [
     icon: "ui-search",
   },
   {
+    command: "paged.help.topic.scripting",
+    path: "Help/Guides",
+    label: "Scripting the editor",
+    order: 10,
+    group: "learn",
+    external: true,
+  },
+  {
+    command: "paged.help.topic.templates",
+    path: "Help/Guides",
+    label: "Templates and fields",
+    order: 10.1,
+    group: "learn",
+    external: true,
+  },
+  {
+    command: "paged.help.topic.plugins",
+    path: "Help/Guides",
+    label: "Built-in modules",
+    order: 10.2,
+    group: "learn",
+    external: true,
+  },
+  {
+    command: "paged.panel.show.paged.keyboard-shortcuts",
+    path: "Help",
+    label: "Keyboard shortcuts",
+    order: 11,
+    group: "learn",
+  },
+  {
     command: "paged.help.docs",
     path: "Help",
     label: "Documentation",
-    order: 10,
+    order: 12,
     group: "learn",
     icon: "ui-doc",
+    external: true,
   },
   {
     command: "paged.help.idmlReference",
     path: "Help",
     label: "IDML format reference",
-    order: 11,
+    order: 13,
     group: "learn",
     icon: "ui-component",
+    external: true,
+  },
+  {
+    command: "paged.panel.show.paged.journal",
+    path: "Help/Diagnostics",
+    label: "Journal",
+    order: 20,
+    group: "diagnostics",
+    formerPaths: ["Window/Utilities/Journal"],
+  },
+  {
+    command: "paged.panel.show.paged.problems",
+    path: "Help/Diagnostics",
+    label: "Activity and errors",
+    order: 20.1,
+    group: "diagnostics",
   },
   {
     command: "paged.help.reportIssue",
@@ -63,13 +107,21 @@ export const HELP_ROUTES: readonly RoutePlacement[] = [
     order: 30,
     group: "feedback",
     icon: "ui-warn",
+    external: true,
+  },
+  {
+    command: "paged.help.copyVersion",
+    path: "Help",
+    label: "Copy version details",
+    order: 31,
+    group: "feedback",
   },
   {
     command: "paged.help.version",
     path: "Help",
-    label: "About",
-    order: 90,
-    group: "about",
-    kind: "label",
+    label: "About Paged…",
+    order: 32,
+    group: "feedback",
+    formerPaths: ["Help/About"],
   },
 ];

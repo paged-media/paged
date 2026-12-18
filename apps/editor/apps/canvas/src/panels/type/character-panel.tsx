@@ -61,18 +61,23 @@
 // inside an `ObjectFieldFrame` ("Bind to data…" + badges). The ADR 023
 // provider claim still answers first, inside `useObjectProperty`.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import {
   CatalogRegistryProvider,
   CompositionRenderer,
   DEFAULT_FONT_FAMILY,
   ObjectFieldFrame,
+  canvasFocusTarget,
+  useCanvasClient,
   useCollection,
+  useContentSelection,
+  useEditorRoot,
   useObjectBinding,
   useOptionalCanvasClient,
+  useSelection,
 } from "@paged-media/shell";
 import { KitSelect } from "@paged-media/ui";
-import type { FontSummary, Value } from "@paged-media/client";
+import type { ElementId, FontSummary, Value } from "@paged-media/client";
 
 import { appCatalogRegistry } from "../catalog-registry";
 import { characterComposition } from "./character.composition";
@@ -81,17 +86,32 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 const M = defineMessages("app.characterPanel", {
   otfFeature: "OpenType feature {tag}",
   family: "Family",
+  openType: "OpenType features",
+  ligatures: "Ligatures",
+  fractions: "Fractions",
+  ordinals: "Ordinals",
+  oldstyle: "Oldstyle figures",
+  frameText: "The frame is selected, not its text.",
+  editText: "Edit text",
+  selectFrameText: "Select text in frame",
 });
 
 // W2.4 — UI chip label → the OpenType feature tag it toggles in the
 // `characterOtfFeatures` string. Standard 4-char OT feature tags:
 //   Liga = standard ligatures, Frac = fractions, Ordn = ordinals,
-//   OldS = oldstyle figures (`onum`).
-const OPENTYPE_CHIPS: ReadonlyArray<{ label: string; tag: string }> = [
-  { label: "Liga", tag: "liga" },
-  { label: "Frac", tag: "frac" },
-  { label: "Ordn", tag: "ordn" },
-  { label: "OldS", tag: "onum" },
+//   OldS = oldstyle figures (`onum`). Each chip names its feature beside
+// an example of what it sets (Direct Layout 17.02); `label` stays the
+// chip's key.
+const OPENTYPE_CHIPS: ReadonlyArray<{
+  label: string;
+  tag: string;
+  name: keyof typeof M;
+  example: string;
+}> = [
+  { label: "Liga", tag: "liga", name: "ligatures", example: "fi fl" },
+  { label: "Frac", tag: "frac", name: "fractions", example: "1/2 → ½" },
+  { label: "Ordn", tag: "ordn", name: "ordinals", example: "1st → 1ˢᵗ" },
+  { label: "OldS", tag: "onum", name: "oldstyle", example: "2026" },
 ];
 
 const OTF_BINDING = {
@@ -133,9 +153,9 @@ function OpenTypeChips() {
       data-seam={absent ? "true" : undefined}
     >
       <div style={{ opacity: absent ? 0.55 : 1 }}>
-        <div className="pg-label mb-2">Opentype</div>
-        <div className="flex gap-[6px]">
-          {OPENTYPE_CHIPS.map(({ label, tag }) => {
+        <div className="pg-label mb-2">{strings.t(M.openType)}</div>
+        <div className="flex flex-wrap gap-[6px]">
+          {OPENTYPE_CHIPS.map(({ label, tag, name, example }) => {
             const on = active.has(tag);
             return (
               <button
@@ -147,9 +167,8 @@ function OpenTypeChips() {
                 data-otf-tag={tag}
                 data-active={on ? "" : undefined}
                 title={strings.t(M.otfFeature, { tag })}
-                className="h-[26px] rounded-[6px] border px-[9px] text-[11px]"
+                className="flex h-[26px] items-center gap-[6px] rounded-[6px] border px-[9px] text-[11px]"
                 style={{
-                  fontFamily: "var(--font-mono)",
                   borderColor: on
                     ? "var(--pg-accent)"
                     : "var(--pg-control-border)",
@@ -159,7 +178,13 @@ function OpenTypeChips() {
                 }}
                 onClick={() => commit(tag)}
               >
-                {label}
+                <span>{strings.t(M[name])}</span>
+                <span
+                  aria-hidden="true"
+                  style={{ fontFamily: "var(--font-mono)", opacity: 0.8 }}
+                >
+                  {example}
+                </span>
               </button>
             );
           })}
@@ -335,14 +360,172 @@ function FamilySelect() {
   );
 }
 
-export function CharacterPanel() {
+/** The caret's text input, when a caret is live: where focus goes back
+ *  to after a choice. Null otherwise (focus then stays where it is). */
+function textFocusTarget(root: HTMLElement | null): HTMLElement | null {
+  const target = canvasFocusTarget(root);
+  return target?.getAttribute("data-canvas-surface") === "text" ? target : null;
+}
+
+/** Focus the caret's text input, waiting up to a few frames for the caret
+ *  a just-set selection brings. */
+function focusText(root: HTMLElement | null, tries = 8): void {
+  const target = textFocusTarget(root);
+  if (target) {
+    target.focus({ preventScroll: true });
+    return;
+  }
+  if (tries > 0) setTimeout(() => focusText(root, tries - 1), 16);
+}
+
+/** Direct Layout 17.02 — after a choice the text has the focus again, so
+ *  typing goes on where it was: a chosen option, a pointer click on a
+ *  switch, segment or chip, or a value committed with Enter (one the
+ *  field refuses keeps the focus, with its reason). A keyboard toggle
+ *  leaves focus on the control. */
+function useFocusBackToText(): RefObject<HTMLDivElement | null> {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const root = useEditorRoot();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const back = () => {
+      if (textFocusTarget(root)) focusText(root, 0);
+    };
+    const onChange = (e: Event) => {
+      if (e.target instanceof HTMLSelectElement) setTimeout(back, 0);
+    };
+    const onClick = (e: MouseEvent) => {
+      const button = (e.target as Element | null)?.closest("button");
+      if (button && e.detail > 0 && !button.hasAttribute("data-frame-text"))
+        setTimeout(back, 0);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const input = e.target;
+      if (e.key !== "Enter" || !(input instanceof HTMLInputElement)) return;
+      setTimeout(() => {
+        if (
+          document.activeElement !== input &&
+          input.getAttribute("aria-invalid") !== "true"
+        )
+          back();
+      }, 0);
+    };
+    el.addEventListener("change", onChange);
+    el.addEventListener("click", onClick);
+    el.addEventListener("keydown", onKey);
+    return () => {
+      el.removeEventListener("change", onChange);
+      el.removeEventListener("click", onClick);
+      el.removeEventListener("keydown", onKey);
+    };
+  }, [root]);
+  return ref;
+}
+
+/** Direct Layout 17.02 — a text frame selected, not its text: the way
+ *  into the text, in place of fields with nothing to set. Edit text puts
+ *  a caret where the frame's text starts; Select text in frame selects
+ *  the text the frame shows (its lines, in caret units). An empty frame
+ *  later in a thread takes the caret where the story's text ends. */
+function FrameTextActions(props: { frame: ElementId }) {
   const strings = useStrings();
+  const client = useCanvasClient();
+  const root = useEditorRoot();
+  const { setContentSelection } = useContentSelection();
+  const { elementGeometry } = useSelection();
+  const frameId = String(props.frame.id);
+  const story = elementGeometry.find(
+    (g) => g.id.kind === "textFrame" && String(g.id.id) === frameId,
+  )?.storyId;
+  const go = async (whole: boolean) => {
+    if (!story) return;
+    const [report, chain] = await Promise.all([
+      client.lineEvidence({ story }).catch(() => null),
+      client.frameChain(story).catch(() => []),
+    ]);
+    const lines = report?.lines ?? [];
+    const own = lines.filter((l) => l.frameId === frameId);
+    const end = lines.reduce((n, l) => Math.max(n, l.caretEnd), 0);
+    const first = chain[0]?.frameId === frameId || chain.length === 0;
+    const start = own.length
+      ? Math.min(...own.map((l) => l.caretStart))
+      : first
+        ? 0
+        : end;
+    const last = own.length ? Math.max(...own.map((l) => l.caretEnd)) : start;
+    setContentSelection({ storyId: story, start, end: whole ? last : start });
+    focusText(root);
+  };
   return (
-    <CatalogRegistryProvider registry={appCatalogRegistry()}>
-      <div className="p-3 flex flex-col gap-[9px]" data-character-panel="ready">
+    <div className="flex flex-col gap-2" data-character-frame-level="">
+      <p className="pg-ui-xs text-muted-foreground">{strings.t(M.frameText)}</p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          data-frame-text="edit"
+          disabled={!story}
+          className="pg-ui-xs rounded border border-input px-2 py-1"
+          onClick={() => void go(false)}
+        >
+          {strings.t(M.editText)}
+        </button>
+        <button
+          type="button"
+          data-frame-text="select"
+          disabled={!story}
+          className="pg-ui-xs rounded border border-input px-2 py-1"
+          onClick={() => void go(true)}
+        >
+          {strings.t(M.selectFrameText)}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** The Character section (Direct Layout 17.02): family, face, size,
+ *  leading, tracking and colour first; every field says whether its value
+ *  is the text's own, inherited from a style, automatic or mixed (the
+ *  provenance of `characterComposition`); OpenType features by name with
+ *  an example; focus back to the text after a choice. With a text frame
+ *  selected and no text, the ways into the text replace the fields. The
+ *  Character panel and the Properties inspector's Character section render
+ *  this one section (inside a catalog registry). */
+export function CharacterSection() {
+  const strings = useStrings();
+  const ref = useFocusBackToText();
+  const { contentSelection } = useContentSelection();
+  const { elementSelection } = useSelection();
+  const frame =
+    !contentSelection &&
+    elementSelection.length === 1 &&
+    elementSelection[0]!.kind === "textFrame"
+      ? elementSelection[0]!
+      : null;
+  return (
+    <div
+      ref={ref}
+      className="flex flex-col gap-[9px]"
+      data-character-section=""
+    >
+      {frame ? <FrameTextActions frame={frame} /> : null}
+      {/* Kept mounted (their values stay read); out of sight and out of
+          the tab order while the frame, not its text, is selected. */}
+      <div className="flex flex-col gap-[9px]" hidden={frame !== null}>
         <FamilySelect />
         <CompositionRenderer composition={characterComposition(strings)} />
         <OpenTypeChips />
+      </div>
+    </div>
+  );
+}
+
+export function CharacterPanel() {
+  return (
+    <CatalogRegistryProvider registry={appCatalogRegistry()}>
+      <div className="p-3" data-character-panel="ready">
+        <CharacterSection />
       </div>
     </CatalogRegistryProvider>
   );

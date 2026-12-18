@@ -25,10 +25,21 @@
 // (tracking, hyphenation, the hyphenation zone, the composer) that the
 // engine composes in a copy of the document — the document, its history
 // and its revision stay untouched until Apply, which is one undo step.
+//
+// A preview is bound to what it was made for (the brief's 22.20): the
+// story, the paragraphs it changes, the caret, the document's revision and
+// the change itself. Moving the caret, an edit or another draft makes it
+// stale: its Apply goes, and nothing is written until a fresh preview is
+// confirmed. Apply names its scope ("Apply to ¶ 2"); a preview never
+// widens to the whole story without saying so.
 
 import { useState, useSyncExternalStore } from "react";
 
-import type { LineEvidence, LineEvidenceReport } from "@paged-media/client";
+import type {
+  LineEvidence,
+  LineEvidenceReport,
+  Mutation,
+} from "@paged-media/client";
 import {
   getViewToggle,
   subscribeViewToggles,
@@ -83,7 +94,6 @@ const M = defineMessages("app.typographyPanel", {
   on: "On",
   off: "Off",
   previewButton: "Preview",
-  apply: "Apply",
   discard: "Discard",
   previewResult:
     "Preview: {lines} lines ({linesNow} now) · {loose} loose ({looseNow}) · {tight} tight ({tightNow}) · {hyphens} hyphens ({hyphensNow}).",
@@ -91,6 +101,11 @@ const M = defineMessages("app.typographyPanel", {
   previewScope: "Applies to {scope}.",
   scopeParagraph: "the paragraph at the caret",
   scopeStory: "the whole story",
+  applyParagraph: "Apply to ¶ {n}",
+  applyParagraphs: "Apply to ¶ {first}–{last}",
+  applyStory: "Apply to the whole story",
+  stale:
+    "The caret, the text or the change moved since this preview. Preview again to apply.",
 });
 
 export function TypographyPanel() {
@@ -319,12 +334,43 @@ function changeOf(d: Draft): PreviewChange | null {
   }
 }
 
+/** What a preview was made for: when any part differs, it is stale. */
+interface PreviewBinding {
+  readonly story: string;
+  readonly caret: string;
+  readonly start: number;
+  readonly end: number;
+  readonly revision: number;
+  readonly draft: string;
+}
+
+/** The paragraphs (1-based) a range covers, or null for the whole story.
+ *  PURE. */
+export function paragraphsOf(
+  report: LineEvidenceReport,
+  start: number,
+  end: number,
+  whole: boolean,
+): [number, number] | null {
+  if (whole) return null;
+  const covered = report.lines
+    .filter((l) => l.start >= start && l.end <= end)
+    .map((l) => l.paragraph + 1);
+  if (covered.length === 0) return null;
+  return [Math.min(...covered), Math.max(...covered)];
+}
+
 function Preview({ report }: { report: LineEvidenceReport }) {
   const strings = useStrings();
   const client = useCanvasClient();
   const target = useTypographyTarget();
   const [draft, setDraft] = useState<Draft>({ kind: "tracking", value: "-10" });
-  const [result, setResult] = useState<LineEvidenceReport | null>(null);
+  const [result, setResult] = useState<{
+    report: LineEvidenceReport;
+    mutation: Mutation;
+    binding: PreviewBinding;
+    paragraphs: [number, number] | null;
+  } | null>(null);
   const t = (k: string, p?: Record<string, string | number>) => strings.t(k, p);
   const selection = target?.selection ?? null;
   const [start, end] = changeRange(report, selection);
@@ -332,22 +378,51 @@ function Preview({ report }: { report: LineEvidenceReport }) {
   const mutation = change
     ? previewMutation(report.storyId, start, end, change)
     : null;
+  const binding: PreviewBinding = {
+    story: report.storyId,
+    caret: selection ? `${selection.start}:${selection.end}` : "",
+    start,
+    end,
+    revision: report.revision,
+    draft: JSON.stringify(draft),
+  };
+  const fresh =
+    result !== null &&
+    (Object.keys(binding) as Array<keyof PreviewBinding>).every(
+      (k) => result.binding[k] === binding[k],
+    );
   const run = () => {
     if (!mutation) return;
+    const made = {
+      mutation,
+      binding,
+      paragraphs: paragraphsOf(report, start, end, selection === null),
+    };
     void client
       .lineEvidence({ story: report.storyId, preview: mutation })
-      .then(setResult)
+      .then((r) => setResult({ ...made, report: r }))
       .catch(() => setResult(null));
   };
+  // Apply writes exactly what was previewed, and only while it is fresh.
   const apply = () => {
-    if (!mutation) return;
+    if (!result || !fresh) return;
     void client
-      .mutate(mutation)
+      .mutate(result.mutation)
       .then(() => setResult(null))
       .catch(() => undefined);
   };
   const now = evidenceSummary(report);
-  const then = result ? evidenceSummary(result) : null;
+  const then = result ? evidenceSummary(result.report) : null;
+  const applyLabel = !result
+    ? ""
+    : !result.paragraphs
+      ? t(M.applyStory)
+      : result.paragraphs[0] === result.paragraphs[1]
+        ? t(M.applyParagraph, { n: result.paragraphs[0] })
+        : t(M.applyParagraphs, {
+            first: result.paragraphs[0],
+            last: result.paragraphs[1],
+          });
   return (
     <section data-typography-preview style={card}>
       <div style={summary}>{t(M.preview)}</div>
@@ -428,8 +503,12 @@ function Preview({ report }: { report: LineEvidenceReport }) {
           scope: selection ? t(M.scopeParagraph) : t(M.scopeStory),
         })}
       </div>
-      {result ? (
-        result.preview && then ? (
+      {result && !fresh ? (
+        <p data-typography-preview-stale style={muted}>
+          {t(M.stale)}
+        </p>
+      ) : result ? (
+        result.report.preview && then ? (
           <div data-typography-preview-result={then.lines}>
             <p style={{ margin: 0 }}>
               {t(M.previewResult, {
@@ -445,7 +524,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
             </p>
             <div style={{ display: "flex", gap: space[2] }}>
               <button type="button" data-typography-apply onClick={apply}>
-                {t(M.apply)}
+                {applyLabel}
               </button>
               <button
                 type="button"

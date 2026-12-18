@@ -71,6 +71,7 @@ import {
 import { useFocusRegions, type FocusRegions } from "./focus-regions";
 import { Shelf } from "./Shelf";
 import { WorkspaceDialogs } from "./WorkspaceDialogs";
+import { useWorkspaceChooserRows } from "./workspace-chooser-menu";
 
 /** The bar region (editor ADR 1254): the Direct Layout control bar. While
  *  a module's edit context is entered the context toolbar keeps the
@@ -106,6 +107,7 @@ export function DirectBody({
   const hidden = Boolean(panelsHidden) || !shows("docks");
   useFocusOwnerReturn(focus, useEditorScope());
   useFocusOptionsCommand();
+  useWorkspaceChooserRows();
   const paged = useOptionalPaged();
   const actionsRegion = chrome.region("actions-bar");
   const actionsItems =

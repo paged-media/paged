@@ -174,4 +174,76 @@ describe("Publication contract [data.sign-off]", () => {
     await until(h, () => approval(h) === "approved");
     expect(approval(h)).toBe("approved");
   });
+
+  test("DL-13.18 — approved once, a page edited: the first signature cannot complete the release, a new review cycle starts", async () => {
+    covers("panel:paged.publication-contract");
+    const h = await mountPanel(PanelWithSource, {
+      id: "paged.publication-contract",
+      document: "blank",
+    });
+    await h.settle();
+    await h.user.click(h.root.querySelector("[data-contract-create]")!);
+    await until(h, () => publicationReadinessOf(h.scope)?.level === "ready");
+    await h.user.click(h.root.querySelector("[data-contract-second-person]")!);
+    await h.settle();
+    const open = async () => {
+      await h.user.click(h.root.querySelector("[data-contract-approve]")!);
+      await until(h, () => inDialog("data-sign-off-by") !== null);
+    };
+    const sign = async (by: string) => {
+      await h.user.type(inDialog("data-sign-off-by")!, by);
+      await h.user.click(inDialog("data-sign-off-sign")!);
+      await until(h, () => inDialog("data-sign-off-by") === null);
+    };
+    // The first approval: two required, none yet, at this revision.
+    await open();
+    expect(inDialog("data-sign-off-required")!.textContent).toBe(
+      "Required reviewers · 2",
+    );
+    expect(inDialog("data-sign-off-approvals")!.textContent).toBe(
+      "Approvals of these pages · none yet",
+    );
+    const firstRevision = inDialog("data-sign-off-revision")!.textContent;
+    expect(firstRevision).toMatch(/^Revision · \d+$/);
+    await sign("M. Berger");
+    await until(h, () => approval(h) === "in-review");
+
+    // A page is edited before the second reviewer comes.
+    const r = await h.mutate({
+      op: "insertLine",
+      args: { pageId: h.handle!.pageIds[0], start: [40, 40], end: [160, 120] },
+    } as never);
+    expect(r.kind).toBe("mutationApplied");
+    await h.settle();
+
+    // The second approval: the first is retired, not counted.
+    await open();
+    expect(inDialog("data-sign-off-approvals")!.textContent).toBe(
+      "Approvals of these pages · none yet",
+    );
+    expect(inDialog("data-sign-off-retired")!.textContent).toContain(
+      "Approved before the pages changed: M. Berger.",
+    );
+    expect(inDialog("data-sign-off-revision")!.textContent).not.toBe(
+      firstRevision,
+    );
+    await sign("A. Novak");
+    // The old signature does not complete the release: still in review,
+    // with only the new signature on these pages.
+    await until(h, () => approval(h) === "in-review");
+    await h.settle();
+    expect(approval(h)).toBe("in-review");
+    const contract = contractOfMeta(await h.client.documentMeta())!;
+    expect(contract.approval.signatures?.map((s) => s.by)).toEqual([
+      "A. Novak",
+    ]);
+    // The cycle starts again: M. Berger signs these pages, and it is approved.
+    await open();
+    expect(inDialog("data-sign-off-approvals")!.textContent).toBe(
+      "Approvals of these pages · 1 of 2",
+    );
+    await sign("M. Berger");
+    await until(h, () => approval(h) === "approved");
+    expect(approval(h)).toBe("approved");
+  });
 });

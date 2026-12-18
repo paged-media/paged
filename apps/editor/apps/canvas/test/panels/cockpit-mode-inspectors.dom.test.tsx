@@ -19,8 +19,9 @@
 
 // The non-design modes' right inspectors (mode-inspectors.tsx):
 //
-//   paged.story-inspector   Content mode. An honest stub with one live
-//                           number (the document's story count).
+//   paged.story-inspector   Content mode. The document's story count and
+//                           the selected story's status (Direct Layout
+//                           17.12; story-status.dom.test.tsx tests it).
 //   paged.output-readiness  Prepress mode (the brief's 21.07). The output
 //                           job's requirements: live rows from the meta /
 //                           fonts / links reads, the check still to do
@@ -81,16 +82,25 @@ function checks(h: PanelHarness<unknown>) {
 }
 
 describe("Story inspector", () => {
-  test("an honest stub: the card, no control, nothing sent", async () => {
+  test("no card: nothing selected says what to select; a caret shows its story, and nothing is sent", async () => {
     covers("panel:paged.story-inspector");
     const h = await mountPanel(StoryInspectorPanel, {
       id: "paged.story-inspector",
       scene: richScene,
     });
-    expect(comingSoonTitles(h.root)).toEqual(["Story status coming soon"]);
+    expect(comingSoonTitles(h.root)).toEqual([]);
+    expect(
+      h.root
+        .querySelector("[data-story-status]")
+        ?.getAttribute("data-story-status"),
+    ).toBe("none");
     const from = h.mark();
     await h.caret(h.scene.storyId, 2);
-    expect(enabledControls(h.root)).toEqual([]);
+    expect(
+      h.root
+        .querySelector("[data-story-status]")
+        ?.getAttribute("data-story-status"),
+    ).toBe(h.scene.storyId);
     expect(h.mutations(from)).toEqual([]);
   });
 
@@ -104,14 +114,19 @@ describe("Story inspector", () => {
     expect(h.root.textContent).toContain("0 stories");
   });
 
-  test("no document: no count, the card", async () => {
+  test("no document: no count, no story", async () => {
     covers("panel:paged.story-inspector");
     const h = await mountPanel(StoryInspectorPanel, {
       id: "paged.story-inspector",
       document: "none",
     });
     expect(h.root.textContent).not.toMatch(/\d+ stories/);
-    expect(comingSoonTitles(h.root)).toEqual(["Story status coming soon"]);
+    expect(comingSoonTitles(h.root)).toEqual([]);
+    expect(
+      h.root
+        .querySelector("[data-story-status]")
+        ?.getAttribute("data-story-status"),
+    ).toBe("none");
   });
 
   // The count comes from the stats the engine sends at load and in reply

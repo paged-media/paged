@@ -43,6 +43,7 @@ import {
   moveTab,
   openTab,
   parseLayout,
+  renamePanels,
   resolveLayout,
   RESTORED_GROUP,
   serializeLayout,
@@ -444,5 +445,104 @@ describe("the workspace's own undo stack", () => {
     expect(history.undo(l)).toBeNull();
     history.record(l, "four");
     expect(history.redoLabel()).toBeNull();
+  });
+});
+
+// Direct Layout PN-2: a retired panel's saved tab opens the panel that
+// replaced it (`PANEL_RENAMES`, from the app's deprecated ids).
+describe("retired panels in a saved layout", () => {
+  const withTabs = (tabs: string[], active: string): LayoutV2 => {
+    let ws = defaultWorkspace();
+    for (const t of tabs) ws = addTab(ws, "left.layers", t);
+    const left = ws.docks.left!;
+    ws = {
+      ...ws,
+      docks: {
+        ...ws.docks,
+        left: {
+          ...left,
+          groups: left.groups.map((g) =>
+            g.id === "left.layers" ? { ...g, active } : g,
+          ),
+        },
+      },
+    };
+    return updateWorkspace(defaultLayout(), "design", () => ws);
+  };
+
+  test("a renamed tab becomes the survivor once, active kept", () => {
+    const layout = withTabs(
+      ["paged.pages-list", "paged.outline"],
+      "paged.outline",
+    );
+    const renamed = renamePanels(
+      layout,
+      new Map([
+        ["paged.pages-list", "paged.pages"],
+        ["paged.outline", "paged.document-map"],
+      ]),
+    );
+    const ws = workspaceOf(renamed, "design");
+    // `paged.pages` is already in the Pages group: the Page list's tab
+    // goes, the Outline's opens the document map, which stays active.
+    expect(tabsOf(ws, "left")).toEqual([
+      ["left.pages", ["paged.pages", "paged.master-pages"]],
+      ["left.layers", ["paged.layers", "paged.stories", "paged.document-map"]],
+    ]);
+    const layers = ws.docks.left!.groups.find((g) => g.id === "left.layers")!;
+    expect(layers.active).toBe("paged.document-map");
+    expect(layers.tabs.map((t) => t.order)).toEqual([0, 1, 2]);
+  });
+
+  test("two retired tabs of one survivor make one tab; no rename is a no-op", () => {
+    const layout = withTabs(
+      ["paged.spreads", "paged.pages-list"],
+      "paged.spreads",
+    );
+    const once = renamePanels(
+      layout,
+      new Map([
+        ["paged.spreads", "paged.document-map"],
+        ["paged.pages-list", "paged.document-map"],
+      ]),
+    );
+    const layers = workspaceOf(once, "design").docks.left!.groups.find(
+      (g) => g.id === "left.layers",
+    )!;
+    expect(layers.tabs.map((t) => t.id)).toEqual([
+      "paged.layers",
+      "paged.stories",
+      "paged.document-map",
+    ]);
+    expect(layers.active).toBe("paged.document-map");
+    expect(renamePanels(layout, new Map())).toBe(layout);
+    const unrelated = new Map([["paged.no-such-panel", "paged.pages"]]);
+    expect(renamePanels(layout, unrelated)).toBe(layout);
+  });
+
+  test("a null replacement drops the tab, and an emptied group goes", () => {
+    let ws = defaultWorkspace();
+    ws = {
+      ...ws,
+      docks: {
+        ...ws.docks,
+        left: {
+          ...ws.docks.left!,
+          groups: [
+            ...ws.docks.left!.groups,
+            {
+              id: "left.old",
+              tabs: [{ id: "paged.retired", order: 0 }],
+              active: "paged.retired",
+            } as never,
+          ],
+        },
+      },
+    };
+    const layout = updateWorkspace(defaultLayout(), "design", () => ws);
+    const renamed = renamePanels(layout, new Map([["paged.retired", null]]));
+    expect(
+      tabsOf(workspaceOf(renamed, "design"), "left").map(([id]) => id),
+    ).toEqual(["left.pages", "left.layers"]);
   });
 });

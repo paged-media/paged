@@ -60,6 +60,7 @@ import { Icon, hasIcon } from "../icons";
 import { PluginGlyph } from "../icons/plugin-glyph";
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
+import { SelectionShown } from "../state/selection-context";
 import {
   ENTER_DIRECTIONAL,
   EXIT_DIRECTIONAL,
@@ -359,7 +360,9 @@ export function RightDock() {
                   overflowY: "auto",
                 }}
               >
-                <PanelHost id={t.id} />
+                <SelectionShown shown={t.id === active}>
+                  <PanelHost id={t.id} />
+                </SelectionShown>
               </div>
             </ViewTransition>
           </Activity>

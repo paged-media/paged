@@ -24,7 +24,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { nativeKey, prettyKey } from "@paged-media/shell";
+import { nativeKey, prettyKey, SETTINGS_COMMAND } from "@paged-media/shell";
 
 import { KeyboardShortcutsPanel } from "../../src/panels/automation/keyboard-shortcuts-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -54,6 +54,48 @@ describe("Keyboard shortcuts panel", () => {
     expect(
       h.root.querySelector('[data-shortcut-adhoc="First page"]'),
     ).toBeNull();
+  });
+
+  test("the bindings outside the list are grouped by where they act, the tool holds apart; the lookup opens Settings on Shortcut lookup", async () => {
+    covers("panel:paged.keyboard-shortcuts");
+    const opened: unknown[] = [];
+    const h = await mountPanel(KeyboardShortcutsPanel, {
+      id: "paged.keyboard-shortcuts",
+      registries: (r) => {
+        r.commands.register({
+          id: SETTINGS_COMMAND,
+          title: "Settings…",
+          handler: (_paged: unknown, target?: unknown) => {
+            opened.push(target);
+          },
+        });
+      },
+    });
+    const scope = (name: string) =>
+      [
+        ...h.root.querySelectorAll(
+          `[data-shortcut-scope="${name}"] [data-shortcut-adhoc]`,
+        ),
+      ].map((r) => r.getAttribute("data-shortcut-adhoc"));
+    expect(scope("Text")).toEqual([
+      "Undo",
+      "Redo",
+      "Move the caret (with ⇧ to extend)",
+    ]);
+    expect(scope("Path editing")).toHaveLength(3);
+    expect(scope("Canvas")).toEqual([
+      "Leave an edit context, or cancel a gesture",
+    ]);
+    expect(scope("Tool holds")).toEqual([
+      "Pan — spring-loaded Hand",
+      "Zoom — spring-loaded",
+      "Direct Selection — spring-loaded",
+    ]);
+    expect(h.root.textContent).not.toContain("Not in the registry");
+    await h.click(
+      h.root.querySelector<HTMLElement>("[data-shortcuts-lookup]")!,
+    );
+    expect(opened).toEqual([{ page: "shortcuts" }]);
   });
 
   test("registered bindings: under the command's title, sorted, Cmd and Ctrl twins once", async () => {

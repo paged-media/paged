@@ -1,12 +1,13 @@
 // WP5.12 — the workspace's contributions (image ADR 475): the Ruler,
-// Count, Note and Slice tools, the View-menu verbs (ruler units, Show /
-// Lock / Snap to / Clear Guides, New Guide…, slices, notes, count) and the
-// retained overlay of count marks, notes, slices and the Ruler line. The
+// Count, Note and Slice tools, their commands (ruler units, Show / Lock /
+// Snap to / Clear image guides, New image guide…, slices, notes, count) and
+// the retained overlay of count marks, notes, slices and the Ruler line. The
 // binding provider that hands the host rulers, guides, grid and Info panel
 // the image (extensions ADR 340, `workspace.ts`) is registered with the
 // other providers in activate.ts, after the edit context it borrows.
 //
-// The menu rows are scoped to the rasterImage context: outside an image
+// Their menu rows (Image ▸ Image guides and rulers; Slices, notes and
+// counts; menu.ts) are scoped to the rasterImage context: outside an image
 // the host's own View menu (Show grid, Snap to grid, guides of the page)
 // is the whole story.
 
@@ -95,31 +96,6 @@ defineMessages("menu", {
   "Straighten to ruler": "Straighten to ruler",
   "Clear ruler": "Clear ruler",
 });
-
-/** `[path, command suffix, group]`, all scoped to the rasterImage context. */
-export const WORKSPACE_MENU_ENTRIES: [
-  path: string,
-  suffix: string,
-  group: string,
-][] = [
-  ["View/Rulers/Pixels", "rulerUnitPx", "img-rulers"],
-  ["View/Rulers/Inches", "rulerUnitIn", "img-rulers"],
-  ["View/Rulers/Centimetres", "rulerUnitCm", "img-rulers"],
-  ["View/Rulers/Millimetres", "rulerUnitMm", "img-rulers"],
-  ["View/Show guides", "toggleGuides", "img-guides"],
-  ["View/Lock guides", "toggleLockGuides", "img-guides"],
-  ["View/Snap to guides", "toggleSnapGuides", "img-guides"],
-  ["View/Clear guides", "clearGuides", "img-guides"],
-  ["View/New guide…", "newGuide", "img-guides"],
-  ["View/Slices from guides", "slicesFromGuides", "img-extras"],
-  ["View/Delete all slices", "clearSlices", "img-extras"],
-  ["View/Delete all notes", "clearNotes", "img-extras"],
-  ["View/Clear count", "clearCount", "img-extras"],
-  ["View/New count group", "newCountGroup", "img-extras"],
-  ["View/Clear ruler", "clearRuler", "img-extras"],
-  ["Image/Straighten to ruler", "straightenToRuler", "canvas"],
-  ["Image/File/Export slices…", "exportSlices", "file"],
-];
 
 /** Wrap a tool's gesture so the pointer over the image feeds the Info
  *  panel's pixel readout (every image tool, whatever it does). */
@@ -269,22 +245,6 @@ export function contributeWorkspace(
         title,
         category: "Image",
         handler: () => run(),
-      }),
-    );
-  }
-
-  // ── menu rows, while the image is the active context
-  const perGroup = new Map<string, number>();
-  for (const [path, suffix, group] of WORKSPACE_MENU_ENTRIES) {
-    const n = (perGroup.get(group) ?? 0) + 1;
-    perGroup.set(group, n);
-    subs.push(
-      host.contribute.menu({
-        path,
-        command: `${C}.${suffix}`,
-        group,
-        order: 500 + n * 10,
-        scope: { editContext: "rasterImage" },
       }),
     );
   }

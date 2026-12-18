@@ -160,12 +160,16 @@ import {
   buildTextFormatCommands,
   TEXT_FORMAT_DIAGNOSTIC_SOURCE,
   TEXT_FORMAT_KEYBINDINGS,
-  TEXT_FORMAT_MENU_ITEMS,
 } from "../../src/commands/text-format-commands";
+import { TEXT_FORMAT_MENU_ITEMS } from "../../src/commands/text-format-state";
 import {
   buildPathfinderCommands,
   PATHFINDER_DIAGNOSTIC_SOURCE,
 } from "../../src/commands/pathfinder-commands";
+import {
+  buildTargetCommands,
+  TARGET_DIAGNOSTIC_SOURCE,
+} from "../../src/commands/target-commands";
 import {
   buildClipboardCommands,
   CLIPBOARD_DIAGNOSTIC_SOURCE,
@@ -175,6 +179,8 @@ import {
 } from "../../src/commands/clipboard-commands";
 import {
   addPage,
+  appendPage,
+  insertOptionsOf,
   buildInsertCommands,
   deleteCurrentPage,
   setFacingPages,
@@ -210,6 +216,10 @@ import {
   GLOBAL_LIGHT_MENU_ITEMS,
 } from "../../src/panels/appearance/global-light-dialog";
 import {
+  INSERT_TABLE_DIALOG_COMMANDS,
+  INSERT_TABLE_DIALOG_MENU_ITEMS,
+} from "../../src/commands/insert/table-dialog";
+import {
   buildTransformEachDialogCommands,
   TRANSFORM_EACH_MENU_ITEMS,
 } from "../../src/panels/geometry/transform-each-dialog";
@@ -220,6 +230,8 @@ import {
 import { COCKPIT_MENU_SEAMS } from "../../src/commands/cockpit-menus";
 import { buildCreateGuidesCommands } from "../../src/panels/pages/create-guides-dialog";
 import { buildPrintCommands } from "../../src/app/print-pdf";
+import { buildPackageCommands } from "../../src/app/package/package-command";
+import { buildPublicationSetupCommands } from "../../src/app/publication-setup/publication-setup-command";
 import { PAGED_FILE_SAVE_COPY } from "../../src/commands/app/ids";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
 import { editorObjectsOf } from "../../src/document/object-model";
@@ -1059,6 +1071,24 @@ export async function createHeadlessEditor(
       ]),
     () => problemsSink.clear(TEXT_FORMAT_DIAGNOSTIC_SOURCE),
   );
+  // Direct Layout MN-3 — the target-typed commands, as register-commands.ts
+  // registers them; the Table panel's cell selection and the file picker
+  // are the browser's, so they are recorded.
+  const targetCommands = buildTargetCommands({
+    report: (severity, message) =>
+      problemsSink.publish(TARGET_DIAGNOSTIC_SOURCE, "target", [
+        { severity, message, source: "target" },
+      ]),
+    clear: () => problemsSink.clear(TARGET_DIAGNOSTIC_SOURCE),
+    role: () => "author",
+    addressOf: (id) => editorObjectsOf(scope).addressOfElement(id),
+    selectTableCell: (cell) => {
+      opened.push({ kind: "tableCell", detail: cell });
+    },
+    replacePicture: async (_paged, frame) => {
+      opened.push({ kind: "filePicker", detail: `relink:${frame}` });
+    },
+  });
   const appearanceCommands = buildAppearanceCommands(
     { client: objectDeps.client, getSelection: objectDeps.getSelection },
     (message) =>
@@ -1101,7 +1131,14 @@ export async function createHeadlessEditor(
         },
         report: insertReport,
       })(p, payload),
-    newPage: freshInsert((p) => addPage(p, insertReport)),
+    newPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return addPage(p, insertReport, insertOptionsOf(payload));
+    },
+    appendPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return appendPage(p, insertReport, insertOptionsOf(payload));
+    },
     facingPages: (p, facing) => {
       problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
       return setFacingPages(p, insertReport, facing);
@@ -1183,6 +1220,7 @@ export async function createHeadlessEditor(
       ...barcodeCommands,
       ...alignCommands,
       ...GLOBAL_LIGHT_COMMANDS,
+      ...INSERT_TABLE_DIALOG_COMMANDS,
       ...buildTransformEachDialogCommands((paged) =>
         ((paged as PagedEditor | null)?.selection.elementSelection ?? []).map(
           (id) => editorObjectsOf(scope).addressOfElement(id),
@@ -1190,10 +1228,13 @@ export async function createHeadlessEditor(
       ),
       ...reflectCommands,
       ...buildBatchCommands(),
-      // Direct Layout DG — Layout ▸ Create guides… opens its dialog; File ▸
+      // Direct Layout DG — Layout ▸ Create guides…, File ▸ Package for
+      // handoff… and File ▸ Publication setup… open their dialogs; File ▸
       // Print… hands the PDF to a print frame (recorded here); File ▸ Save a
       // copy… asks for a destination with the browser's picker (recorded).
       ...buildCreateGuidesCommands(),
+      ...buildPackageCommands(),
+      ...buildPublicationSetupCommands(),
       ...buildPrintCommands({
         sourceName: () => null,
         print: async (bytes) => {
@@ -1212,6 +1253,7 @@ export async function createHeadlessEditor(
       SELECT_ALL_COMMAND,
       ...FIND_COMMANDS,
       ...buildCoreCommandEntries(),
+      ...targetCommands,
       ...shellCommands,
     ].map((c) => registries.commands.register(c)),
     ...[
@@ -1225,6 +1267,7 @@ export async function createHeadlessEditor(
       ...BARCODE_MENU_ITEMS,
       ...CORE_COMMAND_MENU_ITEMS,
       ...GLOBAL_LIGHT_MENU_ITEMS,
+      ...INSERT_TABLE_DIALOG_MENU_ITEMS,
       ...TRANSFORM_EACH_MENU_ITEMS,
       ...REFLECT_MENU_ITEMS,
       ...BATCH_MENU_ITEMS,

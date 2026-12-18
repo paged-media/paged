@@ -15,7 +15,11 @@ import { dirname, join } from "node:path";
 
 import { describe, expect, it } from "bun:test";
 
-import { MENU_COMMAND_PREFIX, MENU_ENTRIES } from "../src/menu";
+import {
+  HOST_MENU_ENTRIES,
+  MENU_COMMAND_PREFIX,
+  MENU_ENTRIES,
+} from "../src/menu";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MANIFEST = join(HERE, "..", "manifest.json");
@@ -40,7 +44,7 @@ describe("sheet menu entries", () => {
   });
 
   it("only this plugin's top level and host menus are used", () => {
-    const ALLOWED = ["Sheet", "Object"];
+    const ALLOWED = ["Spreadsheets", "Insert"];
     const stray = MENU_ENTRIES.map(([p]) => p.split("/")[0]).filter(
       (t) => !ALLOWED.includes(t),
     );
@@ -55,5 +59,26 @@ describe("sheet menu entries", () => {
     // duplicates.
     expect(MENU_ENTRIES.length).toBeGreaterThanOrEqual(10);
     expect(MENU_ENTRIES.length).toBeLessThanOrEqual(declared.length);
+  });
+});
+
+describe("the Direct Layout routes (editor ADR 1248)", () => {
+  it("the sheet's verbs are the Spreadsheets directory, each named by its Sheet path", () => {
+    const own = MENU_ENTRIES.filter(([p]) => p.startsWith("Spreadsheets/"));
+    expect(own.length).toBe(MENU_ENTRIES.length - HOST_MENU_ENTRIES.length);
+    for (const [path, , , former] of own)
+      expect(former).toEqual([`Sheet/${path.slice("Spreadsheets/".length)}`]);
+  });
+
+  it("Spreadsheet… is Insert ▸ Documents and embeds, first in the host's content section", () => {
+    expect(HOST_MENU_ENTRIES).toEqual([
+      [
+        "Insert/Documents and embeds/Spreadsheet…",
+        "importXlsx",
+        "content",
+        50,
+        ["Object/Insert spreadsheet…"],
+      ],
+    ]);
   });
 });

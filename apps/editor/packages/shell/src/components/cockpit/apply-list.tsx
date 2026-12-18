@@ -18,19 +18,21 @@
  */
 
 // Gallery pixel-parity — the style-manager surface (deep1
-// `styleManager`): applied select (kit chrome) + the 28px
-// clear-override icon button, optional "Next: …" line, group
-// kickers, h28 style rows (check / panel glyph at .35, override
-// "+", mono shortcut), and the icon footer — `+` new, `✓`
-// redefine, `✕` delete right-aligned — above a full-bleed
-// hairline. Footer actions without a handler render disabled
-// (honest seam: redefine awaits its engine op). Raw IDML names
-// display through `displayName` ("$ID/…" stripped).
+// `styleManager`): optional "Next: …" line, group kickers, h28 style
+// rows (check / panel glyph at .35, override "+", a detail such as the
+// use count, mono shortcut), and the icon footer — `+` new, `✓`
+// redefine, `✕` delete right-aligned — above a full-bleed hairline.
+// Raw IDML names display through `displayName` ("$ID/…" stripped).
+//
+// Direct Layout (the brief's 16.02 and 16.05, editor ADR 1248 DL-D6): the
+// list IS the applied style, marked in place, so no applied-style select
+// repeats it above; a mixed selection says so in a line. An action without
+// a handler is left out, never shown disabled: the always-disabled clear
+// override button and the redefine seam are gone.
 
 import type { ReactNode } from "react";
 
 import { useStrings } from "@paged-media/strings";
-import { KitSelect } from "@paged-media/ui";
 
 import { Icon } from "../../icons";
 import { displayName } from "../../catalog/leaves";
@@ -44,6 +46,8 @@ export interface ApplyStyleItem {
   override?: boolean;
   /** Keyboard shortcut chip, e.g. "⌥1". */
   shortcut?: string;
+  /** A short detail at the row's end (the applied style's use count). */
+  detail?: string;
 }
 
 export interface ApplyStyleGroup {
@@ -51,9 +55,6 @@ export interface ApplyStyleGroup {
   name?: string;
   items: ApplyStyleItem[];
 }
-
-/** The select's value while the selection is mixed; never a style id. */
-const MIXED_VALUE = "__mixed__";
 
 export function ApplyList({
   appliedId,
@@ -72,16 +73,16 @@ export function ApplyList({
 }: {
   /** Currently applied style's selfId ("" = [None] / unresolved). */
   appliedId: string;
-  /** The selection carries more than one style (PN-153): the select shows
-   *  a mixed state, never [None], and no row is marked applied. */
+  /** The selection carries more than one style (PN-153): a line says so,
+   *  and no row is marked applied. */
   mixed?: boolean;
   groups: ApplyStyleGroup[];
   /** Glyph for unselected rows (the panel's own glyph). */
   itemIcon: string;
   /** Next-style display line ("Next: Body") — paragraph styles. */
   next?: string;
-  /** Source collection name — stamped as `data-collection` on the
-   *  applied select (the stable spec hook). */
+  /** Source collection name — stamped as `data-collection` on the list
+   *  (the stable spec hook). */
   collection?: string;
   onApply?: (selfId: string) => void;
   onNew?: () => void;
@@ -94,53 +95,18 @@ export function ApplyList({
   testId?: string;
 }) {
   const strings = useStrings();
-  const flat = groups.flatMap((g) => g.items);
   return (
-    <div data-apply-list={testId}>
-      <div className="px-3 pb-2 pt-3">
-        <div className="flex items-center gap-[6px]">
-          <KitSelect
-            className="min-w-0 flex-1"
-            value={mixed ? MIXED_VALUE : appliedId}
-            data-mixed={mixed ? "" : undefined}
-            disabled={readonly || onApply == null}
-            aria-label={strings.t(M.appliedStyle)}
-            data-apply-select
-            data-collection={collection}
-            onChange={(e) => {
-              if (e.target.value !== MIXED_VALUE) onApply?.(e.target.value);
-            }}
+    <div data-apply-list={testId} data-collection={collection}>
+      <div className="px-3 pb-1 pt-2">
+        {mixed && (
+          <div
+            className="text-[11px]"
+            data-apply-mixed=""
+            style={{ color: "var(--pg-muted-fg)" }}
           >
-            {mixed && (
-              <option value={MIXED_VALUE} disabled>
-                {strings.t(M.mixed)}
-              </option>
-            )}
-            <option value="">{strings.t(M.none)}</option>
-            {flat.map((i) => (
-              <option key={i.selfId} value={i.selfId}>
-                {displayName(i.name)}
-                {i.override ? " +" : ""}
-              </option>
-            ))}
-          </KitSelect>
-          {/* Clear override — awaiting the override surface
-              (style-infra roadmap). */}
-          <button
-            type="button"
-            title={strings.t(M.clearOverride)}
-            disabled
-            data-apply-action="clear-override"
-            className="h-[28px] w-[28px] shrink-0 rounded-[6px] border border-input bg-background opacity-45"
-          >
-            <Icon
-              name="ui-return"
-              size={13}
-              className="mx-auto"
-              style={{ color: "var(--pg-muted-fg)" }}
-            />
-          </button>
-        </div>
+            {strings.t(M.mixed)}
+          </div>
+        )}
         {next && (
           <div
             className="mt-2 flex items-center gap-[6px] text-[11px]"
@@ -202,6 +168,15 @@ export function ApplyList({
                   >
                     {displayName(it.name)}
                   </span>
+                  {it.detail && (
+                    <span
+                      className="pg-value shrink-0 text-[11px]"
+                      data-apply-detail=""
+                      style={{ color: "var(--pg-muted-fg)" }}
+                    >
+                      {it.detail}
+                    </span>
+                  )}
                   {it.override && (
                     <span
                       title={strings.t(M.overrides)}
@@ -236,35 +211,40 @@ export function ApplyList({
           </div>
         )}
       </div>
-      {!readonly && (
+      {!readonly && (onNew || onRedefine || onDelete) && (
         <div className="flex gap-[5px] border-t border-input px-3 pb-3 pt-[6px]">
-          <FooterIconBtn
-            icon="ui-plus"
-            label={strings.t(M.newStyle)}
-            action="new"
-            onClick={onNew}
-          />
-          <FooterIconBtn
-            icon="ui-check"
-            label={strings.t(M.redefineStyle)}
-            action="redefine"
-            onClick={onRedefine}
-          />
-          <FooterIconBtn
-            icon="ui-x"
-            label={strings.t(M.deleteStyle)}
-            action="delete"
-            onClick={onDelete}
-            className="ml-auto"
-          />
+          {onNew && (
+            <FooterIconBtn
+              icon="ui-plus"
+              label={strings.t(M.newStyle)}
+              action="new"
+              onClick={onNew}
+            />
+          )}
+          {onRedefine && (
+            <FooterIconBtn
+              icon="ui-check"
+              label={strings.t(M.redefineFromSelection)}
+              action="redefine"
+              onClick={onRedefine}
+            />
+          )}
+          {onDelete && (
+            <FooterIconBtn
+              icon="ui-x"
+              label={strings.t(M.deleteStyle)}
+              action="delete"
+              onClick={onDelete}
+              className="ml-auto"
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
 
-/** 28px icon footer button — disabled (honest seam) when no
- *  handler is wired. */
+/** 28px icon footer button. */
 function FooterIconBtn({
   icon,
   label,
@@ -275,20 +255,18 @@ function FooterIconBtn({
   icon: string;
   label: string;
   action: string;
-  onClick?: () => void;
+  onClick: () => void;
   className?: string;
 }) {
-  const inert = onClick == null;
   return (
     <button
       type="button"
       title={label}
       aria-label={label}
-      disabled={inert}
       data-apply-action={action}
       onClick={onClick}
       onMouseEnter={(e) => {
-        if (!inert) e.currentTarget.style.background = "var(--hover)";
+        e.currentTarget.style.background = "var(--hover)";
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.background = "var(--pg-bg)";
@@ -297,8 +275,7 @@ function FooterIconBtn({
       style={{
         background: "var(--pg-bg)",
         color: "var(--chrome-icon)",
-        cursor: inert ? "default" : "pointer",
-        opacity: inert ? 0.45 : 1,
+        cursor: "pointer",
       }}
     >
       <Icon name={icon} size={14} />

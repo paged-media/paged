@@ -1,16 +1,28 @@
 /**
  * paged.image — the menu bar entries.
  *
- * 23 commands and, until `contribute.menu()` (plugin-api 0.2.33), no
- * route to a menu: every verb lived behind Cmd+K, where a raster editor's
- * whole vocabulary — adjust, fill, feather, bake — appeared as a flat
- * list of ids next to everything else in the app.
+ * One `Image` menu, which the shell keeps under Plugins ▸ Image and opens
+ * directly while an image is being edited. Its top level is the command
+ * order of the Direct Layout brief (editor ADR 1248, §08.12): the way
+ * out first (Back to frame, Commit image edits, Image history), then
+ * Adjust… and Auto-enhance, the image's structure (Layers, Selection),
+ * its geometry (Transform pixels, Size and crop, Rotate and flip), its
+ * paint (Filters, Brushes and fill, Paths and type, Generate), its
+ * workspace (Color mode and proof, Image guides and rulers; Slices,
+ * notes and counts) and Export image last.
  *
- * A TOP-LEVEL `Image` MENU, which is what every raster editor has and
- * where a user will look first. Two verbs merge elsewhere instead,
- * because they are about the DOCUMENT rather than the image: the
- * selection-to-path pair belongs beside the host's own selection verbs
- * in `Edit`.
+ * The image's verbs that once sat in the host's menus live here too:
+ * Edit ▸ Free transform, Puppet warp… and Content-aware scale… are
+ * Transform pixels, the selection-to-path pair is Selection, Content-
+ * aware fill… is Brushes and fill, and View's image guides, rulers,
+ * slices, notes and counts are the image's own (Clear image guides
+ * clears the image's, never the page's). Every moved row names the path
+ * it had (`formerPaths`), so search and the menu's history still find it.
+ *
+ * The rows marked `IN_IMAGE` act on the image being edited and show only
+ * while it is: Back to frame (on a host that can leave a context from a
+ * command; editor ADR 207's amendment offers no row that does nothing),
+ * the workspace's guides, rulers, slices, notes and counts.
  *
  * THREE COMMANDS ARE DELIBERATELY ABSENT, and the reasons differ:
  *
@@ -23,8 +35,14 @@
  *     compositor calls, not a verb a person performs.
  */
 
-import type { BundleHost, Disposable } from "@paged-media/plugin-api";
-import { defineMessages } from "@paged-media/strings";
+import type {
+  BundleHost,
+  CommandContribution,
+  Disposable,
+} from "@paged-media/plugin-api";
+import { defineMessages, t } from "@paged-media/strings";
+
+import { IMAGE_MENU_ROWS as ENTRIES, IN_IMAGE } from "./menu-rows";
 
 // The paths stay English: they are the entries' identities (the host's
 // Edit menu among them). Each segment this bundle creates is a message
@@ -333,788 +351,74 @@ defineMessages("menu", {
   "Watercolor…": "Watercolor…",
   "Wind…": "Wind…",
   "ZigZag…": "ZigZag…",
+  // The Direct Layout routes (editor ADR 1248). The former segments above
+  // stay: search reads a row's old path through them.
+  "Back to frame": "Back to frame",
+  "Commit image edits": "Commit image edits",
+  "Image history": "Image history",
+  Layers: "Layers",
+  "Transform pixels": "Transform pixels",
+  "Size and crop": "Size and crop",
+  "Rotate and flip": "Rotate and flip",
+  Filters: "Filters",
+  "Brushes and fill": "Brushes and fill",
+  "Paths and type": "Paths and type",
+  "Color mode and proof": "Color mode and proof",
+  "Image guides and rulers": "Image guides and rulers",
+  "Show image guides": "Show image guides",
+  "Lock image guides": "Lock image guides",
+  "Snap to image guides": "Snap to image guides",
+  "Clear image guides": "Clear image guides",
+  "New image guide…": "New image guide…",
+  "Clear image ruler": "Clear image ruler",
+  "Ruler units": "Ruler units",
+  "Slices, notes and counts": "Slices, notes and counts",
+  "Export image": "Export image",
 });
 
 const C = "media.paged.image.command";
 
-/** `[path, command suffix, group]`. */
-const ENTRIES: [path: string, suffix: string, group: string][] = [
-  ["Image/Open image panel", "openImage", "session"],
+const CMD = defineMessages("image.command", {
+  backToFrame: "Back to frame",
+});
 
-  ["Image/Adjust…", "adjustSelected", "adjust"],
-  ["Image/Auto-enhance", "autoEnhance", "adjust"],
-  ["Image/Bake adjustments into layer", "bakeAdjustToLayer", "adjust-bake"],
-
-  ["Image/Rotate 90° clockwise", "rotateCw", "canvas"],
-  ["Image/Rotate 90° counter-clockwise", "rotateCcw", "canvas"],
-  ["Image/Rotate 180°", "rotate180", "canvas"],
-  ["Image/Flip horizontal", "flipHorizontal", "canvas"],
-  ["Image/Flip vertical", "flipVertical", "canvas"],
-  ["Image/Image rotation/Arbitrary…", "rotateArbitrary", "canvas"],
-  ["Image/Image size…", "imageSize", "canvas-size"],
-
-  // Image ▸ Mode (ADR 479): the colour modes, then the depths, as
-  // Photoshop groups them; the proof view beside it.
-  ["Image/Mode/Greyscale", "modeGray", "mode-color"],
-  ["Image/Mode/RGB color", "modeRgb", "mode-color"],
-  ["Image/Mode/CMYK color", "modeCmyk", "mode-color"],
-  ["Image/Mode/Lab color", "modeLab", "mode-color"],
-  ["Image/Mode/Indexed color…", "modeIndexed", "mode-color"],
-  ["Image/Mode/Multichannel", "modeMultichannel", "mode-color"],
-  ["Image/Mode/8 bits per channel", "modeBits8", "mode-depth"],
-  ["Image/Mode/16 bits per channel", "modeBits16", "mode-depth"],
-  ["Image/Mode/32 bits per channel", "modeBits32", "mode-depth"],
-  ["Image/Proof/Proof colors", "proofColors", "proof"],
-  ["Image/Proof/Gamut warning", "gamutWarning", "proof"],
-  ["Image/Proof/Working CMYK", "proofSetupCmyk", "proof-setup"],
-  ["Image/Proof/Working grey", "proofSetupGray", "proof-setup"],
-  ["Image/Trim…", "trim", "canvas-size"],
-
-  ["Image/Layer/Add", "addLayer", "layer"],
-  ["Image/Layer/Add mask (reveal all)", "addLayerMask", "layer-mask"],
-  ["Image/Layer/Add mask (hide all)", "addLayerMaskHideAll", "layer-mask"],
-  ["Image/Layer/Convert to smart object", "convertLayerToSmart", "layer-smart"],
-  // Smart objects in full (ADR 482).
-  [
-    "Image/Layer/Smart objects/Edit contents",
-    "smartEditContents",
-    "layer-smart-contents",
-  ],
-  [
-    "Image/Layer/Smart objects/Save and close contents",
-    "smartSaveContents",
-    "layer-smart-contents",
-  ],
-  [
-    "Image/Layer/Smart objects/Close contents without saving",
-    "smartCloseContents",
-    "layer-smart-contents",
-  ],
-  [
-    "Image/Layer/Smart objects/Transform…",
-    "smartTransform",
-    "layer-smart-edit",
-  ],
-  [
-    "Image/Layer/Smart objects/Replace contents…",
-    "smartReplaceContents",
-    "layer-smart-edit",
-  ],
-  [
-    "Image/Layer/Smart objects/Relink to file…",
-    "smartRelink",
-    "layer-smart-link",
-  ],
-  [
-    "Image/Layer/Smart objects/Update from file…",
-    "smartUpdateLinked",
-    "layer-smart-link",
-  ],
-  ["Image/Layer/Smart objects/Embed linked", "smartEmbed", "layer-smart-link"],
-  [
-    "Image/Layer/Smart objects/Export contents…",
-    "smartExportContents",
-    "layer-smart-link",
-  ],
-  [
-    "Image/Layer/Smart objects/Place selected page items",
-    "smartPlacePageItems",
-    "layer-smart-place",
-  ],
-  // Engine ADR 1099 — the open PSD's layers onto the page as frames.
-  [
-    "Image/Layer/Place layers as frames",
-    "placeLayersAsFrames",
-    "layer-place-frames",
-  ],
-  // Photoshop's Layer menu (WP5.3).
-  ["Image/Layer/New/Layer via copy", "layerViaCopy", "layer"],
-  ["Image/Layer/New/Layer via cut", "layerViaCut", "layer"],
-  ["Image/Layer/New fill layer/Solid color…", "newFillSolid", "layer-new-fill"],
-  ["Image/Layer/New fill layer/Gradient…", "newFillGradient", "layer-new-fill"],
-  ["Image/Layer/New fill layer/Pattern…", "newFillPattern", "layer-new-fill"],
-  [
-    "Image/Layer/New adjustment layer/Brightness–contrast…",
-    "newAdjustmentBrightnessContrast",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Levels…",
-    "newAdjustmentLevels",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Curves…",
-    "newAdjustmentCurves",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Exposure…",
-    "newAdjustmentExposure",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Vibrance…",
-    "newAdjustmentVibrance",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Hue–saturation…",
-    "newAdjustmentHueSaturation",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Color balance…",
-    "newAdjustmentColorBalance",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Black & white…",
-    "newAdjustmentBlackWhite",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Photo filter…",
-    "newAdjustmentPhotoFilter",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Channel mixer…",
-    "newAdjustmentChannelMixer",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Color lookup…",
-    "newAdjustmentColorLookup",
-    "layer-new-adjustment",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Invert",
-    "newAdjustmentInvert",
-    "layer-new-adjustment-2",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Posterize…",
-    "newAdjustmentPosterize",
-    "layer-new-adjustment-2",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Threshold…",
-    "newAdjustmentThreshold",
-    "layer-new-adjustment-2",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Gradient map…",
-    "newAdjustmentGradientMap",
-    "layer-new-adjustment-2",
-  ],
-  [
-    "Image/Layer/New adjustment layer/Selective color…",
-    "newAdjustmentSelectiveColor",
-    "layer-new-adjustment-2",
-  ],
-  [
-    "Image/Layer/Layer style/Blending options…",
-    "blendingOptions",
-    "layer-style",
-  ],
-  [
-    "Image/Layer/Layer style/Bevel and emboss…",
-    "layerStyleBevel",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Stroke…",
-    "layerStyleStroke",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Inner shadow…",
-    "layerStyleInnerShadow",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Inner glow…",
-    "layerStyleInnerGlow",
-    "layer-style-effects",
-  ],
-  ["Image/Layer/Layer style/Satin…", "layerStyleSatin", "layer-style-effects"],
-  [
-    "Image/Layer/Layer style/Color overlay…",
-    "layerStyleColorOverlay",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Gradient overlay…",
-    "layerStyleGradientOverlay",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Pattern overlay…",
-    "layerStylePatternOverlay",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Outer glow…",
-    "layerStyleOuterGlow",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Drop shadow…",
-    "layerStyleDropShadow",
-    "layer-style-effects",
-  ],
-  [
-    "Image/Layer/Layer style/Copy layer style",
-    "copyLayerStyle",
-    "layer-style-clipboard",
-  ],
-  [
-    "Image/Layer/Layer style/Paste layer style",
-    "pasteLayerStyle",
-    "layer-style-clipboard",
-  ],
-  [
-    "Image/Layer/Layer style/Clear layer style",
-    "clearLayerStyle",
-    "layer-style-clipboard",
-  ],
-  ["Image/Layer/Layer style/Global light…", "globalLight", "layer-style-light"],
-  [
-    "Image/Layer/Layer style/Hide all effects",
-    "toggleEffects",
-    "layer-style-light",
-  ],
-  [
-    "Image/Layer/Layer style/Scale effects…",
-    "scaleEffects",
-    "layer-style-light",
-  ],
-  ["Image/Layer/Rasterize", "rasterizeLayer", "layer-raster"],
-  ["Image/Layer/Link with layer below", "linkLayers", "layer-link"],
-  ["Image/Layer/Unlink", "unlinkLayer", "layer-link"],
-  ["Image/Layer/Align/Left edges", "alignLeft", "layer-align"],
-  ["Image/Layer/Align/Horizontal centres", "alignHCenter", "layer-align"],
-  ["Image/Layer/Align/Right edges", "alignRight", "layer-align"],
-  ["Image/Layer/Align/Top edges", "alignTop", "layer-align-v"],
-  ["Image/Layer/Align/Vertical centres", "alignVCenter", "layer-align-v"],
-  ["Image/Layer/Align/Bottom edges", "alignBottom", "layer-align-v"],
-  [
-    "Image/Layer/Distribute/Horizontal centres",
-    "distributeHorizontal",
-    "layer-distribute",
-  ],
-  [
-    "Image/Layer/Distribute/Vertical centres",
-    "distributeVertical",
-    "layer-distribute",
-  ],
-  ["Image/Layer/Layer comps/New layer comp", "newLayerComp", "layer-comps"],
-  ["Image/Layer/Merge down", "mergeDown", "layer-merge"],
-  ["Image/Layer/Merge group", "mergeGroup", "layer-merge"],
-  ["Image/Layer/Merge visible", "mergeVisible", "layer-merge"],
-  ["Image/Layer/Stamp visible", "stampVisible", "layer-merge"],
-  ["Image/Layer/Flatten image", "flattenImage", "layer-merge"],
-
-  ["Image/Selection/Select all", "selectAll", "sel"],
-  ["Image/Selection/Deselect", "deselect", "sel"],
-  ["Image/Selection/Invert", "invertSelection", "sel"],
-  ["Image/Selection/Feather…", "featherSelection", "sel-edit"],
-  ["Image/Selection/From luminosity channel", "channelToSelection", "sel-conv"],
-  ["Image/Selection/Select subject", "selectSubject", "sel-select"],
-  ["Image/Selection/Select sky", "selectSky", "sel-select"],
-  ["Image/Selection/Color range…", "colorRange", "sel-select"],
-  ["Image/Selection/Focus area…", "focusArea", "sel-select"],
-  ["Image/Selection/Select and mask…", "selectAndMask", "sel-refine"],
-  ["Image/Selection/Quick mask", "quickMask", "sel-refine"],
-  ["Image/Selection/Grow", "grow", "sel-grow"],
-  ["Image/Selection/Similar", "similar", "sel-grow"],
-  ["Image/Selection/Save selection", "saveSelection", "sel-channel"],
-  ["Image/Selection/Load selection…", "loadSelection", "sel-channel"],
-  ["Image/Selection/Make work path", "makeWorkPath", "sel-channel"],
-
-  // WP5.11 (ADR 476) — Layer ▸ Vector Mask and the Paths panel's verbs.
-  ["Image/Layer/Vector mask/Reveal all", "vectorMaskRevealAll", "vmask-add"],
-  ["Image/Layer/Vector mask/Hide all", "vectorMaskHideAll", "vmask-add"],
-  [
-    "Image/Layer/Vector mask/Current path",
-    "vectorMaskCurrentPath",
-    "vmask-add",
-  ],
-  ["Image/Layer/Vector mask/Delete", "vectorMaskDelete", "vmask-edit"],
-  [
-    "Image/Layer/Vector mask/Enable or disable",
-    "vectorMaskToggle",
-    "vmask-edit",
-  ],
-  ["Image/Layer/Vector mask/Invert", "vectorMaskInvert", "vmask-edit"],
-  ["Image/Layer/Vector mask/Rasterize", "vectorMaskRasterize", "vmask-edit"],
-  ["Image/Paths/Fill path", "fillPath", "paths"],
-  ["Image/Paths/Stroke path", "strokePath", "paths"],
-  ["Image/Paths/Save work path", "saveWorkPath", "paths-save"],
-
-  ["Image/Generate/Generate image\u2026", "generateImage", "gen"],
-  ["Image/Generate/Generative fill\u2026", "generativeFill", "gen"],
-  ["Image/Generate/Generative expand\u2026", "generativeExpand", "gen"],
-  ["Image/Generate/Remove selection", "removeHq", "gen-remove"],
-  ["Image/Generate/Remove background", "removeBackground", "gen-remove"],
-  ["Image/Generate/Sky replacement", "skyReplacement", "gen-preset"],
-  ["Image/Generate/Colorize", "colorize", "gen-preset"],
-  ["Image/Generate/Skin smoothing", "skinSmoothing", "gen-preset"],
-  ["Image/Filter/Neural filters/Super zoom", "superZoom", "filter-neural"],
-  [
-    "Image/Filter/Neural filters/JPEG artifact removal",
-    "jpegArtifacts",
-    "filter-neural",
-  ],
-  ["Image/Fill/Gradient…", "fillSelection", "fill"],
-  ["Image/Fill/Noise…", "fillNoise", "fill"],
-  ["Image/Fill/Content-aware", "contentAwareFill", "fill"],
-  ["Image/Fill/Foreground color", "fillForeground", "fill"],
-  ["Image/Fill/Define pattern", "definePattern", "fill-pattern"],
-  ["Image/Fill/Pattern", "fillPattern", "fill-pattern"],
-  ["Image/Filter/Shape blur", "shapeBlur", "filter"],
-  [
-    "Image/Filter/Convert for smart filters",
-    "convertForSmartFilters",
-    "filter-smart",
-  ],
-  ["Image/Filter/Blur/Gaussian blur…", "filterGaussianBlur", "filter-blur"],
-  ["Image/Filter/Blur/Box blur…", "filterBoxBlur", "filter-blur"],
-  ["Image/Filter/Blur/Average", "average", "filter-blur"],
-  ["Image/Filter/Blur/Surface blur…", "filterSurfaceBlur", "filter-blur"],
-  ["Image/Filter/Blur/Motion blur…", "filterMotionBlur", "filter-blur"],
-  ["Image/Filter/Blur/Radial blur…", "filterRadialBlur", "filter-blur"],
-  ["Image/Filter/Blur/Lens blur…", "filterLensBlur", "filter-blur"],
-  ["Image/Filter/Noise/Add noise…", "filterAddNoise", "filter-noise"],
-  ["Image/Filter/Noise/Despeckle…", "filterDespeckle", "filter-noise"],
-  [
-    "Image/Filter/Noise/Dust & scratches…",
-    "filterDustScratches",
-    "filter-noise",
-  ],
-  ["Image/Filter/Noise/Median…", "filterMedian", "filter-noise"],
-  ["Image/Filter/Noise/Reduce noise…", "filterReduceNoise", "filter-noise"],
-  ["Image/Filter/Other/High pass…", "filterHighPass", "filter-other"],
-  ["Image/Filter/Other/Maximum…", "filterMaximum", "filter-other"],
-  ["Image/Filter/Other/Minimum…", "filterMinimum", "filter-other"],
-  ["Image/Filter/Other/Offset…", "filterOffset", "filter-other"],
-  [
-    "Image/Filter/Sharpen/Smart sharpen…",
-    "filterSmartSharpen",
-    "filter-sharpen",
-  ],
-  ["Image/Filter/Stylize/Emboss…", "filterEmboss", "filter-stylize"],
-  ["Image/Filter/Stylize/Find edges…", "filterFindEdges", "filter-stylize"],
-  [
-    "Image/Filter/Stylize/Glowing edges…",
-    "filterGlowingEdges",
-    "filter-stylize",
-  ],
-  ["Image/Filter/Pixelate/Mosaic…", "filterMosaic", "filter-pixelate"],
-
-  [
-    "Image/Filter/Filter Gallery/Paint daubs…",
-    "filterPaintDaubs",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Poster edges…",
-    "filterPosterEdges",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Film grain…",
-    "filterFilmGrain",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Spatter…",
-    "filterSpatter",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Crosshatch…",
-    "filterCrosshatch",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Bas relief…",
-    "filterBasRelief",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Photocopy…",
-    "filterPhotocopy",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Stained glass…",
-    "filterStainedGlass",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Glass…",
-    "filterGlass",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Texturizer…",
-    "filterTexturizer",
-    "filter-filter-gallery",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Halftone pattern…",
-    "filterHalftone",
-    "filter-filter-gallery",
-  ],
-  ["Image/Filter/Adjust/Gradient map…", "filterGradientMap", "filter-adjust"],
-  [
-    "Image/Filter/Adjust/Selective color…",
-    "filterSelectiveColour",
-    "filter-adjust",
-  ],
-  // WP5.2: the families, the galleries and the no-dialog filters.
-  ["Image/Filter/Filter gallery…", "filterGallery", "filter-workspace"],
-  ["Image/Filter/Distort/Displace…", "filterDisplace", "filter-distort"],
-  [
-    "Image/Filter/Distort/Polar coordinates…",
-    "filterPolarCoordinates",
-    "filter-distort",
-  ],
-  ["Image/Filter/Distort/Ripple…", "filterRipple", "filter-distort"],
-  ["Image/Filter/Distort/Shear…", "filterShear", "filter-distort"],
-  ["Image/Filter/Distort/ZigZag…", "filterZigzag", "filter-distort"],
-  ["Image/Filter/Render/Clouds…", "filterClouds", "filter-render"],
-  [
-    "Image/Filter/Render/Difference clouds…",
-    "filterDifferenceClouds",
-    "filter-render",
-  ],
-  ["Image/Filter/Render/Fibers…", "filterFibers", "filter-render"],
-  ["Image/Filter/Render/Lens flare…", "filterLensFlare", "filter-render"],
-  [
-    "Image/Filter/Render/Lighting effects…",
-    "filterLightingEffects",
-    "filter-render",
-  ],
-  ["Image/Filter/Stylize/Wind…", "filterWind", "filter-stylize"],
-  ["Image/Filter/Stylize/Extrude…", "filterExtrude", "filter-stylize"],
-  ["Image/Filter/Stylize/Tiles…", "filterTiles", "filter-stylize"],
-  [
-    "Image/Filter/Stylize/Trace contour…",
-    "filterTraceContour",
-    "filter-stylize",
-  ],
-  [
-    "Image/Filter/Pixelate/Crystallize…",
-    "filterCrystallize",
-    "filter-pixelate",
-  ],
-  [
-    "Image/Filter/Pixelate/Pointillize…",
-    "filterPointillize",
-    "filter-pixelate",
-  ],
-  ["Image/Filter/Pixelate/Mezzotint…", "filterMezzotint", "filter-pixelate"],
-  [
-    "Image/Filter/Pixelate/Color halftone…",
-    "filterColorHalftone",
-    "filter-pixelate",
-  ],
-  [
-    "Image/Filter/Adjust/Shadows–highlights…",
-    "filterShadowsHighlights",
-    "filter-adjust",
-  ],
-  ["Image/Filter/Adjust/HDR toning…", "filterHdrToning", "filter-adjust"],
-  ["Image/Filter/Adjust/Match color…", "filterMatchColor", "filter-adjust"],
-  ["Image/Filter/Adjust/Replace color…", "filterReplaceColor", "filter-adjust"],
-  ["Image/Filter/Adjust/Develop…", "filterDevelop", "filter-adjust"],
-  [
-    "Image/Filter/Filter Gallery/Colored pencil…",
-    "filterColoredPencil",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Cutout…",
-    "filterCutout",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Dry brush…",
-    "filterDryBrush",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Fresco…",
-    "filterFresco",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Neon glow…",
-    "filterNeonGlow",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Palette knife…",
-    "filterPaletteKnife",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Plastic wrap…",
-    "filterPlasticWrap",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Rough pastels…",
-    "filterRoughPastels",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Smudge stick…",
-    "filterSmudgeStick",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Sponge…",
-    "filterSponge",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Underpainting…",
-    "filterUnderpainting",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Watercolor…",
-    "filterWatercolor",
-    "filter-gallery-artistic",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Accented edges…",
-    "filterAccentedEdges",
-    "filter-gallery-strokes",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Angled strokes…",
-    "filterAngledStrokes",
-    "filter-gallery-strokes",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Dark strokes…",
-    "filterDarkStrokes",
-    "filter-gallery-strokes",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Ink outlines…",
-    "filterInkOutlines",
-    "filter-gallery-strokes",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Sprayed strokes…",
-    "filterSprayedStrokes",
-    "filter-gallery-strokes",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Sumi-e…",
-    "filterSumiE",
-    "filter-gallery-strokes",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Diffuse glow…",
-    "filterDiffuseGlow",
-    "filter-gallery-distort",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Ocean ripple…",
-    "filterOceanRipple",
-    "filter-gallery-distort",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Chalk & charcoal…",
-    "filterChalkCharcoal",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Charcoal…",
-    "filterCharcoal",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Chrome…",
-    "filterChrome",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Conté crayon…",
-    "filterConteCrayon",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Graphic pen…",
-    "filterGraphicPen",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Note paper…",
-    "filterNotePaper",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Plaster…",
-    "filterPlaster",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Reticulation…",
-    "filterReticulation",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Stamp…",
-    "filterStamp",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Torn edges…",
-    "filterTornEdges",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Water paper…",
-    "filterWaterPaper",
-    "filter-gallery-sketch",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Craquelure…",
-    "filterCraquelure",
-    "filter-gallery-texture",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Grain…",
-    "filterGrain",
-    "filter-gallery-texture",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Mosaic tiles…",
-    "filterMosaicTiles",
-    "filter-gallery-texture",
-  ],
-  [
-    "Image/Filter/Filter Gallery/Patchwork…",
-    "filterPatchwork",
-    "filter-gallery-texture",
-  ],
-  [
-    "Image/Filter/Blur gallery/Field blur…",
-    "filterFieldBlur",
-    "filter-blur-gallery",
-  ],
-  [
-    "Image/Filter/Blur gallery/Iris blur…",
-    "filterIrisBlur",
-    "filter-blur-gallery",
-  ],
-  [
-    "Image/Filter/Blur gallery/Tilt-shift…",
-    "filterTiltShift",
-    "filter-blur-gallery",
-  ],
-  [
-    "Image/Filter/Blur gallery/Path blur…",
-    "filterPathBlur",
-    "filter-blur-gallery",
-  ],
-  [
-    "Image/Filter/Blur gallery/Spin blur…",
-    "filterSpinBlur",
-    "filter-blur-gallery",
-  ],
-  ["Image/Filter/Stylize/Solarize", "solarize", "filter-stylize"],
-  ["Image/Filter/Pixelate/Facet", "facet", "filter-pixelate"],
-  ["Image/Filter/Adjust/Desaturate", "desaturate", "filter-adjust"],
-  ["Image/Filter/Adjust/Equalize", "equalize", "filter-adjust"],
-  [
-    "Image/Layer/New adjustment layer/Develop…",
-    "newAdjustmentDevelop",
-    "layer-new-adjustment-2",
-  ],
-
-  ["Image/Apply crop", "commitCrop", "crop"],
-  ["Image/Apply perspective crop", "commitPerspectiveCrop", "crop"],
-  // WP5.6 — Photoshop's Filter ▸ Liquify….
-  ["Image/Filter/Liquify…", "filterLiquify", "filter-liquify"],
-  ["Image/Set type", "setType", "type"],
-  // WP5.10 — type layers.
-  ["Image/Type/Warp text…", "warpText", "type-layer"],
-  ["Image/Type/Rasterize type layer", "rasterizeType", "type-layer"],
-  ["Image/Type/Paint text into layer", "paintTextIntoLayer", "type-layer"],
-  ["Image/Load brush library (.abr)…", "loadBrushLibrary", "brush"],
-  ["Image/Brush/Brush settings", "openBrushSettings", "brush-panels"],
-  ["Image/Brush/Brush presets", "openBrushPresets", "brush-panels"],
-  ["Image/Brush/Define brush preset…", "defineBrushPreset", "brush-presets"],
-  ["Image/Brush/Import brush presets…", "importBrushPresets", "brush-presets"],
-  [
-    "Image/Brush/Export brush presets (.abr)…",
-    "exportBrushPresetsAbr",
-    "brush-presets",
-  ],
-  [
-    "Image/Brush/Export brush presets (.json)…",
-    "exportBrushPresetsJson",
-    "brush-presets",
-  ],
-  [
-    "Image/Brush/Lock transparent pixels",
-    "toggleLockTransparent",
-    "brush-lock",
-  ],
-
-  // Image ADR 477 — Photoshop's History panel menu and Edit ▸ Presets.
-  ["Image/History/New snapshot", "newSnapshot", "history"],
-  ["Image/History/History options…", "historyOptions", "history"],
-  ["Image/Presets/Preset manager…", "presetManager", "presets"],
-
-  ["Image/Commit edits to the document", "commitImage", "commit"],
-
-  ["Image/File/Apply adjustments to the file", "applyToFile", "file"],
-  ["Image/File/Save the adjusted file", "saveToFile", "file"],
-  ["Image/File/Export as…", "exportAs", "file"],
-
-  // These two convert between the DOCUMENT's paths and the image's
-  // selection, so they belong beside the host's selection verbs rather
-  // than buried three levels into a plugin menu.
-  ["Edit/Free transform", "freeTransform", "img-transform"],
-  // WP5.6 — Photoshop's Edit ▸ Transform ▸ Distort / Perspective / Warp,
-  // Edit ▸ Puppet Warp and Edit ▸ Content-Aware Scale.
-  ["Edit/Transform/Free distort", "transformDistort", "img-transform"],
-  ["Edit/Transform/Perspective", "transformPerspective", "img-transform"],
-  ["Edit/Transform/Warp…", "transformWarp", "img-transform"],
-  ["Edit/Puppet warp…", "puppetWarp", "img-warp"],
-  ["Edit/Content-aware scale…", "contentAwareScale", "img-warp"],
-  ["Edit/Selection to path", "selectionToPath", "img-sel-conv"],
-  ["Edit/Path to selection", "pathToSelection", "img-sel-conv"],
-
-  // WP5.8 — Photoshop's Edit ▸ Content-Aware Fill… (the workspace) and
-  // the Clone Source panel.
-  ["Edit/Content-aware fill…", "contentAwareFillWorkspace", "img-fill"],
-  ["Image/Clone source", "openCloneSource", "retouch"],
-];
-
-/** Register every entry; one Disposable drops them all. */
-export function contributeMenu(host: BundleHost): Disposable {
+/** Register every entry and the menu's own command, Back to frame,
+ *  through `command` (activate.ts's, which gives it its typed twin); one
+ *  Disposable drops them all. */
+export function contributeMenu(
+  host: BundleHost,
+  command: (c: CommandContribution) => Disposable,
+): Disposable {
   const handles: Disposable[] = [];
-  const perGroup = new Map<string, number>();
-  for (const [path, suffix, group] of ENTRIES) {
-    const n = (perGroup.get(group) ?? 0) + 1;
-    perGroup.set(group, n);
+  // Back to frame (editor ADR 1248): leave the image for the frame that
+  // holds it. The context's exit hands pending pixels to the document
+  // (`exitPolicy: "commit-if-safe"`, `onExit` commits), so nothing is
+  // lost. It answers whether a context was left: `false` when the image
+  // is not being edited or the host cannot leave from a command, and such
+  // a host is offered no row.
+  handles.push(
+    command({
+      id: `${C}.backToFrame`,
+      title: t(CMD.backToFrame),
+      category: "Image",
+      handler: () => host.shell.exitEditContext({ commit: true }),
+    }),
+  );
+  const canLeave = host.supports("shell.exitEditContext@1");
+  let order = 0;
+  for (const [path, suffix, group, formerPaths, where] of ENTRIES) {
+    order += 10;
+    if (suffix === "backToFrame" && !canLeave) continue;
     handles.push(
       host.contribute.menu({
         path,
         command: `${C}.${suffix}`,
         group,
-        order: n * 10,
+        order,
+        formerPaths,
+        ...(where === IN_IMAGE
+          ? { scope: { editContext: "rasterImage" } }
+          : {}),
       }),
     );
   }

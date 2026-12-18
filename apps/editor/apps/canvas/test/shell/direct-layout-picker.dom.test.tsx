@@ -19,7 +19,7 @@
 
 // All panels in the Direct Layout workspace (the brief's 07.01; editor ADR
 // 1251, SH-2): the whole PagedShell in happy-dom over the real engine. One
-// picker opens from Window ▸ All panels…, the shelf and a group's "+"; it
+// picker opens from Window ▸ Find panel…, the shelf and a group's "+"; it
 // shows each panel's owner and where it is; choosing an open panel shows
 // and focuses its existing tab, never a second one, and leaves the dock's
 // width, the panel's own state and the text selection as they were;
@@ -257,7 +257,7 @@ describe("All panels (DL-07.01)", () => {
     await press("Enter");
     expect(shell.q('[data-dl-dock="right"]')).toBeNull();
 
-    // Once from Window ▸ All panels…
+    // Once from Window ▸ Find panel…
     await act(async () => {
       await shell.registries().commands.invoke("paged.workspace.allPanels");
     });

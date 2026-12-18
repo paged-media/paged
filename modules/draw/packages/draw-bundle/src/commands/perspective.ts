@@ -17,7 +17,7 @@
  */
 
 // THE PERSPECTIVE GRID — the grid store, its overlay layer, the artwork
-// link, and the commands (View ▸ Perspective grid, Object ▸ Perspective).
+// link, and the commands (Draw ▸ Perspective, its Perspective grid among them).
 //
 // THE GRID IS PER PAGE and lives in the EIGHTH `.paged` container part,
 // `perspective-grid.json` (`{ v: 1, grids: { <pageId>: PerspectiveGrid } }`),

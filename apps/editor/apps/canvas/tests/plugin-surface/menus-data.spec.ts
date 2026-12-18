@@ -19,8 +19,8 @@
 
 // PLUGIN MENUS — paged.data (modules/data/packages/data-bundle/src/menu.ts).
 //
-// Seven entries: Object ▸ Insert data binding… (filed under Insert ▸ Data
-// binding…) and six under the Data menu, which the bar folds into
+// Seven entries: Insert ▸ Fields and data ▸ Data binding… (it was Object ▸
+// Insert data binding…) and six under the Data menu, which the bar folds into
 // Plugins ▸ Data. The document here has no data source, so the three verbs
 // that act on one (refresh, place, capture) are asserted to run and nothing
 // more; their effect on a bound document is the data suite's.
@@ -58,12 +58,12 @@ test.describe.serial("plugin menus — paged.data", () => {
     await close();
   });
 
-  test("Object/Insert data binding… — Insert ▸ Data binding… opens the data workspace at Bind fields", async () => {
-    covers("menu:Object/Insert data binding…");
-    await expectGreyedAndInert(bare, "Object/Insert data binding…");
+  test("Insert/Fields and data/Data binding… — Insert ▸ Data binding… opens the data workspace at Bind fields", async () => {
+    covers("menu:Insert/Fields and data/Data binding…");
+    await expectGreyedAndInert(bare, "Insert/Fields and data/Data binding…");
     const out = await clickEntry(
       live,
-      "Object/Insert data binding…",
+      "Insert/Fields and data/Data binding…",
       "media.paged.data.command.defineBinding",
     );
     expect(out.shell).toEqual([

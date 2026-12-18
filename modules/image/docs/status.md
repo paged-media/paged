@@ -30,7 +30,7 @@ What `paged.image` ships and what it does not, read from the code on `main`, 202
   runs it on the GPU, within the selection if there is one, and shows it inside the frame.
   Sliders preview live on a resampled proxy; full resolution follows when they rest.
 - **Filters and fills.** Each one-shot filter opens one generic Filter dialog
-  (`glue/src/filters.ts`, `panels/sections/filter-dialog.tsx`; Image ▸ Filter ▸ … and the
+  (`glue/src/filters.ts`, `panels/sections/filter-dialog.tsx`; Image ▸ Filters ▸ … and the
   panel's buttons): every parameter of its kernel as a slider, an angle dial, a choice, a
   switch or a colour, previewed on the canvas — on a resampled proxy while a value moves
   (one-layer image, no selection; px lengths scaled with it), at full resolution when it
@@ -107,7 +107,7 @@ What `paged.image` ships and what it does not, read from the code on `main`, 202
   chin and forehead sliders that run as Liquify strokes) and Generative fill's reference images
   (the Links panel's smart objects, up to ten) are in [ADR 486](adr/486-ml-followups.md).
 - **Transform and warp** ([ADR 483](adr/483-transform-and-warp-on-pixels.md)). Free Transform
-  of a layer or a selection, with Edit ▸ Transform ▸ Free distort and Perspective opening the box
+  of a layer or a selection, with Image ▸ Transform pixels ▸ Free distort and Perspective opening the box
   in that mode; Warp… (the fifteen styles or a custom mesh dragged on the canvas,
   `geom.warp_mesh`); Puppet Warp… (pins on an as-rigid-as-possible mesh, Rigid / Normal /
   Distort); Filter ▸ Liquify… (Forward Warp, Reconstruct, Smooth, Twirl both ways, Pucker, Bloat,
@@ -177,8 +177,9 @@ What `paged.image` ships and what it does not, read from the code on `main`, 202
   fields; `glue/src/panels/properties-panel.ts`). In the `rasterImage` context the bundle
   answers the host's Layers panel (the raster stack, groups as tree rows) and, while the type
   tool is in hand, the host's Character panel, whose raster-type settings are writable
-  (`glue/src/binding-provider/`). A top-level `Image` menu carries the commands; the
-  selection-to-path pair sits in `Edit` (`glue/src/menu.ts`). Tool shortcuts: crop `shift+x`,
+  (`glue/src/binding-provider/`). A top-level `Image` menu carries the commands, in the Direct
+  Layout order (Back to frame first; the host's Edit and View rows for the image joined it;
+  `glue/src/menu.ts`). Tool shortcuts: crop `shift+x`,
   rectangle and ellipse marquee `y` / `shift+y`, lasso `shift+l` (the polygonal lasso shares
   it), magic wand `shift+w`, brush `q`, pencil `shift+f`, eraser `shift+e`, clone stamp
   `shift+t`, healing brush `j`, raster type `shift+z`; the other tools share a slot and have
@@ -344,7 +345,7 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   bits, through the decode worker too ([ADR 479](adr/479-depth-and-colour-modes.md)). The layer
   stack, the fold, the panel's adjustment chain and Bake, undo, persistence, the layered PSD save
   and the 16-bit exporters keep the depth; an 8-bit tool's edit on a 16-bit layer lands at 16 bits
-  inside its damage. Image ▸ Mode ▸ 8/16 Bits/Channel converts every layer as one undo step. The
+  inside its damage. Image ▸ Color mode and proof ▸ 8/16 Bits/Channel converts every layer as one undo step. The
   kernels compute in f32 and store f16, so a 16-bit document keeps about 11 bits in the highlights
   through a kernel (2826 distinct levels on a 16384-level ramp under a Levels gamma of 2.2, where
   Photoshop keeps 16259 and an 8-bit document 184). The scene-layer item and tiles are 8-bit (the
@@ -355,7 +356,7 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   above 1, the frame shows them at exposure 0, and the layered save writes 32 bits (`Lr32`).
   Against Photoshop's own 32-bit document every offered separable blend is within 0.001; Linear
   Dodge clips at 1 where Photoshop's Add does not, and Hue/Color/Luminosity differ (recorded).
-- **Colour modes.** Image ▸ Mode ▸ Greyscale, RGB colour, CMYK colour and Lab colour convert every
+- **Colour modes.** Image ▸ Color mode and proof ▸ Greyscale, RGB colour, CMYK colour and Lab colour convert every
   layer through the engine's CMS (Gray Gamma 2.2, the session's CMYK profile, CIE Lab) and keep the
   document inside that mode: a pixel edit lands projected inside its damage. A CMYK document with
   a profile composites in its INKS — every layer as two ink planes, a CMYK file's layers with the
@@ -365,13 +366,13 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   style composites in RGB ([ADR 481](adr/481-n-channel-planes-and-the-ink-fold.md)). Grayscale and Lab documents fold in
   their stored numbers, Lab with Photoshop's chroma rule (ADR 484): within 1.9 ΔE p95 of
   Photoshop's merged Lab composite at 8 bits and 0.25 at 16 (the RGB fold was up to 43), grey
-  within 1.1 and 0.1; Hue and Saturation fold a Lab document in RGB. Image ▸ Mode ▸ Indexed
+  within 1.1 and 0.1; Hue and Saturation fold a Lab document in RGB. Image ▸ Color mode and proof ▸ Indexed
   Color… (Exact, Web, adaptive; no dither — our Web mapping is Photoshop's on every pixel of the
   sweep) and Multichannel flatten the image into the mode as one undo step and save as the one
   image Photoshop keeps; a Duotone file opens as its grey and keeps its specification (no Duotone
   conversion). Against Photoshop: greyscale and 16-bit Lab within 0.05 of a level,
   CMYK (Coated FOGRA39) and 8-bit Lab within 1.8 ΔE at the 99th percentile. CMYK without a profile
-  changes no colour, and the status says so. Image ▸ Proof shows Proof colours and the Gamut warning
+  changes no colour, and the status says so. Image ▸ Color mode and proof shows Proof colours and the Gamut warning
   (Gray Gamma 2.2 or the CMYK profile) on the preview without touching the document. The layered PSD
   save writes the document's mode and depth (ADR 481): Photoshop reopens a converted Grayscale,
   Lab, CMYK or 16-bit document with live layers; an adjustment layer or Blend If in a document

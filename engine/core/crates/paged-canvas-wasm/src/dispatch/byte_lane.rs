@@ -249,6 +249,8 @@ pub(super) fn detach_reply_bytes(kind: &mut WorkerToMainKind) -> Option<(&'stati
             ("idmlBytes", std::mem::take(&mut idml_bytes.0))
         }
         WorkerToMainKind::PagedExported { bytes } => ("bytes", std::mem::take(&mut bytes.0)),
+        // v92 — a package's files, one buffer.
+        WorkerToMainKind::PackagePlan(plan) => ("bytes", std::mem::take(&mut plan.bytes.0)),
         WorkerToMainKind::SwatchLibraryExported { ase_bytes } => {
             ("aseBytes", std::mem::take(&mut ase_bytes.0))
         }

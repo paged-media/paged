@@ -77,3 +77,15 @@ order, holding the same fields and drafts as the bar and the inspector; the fiel
 moves into it with its focus. Each group's ↗ opens its inspector section, and Customize pins and
 orders controls per context. The cockpit's one-row bar keeps "More…" and its focus return until
 the flip (ADR 1247).
+
+## Amendment (2026-12-18): the target's own section leads
+
+Direct Layout 15.07 (ADR 1248). The section a target is about opens the
+inspector: a placed picture leads with Picture (Adjust crop first, which
+enters the frame's content level, then the fitting rows; `picture-section.tsx`),
+before the frame's Transform; selected text leads with Character and
+Paragraph; an idle page with its page summary. The disclosure stays remembered
+per kind, so leaving a picture for a caret and coming back finds Picture open
+and the fit as it was. Output and Paths (22.03) join the frame's advanced
+sections, and a closed Output section badges an output exception on its header
+(`SectionDef.badges`).

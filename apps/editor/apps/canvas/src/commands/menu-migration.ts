@@ -134,12 +134,7 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "media.paged.slide.command.export",
     "File/Other formats/Export presentation…",
   ),
-  row(
-    "File/Package…",
-    "paged.soon.file-package-",
-    "File/Package for handoff…",
-    { reserved: true },
-  ),
+  row("File/Package…", "paged.file.package", "File/Package for handoff…"),
   row("File/Print…", "paged.file.print", "File/Print…"),
   row(
     "File/Save as template…",
@@ -991,15 +986,17 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
     "paged.panel.show.paged.section-options",
     "Window/Pages and layout/Numbering and section options",
   ),
+  // Page list and Spreads are views of the Pages module (Direct Layout
+  // PN-2; their panel ids are aliases of `paged.pages`).
   row(
     "Window/Object & Layout/Page list",
-    "paged.panel.show.paged.pages-list",
-    "Window/Pages and layout/Page list",
+    "paged.panel.show.paged.pages",
+    "Window/Pages",
   ),
   row(
     "Window/Object & Layout/Spreads",
-    "paged.panel.show.paged.spreads",
-    "Window/Pages and layout/Spreads",
+    "paged.panel.show.paged.pages",
+    "Window/Pages",
   ),
   row(
     "Window/Object & Layout/Align",
@@ -1143,9 +1140,10 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
     "View/Go to object tree",
     { also: ["Window/Document map/Objects"] },
   ),
+  // The Outline is the Document map's Headings (Direct Layout PN-2).
   row(
     "Window/Utilities/Outline",
-    "paged.panel.show.paged.outline",
+    "paged.panel.show.paged.document-map",
     "Window/Document map/Headings",
     { terms: ["Outline", "structure", "headings"] },
   ),
@@ -1191,23 +1189,195 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
   ),
 ];
 
+/** Rows chapter 33's group tables name anew as their submenu moves
+ *  ("File › Other formats: SVG page… · SVG selection… · Asset export…"),
+ *  where the submenu's move alone would keep the old words. */
+export const BRIEF_GROUP_RENAMES: readonly MenuMove[] = [
+  row(
+    "File/Export/SVG (page)…",
+    "paged.file.exportSvgPage",
+    "File/Other formats/SVG page…",
+  ),
+  row(
+    "File/Export/SVG (selection)…",
+    "paged.file.exportSvgSelection",
+    "File/Other formats/SVG selection…",
+  ),
+  row(
+    "File/Export/Asset Export…",
+    "paged.file.assetExport",
+    "File/Other formats/Asset export…",
+  ),
+  // "Move the Appearance opener into Appearance", then "Add fill, Add
+  // stroke and Clear appearance".
+  row(
+    "Object/Effects/Appearance…",
+    "paged.panel.show.paged.appearance",
+    "Object/Appearance/Appearance…",
+  ),
+  row(
+    "Object/Appearance/Clear",
+    "paged.appearance.clear",
+    "Object/Appearance/Clear appearance",
+  ),
+  // "Use sentence case."
+  row(
+    "Object/Collect for Export/As Multiple Assets",
+    "paged.assetExport.collectMultiple",
+    "Object/Collect for export/As multiple assets",
+  ),
+  row(
+    "Object/Collect for Export/As Single Asset",
+    "paged.assetExport.collectSingle",
+    "Object/Collect for export/As single asset",
+  ),
+];
+
 /** Rows the editor added after chapter 33, each at the address its own
  *  decision gives it. */
 export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
   // The Settings window (editor ADR 1252; the brief's 12.01).
   row("Edit/Settings…", "paged.settings.open", "Edit/Settings…"),
+  // The Direct Layout body's workspace rows (SH-1, SH-2), set into the
+  // chooser the brief's chapter 33 makes of Window ▸ Workspace: Find
+  // panel… replaces the Panels heading, Reset current workspace… sits at
+  // the bottom.
+  row("Window/All panels…", "paged.workspace.allPanels", "Window/Find panel…"),
+  row(
+    "Window/Workspace/Save workspace as…",
+    "paged.workspace.saveAs",
+    "Window/Workspace/Save workspace as…",
+  ),
+  row(
+    "Window/Workspace/Rename workspace…",
+    "paged.workspace.rename",
+    "Window/Workspace/Rename workspace…",
+  ),
+  row(
+    "Window/Workspace/Delete workspace",
+    "paged.workspace.delete",
+    "Window/Workspace/Delete workspace",
+  ),
+  row(
+    "Window/Undo workspace change",
+    "paged.workspace.undo",
+    "Window/Workspace/Undo workspace change",
+  ),
+  row(
+    "Window/Redo workspace change",
+    "paged.workspace.redo",
+    "Window/Workspace/Redo workspace change",
+  ),
+  row(
+    "Window/Move panel…",
+    "paged.workspace.movePanel",
+    "Window/Workspace/Move panel…",
+  ),
+  row(
+    "Window/Workspace/Reset workspace…",
+    "paged.workspace.reset",
+    "Window/Reset current workspace…",
+  ),
+  row(
+    "View/Focus workspace options…",
+    "paged.view.focusWorkspaceOptions",
+    "View/Focus workspace options…",
+  ),
+  // The rows chapter 08 adds beside the moves (08.01, 08.03, 08.04,
+  // 08.06, 08.10): a second route to a panel or command already in the
+  // menus, or a new action.
+  row(
+    "File/Export center",
+    "paged.panel.show.paged.export-center",
+    "File/Export center",
+  ),
+  row("Insert/Place image…", "paged.insert.placeImage", "Insert/Place image…"),
+  row("Object/Align", "paged.panel.show.paged.align", "Object/Align"),
+  row(
+    "Object/Frame fitting",
+    "paged.panel.show.paged.frame-fitting",
+    "Object/Frame fitting",
+  ),
+  row(
+    "Object/Text wrap",
+    "paged.panel.show.paged.text-wrap",
+    "Object/Text wrap",
+  ),
+  row(
+    "Layout/Master pages",
+    "paged.panel.show.paged.master-pages",
+    "Layout/Master pages",
+  ),
+  row(
+    "Layout/Document setup",
+    "paged.panel.show.paged.document-setup",
+    "Layout/Document setup",
+  ),
+  row(
+    "Help/Guides/Scripting the editor",
+    "paged.help.topic.scripting",
+    "Help/Guides/Scripting the editor",
+  ),
+  row(
+    "Help/Guides/Templates and fields",
+    "paged.help.topic.templates",
+    "Help/Guides/Templates and fields",
+  ),
+  row(
+    "Help/Guides/Built-in modules",
+    "paged.help.topic.plugins",
+    "Help/Guides/Built-in modules",
+  ),
+  row(
+    "Help/Diagnostics/Activity and errors",
+    "paged.panel.show.paged.problems",
+    "Help/Diagnostics/Activity and errors",
+  ),
+  row(
+    "Help/Copy version details",
+    "paged.help.copyVersion",
+    "Help/Copy version details",
+  ),
   // Direct Layout 13.11 — Save a working copy; the studies call it "Save a copy…".
   row("File/Save a copy…", "paged.file.saveCopy", "File/Save a copy…"),
+  // Direct Layout 15.01 — the Thumbnails' Append, beside Add page.
+  row("Layout/Append page", "paged.insert.appendPage", "Layout/Append page"),
+  // Direct Layout 18.05 — the document's settings in one dialog.
+  row(
+    "File/Publication setup…",
+    "paged.file.publicationSetup",
+    "File/Publication setup…",
+  ),
 ];
 
-/** The whole table: the entries, the details, then the editor's additions. */
+/** The whole table: the entries, the details, the group tables' new
+ *  names, then the editor's additions. */
 export const MENU_MIGRATION: readonly MenuMove[] = [
   ...BRIEF_MENU_ENTRIES,
   ...BRIEF_MENU_DETAILS,
+  ...BRIEF_GROUP_RENAMES,
   ...HOST_MENU_ADDITIONS,
 ];
 
 const byFrom = new Map(MENU_MIGRATION.map((m) => [m.from, m]));
+
+/** Every address the table sends a row to (its `to` and `also`), and the
+ *  submenus it sends rows into. */
+const destinations = new Set(
+  MENU_MIGRATION.flatMap((m) => [m.to, ...(m.also ?? [])]),
+);
+const destinationMenus = MENU_MIGRATION.filter((m) => m.kind === "submenu")
+  .flatMap((m) => [m.to, ...(m.also ?? [])])
+  .map((to) => `${to}/`);
+
+/** Whether `address` is where the table sends a row: a row's destination,
+ *  or a row inside a submenu's. */
+export function isMenuDestination(address: string): boolean {
+  return (
+    destinations.has(address) ||
+    destinationMenus.some((menu) => address.startsWith(menu))
+  );
+}
 
 /** The table's entry for an old address, if it lists that address. */
 export function menuMoveOf(address: string): MenuMove | undefined {
@@ -1223,6 +1393,8 @@ export function menuMoveOf(address: string): MenuMove | undefined {
 export function proposedAddress(address: string): string | null {
   const own = byFrom.get(address);
   if (own) return own.to;
+  // A row that moved (MN-3) is where the table sends it.
+  if (isMenuDestination(address)) return address;
   const segments = address.split("/");
   for (let n = segments.length - 1; n > 0; n--) {
     const parent = byFrom.get(segments.slice(0, n).join("/"));

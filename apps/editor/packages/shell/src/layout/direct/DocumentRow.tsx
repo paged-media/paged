@@ -59,6 +59,7 @@ import {
   pagesPhrase,
   usePageSelection,
 } from "../../state/page-selection";
+import { PAGED_FILE_PUBLICATION_SETUP } from "../../state/commands/new-document";
 import { useCurrentPage } from "../../state/use-current-page";
 import { useViewedSpread } from "../../state/viewed-spread";
 import { useWorkspaceAllocation } from "./allocation";
@@ -108,7 +109,7 @@ function Breadcrumb({ status }: { status?: string }) {
     <nav aria-label={strings.t(DL.breadcrumb)} data-dl-breadcrumb>
       <ol style={crumbsStyle}>
         <li style={crumbStyle}>
-          <DocumentChip status={status} />
+          <DocumentName status={status} />
         </li>
         {page.count > 0 && page.index >= 0 && (
           <li style={crumbStyle} data-dl-crumb="page">
@@ -162,6 +163,36 @@ function Separator() {
       aria-hidden
       style={{ color: "var(--pg-text-secondary)", flexShrink: 0 }}
     />
+  );
+}
+
+/** The document's name; where the editor offers Publication setup, the
+ *  name opens it (Direct Layout 18.05: the setup belongs to the
+ *  document). */
+function DocumentName({ status }: { status?: string }) {
+  const commands = useRegistryView(useRegistries().commands);
+  const paged = useOptionalPaged();
+  const command = commands.get(PAGED_FILE_PUBLICATION_SETUP);
+  if (!command || commands.offered?.(PAGED_FILE_PUBLICATION_SETUP) === false)
+    return <DocumentChip status={status} />;
+  return (
+    <button
+      type="button"
+      data-dl-publication-setup=""
+      title={command.title}
+      disabled={
+        !entryApplies(
+          undefined,
+          PAGED_FILE_PUBLICATION_SETUP,
+          commands,
+          () => paged,
+        )
+      }
+      onClick={() => void commands.invoke(PAGED_FILE_PUBLICATION_SETUP)}
+      style={nameButtonStyle}
+    >
+      <DocumentChip status={status} />
+    </button>
   );
 }
 
@@ -351,5 +382,19 @@ const chooserStyle: CSSProperties = {
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
   fontSize: 13,
+  cursor: "pointer",
+};
+
+const nameButtonStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  minWidth: 0,
+  padding: "2px 4px",
+  margin: "0 -4px",
+  border: "none",
+  borderRadius: 4,
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
   cursor: "pointer",
 };

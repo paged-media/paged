@@ -69,7 +69,7 @@ describe("find-model", () => {
           wholeWord: true,
           paragraphStyle: "ParagraphStyle/H",
           characterStyle: "CharacterStyle/E",
-          storyOnly: true,
+          scope: "story",
         },
         "u1",
       ),
@@ -82,6 +82,28 @@ describe("find-model", () => {
       characterStyle: "CharacterStyle/E",
       storyId: "u1",
     });
+  });
+
+  test("the scope: the publication, the caret's story, or the kept selection; nothing to search is null", () => {
+    const o = { ...DEFAULT_FIND_OPTIONS, find: "fold" };
+    expect(findSpecOf(o, "u1")).toEqual({ find: "fold" });
+    expect(findSpecOf({ ...o, scope: "story" }, "u1")).toEqual({
+      find: "fold",
+      storyId: "u1",
+    });
+    expect(findSpecOf({ ...o, scope: "story" }, null)).toBeNull();
+    const kept = { storyId: "u2", start: 4, end: 40 };
+    // The kept range, not the caret's story (going to a hit moves it).
+    expect(
+      findSpecOf({ ...o, scope: "selection", scopeRange: kept }, "u1"),
+    ).toEqual({ find: "fold", storyId: "u2", range: [4, 40] });
+    expect(findSpecOf({ ...o, scope: "selection" }, "u1")).toBeNull();
+    expect(
+      findSpecOf(
+        { ...o, scope: "selection", scopeRange: { ...kept, end: 4 } },
+        "u1",
+      ),
+    ).toBeNull();
   });
 
   test("find next goes on from the selection, across stories, wrapping", () => {

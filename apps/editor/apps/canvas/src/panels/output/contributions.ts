@@ -22,15 +22,18 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { AssetExportPanel, ContractPanel } from "../lazy-panels";
-import { AttributesPanel } from "./attributes-panel";
-import { ConstraintsPanel } from "./constraints-panel";
+import {
+  AssetExportPanel,
+  AttributesPanel,
+  ConstraintsPanel,
+  ContractPanel,
+  PreflightPanel,
+  PublicationHealthPanel,
+  SeparationsPanel,
+} from "../lazy-panels";
 import { ExportCenterPanel } from "./export-center-panel";
 import { ExportInspectorPanel, OutputsPanel } from "./export-views";
 import { ExportTaggingPanel } from "./export-tagging-panel";
-import { PreflightPanel } from "./preflight-panel";
-import { PublicationHealthPanel } from "./publication-health-panel";
-import { SeparationsPanel } from "./separations-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

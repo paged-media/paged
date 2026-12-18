@@ -92,7 +92,7 @@ test("layers", async ({ page }) => {
 test("pages", async ({ page }) => {
   const { d } = await seed(page);
   await d.openPanel("paged.pages");
-  const tiles = page.locator('button[title^="Jump to page"]');
+  const tiles = page.locator("button[data-page-tile]");
   await expect(tiles.nth(3)).toBeVisible();
   const out: Sample[] = [];
   for (let i = 0; i < ROUNDS; i++) {

@@ -192,4 +192,52 @@ describe("Navigator: the panel", () => {
     await h.act(() => fireEvent.change(slider, { target: { value: "500" } }));
     expect(h.paged.camera.camera.scale).toBeCloseTo(Math.sqrt(0.05 * 40));
   });
+
+  test("arrow keys on the view pan only the view, by a tenth (Shift: a half); Back returns to where the panning began", async () => {
+    covers("panel:paged.navigator");
+    const h = await mount();
+    await fitPage(h, 0);
+    await h.act(() =>
+      h.paged.camera.setCamera({ ...h.paged.camera.camera, scale: 4 }),
+    );
+    const start = h.paged.camera.camera;
+    const view = q(h, "[data-navigator-view]");
+    expect(view.tabIndex).toBe(0);
+    // Each arrow is taken: its default prevented and its propagation
+    // stopped, so the editor's key listeners (on the document, where the
+    // canvas nudges a selection) never see it.
+    const press = async (key: string, shiftKey = false) => {
+      const ev = new KeyboardEvent("keydown", {
+        key,
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      let stopped = false;
+      const stop = ev.stopPropagation.bind(ev);
+      ev.stopPropagation = () => {
+        stopped = true;
+        stop();
+      };
+      await h.act(() => view.dispatchEvent(ev));
+      return stopped && ev.defaultPrevented;
+    };
+    const taken: boolean[] = [];
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowDown"])
+      taken.push(await press(key));
+    taken.push(await press("ArrowLeft", true));
+    expect(taken).toEqual([true, true, true, true]);
+    const now = h.paged.camera.camera;
+    expect(now.scale).toBe(4);
+    expect(now.tx).toBeCloseTo(start.tx - 0.2 * VIEW[0] + 0.5 * VIEW[0]);
+    expect(now.ty).toBeCloseTo(start.ty - 0.1 * VIEW[1]);
+    // One return point for the whole run of keys.
+    expect(h.paged.camera.navigation.state().back).toBe(1);
+    const back = h.paged.camera.navigation.back(h.paged.camera.peekCamera())!;
+    expect([back.scale, back.tx, back.ty]).toEqual([
+      start.scale,
+      start.tx,
+      start.ty,
+    ]);
+  });
 });

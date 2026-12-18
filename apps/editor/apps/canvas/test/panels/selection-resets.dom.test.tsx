@@ -106,31 +106,34 @@ describe("Table: drafts follow the cell and the table", () => {
   const text = (h: H, selector: string) =>
     h.root.querySelector(selector)?.textContent ?? null;
 
-  test("a span typed on one cell: another cell starts at 1 × 1", async () => {
+  test("a merge proposal typed on one cell: another cell starts from its own span", async () => {
     const h = await mount();
     await enter(h, 0, 0);
-    await h.typeInto(
-      h.root.querySelector<HTMLInputElement>('[data-num-input="row-span"]')!,
-      "2",
-    );
-    expect(text(h, "[data-cell-span]")).toBe("2 × 1");
-    await enter(h, 0, 1);
+    const rows = () =>
+      h.root.querySelector<HTMLInputElement>('[data-num-input="merge-rows"]')!;
+    await h.typeInto(rows(), "2");
+    expect(rows().value).toBe("2");
+    // A proposal is not the span: nothing was merged.
     expect(text(h, "[data-cell-span]")).toBe("1 × 1");
+    await enter(h, 0, 1);
+    expect(rows().value).toBe("1");
   });
 
-  test("a header row added, then the table left and entered again: the count starts at 0", async () => {
+  test("a header row added, then the table left and entered again: the count is the table's", async () => {
     const h = await mount();
     await enter(h, 0, 1);
     await h.click(
       h.root.querySelector('[data-cockpit-action="insert-header-row"]')!,
     );
     expect(text(h, "[data-header-count]")).toBe("1");
-    // Another cell of the same table keeps the count.
+    // Another cell of the same table reads the same count.
     await enter(h, 1, 1);
     expect(text(h, "[data-header-count]")).toBe("1");
+    // The count is read back from the table, not kept by the panel: the
+    // header row is still there when the table is entered again.
     await h.enterTable(null);
     await enter(h, 0, 1);
-    expect(text(h, "[data-header-count]")).toBe("0");
+    expect(text(h, "[data-header-count]")).toBe("1");
   });
 });
 

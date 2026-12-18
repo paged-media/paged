@@ -21,8 +21,9 @@
 // selection the canvas sets on a Type-tool click into a cell). Cell and
 // table properties are object-model fields on `cell:<table>/<r>,<c>` and
 // `table:<id>`; structure edits (rows, columns, header / footer, spans)
-// are table ops. Each control: the exact message sent, the model reading
-// it back, the panel showing it.
+// are table ops. The panel shows them in four views (Cell, Row / column,
+// Table, Text); each test opens the view its control is in. Each control:
+// the exact message sent, the model reading it back, the panel showing it.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -69,6 +70,10 @@ const btn = (h: H, id: string) =>
 const num = (h: H, id: string) =>
   q<HTMLInputElement>(h, `[data-num-input="${id}"]`);
 
+/** Open one of the panel's four views. */
+const view = (h: H, id: "cell" | "rowColumn" | "table" | "text") =>
+  h.click(q(h, `[data-table-view-tab="${id}"]`));
+
 /** Mutations since `from`, the ops alone. */
 const ops = (h: H, from: number) =>
   h.mutations(from).map((m) => (m as { op: string }).op);
@@ -98,8 +103,11 @@ describe("Table: states", () => {
     await enter(h);
     // Counted from 1, in words (the wire's row 0, column 1).
     expect(text(h, "[data-table-cell-address]")).toBe("Row 1, Column 2");
-    expect(text(h, "[data-cell-row]")).toBe("1");
-    expect(text(h, "[data-cell-col]")).toBe("2");
+    expect(text(h, "[data-active-range-name]")).toBe("Row 1, Column 2");
+    // The Cell view leads; the other three are a tab away.
+    expect(
+      q(h, '[data-table-view-tab="cell"]').getAttribute("aria-selected"),
+    ).toBe("true");
     expect(text(h, "[data-table-dims]")).toBe("2 × 2");
     expect(q<HTMLSelectElement>(h, "[data-cell-fill-select]").value).toBe("");
     expect(q<HTMLSelectElement>(h, "[data-cell-vjustify-select]").value).toBe(
@@ -195,6 +203,7 @@ describe("Table: cell properties", () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h);
+    await view(h, "text");
     const from = h.mark();
     await h.choose(q(h, "[data-cell-vjustify-select]"), "CenterAlign");
     expect(h.mutations(from)).toEqual([
@@ -253,6 +262,7 @@ describe("Table: cell properties", () => {
         value: h.scene.cellStyle,
       }),
     ] as never);
+    await view(h, "table");
     from = h.mark();
     await h.choose(
       q(h, '[data-apply-select="apply-table-style"]'),
@@ -274,6 +284,7 @@ describe("Table: cell properties", () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h);
+    await view(h, "rowColumn");
     let from = h.mark();
     await h.choose("rowStartRow", "NextPage");
     expect(h.mutations(from)).toEqual([
@@ -294,6 +305,7 @@ describe("Table: cell properties", () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h, 0, 1);
+    await view(h, "rowColumn");
     let from = h.mark();
     await h.typeInto("rows[0].height", "20");
     const height = h.mutations(from) as unknown as Array<{
@@ -327,6 +339,7 @@ describe("Table: structure", () => {
       covers("panel:paged.table");
       const h = await mount();
       await enter(h, 1, 1);
+      await view(h, "rowColumn");
       const from = h.mark();
       await h.click(btn(h, id));
       expect(h.mutations(from)).toEqual([
@@ -351,6 +364,7 @@ describe("Table: structure", () => {
       covers("panel:paged.table");
       const h = await mount();
       await enter(h);
+      await view(h, "table");
       const from = h.mark();
       await h.click(btn(h, id));
       expect(h.mutations(from)).toEqual([
@@ -368,6 +382,9 @@ describe("Table: structure", () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h);
+    await view(h, "table");
+    // No header row: nothing to remove.
+    expect(btn(h, "remove-header-row").disabled).toBe(true);
     await h.click(btn(h, "insert-header-row"));
     const from = h.mark();
     await h.click(btn(h, "remove-header-row"));
@@ -376,12 +393,10 @@ describe("Table: structure", () => {
     expect(text(h, "[data-table-total-rows]")).toBe("2");
   });
 
-  test("Merge 2×2 spans the cell over four; Split returns it to one", async () => {
+  test("Merge: a proposal of 2 × 2 spans the cell over four; Split returns it to one", async () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h, 0, 0);
-    let from = h.mark();
-    await h.click(btn(h, "merge-cells"));
     const span = (rowSpan: number, columnSpan: number) => ({
       op: "setCellSpan",
       args: {
@@ -393,6 +408,17 @@ describe("Table: structure", () => {
         columnSpan,
       },
     });
+    // The proposal is typed, not written.
+    let from = h.mark();
+    await h.typeInto(num(h, "merge-rows"), "2");
+    await h.typeInto(num(h, "merge-columns"), "2");
+    expect(h.mutations(from)).toEqual([]);
+    expect(text(h, "[data-cell-span]")).toBe("1 × 1");
+    expect(btn(h, "merge-cells").textContent).toBe(
+      "Merge Rows 1–2, columns 1–2",
+    );
+    // The covered cells are empty: the merge is the span alone.
+    await h.click(btn(h, "merge-cells"));
     expect(h.mutations(from)).toEqual([span(2, 2)] as never);
     expect(text(h, "[data-cell-span]")).toBe("2 × 2");
     from = h.mark();
@@ -401,12 +427,13 @@ describe("Table: structure", () => {
     expect(text(h, "[data-cell-span]")).toBe("1 × 1");
   });
 
-  test("Row span typed as 2: one setCellSpan of 2 × 1", async () => {
+  test("Merge: two rows proposed, one setCellSpan of 2 × 1", async () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h, 0, 0);
     const from = h.mark();
-    await h.typeInto(num(h, "row-span"), "2");
+    await h.typeInto(num(h, "merge-rows"), "2");
+    await h.click(btn(h, "merge-cells"));
     expect(h.mutations(from)).toEqual([
       {
         op: "setCellSpan",
@@ -420,12 +447,16 @@ describe("Table: structure", () => {
         },
       },
     ] as never);
+    expect(await h.get(cellAddr(h, 0, 0), "rowSpan")).toMatchObject({
+      value: 2,
+    });
   });
 
   test("Delete table removes it from its story", async () => {
     covers("panel:paged.table", "command:paged.core.deleteTable");
     const h = await mount();
     await enter(h);
+    await view(h, "table");
     const from = h.mark();
     await h.click(btn(h, "delete-table"));
     expect(h.mutations(from)).toEqual([
@@ -448,6 +479,7 @@ describe("Table: structure", () => {
     covers("panel:paged.table");
     const h = await mount();
     await enter(h);
+    await view(h, "table");
     await h.click(btn(h, "delete-table"));
     await h.settle();
     expect(q(h, "[data-table-panel]").getAttribute("data-table-panel")).toBe(

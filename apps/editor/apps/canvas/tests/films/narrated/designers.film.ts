@@ -272,7 +272,7 @@ film("designers", async (k) => {
     head = frame!.storyId!;
     await pointer.click(await at(hx, hy), { targetWidth: 40 });
     await k.key("End");
-    await menu(k, ["Type", "Glyphs…"]);
+    await menu(k, ["Type", "Glyphs"]);
     await press(k, page.locator('[data-glyph="†"]:visible').first());
     await expect
       .poll(async () =>
@@ -302,7 +302,7 @@ film("designers", async (k) => {
     // height, a little more than the portrait's.
     const tall = ((right - left) * PHOTO_PX.height) / PHOTO_PX.width;
     const chooser = page.waitForEvent("filechooser");
-    await menu(k, ["File", "Place…"]);
+    await menu(k, ["File", "Place image…"]);
     k.chip("dolomites.jpg", "file");
     await (await chooser).setFiles(PHOTO);
     await k.hold(500);

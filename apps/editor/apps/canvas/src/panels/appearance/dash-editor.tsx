@@ -19,9 +19,8 @@
 
 // The Stroke panel's dash editor: Illustrator's "Dashed line" with up to
 // three dash/gap pairs, the four presets, and a read-back that follows the
-// selection. It edits `frameStrokeDashArray` beside the composition's
-// generic list field ("Dashes & arrows", any run typed as "6, 3"): that
-// field is the free-form entry, this is the structured one.
+// selection. It is the one editor of `frameStrokeDashArray` (Direct Layout
+// 18.22); Object Options keeps the path's raw, bindable list field.
 //
 // WHY HERE AND NOT IN paged.draw. The property is a page item's and this
 // panel is where a stroke is edited; paged.draw carried a second editor in
@@ -109,6 +108,12 @@ export function DashEditor() {
   const disabled = field.commit == null || (lengths == null && !mixed);
 
   const write = (next: number[]) => void field.commit?.(next);
+  // Going solid keeps the pattern it leaves, typed here or not, so that
+  // dashing the line again brings it back (Direct Layout 18.22).
+  const solid = () => {
+    if (read) setKept(padded(read.pairs));
+    write([]);
+  };
 
   const edit = (index: number, part: keyof DashPair, value: number) => {
     const next = pairs.map((p, i) =>
@@ -143,7 +148,9 @@ export function DashEditor() {
             type="button"
             data-dash-preset={p.key}
             disabled={disabled}
-            onClick={() => write([...p.lengths])}
+            onClick={() =>
+              p.lengths.length === 0 ? solid() : write([...p.lengths])
+            }
             className="h-[24px] rounded border border-input px-2 text-xs disabled:opacity-40"
           >
             {strings.t(p.label)}
@@ -157,7 +164,7 @@ export function DashEditor() {
           disabled={disabled}
           testId="dash-dashed"
           label={strings.t(M.dashed)}
-          onToggle={(on) => write(on ? dashLengthsFromPairs(kept) : [])}
+          onToggle={(on) => (on ? write(dashLengthsFromPairs(kept)) : solid())}
         />
         {strings.t(M.dashed)}
       </label>

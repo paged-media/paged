@@ -22,9 +22,9 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { CommentsPanel } from "./comments-panel";
 import { HistoryPanel } from "./history-panel";
 import {
+  CommentsPanel,
   ImportReportPanel,
   JournalPanel,
   LibraryPanel,
@@ -59,10 +59,9 @@ export const REVIEW_PANELS = {
     defaultDock: "right",
     defaultGroup: "cockpit",
     icon: "panel-paragraph",
-    // A story count beside a "coming soon" card: per-story status waits on
-    // the stories collection and a collaboration backend. Development
-    // builds only (ADR 207, amendment of 2026-12-17).
-    unbacked: true,
+    // Story status (Direct Layout 17.12): the selected story's live fit,
+    // chain, final frame, language and page growth, all read from the
+    // engine, so it ships (ADR 207, amendment of 2026-12-18).
   },
   outputReadiness: {
     id: "paged.output-readiness",
@@ -103,6 +102,11 @@ export const REVIEW_PANELS = {
     id: "paged.problems",
     get title() {
       return t(M.problems);
+    },
+    // Its former name, in English and the editor's language (Direct
+    // Layout PN-2, ADR 1248): the finder still answers it.
+    get aliases() {
+      return [...new Set(["Problems", t(M.formerProblems)])];
     },
     component: ProblemsPanel,
     defaultDock: "bottom",

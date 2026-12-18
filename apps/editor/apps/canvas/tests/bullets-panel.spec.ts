@@ -52,16 +52,11 @@ test.describe("W2.4 — Bullets & Numbering panel (partial-live)", () => {
     const root = page.locator('[data-bullets-panel="ready"]');
     await expect(root).toBeVisible();
     await expect(root.locator('[data-panel-status="partial"]')).toBeVisible();
-    // The live list-type toggle (paragraphListType) carries the IDML
-    // enum option values; the bullet glyph + numbering format are
-    // bound text fields.
-    await expect(root.locator("[data-toggle-group]")).toBeVisible();
-    await expect(
-      root.locator('[data-bullets-field="bullet-character"]'),
-    ).toBeVisible();
-    await expect(
-      root.locator('[data-bullets-field="numbering-format"]'),
-    ).toBeVisible();
+    // The current list above the proposed assignment (a draft: Numbers,
+    // Bullets or None), then the named lists.
+    await expect(root.locator("[data-current-list]")).toBeVisible();
+    await expect(root.locator("[data-bullets-kinds]")).toBeVisible();
+    await expect(root.locator("[data-list-definitions]")).toBeVisible();
   });
 });
 
@@ -83,13 +78,10 @@ test.describe("W2.10 — Bullets & Numbering list definitions (live CRUD)", () =
     await expect(rows.first().locator("[data-list-def-name]")).toHaveText(
       "Shared",
     );
-    // Continuity toggle reflects the fixture's
-    // ContinueNumbersAcrossStories=true.
+    // Continuity reads the fixture's ContinueNumbersAcrossStories=true.
     await expect(
       rows.first().locator("[data-list-def-continuity]"),
-    ).toHaveAttribute("aria-checked", "true");
-    // The applied-list read-back honest seam is present.
-    await expect(defs.locator("[data-applied-readback-seam]")).toBeVisible();
+    ).toHaveAttribute("data-list-def-continuity", "continue");
   });
 
   test("AC-BN-LD-3 — continuity toggle flips and re-reads from the model @feat:editor-shell.panels.bullets-numbering @level:happy", async ({
@@ -98,11 +90,19 @@ test.describe("W2.10 — Bullets & Numbering list definitions (live CRUD)", () =
     const row = page
       .locator('[data-list-definitions="ready"] [data-list-def]')
       .first();
-    const toggle = row.locator("[data-list-def-continuity]");
-    await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await toggle.click();
-    // The collection re-fetches after the editNumberingList mutation;
-    // the toggle reflects the new model value.
-    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    const continuity = row.locator("[data-list-def-continuity]");
+    await expect(continuity).toHaveAttribute(
+      "data-list-def-continuity",
+      "continue",
+    );
+    // Named list options: the switch is a draft, Save writes it.
+    await row.locator("[data-list-def-options]").click();
+    await row.locator("[data-named-list-across-stories]").click();
+    await row.locator('[data-cockpit-action="named-list-save"]').click();
+    // The collection re-fetches after the editNumberingList mutation.
+    await expect(continuity).toHaveAttribute(
+      "data-list-def-continuity",
+      "restart",
+    );
   });
 });

@@ -48,9 +48,9 @@ afterEach(async () => {
 const blank = async () =>
   (ed = await createHeadlessEditor({ blank: [612, 792] }));
 
-async function run(e: HeadlessEditor, command: string) {
+async function run(e: HeadlessEditor, command: string, payload?: unknown) {
   const before = await e.dump();
-  const outcome = await e.invoke(command);
+  const outcome = await e.invoke(command, payload);
   await e.idle();
   return { before, after: await e.dump(), outcome };
 }
@@ -153,6 +153,17 @@ describe("pages", () => {
     await expectOneUndoStep(e, before);
   });
 
+  test("Append page adds a page after the last one, a count of 2 adds two; each one undo step", async () => {
+    covers("command:paged.insert.appendPage");
+    const e = await blank();
+    const one = await run(e, "paged.insert.appendPage");
+    expect((one.after.collections.pages as unknown[]).length).toBe(2);
+    await expectOneUndoStep(e, one.before);
+    const two = await run(e, "paged.insert.appendPage", { count: 2 });
+    expect((two.after.collections.pages as unknown[]).length).toBe(3);
+    await expectOneUndoStep(e, two.before);
+  });
+
   test("Delete page removes the page in view; one undo step restores it with its items", async () => {
     covers("command:paged.insert.deletePage");
     ed = await createHeadlessEditor({ idml: gestureFixture("targets") });
@@ -231,16 +242,19 @@ describe("pages", () => {
     await expectOneUndoStep(e, before);
   });
 
-  test("the only page is refused, in words", async () => {
+  // Direct Layout 18.18: in a one-page document Delete page does not
+  // apply, and says why; nothing reaches the engine.
+  test("the only page: Delete page does not apply, and says why", async () => {
     covers("command:paged.insert.deletePage");
     const e = await blank();
-    const { before, after } = await run(e, "paged.insert.deletePage");
+    const { before, after, outcome } = await run(e, "paged.insert.deletePage");
+    expect(outcome).toBeUndefined();
     expect(dumpDiff(before, after)).toEqual([]);
-    expect(e.problems().map((p) => p.message)).toEqual([
-      expect.stringMatching(
-        /^Delete page refused: this is the document's only page/,
-      ),
-    ]);
+    const command = e.registries.commands.get("paged.insert.deletePage")!;
+    expect(command.applicability!(e.editor)).toEqual({
+      state: "disabled",
+      reason: expect.stringMatching(/^this is the document's only page/),
+    });
   });
 });
 

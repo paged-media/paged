@@ -32,7 +32,9 @@ import {
   useContentSelection,
   useSelection,
   useEditContextStack,
+  tableCellElementId,
   type PagedEditor,
+  type TableCellSelection,
   AI_ASK_COMMAND,
   openAssistant,
   setAssistantOpener,
@@ -57,11 +59,14 @@ import { mlServiceOf } from "../ml/scope";
 import { buildTransformCommands } from "../commands/transform-commands";
 import { FIND_COMMANDS, FIND_KEYBINDINGS } from "../find/find-commands";
 import { GLOBAL_LIGHT_COMMANDS } from "../panels/appearance/global-light-dialog";
+import { INSERT_TABLE_DIALOG_COMMANDS } from "../commands/insert/table-dialog";
 import { buildViewCommands, VIEW_KEYBINDINGS } from "../commands/view-commands";
 import { openViewPreferences } from "../panels/view/view-preferences-dialog";
 import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
 import { buildCreateGuidesCommands } from "../panels/pages/create-guides-dialog";
 import { buildPrintCommands } from "./print-pdf";
+import { buildPackageCommands } from "./package/package-command";
+import { buildPublicationSetupCommands } from "./publication-setup/publication-setup-command";
 import { exportIdmlCopy, workingFileOf } from "./idml-copy";
 import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
@@ -135,6 +140,8 @@ import { buildAssetExportCommands } from "../asset-export/commands";
 import { buildVerbCommands } from "../commands/verb-commands";
 import {
   addPage,
+  appendPage,
+  insertOptionsOf,
   buildInsertCommands,
   INSERT_DIAGNOSTIC_SOURCE,
   INSERT_KEYBINDINGS,
@@ -142,6 +149,7 @@ import {
   insertLine,
   insertRectangle,
   insertTable,
+  tableSizeOf,
   insertTextFrame,
   placeImage,
   pageTargetFor,
@@ -150,6 +158,13 @@ import {
   deleteCurrentPage,
 } from "../commands/insert";
 import { hostMenuRows } from "../commands/host-menu";
+import {
+  TARGET_DIAGNOSTIC_SOURCE,
+  buildTargetCommands,
+  templateAuthorFeature,
+} from "../commands/target-commands";
+import { relinkFromPicker } from "../document/relink";
+import { cellAabb } from "../panels/tables/cell-geometry";
 import { buildEffectMenuCommands } from "../commands/effect-menu";
 import type { ProblemsStore } from "../panels/review/problems-store";
 import { recordCompatReport } from "../panels/review/compatibility-report-store";
@@ -216,6 +231,11 @@ export interface CanvasCommandContext {
   currentContentSelection: () => ReturnType<
     typeof useContentSelection
   >["contentSelection"];
+  /** The Table panel's cell selection, when a provider holds one. */
+  currentTableSelection?: () => {
+    cell: TableCellSelection | null;
+    selectCell(cell: TableCellSelection): void;
+  } | null;
 }
 
 /** SDK Phase 4 — register the canvas app's commands, menu items and key
@@ -236,6 +256,7 @@ export function registerCanvasCommands({
   currentEditContext,
   currentSelection,
   currentContentSelection,
+  currentTableSelection,
 }: CanvasCommandContext): () => void {
   const pageSizes = handle?.pageSizesPt ?? [];
   const rects = layoutPages(pageSizes, handle?.pageOriginsPt);
@@ -684,7 +705,8 @@ export function registerCanvasCommands({
     rectangle: freshInsert((p) => insertRectangle(p, insertReport)),
     ellipse: freshInsert((p) => insertEllipse(p, insertReport)),
     line: freshInsert((p) => insertLine(p, insertReport)),
-    table: freshInsert((p) => insertTable(p, insertReport)),
+    table: (p, payload) =>
+      freshInsert((q) => insertTable(q, insertReport, tableSizeOf(payload)))(p),
     // IMG-2 — Place's errors (a file it cannot read) are reported where
     // the user sees them, not only into a panel nobody has open.
     placeImage: (p, dropped) => {
@@ -713,7 +735,14 @@ export function registerCanvasCommands({
         report: insertReport,
       })(p, payload);
     },
-    newPage: freshInsert((p) => addPage(p, insertReport)),
+    newPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return addPage(p, insertReport, insertOptionsOf(payload));
+    },
+    appendPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return appendPage(p, insertReport, insertOptionsOf(payload));
+    },
     facingPages: (p, facing) => {
       problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
       return setFacingPages(p, insertReport, facing);
@@ -729,6 +758,9 @@ export function registerCanvasCommands({
   const printCommands = buildPrintCommands({
     sourceName: () => sourceName ?? null,
   });
+  // File ▸ Package… (Direct Layout 13.22).
+  const packageCommands = buildPackageCommands();
+  const publicationSetupCommands = buildPublicationSetupCommands();
   const saveCopy = saveCopyCommands(saveDoors);
   const transformEachDialogCommands = buildTransformEachDialogCommands(
     (paged) =>
@@ -847,6 +879,60 @@ export function registerCanvasCommands({
     },
     openPreferences: (paged) => openViewPreferences(scopeOf(paged)),
   });
+  // Direct Layout MN-3 — the commands the target-typed context menus and
+  // the brief's menus name: text, picture, selection, table cell, page.
+  const targetCommands = buildTargetCommands({
+    report: (severity, message) =>
+      problemsSink.publish(TARGET_DIAGNOSTIC_SOURCE, "target", [
+        { severity, message, source: "target" },
+      ]),
+    clear: () => problemsSink.clear(TARGET_DIAGNOSTIC_SOURCE),
+    role: () => instance.role.get(),
+    addressOf: (id) => instance.services.objects.addressOfElement(id),
+    tableCell: () => {
+      const cell = currentTableSelection?.()?.cell ?? null;
+      return cell
+        ? {
+            storyId: cell.storyId,
+            tableId: cell.tableId,
+            row: cell.row,
+            col: cell.col,
+          }
+        : null;
+    },
+    selectTableCell: (cell) => {
+      const tables = currentTableSelection?.();
+      if (!tables) return;
+      const base: TableCellSelection = {
+        ...cell,
+        // Until the geometry answers: the panel works, the outline waits.
+        pageId: "" as TableCellSelection["pageId"],
+        frameBounds: null,
+        cellRect: null,
+      };
+      tables.selectCell(base);
+      void client
+        .elementGeometry([tableCellElementId(base)])
+        .then(([item]) => {
+          if (item?.pageId)
+            tables.selectCell({
+              ...base,
+              pageId: item.pageId,
+              cellRect: cellAabb(item),
+            });
+        })
+        .catch(() => {
+          /* the cell's outline waits; the cell is selected */
+        });
+    },
+    replacePicture: async (paged, frame) => {
+      await relinkFromPicker(paged as PagedEditor, frame);
+    },
+  });
+  const releaseTemplateRule = templateAuthorFeature(
+    registries.features,
+    instance.role,
+  );
   const cmdDisposables = [
     ...commands,
     ...aiCommands,
@@ -873,11 +959,14 @@ export function registerCanvasCommands({
     ...barcodeCommands,
     ...alignCommands,
     ...GLOBAL_LIGHT_COMMANDS,
+    ...INSERT_TABLE_DIALOG_COMMANDS,
     // Editor ADR 309 — Object ▸ Effects ▸ <group> ▸ <effect>.
     ...buildEffectMenuCommands(),
     ...transformEachDialogCommands,
     ...createGuidesCommands,
     ...printCommands,
+    ...packageCommands,
+    ...publicationSetupCommands,
     ...reflectCommands,
     ...buildBatchCommands(),
     ...viewCommands,
@@ -892,6 +981,7 @@ export function registerCanvasCommands({
     ...FIND_COMMANDS,
     // ADR 323 §4 — the typed core commands' menu / palette doors.
     ...buildCoreCommandEntries(),
+    ...targetCommands,
     ...saveCopy,
   ].map((c) => registries.commands.register(c));
   const unregisterSaveDoors = registerSaveDoors(saveDoors, registries);
@@ -916,6 +1006,7 @@ export function registerCanvasCommands({
     ...A11Y_KEYBINDINGS,
   ].map((k) => registries.keybindings.register(k));
   return () => {
+    releaseTemplateRule();
     for (const d of cmdDisposables) d.dispose();
     for (const d of menuDisposables) d.dispose();
     for (const d of keyDisposables) d.dispose();

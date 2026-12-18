@@ -22,6 +22,7 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
+import { StoriesPanel } from "../lazy-panels";
 import { ArticlesPanel } from "./articles-panel";
 import { BookmarksPanel } from "./bookmarks-panel";
 import { CrossReferencesPanel } from "./cross-references-panel";
@@ -29,8 +30,6 @@ import { FIND_RESULTS_PANEL, FindResultsPanel } from "../../find/find-ui";
 import { HyperlinksPanel } from "./hyperlinks-panel";
 import { LayersPanel } from "./layers-panel";
 import { LinksPanel } from "./links-panel";
-import { OutlinePanel } from "./outline-panel";
-import { StoriesPanel } from "./stories-panel";
 import { TreePanel } from "./tree-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
@@ -106,15 +105,8 @@ export const STRUCTURE_PANELS = {
     defaultDock: "left",
     defaultGroup: "structure",
   },
-  outline: {
-    id: "paged.outline",
-    get title() {
-      return t(M.outline);
-    },
-    component: OutlinePanel,
-    defaultDock: "left",
-    defaultGroup: "structure",
-  },
+  // `paged.outline` is retired: the document map's Structure lens holds
+  // the headings (Direct Layout PN-2, `deprecated-ids.json`).
   tree: {
     id: "paged.tree",
     get title() {

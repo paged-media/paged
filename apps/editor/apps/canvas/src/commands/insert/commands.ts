@@ -25,6 +25,7 @@ import type { PlaceDropPayload } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import {
+  PAGED_INSERT_APPEND_PAGE,
   PAGED_INSERT_DELETE_PAGE,
   PAGED_INSERT_ELLIPSE,
   PAGED_INSERT_FACING_PAGES,
@@ -38,7 +39,7 @@ import {
 } from "./ids";
 import { insertApplies } from "./guards";
 import { isPlaceDropPayload } from "./place-image";
-import { facingOf } from "./pages";
+import { deletePageApplies, facingOf } from "./pages";
 
 /** The seven closures a host binds to the seven commands. Each
  *  receives the LIVE `PagedEditor` the registry materialises at
@@ -48,7 +49,8 @@ export interface InsertCommandHandlers {
   rectangle: (paged: PagedEditor) => unknown | Promise<unknown>;
   ellipse: (paged: PagedEditor) => unknown | Promise<unknown>;
   line: (paged: PagedEditor) => unknown | Promise<unknown>;
-  table: (paged: PagedEditor) => unknown | Promise<unknown>;
+  /** `{ rows, cols }` (Insert ▸ Table…); absent: the default size. */
+  table: (paged: PagedEditor, payload?: unknown) => unknown | Promise<unknown>;
   /** `dropped`: a file dropped on the canvas and where (F-03). */
   placeImage: (
     paged: PagedEditor,
@@ -60,7 +62,16 @@ export interface InsertCommandHandlers {
     paged: PagedEditor,
     payload?: unknown,
   ) => unknown | Promise<unknown>;
-  newPage: (paged: PagedEditor) => unknown | Promise<unknown>;
+  /** Insert after the named page; `payload` is `{ count, master }`. */
+  newPage: (
+    paged: PagedEditor,
+    payload?: unknown,
+  ) => unknown | Promise<unknown>;
+  /** Append after the last page; `payload` as `newPage`'s. */
+  appendPage: (
+    paged: PagedEditor,
+    payload?: unknown,
+  ) => unknown | Promise<unknown>;
   deletePage: (paged: PagedEditor) => unknown | Promise<unknown>;
   /** `facing` absent: toggle (engine ADR 1312). */
   facingPages: (
@@ -91,8 +102,22 @@ export function buildInsertCommands(
     cmd(PAGED_INSERT_RECTANGLE, t(M.insertRectangle), handlers.rectangle),
     cmd(PAGED_INSERT_ELLIPSE, t(M.insertEllipse), handlers.ellipse),
     cmd(PAGED_INSERT_LINE, t(M.insertLine), handlers.line),
-    cmd(PAGED_INSERT_TABLE, t(M.insertTable), handlers.table),
-    cmd(PAGED_INSERT_DELETE_PAGE, t(M.deletePage), handlers.deletePage),
+    {
+      ...cmd(PAGED_INSERT_TABLE, t(M.insertTable), handlers.table),
+      handler: (paged, payload) =>
+        handlers.table(paged as PagedEditor, payload),
+    },
+    {
+      ...cmd(PAGED_INSERT_DELETE_PAGE, t(M.deletePage), handlers.deletePage),
+      // Direct Layout 18.18 — unavailable in a one-page document, and the
+      // menu and palette say why.
+      when: (state) => insertApplies(state) && deletePageApplies(state),
+      applicability: (state) => {
+        const needs = commandNeeds("document", "outsideContext")(state);
+        if (needs.state !== "here" || deletePageApplies(state)) return needs;
+        return { state: "disabled", reason: t(M.onlyPage) };
+      },
+    },
     {
       ...cmd(PAGED_INSERT_PLACE_IMAGE, t(M.placeImage), handlers.placeImage),
       handler: (paged, payload) =>
@@ -110,7 +135,16 @@ export function buildInsertCommands(
       handler: (paged, payload) =>
         handlers.generateImage(paged as PagedEditor, payload),
     },
-    cmd(PAGED_INSERT_NEW_PAGE, t(M.addPage), handlers.newPage),
+    {
+      ...cmd(PAGED_INSERT_NEW_PAGE, t(M.addPage), handlers.newPage),
+      handler: (paged, payload) =>
+        handlers.newPage(paged as PagedEditor, payload),
+    },
+    {
+      ...cmd(PAGED_INSERT_APPEND_PAGE, t(M.appendPage), handlers.appendPage),
+      handler: (paged, payload) =>
+        handlers.appendPage(paged as PagedEditor, payload),
+    },
     {
       ...cmd(PAGED_INSERT_FACING_PAGES, t(M.facingPages), handlers.facingPages),
       category: "Layout",

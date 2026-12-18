@@ -22,10 +22,9 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
+import { DataPanel, TemplatePanel } from "../lazy-panels";
 import { DataGridPanel, DataSourcePanel } from "./data-views";
-import { DataPanel } from "./data-panel";
 import { TemplateFormPanel } from "./template/form-panel";
-import { TemplatePanel } from "./template/template-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
@@ -90,6 +89,11 @@ export const DATA_PANELS = {
     id: "paged.data",
     get title() {
       return t(M.data);
+    },
+    // Its former name, in English and the editor's language (Direct
+    // Layout PN-2, ADR 1248): the finder still answers it.
+    get aliases() {
+      return [...new Set(["Data", t(M.formerData)])];
     },
     component: DataPanel,
     defaultDock: "bottom",

@@ -110,7 +110,7 @@ export {
   type DirectoryEntry,
   type SettingsPageId,
 } from "./settings/directory";
-export { SETTINGS_COMMAND } from "./settings/SettingsDialog";
+export { SETTINGS_COMMAND } from "./settings/settings-command";
 export { useSetting } from "./settings/use-bindings";
 export {
   DEFAULT_TEXT_SIZE,
@@ -185,7 +185,10 @@ export type { EpochSnapshot } from "./interaction/epochs";
 export type { TraceEntry } from "./interaction/trace";
 export { InteractionProvider } from "./interaction/interaction-provider";
 export { snapBypassHeld } from "./tools/snap-bypass";
-export { hoverPreselectContribution } from "./overlays/hover-preselect";
+export {
+  hoverPreselectContribution,
+  PICK_PREVIEW,
+} from "./overlays/hover-preselect";
 // Editor ADRs 1240, 1241 — what a previewed change will touch, outlined.
 export { previewTargetsContribution } from "./overlays/preview-targets";
 export {
@@ -558,14 +561,8 @@ export {
   type TableCellSelection,
 } from "./state/table-selection-context";
 
-// Concept 2 — the gradient ramp (pure; reused by the editor panel
-// and the FillStrokeCluster chips).
-export {
-  GradientRamp,
-  rampCss,
-  type GradientRampProps,
-  type RampStop,
-} from "./color/GradientRamp";
+// The gradient ramp, the swatch chooser and the colour destination line.
+export * from "./color/public";
 
 export {
   InstrumentationProvider,
@@ -773,6 +770,7 @@ export {
   currentFrameLevel,
   frameLevelDepth,
   frameLevels,
+  imageContentLevelOf,
   imageEditorOf,
   type FrameContentFacts,
   type FrameLevel,
@@ -833,6 +831,7 @@ export {
   applyDocumentSetup,
   buildNewDocumentDialogCommand,
   PAGED_FILE_NEW_DIALOG,
+  PAGED_FILE_PUBLICATION_SETUP,
   setupMutations,
 } from "./state/commands/new-document";
 export {
@@ -878,11 +877,6 @@ export {
 export { SaveStateController } from "./state/save-state-controller";
 export { SaveStatus, saveStatusLabel } from "./chrome/SaveStatus";
 export { openLibraryDocument } from "./state/open-library-document";
-// Editor ADR 1235 — the layout variant the open document is.
-export {
-  currentLibraryRef,
-  setCurrentLibraryRef,
-} from "./state/library-document";
 // Editor ADR 1236 — the publication's readiness against its contract.
 export {
   publicationReadinessOf,
@@ -968,11 +962,6 @@ export {
   issueMarkersOf,
   type IssueMarker,
 } from "./overlays/issue-markers";
-export {
-  onDocumentLoadLosses,
-  openFailureKey,
-  type DocumentLoadLosses,
-} from "./state/document-loader";
 // Editor ADR 1205 — what a dropped file will do, said before the drop.
 export {
   carriesFiles,
@@ -1086,6 +1075,7 @@ export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
+  pageSpan,
   pdfPreviewFacts,
   pdfReadiness,
   type PdfDocumentFacts,
@@ -1104,6 +1094,9 @@ export {
   fetchDefaultFontFaces,
   setDefaultFontUrls,
   DEFAULT_FONT_FAMILY,
+  onDocumentLoadLosses,
+  openFailureKey,
+  type DocumentLoadLosses,
   type DocumentLoaderCallbacks,
 } from "./state/document-loader";
 export {
@@ -1650,6 +1643,8 @@ export {
   type ObjectPropertyRequest,
   type ObjectTarget,
 } from "./catalog/object-model";
+// Direct Layout 16.02: the character style, held at a caret, for every surface.
+export * from "./catalog/character-style-property";
 export {
   PropertyField,
   PropertyFieldLeaf,
@@ -1738,22 +1733,20 @@ export {
   demoHighlight,
   demoResetOverlay,
   demoSetGuideSide,
-} from "./demo";
-export type {
-  DemoGuideSide,
-  Statement,
-  SessionState,
-  SessionStatus,
-  DemoSessionOptions,
-  CanvasHandleLike,
-  DemoGlobals,
-  AutomationOptions,
-  PagedScriptApi,
-  EditorAutomationApi,
-  DemoNarrationApi,
-  DemoInfoRequest,
-  RunResult,
-  ObjectAutomationApi,
+  type DemoGuideSide,
+  type Statement,
+  type SessionState,
+  type SessionStatus,
+  type DemoSessionOptions,
+  type CanvasHandleLike,
+  type DemoGlobals,
+  type AutomationOptions,
+  type PagedScriptApi,
+  type EditorAutomationApi,
+  type DemoNarrationApi,
+  type DemoInfoRequest,
+  type RunResult,
+  type ObjectAutomationApi,
 } from "./demo";
 export { ObjectModelError, buildObjectAutomation } from "./demo";
 
@@ -1783,6 +1776,8 @@ export {
   type WriteBackResult,
   type WriteFailureCode,
 } from "./state/open-file-handle";
+// Direct Layout 13.22 — a folder the user picks (Package for handoff).
+export * from "./state/directory-handle";
 // Direct Layout 13.11 and 13.12 — Save a working copy and Couldn't update
 // file: the questions the save asks and the doors the app answers with.
 export {
@@ -1818,12 +1813,16 @@ export {
   type IdentifiableFileHandle,
 } from "./state/document-source";
 
+// Editor ADR 1235: the layout variant the open document is
+// (`currentLibraryRef`).
 export {
   commitSave,
   currentLibraryDocument,
+  currentLibraryRef,
   getLibrary,
   libraryVersion,
   setCurrentLibraryDocument,
+  setCurrentLibraryRef,
   setLibrary,
   subscribeLibrary,
 } from "./state/library-document";

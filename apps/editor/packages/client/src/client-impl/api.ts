@@ -363,6 +363,52 @@ export interface IdmlExport {
   links: ExportedLinkWire[];
 }
 
+/** v92 (engine ADR 1392) — what {@link CanvasClient.packagePlan} answers:
+ *  the package of the open document, as the engine decides it for every
+ *  host (`paged package` writes the same files to disk). */
+export interface PackageContents {
+  /** The document's name, the files are named after. */
+  name: string;
+  /** Every file, in the order they are written: its path in the folder
+   *  (`/`-separated, `Links/logo.png`) and its bytes. `copyFrom` names a
+   *  file a host on a disk copies instead (never set for the editor). */
+  files: { path: string; bytes: Uint8Array; copyFrom: string | null }[];
+  report: PackageReport;
+  /** The report as `<name> Report.txt` holds it. */
+  reportText: string;
+}
+
+/** A package's report: what was collected and what was not. */
+export interface PackageReport {
+  /** The package's files of the document, by their path in it. */
+  document: string | null;
+  pdf: string | null;
+  paged: string | null;
+  links: {
+    fileName: string;
+    sourceUri: string;
+    /** `written` (the document's bytes), `copied` (the host's file),
+     *  `missing` or `notCollected`. */
+    status: string;
+    from: string | null;
+  }[];
+  fonts: {
+    family: string;
+    /** `copied`, `restricted` (a face's licence keeps it out),
+     *  `missing` (no face offered) or `notCollected`. */
+    status: string;
+    files: {
+      file: string;
+      style: string | null;
+      embedding: string | null;
+      copied: boolean;
+    }[];
+  }[];
+  inks: { name: string; convertToProcess?: boolean }[];
+  lost: LossEntry[];
+  moduleParts: string[];
+}
+
 /** What {@link CanvasClient.finishPdfExport} and
  *  {@link CanvasClient.exportPdf} answer. */
 export interface PdfExportResult {

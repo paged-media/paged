@@ -194,3 +194,321 @@ export function AssetExportPanel() {
     </Deferred>
   );
 }
+
+const Actions = lazy(() =>
+  import("./automation/actions-panel").then((m) => ({
+    default: m.ActionsPanel,
+  })),
+);
+export function ActionsPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <Actions {...props} />
+    </Deferred>
+  );
+}
+
+const Data = lazy(() =>
+  import("./data/data-panel").then((m) => ({ default: m.DataPanel })),
+);
+export function DataPanel() {
+  return (
+    <Deferred>
+      <Data />
+    </Deferred>
+  );
+}
+
+const Template = lazy(() =>
+  import("./data/template/template-panel").then((m) => ({
+    default: m.TemplatePanel,
+  })),
+);
+export function TemplatePanel() {
+  return (
+    <Deferred>
+      <Template />
+    </Deferred>
+  );
+}
+
+const Stories = lazy(() =>
+  import("./structure/stories-panel").then((m) => ({
+    default: m.StoriesPanel,
+  })),
+);
+export function StoriesPanel() {
+  return (
+    <Deferred>
+      <Stories />
+    </Deferred>
+  );
+}
+
+const PictureAdjustments = lazy(() =>
+  import("./appearance/picture-adjustments-panel").then((m) => ({
+    default: m.PictureAdjustmentsPanel,
+  })),
+);
+export function PictureAdjustmentsPanel() {
+  return (
+    <Deferred>
+      <PictureAdjustments />
+    </Deferred>
+  );
+}
+
+const ObjectOptions = lazy(() =>
+  import("./options/object-options-panel").then((m) => ({
+    default: m.ObjectOptionsPanel,
+  })),
+);
+export function ObjectOptionsPanel() {
+  return (
+    <Deferred>
+      <ObjectOptions />
+    </Deferred>
+  );
+}
+
+const Attributes = lazy(() =>
+  import("./output/attributes-panel").then((m) => ({
+    default: m.AttributesPanel,
+  })),
+);
+export function AttributesPanel() {
+  return (
+    <Deferred>
+      <Attributes />
+    </Deferred>
+  );
+}
+
+const Artboards = lazy(() =>
+  import("./pages/artboards-panel").then((m) => ({
+    default: m.ArtboardsPanel,
+  })),
+);
+export function ArtboardsPanel() {
+  return (
+    <Deferred>
+      <Artboards />
+    </Deferred>
+  );
+}
+
+const Comments = lazy(() =>
+  import("./review/comments-panel").then((m) => ({ default: m.CommentsPanel })),
+);
+export function CommentsPanel() {
+  return (
+    <Deferred>
+      <Comments />
+    </Deferred>
+  );
+}
+
+const Theme = lazy(() =>
+  import("./color/theme-panel").then((m) => ({ default: m.ThemePanel })),
+);
+export function ThemePanel() {
+  return (
+    <Deferred>
+      <Theme />
+    </Deferred>
+  );
+}
+
+const Bullets = lazy(() =>
+  import("./type/bullets-panel").then((m) => ({ default: m.BulletsPanel })),
+);
+export function BulletsPanel() {
+  return (
+    <Deferred>
+      <Bullets />
+    </Deferred>
+  );
+}
+
+const Table = lazy(() =>
+  import("./tables/table-panel").then((m) => ({ default: m.TablePanel })),
+);
+export function TablePanel() {
+  return (
+    <Deferred>
+      <Table />
+    </Deferred>
+  );
+}
+
+const Preflight = lazy(() =>
+  import("./output/preflight-panel").then((m) => ({
+    default: m.PreflightPanel,
+  })),
+);
+export function PreflightPanel() {
+  return (
+    <Deferred>
+      <Preflight />
+    </Deferred>
+  );
+}
+
+const PublicationHealth = lazy(() =>
+  import("./output/publication-health-panel").then((m) => ({
+    default: m.PublicationHealthPanel,
+  })),
+);
+export function PublicationHealthPanel() {
+  return (
+    <Deferred>
+      <PublicationHealth />
+    </Deferred>
+  );
+}
+
+const Separations = lazy(() =>
+  import("./output/separations-panel").then((m) => ({
+    default: m.SeparationsPanel,
+  })),
+);
+export function SeparationsPanel() {
+  return (
+    <Deferred>
+      <Separations />
+    </Deferred>
+  );
+}
+
+const Info = lazy(() =>
+  import("./inspector/info-panel").then((m) => ({ default: m.InfoPanel })),
+);
+export function InfoPanel() {
+  return (
+    <Deferred>
+      <Info />
+    </Deferred>
+  );
+}
+
+const Conditions = lazy(() =>
+  import("./type/conditions-panel").then((m) => ({
+    default: m.ConditionsPanel,
+  })),
+);
+export function ConditionsPanel() {
+  return (
+    <Deferred>
+      <Conditions />
+    </Deferred>
+  );
+}
+
+const ConditionSets = lazy(() =>
+  import("./type/condition-sets-panel").then((m) => ({
+    default: m.ConditionSetsPanel,
+  })),
+);
+export function ConditionSetsPanel() {
+  return (
+    <Deferred>
+      <ConditionSets />
+    </Deferred>
+  );
+}
+
+const TextFrameOptions = lazy(() =>
+  import("./type/text-frame-options-panel").then((m) => ({
+    default: m.TextFrameOptionsPanel,
+  })),
+);
+export function TextFrameOptionsPanel() {
+  return (
+    <Deferred>
+      <TextFrameOptions />
+    </Deferred>
+  );
+}
+
+const ConditionOptions = lazy(() =>
+  import("./type/condition-details").then((m) => ({
+    default: m.ConditionOptionsPanel,
+  })),
+);
+export function ConditionOptionsPanel() {
+  return (
+    <Deferred>
+      <ConditionOptions />
+    </Deferred>
+  );
+}
+
+const NumberingListOptions = lazy(() =>
+  import("./type/named-lists").then((m) => ({
+    default: m.NumberingListOptionsPanel,
+  })),
+);
+export function NumberingListOptionsPanel() {
+  return (
+    <Deferred>
+      <NumberingListOptions />
+    </Deferred>
+  );
+}
+
+const Fonts = lazy(() =>
+  import("./type/fonts-panel").then((m) => ({ default: m.FontsPanel })),
+);
+export function FontsPanel() {
+  return (
+    <Deferred>
+      <Fonts />
+    </Deferred>
+  );
+}
+
+const Glyphs = lazy(() =>
+  import("./type/glyphs-panel").then((m) => ({ default: m.GlyphsPanel })),
+);
+export function GlyphsPanel() {
+  return (
+    <Deferred>
+      <Glyphs />
+    </Deferred>
+  );
+}
+
+const Index = lazy(() =>
+  import("./type/index-panel").then((m) => ({ default: m.IndexPanel })),
+);
+export function IndexPanel() {
+  return (
+    <Deferred>
+      <Index />
+    </Deferred>
+  );
+}
+
+const Tabs = lazy(() =>
+  import("./type/tabs-panel").then((m) => ({ default: m.TabsPanel })),
+);
+export function TabsPanel() {
+  return (
+    <Deferred>
+      <Tabs />
+    </Deferred>
+  );
+}
+
+const Constraints = lazy(() =>
+  import("./output/constraints-panel").then((m) => ({
+    default: m.ConstraintsPanel,
+  })),
+);
+export function ConstraintsPanel() {
+  return (
+    <Deferred>
+      <Constraints />
+    </Deferred>
+  );
+}

@@ -28,6 +28,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { hostCommands } from "../../src/app/instance";
 import { JobCheckout } from "../../src/embed/checkout";
+import { TemplateFormPanel } from "../../src/panels/data/template/form-panel";
 import { setJobSession } from "../../src/embed/job-scope";
 import { createJobSession, type JobSession } from "../../src/embed/job-session";
 import type {
@@ -78,12 +79,15 @@ function shop() {
   return s;
 }
 
-async function customer(host: ReturnType<typeof shop>) {
+async function customer(
+  host: ReturnType<typeof shop>,
+  children = <JobCheckout onBack={() => {}} />,
+) {
   const card = await templateBytes([{ name: "name", maxLength: 24 }]);
   const m = await mountShell([], {
     bytes: card,
     role: "filler",
-    children: <JobCheckout onBack={() => {}} />,
+    children,
   });
   const session = createJobSession({
     client: m.client,
@@ -110,7 +114,7 @@ async function customer(host: ReturnType<typeof shop>) {
   // The shop's Close is the receipt's View basket.
   await act(async () => {
     for (const c of hostCommands(
-      { close: () => void (host.closed += 1) },
+      { close: () => void (host.closed += 1), submit: () => {} },
       m.scope,
     ))
       m.registries.commands.register(c);
@@ -249,6 +253,23 @@ describe("the basket and the receipt", () => {
     });
     await settle();
     expect(host.requests.map((r) => r.quoteId)).toEqual(["q-250b"]);
+    m.unmount();
+  });
+});
+
+describe("the host's Submit", () => {
+  test("with a quote to review, Submit opens the form's review, where the basket action is", async () => {
+    const host = shop();
+    const { m } = await customer(host, <TemplateFormPanel />);
+    await settle();
+    expect(q(m, "[data-checkout-add]")).toBeNull();
+    await act(async () => {
+      await m.registries.commands.invoke("paged.host.submit");
+    });
+    await settle();
+    // The review, not a request: the price is reviewed first.
+    expect(q(m, "[data-checkout-add]")).not.toBeNull();
+    expect(host.requests).toHaveLength(0);
     m.unmount();
   });
 });

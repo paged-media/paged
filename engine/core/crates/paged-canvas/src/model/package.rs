@@ -76,6 +76,62 @@ impl CanvasModel {
         Ok((out.bytes, out.links))
     }
 
+    /// v92 (engine ADR 1392) — the package of this document
+    /// (`RequestPackagePlan`): the IDML with its links pointed into the
+    /// package's `Links/`, the whole document as `.paged`, the module
+    /// parts, the fonts and inks it uses, and the faces the query offers
+    /// or, offering none, the faces registered here; packed by
+    /// [`crate::package_plan::plan`].
+    pub fn package_plan(
+        &self,
+        query: crate::package_plan::PackagePlanQuery,
+        paged_protocol: u32,
+    ) -> Result<crate::package_plan::PackagePlan, idml_export::WriteError> {
+        use crate::package_plan::{PackageFace, PlanInput, PlanLink, LINKS_DIR};
+        let base = query.link_base.clone().unwrap_or_else(|| LINKS_DIR.into());
+        let (idml, links) = self.export_idml_with_links(Some(&base))?;
+        let lost = serde_json::to_value(self.idml_export_losses_with_links(Some(&base)))
+            .unwrap_or_default();
+        let paged = (!query.no_paged)
+            .then(|| self.export_paged(paged_protocol))
+            .transpose()?;
+        let module_parts = self
+            .list_paged_parts("paged/")
+            .into_iter()
+            .filter(|p| !p.starts_with(crate::package_plan::CORE_PARTS))
+            .collect();
+        let faces = query.faces.clone().unwrap_or_else(|| {
+            self.font_registry
+                .iter()
+                .map(|f| PackageFace {
+                    family: f.family.clone(),
+                    style: f.style.clone(),
+                    file: None,
+                    from: None,
+                    bytes: f.bytes.to_vec().into(),
+                })
+                .collect()
+        });
+        Ok(crate::package_plan::plan(PlanInput {
+            idml,
+            links: links
+                .into_iter()
+                .map(|l| PlanLink {
+                    file_name: l.file_name,
+                    source_uri: l.source_uri,
+                    bytes: l.bytes,
+                })
+                .collect(),
+            lost,
+            paged,
+            module_parts,
+            fonts_used: self.collection(crate::channel::CollectionName::Fonts),
+            faces,
+            inks: self.collection(crate::channel::CollectionName::Inks),
+            query,
+        }))
+    }
+
     /// The scene as the exporters write it: the model, plus what the
     /// last build measured where the model leaves a size open. A table
     /// row the model never sized (`single_row_height: None`) takes the

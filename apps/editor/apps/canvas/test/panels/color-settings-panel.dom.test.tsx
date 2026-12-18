@@ -61,6 +61,19 @@ function pickOnClick(file: File): void {
   };
 }
 
+/** The object-model sets on `doc` since `from`, as [path, value]. */
+const docSets = (h: PanelHarness<unknown>, from: number) =>
+  (
+    h.mutations(from) as unknown as Array<{
+      op: string;
+      args: { address: string; path: string; value: { value: unknown } };
+    }>
+  ).map((m) =>
+    m.op === "set" && m.args.address === "doc"
+      ? [m.args.path, m.args.value.value]
+      : [m.op],
+  );
+
 describe("Color settings panel: states", () => {
   test("a new document: no working space, relative colorimetric with BPC, no proofing", async () => {
     covers("panel:paged.color-settings");
@@ -77,22 +90,12 @@ describe("Color settings panel: states", () => {
 });
 
 describe("Color settings panel: controls", () => {
-  test("Intent writes the whole colour-settings triple with the new intent", async () => {
+  test("Intent writes the rendering intent alone; the other settings stay", async () => {
     covers("panel:paged.color-settings");
     const h = await mount();
     const from = h.mark();
     await h.choose(setting(h, "intent"), "Perceptual");
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setColorSettings",
-        args: {
-          cmykProfileName: null,
-          rgbPolicy: null,
-          intent: "Perceptual",
-          bpc: true,
-        },
-      },
-    ] as never);
+    expect(docSets(h, from)).toEqual([["renderingIntent", "Perceptual"]]);
     expect((await h.client.documentMeta()).renderingIntent).toBe("Perceptual");
     expect(setting<HTMLSelectElement>(h, "intent").value).toBe("Perceptual");
   });
@@ -102,17 +105,7 @@ describe("Color settings panel: controls", () => {
     const h = await mount();
     const from = h.mark();
     await h.click(setting(h, "bpc"));
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setColorSettings",
-        args: {
-          cmykProfileName: null,
-          rgbPolicy: null,
-          intent: "RelativeColorimetric",
-          bpc: false,
-        },
-      },
-    ] as never);
+    expect(docSets(h, from)).toEqual([["blackPointCompensation", false]]);
     expect((await h.client.documentMeta()).blackPointCompensation).toBe(false);
   });
 
@@ -124,12 +117,7 @@ describe("Color settings panel: controls", () => {
     await h.choose(setting(h, "proof-profile"), "Proof");
     const from = h.mark();
     await h.click(setting(h, "paper-white"));
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setProofSetup",
-        args: { profileName: "Proof", simulatePaperWhite: true, intent: null },
-      },
-    ] as never);
+    expect(docSets(h, from)).toEqual([["proofSimulatePaperWhite", true]]);
     expect((await h.client.documentMeta()).proofSimulatePaperWhite).toBe(true);
     expect(setting<HTMLInputElement>(h, "paper-white").checked).toBe(true);
   });
@@ -158,17 +146,7 @@ describe("Color settings panel: controls", () => {
     await h.click(h.root.querySelector('[data-action="add-profile"]')!);
     const from = h.mark();
     await h.choose(setting(h, "cmyk-profile"), "Coated Test");
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setColorSettings",
-        args: {
-          cmykProfileName: "Coated Test",
-          rgbPolicy: null,
-          intent: "RelativeColorimetric",
-          bpc: true,
-        },
-      },
-    ] as never);
+    expect(docSets(h, from)).toEqual([["cmykProfile", "Coated Test"]]);
     expect((await h.client.documentMeta()).cmykProfileName).toBe("Coated Test");
   });
 
@@ -179,12 +157,7 @@ describe("Color settings panel: controls", () => {
     await h.click(h.root.querySelector('[data-action="add-profile"]')!);
     const from = h.mark();
     await h.choose(setting(h, "proof-profile"), "Proof");
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setProofSetup",
-        args: { profileName: "Proof", simulatePaperWhite: false, intent: null },
-      },
-    ] as never);
+    expect(docSets(h, from)).toEqual([["proofProfile", "Proof"]]);
     expect((await h.client.documentMeta()).proofProfileName).toBe("Proof");
     expect(setting<HTMLInputElement>(h, "proof-on").checked).toBe(true);
   });

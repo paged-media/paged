@@ -116,7 +116,11 @@ describe("the engine-failure notice", () => {
     const button = recoveryButton()!;
     expect(button.getAttribute("data-engine-recovery")).toBe("restart");
     expect(button.textContent).toBe("Restart");
-    expect(notice()!.textContent).toContain("Restart the editor to go on.");
+    // It keeps no copy, and says so: the restart goes on from the last
+    // saved version.
+    expect(notice()!.textContent).toContain(
+      "No copy of the edits since the last save is kept: restart the editor to go on from the last saved version.",
+    );
     let reloaded = 0;
     expect(engineRecovery(scope, () => void reloaded++)!.kind).toBe("restart");
     act(() => {
@@ -132,7 +136,7 @@ describe("the engine-failure notice", () => {
     expect(notice()).not.toBeNull();
     expect(recoveryButton()).toBeNull();
     expect(notice()!.textContent).toContain(
-      "Close the editor and open it again to go on.",
+      "close the editor and open it again to go on from the last saved version.",
     );
     expect(engineRecovery(scope, () => undefined)).toBeNull();
     // A restart handed over later shows.
@@ -199,6 +203,60 @@ describe("the engine-failure notice", () => {
       expect(copied[0]).toContain("the canvas engine stopped");
       expect(copied[0]).toContain("Error: the worker stopped");
       expect(copied[0]).toContain("7 changes");
+    } finally {
+      if (before) Object.defineProperty(navigator, "clipboard", before);
+      else delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+  });
+
+  test("an embedded editor with no recovery journal claims no recovery point: it names the host's last save and copies a report", async () => {
+    const scope = createEditorScope();
+    setEngineRestart(scope, () => undefined);
+    const store = saveStateOf(scope);
+    store.dispatch({
+      type: "opened",
+      origin: { kind: "opened", name: "Card" },
+      at: 1,
+    });
+    const { engine, notice, recoveryButton } = mount(false, scope);
+    act(() => engine.stop());
+    // Nothing saved yet: no copy anywhere, said plainly.
+    expect(notice()!.querySelector("[data-engine-saved]")!.textContent).toBe(
+      "Not saved since it was opened",
+    );
+    // The host saved revision 48; the notice names it, and only it.
+    act(() => {
+      store.dispatch({ type: "save-started", at: 2, revision: 48 });
+      store.dispatch({ type: "stored", destination: { kind: "host" } });
+      store.dispatch({ type: "save-finished", at: 3 });
+    });
+    const text = notice()!.textContent!;
+    expect(text).not.toContain("Last recovery copy");
+    expect(text).toContain("This editor keeps no recovery copy");
+    expect(notice()!.querySelector("[data-engine-saved]")!.textContent).toMatch(
+      /^Last save: the host · .+ · revision 48$/,
+    );
+    expect(recoveryButton()!.getAttribute("data-engine-recovery")).toBe(
+      "restart",
+    );
+    const copied: string[] = [];
+    const before = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (t: string) => void copied.push(t) },
+    });
+    try {
+      await act(async () => {
+        fireEvent.click(
+          notice()!.querySelector<HTMLElement>("[data-engine-copy-report]")!,
+        );
+      });
+      expect(copied[0]).toContain(
+        "Recovery: This editor keeps no recovery copy",
+      );
+      expect(copied[0]).toMatch(
+        /Saved: Last save: the host · .+ · revision 48/,
+      );
     } finally {
       if (before) Object.defineProperty(navigator, "clipboard", before);
       else delete (navigator as { clipboard?: unknown }).clipboard;

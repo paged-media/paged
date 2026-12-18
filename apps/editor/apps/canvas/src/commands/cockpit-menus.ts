@@ -34,6 +34,8 @@ import {
 import { defineMessages } from "@paged-media/strings";
 
 import { PAGED_FILE_PRINT } from "../app/print-pdf";
+import { PACKAGE_COMMAND } from "../app/package/package-command";
+import { PAGED_FILE_PUBLICATION_SETUP } from "../app/publication-setup/publication-setup-command";
 import { CREATE_GUIDES_COMMAND } from "../panels/pages/create-guides-dialog";
 
 // The words of this file's menu rows; the shell's menu bar shows each
@@ -44,6 +46,8 @@ defineMessages("menu", {
   "Open recent…": "Open recent…",
   Close: "Close",
   "Package…": "Package…",
+  "Package for handoff…": "Package for handoff…",
+  "Publication setup…": "Publication setup…",
   "Print…": "Print…",
   "Margins and columns…": "Margins and columns…",
   "Ruler guides…": "Ruler guides…",
@@ -70,8 +74,8 @@ defineMessages("menu", {
 
 /** A row that raises a registered panel (the registry derives a
  *  `paged.panel.show.<id>` command for every panel). */
-const panel = (id: string): RouteContribution =>
-  placed(`paged.panel.show.${id}`);
+const panel = (id: string, route?: string): RouteContribution =>
+  placed(`paged.panel.show.${id}`, {}, route);
 
 /** The rows; where each sits is its placement table's (shell
  *  `chrome/menu/placement`). */
@@ -83,10 +87,13 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   //    commands/insert/), which took the same slots.
   placed(PAGED_FILE_NEW_DIALOG),
   placed(PAGED_FILE_NEW_FROM_BRIEF),
-  // File ▸ Package… is no row at all until collection and verification
-  //    work end to end (Direct Layout 13.22, ADR 1248 DL-D5); the
-  //    migration table keeps its route reserved. File ▸ Print… was a seam
-  //    until it printed (app/print-pdf.ts).
+  // File ▸ Package… collects the document, its links and its fonts into a
+  //    folder (Direct Layout 13.22, ADR 1248 DL-D5); File ▸ Print… was a
+  //    seam until it printed (app/print-pdf.ts).
+  placed(PACKAGE_COMMAND),
+  // File ▸ Publication setup… (Direct Layout 18.05), also the document
+  //    name in the breadcrumb.
+  placed(PAGED_FILE_PUBLICATION_SETUP),
   placed(PAGED_FILE_PRINT),
   // ── Layout ── (pages are real, from commands/insert). UX audit F-15
   //    (editor ADR 1221): three of these were "soon" seams while Window ▸
@@ -123,8 +130,24 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   panel("paged.picture-adjustments"),
   // Editor ADR 313 — Generate Image: a prompt fills any image frame.
   panel("paged.generate-image"),
-  // ── Edit ▸ Settings ── editor ADR 290: the ML service's models.
+  // ── Edit ▸ Settings ── editor ADR 290: the ML service's models. The
+  //    brief's 08.02 adds the quick controls, the shortcut directory and
+  //    the publication's setup (a second route to each panel).
   panel("paged.models"),
+  panel("paged.control", "settings"),
+  panel("paged.keyboard-shortcuts", "settings"),
+  panel("paged.document-setup", "settings"),
+  // ── File, Object, Layout ── the panels the brief's 08.01, 08.04 and
+  //    08.06 open from their menus.
+  panel("paged.export-center"),
+  panel("paged.align"),
+  panel("paged.frame-fitting"),
+  panel("paged.text-wrap"),
+  panel("paged.master-pages"),
+  panel("paged.document-setup"),
+  // ── Help ▸ Diagnostics ── (08.10): the journal and the activity log.
+  panel("paged.journal"),
+  panel("paged.problems"),
   // ── Data ── D1: the Data rows open the same panels the Data-layout
   //    toolbar's pills do, through the panel-show commands the registry
   //    derives (commands/insert/plugin-inserts.ts). ── Help ── E1/E5:

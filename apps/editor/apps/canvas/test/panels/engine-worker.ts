@@ -28,7 +28,8 @@
 // listener fan-out, and arrives here as the same `{ kind: "channel",
 // msg }` envelope the editor's worker receives. This file does what
 // `src/worker/worker.ts` does with it: `handleMessage` for the JSON
-// channel, `loadDocumentDirect` for the binary load, the shaper for the
+// channel, `loadDocumentDirect` for the binary load,
+// `mutateWithBytesDirect` for a mutation with its bytes, the shaper for the
 // two measure kinds, and the resolver after a load or an edit. Nothing
 // renders: the GPU / tile paths answer "no image".
 //
@@ -129,9 +130,31 @@ export class EngineWorker {
       case "renderPageVelloPng":
         this.emit({ kind: "velloPngReply", seq: data.seq, pngBytes: null });
         return;
-      case "direct":
+      case "direct": {
+        // A mutation with its bytes beside it (Relink, a placed file): the
+        // engine's binary door, as src/worker/worker.ts calls it.
+        const direct = this.engine as unknown as {
+          mutateWithBytesDirect?(
+            seq: number,
+            mutationJson: string,
+            bytes: Uint8Array,
+          ): string;
+        };
+        if (data.op === "mutateWithBytes" && direct.mutateWithBytesDirect) {
+          const reply = JSON.parse(
+            direct.mutateWithBytesDirect(
+              data.seq,
+              data.mutationJson!,
+              data.bytes!,
+            ),
+          ) as { kind: string };
+          this.emit(reply);
+          if (reply.kind === "mutationApplied") this.resolve();
+          return;
+        }
         this.emit({ kind: "directBytesReply", seq: data.seq, bytes: null });
         return;
+      }
       case "loadDocumentBinary": {
         const replyJson = this.engine.loadDocumentDirect(
           data.seq,
@@ -239,7 +262,14 @@ interface MeasurePayload {
 
 type Incoming =
   | { kind: "cameraSab" | "gestureSab" | "attachCanvas" | "resizeCanvas" }
-  | { kind: "journalDrain" | "renderPageVelloPng" | "direct"; seq: number }
+  | { kind: "journalDrain" | "renderPageVelloPng"; seq: number }
+  | {
+      kind: "direct";
+      seq: number;
+      op?: string;
+      mutationJson?: string;
+      bytes?: Uint8Array;
+    }
   | {
       kind: "loadDocumentBinary";
       seq: number;

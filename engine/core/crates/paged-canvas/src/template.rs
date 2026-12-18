@@ -807,7 +807,13 @@ impl CanvasModel {
         let mut ops = Vec::new();
 
         // The ranges become placeholders, last first in each story, so the
-        // offsets of the ones before stay true within the batch.
+        // offsets of the ones before stay true within the batch. Each range
+        // is emptied first and the placeholder typed into it: an empty
+        // range takes what is typed into it, so the element wraps the run
+        // either way, and the undo, which deletes the run and types the
+        // text back into the emptied range, gives the range its old extent
+        // (typing the field before the text it replaces would leave the
+        // undo a range collapsed to its start).
         let mut ranges: Vec<(&str, &str, u32, u32, &str)> = derived
             .iter()
             .filter_map(|f| match &f.target {
@@ -832,7 +838,12 @@ impl CanvasModel {
             let paragraphs = self.story_paragraphs(story_id);
             let cs = crate::mutate::char_to_content_offset(paragraphs, start);
             let ce = crate::mutate::char_to_content_offset(paragraphs, end);
-            let inserted = text.len() as u32;
+            ops.push(Mutation::DeleteRange {
+                story_id: story_id.to_string(),
+                start: cs,
+                end: ce,
+                cell: None,
+            });
             ops.push(Mutation::InsertField {
                 story_id: story_id.to_string(),
                 offset: start,
@@ -842,12 +853,6 @@ impl CanvasModel {
                     value: Some(text.to_string()),
                 },
                 content_offset: None,
-            });
-            ops.push(Mutation::DeleteRange {
-                story_id: story_id.to_string(),
-                start: cs + inserted,
-                end: ce + inserted,
-                cell: None,
             });
         }
 
