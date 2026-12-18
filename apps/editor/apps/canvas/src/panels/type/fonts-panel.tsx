@@ -18,18 +18,30 @@
  */
 
 // Check → Fonts (`paged.fonts`; the brief's 17.07). The faces the text
-// asks for, as the engine resolves them (v91, engine ADR 1389): a face the
-// document lacks is set in a temporary substitute and listed first, under
-// Needs attention, with what stands in for it and how many runs it sets;
-// every other face under Resolved faces. The one remedy the host has is
-// offered: Load face…, which gives the document the missing face's bytes
-// (`registerDocumentFont`) without touching the font name the text asks
-// for; Recheck reads the faces again. An unreadable inventory says so and
-// offers Retry: it never reads as a document without fonts.
+// asks for, as the engine resolves them (v91, engine ADR 1389, with the
+// pages and the first use of each face from protocol 92, engine ADR 1394):
+// a face the document lacks is set in a temporary substitute and listed
+// first, under Needs attention, with what stands in for it, how many runs
+// it sets, the pages it is on and where it is first used; every other
+// face under Resolved faces, with its pages.
 //
-// Not shown: the pages a missing face sets text on and its first use.
-// The engine does not attribute faces to pages in this version; the
-// panel names the runs instead.
+// The remedies are the ones the host has:
+//   · Locate first use takes the user to the first character set in the
+//     face (the camera onto it, the character selected); a page of
+//     Affected pages goes to that page.
+//   · Load face… gives the document the missing face's bytes
+//     (`registerDocumentFont`) without touching the font name the text
+//     asks for; Recheck reads the faces again.
+//   · Replace… sets every use in a face that resolves, as one
+//     `replaceFont` (one undo step), after a dry run names the pages it
+//     sets anew (font-replace.tsx).
+// An unreadable inventory says so and offers Retry: it never reads as a
+// document without fonts.
+//
+// Not shown: the fonts the document declares (its font list) apart from
+// the ones its text uses. The engine reads the faces from the text only
+// (`FontSummary` has no declared fonts), so the panel offers Used and
+// Substituted, not Declared.
 
 import { useRef, useState } from "react";
 
@@ -38,10 +50,12 @@ import {
   CockpitSection,
   ListRows,
   useCanvasClient,
+  useCollection,
   useCollectionRead,
+  useEditorScope,
   type ListRowSpec,
 } from "@paged-media/shell";
-import type { FontSummary } from "@paged-media/client";
+import type { FontSummary, PageSummary } from "@paged-media/client";
 import {
   EmptyCollection,
   LoadFailed,
@@ -51,6 +65,18 @@ import {
   StatusLine,
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+
+import { pageDoorsOf } from "../../plugins/plugin-pages";
+import {
+  faceKey,
+  faceName,
+  facesOf,
+  folio,
+  locateFirstUse,
+  pagesNamed,
+  type Face,
+} from "./font-actions";
+import { FontReplace, folioList } from "./font-replace";
 
 type FontFilter = "used" | "substituted";
 
@@ -69,12 +95,21 @@ const M = defineMessages("app.fontsPanel", {
   unavailable: "Unavailable",
   runs: "{count, plural, one {# run} other {# runs}}",
   uses: "{count, plural, one {# use} other {# uses}}",
+  onPages: "{count} on {pages, plural, one {# page} other {# pages}}",
   substitute: "Temporary substitute · {face}",
   noSubstitute: "No substitute face: the text is not set.",
+  affectedPages: "Affected pages",
+  notPlaced: "None: its text is not on a page (overset or unplaced).",
+  goToPage: "Go to page {page}",
+  locate: "Locate first use",
+  located: "Showing the first use of {face}.",
+  notLocated:
+    "The first use of {face} is not on a page: its text is overset or unplaced.",
   loadFace: "Load face…",
+  replace: "Replace…",
   recheck: "Recheck",
   loadNote:
-    "Loading the face keeps the font name the text asks for. Check line endings where the text runs after loading it.",
+    "Loading the face keeps the font name the text asks for. Check line endings on the affected pages after loading it.",
   loaded: "{face} loaded.",
   loadRefused: "{face} could not be loaded: {reason}",
 });
@@ -84,56 +119,27 @@ const FILTER_LABEL: Record<FontFilter, string> = {
   substituted: M.substituted,
 };
 
-/** One face the text asks for. */
-interface Face {
-  family: string;
-  style: string | null;
-  substituted: boolean;
-  substitute: string | null;
-  /** Runs set in it; null when only the family's reference count is
-   *  known. */
-  runs: number | null;
-  references: number;
-}
-
-const faceName = (family: string, style: string | null) =>
-  style ? `${family} ${style}` : family;
-
-/** Each family's faces; a family without face facts is one face. */
-function facesOf(fonts: readonly FontSummary[]): Face[] {
-  return fonts.flatMap((f): Face[] =>
-    f.faces && f.faces.length > 0
-      ? f.faces.map((r) => ({
-          family: f.family,
-          style: r.requestedStyle,
-          substituted: r.substituted,
-          substitute: r.resolvedFamily
-            ? faceName(r.resolvedFamily, r.resolvedStyle)
-            : null,
-          runs: r.runs,
-          references: f.referenceCount,
-        }))
-      : [
-          {
-            family: f.family,
-            style: null,
-            substituted: f.isMissing === true,
-            substitute: null,
-            runs: null,
-            references: f.referenceCount,
-          },
-        ],
-  );
-}
+const LINK = {
+  border: "none",
+  background: "transparent",
+  padding: 0,
+  color: "var(--pg-link, var(--pg-primary))",
+  textDecoration: "underline",
+  cursor: "pointer",
+  font: "inherit",
+} as const;
 
 export function FontsPanel() {
   const strings = useStrings();
   const client = useCanvasClient();
+  const scope = useEditorScope();
   const read = useCollectionRead<FontSummary>("fonts");
+  const pages = useCollection<PageSummary>("pages") ?? [];
   const items = read.items;
   const [filter, setFilter] = useState<FontFilter>("used");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState<Face | null>(null);
+  const [replacing, setReplacing] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
@@ -173,13 +179,19 @@ export function FontsPanel() {
     : faces;
   const missing = found.filter((f) => f.substituted);
   const resolved = filter === "used" ? found.filter((f) => !f.substituted) : [];
+  // The faces a replacement may use: the ones that resolve.
+  const resolving = faces.filter((f) => !f.substituted);
   // The query hides every face the filter keeps: no results, not "none".
   const hidden = needle !== "" && missing.length === 0 && resolved.length === 0;
   const substitutedCount = faces.filter((f) => f.substituted).length;
-  const count = (f: Face) =>
+  const runCount = (f: Face) =>
     f.runs !== null
       ? strings.t(M.runs, { count: f.runs })
       : strings.t(M.uses, { count: f.references });
+  const count = (f: Face) =>
+    f.pages.length > 0
+      ? strings.t(M.onPages, { count: runCount(f), pages: f.pages.length })
+      : runCount(f);
 
   const onFile = async (file: File) => {
     const face = loading;
@@ -208,50 +220,128 @@ export function FontsPanel() {
     }
   };
 
-  const missingRows = missing.map((f) => (
-    <div
-      key={`${f.family}|${f.style ?? ""}`}
-      className="flex flex-col gap-1 py-1.5 text-xs"
-      data-font-face-missing={faceName(f.family, f.style)}
-    >
-      <div className="flex items-baseline gap-2">
-        <span
-          aria-hidden
-          className="inline-block h-[7px] w-[7px] shrink-0 rounded-full"
-          style={{ background: "var(--status-error)" }}
-        />
-        <span className="flex-1 font-semibold">
-          {faceName(f.family, f.style)}
-        </span>
-        <span style={{ color: "var(--status-error)" }}>
-          {strings.t(M.unavailable)}
-        </span>
-        <span className="pg-value text-muted-foreground">{count(f)}</span>
-      </div>
-      <div className="pl-[15px] text-muted-foreground" data-font-substitute="">
-        {f.substitute
-          ? strings.t(M.substitute, { face: f.substitute })
-          : strings.t(M.noSubstitute)}
-      </div>
-      <div className="pl-[15px]">
-        <CockpitBtn
-          sm
-          tone="soft"
-          onClick={() => {
-            setOutcome(null);
-            setLoading(f);
-            fileRef.current?.click();
-          }}
-          testId={`font-load-face:${faceName(f.family, f.style)}`}
+  const onLocate = async (f: Face) => {
+    const name = faceName(f.family, f.style);
+    const shown = f.firstUse
+      ? await locateFirstUse(client, scope, f.firstUse).catch(() => false)
+      : false;
+    setOutcome(
+      shown
+        ? { ok: true, text: strings.t(M.located, { face: name }) }
+        : { ok: false, text: strings.t(M.notLocated, { face: name }) },
+    );
+  };
+
+  const missingRows = missing.map((f) => {
+    const name = faceName(f.family, f.style);
+    const onPages = pagesNamed(pages, f.pages);
+    return (
+      <div
+        key={faceKey(f)}
+        className="flex flex-col gap-1 py-1.5 text-xs"
+        data-font-face-missing={name}
+        data-font-face-pages={onPages.map((p) => p.selfId).join(" ")}
+      >
+        <div className="flex items-baseline gap-2">
+          <span
+            aria-hidden
+            className="inline-block h-[7px] w-[7px] shrink-0 rounded-full"
+            style={{ background: "var(--status-error)" }}
+          />
+          <span className="flex-1 font-semibold">{name}</span>
+          <span style={{ color: "var(--status-error)" }}>
+            {strings.t(M.unavailable)}
+          </span>
+          <span className="pg-value text-muted-foreground">{count(f)}</span>
+        </div>
+        <div
+          className="pl-[15px] text-muted-foreground"
+          data-font-substitute=""
         >
-          {strings.t(M.loadFace)}
-        </CockpitBtn>
+          {f.substitute
+            ? strings.t(M.substitute, { face: f.substitute })
+            : strings.t(M.noSubstitute)}
+        </div>
+        <div
+          className="pl-[15px] text-muted-foreground"
+          data-font-affected-pages={folioList(strings.locale, onPages)}
+        >
+          {strings.t(M.affectedPages)}
+          {" · "}
+          {onPages.length === 0
+            ? strings.t(M.notPlaced)
+            : new Intl.ListFormat(strings.locale, { type: "conjunction" })
+                .formatToParts(onPages.map(folio))
+                .map((part, i) => {
+                  if (part.type !== "element")
+                    return <span key={`s${i}`}>{part.value}</span>;
+                  const p = onPages.find((x) => folio(x) === part.value)!;
+                  return (
+                    <button
+                      key={p.selfId}
+                      type="button"
+                      style={LINK}
+                      className="pg-value"
+                      aria-label={strings.t(M.goToPage, { page: folio(p) })}
+                      data-font-page={p.selfId}
+                      onClick={() =>
+                        void pageDoorsOf(scope).pages.goToPage(p.selfId, "page")
+                      }
+                    >
+                      {part.value}
+                    </button>
+                  );
+                })}
+        </div>
+        <div className="flex flex-wrap gap-[5px] pl-[15px]">
+          <CockpitBtn
+            sm
+            primary
+            disabled={!f.firstUse || onPages.length === 0}
+            onClick={() => void onLocate(f)}
+            testId={`font-locate:${name}`}
+          >
+            {strings.t(M.locate)}
+          </CockpitBtn>
+          <CockpitBtn
+            sm
+            tone="soft"
+            onClick={() => {
+              setOutcome(null);
+              setLoading(f);
+              fileRef.current?.click();
+            }}
+            testId={`font-load-face:${name}`}
+          >
+            {strings.t(M.loadFace)}
+          </CockpitBtn>
+          <CockpitBtn
+            sm
+            tone="soft"
+            onClick={() =>
+              setReplacing((r) => (r === faceKey(f) ? null : faceKey(f)))
+            }
+            testId={`font-replace:${name}`}
+          >
+            {strings.t(M.replace)}
+          </CockpitBtn>
+        </div>
+        {replacing === faceKey(f) ? (
+          <div className="pl-[15px]">
+            <FontReplace
+              face={f}
+              candidates={resolving}
+              pages={pages}
+              onClose={() => setReplacing(null)}
+            />
+          </div>
+        ) : null}
       </div>
-    </div>
-  ));
+    );
+  });
 
   const resolvedRows: ListRowSpec[] = resolved.map((f) => ({
-    key: `${f.family}|${f.style ?? ""}`,
+    key: faceKey(f),
     dot: "ready",
     icon: "panel-fonts",
     primary: faceName(f.family, f.style),
