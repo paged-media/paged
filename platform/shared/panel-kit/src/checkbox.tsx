@@ -23,6 +23,10 @@
 // them; "Show differences" lists which target has which. The whole label
 // is the hit target. A real `<input type="checkbox">` underneath, so the
 // keyboard, the form semantics and a test's `click()` stay the browser's.
+//
+// Its row keeps its own layout: `labelProps` go on the label (a row's
+// style, which joins the kit's and wins; its title; a test's hook), and
+// `boxAfter` puts the words before the box (a switch row: "Rulers ☐").
 
 import * as React from "react";
 
@@ -45,6 +49,21 @@ export interface CheckboxDifference {
   checked: boolean;
 }
 
+/** Data attributes (`data-*`), a test's hooks among them. */
+type DataProps = {
+  [data: `data-${string}`]: string | boolean | undefined;
+};
+
+/** The input's own attributes, but those the checkbox sets. */
+type InputProps = Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "type" | "checked" | "onChange" | "disabled"
+>;
+
+/** The label's own attributes, its data attributes included. */
+export type CheckboxLabelProps = React.LabelHTMLAttributes<HTMLLabelElement> &
+  DataProps;
+
 export interface CheckboxProps {
   /** On, off, or `"mixed"` where the targets differ. */
   checked: boolean | "mixed";
@@ -57,11 +76,13 @@ export interface CheckboxProps {
   disabled?: boolean;
   /** Each target's value, offered as "Show differences" while mixed. */
   differences?: readonly CheckboxDifference[];
-  /** Data attributes and the like, on the input. */
-  inputProps?: Omit<
-    React.InputHTMLAttributes<HTMLInputElement>,
-    "type" | "checked" | "onChange" | "disabled"
-  >;
+  /** Data attributes and the like, on the input. (The form without data
+   *  attributes keeps a call site's cast to `object` valid.) */
+  inputProps?: InputProps | (InputProps & DataProps);
+  /** Attributes of the label: its style joins the kit's (and wins). */
+  labelProps?: CheckboxLabelProps;
+  /** The words before the box, not after it. */
+  boxAfter?: boolean;
 }
 
 /** The indeterminate mark is a DOM property, not an attribute. */
@@ -71,7 +92,15 @@ const indeterminate = (mixed: boolean) => (el: HTMLInputElement | null) => {
 
 export function Checkbox(props: CheckboxProps): React.ReactElement {
   const strings = useStrings();
-  const { checked, onChange, label, description, disabled = false } = props;
+  const {
+    checked,
+    onChange,
+    label,
+    description,
+    disabled = false,
+    labelProps,
+    boxAfter = false,
+  } = props;
   const mixed = checked === "mixed";
   const [showing, setShowing] = React.useState(false);
   const id = React.useId();
@@ -86,6 +115,7 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
   return (
     <div data-kit-checkbox-row="" style={{ fontFamily: font.sans }}>
       <label
+        {...labelProps}
         style={{
           display: "inline-flex",
           alignItems: "center",
@@ -94,8 +124,10 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           opacity: disabled ? 0.55 : 1,
           color: color.fg,
           fontSize: 12.5,
+          ...labelProps?.style,
         }}
       >
+        {boxAfter ? <span>{label}</span> : null}
         <input
           {...props.inputProps}
           ref={indeterminate(mixed)}
@@ -109,7 +141,7 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           onChange={() => onChange?.(mixed ? true : checked !== true)}
           style={{ margin: 0, accentColor: color.primary }}
         />
-        <span>{label}</span>
+        {boxAfter ? null : <span>{label}</span>}
       </label>
       {mixed || description ? (
         <div

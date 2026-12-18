@@ -35,6 +35,7 @@ export {
   Checkbox,
   CHECKBOX,
   type CheckboxDifference,
+  type CheckboxLabelProps,
   type CheckboxProps,
 } from "./checkbox";
 export {

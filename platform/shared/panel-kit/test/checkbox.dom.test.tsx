@@ -72,4 +72,34 @@ describe("Checkbox", () => {
     );
     expect(view.queryByRole("button", { name: /differences/ })).toBeNull();
   });
+
+  it("keeps its row's layout and hooks, and reads its words first", () => {
+    const onChange = vi.fn();
+    const view = render(
+      <Checkbox
+        label="Rulers"
+        checked={false}
+        onChange={onChange}
+        boxAfter
+        labelProps={{
+          style: { display: "flex", fontSize: 12 },
+          title: "Show the rulers",
+          "data-row-hook": "rulers",
+        }}
+        inputProps={{ "data-box-hook": "rulers" }}
+      />,
+    );
+    const label = view.container.querySelector("label")!;
+    expect(label.getAttribute("data-row-hook")).toBe("rulers");
+    expect(label.title).toBe("Show the rulers");
+    expect(label.style.display).toBe("flex");
+    expect(label.style.fontSize).toBe("12px");
+    // The words come first, then the box; the words still name it.
+    expect(label.firstElementChild?.textContent).toBe("Rulers");
+    expect(label.lastElementChild?.tagName).toBe("INPUT");
+    const box = view.getByRole("checkbox", { name: "Rulers" });
+    expect(box.getAttribute("data-box-hook")).toBe("rulers");
+    fireEvent.click(view.getByText("Rulers"));
+    expect(onChange.mock.calls).toEqual([[true]]);
+  });
 });
