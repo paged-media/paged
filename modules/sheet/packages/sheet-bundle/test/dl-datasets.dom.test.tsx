@@ -21,6 +21,12 @@
 // explicitly, a newer revision waits for a review that lists the local edits
 // it would replace, Cancel changes nothing, and a query result of the
 // document's data opens read only.
+//
+// Not a DL-31.03 claim yet: the comparison base (the snapshot as seeded) is
+// kept in the session's memory, so after a reload a newer revision is not
+// offered at all, and the comparison is of strings. A snapshot base stored
+// with the document and a typed RecordSet diff (Direct Layout plan, EN-3)
+// close it.
 
 import {
   afterEach,
@@ -164,7 +170,7 @@ describe.skipIf(!ENGINE_BUILT)(
     const input = (row: number, col: number) =>
       env.session.state().engine!.getCellInput(0, row, col);
 
-    it("DL-31.03 — Cancel the revision 9 update: both local prices survive, the workbook still names revision 8, and the derived result opens with editing disabled", async () => {
+    it("31.03 — Cancel the revision 9 update: both local prices survive, the workbook still names revision 8, and the derived result opens with editing disabled", async () => {
       const datasets = await mount(DATASETS);
       // The two kinds of document data say how they take edits.
       expect(
