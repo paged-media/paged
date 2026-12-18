@@ -502,5 +502,10 @@
   "slide.deckBar.fromSlide": "Ab Folie {at}",
   "slide.deckBar.showTitle": "Die Bildschirmpräsentation auf dieser Folie beginnen; danach steht der Editor auf der Folie, auf der sie endet",
   "slide.deckBar.placeholder": "Platzhalter",
-  "slide.deckBar.noPlaceholder": "Kein Platzhalter ausgewählt"
+  "slide.deckBar.noPlaceholder": "Kein Platzhalter ausgewählt",
+  "slide.deckBar.fit": "Einpassen",
+  "slide.deckBar.focus": "Fokus",
+  "slide.deckBar.replaceHere": "Auf dieser Folie ersetzen",
+  "slide.deckBar.viewMaster": "Master anzeigen",
+  "slide.deckBar.needsPicture": "Einen Bildplatzhalter auswählen"
 }

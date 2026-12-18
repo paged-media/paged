@@ -22,19 +22,25 @@
 //! `requestLookup`, `paged.lookup`, `paged read lookup`, the plug-in
 //! host's `document.lookup`). Nothing here changes the document.
 
+mod cross_references;
+mod export_tags;
 mod find_place;
 mod glyphs;
 mod numbering;
 mod page_delete;
 mod tables;
 mod usage;
+mod wrap;
 
+pub use cross_references::CrossReferenceResult;
+pub use export_tags::StyleExportTag;
 pub use glyphs::GlyphCoverage;
 pub use numbering::ParagraphNumbering;
 pub(crate) use page_delete::story_excerpt;
 pub use page_delete::{BrokenThread, PageDeleteConsequences, PictureOnPage};
 pub use tables::{TableCellFacts, TableFacts};
-pub use usage::{ConditionUse, SwatchUse, TextFieldKind, TextFieldOccurrence};
+pub use usage::{ConditionUse, PrintedField, SwatchUse, TextFieldKind, TextFieldOccurrence};
+pub use wrap::WrapContour;
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
@@ -85,6 +91,21 @@ pub enum LookupQuery {
         #[serde(default)]
         story_id: Option<String>,
     },
+    /// v92 (engine ADR 1394) — each cross-reference: its source's place
+    /// and text, its destination and that destination's page, and whether
+    /// Update would write other words; `story_id` keeps one story's.
+    CrossReferences {
+        #[serde(default)]
+        story_id: Option<String>,
+    },
+    /// v92 (engine ADR 1394) — the outline text wraps around page item
+    /// `item_id` (an address or id): its wrap mode and the polygons text
+    /// keeps out of, in page coordinates.
+    WrapContour { item_id: String },
+    /// v92 (engine ADR 1394) — the export tags the styles map to: each
+    /// paragraph and character style's PDF tag (its own or `None`, the
+    /// exporter's default then).
+    ExportTags,
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -99,6 +120,10 @@ pub enum LookupAnswer {
     ConditionUsage(Vec<ConditionUse>),
     SwatchUsage(Vec<SwatchUse>),
     TextFields(Vec<TextFieldOccurrence>),
+    CrossReferences(Vec<CrossReferenceResult>),
+    /// `None` when no page item has the id.
+    WrapContour(Option<WrapContour>),
+    ExportTags(Vec<StyleExportTag>),
 }
 
 impl CanvasModel {
@@ -123,6 +148,13 @@ impl CanvasModel {
             LookupQuery::TextFields { story_id } => {
                 LookupAnswer::TextFields(self.text_fields(story_id.as_deref()))
             }
+            LookupQuery::CrossReferences { story_id } => {
+                LookupAnswer::CrossReferences(self.cross_reference_results(story_id.as_deref()))
+            }
+            LookupQuery::WrapContour { item_id } => {
+                LookupAnswer::WrapContour(self.wrap_contour(item_id))
+            }
+            LookupQuery::ExportTags => LookupAnswer::ExportTags(self.export_tags()),
         }
     }
 }

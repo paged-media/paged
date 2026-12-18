@@ -149,6 +149,7 @@ pub(super) fn apply_insert_hyperlink(
     dest_id: &str,
     hyperlink_id: &str,
     page: Option<&str>,
+    anchor: Option<&str>,
 ) -> Result<AppliedOperation, OperationError> {
     if start >= end {
         return Err(OperationError::InvalidPosition {
@@ -172,16 +173,28 @@ pub(super) fn apply_insert_hyperlink(
             id: hyperlink_id.to_string(),
         });
     }
-    if doc
-        .designmap
-        .hyperlink_destinations
-        .iter()
-        .any(|d| d.self_id == dest_id)
-    {
-        return Err(OperationError::DuplicateNodeId {
-            id: dest_id.to_string(),
-        });
-    }
+    // Engine ADR 1394 — a link to a text anchor goes to the anchor and
+    // makes no destination of its own.
+    let mut mirror = None;
+    let dest_id = match anchor {
+        Some(a) => {
+            mirror = text_anchor_destination(doc, a)?;
+            a
+        }
+        None => {
+            if doc
+                .designmap
+                .hyperlink_destinations
+                .iter()
+                .any(|d| d.self_id == dest_id)
+            {
+                return Err(OperationError::DuplicateNodeId {
+                    id: dest_id.to_string(),
+                });
+            }
+            dest_id
+        }
+    };
     let story_idx = doc
         .stories
         .iter()
@@ -208,15 +221,19 @@ pub(super) fn apply_insert_hyperlink(
     let restore = super::story::capture_range_paragraphs(doc, story_id, None, start, end);
     tag_source_over_range(&mut doc.stories[story_idx].story, start, end, source_id);
 
-    doc.designmap
-        .hyperlink_destinations
-        .push(paged_model::HyperlinkDestination {
-            self_id: dest_id.to_string(),
-            kind: match page {
-                Some(pid) => paged_model::HyperlinkDestinationKind::Page(pid.to_string()),
-                None => paged_model::HyperlinkDestinationKind::Url(url.to_string()),
-            },
-        });
+    if anchor.is_none() {
+        doc.designmap
+            .hyperlink_destinations
+            .push(paged_model::HyperlinkDestination {
+                self_id: dest_id.to_string(),
+                kind: match page {
+                    Some(pid) => paged_model::HyperlinkDestinationKind::Page(pid.to_string()),
+                    None => paged_model::HyperlinkDestinationKind::Url(url.to_string()),
+                },
+            });
+    } else if let Some(m) = mirror.clone() {
+        doc.designmap.hyperlink_destinations.push(m);
+    }
     doc.designmap.hyperlinks.push(paged_model::Hyperlink {
         self_id: hyperlink_id.to_string(),
         name: None,
@@ -235,6 +252,7 @@ pub(super) fn apply_insert_hyperlink(
             dest_id: dest_id.to_string(),
             hyperlink_id: hyperlink_id.to_string(),
             page: page.map(str::to_string),
+            anchor: anchor.map(str::to_string),
         },
         inverse: {
             let remove = Operation::RemoveHyperlink {
@@ -247,11 +265,25 @@ pub(super) fn apply_insert_hyperlink(
                 hyperlink_id: hyperlink_id.to_string(),
                 page: page.map(str::to_string),
             };
-            match restore {
-                Some(restore) => Operation::Batch {
-                    ops: vec![remove, restore],
-                },
-                None => remove,
+            // A story's anchor registered for the link is unregistered.
+            let unregister = mirror.map(|m| Operation::RestoreHyperlink {
+                state: serde_json::to_string(&super::hyperlink_edit::HyperlinkState {
+                    hyperlink_id: hyperlink_id.to_string(),
+                    source_id: None,
+                    hyperlink: None,
+                    destinations: vec![(m.self_id, None)],
+                    spans: Vec::new(),
+                    item_source: None,
+                })
+                .unwrap_or_default(),
+            });
+            let ops: Vec<Operation> = std::iter::once(remove)
+                .chain(restore)
+                .chain(unregister)
+                .collect();
+            match ops.len() {
+                1 => ops.into_iter().next().expect("one op"),
+                _ => Operation::Batch { ops },
             }
         },
         invalidation,
@@ -289,9 +321,20 @@ pub(super) fn apply_remove_hyperlink(
     doc.designmap
         .hyperlinks
         .retain(|h| h.self_id != hyperlink_id);
-    doc.designmap
+    // A text anchor is an anchor in its story, not the link's own: it
+    // stays (engine ADR 1394, the delete rule).
+    let anchor = doc
+        .designmap
         .hyperlink_destinations
-        .retain(|d| d.self_id != dest_id);
+        .iter()
+        .find(|d| d.self_id == dest_id)
+        .filter(|d| matches!(d.kind, paged_model::HyperlinkDestinationKind::TextAnchor(_)))
+        .map(|d| d.self_id.clone());
+    if anchor.is_none() {
+        doc.designmap
+            .hyperlink_destinations
+            .retain(|d| d.self_id != dest_id);
+    }
 
     let invalidation = frame_style_hint(doc, story_id);
     Ok(AppliedOperation {
@@ -314,7 +357,47 @@ pub(super) fn apply_remove_hyperlink(
             dest_id: dest_id.to_string(),
             hyperlink_id: hyperlink_id.to_string(),
             page: page.map(str::to_string),
+            anchor,
         },
         invalidation,
     })
+}
+
+/// Engine ADR 1394 — the text anchor `id` a link goes to: a registered
+/// text destination (`None`: nothing to add), or an anchor in a story that
+/// is not registered yet (`Some`: the destination to register, as import
+/// registers every anchor it reads). Refused when `id` is neither.
+pub(super) fn text_anchor_destination(
+    doc: &Document,
+    id: &str,
+) -> Result<Option<paged_model::HyperlinkDestination>, OperationError> {
+    use paged_model::HyperlinkDestinationKind as K;
+    if let Some(d) = doc
+        .designmap
+        .hyperlink_destinations
+        .iter()
+        .find(|d| d.self_id == id)
+    {
+        return match d.kind {
+            K::TextAnchor(_) => Ok(None),
+            _ => Err(not_an_anchor(id)),
+        };
+    }
+    doc.stories
+        .iter()
+        .find(|s| s.story.destinations.iter().any(|d| d.self_id == id))
+        .map(|s| {
+            Some(paged_model::HyperlinkDestination {
+                self_id: id.to_string(),
+                kind: K::TextAnchor(s.self_id.clone()),
+            })
+        })
+        .ok_or_else(|| not_an_anchor(id))
+}
+
+fn not_an_anchor(id: &str) -> OperationError {
+    OperationError::CollectionEntryNotFound {
+        collection: "textAnchors".to_string(),
+        id: id.to_string(),
+    }
 }

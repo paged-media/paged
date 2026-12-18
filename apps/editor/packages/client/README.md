@@ -305,14 +305,24 @@ files' bytes travel as one buffer, each file a slice of it.
 
 ## Lookups (protocol 92)
 
-`lookup(query)` asks one of the direct editor's lookups (engine ADR 1390);
-`query.kind` names it and the answer's `kind` says which: `glyphCoverage`
-(the characters a face has no glyph for), `numbering` (a range's list,
-level and label per paragraph), `table` (rows, columns, header and footer
-rows, and per cell its span, cell style, region cell style and overrides),
+`lookup(query)` asks one of the direct editor's lookups (engine ADRs 1390,
+1394); `query.kind` names it and the answer's `kind` says which:
+`glyphCoverage` (the characters a face has no glyph for), `numbering` (a
+range's list, level and the label the page prints per paragraph), `table`
+(rows, columns, header and footer rows, and per cell its span, cell style,
+region cell style, overrides, the paragraph and character styles its text
+holds and its plain text),
 `conditionUsage`, `swatchUsage` (per swatch and gradient its uses by page
-items, text, styles and gradient stops) and `textFields` (the variables,
-fields and placeholders in the text, each at its field address).
+items, text, styles and gradient stops), `textFields` (the variables, fields
+and placeholders in the text, each at its field address, with every page it
+prints on and the text it prints there), `crossReferences`
+(each cross-reference's source, destination, page and the text it says now,
+and whether an update would change it), `wrapContour` (a page item's text
+wrap and the outline it keeps text out of) and `exportTags` (the styles'
+export tags). The Direct Layout panels' edits (Replace Font, articles, a
+bookmark re-aimed, a link to a text anchor, a frame anchored, a style's
+export tag) are mutations, sent with `mutate`; a cell style's insets are
+paths `set` writes.
 `pageDeleteConsequences(pageIds)` answers what deleting pages takes with it:
 the pages left, the text frames and pictures on them, each thread the
 removal breaks and the page its text goes on to, and the bookmarks and

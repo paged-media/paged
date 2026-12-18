@@ -21,8 +21,10 @@
 // view, the reviewer a list is filtered to, the change shown ("1 of 2")
 // with ‹ › through the filtered list, and Accept and Reject on THAT change
 // only. A decision over several changes first shows its scope (the
-// reviewer, or the document) and the count. The bar's state is its own
-// (which reviewer, which change); everything it writes goes through the
+// reviewer, or the document) and the count. The reviewer the list is
+// filtered to is the session's one, shared with the Review panel's Author
+// list (`ReviewFilterStore`): chosen in either, it is the other's. Which
+// change the bar shows is its own. Everything it writes goes through the
 // review commands the panel and the keys run, one mutation each, so each
 // decision is one undo step. Document revisions only: page comments are
 // the host's.
@@ -40,9 +42,11 @@ import type { CSSProperties } from "react";
 
 import { REVIEW, WORD_BAR } from "../messages.js";
 import {
+  filterInForce,
   MARKUP_VIEWS,
   type MarkupView,
   type ReviewChange,
+  type ReviewFilterStore,
   type ReviewStore,
 } from "./review-model.js";
 import type { ReviewArgs, ReviewCommandName, ReviewResult } from "./review.js";
@@ -57,11 +61,10 @@ export interface ReviewBarCommands {
   ): Promise<boolean>;
 }
 
-/** The bar's own state: the reviewer its list is filtered to ("" for every
- *  reviewer), the change it shows (by key; null: the list's first) and
- *  whether a bulk decision is being confirmed. */
+/** The bar's own state: the change it shows (by key; null: the list's
+ *  first) and whether a bulk decision is being confirmed. The reviewer the
+ *  list is filtered to is the session's (`ReviewFilterStore`). */
 export interface ReviewBarState {
-  author: string;
   at: string | null;
   bulk: boolean;
 }
@@ -73,7 +76,7 @@ export interface ReviewBarStore {
 }
 
 export function createReviewBarStore(): ReviewBarStore {
-  let state: ReviewBarState = { author: "", at: null, bulk: false };
+  let state: ReviewBarState = { at: null, bulk: false };
   const listeners = new Set<() => void>();
   return {
     get: () => state,
@@ -98,16 +101,14 @@ export function changeAuthors(changes: readonly ReviewChange[]): string[] {
  *  with its place in that list (-1: none). Pure. */
 export function shownChange(
   changes: readonly ReviewChange[],
-  state: Pick<ReviewBarState, "author" | "at">,
+  state: { author: string; at: string | null },
 ): {
   author: string;
   list: ReviewChange[];
   index: number;
   change: ReviewChange | null;
 } {
-  const author = changeAuthors(changes).includes(state.author)
-    ? state.author
-    : "";
+  const author = filterInForce(changes, state.author);
   const list = author
     ? changes.filter((c) => c.author === author)
     : [...changes];
@@ -119,13 +120,17 @@ export function shownChange(
 /** The bar's group and controls, in the `editContext` they apply in. */
 export function reviewBarContributions(
   store: ReviewStore,
+  filters: ReviewFilterStore,
   bar: ReviewBarStore,
   commands: ReviewBarCommands,
   editContext: string,
 ): { group: ControlGroupContribution; controls: ControlContribution[] } {
   const read = () => {
     const s = store.get();
-    return { s, ...shownChange(s.changes, bar.get()) };
+    return {
+      s,
+      ...shownChange(s.changes, { ...bar.get(), author: filters.get() }),
+    };
   };
   /** Show `change` in the text and on the bar. */
   const show = (change: ReviewChange | null) => {
@@ -160,7 +165,8 @@ export function reviewBarContributions(
   function useReview() {
     const s = useLive(store, subscribeOf).get();
     const state = useLive(bar, subscribeOf).get();
-    return { s, state, ...shownChange(s.changes, state) };
+    const author = useLive(filters, subscribeOf).get();
+    return { s, state, ...shownChange(s.changes, { ...state, author }) };
   }
 
   function Track(_props: ControlProps) {
@@ -222,9 +228,10 @@ export function reviewBarContributions(
         data-word-bar="author"
         aria-label={strings.t(REVIEW.author)}
         value={author}
-        onChange={(e) =>
-          bar.set({ author: e.currentTarget.value, at: null, bulk: false })
-        }
+        onChange={(e) => {
+          filters.set(e.currentTarget.value);
+          bar.set({ at: null, bulk: false });
+        }}
         onKeyDown={(e) => e.stopPropagation()}
         style={select}
       >
@@ -471,6 +478,7 @@ export function reviewBarContributions(
 export function contributeReviewBar(
   host: BundleHost,
   store: ReviewStore,
+  filters: ReviewFilterStore,
   commands: ReviewBarCommands,
   editContext: string,
 ): () => void {
@@ -478,6 +486,7 @@ export function contributeReviewBar(
   const bar = createReviewBarStore();
   const { group, controls } = reviewBarContributions(
     store,
+    filters,
     bar,
     commands,
     editContext,

@@ -2010,5 +2010,7 @@
   "shell.viewTool.group": "Ansicht",
   "shell.viewTool.zoom": "Zoom",
   "shell.viewTool.view": "Bildschirmmodus",
-  "shell.viewTool.proof": "Proof"
+  "shell.viewTool.proof": "Proof",
+  "shell.controlBar.ctxMode": "Arbeitsbereich {mode}",
+  "shell.controlBar.customizeFor": "Leiste anpassen für"
 }

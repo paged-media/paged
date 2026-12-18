@@ -446,9 +446,9 @@ impl WrapSource<'_> {
         })
     }
 
-    /// The item's outline in spread coords, densely sampled, with the
-    /// wrap's reach: InDesign uses only the top offset for a contour.
-    fn contour(&self, wrap: paged_model::TextWrap) -> Option<WrapContour> {
+    /// The item's outline through its transform, flattened: each line's
+    /// points and whether it closes.
+    fn outline(&self) -> Vec<(Vec<(f32, f32)>, bool)> {
         let path = if self.oval {
             super::shapes::ellipse_outline_path(Rect {
                 x: self.bounds.left,
@@ -474,13 +474,21 @@ impl WrapSource<'_> {
             Some(m) => apply_matrix(&m, x, y),
             None => (x, y),
         };
+        super::stroke_geom::flatten_path(&path, 32)
+            .into_iter()
+            .map(|line| (line.points.iter().copied().map(map).collect(), line.closed))
+            .collect()
+    }
+
+    /// The item's outline in spread coords, densely sampled, with the
+    /// wrap's reach: InDesign uses only the top offset for a contour.
+    fn contour(&self, wrap: paged_model::TextWrap) -> Option<WrapContour> {
         let mut points = Vec::new();
-        for line in super::stroke_geom::flatten_path(&path, 32) {
-            let pts: Vec<(f32, f32)> = line.points.iter().copied().map(map).collect();
+        for (pts, closed) in self.outline() {
             let (Some(&first), Some(&last)) = (pts.first(), pts.last()) else {
                 continue;
             };
-            let closing = line.closed.then_some((last, first));
+            let closing = closed.then_some((last, first));
             let edges = pts.windows(2).map(|w| (w[0], w[1])).chain(closing);
             points.push(first);
             for (a, b) in edges {
@@ -496,17 +504,89 @@ impl WrapSource<'_> {
         if points.is_empty() {
             return None;
         }
+        Some(WrapContour {
+            points,
+            reach: self.reach(wrap),
+        })
+    }
+
+    /// How far a contour's zone reaches past the outline: the top offset
+    /// and the outer half of a visible stroke.
+    fn reach(&self, wrap: paged_model::TextWrap) -> f32 {
         let stroke = self.stroke_weight.unwrap_or(0.0);
         let stroke_reach = if frame_stroke_is_visible(self.stroke_color, stroke) {
             stroke * 0.5
         } else {
             0.0
         };
-        Some(WrapContour {
-            points,
-            reach: (wrap.offsets[0] + stroke_reach).max(0.0),
-        })
+        (wrap.offsets[0] + stroke_reach).max(0.0)
     }
+}
+
+/// Engine ADR 1394 — a page item as a text-wrap obstacle, for
+/// [`wrap_outline`]: its geometry (bounds and path in its own coordinates,
+/// the transform out of them) and its stroke.
+pub struct WrapItem<'a> {
+    pub bounds: paged_model::Bounds,
+    pub item_transform: Option<[f32; 6]>,
+    pub anchors: &'a [PathAnchor],
+    pub subpath_starts: &'a [usize],
+    pub subpath_open: &'a [bool],
+    pub oval: bool,
+    pub stroke_color: Option<&'a str>,
+    pub stroke_weight: Option<f32>,
+}
+
+/// Engine ADR 1394 — what [`wrap_outline`] answers: the outline text keeps
+/// out of, through the item's transform, and how far past it the zone
+/// reaches.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WrapOutline {
+    /// A bounding box's offset box (four corners), or a contour's outline
+    /// (each path of the item, flattened).
+    pub polygons: Vec<Vec<[f32; 2]>>,
+    /// A contour's reach past its outline (its top offset and half a
+    /// visible stroke); 0 for a box, whose offsets are in its corners.
+    pub reach: f32,
+}
+
+/// Engine ADR 1394 — the zone `wrap` keeps text out of around `item`, as
+/// the composer builds it (a Text Wrap panel's contour); `None` when the
+/// wrap is off.
+pub fn wrap_outline(item: &WrapItem<'_>, wrap: paged_model::TextWrap) -> Option<WrapOutline> {
+    if !wrap.mode.is_active() {
+        return None;
+    }
+    let src = WrapSource {
+        bounds: item.bounds,
+        item_transform: item.item_transform,
+        anchors: item.anchors,
+        subpath_starts: item.subpath_starts,
+        subpath_open: item.subpath_open,
+        oval: item.oval,
+        stroke_color: item.stroke_color,
+        stroke_weight: item.stroke_weight,
+    };
+    let point = |(x, y): (f32, f32)| [x, y];
+    if wrap.mode == paged_model::TextWrapMode::ContourTextWrap {
+        let polygons: Vec<Vec<[f32; 2]>> = src
+            .outline()
+            .into_iter()
+            .filter(|(pts, _)| !pts.is_empty())
+            .map(|(pts, _)| pts.into_iter().map(point).collect())
+            .collect();
+        if !polygons.is_empty() {
+            return Some(WrapOutline {
+                polygons,
+                reach: src.reach(wrap),
+            });
+        }
+    }
+    let shape = WrapShape::from_inner(item.bounds, item.item_transform, wrap.offsets);
+    Some(WrapOutline {
+        polygons: vec![shape.corners.iter().copied().map(point).collect()],
+        reach: 0.0,
+    })
 }
 
 /// How text treats a wrap obstacle.

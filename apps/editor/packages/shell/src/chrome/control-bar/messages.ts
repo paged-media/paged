@@ -81,4 +81,6 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   ctxCellRange: "Table cells",
   ctxLoaded: "Placing",
   ctxTool: "Tool",
+  ctxMode: "{mode} workspace",
+  customizeFor: "Customize the bar for",
 });

@@ -295,6 +295,7 @@ fn read_corpus(rel: &str) -> Vec<u8> {
 /// The name the sweep registers `corpus/profiles/default_cmyk.icc`
 /// under. No fixture designmap names it, so it is inert at load and
 /// `SetColorSettings` switching TO it is a real working-space change.
+mod direct_layout;
 const SWEEP_CMYK: &str = "Sweep CMYK";
 
 /// Load a `paged-gen` sample as a `CanvasModel`. Generated in memory
@@ -1441,6 +1442,7 @@ fn cases() -> Vec<Case> {
     style_cases(&mut c);
     table_cases(&mut c);
     document_cases(&mut c);
+    direct_layout::direct_layout_cases(&mut c);
     c
 }
 
@@ -1931,6 +1933,7 @@ fn text_cases(c: &mut Vec<Case>) {
                 end: chars.min(12),
                 url: "https://paged.media".into(),
                 page: None,
+                anchor: None,
             }
         },
     ));
@@ -1949,6 +1952,7 @@ fn text_cases(c: &mut Vec<Case>) {
                 end: chars.min(12),
                 url: "https://paged.media".into(),
                 page: None,
+                anchor: None,
             })
             .expect("seed a hyperlink");
             let hyperlink_id = m
@@ -1972,6 +1976,7 @@ fn text_cases(c: &mut Vec<Case>) {
                 end: chars.min(12),
                 url: "https://paged.media".into(),
                 page: None,
+                anchor: None,
             })
             .expect("seed a hyperlink");
             let hyperlink_id = m
@@ -1985,6 +1990,7 @@ fn text_cases(c: &mut Vec<Case>) {
                 name: Some("Home".into()),
                 url: Some("https://docs.paged.media".into()),
                 page: None,
+                anchor: None,
             }
         },
     ));
