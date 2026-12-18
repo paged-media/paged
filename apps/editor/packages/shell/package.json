@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./control-bar-ui": "./src/control-bar-ui.ts",
+    "./rail": "./src/chrome/rail/ToolRail.tsx",
     "./state/*": "./src/state/*.ts",
     "./state/*.tsx": "./src/state/*.tsx",
     "./tailwind.config": "./tailwind.config.ts",

@@ -23,7 +23,8 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { ToolRail, type ShellRegistries } from "@paged-media/shell";
+import type { ShellRegistries } from "@paged-media/shell";
+import { ToolRail } from "@paged-media/shell/rail";
 import { BUILT_IN_TOOLS } from "@paged-media/tools";
 import { useSyncExternalStore } from "react";
 import { createValueStore } from "@paged-media/shell";

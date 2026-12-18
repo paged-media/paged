@@ -1333,7 +1333,6 @@ export {
   type EscapeResolution,
   type EscapeTier,
 } from "./interaction/escape-arbiter";
-export { ToolRail } from "./chrome/rail/ToolRail";
 export {
   ContributedControlBarGroups,
   StatusBar,
@@ -1866,7 +1865,6 @@ export {
   documentUnitStore,
   EditorDocumentUnitProvider,
 } from "./state/document-unit";
-export { formatLength, type LengthUnit } from "@paged-media/ui";
 export {
   DEFAULT_VIEW_PREFERENCES,
   gridStep,

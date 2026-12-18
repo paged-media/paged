@@ -46,14 +46,13 @@ import {
 import type { ElementId } from "@paged-media/client";
 import {
   documentUnitStore,
-  formatLength,
   type CanvasPointerEvent,
   type GestureHandler,
-  type LengthUnit,
   type PagedEditor,
   type ToolOptionField,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
+import { formatLength, type LengthUnit } from "@paged-media/ui";
 
 import { MEASURE_TOOL } from "../messages";
 import { pxToPt } from "./shared";
