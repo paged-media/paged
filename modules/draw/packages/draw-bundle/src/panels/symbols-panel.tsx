@@ -28,12 +28,19 @@
 // writes through the EXACT appliers the commands use — no second write
 // path to drift from.
 //
-// WHAT THE ROWS SAY:
-//   · the INSTANCE count per row — how many objects a Redefine changes.
-//   · the piece count — how many items the definition holds.
-//   · Reset transform and Break link are enabled only when the SELECTION
-//     holds an instance, because they operate on the selection, not on
-//     the row.
+// TWO VIEWS (Direct Layout 24.03). SELECTED INSTANCES is about the
+// instances the selection holds: which symbol they draw, "Replace with"
+// another (found by name, each with its artwork and how many instances it
+// has), whether they keep their own transforms, and how many instances of
+// the same symbol keep their link. DEFINITION is about the symbols: each
+// row an artwork thumbnail, its name and use; the row chooses the symbol
+// (the Symbol Sprayer's, and the one the options edit), and Place,
+// Redefine… and Delete act on it. Redefine asks first and names the
+// instances it rebuilds. The 9-slice insets sit beside a diagram of them.
+//
+// Reset transform and Break link are enabled only when the SELECTION
+// holds an instance, because they operate on the selection, not on the
+// row.
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import * as React from "react";
@@ -63,13 +70,21 @@ import { defaultNineSlice } from "@paged-media/vector-geometry";
 import { usePanelReload } from "./use-panel-reload";
 import {
   About,
+  Checkbox,
+  ChoiceGroup,
+  ChoiceRow,
   color,
   ConfirmButton,
+  FieldInput,
   font,
   Refusal,
+  Tab,
+  TabList,
+  TabPanel,
   useActionFeedback,
 } from "@paged-media/panel-kit";
-import { PanelIntro, tokenLabel } from "./panel-parts";
+import { ElementThumb } from "./element-thumb";
+import { NumberRow, PanelIntro, tokenLabel } from "./panel-parts";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.symbolsPanel", {
@@ -90,25 +105,51 @@ const M = defineMessages("draw.symbolsPanel", {
   breakLink: "Break link",
   selectHint:
     "Select artwork to capture it as a symbol, or select an instance to reset or unlink it.",
-  library: "Library",
   empty: "No symbols yet — select artwork and capture its definition.",
-  instance: "instance",
   placeHint: "Place an instance at the definition's capture point",
   place: "Place",
+  redefine: "Redefine…",
   redefineHint:
     "Redefine from the selection: {count, plural, one {# instance is rebuilt and loses its own edits} other {# instances are rebuilt and lose their own edits}}",
-  redefine: "Redefine",
+  redefineQuestion: "Redefine {name} from the selection?",
+  redefineDetails:
+    "{count, plural, =0 {No instance of {name} is placed yet.} one {# instance of {name} will be rebuilt from the selection and lose its own edits.} other {# instances of {name} will be rebuilt from the selection and lose their own edits.}}",
+  redefineAction: "Redefine",
   delete: "Delete",
   deleteHint:
     "Delete the symbol and unlink its instances (the placed artwork stays). Cannot be undone.",
   title: "Symbols",
-  choose:
-    "Choose this symbol for the Symbol Sprayer, Replace and Symbol Options",
-  replace: "Replace",
-  replaceHint: "Make the selected instances draw this symbol",
+  views: "Symbol views",
+  viewInstances: "Selected instances",
+  viewDefinition: "Definition",
+  definitions: "Symbols in this document",
+  usage:
+    "{instances, plural, one {# instance} other {# instances}} · {pieces, plural, one {# piece} other {# pieces}}",
+  noInstanceYet: "None placed",
+  thumbOf: "Artwork of {name}",
+  selectedOf: "{name} · {count} of {total} selected",
+  selectedMixed:
+    "{count, plural, one {# instance} other {# instances}} of {symbols, plural, one {# symbol} other {# symbols}} selected",
+  noneSelected: "Select symbol instances on the page to replace them.",
+  replaceWith: "Replace with",
+  find: "Find a symbol",
+  noMatch: "No symbol is named like “{query}”.",
+  existing:
+    "{count, plural, one {# existing instance} other {# existing instances}}",
+  keepTransforms: "Keep instance transforms",
+  keepTransformsOff:
+    "Off: each replaced instance returns to the symbol's own size and angle where it stands.",
+  chooseTarget: "Choose the symbol the selected instances should draw.",
+  willChange:
+    "{count, plural, one {Only the selected instance will change.} other {Only the # selected instances will change.}}",
+  keepLink:
+    "{count, plural, =0 {No other instance is placed.} one {# other instance keeps its link.} other {# other instances keep their link.}}",
+  cancel: "Cancel",
+  replaceN: "Replace {count}",
   options: "Symbol options",
   name: "Name",
   guides: "Enable guides for 9-slice scaling",
+  guidesDiagram: "9-slice guides · {count} insets",
   guideLeft: "Left",
   guideTop: "Top",
   guideRight: "Right",
@@ -150,18 +191,26 @@ const sectionStyle: React.CSSProperties = {
   opacity: 0.65,
   paddingTop: 8,
 };
-const tagStyle: React.CSSProperties = {
-  font: `10px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  border: `1px solid ${color.border}`,
-  borderRadius: 2,
-  padding: "0 3px",
-};
 const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
   font: `12px ${font.sans}`,
 };
+const nameStyle: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+const tabStyle = (on: boolean): React.CSSProperties => ({
+  border: "none",
+  background: "none",
+  cursor: "pointer",
+  padding: "0 4px",
+  font: `12px ${font.sans}`,
+  fontWeight: on ? 600 : 400,
+  color: color.fg,
+});
 
 /** The one-line summary a symbol row shows: how much artwork the
  *  definition carries, where its registration point sits, and how many
@@ -180,6 +229,83 @@ export function symbolRowLabel(
   });
 }
 
+/** What a Replace does to the selection, in words: how many selected
+ *  instances change, and how many other instances of the symbols they
+ *  draw keep their link. Pure — exported so a spec pins it. */
+export function symbolReplaceConsequence(
+  rows: readonly Pick<EngineSymbol, "id" | "instances">[],
+  selected: ReadonlySet<string>,
+): { changing: number; keeping: number } {
+  let changing = 0;
+  let keeping = 0;
+  for (const row of rows) {
+    const mine = row.instances.filter((i) => selected.has(i)).length;
+    if (mine === 0) continue;
+    changing += mine;
+    keeping += row.instances.length - mine;
+  }
+  return { changing, keeping };
+}
+
+type SymbolView = "instances" | "definition";
+
+/** The `{ kind, id }` an `instance:<id>` address names. */
+function instanceParts(address: string | undefined): [string, string] | null {
+  if (!address) return null;
+  const at = address.indexOf(":");
+  return at > 0 ? [address.slice(0, at), address.slice(at + 1)] : null;
+}
+
+/** A 9-slice diagram: the symbol's box with its four insets drawn as
+ *  guides, to scale. */
+function NineSliceDiagram(props: {
+  bounds: [number, number, number, number];
+  insets: [number, number, number, number];
+}): React.ReactElement {
+  const [top, left, bottom, right] = props.bounds;
+  const w = Math.max(1, right - left);
+  const h = Math.max(1, bottom - top);
+  const scale = 64 / Math.max(w, h);
+  const W = w * scale;
+  const H = h * scale;
+  const [l, t, r, b] = props.insets.map((v) => Math.max(0, v) * scale);
+  return (
+    <svg
+      width={W + 2}
+      height={H + 2}
+      viewBox={`-1 -1 ${W + 2} ${H + 2}`}
+      aria-hidden="true"
+      data-draw-symbol-nine-slice-diagram=""
+      style={{ flex: "none" }}
+    >
+      <rect
+        x={0}
+        y={0}
+        width={W}
+        height={H}
+        fill="none"
+        stroke={color.border}
+      />
+      {[
+        [l, 0, l, H],
+        [W - r, 0, W - r, H],
+        [0, t, W, t],
+        [0, H - b, W, H - b],
+      ].map(([x1, y1, x2, y2], i) => (
+        <line
+          key={i}
+          x1={x1}
+          y1={y1}
+          x2={x2}
+          y2={y2}
+          stroke={color.primary}
+          strokeDasharray="3 2"
+        />
+      ))}
+    </svg>
+  );
+}
+
 export function makeSymbolsPanel(host: BundleHost): {
   title: string;
   component: React.ComponentType<PanelProps>;
@@ -187,19 +313,14 @@ export function makeSymbolsPanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [symbols, setSymbols] = React.useState<SymbolDefinition[]>([]);
-    const [counts, setCounts] = React.useState<Record<string, number>>({});
-    const [selected, setSelected] = React.useState<string[]>([]);
-    const [hasSelection, setHasSelection] = React.useState(false);
     // Engine ADR 1039 — the engine keeps the symbols (`document.symbols@1`);
     // the rows come from its `symbols` collection.
-    const [pieceCounts, setPieceCounts] = React.useState<
-      Record<string, number>
-    >({});
-    // WP6.8 — the chosen symbol (Sprayer, Replace, Symbol Options) and the
-    // options form over it.
     const [rows, setRows] = React.useState<EngineSymbol[]>([]);
-    const [hasInstances, setHasInstances] = React.useState(false);
+    const [hasSelection, setHasSelection] = React.useState(false);
+    /** The selection's instances, as `instance:<id>` addresses. */
+    const [picked, setPicked] = React.useState<readonly string[]>([]);
+    // WP6.8 — the chosen symbol (Sprayer, Symbol Options) and the options
+    // form over it.
     const [chosen, setChosen] = React.useState<string | null>(null);
     const [form, setForm] = React.useState<{
       id: string;
@@ -207,21 +328,29 @@ export function makeSymbolsPanel(host: BundleHost): {
       guides: boolean;
       insets: [number, number, number, number];
     } | null>(null);
+    /** The view shown; the first reload picks it from the selection. */
+    const [view, setView] = React.useState<SymbolView | null>(null);
+    /** Replace with: the symbol the selected instances would draw. */
+    const [target, setTarget] = React.useState<string | null>(null);
+    const [query, setQuery] = React.useState("");
+    const [keepTransforms, setKeepTransforms] = React.useState(true);
 
     // WHAT A RELOAD COSTS (`test/panels/symbols-panel.dom.test.tsx`, and it
-    // may only go down): the library part once, and the document's links
-    // once per document REVISION, out of the walk every panel shares.
-    // Which instances the selection touches is a lookup in that same
-    // walk — it used to be a second walk, and a third tree read.
+    // may only go down): the engine's symbols and the current symbol, two
+    // reads. Which instances the selection holds is a lookup in them.
     const reload = usePanelReload(
       host,
       "symbols",
       async ({ live, selection }) => {
-        const rows = await readEngineSymbols(host);
+        const next = await readEngineSymbols(host);
         const current = await currentSymbol(host);
         if (!live()) return;
-        setRows(rows);
-        setHasInstances(instancesIn(selection).length > 0);
+        const instances = instancesIn(selection).map((e) => `instance:${e.id}`);
+        setRows(next);
+        setPicked(instances);
+        setView(
+          (v) => v ?? (instances.length > 0 ? "instances" : "definition"),
+        );
         setChosen(current?.id ?? null);
         setForm((f) => {
           const keep = f && current && f.id === current.id;
@@ -236,30 +365,7 @@ export function makeSymbolsPanel(host: BundleHost): {
               : defaultNineSlice([left, top, right, bottom]),
           };
         });
-        const picked = new Set(
-          instancesIn(selection).map((e) => `instance:${e.id}`),
-        );
-        setSymbols(
-          rows.map((r) => ({
-            id: r.id,
-            name: r.name,
-            registration: "center",
-            origin: [0, 0],
-            pieces: [],
-          })),
-        );
-        setPieceCounts(
-          Object.fromEntries(rows.map((r) => [r.id, r.itemCount])),
-        );
-        setCounts(
-          Object.fromEntries(rows.map((r) => [r.id, r.instances.length])),
-        );
         setHasSelection(selection.length > 0);
-        setSelected(
-          rows
-            .filter((r) => r.instances.some((i) => picked.has(i)))
-            .map((r) => r.id),
-        );
       },
     );
 
@@ -269,7 +375,10 @@ export function makeSymbolsPanel(host: BundleHost): {
     // the panel re-reads, and the options form follows the chosen symbol.
     React.useEffect(() => {
       const sub = host.bindings.onDidChange((name) => {
-        if (name === BIND_SYMBOL_OPTIONS_FOCUS) reload();
+        if (name === BIND_SYMBOL_OPTIONS_FOCUS) {
+          setView("definition");
+          reload();
+        }
       });
       return () => sub.dispose();
     }, [reload]);
@@ -280,14 +389,326 @@ export function makeSymbolsPanel(host: BundleHost): {
       reload();
     };
     const chosenRow = rows.find((r) => r.id === chosen) ?? null;
+    const pickedSet = new Set(picked);
+    const sources = rows.filter((r) =>
+      r.instances.some((i) => pickedSet.has(i)),
+    );
+    const isInstance = picked.length > 0;
+    const consequence = symbolReplaceConsequence(rows, pickedSet);
+    const needle = query.trim().toLowerCase();
+    const found = needle
+      ? rows.filter((r) => r.name.toLowerCase().includes(needle))
+      : rows;
+    const targetRow = rows.find((r) => r.id === target) ?? null;
+    const replaces =
+      targetRow !== null &&
+      isInstance &&
+      !(sources.length === 1 && sources[0]!.id === targetRow.id);
+    const shown: SymbolView = view ?? "definition";
 
-    const isInstance = selected.length > 0;
+    const thumb = (row: EngineSymbol, size?: number) => {
+      const parts = instanceParts(row.instances[0]);
+      return (
+        <ElementThumb
+          host={host}
+          kind={parts?.[0] ?? null}
+          id={parts?.[1] ?? null}
+          stamp={row.revision}
+          size={size}
+          label={s.t(M.thumbOf, { name: row.name })}
+          fallback={s.t(M.noInstanceYet)}
+          attr={["data-draw-symbol-thumb", row.id]}
+        />
+      );
+    };
+
+    const selectionLine =
+      sources.length === 1
+        ? s.t(M.selectedOf, {
+            name: sources[0]!.name,
+            count: picked.length,
+            total: sources[0]!.instances.length,
+          })
+        : s.t(M.selectedMixed, {
+            count: picked.length,
+            symbols: sources.length,
+          });
+
+    const instancesView = (
+      <>
+        {isInstance ? (
+          <div style={rowStyle} data-draw-symbol-selection>
+            {selectionLine}
+          </div>
+        ) : (
+          <div style={mutedStyle}>{s.t(M.noneSelected)}</div>
+        )}
+        <div style={sectionStyle}>{s.t(M.replaceWith)}</div>
+        <div style={rowStyle}>
+          <FieldInput
+            type="search"
+            aria-label={s.t(M.find)}
+            placeholder={s.t(M.find)}
+            value={query}
+            data-draw-symbol-find
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ flex: 1, font: `12px ${font.sans}` }}
+          />
+        </div>
+        {found.length === 0 && rows.length > 0 && (
+          <div style={mutedStyle} data-draw-symbol-no-match>
+            {s.t(M.noMatch, { query: query.trim() })}
+          </div>
+        )}
+        <ChoiceGroup label={s.t(M.replaceWith)}>
+          {found.map((row) => (
+            <ChoiceRow
+              key={row.id}
+              checked={target === row.id}
+              onChoose={() => setTarget(row.id)}
+              style={{ ...rowStyle, cursor: "pointer" }}
+              data-draw-symbol-target={row.id}
+            >
+              {thumb(row, 24)}
+              <span style={nameStyle}>
+                {row.name} · {s.t(M.existing, { count: row.instances.length })}
+              </span>
+            </ChoiceRow>
+          ))}
+        </ChoiceGroup>
+        <Checkbox
+          label={s.t(M.keepTransforms)}
+          description={keepTransforms ? undefined : s.t(M.keepTransformsOff)}
+          checked={keepTransforms}
+          onChange={setKeepTransforms}
+          inputProps={{ "data-draw-symbol-keep-transforms": "" } as object}
+        />
+        {isInstance && (
+          <div style={mutedStyle} data-draw-symbol-consequence>
+            {targetRow
+              ? `${s.t(M.willChange, { count: consequence.changing })} ${s.t(
+                  M.keepLink,
+                  { count: consequence.keeping },
+                )}`
+              : s.t(M.chooseTarget)}
+          </div>
+        )}
+        <div style={{ ...rowStyle, justifyContent: "flex-end" }}>
+          <button
+            type="button"
+            style={iconBtn}
+            data-draw-symbol-replace-cancel
+            disabled={target === null}
+            onClick={() => setTarget(null)}
+          >
+            {s.t(M.cancel)}
+          </button>
+          <button
+            type="button"
+            style={{ ...iconBtn, fontWeight: 600 }}
+            title={isInstance ? undefined : s.t(M.selectInstance)}
+            data-draw-symbol-replace
+            disabled={!replaces}
+            onClick={() => {
+              if (!targetRow) return;
+              void run(() =>
+                applyReplaceSymbol(host, targetRow.id, { keepTransforms }),
+              ).then(() => setTarget(null));
+            }}
+          >
+            {s.t(M.replaceN, { count: picked.length })}
+          </button>
+        </div>
+      </>
+    );
+
+    const definitionView = (
+      <>
+        {rows.length === 0 ? (
+          <div style={mutedStyle}>{s.t(M.empty)}</div>
+        ) : (
+          <ChoiceGroup label={s.t(M.definitions)}>
+            {rows.map((row) => {
+              const instances = row.instances.length;
+              return (
+                <ChoiceRow
+                  key={row.id}
+                  checked={chosen === row.id}
+                  onChoose={() => choose(row.id)}
+                  style={{
+                    ...rowStyle,
+                    cursor: "pointer",
+                    fontWeight: chosen === row.id ? 600 : 400,
+                  }}
+                  data-draw-symbol-row={row.id}
+                  data-draw-symbol-choose={row.id}
+                  data-draw-symbol-instance-count={instances}
+                >
+                  {thumb(row)}
+                  <span
+                    style={nameStyle}
+                    title={symbolRowLabel(
+                      {
+                        id: row.id,
+                        name: row.name,
+                        registration: "center",
+                        origin: [0, 0],
+                        pieces: [],
+                      },
+                      instances,
+                      row.itemCount,
+                    )}
+                  >
+                    {row.name}
+                    <span style={{ ...mutedStyle, display: "block" }}>
+                      {s.t(M.usage, {
+                        instances,
+                        pieces: row.itemCount,
+                      })}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    style={iconBtn}
+                    title={s.t(M.placeHint)}
+                    data-draw-symbol-place
+                    onClick={() =>
+                      void run(() => applyPlaceSymbolInstance(host, row.id))
+                    }
+                  >
+                    {s.t(M.place)}
+                  </button>
+                  <ConfirmButton
+                    style={iconBtn}
+                    label={s.t(M.redefine)}
+                    title={
+                      hasSelection
+                        ? s.t(M.redefineHint, { count: instances })
+                        : s.t(M.selectArtwork)
+                    }
+                    disabled={!hasSelection}
+                    question={s.t(M.redefineQuestion, { name: row.name })}
+                    details={s.t(M.redefineDetails, {
+                      count: instances,
+                      name: row.name,
+                    })}
+                    confirmLabel={s.t(M.redefineAction)}
+                    target={`${row.id}:${instances}`}
+                    data-draw-symbol-redefine
+                    onConfirm={() =>
+                      void run(() => applyRedefineSymbol(host, row.id))
+                    }
+                  />
+                  <ConfirmButton
+                    style={iconBtn}
+                    label={s.t(M.delete)}
+                    title={s.t(M.deleteHint)}
+                    question={row.name}
+                    details={s.t(M.deleteHint)}
+                    confirmLabel={s.t(M.delete)}
+                    target={row.id}
+                    data-draw-symbol-delete
+                    onConfirm={() =>
+                      void run(() => applyDeleteSymbol(host, row.id))
+                    }
+                  />
+                </ChoiceRow>
+              );
+            })}
+          </ChoiceGroup>
+        )}
+
+        {chosenRow && form && (
+          <div data-draw-symbol-options={chosenRow.id}>
+            <div style={sectionStyle}>{s.t(M.options)}</div>
+            <label style={rowStyle}>
+              <span style={{ width: 56 }}>{s.t(M.name)}</span>
+              <FieldInput
+                type="text"
+                value={form.name}
+                data-draw-symbol-option-name
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </label>
+            <Checkbox
+              label={s.t(M.guides)}
+              checked={form.guides}
+              onChange={(guides) => setForm({ ...form, guides })}
+              inputProps={{ "data-draw-symbol-option-guides": "" } as object}
+            />
+            {form.guides && (
+              <div style={{ ...rowStyle, alignItems: "flex-start" }}>
+                <NineSliceDiagram
+                  bounds={chosenRow.bounds}
+                  insets={form.insets}
+                />
+                <div style={{ flex: 1 }}>
+                  <div style={mutedStyle}>
+                    {s.t(M.guidesDiagram, { count: 4 })}
+                  </div>
+                  {(
+                    [
+                      [0, M.guideLeft],
+                      [1, M.guideTop],
+                      [2, M.guideRight],
+                      [3, M.guideBottom],
+                    ] as const
+                  ).map(([i, label]) => (
+                    <NumberRow
+                      key={i}
+                      host={host}
+                      label={s.t(label)}
+                      value={Math.round(form.insets[i] * 100) / 100}
+                      min={0}
+                      step={1}
+                      length
+                      attr={["data-draw-symbol-option-inset", String(i)]}
+                      onCommit={(v) => {
+                        const insets = [...form.insets] as [
+                          number,
+                          number,
+                          number,
+                          number,
+                        ];
+                        insets[i] = v;
+                        setForm({ ...form, insets });
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+            <div style={mutedStyle}>{s.t(M.optionsHint)}</div>
+            <button
+              type="button"
+              style={iconBtn}
+              data-draw-symbol-option-apply
+              onClick={() =>
+                void run(() =>
+                  applySymbolOptions(host, {
+                    symbolId: form.id,
+                    name: form.name,
+                    nineSlice: form.guides ? form.insets : null,
+                  }).then((ok) => {
+                    setForm(null);
+                    return ok;
+                  }),
+                )
+              }
+            >
+              {s.t(M.apply)}
+            </button>
+          </div>
+        )}
+      </>
+    );
 
     return (
       <div
         style={{ padding: 12 }}
-        data-draw-symbols-panel={symbols.length}
-        data-draw-symbol-selected={selected[0] ?? ""}
+        data-draw-symbols-panel={rows.length}
+        data-draw-symbol-selected={sources[0]?.id ?? ""}
+        data-draw-symbols-view={shown}
       >
         <PanelIntro
           summary={s.t(SYMBOLS_SUMMARY)}
@@ -295,7 +716,7 @@ export function makeSymbolsPanel(host: BundleHost): {
         />
         <div style={{ ...rowStyle, justifyContent: "space-between" }}>
           <span style={{ ...sectionStyle, paddingTop: 0 }}>
-            {s.t(M.heading)} ({symbols.length})
+            {s.t(M.heading)} ({rows.length})
           </span>
           <span style={{ display: "flex", gap: 4 }}>
             <button
@@ -335,188 +756,21 @@ export function makeSymbolsPanel(host: BundleHost): {
 
         {!hasSelection && <div style={mutedStyle}>{s.t(M.selectHint)}</div>}
 
-        <div style={sectionStyle}>{s.t(M.library)}</div>
-        {symbols.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
-        ) : (
-          symbols.map((symbol) => {
-            const instances = counts[symbol.id] ?? 0;
-            const followed = selected.includes(symbol.id);
-            return (
-              <div
-                key={symbol.id}
-                style={rowStyle}
-                data-draw-symbol-row={symbol.id}
-                data-draw-symbol-instance-count={instances}
-              >
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                  title={symbolRowLabel(
-                    symbol,
-                    instances,
-                    pieceCounts[symbol.id],
-                  )}
-                >
-                  {symbol.name}
-                </span>
-                {followed && <span style={tagStyle}>{s.t(M.instance)}</span>}
-                <button
-                  type="button"
-                  style={{
-                    ...iconBtn,
-                    fontWeight: chosen === symbol.id ? 600 : 400,
-                  }}
-                  title={s.t(M.choose)}
-                  aria-pressed={chosen === symbol.id}
-                  data-draw-symbol-choose={symbol.id}
-                  onClick={() => choose(symbol.id)}
-                >
-                  {chosen === symbol.id ? "●" : "○"}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={
-                    hasInstances ? s.t(M.replaceHint) : s.t(M.selectInstance)
-                  }
-                  data-draw-symbol-replace
-                  disabled={!hasInstances}
-                  onClick={() =>
-                    void run(() => applyReplaceSymbol(host, symbol.id))
-                  }
-                >
-                  {s.t(M.replace)}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={s.t(M.placeHint)}
-                  data-draw-symbol-place
-                  onClick={() =>
-                    void run(() => applyPlaceSymbolInstance(host, symbol.id))
-                  }
-                >
-                  {s.t(M.place)}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={
-                    hasSelection
-                      ? s.t(M.redefineHint, { count: instances })
-                      : s.t(M.selectArtwork)
-                  }
-                  data-draw-symbol-redefine
-                  disabled={!hasSelection}
-                  onClick={() =>
-                    void run(() => applyRedefineSymbol(host, symbol.id))
-                  }
-                >
-                  {s.t(M.redefine)}
-                </button>
-                <ConfirmButton
-                  style={iconBtn}
-                  label={s.t(M.delete)}
-                  title={s.t(M.deleteHint)}
-                  question={symbol.name}
-                  details={s.t(M.deleteHint)}
-                  confirmLabel={s.t(M.delete)}
-                  target={symbol.id}
-                  data-draw-symbol-delete
-                  onConfirm={() =>
-                    void run(() => applyDeleteSymbol(host, symbol.id))
-                  }
-                />
-              </div>
-            );
-          })
-        )}
-
-        {chosenRow && form && (
-          <div data-draw-symbol-options={chosenRow.id}>
-            <div style={sectionStyle}>{s.t(M.options)}</div>
-            <label style={rowStyle}>
-              <span style={{ width: 56 }}>{s.t(M.name)}</span>
-              <input
-                type="text"
-                value={form.name}
-                data-draw-symbol-option-name
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </label>
-            <label style={rowStyle}>
-              <input
-                type="checkbox"
-                checked={form.guides}
-                data-draw-symbol-option-guides
-                onChange={(e) => setForm({ ...form, guides: e.target.checked })}
-              />
-              <span>{s.t(M.guides)}</span>
-            </label>
-            {form.guides && (
-              <div style={{ ...rowStyle, flexWrap: "wrap" }}>
-                {(
-                  [
-                    [0, M.guideLeft],
-                    [1, M.guideTop],
-                    [2, M.guideRight],
-                    [3, M.guideBottom],
-                  ] as const
-                ).map(([i, label]) => (
-                  <label key={i} style={{ display: "flex", gap: 4 }}>
-                    <span>{s.t(label)}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      style={{ width: 52 }}
-                      value={Math.round(form.insets[i] * 100) / 100}
-                      data-draw-symbol-option-inset={i}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (!Number.isFinite(v)) return;
-                        const insets = [...form.insets] as [
-                          number,
-                          number,
-                          number,
-                          number,
-                        ];
-                        insets[i] = v;
-                        setForm({ ...form, insets });
-                      }}
-                    />
-                  </label>
-                ))}
-              </div>
-            )}
-            <div style={mutedStyle}>{s.t(M.optionsHint)}</div>
-            <button
-              type="button"
-              style={iconBtn}
-              data-draw-symbol-option-apply
-              onClick={() =>
-                void run(() =>
-                  applySymbolOptions(host, {
-                    symbolId: form.id,
-                    name: form.name,
-                    nineSlice: form.guides ? form.insets : null,
-                  }).then((ok) => {
-                    setForm(null);
-                    return ok;
-                  }),
-                )
-              }
+        <TabList label={s.t(M.views)} style={{ ...rowStyle, paddingTop: 6 }}>
+          {(["instances", "definition"] as const).map((v) => (
+            <Tab
+              key={v}
+              selected={shown === v}
+              style={tabStyle(shown === v)}
+              data-draw-symbols-tab={v}
+              onClick={() => setView(v)}
             >
-              {s.t(M.apply)}
-            </button>
-          </div>
-        )}
+              {s.t(v === "instances" ? M.viewInstances : M.viewDefinition)}
+            </Tab>
+          ))}
+        </TabList>
+        <TabPanel selected={shown === "instances"}>{instancesView}</TabPanel>
+        <TabPanel selected={shown === "definition"}>{definitionView}</TabPanel>
 
         <About attr="data-draw-symbols-note">{s.t(SYMBOLS_NOTE)}</About>
       </div>

@@ -818,6 +818,7 @@ export {
 // selection holds.
 export {
   makeSymbolsPanel,
+  symbolReplaceConsequence,
   symbolRowLabel,
   SYMBOLS_PANEL_ID,
   SYMBOLS_NOTE,
