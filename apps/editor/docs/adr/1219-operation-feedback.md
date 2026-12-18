@@ -1,6 +1,6 @@
 # ADR 1219 — Operation feedback
 
-- **Status:** Accepted 2026-11-13. Amended 2026-12-17 (a result names its revision; a later success clears a refusal; see the amendment).
+- **Status:** Accepted 2026-11-13. Amended 2026-12-17 (a result names its revision; a later success clears a refusal; see the amendment). Amended 2026-12-18 (a locked layer refuses in the engine; a master's hold; see the second amendment).
 - **Scope:** `packages/shell/src/state/operation-feedback.ts` (new: the outcomes, the wording,
   the routing, one store per editor), `chrome/FeedbackToasts.tsx` (new: the one toast channel),
   `PagedShell.tsx` (the shell's warnings list goes; its flows report here; remedies run as
@@ -95,3 +95,17 @@ Amended 2026-12-17 by Direct Layout track FC (11.32, 11.33), see
 - Tests: `apps/canvas/test/panels/action-feedback.dom.test.tsx`,
   `apps/canvas/test/panels/refused-action.dom.test.tsx`,
   `platform/shared/panel-kit/test/refusal.dom.test.tsx`.
+
+## Amendment (2026-12-18)
+
+Amended 2026-12-18 by Direct Layout track FC (11.33, 11.22):
+
+- The engine refuses a move of an item on a locked layer as it refuses a locked item's (engine
+  ADR 1393), so a position field's refusal on a locked layer is the engine's, with the layer's
+  name in the headline and Show in Layers as the remedy; before, the engine moved the item.
+- A refusal whose explain reason is `master` (an item of a master spread, engine ADR 1393) names
+  the master and offers no remedy in the toast: the route to the master is the inspector's,
+  offered only where the editor allows it.
+- Tests: `apps/canvas/test/panels/refused-action.dom.test.tsx` (`DL-11.33`, two editors, the
+  layer locked, Show in Layers, unlocked, one retry clears the warning).
+

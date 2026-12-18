@@ -72,6 +72,9 @@ export type FieldWidget =
 export interface FieldOption {
   value: string;
   label?: string;
+  /** What choosing it does, in words (a select's option description,
+   *  Direct Layout 11.05). */
+  description?: string;
 }
 
 /** Panel-side presentation over a schema row. It never changes the TYPE:
@@ -202,10 +205,14 @@ export function optionsFor(
   }
   // A member the panel does not name reads in words (R13, ADR 254),
   // never as the engine's identifier.
-  const members = type.members.map((m) => ({
-    value: m,
-    label: given.find((o) => o.value === m)?.label ?? enumMemberLabel(m),
-  }));
+  const members = type.members.map((m) => {
+    const named = given.find((o) => o.value === m);
+    return {
+      value: m,
+      label: named?.label ?? enumMemberLabel(m),
+      ...(named?.description ? { description: named.description } : {}),
+    };
+  });
   // A NULLABLE enum row can also be cleared (a paragraph back to its
   // style's value): the panel's empty-valued option names that, and the
   // field writes it as null (see CLEAR_OPTION).

@@ -56,6 +56,12 @@ export interface CodeEditorDiagnostic {
   message: string;
   /** 1-based line the marker attaches to. Out-of-range = clamped. */
   line: number;
+  /** 1-based column where the problem starts on `line`, when the source
+   *  knows it: activating the diagnostic selects from there. Absent, it
+   *  selects the line's text. */
+  column?: number;
+  /** How many characters from `column` the problem spans (default 1). */
+  length?: number;
 }
 
 /**

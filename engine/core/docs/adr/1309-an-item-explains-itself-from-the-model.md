@@ -1,6 +1,8 @@
 # ADR 1309 — An item explains itself from the model
 
-- **Status:** Accepted 2026-11-14.
+- **Status:** Accepted 2026-11-14. Amended 2026-12-18 by
+  [ADR 1393](1393-a-locked-layer-holds-its-items-and-a-picture-turns-in-its-frame.md): the lock
+  reasons gain `master` (an item of a master spread), the link facts `pixelSize`.
 - **Scope:** protocol v82. `paged-canvas` (`explain.rs`: `CanvasModel::explain`,
   `CanvasModel::explain_selection`, `CanvasModel::style_dependents`, `Explanation` and its facts;
   `channel.rs`: `RequestExplain`, `Explained`), `paged-canvas-wasm` (the dispatch arm),

@@ -309,6 +309,45 @@ describe("Effects panel: the effect stack [effects-transparency.effect-stack]", 
     expect(rows(h)).toEqual(["outlineStroke", "gaussianBlur"]);
   });
 
+  test("DL-11.31 — Drop shadow moved below Inner glow and its horizontal offset changed: the vertical offset and the glow's switch stay, and the row keeps its identity", async () => {
+    covers("panel:paged.effects");
+    const h = await mount();
+    const rect = addr(h.scene.rect);
+    await h.select([h.scene.rect]);
+    await h.click(pill(h, "Drop shadow"));
+    await h.click(pill(h, "Inner glow"));
+    await h.mutate(set(rect, "frameDropShadowYOffset", len(7)) as never);
+    await h.click(pill(h, "stack:innerGlow"));
+    expect(rows(h)).toEqual(["dropShadow", "innerGlow"]);
+    expect(kinds(await h.get(rect, "frameEffectStack"))).toEqual([
+      "dropShadow",
+      "innerGlow (off)",
+    ]);
+    const row = () =>
+      stackRoot(h).querySelector('[data-effect-stack-row="dropShadow"]');
+    const node = row();
+
+    // Move Drop shadow below Inner glow: one stack write.
+    let from = h.mark();
+    await h.click(action(h, "dropShadow", "down"));
+    expect(h.mutations(from)).toHaveLength(1);
+    expect(rows(h)).toEqual(["innerGlow", "dropShadow"]);
+    expect(row()).toBe(node);
+
+    // Its horizontal offset: its own path, nothing else.
+    from = h.mark();
+    await h.typeInto("frameDropShadowXOffset", "5");
+    expect(h.mutations(from)).toEqual([
+      set(rect, "frameDropShadowXOffset", len(5)),
+    ] as never);
+    expect(await h.get(rect, "frameDropShadowXOffset")).toEqual(len(5));
+    expect(await h.get(rect, "frameDropShadowYOffset")).toEqual(len(7));
+    expect(kinds(await h.get(rect, "frameEffectStack"))).toEqual([
+      "innerGlow (off)",
+      "dropShadow",
+    ]);
+  });
+
   test("a stack-only effect's parameter writes the stack", async () => {
     covers("panel:paged.effects");
     const h = await mount();

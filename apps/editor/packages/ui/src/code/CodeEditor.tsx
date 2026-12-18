@@ -70,7 +70,7 @@ export interface CodeEditorDiagnostic {
   /** 1-based line. */
   line: number;
   /** 1-based column where the problem starts, when the source knows it
-   *  (a host superset of the contract's diagnostic). */
+   *  (the contract's `CodeEditorDiagnostic` carries it too). */
   column?: number;
   /** How many characters from `column` the problem spans. */
   length?: number;

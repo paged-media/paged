@@ -536,7 +536,9 @@ pub(super) fn apply_remove_layer(
 
     // The items first, as one batch: one that cannot go (a pasted-in
     // child of a mask, say) refuses the whole removal before the layer
-    // record is touched, and the batch takes back what it applied.
+    // record is touched, and the batch takes back what it applied. The
+    // layer's own lock does not hold them: a layer goes with everything
+    // on it (engine ADR 1393).
     let mut ops: Vec<Operation> = Vec::new();
     for parsed in &doc.spreads {
         ops.extend(removals(&parsed.spread, layer_id));
@@ -556,7 +558,9 @@ pub(super) fn apply_remove_layer(
     let items = if ops.is_empty() {
         None
     } else {
-        Some(super::apply_inner(doc, &Operation::Batch { ops })?)
+        Some(super::lock::with_layer_exempt(layer_id, || {
+            super::apply_inner(doc, &Operation::Batch { ops })
+        })?)
     };
 
     let layers = &mut doc.designmap.layers;

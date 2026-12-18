@@ -58,6 +58,9 @@ import type { Value } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { EachPicture, useEachStack } from "./picture-adjust-each";
+import { OPEN_IN_IMAGE_EDITOR_COMMAND_ID } from "./image-editor-command";
+
+export { OPEN_IN_IMAGE_EDITOR_COMMAND_ID };
 
 const M = defineMessages("app.pictureAdjustmentsPanel", {
   empty: "No adjustments. The picture is drawn as placed.",
@@ -122,10 +125,6 @@ const M = defineMessages("app.pictureAdjustmentsPanel", {
   vintage: "Vintage",
   pop: "Pop art",
 });
-
-/** The image module's "Adjust image" command (modules/image glue). */
-export const OPEN_IN_IMAGE_EDITOR_COMMAND_ID =
-  "media.paged.image.command.adjustSelected";
 
 /** One op of the stack, as the wire spells it (`paged_model::RasterOp`). */
 export type RasterOp = { op: string } & Record<string, unknown>;
