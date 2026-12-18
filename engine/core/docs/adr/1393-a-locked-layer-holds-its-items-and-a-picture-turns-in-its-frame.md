@@ -5,7 +5,8 @@
   `OperationError::LayerLocked`; `apply/layer_ops.rs`: removing a layer;
   `PropertyPath::ImageContentRotationAngle` and `apply/set_property/image.rs`), `paged-model`
   (`Layer::locked`'s documentation), `paged-canvas` (`page_item_entries.rs`: the angle read;
-  `explain.rs`: `LinkFacts.pixel_size`, `LockReason::Master`; `model.rs`: the wire error),
+  `explain.rs`: `LinkFacts.pixel_size`, `LockReason::Master`; `model/resources.rs`: a
+  picture's pixels, a master's too; `model.rs`: the wire error),
   `paged-introspect` (the catalog row `imageContentRotationAngle`). Builds on the item lock
   (C-77, `apply/lock.rs`), X-Ray ([ADR 1309](1309-an-item-explains-itself-from-the-model.md),
   amended here) and protocol 91 ([ADR 1389](1389-protocol-91-revisions-provenance-and-dry-run-reads.md)).
