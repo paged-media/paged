@@ -77,7 +77,7 @@ export const M = defineMessages("app.builtInPanels", {
   pathfinder: "Pathfinder",
   outline: "Outline",
   tree: "Object tree",
-  inspector: "Inspector",
+  inspector: "All properties and bindings",
   character: "Character",
   paragraph: "Paragraph",
   paragraphStyles: "Paragraph styles",

@@ -245,6 +245,19 @@ export function StoriesPanel() {
   );
 }
 
+const Inspector = lazy(() =>
+  import("./inspector/inspector-panel").then((m) => ({
+    default: m.InspectorPanel,
+  })),
+);
+export function InspectorPanel() {
+  return (
+    <Deferred>
+      <Inspector />
+    </Deferred>
+  );
+}
+
 const Appearance = lazy(() =>
   import("./appearance/appearance-panel").then((m) => ({
     default: m.AppearancePanel,

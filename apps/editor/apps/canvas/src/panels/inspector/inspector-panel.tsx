@@ -34,8 +34,17 @@
 // row, reads/writes through `host.objects`, "Bind to data…" + badges).
 // A path the schema does not carry (a wire-only struct) keeps the legacy
 // editor and is marked `data-schema="none"`, so the gap stays visible.
+//
+// Direct Layout 22.09 (ADR 1248): All properties and bindings. Values,
+// their source and inheritance come first: every schema row shows its
+// standing (a local override with its reset, a value from a style), the
+// text selection's character metrics lead when text is selected, and the
+// active row (clicked or focused) opens its detail: the local value, the
+// source, a bound value's query, column and resolved value, and the
+// property path with Copy (inspector-detail.tsx). The Bindings tab lists
+// the selection's data bindings.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   BoundsInput,
@@ -46,6 +55,7 @@ import {
 import {
   PropertyField,
   useCanvasClient,
+  useContentSelection,
   useObjectModel,
   useSelection,
 } from "@paged-media/shell";
@@ -60,10 +70,29 @@ import type {
 import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
+import {
+  columnOf,
+  InspectorDetail,
+  useSelectionBindings,
+  type BindingsRead,
+} from "./inspector-detail";
+
 const M = defineMessages("app.inspectorPanel", {
-  empty: "Select an element to inspect.",
+  empty: "Select an element or text to inspect.",
   loading: "Loading…",
-  filter: "Filter properties",
+  filter: "Find a field or property path",
+  properties: "Properties",
+  bindings: "Bindings",
+  characterMetrics: "Character metrics",
+  fontStyle: "Font style",
+  size: "Size",
+  leading: "Leading",
+  tracking: "Tracking",
+  noData: "No data is connected to this document.",
+  noBindings: "Nothing in the selection is bound to data.",
+  bindingsFailed: "The bindings could not be read: {reason}",
+  bindingsLoading: "Reading the bindings…",
+  bindingRow: "{path} ← {query} · {column}",
   footer: "element {id} · re-fetched on mutation",
   unsupported: "unsupported: {type}",
   bounds: "Bounds",
@@ -78,19 +107,37 @@ const M = defineMessages("app.inspectorPanel", {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PanelProps = any;
 
+/** The character metrics a text selection leads with. */
+const TEXT_ROWS: readonly { path: PropertyPath; label: keyof typeof M }[] = [
+  { path: "characterFontStyle", label: "fontStyle" },
+  { path: "characterFontSize", label: "size" },
+  { path: "characterLeading", label: "leading" },
+  { path: "characterTracking", label: "tracking" },
+];
+
+type Tab = "properties" | "bindings";
+type Active = { path: string; scope: "element" | "content" } | null;
+
 export function InspectorPanel(_: PanelProps) {
   const strings = useStrings();
   const client = useCanvasClient();
   const { elementSelection } = useSelection();
+  const { contentSelection } = useContentSelection();
   const target = elementSelection.length === 1 ? elementSelection[0] : null;
+  const text = contentSelection !== null;
   const [props, setProps] = useState<ElementProperties | null>(null);
   // Panel-gallery pass — the raw inspector's filter input.
   const [filter, setFilter] = useState("");
+  const [tab, setTab] = useState<Tab>("properties");
+  // The row whose detail shows: the one last clicked or focused.
+  const [active, setActive] = useState<Active>(null);
   // ADR 323 — which of the element's paths have a schema row.
   const model = useObjectModel();
   const [schemaPaths, setSchemaPaths] = useState<ReadonlySet<string>>(
     new Set(),
   );
+  const address = model && target ? model.addressOf(target) : null;
+  const bindings = useSelectionBindings(address ? [address] : []);
   // No model or no target, no schema rows and no values (set while
   // rendering, not from the effects that read them).
   if ((!model || !target) && schemaPaths.size > 0) setSchemaPaths(new Set());
@@ -136,14 +183,14 @@ export function InspectorPanel(_: PanelProps) {
     };
   }, [client, target?.kind, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!target) {
+  if (!target && !text) {
     return (
       <div className="p-3 text-sm text-muted-foreground" data-inspector="empty">
         {strings.t(M.empty)}
       </div>
     );
   }
-  if (!props) {
+  if (target && !props) {
     return (
       <div
         className="p-3 text-sm text-muted-foreground"
@@ -155,67 +202,182 @@ export function InspectorPanel(_: PanelProps) {
   }
 
   const q = filter.trim().toLowerCase();
-  const entries = q
-    ? props.entries.filter(
-        (e) =>
-          e.path.toLowerCase().includes(q) ||
-          labelForPath(strings, e.path).toLowerCase().includes(q),
+  const matches = (path: string, label: string) =>
+    !q || path.toLowerCase().includes(q) || label.toLowerCase().includes(q);
+  const entries = props
+    ? props.entries.filter((e) =>
+        matches(e.path, labelForPath(strings, e.path)),
       )
-    : props.entries;
+    : [];
+  const textRows = text
+    ? TEXT_ROWS.filter((r) => matches(r.path, strings.t(M[r.label])))
+    : [];
 
-  const idText =
-    // After SDK Phase 3, ElementId.id can be a struct
-    // (StoryRange) instead of a string. Render the address
-    // textually so the header keeps showing *something*.
-    typeof target.id === "string"
-      ? target.id
-      : "start" in target.id
-        ? `${target.id.story_id}@${target.id.start}..${target.id.end}`
-        : // W3.A1 — table-scoped addresses (table / cell) joined the
-          // structured-id union; render their parts textually too.
-          "row" in target.id
-          ? `${target.id.story_id}/${target.id.table_id}[${target.id.row},${target.id.col}]`
-          : `${target.id.story_id}/${target.id.table_id}`;
+  const idText = target ? idTextOf(target) : "";
+  const row = (
+    path: string,
+    scope: "element" | "content",
+    children: ReactNode,
+  ) => {
+    const isActive = active?.path === path && active.scope === scope;
+    return (
+      <div
+        key={`${scope}:${path}`}
+        data-property={path}
+        data-schema="row"
+        data-property-scope={scope}
+        aria-current={isActive ? "true" : undefined}
+        onFocusCapture={() => setActive({ path, scope })}
+        onPointerDownCapture={() => setActive({ path, scope })}
+      >
+        {children}
+        {isActive && (
+          <InspectorDetail path={path} scope={scope} bindings={bindings} />
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="p-3 space-y-3 text-sm" data-inspector="ready">
-      <Header kind={props.kind} id={idText} />
-      {/* Gallery filter — narrows the raw property rows. */}
-      <label
-        className="flex items-center gap-2 h-[30px] px-2.5 rounded-[7px] text-muted-foreground"
-        style={{ background: "var(--pg-muted)" }}
-      >
-        <input
-          placeholder={strings.t(M.filter)}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          data-inspector-filter
-          className="flex-1 bg-transparent outline-none text-xs text-foreground"
-        />
-      </label>
-      <div className="space-y-2">
-        {entries.map((entry) =>
-          schemaPaths.has(entry.path) ? (
-            <div key={entry.path} data-property={entry.path} data-schema="row">
-              <PropertyField
-                path={entry.path}
-                label={labelForPath(strings, entry.path)}
-              />
-            </div>
-          ) : (
-            <PropertyRow
-              key={entry.path}
-              entry={entry}
-              onCommit={(next) => commit(client, target, entry.path, next)}
+      {target && props && <Header kind={props.kind} id={idText} />}
+      <div role="tablist" className="flex gap-1" data-inspector-tabs="">
+        {(["properties", "bindings"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            data-inspector-tab={t}
+            onClick={() => setTab(t)}
+            className="h-[24px] rounded-[5px] px-2 text-xs"
+            style={tab === t ? { background: "var(--pg-muted)" } : undefined}
+          >
+            {strings.t(t === "properties" ? M.properties : M.bindings)}
+          </button>
+        ))}
+      </div>
+      {tab === "bindings" ? (
+        <BindingsList bindings={bindings} />
+      ) : (
+        <>
+          {/* Gallery filter — narrows the raw property rows. */}
+          <label
+            className="flex items-center gap-2 h-[30px] px-2.5 rounded-[7px] text-muted-foreground"
+            style={{ background: "var(--pg-muted)" }}
+          >
+            <input
+              placeholder={strings.t(M.filter)}
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              data-inspector-filter
+              className="flex-1 bg-transparent outline-none text-xs text-foreground"
             />
-          ),
-        )}
-      </div>
-      <div className="pg-value text-[10px] text-muted-foreground pt-2 border-t border-input">
-        {strings.t(M.footer, { id: idText })}
-      </div>
+          </label>
+          {textRows.length > 0 && (
+            <section className="space-y-2" data-inspector-text="">
+              <h3 className="text-[11px] font-medium text-muted-foreground">
+                {strings.t(M.characterMetrics)}
+              </h3>
+              {textRows.map((r) =>
+                row(
+                  r.path,
+                  "content",
+                  <PropertyField
+                    path={r.path}
+                    scope="content"
+                    label={strings.t(M[r.label])}
+                    provenance
+                  />,
+                ),
+              )}
+            </section>
+          )}
+          <div className="space-y-2">
+            {target &&
+              entries.map((entry) =>
+                schemaPaths.has(entry.path) ? (
+                  row(
+                    entry.path,
+                    "element",
+                    <PropertyField
+                      path={entry.path}
+                      label={labelForPath(strings, entry.path)}
+                      provenance
+                    />,
+                  )
+                ) : (
+                  <PropertyRow
+                    key={entry.path}
+                    entry={entry}
+                    onCommit={(next) =>
+                      commit(client, target, entry.path, next)
+                    }
+                  />
+                ),
+              )}
+          </div>
+          {target && (
+            <div className="pg-value text-[10px] text-muted-foreground pt-2 border-t border-input">
+              {strings.t(M.footer, { id: idText })}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
+}
+
+function idTextOf(target: ElementId): string {
+  // After SDK Phase 3, ElementId.id can be a struct
+  // (StoryRange) instead of a string. Render the address
+  // textually so the header keeps showing *something*.
+  return typeof target.id === "string"
+    ? target.id
+    : "start" in target.id
+      ? `${target.id.story_id}@${target.id.start}..${target.id.end}`
+      : // W3.A1 — table-scoped addresses (table / cell) joined the
+        // structured-id union; render their parts textually too.
+        "row" in target.id
+        ? `${target.id.story_id}/${target.id.table_id}[${target.id.row},${target.id.col}]`
+        : `${target.id.story_id}/${target.id.table_id}`;
+}
+
+/** The selection's data bindings: each path with its query and column. */
+function BindingsList({ bindings }: { bindings: BindingsRead }) {
+  const strings = useStrings();
+  const note = (text: string, hook: string) => (
+    <p className="text-xs text-muted-foreground" data-inspector-bindings={hook}>
+      {text}
+    </p>
+  );
+  switch (bindings.state) {
+    case "none":
+      return note(strings.t(M.noData), "none");
+    case "loading":
+      return note(strings.t(M.bindingsLoading), "loading");
+    case "failed":
+      return note(
+        strings.t(M.bindingsFailed, { reason: bindings.reason }),
+        "failed",
+      );
+    case "ready":
+      if (bindings.list.length === 0)
+        return note(strings.t(M.noBindings), "empty");
+      return (
+        <ul className="space-y-1" data-inspector-bindings="ready">
+          {bindings.list.map((b) => (
+            <li key={b.id} className="text-xs" data-inspector-binding={b.path}>
+              {strings.t(M.bindingRow, {
+                path: b.path,
+                query: b.query,
+                column: columnOf(b.expr),
+              })}
+            </li>
+          ))}
+        </ul>
+      );
+  }
 }
 
 function Header(props: { kind: string; id: string }) {
