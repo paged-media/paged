@@ -27,7 +27,11 @@
 
 import { useEffect, useState } from "react";
 
-import type { DataBindingInfo, DataEvaluation } from "@paged-media/plugin-api";
+import type {
+  DataBindingInfo,
+  DataEvaluation,
+  DataService,
+} from "@paged-media/plugin-api";
 import {
   fieldValueStateOf,
   useCanvasClient,
@@ -98,34 +102,44 @@ export function useSelectionBindings(
     const list = JSON.parse(key) as string[];
     if (list.length === 0) return;
     let cancelled = false;
-    const bindingsOf = service.bindings.bind(service);
-    void (async () => {
-      try {
-        const all = await bindingsOf();
-        const mine: DataBindingInfo[] = [];
-        for (const b of all) {
-          if (!b.target) continue;
-          if (list.includes(b.target)) {
-            mine.push(b);
-            continue;
-          }
-          const hits = await model.objects.query(b.target).catch(() => []);
-          if (hits.some((h) => list.includes(h))) mine.push(b);
-        }
+    readBindingsOf(service, model.objects, list).then(
+      (mine) => {
         if (!cancelled) setRead({ state: "ready", list: mine });
-      } catch (err) {
+      },
+      (err: unknown) => {
         if (!cancelled)
           setRead({
             state: "failed",
             reason: err instanceof Error ? err.message : String(err),
           });
-      }
-    })();
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [service, model, key, revision, doc]);
   return reads ? read : { state: "none" };
+}
+
+/** The bindings whose target is one of `addresses`: named by it, or by a
+ *  selector that resolves to it. */
+async function readBindingsOf(
+  service: DataService,
+  objects: { query(selector: string): Promise<string[]> },
+  addresses: readonly string[],
+): Promise<DataBindingInfo[]> {
+  const all = (await service.bindings?.()) ?? [];
+  const mine: DataBindingInfo[] = [];
+  for (const b of all) {
+    if (!b.target) continue;
+    if (addresses.includes(b.target)) {
+      mine.push(b);
+      continue;
+    }
+    const hits = await objects.query(b.target).catch(() => [] as string[]);
+    if (hits.some((h) => addresses.includes(h))) mine.push(b);
+  }
+  return mine;
 }
 
 /** A binding's column as the author picked it: `[price]` reads `price`. */
