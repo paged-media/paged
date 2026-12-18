@@ -20,9 +20,12 @@
 // ADR 323 — options panels for the document's named objects, as
 // schema-driven forms over their object-model addresses:
 //
-//   · Text Variables   `textVariable:<id>`  the variable's definition;
 //   · Section Options  `section:<id>`       prefix, numbering style, start;
 //   · Guides           `guide:<id>`         position.
+//
+// (Text Variables and Text Fields are the Type panels'
+// text-variables-panel.tsx and text-fields-panel.tsx, Direct Layout 17.17
+// and 17.15.)
 //
 // (Swatch options and Color group options are drawers of the Swatches
 // browser now: panels/color/swatch-definition.tsx and
@@ -43,7 +46,6 @@ import {
   CockpitRow,
   displayName,
   useCollection,
-  useContentSelection,
   useObjectModel,
 } from "@paged-media/shell";
 import { FieldSelect, LoadFailed } from "@paged-media/panel-kit";
@@ -53,40 +55,15 @@ import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { SchemaSections, type SectionSpec } from "./schema-sections";
 import { sectionsIn } from "./section-strings";
-import { CoreCommandButton } from "../../commands/core-command-dialog";
 
 const M = defineMessages("app.objectOptionsPanels", {
-  name: "Name",
-  type: "Type",
-  value: "Value",
-  definition: "Definition",
-  text: "Text",
-  textBefore: "Text before",
-  textAfter: "Text after",
-  dateFormat: "Date format",
   guide: "Guide",
   position: "Position",
-  field: "Field",
-  textVariables: "Text Variables",
-  textVariable: "Text Variable",
-  noTextVariables: "This document has no text variables.",
-  sharedDefinition:
-    "Changing the shared definition updates every occurrence. Placing a variable in text, and its uses and value on each page, wait for the engine.",
-  new: "New…",
-  delete: "Delete",
-  newVariable: "New variable",
   verticalGuide: "Vertical guide at {at} pt, page {page}",
   horizontalGuide: "Horizontal guide at {at} pt, page {page}",
   guides: "Guides",
   noGuides: "No ruler guides (or this engine does not list them yet).",
-  textFields: "Text Fields",
-  textField: "Text Field",
-  noTextFields: "No text fields (Insert ▸ Field adds a placeholder).",
   loadFailed: "{what}: the document's list could not be read.",
-  insert: "Insert…",
-  setValue: "Set value…",
-  insertAtCaret:
-    "Insert places a field at a text caret. A value set here applies to the field at this position in its story.",
 });
 
 // Section titles and field labels below are message keys (`sectionsIn`).
@@ -233,22 +210,6 @@ function Empty({ children }: { children: string }) {
   );
 }
 
-// ------------------------------------------------------ text variables
-
-const TEXT_VARIABLE_SECTIONS: readonly SectionSpec[] = [
-  {
-    title: M.definition,
-    fields: [
-      { path: "textVariableName", label: M.name },
-      { path: "textVariableType", label: M.type },
-      { path: "textVariableContents", label: M.text },
-      { path: "textVariableTextBefore", label: M.textBefore },
-      { path: "textVariableTextAfter", label: M.textAfter },
-      { path: "textVariableDateFormat", label: M.dateFormat },
-    ],
-  },
-];
-
 /** The id half of an address (`textVariable:<id>` → `<id>`). */
 const idOf = (address: string) => address.slice(address.indexOf(":") + 1);
 
@@ -353,38 +314,8 @@ function AddressListPanel({
   );
 }
 
-export function TextVariablesPanel() {
-  const strings = useStrings();
-  return (
-    <AddressListPanel
-      title={M.textVariables}
-      picker={M.textVariable}
-      testId="textVariable"
-      selector="textVariable"
-      namePath="textVariableName"
-      sections={TEXT_VARIABLE_SECTIONS}
-      empty={M.noTextVariables}
-      note={M.sharedDefinition}
-      actions={(address) => (
-        <>
-          <CoreCommandButton
-            op="createTextVariable"
-            label={strings.t(M.new)}
-            testId="text-variable-new"
-            prefill={{ name: strings.t(M.newVariable), contents: "" }}
-          />
-          <CoreCommandButton
-            op="deleteTextVariable"
-            label={strings.t(M.delete)}
-            testId="text-variable-delete"
-            disabled={!address}
-            args={address ? { variableId: address } : undefined}
-          />
-        </>
-      )}
-    />
-  );
-}
+// Text Variables moved to panels/type/text-variables-panel.tsx (the
+// brief's 17.17): Insert and Definitions apart, every use previewed.
 
 // --------------------------------------------------------------- guides
 
@@ -428,63 +359,6 @@ export function GuidesPanel() {
 // Numbering List Options moved to Named lists (panels/type/named-lists.tsx):
 // a staged editor under Bullets and numbering (ADR 1248).
 
-const FIELD_SECTIONS: readonly SectionSpec[] = [
-  { title: M.field, fields: [{ path: "value", label: M.value }] },
-];
-
-export function FieldOptionsPanel() {
-  const strings = useStrings();
-  // Insert places a field at a plain caret (the brief's 17.15): with no
-  // caret, or a selection, there is nowhere to put one.
-  const { contentSelection: sel } = useContentSelection();
-  const caret = sel && sel.start === sel.end ? sel : null;
-  return (
-    <AddressListPanel
-      title={M.textFields}
-      picker={M.textField}
-      testId="field"
-      selector="field"
-      sections={FIELD_SECTIONS}
-      empty={M.noTextFields}
-      note={M.insertAtCaret}
-      actions={(address) => {
-        // `field:<story>@<offset>` — the command addresses the marker by
-        // its story and offset.
-        const m = address ? /^field:(.+)@(\d+)$/.exec(address) : null;
-        return (
-          <>
-            <CoreCommandButton
-              op="insertField"
-              label={strings.t(M.insert)}
-              testId="field-insert"
-              disabled={!caret}
-              prefill={{
-                ...(caret
-                  ? { storyId: `story:${caret.storyId}`, offset: caret.start }
-                  : {}),
-                field: {
-                  placeholder: {
-                    plugin: "media.paged.data",
-                    key: "field",
-                    value: "",
-                  },
-                },
-              }}
-            />
-            <CoreCommandButton
-              op="setFieldValue"
-              label={strings.t(M.setValue)}
-              testId="field-set-value"
-              disabled={!m}
-              prefill={
-                m
-                  ? { storyId: `story:${m[1]}`, offset: Number(m[2]) }
-                  : undefined
-              }
-            />
-          </>
-        );
-      }}
-    />
-  );
-}
+// Text Fields moved to panels/type/text-fields-panel.tsx (the brief's
+// 17.15): the occurrences the engine reads, edited one at a time or by
+// their source.

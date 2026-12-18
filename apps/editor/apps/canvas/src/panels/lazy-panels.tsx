@@ -297,6 +297,19 @@ export function TemplatePanel() {
   );
 }
 
+const FindResults = lazy(() =>
+  import("../find/find-results").then((m) => ({
+    default: m.FindResultsPanel,
+  })),
+);
+export function FindResultsPanel() {
+  return (
+    <Deferred>
+      <FindResults />
+    </Deferred>
+  );
+}
+
 const DocumentMap = lazy(() =>
   import("./pages/document-map-panel").then((m) => ({
     default: m.DocumentMapPanel,
@@ -499,6 +512,32 @@ export function BulletsPanel() {
   return (
     <Deferred>
       <Bullets />
+    </Deferred>
+  );
+}
+
+const TextFields = lazy(() =>
+  import("./type/text-fields-panel").then((m) => ({
+    default: m.TextFieldsPanel,
+  })),
+);
+export function TextFieldsPanel() {
+  return (
+    <Deferred>
+      <TextFields />
+    </Deferred>
+  );
+}
+
+const TextVariables = lazy(() =>
+  import("./type/text-variables-panel").then((m) => ({
+    default: m.TextVariablesPanel,
+  })),
+);
+export function TextVariablesPanel() {
+  return (
+    <Deferred>
+      <TextVariables />
     </Deferred>
   );
 }

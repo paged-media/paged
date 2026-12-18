@@ -22,16 +22,21 @@
 //
 // Three parts, top to bottom:
 //
-//   · CURRENT LIST — what the paragraphs carry, read back. A named list
-//     assigned to the paragraphs themselves reads by name; an assignment
-//     that comes from the paragraph style (every imported list that
-//     continues through its style) cannot be read yet, and the panel
-//     says exactly that rather than showing a conclusive "None".
+//   · CURRENT LIST — what the paragraphs carry, as the engine numbers them
+//     (protocol 92's `numbering` lookup, engine ADR 1390): the list kind,
+//     the named list, the level and the labels the composer sets, an
+//     assignment that comes from the paragraph style included. A read that
+//     fails says "Current list unknown" with Retry; it never shows a
+//     conclusive "None".
 //   · PROPOSED ASSIGNMENT — a draft: Numbers, Bullets or None, the named
 //     list, the level, how numbering continues or restarts, the number
 //     format. Opening the panel writes nothing; Apply list writes the
-//     changed fields as ONE batch (one undo step); Cancel drops the
-//     draft.
+//     changed fields as ONE batch (one undo step); Cancel drops the draft.
+//     Restart at N restarts the first selected paragraph and continues the
+//     others (`restartNumbering`, Word's op with its exact undo), so three
+//     items restarted at 7 read 7, 8, 9 and the list goes on from 10. The
+//     numbers the draft gives are previewed from a copy of the document in
+//     a second engine (list-reads.ts), the engine's own numbering.
 //   · MARKER — the marker's look, one write per change, each an object
 //     field (Bind to data…): the number expression and its character
 //     style, or the bullet glyph, the text after it and its character
@@ -40,14 +45,11 @@
 // Named lists (17.10) sit below, each linking to its continuity options
 // (named-lists.tsx).
 //
-// Waiting for the engine (protocol 92): the numbers the composer gives
-// each paragraph. Without them the panel shows no number preview and
-// cannot say what the next item after a restart will be.
-//
 // ONE path stays on the selection binding: `paragraphNumberingContinue`
 // is three-state on the wire (Bool, or Text("") = inherit) while its
 // schema row says `text`, so `host.objects` would refuse the Bool. The
-// draft writes it with the other fields through `setElementProperty`.
+// draft's "[Style default]" writes it with the other fields through
+// `setElementProperty`.
 
 import { useState } from "react";
 
@@ -62,7 +64,6 @@ import {
   ObjectFieldFrame,
   PAGED_INPUT_COLLECTION_SELECT,
   PropertyField,
-  StatusBadge,
   asPropertyFields,
   displayName,
   mutateReported,
@@ -78,11 +79,20 @@ import type {
   NumberingListSummary,
   Value,
 } from "@paged-media/client";
-import { StatusLine, Tab, TabList } from "@paged-media/panel-kit";
+import { LoadFailed, StatusLine, Tab, TabList } from "@paged-media/panel-kit";
 import { KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { appCatalogRegistry } from "../catalog-registry";
+import {
+  paragraphStarts,
+  selectedParagraphs,
+  shownLabel,
+  useNumberingPreview,
+  useStoryLists,
+  type PreviewRead,
+  type StoryLists,
+} from "./list-reads";
 import { NamedLists } from "./named-lists";
 
 const M = defineMessages("app.conceptBulletsPanel", {
@@ -90,7 +100,14 @@ const M = defineMessages("app.conceptBulletsPanel", {
   currentList: "Current list",
   currentUnknown:
     "Current list unknown. This file's assignment cannot be read.",
-  currentNamed: "Named list · {name}",
+  reading: "Reading the list…",
+  currentNone: "Not in a list",
+  mixed: "Mixed",
+  defaultList: "Default list",
+  levelN: "Level {level}",
+  labels: "{first}–{last}",
+  acrossStories:
+    "This list continues across stories. The numbers here are counted within this story; the engine does not report the count carried on from earlier stories yet.",
   noCaret:
     "Place a text caret or select paragraphs to see and change their list.",
   proposed: "Proposed assignment",
@@ -108,8 +125,13 @@ const M = defineMessages("app.conceptBulletsPanel", {
   startAt: "Start at",
   numberFormat: "Number format",
   noneNote: "The paragraphs leave the list: no marker, no number.",
-  previewGated:
-    "No preview of the numbers: the editor cannot read the numbers the layout gives each paragraph yet.",
+  previewNo: "No.",
+  previewText: "Preview",
+  next: "Next item · {label}",
+  checking: "Numbering the draft…",
+  previewUnavailable:
+    "No preview of the draft's numbers: this editor cannot open a second copy of the document.",
+  previewFailed: "The draft's numbers could not be read: {reason}",
   cancel: "Cancel",
   apply: "Apply list",
   marker: "Marker",
@@ -122,7 +144,6 @@ const M = defineMessages("app.conceptBulletsPanel", {
 
 const TEXT_BINDINGS = {
   listType: { scope: "content" as const, path: "paragraphListType" },
-  applied: { scope: "content" as const, path: "paragraphAppliedNumberingList" },
   level: { scope: "content" as const, path: "paragraphNumberingLevel" },
   bullet: { scope: "content" as const, path: "paragraphBulletCharacter" },
   format: { scope: "content" as const, path: "paragraphNumberingFormat" },
@@ -274,11 +295,82 @@ function rangeElement(sel: ContentSelection) {
   };
 }
 
-/** The draft's changed fields, as one mutation (a batch when several). */
+/** Where a restart or a continuation lands, in story characters: the
+ *  first selected paragraph's start, the second's (null with one) and the
+ *  end of the last. */
+export interface ListTarget {
+  storyId: string;
+  firstStart: number;
+  secondStart: number | null;
+  lastEnd: number;
+}
+
+/** The selected paragraphs of a read story, as a restart addresses them. */
+export function listTarget(
+  story: StoryLists,
+  sel: Pick<ContentSelection, "start" | "end">,
+): ListTarget {
+  const [first, last] = selectedParagraphs(story.texts, sel);
+  const starts = paragraphStarts(story.texts);
+  return {
+    storyId: story.storyId,
+    firstStart: starts[first] ?? 0,
+    secondStart: last > first ? (starts[first + 1] ?? null) : null,
+    lastEnd: (starts[last] ?? 0) + [...(story.texts[last] ?? "")].length,
+  };
+}
+
+/** How numbering goes on: restart the first paragraph (at `startAt`) and
+ *  continue the others, or continue them all (Word's Restart / Continue
+ *  Numbering, `restartNumbering`). */
+function modeOps(
+  t: ListTarget,
+  mode: "continue" | "restart",
+  startAt: number | null,
+): Mutation[] {
+  if (mode === "continue")
+    return [
+      {
+        op: "restartNumbering",
+        args: {
+          storyId: t.storyId,
+          start: t.firstStart,
+          end: t.secondStart === null ? t.firstStart : t.lastEnd,
+          continueNumbering: true,
+        },
+      } as Mutation,
+    ];
+  const ops: Mutation[] = [
+    {
+      op: "restartNumbering",
+      args: {
+        storyId: t.storyId,
+        start: t.firstStart,
+        end: t.firstStart,
+        ...(startAt !== null ? { startAt } : {}),
+      },
+    } as Mutation,
+  ];
+  if (t.secondStart !== null)
+    ops.push({
+      op: "restartNumbering",
+      args: {
+        storyId: t.storyId,
+        start: t.secondStart,
+        end: t.lastEnd,
+        continueNumbering: true,
+      },
+    } as Mutation);
+  return ops;
+}
+
+/** The draft's changed fields, as one mutation (a batch when several).
+ *  A change to how numbering goes on needs `target` (the story read). */
 export function assignmentMutation(
   sel: ContentSelection,
   seed: Draft,
   draft: Draft,
+  target: ListTarget | null,
 ): Mutation | null {
   const elementId = rangeElement(sel);
   const ops: Mutation[] = [];
@@ -305,17 +397,22 @@ export function assignmentMutation(
         type: "length",
         value: draft.level,
       } as Value);
-    if (draft.mode !== null && draft.mode !== seed.mode)
-      set("paragraphNumberingContinue", modeValue(draft.mode));
-    if (
-      draft.mode === "restart" &&
-      draft.startAt !== null &&
-      draft.startAt !== seed.startAt
-    )
-      set("paragraphNumberingStartAt", {
-        type: "length",
-        value: draft.startAt,
-      } as Value);
+    const modeChanged =
+      draft.mode !== null &&
+      (draft.mode !== seed.mode ||
+        (draft.mode === "restart" && draft.startAt !== seed.startAt));
+    if (modeChanged && draft.mode === "") {
+      set("paragraphNumberingContinue", modeValue(""));
+    } else if (modeChanged && draft.mode !== null && draft.mode !== "") {
+      if (!target) return null;
+      ops.push(
+        ...modeOps(
+          target,
+          draft.mode,
+          draft.mode === "restart" ? draft.startAt : null,
+        ),
+      );
+    }
     if (draft.format !== seed.format)
       set("paragraphNumberingFormat", {
         type: "text",
@@ -354,22 +451,114 @@ function useDraft(sel: ContentSelection | null, seed: Draft) {
   };
 }
 
+const NO_STORIES: readonly string[] = [];
+
+/** The selected paragraphs' numbers, now or with the draft, and the item
+ *  after them. */
+function NumberPreview({
+  story,
+  sel,
+  draft,
+}: {
+  story: StoryLists;
+  sel: ContentSelection;
+  draft: PreviewRead;
+}) {
+  const strings = useStrings();
+  if (draft.state === "checking")
+    return (
+      <div className="pg-ui-xs px-3.5 pb-1" data-bullets-preview="checking">
+        {strings.t(M.checking)}
+      </div>
+    );
+  if (draft.state === "unavailable" || draft.state === "failed")
+    return (
+      <div
+        className="pg-ui-xs px-3.5 pb-1"
+        data-bullets-preview={draft.state}
+        style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
+      >
+        {draft.state === "failed"
+          ? strings.t(M.previewFailed, { reason: draft.reason ?? "" })
+          : strings.t(M.previewUnavailable)}
+      </div>
+    );
+  const numbering = draft.numbering?.get(story.storyId) ?? story.numbering;
+  const [first, last] = selectedParagraphs(story.texts, sel);
+  const rows: Array<{ index: number; label: string; text: string }> = [];
+  for (let i = first; i <= last && rows.length < 6; i++)
+    rows.push({
+      index: i,
+      label: shownLabel(numbering[i]?.label ?? null),
+      text: story.texts[i] ?? "",
+    });
+  const nextAt = numbering.findIndex(
+    (n, i) => i > last && n.label !== null && n.listType !== "NoList",
+  );
+  const next = nextAt >= 0 ? shownLabel(numbering[nextAt]!.label) : null;
+  return (
+    <div
+      className="px-3.5 pb-1"
+      data-bullets-preview={draft.state === "ready" ? "draft" : "read"}
+    >
+      <table className="w-full text-[11.5px]" data-bullets-preview-table="">
+        <thead>
+          <tr style={{ color: "var(--pg-muted-fg)" }}>
+            <th className="w-[44px] text-left font-normal">
+              {strings.t(M.previewNo)}
+            </th>
+            <th className="text-left font-normal">
+              {strings.t(M.previewText)}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.index} data-bullets-preview-row={r.index}>
+              <td className="pg-value" data-bullets-preview-label="">
+                {r.label}
+              </td>
+              <td className="truncate">{r.text}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {next !== null ? (
+        <div
+          className="pg-ui-xs pt-1"
+          data-bullets-next={next}
+          style={{ color: "var(--pg-muted-fg)" }}
+        >
+          {strings.t(M.next, { label: next })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The proposed assignment: the draft and its Cancel / Apply list. */
 function ProposedAssignment({
   sel,
   seed,
   lists,
   state,
+  story,
 }: {
   sel: ContentSelection | null;
   seed: Draft;
   lists: readonly NumberingListSummary[];
   state: ReturnType<typeof useDraft>;
+  story: StoryLists | null;
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
   const { draft, patch } = state;
-  const mutation = sel ? assignmentMutation(sel, seed, draft) : null;
+  const target = sel && story ? listTarget(story, sel) : null;
+  const mutation = sel ? assignmentMutation(sel, seed, draft, target) : null;
+  const preview = useNumberingPreview(
+    story && draft.kind === "numbers" ? [story.storyId] : NO_STORIES,
+    mutation,
+  );
   const off = sel === null;
 
   const apply = () => {
@@ -500,13 +689,9 @@ function ProposedAssignment({
               ) : null}
             </KitSelect>
           </CockpitRow>
-          <div
-            className="pg-ui-xs px-3.5 pb-1"
-            data-bullets-preview="unavailable"
-            style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
-          >
-            {strings.t(M.previewGated)}
-          </div>
+          {sel && story ? (
+            <NumberPreview story={story} sel={sel} draft={preview} />
+          ) : null}
         </>
       ) : null}
       <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
@@ -613,13 +798,109 @@ function Marker({
   );
 }
 
+/** What the selected paragraphs carry, as the engine numbers them. */
+function CurrentList({
+  sel,
+  read,
+  lists,
+}: {
+  sel: ContentSelection | null;
+  read: ReturnType<typeof useStoryLists>;
+  lists: readonly NumberingListSummary[];
+}) {
+  const strings = useStrings();
+  if (sel === null)
+    return (
+      <div data-current-list="none">
+        <StatusLine>{strings.t(M.noCaret)}</StatusLine>
+      </div>
+    );
+  if (read.error !== null)
+    return (
+      <div data-current-list="unknown">
+        <LoadFailed
+          message={strings.t(M.currentUnknown)}
+          detail={read.error}
+          onRetry={read.retry}
+        />
+      </div>
+    );
+  const story = read.value;
+  if (!story || story.storyId !== sel.storyId)
+    return (
+      <div data-current-list="reading">
+        <StatusLine>{strings.t(M.reading)}</StatusLine>
+      </div>
+    );
+  const [first, last] = selectedParagraphs(story.texts, sel);
+  const items = story.numbering.slice(first, last + 1);
+  const kinds = new Set(items.map((n) => kindOf(n.listType ?? "")));
+  if (kinds.size === 1 && kinds.has("none"))
+    return (
+      <div data-current-list="read" data-current-kind="none">
+        <StatusLine tone="ok">{strings.t(M.currentNone)}</StatusLine>
+      </div>
+    );
+  const kind = kinds.size === 1 ? [...kinds][0]! : null;
+  const listIds = new Set(items.map((n) => n.list ?? ""));
+  const listId = listIds.size === 1 ? [...listIds][0]! : null;
+  const listName =
+    listId === null
+      ? strings.t(M.mixed)
+      : listId === ""
+        ? strings.t(M.defaultList)
+        : displayName(
+            lists.find((l) => l.selfId === listId)?.name ??
+              listId.replace(/^NumberingList\//, ""),
+          );
+  const levels = new Set(items.map((n) => n.level));
+  const labelled = items.filter((n) => n.label !== null);
+  const firstLabel = shownLabel(labelled[0]?.label ?? null);
+  const lastLabel = shownLabel(labelled.at(-1)?.label ?? null);
+  const parts = [
+    kind === null
+      ? strings.t(M.mixed)
+      : strings.t(KINDS.find((k) => k.id === kind)!.label),
+    listName,
+    levels.size === 1
+      ? strings.t(M.levelN, { level: [...levels][0]! })
+      : strings.t(M.mixed),
+    firstLabel && lastLabel && firstLabel !== lastLabel
+      ? strings.t(M.labels, { first: firstLabel, last: lastLabel })
+      : firstLabel,
+  ].filter(Boolean);
+  // The lookup counts a story alone (engine ADR 1390): a list that
+  // continues across stories may print other numbers here.
+  const across =
+    listId !== null &&
+    listId !== "" &&
+    lists.some((l) => l.selfId === listId && l.continueAcrossStories);
+  return (
+    <div
+      data-current-list="read"
+      data-current-kind={kind ?? "mixed"}
+      data-current-named-list={listId ?? ""}
+    >
+      <StatusLine tone="ok">{parts.join(" · ")}</StatusLine>
+      {across ? (
+        <div
+          className="pg-ui-xs pt-1"
+          data-current-list-across=""
+          style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
+        >
+          {strings.t(M.acrossStories)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function BulletsPanel() {
   const strings = useStrings();
   const { contentSelection } = useContentSelection();
   const lists = useCollection<NumberingListSummary>("numberingLists") ?? [];
   const f = {
     listType: useObjectBinding(TEXT_BINDINGS.listType),
-    applied: useObjectBinding(TEXT_BINDINGS.applied),
     level: useObjectBinding(TEXT_BINDINGS.level),
     bullet: useObjectBinding(TEXT_BINDINGS.bullet),
     format: useObjectBinding(TEXT_BINDINGS.format),
@@ -629,18 +910,26 @@ export function BulletsPanel() {
   };
   const cont = useBindings(CONTINUE_BINDING).continue;
   const sel = contentSelection ?? null;
+  // A table cell's paragraphs are not numbered by the story's lookup.
+  const inCell = !!sel?.cell;
+  const read = useStoryLists(sel && !inCell ? sel.storyId : null);
+  const story =
+    read.value && sel && read.value.storyId === sel.storyId ? read.value : null;
+  // The first selected paragraph as the engine numbers it (its own list
+  // type over its style's); the binding's own value until it is read.
+  const firstItem = story
+    ? (story.numbering[selectedParagraphs(story.texts, sel!)[0]] ?? null)
+    : null;
   const seed: Draft = {
-    kind: kindOf(unwrapText(f.listType.value)),
+    kind: firstItem
+      ? kindOf(firstItem.listType ?? "")
+      : kindOf(unwrapText(f.listType.value)),
     list: "",
-    level: unwrapCount(f.level.value),
+    level: firstItem ? firstItem.level : unwrapCount(f.level.value),
     mode: unwrapMode(cont.value),
     startAt: unwrapCount(f.startAt.value),
     format: unwrapText(f.format.value),
   };
-  const appliedId = unwrapText(f.applied.value);
-  const applied = appliedId
-    ? (lists.find((l) => l.selfId === appliedId) ?? null)
-    : null;
   const draft = useDraft(sel, seed);
 
   return (
@@ -649,33 +938,26 @@ export function BulletsPanel() {
         data-bullets-panel="ready"
         className="flex h-full min-h-0 flex-col overflow-y-auto pb-3"
       >
-        <CockpitPanelHeader
-          title={strings.t(M.title)}
-          action={<StatusBadge status="partial" />}
-        />
+        <CockpitPanelHeader title={strings.t(M.title)} />
         <div className="px-3 pb-1" data-current-list-block="">
           <div className="pb-1 text-[11.5px] font-semibold">
             {strings.t(M.currentList)}
           </div>
-          {sel === null ? (
-            <div data-current-list="none">
-              <StatusLine>{strings.t(M.noCaret)}</StatusLine>
-            </div>
-          ) : applied ? (
-            <div data-current-list="named">
-              <StatusLine tone="ok">
-                {strings.t(M.currentNamed, {
-                  name: displayName(applied.name),
-                })}
-              </StatusLine>
-            </div>
-          ) : (
-            <div data-current-list="unknown" data-applied-readback-seam="">
+          {inCell ? (
+            <div data-current-list="unknown">
               <StatusLine tone="warn">{strings.t(M.currentUnknown)}</StatusLine>
             </div>
+          ) : (
+            <CurrentList sel={sel} read={read} lists={lists} />
           )}
         </div>
-        <ProposedAssignment sel={sel} seed={seed} lists={lists} state={draft} />
+        <ProposedAssignment
+          sel={sel}
+          seed={seed}
+          lists={lists}
+          state={draft}
+          story={story}
+        />
         {/* The draft's kind decides which marker controls show. */}
         <Marker kind={draft.draft.kind} fields={f} />
         <NamedLists />

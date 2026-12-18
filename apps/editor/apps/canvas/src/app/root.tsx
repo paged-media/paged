@@ -129,6 +129,7 @@ import { CorpusPicker } from "../ui/CorpusPicker";
 import { templateFieldsContribution } from "../overlays/template-fields";
 import { xrayOverlayContribution } from "../overlays/xray-overlay";
 import { typographyOverlayContribution } from "../overlays/typography-overlay";
+import { tabRulerContribution } from "../overlays/tab-ruler";
 import { liveShapeHandlesContribution } from "../overlays/live-shape-handles";
 import { useEditorInstance } from "./instance";
 import { M } from "./main-messages";
@@ -202,6 +203,9 @@ const BUILT_IN_OVERLAYS: OverlayContribution[] = [
   // lines by how tightly they are set). Draw nothing until toggled on.
   xrayOverlayContribution,
   typographyOverlayContribution,
+  // Direct Layout 17.14 — the Tabs panel's ruler above the text column;
+  // draws nothing while no Tabs panel shows stops.
+  tabRulerContribution,
   // W3.A2 — selected table cell outline.
   tableCellOverlayContribution,
   contentGrabberContribution,
