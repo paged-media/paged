@@ -91,6 +91,7 @@ import {
   expandedViewportHeight,
   isPendingSwitch,
   PendingSwitch,
+  useSharedDraft,
   type CellDraft,
 } from "./grid-draft";
 import { SourceLine } from "./source-line";
@@ -261,7 +262,9 @@ function makeGridView(
     // here; scrolling re-requests a new window (virtualization in Rust).
     const [firstRow, setFirstRow] = useState(0);
     const [firstCol, setFirstCol] = useState(0);
-    const [draft, setDraft] = useState<CellDraft | null>(null);
+    // Direct Layout 31.02 — the draft is the session's one open cell edit,
+    // shared with the control bar and the frame (`useSharedDraft`).
+    const [draft, setDraft] = useSharedDraft(live, session);
     // Direct Layout 31.02 — the larger grid: the same component laid over
     // the work area, so the address, the draft and the scroll stay.
     const [expanded, setExpanded] = useState(false);
@@ -419,7 +422,7 @@ function makeGridView(
         setDraft(null);
         return true;
       }
-      setDraft((prev) => ({ inCell: prev?.inCell ?? false, ...d }));
+      setDraft({ inCell: draft?.inCell ?? false, ...d });
       showError(t(M.refusedKept, { cell: draftAddress(d) }));
       return false;
     };
@@ -630,7 +633,8 @@ function makeGridView(
         });
         return;
       }
-      if (session.handleGridKey(e)) {
+      // A move leaves an open draft where it is: the panel asks (31.02).
+      if (session.handleGridKey(e, "keepEdit")) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -1257,11 +1261,7 @@ function makeGridView(
               data-grid-editor
               type="text"
               value={editor.value}
-              onChange={(e) =>
-                setDraft((prev) =>
-                  prev ? { ...prev, value: e.target.value } : prev,
-                )
-              }
+              onChange={(e) => setDraft({ ...editor, value: e.target.value })}
               onKeyDown={onEditorKey}
               style={{
                 ...editorInput,
