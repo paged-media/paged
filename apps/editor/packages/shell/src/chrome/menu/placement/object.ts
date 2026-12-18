@@ -23,7 +23,9 @@
 // Align, Group, Select, fitting and wrap, lock and hide, then the
 // appearance submenus (Appearance, Effects, Masks, Paths, Constraints),
 // Collect for export and Delete. The inserts went to Insert, the vector
-// operations to Draw (paged.draw's rows).
+// operations to Draw (paged.draw's rows), Generate image… to Image ▸
+// Generate (paged.image's row, which opens the host's panel outside the
+// image) and Convert placed PDF to vectors to PDF (paged.pdf's).
 // Data only: the module that registers a row adds its behaviour
 // (`placed(command, { when, checked, labelFor })`, ./index.ts).
 
@@ -616,16 +618,5 @@ export const OBJECT_ROUTES: readonly RoutePlacement[] = [
     label: "Delete",
     order: 99,
     group: "delete",
-  },
-  {
-    // The brief sends it to Image ▸ Generate, the image module's menu: a
-    // host row there would open Plugins ▸ Image in a profile without the
-    // module (the brief's 08.08, release check 4). It stays here until the
-    // module offers the route.
-    command: "paged.panel.show.paged.generate-image",
-    path: "Object",
-    label: "Generate image…",
-    order: 95,
-    group: "generate",
   },
 ];

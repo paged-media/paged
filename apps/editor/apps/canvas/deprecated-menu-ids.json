@@ -2976,6 +2976,18 @@
       "replacement": "menu:Layout/Delete pages…",
       "deprecatedIn": "0.92.0",
       "removeIn": "0.94.0"
+    },
+    {
+      "id": "menu:Object/Generate image…",
+      "replacement": "menu:Image/Generate/Generate image…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
+    },
+    {
+      "id": "menu:Draw/Re-trace image",
+      "replacement": "menu:Draw/Trace image…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     }
   ]
 }

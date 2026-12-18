@@ -1273,6 +1273,9 @@ test.describe.serial("plugin menus — paged.draw", () => {
     );
   });
 
+  // Re-trace image has no row of its own (the brief's chapter 33 routes it
+  // here); its command stays, reached by the panel's Re-trace, the
+  // palette and scripts.
   test("Draw/Trace image… — raises the Image Trace panel, where the preset and options are set", async () => {
     covers("menu:Draw/Trace image…");
     await expectGreyedAndInert(bare, "Draw/Trace image…");
@@ -1287,18 +1290,6 @@ test.describe.serial("plugin menus — paged.draw", () => {
     expect(out.after, "opening a panel leaves the document alone").toBe(
       out.before,
     );
-  });
-
-  test("Draw/Re-trace image — runs retraceImage; nothing selected was traced, so it changes nothing", async () => {
-    covers("menu:Draw/Re-trace image");
-    await expectGreyedAndInert(bare, "Draw/Re-trace image");
-    const out = await clickEntry(
-      live,
-      "Draw/Re-trace image",
-      "media.paged.draw.command.retraceImage",
-    );
-    expect(out.shell).toEqual([]);
-    expect(out.after, "the selection holds no traced image").toBe(out.before);
   });
 
   test("Edit/Edit colors/Recolor artwork… — raises the Recolor Artwork panel", async () => {

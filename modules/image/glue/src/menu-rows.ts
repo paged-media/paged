@@ -1430,7 +1430,16 @@ export const IMAGE_MENU_ROWS: [
     ["Image/Type/Paint text into layer"],
   ],
   // ── Generate ──
-  ["Image/Generate/Generate image…", "generateImage", "paint"],
+  //    Generate image… is also the page's: outside the image it opens the
+  //    host's Generate image panel, which fills the selected frame or a
+  //    new one (it was Object ▸ Generate image…, editor ADR 1248; the
+  //    brief's chapter 33).
+  [
+    "Image/Generate/Generate image…",
+    "generateImage",
+    "paint",
+    ["Object/Generate image…"],
+  ],
   ["Image/Generate/Generative fill…", "generativeFill", "paint"],
   ["Image/Generate/Generative expand…", "generativeExpand", "paint"],
   ["Image/Generate/Sky replacement", "skyReplacement", "gen-preset"],
