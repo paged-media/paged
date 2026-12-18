@@ -29,6 +29,11 @@
 //! items and a proof's missing markers change the LIVE build, which the
 //! model rebuilds when they change ([`ViewSettings::build_differs`]); an
 //! export still builds the document as printed.
+//!
+//! v92 (engine ADR 1391) — `plates` puts the screen in the separations
+//! plate view: the plates named, as the press prints them, in their
+//! inks' colours or as grey ([`paged_gpu::plates`]). While it is set it
+//! is what the screen draws, whatever the mode.
 
 use paged_gpu::RasterView;
 use serde::{Deserialize, Serialize};
@@ -71,8 +76,59 @@ impl ViewMode {
     }
 }
 
+/// v92 (engine ADR 1391) — how the plate view shows its plates.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub enum PlateViewMode {
+    /// Each plate in its ink's colour; the plates overlap as inks do.
+    #[default]
+    Color,
+    /// Each plate as grey, a full tint black.
+    Gray,
+}
+
+/// v92 (engine ADR 1391) — the separations plate view: which plates show,
+/// and how. A plate is `cyan`, `magenta`, `yellow`, `black` or a spot
+/// ink's swatch id (`Color/<id>`, the ids of the `inks` collection). The
+/// Ink Manager's conversion and aliases apply: a spot converted to
+/// process shows on the process plates, an aliased one on its target's
+/// plate, and a plate named here that nothing routes to stays paper.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PlateViewSettings {
+    pub plates: Vec<String>,
+    pub mode: PlateViewMode,
+}
+
+impl PlateViewSettings {
+    /// The engine's plates for these ids.
+    pub fn plates(&self) -> Vec<paged_gpu::plates::Plate> {
+        self.plates
+            .iter()
+            .map(|id| paged_gpu::plates::Plate::from_id(id))
+            .collect()
+    }
+
+    pub fn plate_mode(&self) -> paged_gpu::plates::PlateMode {
+        match self.mode {
+            PlateViewMode::Color => paged_gpu::plates::PlateMode::Color,
+            PlateViewMode::Gray => paged_gpu::plates::PlateMode::Gray,
+        }
+    }
+
+    /// A key for the screen's scene cache: equal settings, equal key.
+    pub fn cache_key(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        self.hash(&mut h);
+        h.finish()
+    }
+}
+
 /// `SetViewSettings` payload and `ViewSettingsApplied` reply.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ViewSettings {
@@ -94,6 +150,12 @@ pub struct ViewSettings {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[tsify(optional)]
     pub proof: bool,
+    /// v92 (engine ADR 1391) — the separations plate view; absent: the
+    /// composite. Session state like the rest: never saved, never seen by
+    /// an export (a raster export names its own plates).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub plates: Option<PlateViewSettings>,
 }
 
 impl ViewSettings {
@@ -116,8 +178,12 @@ impl ViewSettings {
         let mut opts = paged_gpu::RasterOptions::new(width_pt, height_pt);
         opts.dpi = dpi;
         opts.background = background;
-        opts.view = self.mode.raster_view();
-        opts.pixel_preview = self.mode.pixel_preview();
+        // The plate view is drawn from its own rewritten list
+        // (`CanvasModel::screen_list`), composited as it stands.
+        if self.plates.is_none() {
+            opts.view = self.mode.raster_view();
+            opts.pixel_preview = self.mode.pixel_preview();
+        }
         opts
     }
 }
@@ -157,6 +223,20 @@ mod tests {
             serde_json::to_string(&proof).unwrap(),
             r#"{"mode":"preview","hideNonprinting":true,"proof":true}"#
         );
+        // v92 (engine ADR 1391) — the plates, left out when the screen
+        // shows the composite.
+        let plates: ViewSettings =
+            serde_json::from_str(r#"{"plates":{"plates":["cyan","Color/x"],"mode":"gray"}}"#)
+                .unwrap();
+        let spec = plates.plates.as_ref().unwrap();
+        assert_eq!(spec.plates, ["cyan", "Color/x"]);
+        assert_eq!(spec.mode, PlateViewMode::Gray);
+        assert_eq!(
+            serde_json::to_string(&plates).unwrap(),
+            r#"{"mode":"preview","plates":{"plates":["cyan","Color/x"],"mode":"gray"}}"#
+        );
+        let colour: PlateViewSettings = serde_json::from_str(r#"{"plates":[]}"#).unwrap();
+        assert_eq!(colour.mode, PlateViewMode::Color);
     }
 
     #[test]
@@ -164,17 +244,23 @@ mod tests {
         let base = ViewSettings::default();
         let outline = ViewSettings {
             mode: ViewMode::Outline,
-            ..base
+            ..base.clone()
         };
         assert!(!base.build_differs(&outline));
+        // v92 — plates are drawn at raster time, as a mode is.
+        let plates = ViewSettings {
+            plates: Some(PlateViewSettings::default()),
+            ..base.clone()
+        };
+        assert!(!base.build_differs(&plates));
         for other in [
             ViewSettings {
                 hide_nonprinting: true,
-                ..base
+                ..base.clone()
             },
             ViewSettings {
                 proof: true,
-                ..base
+                ..base.clone()
             },
         ] {
             assert!(base.build_differs(&other));

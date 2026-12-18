@@ -533,7 +533,7 @@ impl WorkerCore {
                         // v81 — a build option the session holds rebuilds
                         // the fresh document under it; a build that fails
                         // under it keeps the load's.
-                        let _ = model.set_view_settings(self.view_settings);
+                        let _ = model.set_view_settings(self.view_settings.clone());
                         model.set_session_policy(self.session_policy.clone());
                         if let Some(depth) = self.history_depth {
                             model.set_history_depth(depth);
@@ -589,7 +589,7 @@ impl WorkerCore {
                         // v81 — a build option the session holds rebuilds
                         // the fresh document under it; a build that fails
                         // under it keeps the load's.
-                        let _ = model.set_view_settings(self.view_settings);
+                        let _ = model.set_view_settings(self.view_settings.clone());
                         model.set_session_policy(self.session_policy.clone());
                         if let Some(depth) = self.history_depth {
                             model.set_history_depth(depth);
@@ -863,55 +863,30 @@ impl WorkerCore {
                     .unwrap_or_default();
                 WorkerToMainKind::HitResult(result.into())
             }
-            MainToWorkerKind::RequestSnapshot {
-                page_id,
-                target_width_px,
-                dpi,
-                hide_items,
-                markers,
-                only,
-                clip,
-                format,
-                background,
-                trim,
-                quality,
-                story,
-            } => {
+            kind @ MainToWorkerKind::RequestSnapshot { .. } => {
+                let Some(req) = paged_canvas::SnapshotRequest::of_message(&kind) else {
+                    unreachable!("a snapshot request")
+                };
                 // v84 (engine ADR 1314) — a page a progressive load has
                 // not composed yet is composed for its snapshot.
                 if let Some(model) = self.model.as_mut() {
-                    if let Ok(true) = model.ensure_composed(&page_id) {
-                        if let Some(i) = model.page_position(&page_id) {
+                    if let Ok(true) = model.ensure_composed(req.page_id) {
+                        if let Some(i) = model.page_position(req.page_id) {
                             effect = CacheEffect::InvalidatePages(vec![i]);
                         }
                     }
                 }
                 let Some(model) = self.model.as_ref() else {
                     reply!(WorkerToMainKind::SnapshotFailed {
-                        error: paged_canvas::SnapshotError::UnknownPage { page_id },
+                        error: paged_canvas::SnapshotError::UnknownPage {
+                            page_id: req.page_id.clone()
+                        },
                     });
                 };
                 // An explicit `dpi` (> 0) wins over `target_width_px`:
                 // the fidelity suite drives DPI directly so the PNG
                 // matches `pdftoppm -r <dpi>` at the dimension boundary.
-                let res = paged_canvas::render_snapshot_request(
-                    model,
-                    &paged_canvas::SnapshotRequest {
-                        page_id: &page_id,
-                        target_width_px,
-                        dpi,
-                        hide: &hide_items,
-                        only: &only,
-                        clip,
-                        format,
-                        background,
-                        markers,
-                        trim,
-                        quality,
-                        story: story.as_ref(),
-                    },
-                );
-                match res {
+                match paged_canvas::render_snapshot_request(model, &req) {
                     Ok(snap) => WorkerToMainKind::SnapshotReady(snap),
                     Err(error) => WorkerToMainKind::SnapshotFailed { error },
                 }
@@ -1356,13 +1331,13 @@ impl WorkerCore {
                 WorkerToMainKind::SnapSettingsApplied { settings }
             }
             MainToWorkerKind::SetViewSettings { settings } => {
-                self.view_settings = settings;
+                self.view_settings = settings.clone();
                 let mut rebuilt = false;
                 if let Some(m) = self.model.as_mut() {
                     // v81 (engine ADR 1306) — a build option changed:
                     // every page was rebuilt, and every cached scene (the
                     // page edge is in it too) is stale.
-                    match m.set_view_settings(settings) {
+                    match m.set_view_settings(settings.clone()) {
                         Ok(true) => {
                             rebuilt = true;
                             effect = CacheEffect::ClearAll;
@@ -2269,6 +2244,10 @@ impl WorkerCore {
             MainToWorkerKind::RequestLookup(q) => self.read(|m| K::Lookup(Box::new(m.lookup(&q)))),
             MainToWorkerKind::RequestPageDeleteConsequences { page_ids } => {
                 self.read(|m| K::PageDeleteConsequences(m.page_delete_consequences(&page_ids)))
+            }
+            // v92 (engine ADR 1391) — the inks at a point, off the plate view.
+            MainToWorkerKind::RequestInkAt { page_id, point } => {
+                WorkerToMainKind::InkAt(self.model.as_ref().and_then(|m| m.ink_at(&page_id, point)))
             }
             // v91 (engine ADR 1389) — a progressive load cancelled while it
             // composes: the provisional document goes, as a replaced one

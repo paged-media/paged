@@ -2176,6 +2176,30 @@
           "summary": null
         },
         {
+          "name": "InkAtPlate",
+          "kind": "type",
+          "signature": "InkAtPlate",
+          "summary": null
+        },
+        {
+          "name": "InkAtReading",
+          "kind": "type",
+          "signature": "InkAtReading",
+          "summary": null
+        },
+        {
+          "name": "PlateViewMode",
+          "kind": "type",
+          "signature": "PlateViewMode",
+          "summary": null
+        },
+        {
+          "name": "PlateViewSettings",
+          "kind": "type",
+          "signature": "PlateViewSettings",
+          "summary": null
+        },
+        {
           "name": "FontAlert",
           "kind": "type",
           "signature": "FontAlert",

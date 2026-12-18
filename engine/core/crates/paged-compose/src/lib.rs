@@ -29,6 +29,7 @@ pub mod display_list;
 pub mod extent;
 pub mod glyph;
 pub mod gradient_sample;
+pub mod ink_routing;
 pub mod layer_fx;
 pub mod mask;
 pub mod mesh;
@@ -58,6 +59,7 @@ pub use extent::{
     transparency_group_overflow, GroupFit, GROUP_AA_PAD_PT,
 };
 pub use glyph::{GlyphOutliner, TtfOutliner, UnitSquareOutliner};
+pub use ink_routing::{InkDestination, InkRouting, RoutedInks};
 pub use mesh::{
     mesh_raster, FreeformShading, FreeformSource, MeshId, MeshKind, MeshRaster, MeshShading,
     ShadePatch,

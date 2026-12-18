@@ -197,16 +197,10 @@ impl CanvasExportSession {
 
         // Ink Manager settings (Concept 2 AC-8: they take effect at
         // output time, never on the swatches).
-        let mut inks = ExportInkSettings::default();
-        for (id, s) in model.ink_settings_map() {
-            if s.convert_to_process {
-                inks.convert_to_process.push(id.clone());
-            }
-            if let Some(target) = &s.alias_to {
-                inks.aliases.push((id.clone(), target.clone()));
-            }
-        }
-        inks.use_standard_lab_for_spots = model.use_standard_lab_for_spots();
+        let inks = ExportInkSettings {
+            routing: model.ink_routing(),
+            use_standard_lab_for_spots: model.use_standard_lab_for_spots(),
+        };
 
         let pref = model.document_preference();
         let doc_bleed = [

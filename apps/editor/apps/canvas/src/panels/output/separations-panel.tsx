@@ -32,13 +32,13 @@
 //    collection: which plates each page needs and how heavily inked,
 //    plus the total-area-coverage distribution.
 //
-// What this panel deliberately does NOT do: show a plate-isolated
-// preview on the canvas. The canvas renders through Vello/WebGPU,
-// which keeps no page-level ink-plane state — only the CPU rasterizer
-// does. A plate view here would either be a second, differently-
-// rendered image sitting next to the real canvas, or a fabrication.
-// The engine CAN isolate plates (`paged-inspect --separations`); the
-// canvas cannot yet, and the seam below says so rather than faking it.
+//  * PLATE VIEW (canvas) — engine ADR 1391: the canvas itself draws the
+//    plates checked here as the press prints them (knockout and overprint
+//    as set, the Ink Manager's conversions and aliases applied), on the
+//    GPU and the CPU lane alike, through the editor's `PLATE_VIEW` and
+//    `setViewSettings.plates`. The ink at the pointer is read off the same
+//    plate view (`inkAt`), so the readout and the screen cannot disagree.
+//    Artwork the plates cannot measure shows hatched, never as ink.
 //
 // The honesty rule that governs every number here: `separatedPct` is
 // how much of the page the raster lane could actually decompose into
@@ -49,15 +49,30 @@
 // problem with a different fix. Both bottom out at 0%; they must never
 // render the same way.
 
-import { useState } from "react";
 import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  CANVAS_POINTER,
   CockpitPanelHeader,
   CockpitSection,
+  PLATE_VIEW,
   StatusPill,
+  useCanvasClient,
   usePageNavigation,
   useCollection,
+  useScoped,
+  type PlateView,
 } from "@paged-media/shell";
-import type { SwatchSummary } from "@paged-media/client";
+import type {
+  InkAtReading,
+  PageId,
+  PlateViewMode,
+  SwatchSummary,
+} from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -110,17 +125,36 @@ const M = defineMessages("app.cockpitSeparationsPanel", {
     "unknown here, not ink-free — so a low figure means the page-level " +
     "numbers describe only part of the page. Sampled at {dpi} dpi, so " +
     "sub-pixel hairlines under-report; the swatch check above covers those.",
-  platePreview: "Plate preview",
-  platePreviewBefore:
-    "Isolating a single plate on the canvas is not wired. The canvas " +
-    "renders through WebGPU, which keeps no page-level ink-plane state — " +
-    "only the CPU rasterizer does, and that is what the numbers above " +
-    "come from. Rather than show a second, differently-rendered image " +
-    "beside the real canvas, the plate rasters ship in the engine:",
-  platePreviewAfter:
-    "writes one PNG per plate plus an ink-limit overlay, with unmeasured " +
-    "pixels left transparent.",
+  plateView: "Plate view",
+  composite: "Composite",
+  allPlates: "All plates",
+  plateViewOn: "Plates",
+  inkColors: "Ink colors",
+  grayscale: "Grayscale",
+  cyan: "Cyan",
+  magenta: "Magenta",
+  yellow: "Yellow",
+  black: "Black",
+  plateViewNote:
+    "The canvas shows the plates checked here as the press prints them: " +
+    "knockout and overprint as set, the Ink Manager’s conversions and " +
+    "aliases applied. Artwork the plates cannot measure — RGB or Lab " +
+    "colors, gradients, placed images, effects — shows hatched, not as ink.",
+  inkAtPointer: "Ink at pointer",
+  inkAtNone: "Point at a page to read the inks there.",
+  inkAtTotal: "Total {total}",
+  inkAtUnmeasured:
+    "{share} of this point is artwork the plates cannot measure: the " +
+    "total is a floor, not the reading.",
 });
+
+/** The process plates, always listed: a press prints all four. */
+const PROCESS_PLATES = [
+  { inkId: "cyan", label: M.cyan },
+  { inkId: "magenta", label: M.magenta },
+  { inkId: "yellow", label: M.yellow },
+  { inkId: "black", label: M.black },
+];
 
 /** Histogram bucket width in percent — mirrors core's `TAC_BUCKET_PCT`. */
 const BUCKET_PCT = 10;
@@ -200,6 +234,80 @@ export function SeparationsPanel() {
   const pagesOverLimit = pages.filter(
     (p) => overLimitFromHistogram(p.histogram, limit) > 0,
   );
+
+  // Engine ADR 1391 — the plate view: the process plates, then the spot
+  // plates the job prints after the Ink Manager's routing.
+  const plateStore = useScoped(PLATE_VIEW);
+  const plateView = useSyncExternalStore(
+    plateStore.subscribe,
+    plateStore.get,
+    plateStore.get,
+  );
+  const [pendingMode, setPendingMode] = useState<PlateViewMode>("color");
+  const plateMode = plateView?.mode ?? pendingMode;
+  const plateRows = [
+    ...PROCESS_PLATES.map((p) => ({
+      inkId: p.inkId,
+      name: strings.t(p.label),
+    })),
+    ...jobPlates
+      .filter((p) => p.isSpot)
+      .map((p) => ({ inkId: p.inkId, name: p.name })),
+  ];
+  const allIds = plateRows.map((p) => p.inkId);
+  const showPlates = (plates: readonly string[]) =>
+    plateStore.set({ plates, mode: plateMode } satisfies PlateView);
+  const togglePlate = (inkId: string) => {
+    if (!plateView) return showPlates([inkId]);
+    const on = new Set(plateView.plates);
+    if (on.has(inkId)) on.delete(inkId);
+    else on.add(inkId);
+    showPlates(allIds.filter((id) => on.has(id)));
+  };
+  const chooseMode = (mode: PlateViewMode) => {
+    setPendingMode(mode);
+    if (plateView) plateStore.set({ ...plateView, mode });
+  };
+  const allShown =
+    plateView != null && allIds.every((id) => plateView.plates.includes(id));
+
+  // The inks at the pointer, off the same plate view the screen draws.
+  const client = useCanvasClient();
+  const pointerStore = useScoped(CANVAS_POINTER);
+  const pointer = useSyncExternalStore(
+    pointerStore.subscribe,
+    pointerStore.get,
+    pointerStore.get,
+  );
+  const [inkAt, setInkAt] = useState<InkAtReading | null>(null);
+  useEffect(() => {
+    const pageId = pointer?.pageId ?? null;
+    const at = pointer?.pagePoint ?? null;
+    if (!pageId || !at) return;
+    let live = true;
+    // A pointer moves many times a second: ask once it rests.
+    const timer = setTimeout(() => {
+      void client
+        .send({
+          kind: "requestInkAt",
+          payload: { pageId: pageId as PageId, point: [at[0], at[1]] },
+        })
+        .then((reply) => {
+          if (live) setInkAt(reply.kind === "inkAt" ? reply.payload : null);
+        })
+        .catch(() => {});
+    }, 60);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [client, pointer, coverage]);
+  const reading =
+    inkAt && pointer?.pageId != null && inkAt.pageId === pointer.pageId
+      ? inkAt
+      : null;
+  const tintOf = (inkId: string) =>
+    reading?.plates.find((p) => p.inkId === inkId)?.tintPct;
 
   return (
     <div data-separations-panel style={{ overflowY: "auto", height: "100%" }}>
@@ -391,13 +499,125 @@ export function SeparationsPanel() {
         </CockpitSection>
       )}
 
-      <CockpitSection title={strings.t(M.platePreview)}>
-        <span className="pg-ui-xs" data-separations-preview-seam>
-          {strings.t(M.platePreviewBefore)}{" "}
-          <code>paged-inspect --separations DIR --cmyk-profile PROFILE</code>{" "}
-          {strings.t(M.platePreviewAfter)}
-        </span>
+      <CockpitSection
+        title={strings.t(M.plateView)}
+        right={
+          <StatusPill
+            tone={plateView ? "info" : "draft"}
+            testId="plate-view-state"
+          >
+            {plateView ? strings.t(M.plateViewOn) : strings.t(M.composite)}
+          </StatusPill>
+        }
+      >
+        <div
+          data-plate-view
+          style={{ display: "flex", flexDirection: "column", gap: 6 }}
+        >
+          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+            <PlateButton
+              pressed={plateView == null}
+              onClick={() => plateStore.set(null)}
+              data={{ "data-plate-view-composite": "" }}
+            >
+              {strings.t(M.composite)}
+            </PlateButton>
+            <PlateButton
+              pressed={allShown}
+              onClick={() => showPlates(allIds)}
+              data={{ "data-plate-view-all": "" }}
+            >
+              {strings.t(M.allPlates)}
+            </PlateButton>
+            <span style={{ flex: 1 }} />
+            {(["color", "gray"] as const).map((mode) => (
+              <PlateButton
+                key={mode}
+                pressed={plateMode === mode}
+                onClick={() => chooseMode(mode)}
+                data={{ "data-plate-mode": mode }}
+              >
+                {strings.t(mode === "color" ? M.inkColors : M.grayscale)}
+              </PlateButton>
+            ))}
+          </div>
+          {plateRows.map((p) => {
+            const tint = tintOf(p.inkId);
+            return (
+              <PlateButton
+                key={p.inkId}
+                pressed={plateView?.plates.includes(p.inkId) ?? false}
+                onClick={() => togglePlate(p.inkId)}
+                data={{ "data-plate-toggle": p.inkId }}
+                row
+              >
+                <span>{p.name}</span>
+                <span className="pg-mono-meta" data-plate-ink-at={p.inkId}>
+                  {tint == null ? "" : pct(tint, 0)}
+                </span>
+              </PlateButton>
+            );
+          })}
+          <div
+            data-ink-at
+            className="pg-ui-xs"
+            style={{ display: "flex", flexDirection: "column", gap: 2 }}
+          >
+            <span style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>{strings.t(M.inkAtPointer)}</span>
+              <span className="pg-mono-meta" data-ink-at-total>
+                {reading
+                  ? strings.t(M.inkAtTotal, { total: pct(reading.totalPct, 0) })
+                  : "—"}
+              </span>
+            </span>
+            {!reading && <span>{strings.t(M.inkAtNone)}</span>}
+            {reading && reading.unmeasuredPct > 0.5 && (
+              <span data-ink-at-unmeasured>
+                {strings.t(M.inkAtUnmeasured, {
+                  share: pct(reading.unmeasuredPct, 0),
+                })}
+              </span>
+            )}
+          </div>
+          <span className="pg-ui-xs" data-plate-view-note>
+            {strings.t(M.plateViewNote)}
+          </span>
+        </div>
       </CockpitSection>
     </div>
+  );
+}
+
+/** A pressed-state button of the plate view: a choice, or a plate's row. */
+function PlateButton(props: {
+  pressed: boolean;
+  onClick: () => void;
+  data: Record<string, string>;
+  row?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      {...props.data}
+      aria-pressed={props.pressed}
+      onClick={props.onClick}
+      className="pg-ui-xs"
+      style={{
+        display: props.row ? "flex" : undefined,
+        justifyContent: props.row ? "space-between" : undefined,
+        gap: 8,
+        border: "1px solid var(--pg-border)",
+        borderRadius: "var(--radius-sm)",
+        padding: props.row ? "4px 7px" : "3px 7px",
+        background: props.pressed ? "var(--selected-bg)" : "transparent",
+        color: "inherit",
+        cursor: "pointer",
+        textAlign: "left",
+      }}
+    >
+      {props.children}
+    </button>
   );
 }
