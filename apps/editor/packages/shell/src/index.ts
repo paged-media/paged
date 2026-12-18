@@ -1660,6 +1660,7 @@ export {
   type ObjectBindingState,
   type ObjectField,
 } from "./catalog/object-field";
+export { BindPopover, type BindTarget } from "./catalog/bind-popover";
 export { asPropertyFields } from "./catalog/property-field-migrate";
 export {
   ObjectPropertyField,

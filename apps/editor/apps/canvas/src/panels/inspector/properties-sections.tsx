@@ -69,6 +69,9 @@ export interface SectionDef {
   /** For a multi-selection: the objects it applies to (D-16). */
   applies?: (geometry: ElementGeometryItem | undefined) => boolean;
   attrs?: Record<string, string>;
+  /** What the section holds that should show while it is closed (an
+   *  output exception: "Excluded", "Overprint"), on its header. */
+  badges?: readonly string[];
 }
 
 const GROUP_TITLE: Record<Group, string> = {
@@ -323,6 +326,23 @@ function InspectorSection(props: {
           >
             {def.title}
           </span>
+          {def.badges && def.badges.length > 0 ? (
+            <span className="flex min-w-0 flex-1 justify-end gap-1">
+              {def.badges.map((b) => (
+                <span
+                  key={b}
+                  data-section-badge={b}
+                  className="pg-ui-xs whitespace-nowrap rounded-[3px] px-1"
+                  style={{
+                    color: "var(--pg-warning-fg)",
+                    background: "var(--pg-warning-bed)",
+                  }}
+                >
+                  {b}
+                </span>
+              ))}
+            </span>
+          ) : null}
           <Icon
             name={open ? "ui-chevron-down" : "ui-chevron-right"}
             size={14}

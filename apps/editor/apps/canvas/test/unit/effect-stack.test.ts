@@ -31,6 +31,7 @@ import {
   controlOf,
   effectMenu,
   entriesOf,
+  entryIds,
   isIndesign,
   move,
   offered,
@@ -155,5 +156,43 @@ describe("effect kinds come from core's catalog [effects-transparency.effect-sta
       expect(controlOf(paramsOf("crystallize")[0]!)).toBe("number");
     });
     expect(addable(s, "object")).not.toContain("crystallize");
+  });
+});
+
+describe("structured stack entries (Direct Layout 11.31)", () => {
+  test("an entry's id is its kind and which of that kind it is, and survives a move past other kinds", () => {
+    const entries = [
+      { kind: "dropShadow", enabled: true },
+      { kind: "gaussianBlur", enabled: true, radiusPt: 2 },
+      { kind: "innerGlow", enabled: false },
+      { kind: "gaussianBlur", enabled: true, radiusPt: 4 },
+    ];
+    expect(entryIds(entries)).toEqual([
+      "dropShadow",
+      "gaussianBlur",
+      "innerGlow",
+      "gaussianBlur#2",
+    ]);
+    const moved = move(entries, 0, 2);
+    expect(entryIds(moved)).toEqual([
+      "gaussianBlur",
+      "innerGlow",
+      "dropShadow",
+      "gaussianBlur#2",
+    ]);
+  });
+
+  test("moving Drop shadow below Inner glow keeps the glow switched off and members and kinds the editor does not know", () => {
+    const entries = [
+      { kind: "dropShadow", enabled: true, futureMember: { a: 1 } },
+      { kind: "innerGlow", enabled: false },
+      { kind: "someFutureEffect", enabled: true, payload: [1, 2, 3] },
+    ];
+    const moved = move(entries, 0, 1);
+    expect(moved).toEqual([
+      { kind: "innerGlow", enabled: false },
+      { kind: "dropShadow", enabled: true, futureMember: { a: 1 } },
+      { kind: "someFutureEffect", enabled: true, payload: [1, 2, 3] },
+    ]);
   });
 });

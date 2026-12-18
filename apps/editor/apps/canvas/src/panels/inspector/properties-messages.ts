@@ -64,20 +64,28 @@ export const M = defineMessages("app.propertiesPanel", {
   groupText: "Text",
   sectionTransform: "Transform",
   sectionStroke: "Stroke",
-  sectionFitting: "Fitting",
+  sectionFitting: "Picture",
+  sectionSource: "Source facts",
   sectionCharacter: "Character",
   sectionParagraph: "Paragraph",
+  sectionOutput: "Output",
+  sectionPaths: "Paths",
   kwTransform:
     "position, x, y, width, height, size, rotation, angle, scale, flip, bounds, geometry, opacity, transparency, corner",
   kwStroke:
     "stroke, border, outline, line, weight, thickness, dash, arrow, arrowhead, cap, join, miter, gap",
   kwFitting:
     "fit, fitting, crop, scale image, auto fit, frame fitting, fill frame, center content",
+  kwSource:
+    "source, image size, pixels, resolution, ppi, effective resolution, color space, link, lock, master",
   kwCharacter:
     "font, typeface, family, size, type size, tracking, letter spacing, kerning, leading, line height, line spacing, style, case, baseline, skew, language",
   kwParagraph:
     "paragraph, alignment, align, justify, indent, space before, space after, drop cap, keep, keep with next, columns, span, hyphenation, rule",
   kwContent: "content, object, settings, plugin",
+  kwOutput:
+    "output, print, export, nonprinting, non-printing, exclude, overprint, layer visibility, attributes",
+  kwPaths: "path, fill rule, even-odd, non-zero, direction, reverse, hole",
   appliesTo: "Applies to {count} of {total}",
   selectThese: "Select these",
   kindTextFrame: "{count, plural, one {# text frame} other {# text frames}}",

@@ -9753,6 +9753,11 @@
           "description": "`<DocumentPreference PageHeight>`, pt.",
           "type": "string",
           "const": "documentPageHeight"
+        },
+        {
+          "description": "The turn of a graphic frame's placed picture (rectangle, oval,\npolygon), degrees, as [`Self::FrameRotationAngle`] is the frame's:\nread as [`Self::ImageContentTransform`] decomposes. A write turns\nthe picture about the centre of the frame's box, the RotateContent\ngesture's pivot, so its scale, its mirroring and the point under\nthat centre stay; the frame does not move, and the inverse restores\nthe matrix exactly. `Value::Length(None)` reads on a frame whose\npicture has no transform of its own (it fills the frame); a write\nthere is refused.",
+          "type": "string",
+          "const": "imageContentRotationAngle"
         }
       ]
     },

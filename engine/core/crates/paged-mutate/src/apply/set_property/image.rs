@@ -26,6 +26,9 @@ pub(super) fn apply(
     path: PropertyPath,
     value: &Value,
 ) -> Result<AppliedOperation, OperationError> {
+    if path == PropertyPath::ImageContentRotationAngle {
+        return turn_content(doc, node, value);
+    }
     let (previous, invalidation) = match (node, path) {
         // ---- SDK Phase 5 (v1 sweep) — frame fitting (Rectangle) ----
         // The placed-image crop set + fitting-type enum live in
@@ -384,4 +387,81 @@ fn set_pdf_page(
         slot.get_or_insert_with(Default::default).page_number = next;
     }
     Ok(Value::Length(prev.map(|n| n as f32)))
+}
+
+/// Engine ADR 1393 — `ImageContentRotationAngle`: the picture turned to
+/// the angle asked about the centre of the frame's box (in the frame's
+/// inner space, where the picture's transform lands; the RotateContent
+/// gesture's pivot). A turn applied on the left keeps the decomposition's
+/// scale, shear and mirroring, and the point under the pivot. The inverse
+/// writes the matrix back, so undo is exact.
+fn turn_content(
+    doc: &mut Document,
+    node: &NodeId,
+    value: &Value,
+) -> Result<AppliedOperation, OperationError> {
+    let path = PropertyPath::ImageContentRotationAngle;
+    let angle = expect_length(path, value)?.unwrap_or(0.0);
+    let (bounds, slot) = match node {
+        NodeId::Rectangle(id) => {
+            find_rectangle_mut(doc, id).map(|f| (f.bounds, &mut f.image_item_transform))
+        }
+        NodeId::Oval(id) => find_oval_mut(doc, id).map(|f| (f.bounds, &mut f.image_item_transform)),
+        NodeId::Polygon(id) => {
+            find_polygon_mut(doc, id).map(|f| (f.bounds, &mut f.image_item_transform))
+        }
+        _ => {
+            return Err(OperationError::UnsupportedProperty {
+                node: node.clone(),
+                path,
+            })
+        }
+    }
+    .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
+    let Some(previous) = *slot else {
+        return Err(OperationError::InvalidValue {
+            node: node.clone(),
+            path,
+            reason: "the picture fills the frame and has no transform of its own to turn; \
+                     fit it first"
+                .to_string(),
+        });
+    };
+    let current = crate::operation::decompose_transform(Some(previous)).angle_deg;
+    let pivot = (
+        (bounds.left + bounds.right) * 0.5,
+        (bounds.top + bounds.bottom) * 0.5,
+    );
+    *slot = Some(turn_about(previous, (angle - current).to_radians(), pivot));
+    Ok(AppliedOperation {
+        op: Operation::SetProperty {
+            node: node.clone(),
+            path,
+            value: value.clone(),
+        },
+        inverse: Operation::SetProperty {
+            node: node.clone(),
+            path: PropertyPath::ImageContentTransform,
+            value: Value::Transform(Some(previous)),
+        },
+        invalidation: InvalidationHint {
+            frame_geometry: vec![node.clone()],
+            ..Default::default()
+        },
+    })
+}
+
+/// `m` turned by `theta` (radians) about `pivot`, a point of `m`'s output
+/// space: `T(pivot) · R(theta) · T(−pivot) · m`.
+fn turn_about(m: [f32; 6], theta: f32, pivot: (f32, f32)) -> [f32; 6] {
+    let (s, c) = theta.sin_cos();
+    let [a, b, cc, d, tx, ty] = m;
+    [
+        c * a - s * b,
+        s * a + c * b,
+        c * cc - s * d,
+        s * cc + c * d,
+        c * tx - s * ty + (1.0 - c) * pivot.0 + s * pivot.1,
+        s * tx + c * ty - s * pivot.0 + (1.0 - c) * pivot.1,
+    ]
 }

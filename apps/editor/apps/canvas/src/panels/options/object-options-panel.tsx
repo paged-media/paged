@@ -34,6 +34,7 @@ import {
 
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
+import { CornerOptions } from "../geometry/corner-options";
 import { SchemaSections, type SectionSpec } from "./schema-sections";
 import { sectionsIn } from "./section-strings";
 
@@ -43,6 +44,7 @@ const M = defineMessages("app.objectOptionsPanel", {
   layer: "Layer",
   objectStyle: "Object style",
   cornerOptions: "Corner Options",
+  corners: "Corners",
   topLeft: "Top left",
   tlSize: "TL size",
   topRight: "Top right",
@@ -152,12 +154,25 @@ const OBJECT_OPTION_SECTIONS: readonly SectionSpec[] = [
 
 export function ObjectOptionsPanel() {
   const strings = useStrings();
+  const sections = sectionsIn(strings, OBJECT_OPTION_SECTIONS);
   return (
     <div data-object-options-panel="ready">
       <CockpitPanelHeader title={strings.t(M.objectOptions)} />
+      {/* Direct Layout 18.17: identity and style first, then the corner
+          diagram; the raw corner paths stay below it, each bindable. */}
       <SchemaSections
         schemaKind="frame"
-        sections={sectionsIn(strings, OBJECT_OPTION_SECTIONS)}
+        sections={sections.slice(0, 1)}
+        testId="frame"
+      />
+      <CockpitSection title={strings.t(M.corners)}>
+        <div data-options-section="Corners">
+          <CornerOptions />
+        </div>
+      </CockpitSection>
+      <SchemaSections
+        schemaKind="frame"
+        sections={sections.slice(1)}
         testId="frame"
       />
       <AppearanceStacks />
