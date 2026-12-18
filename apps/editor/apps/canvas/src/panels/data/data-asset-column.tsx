@@ -38,7 +38,14 @@ import type {
   DataService,
   DataTableInfo,
 } from "@paged-media/plugin-api";
-import { color, font, radius, space, status } from "@paged-media/panel-kit";
+import {
+  color,
+  FieldSelect,
+  font,
+  radius,
+  space,
+  status,
+} from "@paged-media/panel-kit";
 import { useRegisteredActions, useDataRevision } from "@paged-media/shell";
 import { NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -380,7 +387,7 @@ export function AssetColumnEditor({
           style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
         >
           {t(M.field)}
-          <select
+          <FieldSelect
             data-asset-field=""
             style={control}
             value={field}
@@ -391,7 +398,7 @@ export function AssetColumnEditor({
                 {f.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         <span style={{ flex: 1 }} />
         <button
@@ -495,7 +502,7 @@ export function AssetColumnEditor({
         <span style={muted}>{t(M.noActions)}</span>
       ) : (
         <div style={{ display: "flex", gap: 4 }}>
-          <select
+          <FieldSelect
             data-asset-pick=""
             style={{ ...control, flex: 1 }}
             value={pick}
@@ -507,7 +514,7 @@ export function AssetColumnEditor({
                 {a.title}
               </option>
             ))}
-          </select>
+          </FieldSelect>
           <button
             type="button"
             style={button}

@@ -54,7 +54,14 @@ import {
   previewBundle,
   pullWorkerJournal,
 } from "../../document/journal-sink";
-import { color, Disclosure, font, radius, space } from "@paged-media/panel-kit";
+import {
+  color,
+  Disclosure,
+  FieldSelect,
+  font,
+  radius,
+  space,
+} from "@paged-media/panel-kit";
 import {
   debugHandlesOf,
   ModalDialog,
@@ -230,7 +237,7 @@ export function JournalPanel() {
             minWidth: 0,
           }}
         >
-          <select
+          <FieldSelect
             data-journal-filter
             aria-label={strings.t(M.minSeverity)}
             value={minSeverity}
@@ -250,7 +257,7 @@ export function JournalPanel() {
             <option value="info">{strings.t(M.infoUp)}</option>
             <option value="warn">{strings.t(M.warnUp)}</option>
             <option value="error">{strings.t(M.errors)}</option>
-          </select>
+          </FieldSelect>
           <button
             type="button"
             data-journal-export

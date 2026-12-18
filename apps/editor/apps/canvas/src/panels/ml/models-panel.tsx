@@ -39,7 +39,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { MlImage } from "@paged-media/plugin-api";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { color, font, radius } from "@paged-media/panel-kit";
+import { color, FieldSelect, font, radius } from "@paged-media/panel-kit";
 import {
   ModalDialog,
   ModalDialogTitle,
@@ -415,7 +415,7 @@ function VariantSelect({
   return (
     <label className="flex items-center gap-2 text-xs">
       <span className="text-muted-foreground">{strings.t(M.quantisation)}</span>
-      <select
+      <FieldSelect
         className="flex-1 border border-input rounded"
         data-setting="ml-variant"
         value={model.variant}
@@ -427,7 +427,7 @@ function VariantSelect({
             {v.title}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </label>
   );
 }
@@ -616,7 +616,7 @@ function TierBModel({
       </div>
       <label className="flex items-center gap-2 text-xs">
         <span className="text-muted-foreground">{strings.t(M.variant)}</span>
-        <select
+        <FieldSelect
           className="flex-1 border border-input rounded"
           data-setting="ml-variant"
           value={model.variant}
@@ -632,7 +632,7 @@ function TierBModel({
               })}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <div className="text-xs text-muted-foreground" data-ml-estimate>
         {model.variantBytes !== null

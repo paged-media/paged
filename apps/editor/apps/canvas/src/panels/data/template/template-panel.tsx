@@ -47,6 +47,7 @@ import type {
 import type { TemplateFieldKindInfo } from "@paged-media/plugin-api";
 import {
   FieldInput,
+  FieldSelect,
   NamedAs,
   StatusLine,
   refusalText,
@@ -388,10 +389,12 @@ function FieldEditor({
     onDone(refused);
   };
 
+  // The row's title names its control (the editor sits in the panel's
+  // "Field" naming, which would otherwise name every row's control).
   const row = (title: string, control: ReactElement) => (
     <label style={{ display: "grid", gap: space[1], fontSize: 11.5 }}>
       <span style={{ fontWeight: 600 }}>{title}</span>
-      {control}
+      <NamedAs name={title}>{control}</NamedAs>
     </label>
   );
   const text = (
@@ -414,7 +417,7 @@ function FieldEditor({
       {row(strings.t(PANEL.label), text(label, setLabel, "label"))}
       {row(
         strings.t(PANEL.kind),
-        <select
+        <FieldSelect
           data-template-edit="kind"
           value={kind}
           onChange={(e) => setKind(e.currentTarget.value as Kind)}
@@ -425,7 +428,7 @@ function FieldEditor({
           {kinds.length ? (
             <option value="module">{strings.t(PANEL.kindModule)}</option>
           ) : null}
-        </select>,
+        </FieldSelect>,
       )}
       {kind === "text"
         ? row(
@@ -486,7 +489,7 @@ function FieldEditor({
       {kind === "text"
         ? row(
             strings.t(PANEL.breaks),
-            <select
+            <FieldSelect
               data-template-edit="breaks"
               value={breaks}
               onChange={(e) => setBreaks(e.currentTarget.value as Breaks | "")}
@@ -497,13 +500,13 @@ function FieldEditor({
               <option value="paragraph">
                 {strings.t(PANEL.breaksParagraph)}
               </option>
-            </select>,
+            </FieldSelect>,
           )
         : null}
       {kind === "module"
         ? row(
             strings.t(PANEL.moduleField),
-            <select
+            <FieldSelect
               data-template-edit="module"
               value={moduleKind}
               onChange={(e) => setModuleKind(e.currentTarget.value)}
@@ -513,7 +516,7 @@ function FieldEditor({
                   {k.title}
                 </option>
               ))}
-            </select>,
+            </FieldSelect>,
           )
         : null}
       {kind === "module"
@@ -1084,7 +1087,7 @@ export function TemplatePanel(): ReactElement {
               {strings.t(PANEL.previewHeading)}
             </h3>
             <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
-              <select
+              <FieldSelect
                 data-template-preview-width
                 aria-label={strings.t(PANEL.previewWidth)}
                 value={previewPx}
@@ -1095,7 +1098,7 @@ export function TemplatePanel(): ReactElement {
                     {strings.t(title, { px })}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
               <button
                 type="button"
                 data-template-role="preview"

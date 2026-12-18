@@ -29,7 +29,12 @@ import type {
   TemplateFieldRef,
 } from "@paged-media/plugin-api";
 import type { TemplateFieldSummary } from "@paged-media/client";
-import { FieldInput, FieldTextarea, space } from "@paged-media/panel-kit";
+import {
+  FieldInput,
+  FieldSelect,
+  FieldTextarea,
+  space,
+} from "@paged-media/panel-kit";
 import {
   chooseFiles,
   useObjectModel,
@@ -241,7 +246,7 @@ export function ModuleFieldControl({
       );
     case "choice":
       return (
-        <select
+        <FieldSelect
           data-field-input={name}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => commit(e.currentTarget.value)}
@@ -252,7 +257,7 @@ export function ModuleFieldControl({
               {o.label ?? o.value}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       );
     case "toggle":
       return (

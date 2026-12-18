@@ -43,6 +43,7 @@ import {
   useObjectModel,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 const M = defineMessages("app.colorSettingsPanel", {
   intentPerceptual: "Perceptual",
@@ -195,7 +196,7 @@ export function ColorSettingsPanel() {
       </div>
       <label className="flex items-center gap-2 text-xs">
         <span className="w-12 text-muted-foreground">{strings.t(M.cmyk)}</span>
-        <select
+        <FieldSelect
           className="flex-1 border border-input rounded"
           data-setting="cmyk-profile"
           value={cmykProfile}
@@ -215,13 +216,13 @@ export function ColorSettingsPanel() {
               {p}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <label className="flex items-center gap-2 text-xs">
         <span className="w-12 text-muted-foreground">
           {strings.t(M.intent)}
         </span>
-        <select
+        <FieldSelect
           className="flex-1 border border-input rounded"
           data-setting="intent"
           value={intent}
@@ -235,7 +236,7 @@ export function ColorSettingsPanel() {
               {strings.t(label)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <label className="flex items-center gap-2 text-xs">
         <input
@@ -289,7 +290,7 @@ export function ColorSettingsPanel() {
         <span className="w-12 text-muted-foreground">
           {strings.t(M.device)}
         </span>
-        <select
+        <FieldSelect
           className="flex-1 border border-input rounded"
           data-setting="proof-profile"
           value={proofProfile}
@@ -304,7 +305,7 @@ export function ColorSettingsPanel() {
               {p}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <label className="flex items-center gap-2 text-xs">
         <input

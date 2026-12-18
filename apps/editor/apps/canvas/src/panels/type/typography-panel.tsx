@@ -47,7 +47,7 @@ import {
   useCanvasClient,
   useEditorScope,
 } from "@paged-media/shell";
-import { font, radius, space } from "@paged-media/panel-kit";
+import { FieldSelect, font, radius, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
@@ -427,7 +427,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
     <section data-typography-preview style={card}>
       <div style={summary}>{t(M.preview)}</div>
       <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
-        <select
+        <FieldSelect
           data-typography-change
           value={draft.kind}
           onChange={(e) => {
@@ -448,7 +448,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
           <option value="hyphenation">{t(M.hyphenation)}</option>
           <option value="hyphenationZone">{t(M.hyphenationZone)}</option>
           <option value="composer">{t(M.composerField)}</option>
-        </select>
+        </FieldSelect>
         {draft.kind === "tracking" || draft.kind === "hyphenationZone" ? (
           <input
             data-typography-value
@@ -462,7 +462,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
             style={{ width: 64 }}
           />
         ) : draft.kind === "hyphenation" ? (
-          <select
+          <FieldSelect
             data-typography-value
             value={draft.value ? "on" : "off"}
             onChange={(e) => {
@@ -472,9 +472,9 @@ function Preview({ report }: { report: LineEvidenceReport }) {
           >
             <option value="on">{t(M.on)}</option>
             <option value="off">{t(M.off)}</option>
-          </select>
+          </FieldSelect>
         ) : (
-          <select
+          <FieldSelect
             data-typography-value
             value={draft.value}
             onChange={(e) => {
@@ -487,7 +487,7 @@ function Preview({ report }: { report: LineEvidenceReport }) {
           >
             <option value="HL Composer">{t(M.composerParagraph)}</option>
             <option value="HL Single">{t(M.composerSingleLine)}</option>
-          </select>
+          </FieldSelect>
         )}
         <button
           type="button"

@@ -45,7 +45,14 @@ import type {
   DataTableInfo,
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
-import { color, font, radius, space, status } from "@paged-media/panel-kit";
+import {
+  color,
+  FieldSelect,
+  font,
+  radius,
+  space,
+  status,
+} from "@paged-media/panel-kit";
 import {
   DATA_FIELD_DRAG_TYPE,
   DATA_RECORD_DRAG_TYPE,
@@ -720,7 +727,7 @@ function Grid({
           style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
         >
           {t(M.groupBy)}
-          <select
+          <FieldSelect
             data-data-group=""
             style={control}
             value={group}
@@ -732,7 +739,7 @@ function Grid({
                 {f.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </label>
         <button
           type="button"
@@ -861,7 +868,7 @@ function Grid({
             style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
           >
             {t(M.matchBefore)}
-            <select
+            <FieldSelect
               data-data-match=""
               style={control}
               value={match}
@@ -869,7 +876,7 @@ function Grid({
             >
               <option value="all">{t(M.matchAll)}</option>
               <option value="any">{t(M.matchAny)}</option>
-            </select>
+            </FieldSelect>
             {t(M.matchAfter)}
           </span>
           {filters.map((f, i) => {
@@ -883,7 +890,7 @@ function Grid({
                 data-data-filter={i}
                 style={{ display: "flex", gap: 4 }}
               >
-                <select
+                <FieldSelect
                   style={control}
                   value={f.field}
                   onChange={(e) => set({ field: e.target.value })}
@@ -893,8 +900,8 @@ function Grid({
                       {x.name}
                     </option>
                   ))}
-                </select>
-                <select
+                </FieldSelect>
+                <FieldSelect
                   style={control}
                   value={f.op}
                   onChange={(e) => set({ op: e.target.value as FilterOp })}
@@ -904,7 +911,7 @@ function Grid({
                       {t(M[o.key])}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
                 {f.op !== "blank" && f.op !== "notBlank" && (
                   <input
                     style={{ ...control, width: 90 }}

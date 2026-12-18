@@ -34,7 +34,7 @@ import {
   type EditorScope,
   useEscapeHandler,
 } from "@paged-media/shell";
-import { color, radius } from "@paged-media/panel-kit";
+import { color, FieldSelect, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
@@ -129,7 +129,7 @@ function BarcodeForm({ close }: { close: () => void }) {
       </ModalDialogTitle>
       <div className="flex flex-col gap-1.5">
         <Row label={strings.t(M.symbology)}>
-          <select
+          <FieldSelect
             aria-label={strings.t(M.symbology)}
             data-barcode-symbology=""
             value={options.symbology}
@@ -143,7 +143,7 @@ function BarcodeForm({ close }: { close: () => void }) {
                 {label(s)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </Row>
         <Row label={strings.t(M.data)}>
           <input

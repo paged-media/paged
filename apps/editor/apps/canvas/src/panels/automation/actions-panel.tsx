@@ -67,6 +67,7 @@ import {
   type PlaybackState,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PanelProps = any;
@@ -972,7 +973,7 @@ function ActionDetail({
         }}
       >
         <span style={MUTED}>{strings.t(M.scopeLabel)}</span>
-        <select
+        <FieldSelect
           data-actions-scope-select
           value={action.scope ?? "user"}
           disabled={!actions.documentScopeAvailable}
@@ -991,7 +992,7 @@ function ActionDetail({
         >
           <option value="user">{strings.t(M.scopeUser)}</option>
           <option value="document">{strings.t(M.scopeDocument)}</option>
-        </select>
+        </FieldSelect>
       </label>
       {(scopeProblem || !actions.documentScopeAvailable) && (
         <div style={{ ...MUTED, fontSize: 11 }}>

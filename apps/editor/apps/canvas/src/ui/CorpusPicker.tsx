@@ -21,7 +21,7 @@
 // corpus (`corpus/envato/packs/<name>/template.idml`) without leaving
 // the editor. The list + bytes are served by vite.config.ts's
 // `corpusIdmlRoute` in dev; in a production build that route doesn't
-// exist, the fetch yields non-JSON, and the <select> self-hides.
+// exist, the fetch yields non-JSON, and the picker hides itself.
 //
 // Loading routes through the shell's `loadDocumentFile` — the exact
 // path the File ▸ Open IDML… command uses (see shell
@@ -37,6 +37,7 @@ import {
   useDocument,
   useEditorScope,
 } from "@paged-media/shell";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 interface CorpusEntry {
   id: string; // "<group>/<name>" — passed to /corpus/idml/file/
@@ -118,7 +119,7 @@ export function CorpusPicker() {
   if (entries.length === 0) return null;
 
   return (
-    <select
+    <FieldSelect
       aria-label="Load corpus IDML"
       title="Load a staged Envato corpus template (dev only)"
       defaultValue=""
@@ -153,6 +154,6 @@ export function CorpusPicker() {
           }`}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }

@@ -46,7 +46,7 @@ import {
   type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
-import { color, radius } from "@paged-media/panel-kit";
+import { color, FieldSelect, radius } from "@paged-media/panel-kit";
 import { KitSelect } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -411,7 +411,7 @@ function FindReplaceForm() {
         <div style={optionsRow}>
           <label style={inline}>
             <span style={labelText}>{strings.t(M.mode)}</span>
-            <select
+            <FieldSelect
               data-find-mode=""
               value={o.mode}
               onChange={(e) =>
@@ -422,11 +422,11 @@ function FindReplaceForm() {
               <option value="literal">{strings.t(M.literal)}</option>
               <option value="wildcards">{strings.t(M.wildcards)}</option>
               <option value="regex">{strings.t(M.regex)}</option>
-            </select>
+            </FieldSelect>
           </label>
           <label style={inline}>
             <span style={labelText}>{strings.t(M.special)}</span>
-            <select
+            <FieldSelect
               data-find-special=""
               value=""
               onChange={(e) => {
@@ -445,7 +445,7 @@ function FindReplaceForm() {
                   {strings.t(M[s.name])}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
         </div>
         <fieldset style={fieldset}>
@@ -566,7 +566,7 @@ function StylePick({
   return (
     <label style={rowLabel}>
       <span style={labelText}>{label}</span>
-      <select
+      <FieldSelect
         data-find-style={id}
         value={value ?? ""}
         onChange={(e) => set(e.target.value || null)}
@@ -578,7 +578,7 @@ function StylePick({
             {displayName(s.name)}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </label>
   );
 }

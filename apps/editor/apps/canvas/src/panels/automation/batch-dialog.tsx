@@ -69,7 +69,7 @@ import {
   type PagedEditor,
   type RouteContribution,
 } from "@paged-media/shell";
-import { color, radius } from "@paged-media/panel-kit";
+import { color, FieldSelect, radius } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { downloadBytes } from "../../document/shell-file-saver";
@@ -294,7 +294,7 @@ function BatchForm({ close }: { close: () => void }) {
             {strings.t(M.noActions)}
           </span>
         ) : (
-          <select
+          <FieldSelect
             aria-label={strings.t(M.action)}
             data-batch-action=""
             value={actionId}
@@ -306,7 +306,7 @@ function BatchForm({ close }: { close: () => void }) {
                 {a.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         )}
       </Row>
       <Row label={strings.t(M.files)}>
@@ -362,7 +362,7 @@ function BatchForm({ close }: { close: () => void }) {
         />
       </Row>
       <Row label={strings.t(M.saveAs)}>
-        <select
+        <FieldSelect
           aria-label={strings.t(M.saveAs)}
           data-batch-format=""
           value={format}
@@ -381,7 +381,7 @@ function BatchForm({ close }: { close: () => void }) {
               )}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </Row>
       <p
         className="text-[11px]"

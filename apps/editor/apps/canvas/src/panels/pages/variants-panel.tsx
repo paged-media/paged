@@ -40,7 +40,7 @@ import {
   usePaged,
   useScoped,
 } from "@paged-media/shell";
-import { color, font, radius } from "@paged-media/panel-kit";
+import { color, FieldSelect, font, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { openCompare } from "../../compare/compare-dialog";
@@ -338,7 +338,7 @@ export function VariantsPanel() {
         >
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {(["a", "b"] as const).map((side, i) => (
-              <select
+              <FieldSelect
                 key={side}
                 aria-label={strings.t(i === 0 ? M.compareA : M.compareB)}
                 data-variant-compare-pick={side}
@@ -358,7 +358,7 @@ export function VariantsPanel() {
                     {label(r.ref)}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             ))}
             <button
               type="button"
