@@ -490,7 +490,7 @@
     },
     {
       "name": "raw-number-input",
-      "description": "type a number into the one numeric field (apps/editor packages/ui NumericField and its wrappers NumberInput, LengthInput, BoundsInput; host.widgets.NumericField in a plugin), not a raw <input type=\"number\">: units, expressions, Mixed, typed errors and one undo step per scrub (editor ADR on the one numeric field). The modules' copies move with track CM5; the devtools inspector is a standalone app without the editor's UI package",
+      "description": "type a number into the one numeric field (apps/editor packages/ui NumericField and its wrappers NumberInput, LengthInput, BoundsInput; host.widgets.NumericField in a plugin), not a raw <input type=\"number\">: units, expressions, Mixed, typed errors and one undo step per scrub (editor ADR on the one numeric field). The modules' copies move with track CM5",
       "owner": [
         "apps/editor/packages/ui/src/inputs/",
         "platform/extensions/packages/plugin-sdk/src/widgets-fallback.tsx"
@@ -498,7 +498,6 @@
       "extensions": [".tsx"],
       "patterns": ["type=\"number\""],
       "baseline": [
-        "apps/editor/apps/devtools/src/Properties.tsx",
         "modules/image/glue/src/panels/image-panel.tsx",
         "modules/image/glue/src/panels/sections/canvas-section.tsx",
         "modules/image/glue/src/panels/sections/export-dialog.tsx",

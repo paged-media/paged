@@ -117,6 +117,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@paged-media/canvas-wasm": "workspace:*",
+        "@paged-media/ui": "workspace:*",
         "react": "catalog:",
         "react-dom": "catalog:",
       },
