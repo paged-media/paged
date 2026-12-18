@@ -333,10 +333,10 @@
   ---
   Zoom in  {paged.view.zoomIn, order 20, group zoom}
   Zoom out  {paged.view.zoomOut, order 21, group zoom}
-  Zoom to 100%  {paged.view.zoom100, order 22, group zoom}
+  100%  {paged.view.zoom100, order 22, group zoom}
   > Physical size  {order 23, group zoom}
-    Size at 96 CSS px per inch  {paged.view.actualSize, order 23, group zoom}
-    Calibrated size  {paged.view.calibratedSize, order 23.1, group zoom}
+    Standard size  {paged.view.actualSize, order 23, group zoom}
+    Print size  {paged.view.calibratedSize, order 23.1, group zoom}
     ---
     Calibrate screen…  {paged.view.calibrateScreen, order 23.2, group calibrate}
   ---
@@ -828,10 +828,10 @@
   ---
   Einzoomen  {paged.view.zoomIn, order 20, group zoom}
   Auszoomen  {paged.view.zoomOut, order 21, group zoom}
-  Auf 100 % zoomen  {paged.view.zoom100, order 22, group zoom}
+  100 %  {paged.view.zoom100, order 22, group zoom}
   > Physische Größe  {order 23, group zoom}
-    Größe bei 96 CSS-px pro Zoll  {paged.view.actualSize, order 23, group zoom}
-    Kalibrierte Größe  {paged.view.calibratedSize, order 23.1, group zoom}
+    Standardgröße  {paged.view.actualSize, order 23, group zoom}
+    Druckgröße  {paged.view.calibratedSize, order 23.1, group zoom}
     ---
     Bildschirm kalibrieren…  {paged.view.calibrateScreen, order 23.2, group calibrate}
   ---

@@ -109,14 +109,17 @@ export const VIEW_ROUTES: readonly RoutePlacement[] = [
   {
     command: "paged.view.zoom100",
     path: "View",
-    label: "Zoom to 100%",
+    label: "100%",
     order: 22,
     group: "zoom",
+    // The three view scales share their names with the zoom menu and
+    // Settings ▸ View scale (ADR 1201 D-12, amendment of 2026-12-18).
+    formerPaths: ["View/Zoom to 100%"],
   },
   {
     command: "paged.view.actualSize",
     path: "View/Physical size",
-    label: "Size at 96 CSS px per inch",
+    label: "Standard size",
     order: 23,
     group: "zoom",
     formerPaths: ["View/Actual size"],
@@ -124,7 +127,7 @@ export const VIEW_ROUTES: readonly RoutePlacement[] = [
   {
     command: "paged.view.calibratedSize",
     path: "View/Physical size",
-    label: "Calibrated size",
+    label: "Print size",
     order: 23.1,
     group: "zoom",
     formerPaths: ["View/Calibrated size"],

@@ -874,7 +874,7 @@
   "shell.zoom.fitPage": "Seite in Fenster einpassen",
   "shell.zoom.fitSelection": "Auswahl in Fenster einpassen",
   "shell.zoom.fitSpread": "Druckbogen in Fenster einpassen",
-  "shell.zoom.zoom100": "Auf 100 % zoomen",
+  "shell.zoom.zoom100": "100 %",
   "shell.zoom.zoomIn": "Einzoomen",
   "shell.zoom.zoomOut": "Auszoomen",
   "shell.applicability.openDocument": "Öffnen Sie zuerst ein Dokument.",
@@ -905,8 +905,8 @@
   "shell.palette.settingOn": "Ein",
   "shell.palette.settingOff": "Aus",
   "shell.palette.changeSetting": "Einstellung ändern",
-  "shell.zoom.actualSize": "Originalgröße",
-  "shell.zoom.calibratedSize": "Kalibrierte Größe",
+  "shell.zoom.actualSize": "Standardgröße",
+  "shell.zoom.calibratedSize": "Druckgröße",
   "shell.zoom.calibrate": "Bildschirmgröße kalibrieren…",
   "shell.zoom.field": "Zoom in Prozent",
   "shell.zoom.menu": "Zoomoptionen",
@@ -1762,5 +1762,8 @@
   "shell.engineFailure.whereDownload": "Download von {name}",
   "shell.engineFailure.reportSaved": "Gespeichert: {saved}",
   "shell.newDocumentDialog.columnFits": "Spalten {column} breit · {available} zwischen den Rändern",
-  "shell.newDocumentDialog.columnNeeds": "Die Spaltenabstände brauchen {needed} · {available} zwischen den Rändern"
+  "shell.newDocumentDialog.columnNeeds": "Die Spaltenabstände brauchen {needed} · {available} zwischen den Rändern",
+  "menu.100%": "100 %",
+  "menu.Standard size": "Standardgröße",
+  "menu.Print size": "Druckgröße"
 }
