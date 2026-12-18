@@ -31,6 +31,7 @@
 // and its revision stay as they are), with Cancel and Apply to all N
 // slides, which writes the deck-wide change in one undo step.
 
+import { bytesToBase64 } from "@paged-media/helpers";
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
 import * as React from "react";
@@ -231,12 +232,8 @@ function Missing(props: {
 }
 
 /** A PNG's bytes as a data URL. */
-function pngUrl(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(s)}`;
-}
+const pngUrl = (bytes: Uint8Array): string =>
+  `data:image/png;base64,${bytesToBase64(bytes)}`;
 
 interface Staged {
   id: string;
