@@ -162,6 +162,10 @@ type Row = [
   suffix: string,
   group: string,
   formerPaths?: readonly string[],
+  /** More words search finds the row by (Direct Layout 24.13: the
+   *  Brushes panel is "Vector brushes", apart from the image module's
+   *  raster brush presets). */
+  aliases?: readonly string[],
 ];
 
 /** The Draw menu (Plugins ▸ Draw, and the bar's contextual Draw menu while
@@ -221,7 +225,7 @@ const DRAW_MENU: Row[] = [
   ["Draw/Stroke/Width profile…", "widthProfile", "edit"],
   // WP6.4 — brushes as live stroke styles: the Brushes panel (libraries,
   // Brush Options, width profiles), and the two verbs that need no row.
-  ["Draw/Stroke/Brushes…", "brushes", "brushes"],
+  ["Draw/Stroke/Brushes…", "brushes", "brushes", undefined, ["Vector brushes"]],
   ["Draw/Stroke/Brush options…", "brushOptions", "brushes"],
   ["Draw/Stroke/Remove brush", "removeBrush", "brushes"],
   ["Draw/Stroke/New brush from selection", "newBrush", "brushes"],
@@ -555,7 +559,7 @@ const HOST_MENU_ROWS: HostRow[] = [
 export function contributeMenu(host: BundleHost): Disposable {
   const handles: Disposable[] = [];
   let position = 0;
-  for (const [path, suffix, group, formerPaths] of DRAW_MENU) {
+  for (const [path, suffix, group, formerPaths, aliases] of DRAW_MENU) {
     position += 1;
     handles.push(
       host.contribute.menu({
@@ -564,6 +568,7 @@ export function contributeMenu(host: BundleHost): Disposable {
         group,
         order: position * 10,
         formerPaths,
+        ...(aliases ? { aliases } : {}),
       }),
     );
   }

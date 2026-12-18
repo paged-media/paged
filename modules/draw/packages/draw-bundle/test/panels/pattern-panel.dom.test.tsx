@@ -42,6 +42,7 @@ import {
   applyMakePattern,
   applyReleasePattern,
   makePatternPanel,
+  patternLinks,
   patternSourceOf,
   patternTileOf,
   readPatternLibrary,
@@ -59,6 +60,7 @@ import {
   panelDocument,
   plainChange,
   poly,
+  propertyOf,
   seedRow,
   selectDuringWalk,
   selectionBurst,
@@ -216,9 +218,7 @@ describe("Pattern options panel — rendered against the engine", () => {
     it("typed options survive the selection change that a bake needs (one field in the library)", async () => {
       expect((await readPatternLibrary(h.host)).fields).toHaveLength(1);
       const panel = await mountPanel(h, makePatternPanel);
-      const columns = () =>
-        panel.get<HTMLInputElement>('[data-draw-pattern-field="columns"]')
-          .value;
+      const columns = () => panel.value('[data-draw-pattern-field="columns"]');
       await drive(() => h.host.selection.set([]), panel.work);
       panel.change('[data-draw-pattern-field="columns"]', "7");
       expect(columns()).toBe("7");
@@ -435,5 +435,173 @@ describe("Pattern options panel — rendered against the engine", () => {
       expect(panel.attr(PANEL, "data-draw-pattern-active")).toBe("pat-1");
       expect(panel.cost()).toMatchObject({ reloads: 2, walks: 1 });
     });
+  });
+});
+
+// DIRECT LAYOUT 24.05 — the acceptance, against the engine: a brick
+// pattern saved twice, in two copies of the file (two hosts), once with
+// each After saving choice. Each file is then REOPENED (exported as
+// .paged, loaded into a fresh host) and a frame is filled with its
+// swatch: both paint the same tiles, at full opacity (the copies were
+// dimmed only as a preview). Only Keep copies retains the copies, and its
+// field reopens in the panel with the saved spacing.
+describe("DL-24.05 — Pattern options: one Save, remove or keep the copies", () => {
+  const field = (name: string) => `[data-draw-pattern-field="${name}"]`;
+
+  /** Reopen `bytes`, fill the seed square with `swatch` and draw it. */
+  async function paintedBy(bytes: Uint8Array, swatch: string) {
+    const h = await openHost();
+    try {
+      await h.load(bytes);
+      const kinds = (
+        (await h.host.document.collection("swatches")) as {
+          selfId: string;
+          kind: string;
+        }[]
+      ).filter((sw) => sw.selfId === swatch);
+      expect(kinds.map((sw) => sw.kind)).toEqual(["pattern"]);
+      const out = await h.host.document.mutate({
+        op: "setElementProperty",
+        args: {
+          elementId: poly("p0"),
+          path: "frameFillColor",
+          value: { type: "colorRef", value: swatch },
+        },
+      });
+      expect(out.applied).toBe(true);
+      const shot = await h.host.render.element(poly("p0"), {
+        dpi: 144,
+        format: "rgba",
+        marginPt: 0,
+      });
+      return shot!;
+    } finally {
+      h.dispose();
+    }
+  }
+
+  async function saveOnce(after: "remove" | "keep") {
+    const h = await openHost();
+    try {
+      await h.load(panelDocument(seedRow("s", 1)));
+      h.loadBundle(drawBundle);
+      const panel = await mountPanel(h, makePatternPanel);
+      await drive(() => h.host.selection.set([poly("s0")]), panel.work);
+      panel.change("[data-draw-pattern-layout]", "brick");
+      panel.change(field("spacingX"), "-2");
+      panel.change(field("spacingY"), "4");
+      panel.change(field("offset"), "50");
+      panel.change(field("columns"), "3");
+      panel.change(field("rows"), "2");
+      panel.change(field("dim"), "40");
+      expect(
+        panel.attr("[data-draw-pattern-dim-preview-only]", "checked"),
+      ).not.toBeNull();
+      await panel.click("[data-draw-pattern-make]");
+      const id = (await readPatternLibrary(h.host)).fields[0]!.id;
+      const tiles = (await patternLinks(h.host, id)).tiles;
+      expect(tiles).toHaveLength(5);
+      // While editing, the copies are dimmed.
+      expect(
+        JSON.stringify(await propertyOf(h, tiles[0]!.id, "frameOpacity")),
+      ).toContain("40");
+
+      // The choice, its result in words, and the Save that says it.
+      await panel.click(`[data-draw-pattern-after="${after}"]`);
+      expect(panel.get("[data-draw-pattern-after-result]").textContent).toBe(
+        after === "remove"
+          ? "Saving removes 5 copies; the original stays."
+          : "Saving keeps 5 copies as editable artwork at full opacity.",
+      );
+      expect(panel.get("[data-draw-pattern-idml-note]").textContent).toBe(
+        "The original stays. IDML displays a fallback color for this pattern.",
+      );
+      expect(panel.get("[data-draw-pattern-save]").textContent).toBe(
+        after === "remove"
+          ? "Save swatch and remove copies"
+          : "Save swatch and keep copies",
+      );
+      await panel.click("[data-draw-pattern-save]");
+
+      const swatch = (
+        (await h.host.document.collection("swatches")) as {
+          selfId: string;
+          kind: string;
+        }[]
+      ).find((sw) => sw.kind === "pattern")!;
+      expect(swatch).toBeDefined();
+      const left = (await patternLinks(h.host, id)).tiles;
+      const opacities = await Promise.all(
+        left.map((tile) => propertyOf(h, tile.id, "frameOpacity")),
+      );
+      const fields = (await readPatternLibrary(h.host)).fields;
+
+      // Reopen the panel: a kept field comes back with its settings.
+      unmountAll();
+      const again = await mountPanel(h, makePatternPanel);
+      await drive(() => h.host.selection.set([poly("s0")]), again.work);
+      const reopened =
+        fields.length > 0
+          ? {
+              layout: again.value("[data-draw-pattern-layout]"),
+              spacingX: again.value(field("spacingX")),
+              spacingY: again.value(field("spacingY")),
+              offset: again.value(field("offset")),
+              dim: again.value(field("dim")),
+            }
+          : null;
+      const bytes = (await h.exportDocument("paged")).bytes;
+      return {
+        swatch: swatch.selfId,
+        fields,
+        copies: left.length,
+        opacities,
+        reopened,
+        bytes,
+      };
+    } finally {
+      unmountAll();
+      h.dispose();
+    }
+  }
+
+  it("DL-24.05 — save a brick pattern once with each exit choice: same spacing, full opacity, only Keep copies retains the copies", async () => {
+    const removed = await saveOnce("remove");
+    const kept = await saveOnce("keep");
+
+    // Only Keep copies retains the copies, rebuilt at full opacity; its
+    // field reopens with the saved spacing.
+    expect(removed.copies).toBe(0);
+    expect(removed.fields).toHaveLength(0);
+    expect(kept.copies).toBe(5);
+    for (const opacity of kept.opacities) {
+      expect(JSON.stringify(opacity ?? null)).not.toContain("40");
+    }
+    expect(kept.fields[0]!.params).toMatchObject({
+      layout: "brick",
+      spacing: [-2, 4],
+      offset: 0.5,
+      dim: 100,
+    });
+    expect(kept.reopened).toEqual({
+      layout: "brick",
+      spacingX: "-2",
+      spacingY: "4",
+      offset: "50",
+      dim: "100",
+    });
+
+    // Both files reopen with the swatch, and it paints the same tiles at
+    // full opacity.
+    expect(removed.swatch).toBe(kept.swatch);
+    const a = await paintedBy(removed.bytes, removed.swatch);
+    const b = await paintedBy(kept.bytes, kept.swatch);
+    expect(a.widthPx).toBe(b.widthPx);
+    expect(a.heightPx).toBe(b.heightPx);
+    expect(Buffer.from(a.rgba!).equals(Buffer.from(b.rgba!))).toBe(true);
+    let maxAlpha = 0;
+    for (let i = 3; i < a.rgba!.length; i += 4)
+      maxAlpha = Math.max(maxAlpha, a.rgba![i]!);
+    expect(maxAlpha).toBe(255);
   });
 });

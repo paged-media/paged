@@ -232,6 +232,30 @@ export async function engineBreakSymbolLinks(
   return done ? instances.length : 0;
 }
 
+/** The write that returns one instance to the symbol's own size and
+ *  angle at its current position (null when its transform is unread). */
+async function resetTransformOp(
+  host: BundleHost,
+  elementId: ElementId,
+): Promise<Mutation | null> {
+  const props = (await host.document.elementProperties(elementId)) as {
+    entries?: { path: string; value: unknown }[];
+  } | null;
+  const entry = props?.entries?.find((e) => e.path === "frameTransform");
+  const t = (entry?.value as { value?: unknown } | null | undefined)?.value;
+  const tx = Array.isArray(t) && typeof t[4] === "number" ? t[4] : null;
+  const ty = Array.isArray(t) && typeof t[5] === "number" ? t[5] : null;
+  if (tx === null || ty === null) return null;
+  return {
+    op: "setElementProperty",
+    args: {
+      elementId,
+      path: "frameTransform",
+      value: { type: "transform", value: [1, 0, 0, 1, tx, ty] },
+    },
+  } as Mutation;
+}
+
 /** RESET TRANSFORM — every selected instance back to its definition's own
  *  size and angle, where it is (its translation kept), one batch. */
 export async function engineResetSymbolTransforms(
@@ -245,22 +269,8 @@ export async function engineResetSymbolTransforms(
   }
   const ops: Mutation[] = [];
   for (const elementId of instances) {
-    const props = (await host.document.elementProperties(elementId)) as {
-      entries?: { path: string; value: unknown }[];
-    } | null;
-    const entry = props?.entries?.find((e) => e.path === "frameTransform");
-    const t = (entry?.value as { value?: unknown } | null | undefined)?.value;
-    const tx = Array.isArray(t) && typeof t[4] === "number" ? t[4] : null;
-    const ty = Array.isArray(t) && typeof t[5] === "number" ? t[5] : null;
-    if (tx === null || ty === null) continue;
-    ops.push({
-      op: "setElementProperty",
-      args: {
-        elementId,
-        path: "frameTransform",
-        value: { type: "transform", value: [1, 0, 0, 1, tx, ty] },
-      },
-    } as Mutation);
+    const reset = await resetTransformOp(host, elementId);
+    if (reset) ops.push(reset);
   }
   if (ops.length === 0) return 0;
   const done = await run(host, label, {
@@ -411,24 +421,36 @@ export async function engineReplaceSymbol(
   host: BundleHost,
   label: string,
   symbolId: string,
+  options: { keepTransforms?: boolean } = {},
 ): Promise<number> {
   const instances = instancesIn(host.selection.get());
   if (instances.length === 0) {
     host.log.debug(`${label}: no symbol instance in the selection — no-op`);
     return 0;
   }
-  const done = await run(host, label, {
-    op: "batch",
-    args: {
-      ops: instances.map((elementId) => ({
+  const ops: Mutation[] = instances.map(
+    (elementId) =>
+      ({
         op: "setElementProperty",
         args: {
           elementId,
           path: "symbolInstanceSymbol",
           value: { type: "text", value: symbolId },
         },
-      })),
-    },
+      }) as Mutation,
+  );
+  // Direct Layout 24.03 — "Keep instance transforms" off: each instance
+  // also returns to the symbol's own size and angle where it stands, in
+  // the same batch (one undo step), as Reset transform does.
+  if (options.keepTransforms === false) {
+    for (const elementId of instances) {
+      const reset = await resetTransformOp(host, elementId);
+      if (reset) ops.push(reset);
+    }
+  }
+  const done = await run(host, label, {
+    op: "batch",
+    args: { ops },
   } as Mutation);
   return done ? instances.length : 0;
 }

@@ -29,6 +29,7 @@
 // twin, so a one-layer image retouches without a device.
 
 import type { BundleHost } from "@paged-media/plugin-api";
+import { bytesToBase64, encodePng } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { latestWins } from "./coalesce";
@@ -73,6 +74,9 @@ export interface CloneSourceSlot {
   scaleW: number;
   scaleH: number;
   angle: number;
+  /** A small PNG (data URI) of the image around the anchor, taken when
+   *  the anchor was set; null while it is being taken or for no anchor. */
+  sample?: string | null;
 }
 
 export interface CloneOverlayOptions {
@@ -91,6 +95,9 @@ export interface CloneSourceState {
   sample: SampleMode;
   /** The offset an Aligned clone carries to its next stroke. */
   carried: [number, number] | null;
+  /** Set source: the next click of a sampling tool sets the active
+   *  source's anchor (as an Alt-click does). */
+  armed?: boolean;
 }
 
 export interface HealOptions {
@@ -246,8 +253,37 @@ const errText = (err: unknown): string =>
 /** The largest side a CAF preview is computed at. */
 export const CAF_PREVIEW_SIDE = 512;
 
+/** The side (image px) of a clone source's sample miniature. */
+export const CLONE_SAMPLE_SIDE = 24;
+
 export function makeRetouch(d: RetouchDeps) {
   const st = () => d.state().retouch;
+  /** The image around (x, y) as a small PNG data URI, or null. */
+  const sampleAround = async (x: number, y: number): Promise<string | null> => {
+    const src = d.state().source;
+    if (!src) return null;
+    try {
+      const rgba = await d.composite();
+      const side = Math.min(CLONE_SAMPLE_SIDE, src.width, src.height);
+      const left = Math.max(
+        0,
+        Math.min(src.width - side, Math.round(x - side / 2)),
+      );
+      const top = Math.max(
+        0,
+        Math.min(src.height - side, Math.round(y - side / 2)),
+      );
+      const data = new Uint8Array(side * side * 4);
+      for (let row = 0; row < side; row++) {
+        const from = ((top + row) * src.width + left) * 4;
+        data.set(rgba.subarray(from, from + side * 4), row * side * 4);
+      }
+      const png = await encodePng({ width: side, height: side, data });
+      return `data:image/png;base64,${bytesToBase64(png)}`;
+    } catch {
+      return null;
+    }
+  };
   /** The sampling area, one byte per image pixel (not in the state: it is
    *  image-sized). */
   let sampleMask: Uint8Array | null = null;
@@ -653,7 +689,31 @@ export function makeRetouch(d: RetouchDeps) {
       const cs = st().cloneSource;
       if (index < 0 || index >= CLONE_SOURCE_COUNT) return;
       st().cloneSource = { ...cs, active: index, carried: null };
+      // The strokes sample from the ACTIVE source: its anchor becomes the
+      // session's (none for an empty source, so a stroke asks for one).
+      const anchor = cs.slots[index].anchor;
+      const session = d.state();
+      session.cloneSource = anchor
+        ? {
+            x: anchor[0],
+            y: anchor[1],
+            aligned: session.cloneSource?.aligned ?? true,
+          }
+        : null;
       d.emit();
+    },
+
+    /** Set source: arm (or disarm) the next sampling click. */
+    armCloneSource(on = true) {
+      st().cloneSource = { ...st().cloneSource, armed: on };
+      d.emit();
+    },
+
+    /** The armed click: true (and disarmed) when Set source is armed. */
+    takeCloneSourceArm(): boolean {
+      if (!st().cloneSource.armed) return false;
+      st().cloneSource = { ...st().cloneSource, armed: false };
+      return true;
     },
 
     setCloneSourceSlot(index: number, patch: Partial<CloneSourceSlot>) {
@@ -702,8 +762,18 @@ export function makeRetouch(d: RetouchDeps) {
     onAnchor(x: number, y: number) {
       const cs = st().cloneSource;
       const slots = cs.slots.slice();
-      slots[cs.active] = { ...slots[cs.active], anchor: [x, y] };
-      st().cloneSource = { ...cs, slots, carried: null };
+      const at = cs.active;
+      slots[at] = { ...slots[at], anchor: [x, y], sample: null };
+      st().cloneSource = { ...cs, slots, carried: null, armed: false };
+      void sampleAround(x, y).then((sample) => {
+        const now = st().cloneSource;
+        const slot = now.slots[at];
+        if (!sample || slot.anchor?.[0] !== x || slot.anchor?.[1] !== y) return;
+        const next = now.slots.slice();
+        next[at] = { ...slot, sample };
+        st().cloneSource = { ...now, slots: next };
+        d.emit();
+      });
       return t(S.cloneSourceSet, {
         n: cs.active + 1,
         x: Math.round(x),

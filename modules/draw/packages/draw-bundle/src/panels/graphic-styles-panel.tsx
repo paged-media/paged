@@ -39,6 +39,16 @@
 //   · the linked COUNT per row — how many objects a Redefine will move.
 //     Redefine overwrites overrides, so the number is the blast radius
 //     and the panel shows it before the click, not after.
+//
+// DIRECT LAYOUT 24.02. The selection's appearance is shown as a
+// miniature (the engine draws it) with its fill and stroke. Redefine…
+// asks first and names how many linked objects change, and how many of
+// them carry local changes. Review overrides takes the user to each
+// linked object with local changes and back to where they were. Save as
+// new… saves the selection's look under a new name WITHOUT relinking it:
+// the object keeps its local changes and its original link. The override
+// count is a property read per linked object, so it is read when Review
+// or Redefine asks, never in the reload.
 
 import type {
   BundleHost,
@@ -60,6 +70,7 @@ import {
   graphicStyleRefusalOf,
   readGraphicStyleLibrary,
   type GraphicStyle,
+  type GraphicStyleBase,
   type GraphicStyleRef,
 } from "../commands/graphic-styles";
 import {
@@ -68,16 +79,25 @@ import {
   mergeGraphicStylesIn,
 } from "../commands/graphic-styles-native";
 import { resolveAppearanceCarrier } from "../commands/appearance-legacy";
+import {
+  graphicStyleOverrides,
+  revealElement,
+  returnTo,
+  type ReviewOrigin,
+} from "../commands/graphic-style-overrides";
 import { usePanelReload } from "./use-panel-reload";
 import {
   About,
   color,
   ConfirmButton,
+  FieldInput,
   font,
   Refusal,
   useActionFeedback,
+  useConfirm,
 } from "@paged-media/panel-kit";
-import { PanelIntro } from "./panel-parts";
+import { ElementThumb } from "./element-thumb";
+import { PanelIntro, tokenLabel } from "./panel-parts";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.graphicStylesPanel", {
@@ -113,7 +133,38 @@ const M = defineMessages("draw.graphicStylesPanel", {
   apply: "Apply",
   redefineHint:
     "Redefine from the selection: {count, plural, one {# linked object} other {# linked objects}} will change, overrides included",
-  redefine: "Redefine",
+  redefine: "Redefine…",
+  redefineQuestion: "Redefine {name} from the selection?",
+  redefineDetails:
+    "Redefining {name} will update {count, plural, one {# linked object} other {# linked objects}}, including {overrides, plural, =0 {none with local changes} one {# with local changes} other {# with local changes}}.",
+  redefineAction: "Redefine",
+  find: "Find a graphic style",
+  noMatch: "No graphic style is named like “{query}”.",
+  links: "{count, plural, one {# link} other {# links}}",
+  localOverrides:
+    "{count, plural, =0 {no local overrides} one {# local override} other {# local overrides}}",
+  selectedAppearance: "Selected appearance",
+  appearanceOf: "Appearance of the selection",
+  noMiniature: "No preview",
+  fillLine: "Fill · {paint}",
+  strokeLine: "Stroke · {weight} pt · {paint}",
+  strokeNone: "Stroke · None",
+  none: "None",
+  review: "Review overrides",
+  reviewHint:
+    "Go to each object linked to this style that has local changes, then back",
+  reviewing: "{name} · override {at} of {count}",
+  noOverrides: "No object linked to {name} has local changes.",
+  previous: "Previous",
+  next: "Next",
+  back: "Back",
+  backHint: "Back to the page and selection you started from",
+  saveNew: "Save as new…",
+  saveNewHint:
+    "Save the selection's look as a new style; the selection keeps its own link and changes",
+  newName: "Name of the new style",
+  save: "Save",
+  cancel: "Cancel",
   delete: "Delete",
   deleteHint:
     "Delete the style and unlink the objects that used it (their look stays). Cannot be undone.",
@@ -170,6 +221,21 @@ const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
   font: `12px ${font.sans}`,
 };
+const nameStyle: React.CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+
+/** A paint's name as a row shows it: a swatch's name without its
+ *  `Color/` prefix. */
+function paintName(paint: string | null, none: string): string {
+  if (!paint) return none;
+  const at = paint.lastIndexOf("/");
+  return tokenLabel(at >= 0 ? paint.slice(at + 1) : paint);
+}
 
 /** The one-line summary a style row shows: how many paints the style
  *  carries and how many objects follow it. Pure — exported so the
@@ -191,6 +257,8 @@ interface SelectionLink {
   ref: GraphicStyleRef | null;
   overridden: boolean;
   baked: boolean;
+  /** The selection's base paint, for the Selected appearance lines. */
+  base: GraphicStyleBase | null;
 }
 
 const NO_LINK: SelectionLink = {
@@ -198,6 +266,7 @@ const NO_LINK: SelectionLink = {
   ref: null,
   overridden: false,
   baked: false,
+  base: null,
 };
 
 /** The style link of the selected object. A baked stack can be selected as
@@ -218,6 +287,7 @@ async function selectionLinkOf(
       ref,
       overridden: ref ? graphicStyleOverridden(ref, read.appearance) : false,
       baked: graphicStyleRefusalOf(read.envelope) === "baked",
+      base: read.appearance.base,
     };
   } catch {
     return { ...NO_LINK, target: first };
@@ -235,6 +305,24 @@ export function makeGraphicStylesPanel(host: BundleHost): {
     const [link, setLink] = React.useState<SelectionLink>(NO_LINK);
     // The rows checked for a merge (draw ADR 367), in the order checked.
     const [picked, setPicked] = React.useState<string[]>([]);
+    const [query, setQuery] = React.useState("");
+    /** Bumped by every reload: the miniature's stamp. */
+    const [revision, setRevision] = React.useState(0);
+    /** Local overrides per style, once a review or a Redefine read them. */
+    const [overrides, setOverrides] = React.useState<Record<string, number>>(
+      {},
+    );
+    /** An open review: the style, its overridden objects, where we are,
+     *  and where it started. */
+    const [review, setReview] = React.useState<{
+      styleId: string;
+      ids: ElementId[];
+      at: number;
+      origin: ReviewOrigin;
+    } | null>(null);
+    /** Save as new…: the name being typed, or null when closed. */
+    const [newName, setNewName] = React.useState<string | null>(null);
+    const confirm = useConfirm({ target: link.target?.id as string });
 
     // WHAT A RELOAD COSTS (`test/panels/graphic-styles-panel.dom.test.tsx`,
     // and it may only go down): the library part once, and — once per
@@ -260,6 +348,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
         setStyles(library.styles);
         setCounts(tally);
         setLink(next);
+        setRevision((r) => r + 1);
       },
     );
 
@@ -270,6 +359,64 @@ export function makeGraphicStylesPanel(host: BundleHost): {
         ? null
         : (styles.find((s) => s.id === link.ref!.id)?.name ??
           s.t(M.deletedStyle));
+
+    const needle = query.trim().toLowerCase();
+    const shownStyles = needle
+      ? styles.filter((st) => st.name.toLowerCase().includes(needle))
+      : styles;
+
+    /** Read a style's overrides (a property read per linked object). */
+    const readOverrides = async (styleId: string) => {
+      const found = await graphicStyleOverrides(host, styleId);
+      setOverrides((o) => ({ ...o, [styleId]: found.overridden.length }));
+      return found.overridden;
+    };
+
+    const startReview = async (styleId: string) => {
+      const origin: ReviewOrigin = {
+        page: host.viewport.activePage(),
+        selection: host.selection.get(),
+      };
+      const ids = await readOverrides(styleId);
+      setReview({ styleId, ids, at: 0, origin });
+      if (ids.length > 0) await revealElement(host, ids[0]!);
+    };
+    const stepReview = async (by: number) => {
+      if (!review || review.ids.length === 0) return;
+      const at = (review.at + by + review.ids.length) % review.ids.length;
+      setReview({ ...review, at });
+      await revealElement(host, review.ids[at]!);
+    };
+    const endReview = async () => {
+      if (!review) return;
+      const origin = review.origin;
+      setReview(null);
+      await returnTo(host, origin);
+    };
+
+    const askRedefine = async (style: GraphicStyle, from: HTMLElement) => {
+      const linked = counts[style.id] ?? 0;
+      const changed = (await readOverrides(style.id)).length;
+      confirm.confirm(
+        `redefine:${style.id}`,
+        () => void run(() => applyRedefineGraphicStyle(host, style.id)),
+        {
+          question: s.t(M.redefineQuestion, { name: style.name }),
+          details: s.t(M.redefineDetails, {
+            name: style.name,
+            count: linked,
+            overrides: changed,
+          }),
+          action: s.t(M.redefineAction),
+        },
+        from,
+      );
+    };
+
+    const reviewName = review
+      ? (styles.find((st) => st.id === review.styleId)?.name ?? "")
+      : "";
+    const base = link.base;
 
     return (
       <div
@@ -371,11 +518,156 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           </div>
         )}
 
+        {link.target && (
+          <div data-draw-graphic-style-appearance>
+            <div style={sectionStyle}>{s.t(M.selectedAppearance)}</div>
+            <div style={{ ...rowStyle, alignItems: "flex-start" }}>
+              <ElementThumb
+                host={host}
+                kind={link.target.kind}
+                id={link.target.id as string}
+                stamp={revision}
+                size={40}
+                label={s.t(M.appearanceOf)}
+                fallback={s.t(M.noMiniature)}
+                attr={["data-draw-graphic-style-miniature", ""]}
+              />
+              <div style={{ flex: 1 }}>
+                <div data-draw-graphic-style-fill>
+                  {s.t(M.fillLine, {
+                    paint: paintName(base?.fill ?? null, s.t(M.none)),
+                  })}
+                </div>
+                <div data-draw-graphic-style-stroke>
+                  {base?.stroke || base?.strokeWeight
+                    ? s.t(M.strokeLine, {
+                        weight: base.strokeWeight ?? 1,
+                        paint: paintName(base.stroke, s.t(M.none)),
+                      })
+                    : s.t(M.strokeNone)}
+                </div>
+              </div>
+            </div>
+            {newName === null ? (
+              <button
+                type="button"
+                style={iconBtn}
+                title={link.baked ? s.t(M.releaseFirst) : s.t(M.saveNewHint)}
+                disabled={link.baked}
+                data-draw-graphic-style-save-new
+                onClick={() =>
+                  setNewName(
+                    `${linkedName ?? s.t(M.heading)} ${styles.length + 1}`,
+                  )
+                }
+              >
+                {s.t(M.saveNew)}
+              </button>
+            ) : (
+              <div style={rowStyle}>
+                <FieldInput
+                  type="text"
+                  aria-label={s.t(M.newName)}
+                  value={newName}
+                  data-draw-graphic-style-new-name
+                  onChange={(e) => setNewName(e.target.value)}
+                  style={{ flex: 1, font: `12px ${font.sans}` }}
+                />
+                <button
+                  type="button"
+                  style={{ ...iconBtn, fontWeight: 600 }}
+                  disabled={newName.trim().length === 0}
+                  data-draw-graphic-style-save-new-confirm
+                  onClick={() => {
+                    const name = newName;
+                    setNewName(null);
+                    void run(() =>
+                      applySaveGraphicStyle(host, { name, link: false }),
+                    );
+                  }}
+                >
+                  {s.t(M.save)}
+                </button>
+                <button
+                  type="button"
+                  style={iconBtn}
+                  data-draw-graphic-style-save-new-cancel
+                  onClick={() => setNewName(null)}
+                >
+                  {s.t(M.cancel)}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {review && (
+          <div
+            style={{ ...rowStyle, flexWrap: "wrap" }}
+            data-draw-graphic-style-review-bar={review.styleId}
+          >
+            <span style={{ flex: 1 }} data-draw-graphic-style-review-status>
+              {review.ids.length === 0
+                ? s.t(M.noOverrides, { name: reviewName })
+                : s.t(M.reviewing, {
+                    name: reviewName,
+                    at: review.at + 1,
+                    count: review.ids.length,
+                  })}
+            </span>
+            {review.ids.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  style={iconBtn}
+                  data-draw-graphic-style-review-previous
+                  onClick={() => void stepReview(-1)}
+                >
+                  {s.t(M.previous)}
+                </button>
+                <button
+                  type="button"
+                  style={iconBtn}
+                  data-draw-graphic-style-review-next
+                  onClick={() => void stepReview(1)}
+                >
+                  {s.t(M.next)}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              style={iconBtn}
+              title={s.t(M.backHint)}
+              data-draw-graphic-style-review-back
+              onClick={() => void endReview()}
+            >
+              {s.t(M.back)}
+            </button>
+          </div>
+        )}
+
         <div style={sectionStyle}>{s.t(M.library)}</div>
+        <div style={rowStyle}>
+          <FieldInput
+            type="search"
+            aria-label={s.t(M.find)}
+            placeholder={s.t(M.find)}
+            value={query}
+            data-draw-graphic-style-find
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ flex: 1, font: `12px ${font.sans}` }}
+          />
+        </div>
+        {shownStyles.length === 0 && styles.length > 0 && (
+          <div style={mutedStyle}>
+            {s.t(M.noMatch, { query: query.trim() })}
+          </div>
+        )}
         {styles.length === 0 ? (
           <div style={mutedStyle}>{s.t(M.empty)}</div>
         ) : (
-          styles.map((style) => {
+          shownStyles.map((style) => {
             const linked = counts[style.id] ?? 0;
             const isLinked = link.ref?.id === style.id;
             return (
@@ -400,16 +692,19 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                   }
                 />
                 <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
+                  style={nameStyle}
                   title={graphicStyleRowLabel(style, linked)}
                 >
                   {style.name}
+                  <span
+                    style={{ ...mutedStyle, display: "block" }}
+                    data-draw-graphic-style-usage={style.id}
+                  >
+                    {s.t(M.links, { count: linked })}
+                    {overrides[style.id] !== undefined
+                      ? ` · ${s.t(M.localOverrides, { count: overrides[style.id] })}`
+                      : ""}
+                  </span>
                 </span>
                 {isLinked && <span style={tagStyle}>{s.t(M.linked)}</span>}
                 <button
@@ -430,6 +725,17 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 >
                   {s.t(M.apply)}
                 </button>
+                {linked > 0 && (
+                  <button
+                    type="button"
+                    style={iconBtn}
+                    title={s.t(M.reviewHint)}
+                    data-draw-graphic-style-review={style.id}
+                    onClick={() => void startReview(style.id)}
+                  >
+                    {s.t(M.review)}
+                  </button>
+                )}
                 <button
                   type="button"
                   style={iconBtn}
@@ -441,13 +747,13 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                         : s.t(M.redefineHint, { count: linked })
                   }
                   data-draw-graphic-style-redefine
+                  aria-expanded={confirm.armed === `redefine:${style.id}`}
                   disabled={!link.target || link.baked}
-                  onClick={() =>
-                    void run(() => applyRedefineGraphicStyle(host, style.id))
-                  }
+                  onClick={(e) => void askRedefine(style, e.currentTarget)}
                 >
                   {s.t(M.redefine)}
                 </button>
+                {confirm.dialogFor(`redefine:${style.id}`)}
                 <ConfirmButton
                   style={iconBtn}
                   label={s.t(M.delete)}

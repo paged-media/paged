@@ -138,6 +138,9 @@ export interface ArtworkColor {
   model: string;
   /** How many paint slots use it. */
   weight: number;
+  /** The tints (percent, under 100) the selection's fills and strokes
+   *  show it at: what a recolour keeps (module header). */
+  tints?: number[];
 }
 
 /** One paint slot that carries a ref. */
@@ -242,15 +245,27 @@ export async function readArtworkColors(
   const slots: PaintSlot[] = [];
   const envelopes = new Map<string, PluginMetadataEnvelope | null>();
   const index = linkIndex(host);
+  const tintsOf = new Map<string, Set<number>>();
   for (const leaf of leaves) {
     const props = await host.document.elementProperties(leaf).catch(() => null);
-    for (const e of props?.entries ?? []) {
+    const entries = props?.entries ?? [];
+    const tintAt = (path: string, ref: string) => {
+      const v = entries.find((e) => e.path === path)?.value?.value;
+      if (typeof v !== "number" || v < 0 || v >= 100) return;
+      const set = tintsOf.get(ref) ?? new Set<number>();
+      set.add(v);
+      tintsOf.set(ref, set);
+    };
+    for (const e of entries) {
       const v = e.value;
       if (!v || v.type !== "colorRef" || !isRecolorable(v.value)) continue;
-      if (e.path === "frameFillColor")
+      if (e.path === "frameFillColor") {
         slots.push({ element: leaf, kind: "fill", ref: v.value });
-      else if (e.path === "frameStrokeColor")
+        tintAt("frameFillTint", v.value);
+      } else if (e.path === "frameStrokeColor") {
         slots.push({ element: leaf, kind: "stroke", ref: v.value });
+        tintAt("frameStrokeTint", v.value);
+      }
     }
     const env = await index.envelopeOf(leaf).catch(() => null);
     const stack = appearanceOf(env);
@@ -317,6 +332,7 @@ export async function readArtworkColors(
       rgb: d.rgb,
       model: d.model,
       weight: weights.get(ref) ?? 1,
+      tints: [...(tintsOf.get(ref) ?? [])].sort((a, b) => a - b),
     });
   }
   // Heaviest first; a stable sort keeps first-seen order on ties.
@@ -361,6 +377,9 @@ export interface RecolorRequest {
   colorGroup: string | null;
   /** `map`: swatch ref → hex or swatch ref. */
   map: Record<string, string>;
+  /** Swatch refs that keep their colour whatever the way (a protected
+   *  ink, Direct Layout 24.11). */
+  locked?: readonly string[];
 }
 
 export const RECOLOR_DEFAULTS: RecolorRequest = {
@@ -405,6 +424,10 @@ export function recolorRequestFrom(payload: unknown): RecolorRequest {
       if (typeof to === "string") out.map[from] = to;
   }
   if (Object.keys(out.map).length > 0 && p.mode === undefined) out.mode = "map";
+  if (Array.isArray(p.locked))
+    out.locked = (p.locked as unknown[]).filter(
+      (r): r is string => typeof r === "string" && r.length > 0,
+    );
   return out;
 }
 
@@ -481,6 +504,7 @@ export function recolorTargetsFor(
       }
     }
   }
+  for (const ref of request.locked ?? []) out.delete(ref);
   return out;
 }
 

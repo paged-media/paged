@@ -104,11 +104,32 @@ function DialogContent({
         )}
         {...props}
       >
+        <OpenerProbe surface={surface} />
         {children}
         {closeButton && <CornerClose label={strings.t(DIALOG.close)} />}
       </DialogPrimitive.Content>
     </DialogPortal>
   );
+}
+
+/**
+ * Records where focus was as the dialog's content mounts, read in the render
+ * that mounts it. A control inside that takes focus as it mounts
+ * (`autoFocus`, a dialog's Cancel) moves focus in before Radix's
+ * open-autofocus event, which then never fires: without this the dialog
+ * had no opener and focus fell to the canvas as it closed (Direct Layout
+ * 11.38: focus returns to the invoker). When the event does fire it
+ * records the same element.
+ */
+function OpenerProbe({ surface }: { surface: string }) {
+  const focusReturn = useFocusReturn();
+  const [opener] = React.useState(() =>
+    typeof document === "undefined" ? null : document.activeElement,
+  );
+  React.useLayoutEffect(() => {
+    focusReturn.open(surface, opener);
+  }, [focusReturn, surface, opener]);
+  return null;
 }
 
 /**

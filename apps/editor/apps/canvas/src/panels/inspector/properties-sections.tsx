@@ -24,7 +24,6 @@
 import {
   useLayoutEffect,
   useRef,
-  useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -39,6 +38,7 @@ import {
   normalizeSearch,
   PropertySearchProvider,
   SelectionSubset,
+  useScopedSearch,
   useSelection,
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
@@ -74,6 +74,8 @@ export interface SectionDef {
   badges?: readonly string[];
 }
 
+const NO_SEARCH: { query: string; dom: string[] } = { query: "", dom: [] };
+
 const GROUP_TITLE: Record<Group, string> = {
   frame: M.groupFrame,
   content: M.groupContent,
@@ -90,11 +92,16 @@ export function InspectorSections(props: {
   const { setElementSelection } = useSelection();
   const disclosure = useInspectorDisclosure(props.kind);
   // The query, and the sections whose RENDERED text matched it when it was
-  // typed (a plugin's rows; collapsed bodies stay rendered for this).
-  const [search, setSearch] = useState<{ query: string; dom: string[] }>({
-    query: "",
-    dom: [],
-  });
+  // typed (a plugin's rows; collapsed bodies stay rendered for this). Held
+  // for one scope, the kind and its targets (Direct Layout 11.24): another
+  // target starts with no query.
+  const scope = `${props.kind}\u0000${props.elementSelection
+    .map((id) => JSON.stringify(id))
+    .join(",")}`;
+  const [search, setSearch] = useScopedSearch<{
+    query: string;
+    dom: string[];
+  }>(scope, NO_SEARCH);
   const bodies = useRef(new Map<string, HTMLElement>());
   const listRef = useRef<HTMLDivElement | null>(null);
   const query = search.query;

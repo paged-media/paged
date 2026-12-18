@@ -92,16 +92,31 @@ export type SegmentProps = {
   pressed: boolean;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-pressed">;
 
+/** The mark of the segment that is on, beside whatever tint a panel gives
+ *  it (Direct Layout 11.09): a bar along its foot, in the caption's own
+ *  colour. A shape, not a hue, so the pressed segment still reads in
+ *  grayscale and to a colour-blind eye; it is not the focus ring (an
+ *  outline around the segment, shown only to the keyboard), so focus and
+ *  the pressed state never look alike. It takes no room: switching
+ *  segments moves no caption. In forced colours the shell paints the
+ *  pressed segment in the system's Highlight pair instead
+ *  (`[data-kit-segment]`, globals.css), where shadows are not drawn. */
+export const SEGMENT_PRESSED_MARK = "inset 0 -2px 0 0 currentColor";
+
 /** One segment of a toggle group: `aria-pressed` and `data-active`
- *  ("true" / "false") follow `pressed`. */
+ *  ("true" / "false") follow `pressed`, and the segment that is on wears
+ *  the pressed mark ({@link SEGMENT_PRESSED_MARK}) unless the caller
+ *  draws its own shadow. */
 export function Segment(props: SegmentProps): React.ReactElement {
-  const { pressed, type, ...rest } = props;
+  const { pressed, type, style, ...rest } = props;
   return (
     <button
       type={type ?? "button"}
       {...rest}
+      style={pressed ? { boxShadow: SEGMENT_PRESSED_MARK, ...style } : style}
       aria-pressed={pressed}
       data-active={pressed ? "true" : "false"}
+      data-kit-segment=""
     />
   );
 }
