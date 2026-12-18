@@ -71,5 +71,16 @@ export {
   type TransformReference,
 } from "./state/reference-point";
 
-// The words for a load's stage (the canvas, the header, the bar's Opening).
+// The words for a load's stage (the canvas, the header, the bar's Opening),
+// and its cancel while the pages are composed (09.02).
 export { loadingWords } from "./cockpit/canvas-frame/LoadingStatus";
+export { cancelDocumentLoad } from "./state/document-loader";
+// The text bar's reads (CB-2b): where a frame's own text is (09.13), a field
+// that cannot say its value yet (09.18), a loaded thread's destination
+// (09.15).
+export { frameTextRange } from "./state/frame-text";
+export { isUnresolved } from "./catalog/unresolved";
+export type {
+  ThreadDestination,
+  ThreadRefusal,
+} from "./state/threading-context";

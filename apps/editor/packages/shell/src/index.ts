@@ -451,8 +451,6 @@ export {
   type StoryRangeId,
   type StoryRangeResolver,
 } from "./state/story-range";
-export { frameTextRange } from "./state/frame-text";
-export { isUnresolved } from "./catalog/unresolved";
 
 // ── Tool stack (Concept 1) ─────────────────────────────────────
 export {
@@ -567,8 +565,6 @@ export {
   useOptionalThreading,
   type LoadedCursor,
   type ChainState,
-  type ThreadDestination,
-  type ThreadRefusal,
 } from "./state/threading-context";
 
 // W3.A2 — table cell selection state (hit handler + Table panel +
@@ -1116,7 +1112,6 @@ export {
 // ── Loaders ────────────────────────────────────────────────────
 export {
   loadDocumentFile,
-  cancelDocumentLoad,
   documentLoadsBegun,
   editedWhileLoading,
   fetchDefaultFont,
