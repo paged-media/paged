@@ -559,7 +559,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:366",
       "delta": "No origin and no Fill. W/H keep the left edge fixed (fails the 33/83 mm test). Scrub has no preview."
     },
@@ -572,7 +572,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:432",
       "delta": "W/H go read-only. Add Local size and Page bounds readouts, plus a Transform… button that keeps the pivot."
     },
@@ -585,7 +585,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:490",
       "delta": "Align follows ALIGN_SCOPE key object and previews on hover. Missing Align-to/Key pickers, spacing, distribute, pause when the key leaves."
     },
@@ -598,7 +598,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:542",
       "delta": "Has Ungroup and arrange. Missing name, member count, bounds, and an \"Enter group\" action distinct from Ungroup."
     },
@@ -611,7 +611,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContextToolbar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`EditContextBreadcrumb.tsx` ContextTrail",
       "delta": "Trail never folds ancestors. No page-vs-group coordinate statement."
     },
@@ -624,7 +624,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:596",
       "delta": "Pivot grid, modes, shear resets to 0. Missing Scale, proportion lock, ✓/✗, announcement of the applied amount."
     },
@@ -637,7 +637,7 @@
       "source": "apps/editor/apps/canvas/src/panels/layers-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "delta": "Read `client.explain` LockFacts (includes role) and show the reason, then Unlock or the review route."
     },
     {
@@ -777,7 +777,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FrameLevelControl.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "FrameLevelControl.tsx",
       "delta": "Levels are done. Add Fit, Crop, and Resolution (`LinkFacts.effective_ppi`)."
     },
@@ -790,7 +790,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FrameLevelControl.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "ContextToolbar.tsx chip",
       "delta": "Add Scale, Offset X/Y, focal point, \"Replace this placement\" (`same_link`)."
     },
@@ -816,7 +816,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FillStrokeCluster.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "FillStrokeCluster.tsx (rail)",
       "delta": "Document defaults exist but are not undoable. Add a \"New objects\" label on the bar, None/Mixed/0 as distinct states, Restore previous."
     },
@@ -1477,7 +1477,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContributedBarItems.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`ContributedBarItems.tsx:44`",
       "delta": "Failure renders `null`. Add \"Reload controls\" (boundary reset key) and an exit named \"Review changes\"."
     },
