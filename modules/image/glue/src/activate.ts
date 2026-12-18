@@ -88,7 +88,7 @@ import {
   makeContentAwareMoveGesture,
   makeRemoveGesture,
 } from "./retouch-tools";
-import { makeCloneSourcePanel } from "./panels/sections/retouch-sections";
+import { makeCloneSourcePanel } from "./panels/sections/clone-source-panel";
 import {
   bindRetouchToolSettings,
   retouchToolOptionFields,
@@ -482,7 +482,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: CLONE_SOURCE_PANEL_ID,
     title: t(CMD.cloneSource),
     icon: "panel-canvas",
-    component: makeCloneSourcePanel(session),
+    component: makeCloneSourcePanel(session, host),
     defaultDock: "right",
   });
 
