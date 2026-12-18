@@ -25,7 +25,7 @@
 
 import { afterEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createElement, type ComponentType } from "react";
@@ -232,126 +232,117 @@ describe.skipIf(!gate.ready && !gate.required)(
       return csv;
     }
 
-    it.skipIf(!existsSync(FONT))(
-      "DL-09.66 — Visit the longest matching record, inspect its overflow and return to Template: the same 24 records remain selected and no generated pages were written",
-      async () => {
-        env = await headlessEnv({
-          defaultFont: readFileSync(FONT),
-          activePage: "usp",
-        });
-        const s = env.session;
-        await s.registerCsvSource("papers", papersCsv());
-        s.addQuery(
-          "in_stock",
-          "SELECT sku, name, stock FROM papers WHERE stock > 0 ORDER BY sku",
-          "recordStream",
-        );
-        await s.refreshData();
-        // A one-line name frame, filled with the first record.
-        const r = (await env.host.document.mutate({
-          op: "batch",
-          args: {
-            ops: [
-              {
-                op: "insertTextFrame",
-                args: { pageId: "usp", bounds: [204, 72, 220, 172] },
-              },
-              { op: "bindCreated", args: { handle: "f" } },
-              {
-                op: "insertText",
-                args: { storyId: "$h:f", offset: 0, text: "<<name>>" },
-              },
-            ],
-          },
-        } as never)) as { minted?: { element: { id: string } }[] };
-        const frame = r.minted![0]!.element.id;
-        await s.placeRecord("in_stock", 0, {
-          kind: "textFrame",
-          id: frame,
-        } as ElementId);
-        await settle(env);
-        expect(await s.recordCount("in_stock")).toBe(24);
+    it("DL-09.66 — Visit the longest matching record, inspect its overflow and return to Template: the same 24 records remain selected and no generated pages were written", async () => {
+      env = await headlessEnv({
+        defaultFont: readFileSync(FONT),
+        activePage: "usp",
+      });
+      const s = env.session;
+      await s.registerCsvSource("papers", papersCsv());
+      s.addQuery(
+        "in_stock",
+        "SELECT sku, name, stock FROM papers WHERE stock > 0 ORDER BY sku",
+        "recordStream",
+      );
+      await s.refreshData();
+      // A one-line name frame, filled with the first record.
+      const r = (await env.host.document.mutate({
+        op: "batch",
+        args: {
+          ops: [
+            {
+              op: "insertTextFrame",
+              args: { pageId: "usp", bounds: [204, 72, 220, 172] },
+            },
+            { op: "bindCreated", args: { handle: "f" } },
+            {
+              op: "insertText",
+              args: { storyId: "$h:f", offset: 0, text: "<<name>>" },
+            },
+          ],
+        },
+      } as never)) as { minted?: { element: { id: string } }[] };
+      const frame = r.minted![0]!.element.id;
+      await s.placeRecord("in_stock", 0, {
+        kind: "textFrame",
+        id: frame,
+      } as ElementId);
+      await settle(env);
+      expect(await s.recordCount("in_stock")).toBe(24);
 
-        // With a source the bar keeps source, query and record together.
-        expect(barOf(env).groups.map((g) => g.id)).toEqual([
-          `${NS}.record`,
-          `${NS}.check`,
+      // With a source the bar keeps source, query and record together.
+      expect(barOf(env).groups.map((g) => g.id)).toEqual([
+        `${NS}.record`,
+        `${NS}.check`,
+      ]);
+      const root = mountBar(env);
+      await until(env, () => {
+        expect(q(root, "[data-data-bar-record]").textContent).toBe("1 of 24");
+      });
+      expect(q(root, "[data-data-bar-source]").textContent).toBe("papers");
+      const query = q(root, "[data-data-bar-query]");
+      expect(query.textContent).toBe("in_stock");
+      expect(query.dataset.dataBarSelected).toBe("24");
+      expect(query.getAttribute("title")).toBe("24 records of 40 in papers");
+
+      const shown = async () =>
+        (await dataFields(env.host as never)).map((f) => f.value);
+      const before = await shown();
+      expect(before).toEqual(["Paper 0"]);
+      const pages = (await env.host.document.meta()).pageCount;
+      const history = env.host.supports("document.undoLog@1")
+        ? await env.host.document.undoLog()
+        : null;
+      const mark = env.mark();
+
+      // Next issue: the first record whose text does not fit, shown.
+      await act(async () =>
+        fireEvent.click(q(root, "[data-data-bar-next-issue]")),
+      );
+      await until(env, () => {
+        expect(q(root, "[data-data-bar-record]").textContent).toBe("17 of 24");
+        expect(q(root, "[data-data-bar-issue]").textContent).toBe("1 overset");
+        expect(q(root, "[data-data-bar-picture]").dataset.dataBarPicture).toBe(
+          "16",
+        );
+      });
+      expect(
+        q(root, "[data-data-bar-preview]").getAttribute("aria-pressed"),
+      ).toBe("true");
+
+      // Inspect: the frame the record's name overflows is selected.
+      await act(async () => fireEvent.click(q(root, "[data-data-bar-issue]")));
+      await until(env, () => {
+        expect(env.host.selection.get()).toEqual([
+          { kind: "textFrame", id: frame } as ElementId,
         ]);
-        const root = mountBar(env);
-        await until(env, () => {
-          expect(q(root, "[data-data-bar-record]").textContent).toBe("1 of 24");
-        });
-        expect(q(root, "[data-data-bar-source]").textContent).toBe("papers");
-        const query = q(root, "[data-data-bar-query]");
-        expect(query.textContent).toBe("in_stock");
-        expect(query.dataset.dataBarSelected).toBe("24");
-        expect(query.getAttribute("title")).toBe("24 records of 40 in papers");
+      });
 
-        const shown = async () =>
-          (await dataFields(env.host as never)).map((f) => f.value);
-        const before = await shown();
-        expect(before).toEqual(["Paper 0"]);
-        const pages = (await env.host.document.meta()).pageCount;
-        const history = env.host.supports("document.undoLog@1")
-          ? await env.host.document.undoLog()
-          : null;
-        const mark = env.mark();
+      // Back to the template.
+      await act(async () =>
+        fireEvent.click(q(root, "[data-data-bar-template]")),
+      );
+      await settle(env);
+      expect(
+        q(root, "[data-data-bar-preview]").getAttribute("aria-pressed"),
+      ).toBe("false");
+      expect(root.querySelector("[data-data-bar-picture-card]")).toBeNull();
 
-        // Next issue: the first record whose text does not fit, shown.
-        await act(async () =>
-          fireEvent.click(q(root, "[data-data-bar-next-issue]")),
-        );
-        await until(env, () => {
-          expect(q(root, "[data-data-bar-record]").textContent).toBe(
-            "17 of 24",
-          );
-          expect(q(root, "[data-data-bar-issue]").textContent).toBe(
-            "1 overset",
-          );
-          expect(
-            q(root, "[data-data-bar-picture]").dataset.dataBarPicture,
-          ).toBe("16");
-        });
-        expect(
-          q(root, "[data-data-bar-preview]").getAttribute("aria-pressed"),
-        ).toBe("true");
-
-        // Inspect: the frame the record's name overflows is selected.
-        await act(async () =>
-          fireEvent.click(q(root, "[data-data-bar-issue]")),
-        );
-        await until(env, () => {
-          expect(env.host.selection.get()).toEqual([
-            { kind: "textFrame", id: frame } as ElementId,
-          ]);
-        });
-
-        // Back to the template.
-        await act(async () =>
-          fireEvent.click(q(root, "[data-data-bar-template]")),
-        );
-        await settle(env);
-        expect(
-          q(root, "[data-data-bar-preview]").getAttribute("aria-pressed"),
-        ).toBe("false");
-        expect(root.querySelector("[data-data-bar-picture-card]")).toBeNull();
-
-        // The same 24 records, and nothing written: no page, no step, the
-        // frame still shows what it showed.
-        expect(await s.recordCount("in_stock")).toBe(24);
-        expect(s.outputQuery?.() ?? s.getState().queries[0]).toBe("in_stock");
-        expect(q(root, "[data-data-bar-query]").dataset.dataBarSelected).toBe(
-          "24",
-        );
-        // Each record was tried on a copy: a preview, never an applied write.
-        const since = env.writesSince(mark);
-        expect(since.length).toBeGreaterThan(0);
-        for (const w of since)
-          expect(w).toEqual({ door: "model", op: "dataApply", applied: false });
-        expect((await env.host.document.meta()).pageCount).toBe(pages);
-        if (history) expect(await env.host.document.undoLog()).toEqual(history);
-        expect(await shown()).toEqual(before);
-      },
-    );
+      // The same 24 records, and nothing written: no page, no step, the
+      // frame still shows what it showed.
+      expect(await s.recordCount("in_stock")).toBe(24);
+      expect(s.outputQuery?.() ?? s.getState().queries[0]).toBe("in_stock");
+      expect(q(root, "[data-data-bar-query]").dataset.dataBarSelected).toBe(
+        "24",
+      );
+      // Each record was tried on a copy: a preview, never an applied write.
+      const since = env.writesSince(mark);
+      expect(since.length).toBeGreaterThan(0);
+      for (const w of since)
+        expect(w).toEqual({ door: "model", op: "dataApply", applied: false });
+      expect((await env.host.document.meta()).pageCount).toBe(pages);
+      if (history) expect(await env.host.document.undoLog()).toEqual(history);
+      expect(await shown()).toEqual(before);
+    });
   },
 );
