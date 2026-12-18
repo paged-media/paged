@@ -959,3 +959,13 @@
 //   `imageContentRotationAngle` (a graphic frame's picture turned about the centre of its
 //   box), X-Ray's `LinkFacts.pixelSize` and the lock reason `master` (an item inherited
 //   from a master); a move of an item on a locked layer is refused as `Locked`.
+// v92, with it — lookups (engine ADR 1390; Direct Layout EN-2):
+//   - `RequestLookup` answers `Lookup`: a glyph coverage, a range's numbering, a table's
+//     shape (spans, header and footer rows, cell styles and overrides), condition,
+//     swatch and gradient use, the text fields and variables set in the text.
+//   - `RequestPageDeleteConsequences { pageIds }` answers `PageDeleteConsequences`: the
+//     threads, frames, pictures, bookmarks and hyperlink destinations a page removal
+//     takes.
+//   - `StorySummary.excerpt`, `frames` and `pages`; `FindHit.pageId`, `frameId` and
+//     `skip`.
+//   Added under the same protocol number as the package plan (both land in v92).

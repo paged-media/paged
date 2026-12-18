@@ -61,7 +61,7 @@ use tsify_next::Tsify;
 mod address;
 mod find;
 mod virtual_target;
-pub use find::{FindHit, FindMode, FindSpec};
+pub use find::{FindHit, FindMode, FindSkip, FindSpec};
 #[cfg(all(feature = "schema", feature = "mutations"))]
 pub mod schema;
 pub use address::{address_forms, Address, AddressForm, AddressKind, GrammarError, StyleFamily};

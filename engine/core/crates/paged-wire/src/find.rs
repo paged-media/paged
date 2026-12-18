@@ -102,4 +102,30 @@ pub struct FindHit {
     /// The regex groups `$1`…, `None` for one that did not take part.
     #[serde(default)]
     pub groups: Vec<Option<String>>,
+    /// v92 (engine ADR 1390) — the page the hit starts on; `None` when it
+    /// is not set (overset, or its story is on no page).
+    #[serde(default)]
+    pub page_id: Option<String>,
+    /// v92 — the frame it starts in.
+    #[serde(default)]
+    pub frame_id: Option<String>,
+    /// v92 — why a change would pass it by; `None`: it is eligible.
+    #[serde(default)]
+    pub skip: Option<FindSkip>,
+}
+
+/// v92 (engine ADR 1390) — why a find hit is not one a change takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub enum FindSkip {
+    /// Its frame, or the frame's layer, is locked.
+    Locked,
+    /// Its frame, or the frame's layer, is hidden.
+    Hidden,
+    /// Its frame is on a parent (master) spread.
+    Parent,
+    /// It is overset: past the last frame of its thread.
+    Overset,
 }
