@@ -241,6 +241,7 @@ describe("Swatches panel: controls", () => {
   test("double-click renames: Enter writes the name with the colour untouched", async () => {
     covers("panel:paged.swatches");
     const h = await mount();
+    const before = await h.get(`swatch:${h.scene.red}`, "color");
     await h.user.dblClick(
       row(h, h.scene.red).querySelector("[data-swatch-name]")!,
     );
@@ -251,31 +252,60 @@ describe("Swatches panel: controls", () => {
     await h.user.clear(input);
     await h.user.type(input, "Brand red{Enter}");
     await h.settle();
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "editSwatch",
-        args: {
-          swatchId: h.scene.red,
-          spec: {
-            selfId: h.scene.red,
-            name: "Brand red",
-            space: "CMYK",
-            value: [0, 100, 100, 0],
-            model: "Process",
-            alternateSpace: null,
-            alternateValue: [],
-            tint: null,
-            alpha: null,
-          },
-        },
-      },
-    ] as never);
+    // The name alone, through the object model: nothing else is rebuilt.
+    expect(JSON.stringify(h.mutations(from))).toContain('"path":"name"');
+    expect(JSON.stringify(h.mutations(from))).not.toContain("editSwatch");
+    expect(await h.get(`swatch:${h.scene.red}`, "color")).toEqual(before);
     expect((await rowsByName(h, "swatches")).get("Brand red")).toBe(
       h.scene.red,
     );
     expect(
       row(h, h.scene.red).querySelector("[data-swatch-name]")?.textContent,
     ).toBe("Brand red");
+  });
+
+  test("renaming a tinted swatch keeps its tint, alternate and alpha", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    await h.mutate({
+      op: "editSwatch",
+      args: {
+        swatchId: h.scene.red,
+        spec: {
+          selfId: h.scene.red,
+          name: "Red",
+          space: "CMYK",
+          value: [0, 100, 100, 0],
+          model: "Process",
+          alternateSpace: null,
+          alternateValue: [],
+          tint: 40,
+          alpha: 80,
+        },
+      },
+    } as never);
+    await h.settle();
+    await h.user.dblClick(
+      row(h, h.scene.red).querySelector("[data-swatch-name]")!,
+    );
+    const input = row(h, h.scene.red).querySelector<HTMLInputElement>(
+      "[data-swatch-rename-input]",
+    )!;
+    await h.user.clear(input);
+    await h.user.type(input, "Brand red{Enter}");
+    await h.settle();
+    expect(await h.get(`swatch:${h.scene.red}`, "name")).toEqual({
+      type: "text",
+      value: "Brand red",
+    });
+    expect(await h.get(`swatch:${h.scene.red}`, "tint")).toEqual({
+      type: "length",
+      value: 40,
+    });
+    expect(await h.get(`swatch:${h.scene.red}`, "alpha")).toEqual({
+      type: "length",
+      value: 80,
+    });
   });
 
   test("Escape leaves a rename without writing", async () => {

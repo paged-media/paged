@@ -48,7 +48,7 @@ import { createPortal } from "react-dom";
 
 import { IconButton } from "@paged-media/panel-kit";
 
-import { useCanvasClient } from "@paged-media/shell";
+import { useCanvasClient, type ShellObjectOp } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { ColorMixer, type MixerValue } from "@paged-media/ui";
 import type {
@@ -116,7 +116,11 @@ export function SwatchRow({
   /** The panel's provider-first write lane (`useProviderFirstMutate`
    *  wrapped with reporting). Core's own op goes in; who honours it is
    *  not this row's business. */
-  onMutate: (mutation: Mutation, what: string) => Promise<void>;
+  onMutate: (
+    mutation: Mutation,
+    what: string,
+    objectOps?: readonly ShellObjectOp[],
+  ) => Promise<void>;
   /** Does the ACTIVE owner of the `swatches` rows serve `editSwatch`? */
   canEdit?: boolean;
   /** …and `deleteSwatch`? */
@@ -265,6 +269,11 @@ export function SwatchRow({
     ).then(reread);
   };
 
+  // A rename changes the name alone. Over the engine it is the object
+  // model's `name` of `swatch:<id>`, which keeps the tint, the alternate,
+  // the alpha and a theme link as they are; a spec rebuilt from the
+  // preview dropped the tint. An edit context that serves the row takes
+  // core's own `editSwatch` (ADR 023).
   const rename = (name: string) => {
     setRenaming(false);
     if (!name || name === swatch.name) return;
@@ -277,6 +286,14 @@ export function SwatchRow({
         },
       } as Mutation,
       "editSwatch",
+      [
+        {
+          op: "set",
+          address: `swatch:${swatch.selfId}`,
+          path: "name",
+          value: name,
+        },
+      ],
     );
   };
 

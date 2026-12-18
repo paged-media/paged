@@ -76,6 +76,7 @@ import {
   useBindingProviderHost,
   useProviderProperty,
   writeSelectionProperty,
+  type ShellObjectOp,
 } from "@paged-media/shell";
 
 import type {
@@ -177,8 +178,12 @@ function SwatchCollection() {
   // providers, send it to the engine only if nobody claimed it. The
   // panel speaks one vocabulary; translating it into a plugin's own
   // realm is that plugin's business.
-  const run = async (mutation: Mutation, what: string) => {
-    const out = await mutate(mutation);
+  const run = async (
+    mutation: Mutation,
+    what: string,
+    objectOps?: readonly ShellObjectOp[],
+  ) => {
+    const out = await mutate(mutation, objectOps);
     if (!out.applied) {
       // A claimed-but-refused write names its owner; an unclaimed one
       // the engine rejected does not. Reporting both is the point — a
