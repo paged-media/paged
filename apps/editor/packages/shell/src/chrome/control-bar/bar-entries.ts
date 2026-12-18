@@ -33,7 +33,11 @@ import { createElement } from "react";
 
 import { appliesIn } from "../../registries/controls";
 import type { BarEntry } from "./bar-layout";
-import { pinEntryId, type ContextBarPrefs } from "./bar-arrangement";
+import {
+  pinEntryId,
+  PROPERTY_PIN,
+  type ContextBarPrefs,
+} from "./bar-arrangement";
 
 /** A group as the bar draws it. */
 export interface BarGroupView {
@@ -106,13 +110,33 @@ const layoutOf = (g: ControlGroupLayout): ControlGroupLayout => ({
   ...(g.compact !== undefined ? { compact: g.compact } : {}),
 });
 
+/** A field pinned by its path, with no control of its own: the
+ *  inspector's field for the path, named as it was pinned. Its editor is
+ *  chosen from the path's schema when it is drawn (`BarPropertyField`). */
+function propertyPin(
+  offer: BarOffer,
+  id: string,
+): ControlContribution | undefined {
+  if (!id.startsWith(PROPERTY_PIN)) return undefined;
+  const path = id.slice(PROPERTY_PIN.length);
+  if (path === "") return undefined;
+  return {
+    id,
+    label: offer.prefs.notes?.[id]?.label ?? path,
+    contexts: offer.contexts,
+    group: id,
+    type: "number",
+    property: path,
+  };
+}
+
 /** The bar's groups in its order. */
 export function barGroupViews(offer: BarOffer): BarGroupView[] {
   const adapted = offer.legacy.map(adaptLegacyGroup);
   const controls = applicableControls(offer);
   const registered = [...offer.groups, ...adapted.map((a) => a.group)];
   const pins = offer.prefs.pins
-    .map((id) => controls.find((c) => c.id === id))
+    .map((id) => controls.find((c) => c.id === id) ?? propertyPin(offer, id))
     .filter((c): c is ControlContribution => c !== undefined);
   const pinned = new Set(pins.map((c) => c.id));
 

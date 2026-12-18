@@ -22,9 +22,11 @@
 // Customize, the target chip and the recovering boundary.
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { covers } from "@paged-media/test-kit";
 import {
   BAR_CONTEXT,
   barArrangementOf,
+  barPinsOf,
   ControlBar,
   createValueStore,
   pinControl,
@@ -56,6 +58,8 @@ function Bar() {
 }
 
 async function mount(document?: "none") {
+  // The arrangement is stored; each test starts from none.
+  localStorage.clear();
   width.set(1680);
   return (await mountPanel(Bar, {
     id: "paged.test.controlBar",
@@ -152,6 +156,7 @@ const romanScene: SceneBuilder<{ pages: string[]; names: string[] }> = async ({
 
 describe("DL-09.03 — the document, nothing selected: Go to by folio; Bleed is a view", () => {
   test("typing iv reaches page 4 of Roman front matter; the size opens page setup; toggling bleed writes nothing", async () => {
+    localStorage.clear();
     width.set(1680);
     const reached: string[] = [];
     const h = await mountPanel(Bar, {
@@ -390,6 +395,7 @@ describe("More, Customize and the boundary", () => {
   });
 
   test("Customize: pin from search, move by keyboard, for this context only; Reset leaves the other contexts", async () => {
+    covers("setting:paged.barPins.v1");
     const h = await mount();
     // The object bar has an arrangement of its own.
     pinControl(h.scope, BAR_CONTEXT.object, "paged.layout.opacity");
@@ -442,6 +448,67 @@ describe("More, Customize and the boundary", () => {
     expect(barArrangementOf(h.scope).get()[BAR_CONTEXT.object]?.pins).toEqual([
       "paged.layout.opacity",
     ]);
+    // Kept through the editor's storage, per context.
+    const stored = JSON.parse(
+      localStorage.getItem("paged.barPins.v1")!,
+    ) as Record<string, { pins: string[] }>;
+    expect(stored[BAR_CONTEXT.object]?.pins).toEqual(["paged.layout.opacity"]);
+    expect(stored[BAR_CONTEXT.text]).toBeUndefined();
+  });
+
+  test("search's Pin to bar: the bar takes pins while it is mounted; a path with a control pins it, any other path its field; a forbidden feature drops the pin", async () => {
+    const h = await mount();
+    const door = barPinsOf(h.scope);
+    expect(door.handler()).not.toBeNull();
+    const features = ["panel:paged.properties"] as const;
+    door.pin({
+      control: "characterLeading",
+      context: "text",
+      label: "Leading",
+      features,
+    });
+    door.pin({
+      control: "characterBaselineShift",
+      context: "text",
+      label: "Baseline shift",
+      features,
+    });
+    const text = () => barArrangementOf(h.scope).get()[BAR_CONTEXT.text];
+    expect(text()?.pins).toEqual([
+      "paged.layout.leading",
+      "property:characterBaselineShift",
+    ]);
+    expect(text()?.notes?.["property:characterBaselineShift"]).toEqual({
+      label: "Baseline shift",
+      features: [...features],
+    });
+    // Pinned for text only.
+    expect(barArrangementOf(h.scope).get()[BAR_CONTEXT.object]).toBeUndefined();
+    await h.selectText(h.scene.storyId, 0, 11);
+    expect(entries(h)).toContain("pin:property:characterBaselineShift");
+    const shift = bar(h).querySelector(
+      '[data-bar-entry="pin:property:characterBaselineShift"]',
+    )!;
+    expect(shift.textContent).toContain("Baseline shift");
+    expect(shift.querySelector("input")).not.toBeNull();
+    // The host forbids what the pin needs: it leaves the bar, its record
+    // stays for when the feature comes back.
+    await h.act(() => h.registries.features.disable("panel:paged.properties"));
+    expect(entries(h)).not.toContain("pin:property:characterBaselineShift");
+    expect(entries(h)).not.toContain("pin:paged.layout.leading");
+    await h.act(() => h.registries.features.reset("panel:paged.properties"));
+    expect(entries(h)).toContain("pin:property:characterBaselineShift");
+    // A pin the editor does not offer is refused at the door.
+    await h.act(() => h.registries.features.disable("panel:paged.properties"));
+    door.pin({
+      control: "characterSkew",
+      context: "text",
+      label: "Skew",
+      features,
+    });
+    expect(text()?.pins).not.toContain("property:characterSkew");
+    unmountAll();
+    expect(door.handler()).toBeNull();
   });
 
   test("a control that fails disables only itself and offers Reload controls", async () => {

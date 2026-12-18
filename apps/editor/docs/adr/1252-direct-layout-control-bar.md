@@ -7,9 +7,10 @@
 - **Scope:** the contract's controls and groups (extensions ADR 348, amendment 2;
   plugin-sdk and plugin-api 0.74.3-canary.158, API_VERSION 0.2.602);
   `packages/shell/src/chrome/control-bar/` (the allocator, the bar, its fields, target chip,
-  contexts and stored arrangement), `packages/shell/src/registries/controls.ts`,
-  `packages/shell/src/state/reference-point.ts`; `apps/canvas/src/control-bar/` (the host's
-  controls and the fields both bars share) and the `paged.control` panel. Brief: ch05; ch07
+  contexts and stored arrangement, `bar-arrangement.ts`),
+  `packages/shell/src/registries/controls.ts`, `packages/shell/src/state/reference-point.ts`;
+  `apps/canvas/src/control-bar/` (the host's controls and the fields both bars share) and the
+  `paged.control` panel. Brief: ch05; ch07
   (07.05, 07.06); ch09 (09.01, 09.03, 09.75, 09.77); ch02 task 1; R04.
 
 ## Context
@@ -66,7 +67,13 @@ and survives a control that fails.
    stored per editor under `paged.barPins.v1` through the StorageAdapter. Migration: on first
    read, when that key is absent, the bar seeds it from layout v2's `barPins` (ADR 1251); there
    is no older bar arrangement to migrate. Layout v2's `barPins` becomes the store once the
-   Direct Layout state can write it; the key is then read once more and dropped.
+   Direct Layout state can write it; the key is then read once more and dropped. Search's
+   "Pin to bar" (the pin door, `state/bar-pins.ts`) lands in the same arrangement: while
+   mounted the bar registers the door's handler; a path a control is contributed for pins that
+   control, any other path pins the inspector's field for it (`property:<path>`, its editor
+   chosen from the path's schema, named by the label it was pinned under). A pin keeps the
+   features it names; one the editor does not offer is refused, and a stored one whose feature
+   is forbidden later leaves the bar until it is allowed again.
 5. **One reference point** (`state/reference-point.ts`): one of nine origins per editor,
    resolved on one item's own turned box (a mirror undone, the engine's decomposition) or, for
    several items, a group or a shear, on the selection's page box. X and Y read where the point
@@ -102,9 +109,10 @@ and survives a control that fails.
 
 `packages/shell/test/chrome/control-bar/bar-layout.test.ts` (the four widths, German labels,
 priority 0, pins, explicit order, the active entry, freeze); `bar-model.test.ts` (the contexts,
-the group views, the adapter, the stored arrangement); `packages/shell/test/state/
-reference-point.test.ts`; `apps/canvas/test/control-bar/control-bar.dom.test.tsx` (each
-context over the real engine, More and its draft, Customize, the boundary, the target chip);
+the group views, the adapter, path pins, the stored arrangement and its feature filter);
+`packages/shell/test/state/reference-point.test.ts`;
+`apps/canvas/test/control-bar/control-bar.dom.test.tsx` (each context over the real engine,
+More and its draft, Customize, the pin door, the boundary, the target chip);
 `apps/canvas/test/panels/reference-point-r04.dom.test.tsx`;
 `apps/canvas/test/panels/control-panel.dom.test.tsx`;
 `packages/tools/test/free-transform-tool.test.ts`;

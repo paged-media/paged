@@ -42,8 +42,10 @@ import {
 } from "../../../src/chrome/control-bar/bar-entries";
 import {
   moveEntry,
+  offeredPrefs,
   parseBarArrangement,
   pinEntryId,
+  propertyPinId,
 } from "../../../src/chrome/control-bar/bar-arrangement";
 
 const state = (over: Partial<BarContextInput> = {}): BarContextInput => ({
@@ -186,6 +188,26 @@ describe("barGroupViews", () => {
     ]);
   });
 
+  test("a path pinned from search with no control is drawn as its field, named as pinned", () => {
+    const id = propertyPinId("characterSkew");
+    const views = barGroupViews(
+      offer({
+        prefs: { pins: [id], notes: { [id]: { label: "Skew" } } },
+      }),
+    );
+    const pin = views.find((v) => v.id === pinEntryId(id))!;
+    expect(pin.label).toBe("Skew");
+    expect(pin.controls[0]).toMatchObject({
+      id,
+      property: "characterSkew",
+      group: id,
+    });
+    // A pin of an unknown control id stays off the bar.
+    expect(
+      barGroupViews(offer({ prefs: { pins: ["gone"] } })).map((v) => v.id),
+    ).toEqual(["transform", "angle"]);
+  });
+
   test("a legacy controlBarGroup is one custom control in a group of its own", () => {
     const legacy: ControlBarGroupContribution = {
       id: "paged.image.strip",
@@ -228,6 +250,49 @@ describe("the stored arrangement", () => {
     ).toEqual({
       [BAR_CONTEXT.text]: { pins: ["a"], order: ["pin:a", "g"] },
       [BAR_CONTEXT.object]: { pins: [] },
+    });
+  });
+
+  test("a pin's note (label, features) is kept; a malformed note is dropped", () => {
+    expect(
+      parseBarArrangement({
+        [BAR_CONTEXT.text]: {
+          pins: ["property:characterSkew"],
+          notes: {
+            "property:characterSkew": {
+              label: "Skew",
+              features: ["panel:paged.properties"],
+            },
+            broken: 4,
+          },
+        },
+      }),
+    ).toEqual({
+      [BAR_CONTEXT.text]: {
+        pins: ["property:characterSkew"],
+        notes: {
+          "property:characterSkew": {
+            label: "Skew",
+            features: ["panel:paged.properties"],
+          },
+        },
+      },
+    });
+  });
+
+  test("offeredPrefs leaves out the pins whose features the editor forbids, and their order entries", () => {
+    const prefs = {
+      pins: ["a", "b"],
+      order: [pinEntryId("a"), "g", pinEntryId("b")],
+      notes: { b: { features: ["panel:paged.properties" as const] } },
+    };
+    const none = { isEnabled: () => false };
+    const all = { isEnabled: () => true };
+    expect(offeredPrefs(prefs, all)).toBe(prefs);
+    expect(offeredPrefs(prefs, none)).toEqual({
+      pins: ["a"],
+      order: [pinEntryId("a"), "g"],
+      notes: prefs.notes,
     });
   });
 

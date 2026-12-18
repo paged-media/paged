@@ -148,6 +148,22 @@
       ]
     },
     {
+      "id": "paged.barPins.v1",
+      "kind": "persisted-ui-state",
+      "storage": "localStorage",
+      "key": "paged.barPins.v1",
+      "scoped": true,
+      "scope": "workspace",
+      "default": {},
+      "effect": "the Direct Layout control bar's arrangement per bar context (editor ADR 1252): the controls the user pinned (Customize, or search's Pin to bar), the bar's order once the user ordered it, and per pin the label it was pinned under and the features it needs; Reset clears one context. Seeded from paged.layout.v2's barPins when absent; unknown contexts are kept, a malformed entry is dropped",
+      "source": "apps/editor/packages/shell/src/chrome/control-bar/bar-arrangement.ts",
+      "marker": "\"paged.barPins.v1\"",
+      "sites": [
+        ["getItem", "scopedChromeKey(scope, KEY_BASE)"],
+        ["setItem", "scopedChromeKey(scope, KEY_BASE)"]
+      ]
+    },
+    {
       "id": "paged.workspace.directLayout",
       "kind": "preference",
       "storage": "localStorage",

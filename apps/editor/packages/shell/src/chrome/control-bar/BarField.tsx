@@ -30,6 +30,7 @@ import { NumericField } from "@paged-media/ui";
 
 import { fieldDraftKey, useFieldDraft } from "../../catalog/field-draft";
 import { useObjectField } from "../../catalog/object-field";
+import type { ShellValueType } from "../../catalog/object-model-types";
 import { fieldValueStateOf } from "../../catalog/property-field-model";
 import {
   usePropertyProvenance,
@@ -38,6 +39,7 @@ import {
 import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useRegistries } from "../../state/registries-context";
 import { CONTROL_BAR as M } from "../messages";
+import { PROPERTY_PIN } from "./bar-arrangement";
 import { BAR_CONTEXT } from "./contexts";
 
 /** Whether the engine can clear a property (EN-1, protocol 91). */
@@ -58,9 +60,37 @@ function numberOf(value: unknown): number | null {
 
 const NUMERIC = new Set(["number", "length", "angle", "percent"]);
 
+/** A path pinned from search has no type of its own: its editor follows
+ *  the path's schema row (a switch, a menu, a length, a number in points,
+ *  an angle, a percentage; anything else a readout). */
+function drawnAs(
+  control: ControlContribution,
+  type: ShellValueType | undefined,
+): ControlContribution {
+  if (!control.id.startsWith(PROPERTY_PIN) || !type) return control;
+  switch (type.kind) {
+    case "bool":
+      return { ...control, type: "toggle" };
+    case "enum":
+      return { ...control, type: "select" };
+    case "length":
+      return { ...control, type: "length" };
+    case "number":
+      if (type.unit === "deg") return { ...control, type: "angle" };
+      if (type.unit === "percent") return { ...control, type: "percent" };
+      return {
+        ...control,
+        type: "number",
+        ...(type.unit === "pt" ? { unitPolicy: "points" as const } : {}),
+      };
+    default:
+      return { ...control, type: "readout" };
+  }
+}
+
 /** A property control as the bar draws it. */
 export function BarPropertyField({
-  control,
+  control: contributed,
   context,
   placement,
 }: {
@@ -70,12 +100,13 @@ export function BarPropertyField({
 }) {
   const strings = useStrings();
   const client = useOptionalCanvasClient() as Clearing | null;
-  const path = control.property!;
+  const path = contributed.property!;
   const scope =
     context === BAR_CONTEXT.text || context === BAR_CONTEXT.cell
       ? "content"
       : "element";
   const field = useObjectField({ path, scope });
+  const control = drawnAs(contributed, field.row?.type);
   const provenance = usePropertyProvenance(path, { scope });
   const draftKey =
     field.addresses.length > 0 ? fieldDraftKey(path, field.addresses) : null;

@@ -47,6 +47,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -54,6 +55,8 @@ import { appliesIn } from "../../registries/controls";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
+import { barPinsOf as pinDoorOf, pinOffered } from "../../state/bar-pins";
+import type { FeatureId, FeatureStore } from "../../state/features";
 import { CONTROL_BAR as M } from "../messages";
 import { allocateBar, type BarLayout, type BarMode } from "./bar-layout";
 import {
@@ -65,8 +68,10 @@ import {
 } from "./bar-entries";
 import {
   moveEntry,
+  offeredPrefs,
   orderBar,
   pinControl,
+  propertyPinId,
   resetBar,
   unpinControl,
   useBarPrefs,
@@ -518,6 +523,50 @@ export interface ControlBarProps {
   width?: number;
 }
 
+/** The editor's feature rules, followed: a pin that names a feature the
+ *  editor forbids leaves the bar, as its field leaves search. */
+function useFeatureGate(features: FeatureStore): {
+  isEnabled(id: FeatureId): boolean;
+} {
+  const rules = useSyncExternalStore(
+    (listener) => {
+      const sub = features.onChange(listener);
+      return () => sub.dispose();
+    },
+    () => features.rules(),
+    () => features.rules(),
+  );
+  return { isEnabled: (id) => rules !== null && features.isEnabled(id) };
+}
+
+/** The bar takes search's pins (the pin door, `state/bar-pins.ts`): a
+ *  path a control is contributed for pins that control, any other path
+ *  pins the inspector's field for it, with its label. Either keeps the
+ *  features the pin names; a pin the editor does not offer is refused. */
+function useTakesPins(): void {
+  const scope = useEditorScope();
+  const registries = useRegistries();
+  useEffect(() => {
+    const reg = pinDoorOf(scope).register((pin) => {
+      if (!pinOffered(pin, registries.features)) return;
+      const context = pin.context.startsWith(LAYOUT_CONTEXT)
+        ? pin.context
+        : `${LAYOUT_CONTEXT}${pin.context}`;
+      const control = registries.controls
+        .list()
+        .find((c) => c.property === pin.control && appliesIn(c, [context]));
+      const features = pin.features ? { features: pin.features } : {};
+      if (control) pinControl(scope, context, control.id, features);
+      else
+        pinControl(scope, context, propertyPinId(pin.control), {
+          label: pin.label,
+          ...features,
+        });
+    });
+    return () => reg.dispose();
+  }, [scope, registries]);
+}
+
 /** What the bar offers in the current contexts: the applicable, available
  *  controls, the groups, the legacy strips and this context's
  *  arrangement, as group views. The bar and Customize read the same. */
@@ -527,7 +576,8 @@ function useBarOffer() {
   const groups = useRegistryView(registries.controlGroups);
   const legacy = useRegistryView(registries.controlBarGroups);
   const bar = useBarContexts();
-  const prefs = useBarPrefs(bar.primary);
+  const gate = useFeatureGate(registries.features);
+  const prefs = offeredPrefs(useBarPrefs(bar.primary), gate);
   const offer = {
     contexts: bar.contexts,
     controls: controls.list().filter(
@@ -568,6 +618,7 @@ export function CustomizeBar() {
 /** The control bar (editor ADR 1252). */
 export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   const strings = useStrings();
+  useTakesPins();
   const { bar, prefs, views, candidates } = useBarOffer();
   const [measure] = useState(createLabelMeasure);
   const entries = views.map((v) => barEntryOf(v, measure));

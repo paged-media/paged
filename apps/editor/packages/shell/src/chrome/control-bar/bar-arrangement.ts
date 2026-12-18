@@ -28,6 +28,11 @@
 // key, `paged.barPins.v1`, and starts from v2's `barPins` when its own key
 // is absent. When the workspace offers the write, this store writes
 // through it and reads its own key once more, to carry it over.
+//
+// Search's "Pin to bar" (`state/bar-pins.ts`, the pin door) lands here:
+// the bar registers the door's handler and pins the contributed control
+// for that path, or the path itself (`property:<path>`) with its label;
+// either keeps the features the pin names.
 
 import { useSyncExternalStore } from "react";
 
@@ -40,7 +45,18 @@ import {
   type EditorScope,
   type ValueStore,
 } from "../../state/editor-scope";
+import { pinOffered } from "../../state/bar-pins";
+import type { FeatureId } from "../../state/features";
 import { editorStorage } from "../../state/storage";
+
+/** What a pin keeps beside its id: the label it was pinned under (a field
+ *  pinned from search has no control of its own to name it) and the
+ *  features it needs, so a host that forbids them drops the pin
+ *  (`pinOffered`, editor ADR 1248). */
+export interface PinNote {
+  readonly label?: string;
+  readonly features?: readonly FeatureId[];
+}
 
 /** One context's arrangement. */
 export interface ContextBarPrefs {
@@ -49,9 +65,18 @@ export interface ContextBarPrefs {
   /** The entries' order once the user ordered them (absent: the host's
    *  priorities and order decide). */
   readonly order?: readonly string[];
+  /** What some pins keep beside their ids. */
+  readonly notes?: Readonly<Record<string, PinNote>>;
 }
 
-export type BarPins = Readonly<Record<string, ContextBarPrefs>>;
+/** Every context's arrangement. */
+export type BarArrangement = Readonly<Record<string, ContextBarPrefs>>;
+
+/** A field pinned by its binding path, with no control contributed for
+ *  it (search's "Pin to bar"): the bar draws the inspector's field. */
+export const PROPERTY_PIN = "property:";
+
+export const propertyPinId = (path: string): string => `${PROPERTY_PIN}${path}`;
 
 const KEY_BASE = "paged.barPins.v1";
 
@@ -60,22 +85,65 @@ const strings = (v: unknown): string[] | null =>
     ? (v as string[])
     : null;
 
+function notesOf(raw: unknown): Record<string, PinNote> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Record<string, PinNote> = {};
+  for (const [id, value] of Object.entries(raw)) {
+    if (!value || typeof value !== "object") continue;
+    const v = value as { label?: unknown; features?: unknown };
+    const features = strings(v.features) as FeatureId[] | null;
+    out[id] = {
+      ...(typeof v.label === "string" ? { label: v.label } : {}),
+      ...(features ? { features } : {}),
+    };
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 /** A stored record, kept to what it can be (unknown contexts survive;
  *  a malformed entry is dropped). */
-export function parseBarArrangement(raw: unknown): BarPins {
+export function parseBarArrangement(raw: unknown): BarArrangement {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const out: Record<string, ContextBarPrefs> = {};
   for (const [context, value] of Object.entries(raw)) {
     if (!value || typeof value !== "object") continue;
-    const v = value as { pins?: unknown; order?: unknown };
+    const v = value as { pins?: unknown; order?: unknown; notes?: unknown };
     const pins = strings(v.pins) ?? [];
     const order = strings(v.order);
-    out[context] = order ? { pins, order } : { pins };
+    const notes = notesOf(v.notes);
+    out[context] = {
+      pins,
+      ...(order ? { order } : {}),
+      ...(notes ? { notes } : {}),
+    };
   }
   return out;
 }
 
-function readStored(scope: EditorScope): BarPins {
+/** `prefs` with the pins `features` does not offer left out (their notes
+ *  name a feature the editor forbids). Pure. */
+export function offeredPrefs(
+  prefs: ContextBarPrefs,
+  features: { isEnabled(id: FeatureId): boolean },
+): ContextBarPrefs {
+  const dropped = prefs.pins.filter(
+    (id) => !pinOffered({ features: prefs.notes?.[id]?.features }, features),
+  );
+  if (dropped.length === 0) return prefs;
+  return {
+    ...prefs,
+    pins: prefs.pins.filter((id) => !dropped.includes(id)),
+    ...(prefs.order
+      ? {
+          order: prefs.order.filter(
+            (e) => !dropped.some((id) => e === pinEntryId(id)),
+          ),
+        }
+      : {}),
+  };
+}
+
+function readStored(scope: EditorScope): BarArrangement {
   try {
     const text = editorStorage(scope).getItem(scopedChromeKey(scope, KEY_BASE));
     if (text !== null) return parseBarArrangement(JSON.parse(text) as unknown);
@@ -89,7 +157,7 @@ function readStored(scope: EditorScope): BarPins {
   }
 }
 
-function write(scope: EditorScope, pins: BarPins): void {
+function write(scope: EditorScope, pins: BarArrangement): void {
   try {
     editorStorage(scope).setItem(
       scopedChromeKey(scope, KEY_BASE),
@@ -101,11 +169,13 @@ function write(scope: EditorScope, pins: BarPins): void {
 }
 
 const BAR_ARRANGEMENT = scoped("barArrangement", () => ({
-  store: null as ValueStore<BarPins> | null,
+  store: null as ValueStore<BarArrangement> | null,
 }));
 
 /** This editor's arrangement store, read from storage the first time. */
-export function barArrangementOf(scope: EditorScope): ValueStore<BarPins> {
+export function barArrangementOf(
+  scope: EditorScope,
+): ValueStore<BarArrangement> {
   const slot = scope.get(BAR_ARRANGEMENT);
   slot.store ??= createValueStore(readStored(scope));
   return slot.store;
@@ -128,15 +198,24 @@ function update(
   write(scope, copy);
 }
 
-/** Pin a control to `context`'s bar (it shows without being applied). */
+/** Pin a control to `context`'s bar (it shows without being applied),
+ *  with what it keeps beside its id. */
 export function pinControl(
   scope: EditorScope,
   context: string,
   controlId: string,
+  note?: PinNote,
 ): void {
-  update(scope, context, (p) =>
-    p.pins.includes(controlId) ? p : { ...p, pins: [...p.pins, controlId] },
-  );
+  update(scope, context, (p) => {
+    const pins = p.pins.includes(controlId) ? p.pins : [...p.pins, controlId];
+    const kept = note && (note.label !== undefined || note.features);
+    if (pins === p.pins && !kept) return p;
+    return {
+      ...p,
+      pins,
+      ...(kept ? { notes: { ...p.notes, [controlId]: note } } : {}),
+    };
+  });
 }
 
 export function unpinControl(
@@ -144,13 +223,16 @@ export function unpinControl(
   context: string,
   controlId: string,
 ): void {
-  update(scope, context, (p) => ({
-    ...p,
-    pins: p.pins.filter((id) => id !== controlId),
-    ...(p.order
-      ? { order: p.order.filter((id) => id !== pinEntryId(controlId)) }
-      : {}),
-  }));
+  update(scope, context, (p) => {
+    const { [controlId]: _gone, ...notes } = p.notes ?? {};
+    return {
+      pins: p.pins.filter((id) => id !== controlId),
+      ...(p.order
+        ? { order: p.order.filter((id) => id !== pinEntryId(controlId)) }
+        : {}),
+      ...(Object.keys(notes).length > 0 ? { notes } : {}),
+    };
+  });
 }
 
 /** Save `context`'s order of entries. */

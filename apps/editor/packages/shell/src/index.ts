@@ -727,15 +727,19 @@ export {
 export {
   barArrangementOf,
   moveEntry,
+  offeredPrefs,
   orderBar,
   parseBarArrangement,
   pinControl,
   pinEntryId,
+  PROPERTY_PIN,
+  propertyPinId,
   resetBar,
   unpinControl,
   useBarPrefs,
   type BarArrangement,
   type ContextBarPrefs,
+  type PinNote,
 } from "./chrome/control-bar/bar-arrangement";
 export {
   adaptLegacyGroup,

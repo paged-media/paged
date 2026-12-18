@@ -44,8 +44,14 @@ function Panel() {
   return <ControlPanel />;
 }
 
-const mount = () =>
-  mountPanel(Panel, { id: "paged.control", scene: richScene }) as Promise<H>;
+const mount = () => {
+  // The bar's arrangement is stored; each test starts from none.
+  localStorage.clear();
+  return mountPanel(Panel, {
+    id: "paged.control",
+    scene: richScene,
+  }) as Promise<H>;
+};
 
 const rows = (h: H) =>
   [...h.root.querySelectorAll("[data-customize-entry]")].map((e) =>
