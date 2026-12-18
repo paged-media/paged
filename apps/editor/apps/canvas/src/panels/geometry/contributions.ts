@@ -45,9 +45,9 @@ export const GEOMETRY_PANELS = {
     defaultGroup: "properties",
   },
   pathfinder: {
-    // SDK Phase 5 (v1 sweep) — Pathfinder. v1 ships Union via
-    // BBox math; Subtract / Intersect / Exclude buttons exist
-    // but are disabled (need Bezier CSG, v2).
+    // Pathfinder: Combine (four shape modes previewed on the shapes,
+    // the region verbs as a gallery), Edit path, Convert (Direct Layout
+    // 18.19).
     id: "paged.pathfinder",
     get title() {
       return t(M.pathfinder);

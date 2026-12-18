@@ -29,8 +29,9 @@ import { M } from "../panel-titles";
 
 export const ML_PANELS = {
   aiAssistant: {
-    // ADR 221 — the one place Claude works: Ask (diagnosis, suggestions,
-    // requests), New document from a brief, and each run's progress.
+    // ADR 221 — the one place Claude works: Ask (suggestions and requests,
+    // beside the publication's issues and a local fit check, ADR 1241),
+    // New document from a brief, and each run's progress.
     id: "paged.ai-assistant",
     get title() {
       return t(M.aiAssistant);

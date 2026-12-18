@@ -624,15 +624,17 @@ the recommended flow for print.
 
 The template author works in the full editor with the `author` role:
 
-- **A Template panel** lists the document's fields. Selecting a frame offers "Make field":
-  choose the kind, a name (the item's IDML `Name`), a label, help text, a group, the
-  constraints and any extra permissions.
+- **A Template panel** lists the document's fields. Selecting a frame offers "Make selected
+  text editable" or "Add picture field" with the field's policy beside it: the kind, a name
+  (the item's IDML `Name`), a label, help text, a group, the constraints and any extra
+  permissions. "Create field" takes up the `author` role when the session does not hold it.
 - **Document defaults**: which permissions hold for items that are not fields (default: none).
 - **Field outlines** on the canvas, a distinct overlay colour, so the open parts of a template
   are visible at a glance.
-- **Preview as filler**: a switch that sets the session role to `filler` and the profile to
-  `template-fill`, without saving or reloading. The author tries the template as the end user
-  will, then switches back.
+- **Preview as customer**: the form at a chosen embed width (360, 768 or 1280 px) with the
+  session in the `filler` role, without saving or reloading. The author tries the template as
+  the end user will; Back undoes what was done in the preview and returns the author's role
+  and selection (editor ADR 276, amendment of 2026-12-18).
 - **Preflight** reports policy problems: a field without a name, two fields with one name, an
   image field whose frame is locked for replace, a required field inside a hidden item. With
   tag-based templates, a poorly tagged file is the usual reason a template misbehaves. So

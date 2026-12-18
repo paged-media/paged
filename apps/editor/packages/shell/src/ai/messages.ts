@@ -69,6 +69,8 @@ export const PROPOSAL = defineMessages("shell.aiProposal", {
   consentValues:
     "the property values Claude reads (sizes, colors, styles, positions)",
   consentText: "the text of the objects it reads",
+  consentExcerpt:
+    "the selected text: “{text}” ({words, plural, one {# word} other {# words}})",
   consentNoText: "no text: Claude sees sizes, colors and styles only",
   consentWhere:
     "It goes to Anthropic through this editor's AI service and is not kept by the editor.",

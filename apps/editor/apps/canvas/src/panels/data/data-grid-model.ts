@@ -109,6 +109,49 @@ export function gridSql(
   return sql;
 }
 
+/** A record's key: its key fields' values (data ADR 568). */
+export type RecordKey = Record<string, string | number | boolean>;
+
+/** A key value as SQL: a text stays text ("021" is not 21). */
+function keyLiteral(v: string | number | boolean): string {
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  if (typeof v === "number") return String(v);
+  return `'${v.replace(/'/g, "''")}'`;
+}
+
+/** The column `recordAtSql` answers in. */
+const AT_FIELD = "__at";
+
+function keyWhere(key: RecordKey): string {
+  return Object.entries(key)
+    .map(([f, v]) => `${ident(f)} = ${keyLiteral(v)}`)
+    .join(" AND ");
+}
+
+/** Where the record with `key` stands in what the grid shows (Direct
+ *  Layout 22.06): one row, its position from 0 in the grid's filter and
+ *  order, or no row when the view does not show it. One cell crosses,
+ *  whatever the table's size (the amendment of 2026-12-16). */
+export function recordAtSql(
+  table: string,
+  filters: readonly FilterRow[],
+  match: "all" | "any",
+  sort: readonly SortKey[],
+  key: RecordKey,
+): string {
+  const order =
+    sort.length > 0
+      ? `ORDER BY ${sort.map((s) => `${ident(s.field)}${s.desc ? " DESC" : ""}`).join(", ")}`
+      : "";
+  return `SELECT ${ident(AT_FIELD)} FROM (SELECT row_number() OVER (${order}) - 1 AS ${ident(AT_FIELD)}, * FROM ${ident(table)}${whereSql(filters, match)}) WHERE ${keyWhere(key)}`;
+}
+
+/** Counts the table's records with `key`, whatever the grid filters: is a
+ *  record the view does not show still in the data? */
+export function keyCountSql(table: string, key: RecordKey): string {
+  return `SELECT count(*) AS n FROM ${ident(table)} WHERE ${keyWhere(key)}`;
+}
+
 /** A header click: toggles the field's direction; with `add` (shift) it
  *  joins the keys as a sub-sort, else it becomes the only key. */
 export function nextSort(

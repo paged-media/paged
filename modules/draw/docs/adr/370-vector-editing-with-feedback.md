@@ -2,6 +2,8 @@
 
 - **Status:** Accepted 2026-11-14. Amended 2026-11-14: the Pathfinder previews its result through
   the engine's dry run (engine ADR 1310); see "Amendment (2026-11-14): the Pathfinder previews its result".
+  Amended 2026-12-18 (editor ADR 1248, Direct Layout 18.19): the shape modes keep the front path, and
+  the panel is Combine, Edit path and Convert; see "Amendment (2026-12-18): Combine".
 - **Scope:** the editor's half of drawing, which this module's machines drive:
   `apps/editor/packages/tools/src/handlers/pen-states.ts` and `pen-tool.ts` (the Pen's states, cursors,
   hints and the finish click), `apps/editor/packages/shell/src/overlays/precision-magnifier.tsx` and
@@ -123,3 +125,39 @@ preview can be made: a refused write (its reason shown) or a failed read. Tests:
 `apps/editor/apps/canvas/tests/e2e/draw-precision.spec.ts` (the preview's contours are the engine's
 dry run's, the consumed operand dashed, Divide's regions, the model and the history unchanged
 before the click, the click one undo step) and the engine's `paged-canvas` `it::dry_run`.
+
+## Amendment (2026-12-18): Combine
+
+Direct Layout 18.19 (editor ADR 1248). The Pathfinder's twenty-eight controls mixed multi-path
+operations with anchor editing and conversions. The panel has three tabs:
+
+- **Combine** (`pathfinder-combine.tsx`) lists the selected paths front to back by their real
+  stacking order, each with its name and fill. Four primary results follow: Union (both shapes),
+  Subtract (front − back), Intersect (overlap) and Exclude (outer areas). Choosing one previews it
+  on the canvas from the engine's dry run, and a line names the surviving style ("Keeps the front
+  path's Red fill."). Apply sends the write as one undo step; Cancel removes the preview and writes
+  nothing. Any document change runs the preview again, so reversing the stacking order changes the
+  previewed shape and fill at once. The six region verbs sit below as a gallery ("More
+  operations"); pointing at one previews it, and a click applies it.
+- **Edit path** holds the path verbs as typed core commands.
+- **Convert** holds the Convert shape and Corner seams.
+
+**The shape modes keep the front path.** They no longer keep the first selected. Point 6's "the
+first selected" made the result depend on click order, which the screen does not show. Both the
+panel and the `paged.pathfinder.*` commands read the order the same way the region verbs do:
+from the scene tree, front first (`runShapeMode` in `apps/editor/apps/canvas/src/commands/pathfinder-commands.ts`).
+The kept path receives the result in its own paint.
+
+**Placement.** The brief places the panel under Draw. The menu rows come from the placement tables
+and the menu migration table, so that move belongs to the menu track (MN-3). The Window row stays
+under Objects and images.
+
+**Tests.** `apps/editor/apps/canvas/test/panels/pathfinder-panel.dom.test.tsx` covers the following:
+- "DL-18.19": reverse the stacking order before Subtract, and the preview's kept path, shape and
+  surviving fill follow; Cancel leaves both paths, their anchors, fills, drop shadow and opacity
+  unchanged and writes nothing.
+- the tabs, the shape modes keeping the front path whatever the click order, and the gallery.
+
+`test/unit/commands/pathfinder-commands.test.ts` checks the commands.
+`tests/e2e/draw-precision.spec.ts` was changed to choose, Cancel and Apply; it has not been run in
+this change.

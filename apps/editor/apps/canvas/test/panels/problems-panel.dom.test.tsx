@@ -23,15 +23,21 @@
 // `host.diagnostics.set` does.
 
 import { afterEach, describe, expect, test } from "bun:test";
+import type { ElementId, Mutation } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
 import { ProblemsPanel } from "../../src/panels/review/problems-panel";
 import { problemsOf } from "../../src/panels/review/problems-store";
-import { operationFeedbackOf } from "@paged-media/shell";
+import { operationFeedbackOf, useFeedbackWiring } from "@paged-media/shell";
+import {
+  PICTURE_COMMAND_IDS,
+  buildPictureCommands,
+} from "../../src/commands/target-commands/picture";
 import { usePublicationIssuesSource } from "../../src/issues/publication-issues";
 import { richScene } from "./fixtures";
 import { OVERSET, checksDocument, withInter } from "./support/checks";
 import { structureIdml } from "./support/structure";
+import { greyPng } from "./support/png";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(() => {
@@ -40,6 +46,13 @@ afterEach(() => {
 
 /** The panel with the app's issue gatherer, as the canvas app mounts it. */
 function WithIssues() {
+  usePublicationIssuesSource();
+  return <ProblemsPanel />;
+}
+
+/** The panel, its issue gatherer and the editor's feedback wiring. */
+function WithIssuesAndFeedback() {
+  useFeedbackWiring();
   usePublicationIssuesSource();
   return <ProblemsPanel />;
 }
@@ -188,7 +201,9 @@ describe("Problems panel", () => {
     await h.settle();
     const preflight = () =>
       h.root.querySelector<HTMLElement>("[data-activity-preflight]")!;
-    expect(preflight().textContent).toBe("Preflight: 1 publication issue");
+    expect(preflight().textContent).toBe(
+      "Preflight: 1 publication issue, 1 overset story",
+    );
     await h.act(() =>
       operationFeedbackOf(h.scope).report({
         action: "Fit frame to content",
@@ -202,7 +217,9 @@ describe("Problems panel", () => {
     ]);
     await h.click(h.root.querySelector<HTMLElement>("[data-problem-dismiss]")!);
     expect(rows(h)).toEqual([]);
-    expect(preflight().textContent).toBe("Preflight: 1 publication issue");
+    expect(preflight().textContent).toBe(
+      "Preflight: 1 publication issue, 1 overset story",
+    );
   });
 
   // Editor ADR 1219 — UX audit F-02: an operation that failed and left an
@@ -259,5 +276,120 @@ describe("Problems panel", () => {
       "3 differences from the source file: see the compatibility report",
       "opened from a template",
     ]);
+  });
+
+  test("DL-22.15 — Refuse a fit command on a locked layer while one story is overset. Dismiss the refusal and confirm that the Preflight link still reports one story", async () => {
+    covers("panel:paged.problems", "command:paged.picture.fitImage");
+    const h = await mountPanel(WithIssuesAndFeedback, {
+      id: "paged.problems",
+      document: checksDocument(),
+    });
+    await withInter(h);
+    await h.act(() => h.client.mutate(OVERSET));
+    // A picture frame on page 1, on a layer of its own, then locked.
+    const m = async (mutation: unknown) => {
+      const r = await h.mutate(mutation as Mutation);
+      if (r.kind !== "mutationApplied") throw new Error(JSON.stringify(r));
+      return r;
+    };
+    const placed = await m({
+      op: "insertFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [72, 72, 272, 372] },
+    });
+    const frame = (placed as { payload: { createdId: ElementId } }).payload
+      .createdId;
+    await m({
+      op: "placeImage",
+      args: { elementId: String(frame.id), uri: "file:///photo.png" },
+    });
+    await m({
+      op: "replaceImageBytes",
+      args: { elementId: String(frame.id), bytes: Array.from(greyPng(40, 20)) },
+    });
+    await m({ op: "layerInsert", args: { position: 0, name: "Pictures" } });
+    const layers = (await h.client.collection("layers")) as Array<{
+      selfId: string;
+      name: string;
+    }>;
+    const layer = layers.find((l) => l.name === "Pictures")!.selfId;
+    const address = `${frame.kind}:${String(frame.id)}`;
+    await m({
+      op: "set",
+      args: {
+        address,
+        path: "itemLayer",
+        value: { type: "text", value: layer },
+      },
+    });
+    const lockLayer = (locked: boolean) =>
+      m({
+        op: "set",
+        args: {
+          address: `layer:${layer}`,
+          path: "layerLocked",
+          value: { type: "bool", value: locked },
+        },
+      });
+    await lockLayer(true);
+    // The app's Fit image, its refusals said as operation feedback.
+    h.registries.commands.register(
+      buildPictureCommands({
+        report: () => {
+          throw new Error("a lock refusal is operation feedback");
+        },
+        clear: () => {},
+        role: () => "author",
+        addressOf: (id) => `${id.kind}:${String(id.id)}`,
+        refuse: (report) => operationFeedbackOf(h.scope).report(report),
+      }).find((c) => c.id === PICTURE_COMMAND_IDS.fitImage)!,
+    );
+    await h.select([frame]);
+    const picture = async () =>
+      JSON.stringify(await h.get(address, "imageContentTransform"));
+    const before = await picture();
+    const preflight = () =>
+      h.root.querySelector<HTMLElement>("[data-activity-preflight]")!;
+    await h.settle();
+    expect(preflight().textContent).toBe(
+      "Preflight: 1 publication issue, 1 overset story",
+    );
+
+    // Fit image on the locked layer: refused, said, nothing changed.
+    await h.act(() =>
+      h.registries.commands.invoke(PICTURE_COMMAND_IDS.fitImage),
+    );
+    await h.settle();
+    expect(rows(h).map((r) => r.message)).toEqual([
+      "fit the picture: the Pictures layer is locked",
+    ]);
+    expect(await picture()).toBe(before);
+    // Still locked: no Retry.
+    expect(h.root.querySelector("[data-problem-retry]")).toBeNull();
+
+    // Dismiss it: the log is empty, the Preflight link still counts the
+    // overset story.
+    await h.click(h.root.querySelector<HTMLElement>("[data-problem-dismiss]")!);
+    expect(rows(h)).toEqual([]);
+    expect(preflight().textContent).toBe(
+      "Preflight: 1 publication issue, 1 overset story",
+    );
+    // Refused again, then the lock is removed: Retry appears while the
+    // frame still exists, and runs the fit on it.
+    await h.act(() =>
+      h.registries.commands.invoke(PICTURE_COMMAND_IDS.fitImage),
+    );
+    await h.settle();
+    expect(h.root.querySelector("[data-problem-retry]")).toBeNull();
+    await lockLayer(false);
+    for (
+      let i = 0;
+      i < 20 && !h.root.querySelector("[data-problem-retry]");
+      i++
+    )
+      await h.settle();
+    await h.click(h.root.querySelector<HTMLElement>("[data-problem-retry]")!);
+    await h.settle();
+    expect(rows(h)).toEqual([]);
+    expect(await picture()).not.toBe(before);
   });
 });

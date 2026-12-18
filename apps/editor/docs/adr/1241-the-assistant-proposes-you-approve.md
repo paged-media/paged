@@ -105,3 +105,23 @@ the script sent.
 Tests: `apps/canvas/test/panels/script-editor.dom.test.tsx` (the AI service stubbed: no request
 before Send, none after Cancel, every request asks again, the script goes only when ticked, the
 untouched example is not offered); `tests/ai-script.spec.ts` sends through the card.
+
+## Amendment 2 (2026-12-18): the device's checks are publication issues; Ask stays explicit
+
+Direct Layout track PN (PN-2, the brief's 22.02), see [ADR 1248](1248-direct-layout-decisions.md)
+("Deterministic checks live in the assistant" → "Checks are publication issues"). The Ask view no
+longer computes its own diagnosis (overset stories, low-resolution, missing images and fonts):
+those are the publication's issues ([ADR 1223](1223-publication-health-on-the-page.md)),
+gathered once for the editor. The view counts them, "checked on this device", with Show issues,
+which opens the panel where they are listed and fixed, overset text included. "Check text fit
+locally" (labelled Offline) reads from the engine whether the selected text, or every story,
+fits its frames; it works with no AI service. Neither is sent: the request's context names the
+selection only, not the document's issues.
+
+A request still waits at the review card. With a text range selected, the card lists the
+selected words ("the selected text: “The shape of paper” (4 words)") while Claude may read text.
+The review is for the selection it was made with: a change of the selection withdraws it, and
+the panel says that nothing was sent.
+
+Tests: `apps/canvas/test/panels/ai-assistant.dom.test.tsx` (`DL-22.02`: cancel at the review,
+the local fit check and an undone text edit send no request to the AI service).
