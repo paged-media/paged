@@ -26,7 +26,7 @@
 // overlay contribution registered only while the field is focused, its
 // lines the engine's line evidence of the selection's story range.
 
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
 import {
   onDocumentChange,
   type LineEvidence,
@@ -111,62 +111,11 @@ function useSelectionLines(): {
   return { lines: lines.lines, range: [range.id.start, range.id.end] };
 }
 
-/** The bracket, in page space. `label` names the leading it shows. */
-function bracketRender(label: string): ComponentType<OverlayProps> {
-  return function BaselineBracket(props: OverlayProps) {
-    const read = useSelectionLines();
-    const pair = read ? bracketLines(read.lines, read.range) : null;
-    const page = pair
-      ? props.pageRects.get(pair.to.pageId as PageId)
-      : undefined;
-    if (!pair || !page) return null;
-    const k = 1 / props.camera.scale;
-    const x = page.x + Math.min(pair.from.left, pair.to.left) - 6 * k;
-    const y0 = page.y + pair.from.baseline;
-    const y1 = page.y + pair.to.baseline;
-    const tick = 4 * k;
-    return (
-      <g
-        data-baseline-bracket=""
-        data-bracket-from={pair.from.baseline}
-        data-bracket-to={pair.to.baseline}
-        pointerEvents="none"
-      >
-        <path
-          d={`M ${x + tick} ${y0} H ${x} V ${y1} H ${x + tick}`}
-          fill="none"
-          stroke="var(--overlay-target)"
-          strokeWidth={1.25 * k}
-        />
-        <text
-          data-bracket-label=""
-          x={x - 4 * k}
-          y={(y0 + y1) / 2}
-          fontSize={10 * k}
-          textAnchor="end"
-          dominantBaseline="middle"
-          fill="var(--overlay-target)"
-        >
-          {label}
-        </text>
-      </g>
-    );
-  };
-}
-
-/** The leading field; while it is focused, the bracket on the canvas. */
-export function LeadingField(props: {
-  control: ControlContribution;
-  context: string;
-  placement: "bar" | "more";
-}) {
+/** What the bracket says: the inherited leading of a local override
+ *  ("Inherited 112 pt"), else the leading. */
+function useBracketLabel(): string {
   const strings = useStrings();
-  const registries = useRegistries();
-  const [focused, setFocused] = useState(false);
-  const field = useObjectField({
-    path: "characterLeading",
-    scope: "content",
-  });
+  const field = useObjectField({ path: "characterLeading", scope: "content" });
   const provenance = usePropertyProvenance("characterLeading", {
     addresses: field.addresses,
     scope: "content",
@@ -184,21 +133,70 @@ export function LeadingField(props: {
       : strings.t(TEXT.leadingAuto);
   };
   const current = "value" in field.state ? field.state.value : null;
-  const label =
-    standing?.kind === "local"
-      ? strings.t(TEXT.bracketInherited, { value: shown(standing.inherited) })
-      : shown(current);
+  return standing?.kind === "local"
+    ? strings.t(TEXT.bracketInherited, { value: shown(standing.inherited) })
+    : shown(current);
+}
+
+/** The bracket, in page space, over the selection's first baselines. */
+function BaselineBracket(props: OverlayProps) {
+  const label = useBracketLabel();
+  const read = useSelectionLines();
+  const pair = read ? bracketLines(read.lines, read.range) : null;
+  const page = pair ? props.pageRects.get(pair.to.pageId as PageId) : undefined;
+  if (!pair || !page) return null;
+  const k = 1 / props.camera.scale;
+  const x = page.x + Math.min(pair.from.left, pair.to.left) - 6 * k;
+  const y0 = page.y + pair.from.baseline;
+  const y1 = page.y + pair.to.baseline;
+  const tick = 4 * k;
+  return (
+    <g
+      data-baseline-bracket=""
+      data-bracket-from={pair.from.baseline}
+      data-bracket-to={pair.to.baseline}
+      pointerEvents="none"
+    >
+      <path
+        d={`M ${x + tick} ${y0} H ${x} V ${y1} H ${x + tick}`}
+        fill="none"
+        stroke="var(--overlay-target)"
+        strokeWidth={1.25 * k}
+      />
+      <text
+        data-bracket-label=""
+        x={x - 4 * k}
+        y={(y0 + y1) / 2}
+        fontSize={10 * k}
+        textAnchor="end"
+        dominantBaseline="middle"
+        fill="var(--overlay-target)"
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
+/** The leading field; while it is focused, the bracket on the canvas. */
+export function LeadingField(props: {
+  control: ControlContribution;
+  context: string;
+  placement: "bar" | "more";
+}) {
+  const registries = useRegistries();
+  const [focused, setFocused] = useState(false);
   const overlays = registries.overlays;
   useEffect(() => {
     if (!focused) return;
     const reg = overlays.register({
       id: BASELINE_BRACKET_OVERLAY,
-      render: bracketRender(label),
+      render: BaselineBracket,
       // Over the text, under the selection chrome (200).
       z: 150,
     });
     return () => reg.dispose();
-  }, [focused, overlays, label]);
+  }, [focused, overlays]);
   return (
     <span
       data-leading-field=""

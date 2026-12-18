@@ -622,7 +622,9 @@ export function ThreadingController() {
       const { clientX, clientY } = e;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        const mine = ++asked;
+        // Not `++`: the React Compiler does not lower it here (ADR 229).
+        asked = asked + 1;
+        const mine = asked;
         void hover(clientX, clientY).then((d) => {
           if (mine !== asked) return;
           const key = JSON.stringify(d);
@@ -636,7 +638,7 @@ export function ThreadingController() {
     return () => {
       window.removeEventListener("pointermove", onMove, true);
       if (frame) cancelAnimationFrame(frame);
-      asked++;
+      asked = asked + 1;
       setDestination(null);
     };
   }, [cursorLoaded, root, setDestination]);
