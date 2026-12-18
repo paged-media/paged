@@ -223,6 +223,42 @@ describe("command search: the inspector's fields", () => {
     ).toEqual({ type: "text", value: h.scene.paragraphStyle });
   });
 
+  // The selected words are addressed in story characters. A content
+  // offset counts UTF-8 bytes, so past "ö" (one character, two bytes) it is
+  // one more than the character it stands at.
+  test("a character style found by search applies to the selected words, past a non-ASCII letter", async () => {
+    const h = await mount(false);
+    const storyId = h.scene.storyId;
+    // "Hello world" becomes "Hellö world".
+    await h.mutate({
+      op: "deleteRange",
+      args: { storyId, start: 4, end: 5 },
+    } as never);
+    await h.mutate({
+      op: "insertText",
+      args: { storyId, offset: 4, text: "ö" },
+    } as never);
+    // "world": content 7–12, story characters 6–11.
+    await h.selectText(storyId, 7, 12);
+    const value = `search:${STYLES_SEARCH_PROVIDER}:character:${h.scene.characterStyle}`;
+    await search(h, "bold", value);
+    const row = document.body.querySelector<HTMLElement>(
+      `[cmdk-item][data-value="${value}"]`,
+    )!;
+    const mark = h.mark();
+    act(() => {
+      fireEvent.click(row);
+    });
+    await waitFor(() => expect(h.mutations(mark).length).toBe(1));
+    await h.settle();
+    const style = (a: number, b: number) =>
+      h.get(`storyRange:${storyId}@${a}..${b}`, "appliedCharacterStyle");
+    const bold = { type: "text", value: h.scene.characterStyle };
+    expect(await style(6, 11)).toEqual(bold);
+    // "S", the second paragraph's first character.
+    expect(await style(11, 12)).not.toEqual(bold);
+  });
+
   test("Escape closes the palette and puts the selection back as it was", async () => {
     const h = await mount(false);
     await h.caret(h.scene.storyId, 3);
