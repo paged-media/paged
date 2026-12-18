@@ -347,16 +347,17 @@ describe("[image.ml.generate-image] the Tier B commands (payload carries the pro
     expect(k.opened.slice(before)).toEqual(["paged.generate-image"]);
     // Inside the image it is the image's own generator again, and after
     // leaving it the page's.
-    image.onEnter?.({
+    const entered = {
       type: "rasterImage",
       id: { kind: "rectangle", id: "u1" },
-    } as never);
+    } as never;
+    image.onEnter?.(entered);
     before = k.opened.length;
     await k.run(`${C}.generateImage`);
     expect(k.opened.slice(before)).toEqual([
       "media.paged.image.panel.adjustments",
     ]);
-    image.onExit?.();
+    image.onExit?.(entered);
     before = k.opened.length;
     await k.run(`${C}.generateImage`);
     expect(k.opened.slice(before)).toEqual(["paged.generate-image"]);
