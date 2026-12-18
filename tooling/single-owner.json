@@ -467,8 +467,7 @@
         "modules/slide/packages/slide-bundle/src/panels/slides-panel.tsx",
         "modules/slide/packages/slide-bundle/src/views/slide-master.tsx",
         "modules/slide/packages/slide-bundle/src/views/slide-sorter.tsx",
-        "modules/web/packages/web-bundle/src/panels/web-source-panel.tsx",
-        "platform/shared/panel-kit/test/controls.dom.test.tsx"
+        "modules/web/packages/web-bundle/src/panels/web-source-panel.tsx"
       ]
     },
     {

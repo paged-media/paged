@@ -135,7 +135,7 @@ describe("DL-11.34 — Destructive confirmation", () => {
     const [selected, setSelected] = React.useState("Spring");
     return (
       <div>
-        <select
+        <FieldSelect
           aria-label="Show"
           value={selected}
           onChange={(e) => setSelected(e.target.value)}
@@ -145,7 +145,7 @@ describe("DL-11.34 — Destructive confirmation", () => {
               {s}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <ul>
           {shows.map((s) => (
             <li key={s} data-show={s}>
