@@ -32,10 +32,15 @@ import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import { frameTextRange } from "../../state/frame-text";
+import { useOptionalRegistries } from "../../state/registries-context";
 import { useOptionalSelection } from "../../state/selection-context";
+import { useOptionalTableSelection } from "../../state/table-selection-context";
 import { CONTROL_BAR as M } from "./messages";
 
 type Client = NonNullable<ReturnType<typeof useOptionalCanvasClient>>;
+
+/** The table's "Select cell" (the host's table commands). */
+const SELECT_CELL = "paged.table.selectCell";
 
 interface StoryText {
   paragraphs: Array<{ runs: Array<{ text: string }> }>;
@@ -143,7 +148,12 @@ function useTargetText(): string {
   useEffect(() => {
     const { ids: list, content: sel } = JSON.parse(key) as {
       ids: ElementId[];
-      content: { storyId: string; start: number; end: number } | null;
+      content: {
+        storyId: string;
+        start: number;
+        end: number;
+        cell?: unknown;
+      } | null;
     };
     let live = true;
     void (async () => {
@@ -157,7 +167,10 @@ function useTargetText(): string {
               strings.t(M.textName),
             )
           : strings.t(M.textName);
-        if (sel.end > sel.start) {
+        if (sel.cell) {
+          // The story's content read carries no cell text: no count (09.21).
+          next = strings.t(M.targetInCell, { name });
+        } else if (sel.end > sel.start) {
           const story = await readStory(client, sel.storyId);
           const count = story
             ? countWords(rangeText(story, sel.start, sel.end))
@@ -186,6 +199,83 @@ function useTargetText(): string {
   return text || strings.t(M.targetDocument);
 }
 
+/** The Cell | Cell text switch (09.21), for a caret or text in a table
+ *  cell, or one cell selected as a cell: up, the table's own "Select
+ *  cell" (the caret leaves, the cell is selected); down, a caret at the
+ *  start of the cell's text. */
+function CellLevelSwitch() {
+  const strings = useStrings();
+  const registries = useOptionalRegistries();
+  const tables = useOptionalTableSelection();
+  const contentCtx = useOptionalContentSelection();
+  const content = contentCtx?.contentSelection ?? null;
+  const cell = tables?.cell ?? null;
+  const oneCell =
+    !!cell &&
+    (!cell.focus ||
+      (cell.focus.row === cell.row && cell.focus.col === cell.col));
+  if (!contentCtx || !(content?.cell || (oneCell && !content))) return null;
+  const level = content ? "text" : "cell";
+  const toCell = () =>
+    void registries?.commands.invoke(SELECT_CELL).catch(() => {});
+  const toText = () => {
+    if (!cell) return;
+    contentCtx.setContentSelection({
+      storyId: cell.storyId,
+      start: 0,
+      end: 0,
+      cell: { tableId: cell.tableId, row: cell.row, col: cell.col },
+    } as never);
+  };
+  return (
+    <LevelSwitch
+      label={strings.t(M.targetCellLevel)}
+      level={level}
+      levels={[
+        ["cell", strings.t(M.targetCell), toCell],
+        ["text", strings.t(M.targetCellText), toText],
+      ]}
+    />
+  );
+}
+
+/** The levels of a target, the current one checked. */
+function LevelSwitch(props: {
+  label: string;
+  level: string;
+  levels: ReadonlyArray<readonly [string, string, () => void]>;
+}) {
+  return (
+    <span
+      role="radiogroup"
+      aria-label={props.label}
+      data-bar-target-level={props.level}
+      style={segmentsStyle}
+    >
+      {props.levels.map(([l, name, go]) => (
+        <button
+          key={l}
+          type="button"
+          role="radio"
+          aria-checked={props.level === l}
+          data-target-level={l}
+          onClick={go}
+          style={{
+            ...segmentStyle,
+            background:
+              props.level === l ? "var(--selected-bg)" : "transparent",
+            color:
+              props.level === l ? "var(--pg-primary)" : "var(--pg-muted-fg)",
+            fontWeight: props.level === l ? 600 : 400,
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 /** The Frame | Text switch, for one text frame or text inside one. */
 function TextLevelSwitch() {
   const strings = useStrings();
@@ -202,6 +292,7 @@ function TextLevelSwitch() {
       : undefined;
   if (!client || !selection || !contentCtx) return null;
   if (!content && !frame?.storyId) return null;
+  if (content?.cell) return null;
   const level = content ? "text" : "frame";
 
   // Into the frame's own text: its first line, not the story's start
@@ -234,31 +325,14 @@ function TextLevelSwitch() {
   };
 
   return (
-    <span
-      role="radiogroup"
-      aria-label={strings.t(M.targetLevel)}
-      data-bar-target-level={level}
-      style={segmentsStyle}
-    >
-      {(["frame", "text"] as const).map((l) => (
-        <button
-          key={l}
-          type="button"
-          role="radio"
-          aria-checked={level === l}
-          data-target-level={l}
-          onClick={l === "frame" ? toFrame : toText}
-          style={{
-            ...segmentStyle,
-            background: level === l ? "var(--selected-bg)" : "transparent",
-            color: level === l ? "var(--pg-primary)" : "var(--pg-muted-fg)",
-            fontWeight: level === l ? 600 : 400,
-          }}
-        >
-          {strings.t(l === "frame" ? M.targetFrame : M.targetText)}
-        </button>
-      ))}
-    </span>
+    <LevelSwitch
+      label={strings.t(M.targetLevel)}
+      level={level}
+      levels={[
+        ["frame", strings.t(M.targetFrame), toFrame],
+        ["text", strings.t(M.targetText), toText],
+      ]}
+    />
   );
 }
 
@@ -271,6 +345,7 @@ export function BarTarget() {
         {text}
       </span>
       <TextLevelSwitch />
+      <CellLevelSwitch />
     </span>
   );
 }

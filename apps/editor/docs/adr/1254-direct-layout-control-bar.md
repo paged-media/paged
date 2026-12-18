@@ -297,6 +297,14 @@ Evidence: `apps/canvas/test/control-bar/place-cursor.dom.test.tsx` (DL-09.25),
 - **Into a frame's text.** Edit text and the target's Text level put the caret at the start
   of that frame's own text (`frameTextRange`, shared with the Character panel), not at the
   story's start.
+- **Table text (09.21).** A caret or text in a table cell keeps the `cell` context (the cell
+  range's, `paged.layout.cellRange`, is CB-2a's). Its module, `text/cell.tsx`, comes first:
+  the cell's A1 name (the table commands' `tableCellLabel`) and Select cell, the table's own
+  `paged.table.selectCell` (the caret leaves, the cell is selected and the cell range's bar
+  follows). Every text group applies in a cell, Next text included (ADR 236, amended). The
+  target chip's level switch reads Cell | Cell text there: Cell runs Select cell, Cell text puts
+  the caret at the start of the cell's text; with one cell selected as a cell it reads Cell.
+  The chip counts no words in a cell (the story's content read carries no cell text).
 - **Opening.** The loading state counts the font alerts of its own load and, while the
   composition runs, offers `cancelDocumentLoad`: the engine stops (`cancelLoad`) and the
   editor forgets the document; a step of another document is not the load's.
@@ -309,5 +317,5 @@ Evidence: `apps/canvas/test/control-bar/place-cursor.dom.test.tsx` (DL-09.25),
   fallback is not named. Preview — First spread on the opening bar is not built.
 
 Evidence: `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` (DL-09.13, 09.14, 09.16,
-09.17, 09.18, 09.19, 09.75), `packages/shell/test/stores/document-load-cancel.test.ts`
+09.17, 09.18, 09.19, 09.75), `apps/canvas/test/control-bar/table-text.dom.test.tsx` (DL-09.21), `packages/shell/test/stores/document-load-cancel.test.ts`
 (DL-09.02), `packages/shell/test/cockpit/loaded-thread.dom.test.tsx` (DL-09.15).

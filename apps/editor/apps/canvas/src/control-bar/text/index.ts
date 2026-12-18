@@ -20,9 +20,11 @@
 // context, gathered here for `registerHostControls`.
 //
 //   paged.layout.text, .cell, .caret  ./range (09.16–09.19, 09.75)
+//   paged.layout.cell                 ./cell (09.21)
 //   paged.layout.textFrame, .overset  ./frame (09.13, 09.14)
 //   paged.layout.thread               ./thread (09.15)
 
+import { cellContribution } from "./cell";
 import { frameContribution } from "./frame";
 import type { TextBarContribution } from "./kit";
 import { rangeContribution } from "./range";
@@ -30,6 +32,7 @@ import { threadContribution } from "./thread";
 
 export function textContextContributions(): TextBarContribution {
   const parts = [
+    cellContribution(),
     rangeContribution(),
     frameContribution(),
     threadContribution(),

@@ -45,6 +45,12 @@ export const TEXT = defineMessages("app.textControls", {
   featureOff: "Off",
   featureMixed: "Mixed",
   textFrame: "Text frame",
+  cellText: "Cell text",
+  cell: "Cell",
+  cellTitle: "The table cell this text is in",
+  selectCell: "Select cell",
+  selectCellTitle:
+    "Select the cell this text is in: its fill, borders and neighbours (the caret leaves)",
   editText: "Edit text",
   editTextTitle: "Put the caret at the start of this frame's own text",
   columns: "Columns",
