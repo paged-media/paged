@@ -161,9 +161,9 @@ export function BarPropertyField({
           onCommit={commit ? (v) => void commit(v) : undefined}
           draft={draft?.text ?? null}
           onDraft={setText}
-          {...(standing && standing.state !== "mixed"
-            ? { state: standing }
-            : {})}
+          // The standing as every surface gives it, a mixed one with its
+          // count ("Mixed: 2 different values").
+          {...(standing ? { state: standing } : {})}
           {...(reset && local ? { onReset: () => void reset() } : {})}
           dataAttributes={{ "data-control-field": control.id }}
         />
