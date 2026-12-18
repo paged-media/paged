@@ -204,7 +204,7 @@ async function pencilWithPreset() {
 
 describe("DL-09.35 — Temporary pan (Space during a Pencil stroke)", () => {
   test("DL-09.35 — Space mid-stroke gives the Hand at once and pans with the pointer, recording nothing; let go, the Pencil goes on with the same stroke and its preset: one path with the points from before and after the pan", async () => {
-    covers(`tool:${PENCIL}`, `tool:${HAND}`);
+    covers("tool:paged.tool.pencil", "tool:paged.tool.hand");
     const { m, d, before } = await pencilWithPreset();
     const preset = pencilOptions(m);
     expect(preset).toEqual({
@@ -276,7 +276,7 @@ describe("DL-09.35 — Temporary pan (Space during a Pencil stroke)", () => {
   });
 
   test("DL-09.35 — let go of the pointer while the Hand pans: the stroke commits as drawn, ending where it stopped; letting Space go gives back the Pencil with nothing pending", async () => {
-    covers(`tool:${PENCIL}`, `tool:${HAND}`);
+    covers("tool:paged.tool.pencil", "tool:paged.tool.hand");
     const { m, d, before } = await pencilWithPreset();
     await d.down(d.client(A));
     await d.drag(d.client(B));
@@ -301,7 +301,7 @@ describe("DL-09.35 — Temporary pan (Space during a Pencil stroke)", () => {
   });
 
   test("DL-09.35 — Escape while the Hand holds a stroke cancels the stroke: nothing is drawn", async () => {
-    covers(`tool:${PENCIL}`, `tool:${HAND}`);
+    covers("tool:paged.tool.pencil", "tool:paged.tool.hand");
     const { m, d, before } = await pencilWithPreset();
     await d.down(d.client(A));
     await d.drag(d.client(B));
@@ -318,7 +318,7 @@ describe("DL-09.35 — Temporary pan (Space during a Pencil stroke)", () => {
   });
 
   test("DL-09.35 — the window losing focus while the Hand holds a stroke cancels the stroke and gives the Pencil back", async () => {
-    covers(`tool:${PENCIL}`, `tool:${HAND}`);
+    covers("tool:paged.tool.pencil", "tool:paged.tool.hand");
     const { m, d, before } = await pencilWithPreset();
     await d.down(d.client(A));
     await d.drag(d.client(B));
@@ -339,7 +339,7 @@ describe("DL-09.35 — Temporary pan (Space during a Pencil stroke)", () => {
 
 describe("D-09 — a drag whose handler declares no lossless suspension", () => {
   test("D-09 — Space during a Rectangle drag waits until the drag settles: the drag keeps its tool and draws, then the Hand is in hand", async () => {
-    covers(`tool:${RECTANGLE}`, `tool:${HAND}`);
+    covers("tool:paged.tool.rectangle", "tool:paged.tool.hand");
     const m = (c = await mountCanvas(gestureFixture("targets")));
     await m.g.tool(RECTANGLE).zoom(1).settle();
     const d = driver(m);
