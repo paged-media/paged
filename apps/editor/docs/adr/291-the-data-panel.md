@@ -287,3 +287,18 @@ records: `modules/data/packages/data-bundle/test/perf/perf-budgets-door.spec.ts`
 group, a page's own cells) and `test/panels/data-panel.dom.test.tsx` (the grid: two queries, at
 most 40 rows drawn). Every row is still read by the store, so the time grows: at 100,000 records
 the slowest read, the last page, took 163 ms on the machine that measured it.
+
+## Amendment 2026-12-18: the Records table keeps its record by key and names its output set
+
+Direct Layout track PN (PN-2, the brief's 22.06), see
+[ADR 1248](1248-direct-layout-decisions.md). Over a query that names its records by a key (data
+ADR 568), the record chosen in the grid is held by its key, not its row: a filter, a sort or a
+refresh of the source in another order finds it again (`recordAtSql`, one cell whatever the
+table's size), the arrow keys move on from where it stands now, and the grid scrolls to it.
+When the view does not show it, the table says whether the filter hides it or the data no
+longer has its key, with Clear. The key columns are frozen at the start of the grid and stay in
+view as it scrolls sideways ("Freeze id", on by default). Under a query's toolbar, the output
+set counts the query's records without the grid's filter; while a filter is on, the table says
+that it changes the table only and all of them will publish.
+
+- Tests: `apps/canvas/test/panels/records-table.dom.test.tsx` (`DL-22.06`).

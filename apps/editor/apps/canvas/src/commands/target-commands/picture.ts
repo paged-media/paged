@@ -48,6 +48,7 @@
 
 import {
   DIRECT_SELECT_TOOL_ID,
+  lockRefusalOf,
   elementSupportsPathEdit,
   imageContentLevelOf,
   imageEditorOf,
@@ -91,20 +92,32 @@ const LINKS_PANEL = "paged.links";
 export type PictureFit = "Proportionally" | "FillProportionally";
 
 /** Fit each frame's picture by `mode` with the engine's fitting (one
- *  undo step per frame). The refusals in words, empty when all fitted. */
+ *  undo step per frame). The frames the engine did not fit, with its
+ *  words; empty when all fitted. `paged.fitFrame` answers false for a
+ *  write the document refused (a locked layer, say), which the script
+ *  turns into an error so a refusal is never a silent success. */
 export async function fitPictures(
   client: Pick<CanvasClient, "executeScript">,
-  addresses: readonly string[],
+  frames: readonly { id: ElementId; address: string }[],
   mode: PictureFit,
-): Promise<string[]> {
-  const refusals: string[] = [];
-  for (const address of addresses) {
+): Promise<{ id: ElementId; error: string }[]> {
+  const refusals: { id: ElementId; error: string }[] = [];
+  for (const frame of frames) {
     const reply = await client.executeScript(
-      `paged.fitFrame(${JSON.stringify(address)}, ${JSON.stringify(mode)})`,
+      `if (!paged.fitFrame(${JSON.stringify(frame.address)}, ${JSON.stringify(mode)})) throw new Error("the document refused the fit");`,
     );
-    if (reply.error) refusals.push(reply.error);
+    if (reply.error) refusals.push({ id: frame.id, error: reply.error });
   }
   return refusals;
+}
+
+/** The frames a fit acts on: the ones a Retry names (`{ targets }`), else
+ *  the selected frames that show a picture. */
+function fitTargets(paged: PagedEditor, payload: unknown): ElementId[] {
+  const targets = (payload as { targets?: unknown } | undefined)?.targets;
+  return Array.isArray(targets)
+    ? (targets as ElementId[])
+    : pictureFrames(paged);
 }
 
 /** The one selected frame, when it shows a picture. */
@@ -146,26 +159,54 @@ export function buildPictureCommands(
         ? v
         : (panelApplicability(state, panelId) ?? HERE);
     };
-  const fit = (mode: PictureFit) => async (paged: PagedEditor) => {
-    deps.clear();
-    const addresses = pictureFrames(paged).map((id) => deps.addressOf(id));
-    for (const refusal of await fitPictures(paged.client, addresses, mode))
-      deps.report("error", refusal);
-  };
+  // A refused fit (Direct Layout 22.15) is said as an operation's
+  // refusal: what, why (a lock names whose and its remedy), that nothing
+  // changed, and Retry on the same frames once they are free.
+  const fit =
+    (mode: PictureFit, command: string) =>
+    async (paged: PagedEditor, payload?: unknown) => {
+      deps.clear();
+      const frames = fitTargets(paged, payload).map((id) => ({
+        id,
+        address: deps.addressOf(id),
+      }));
+      const refused = await fitPictures(paged.client, frames, mode);
+      if (refused.length === 0) return;
+      const lock = deps.refuse
+        ? await lockRefusalOf(paged.client, refused[0]!.id)
+        : null;
+      if (!lock || !deps.refuse) {
+        for (const r of refused) deps.report("error", r.error);
+        return;
+      }
+      const action = t(mode === "Proportionally" ? M.fitAction : M.fillAction);
+      const targets = refused.map((r) => r.id);
+      deps.refuse({
+        action,
+        outcome: "blocked",
+        reason: lock.reason,
+        document: "unchanged",
+        ...(lock.remedy ? { remedy: lock.remedy } : {}),
+        detail: refused.map((r) => r.error).join("\n"),
+        source: "paged.picture",
+        key: `paged.picture|${command}`,
+        retry: { command, args: { targets }, targets },
+      });
+    };
   return asContributions([
     {
       id: PICTURE_COMMAND_IDS.fitImage,
       title: t(M.fitImage),
       category: "Object",
       applicability: anyPicture,
-      handler: fit("Proportionally"),
+      handler: fit("Proportionally", PICTURE_COMMAND_IDS.fitImage),
     },
     {
       id: PICTURE_COMMAND_IDS.fillFrame,
       title: t(M.fillFrame),
       category: "Object",
       applicability: anyPicture,
-      handler: fit("FillProportionally"),
+      handler: fit("FillProportionally", PICTURE_COMMAND_IDS.fillFrame),
     },
     {
       id: PICTURE_COMMAND_IDS.crop,

@@ -33,6 +33,8 @@ export const M = defineMessages("app.targetCommands", {
   // ── picture ─────────────────────────────────────────────────────
   fitImage: "Fit image",
   fillFrame: "Fill frame",
+  fitAction: "fit the picture",
+  fillAction: "fill the frame with the picture",
   crop: "Crop picture…",
   replaceImage: "Replace picture…",
   editImage: "Edit image",

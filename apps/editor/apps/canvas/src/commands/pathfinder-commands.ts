@@ -28,16 +28,20 @@
 // panel's buttons call `runShapeMode` / `runRegionVerb`, and the commands
 // below call the same two functions.
 //
-//  1. SHAPE MODES (Unite / Subtract / Intersect / Exclude) take the FIRST
-//     selected object as the kept target: it receives the result, the rest
-//     are consumed. One `pathfinderBoolean`, one undo step.
+//  1. SHAPE MODES (Unite / Subtract / Intersect / Exclude) keep the FRONT
+//     object by real stacking order: it receives the result in its own
+//     paint, the rest are consumed, so Subtract is front − back (Direct
+//     Layout 18.19; until 2026-12-18 the first selected was kept, which made
+//     the result depend on click order). One `pathfinderBoolean`, one undo
+//     step.
 //  2. THE REGION VERBS (Divide / Trim / Merge / Crop / Outline / Minus
-//     back) take `elementIds` TOP-TO-BOTTOM, index 0 frontmost. Selection
-//     order is CLICK order, not stacking order, so the real z is read from
-//     the scene tree (leaves come back in paint order, back to front) and
-//     reversed. A selection made bottom-up would otherwise invert Crop's
-//     cookie cutter and Minus back's survivor. An unreadable tree leaves
-//     click order in place rather than aborting.
+//     back) take `elementIds` TOP-TO-BOTTOM, index 0 frontmost.
+//  Both read the order the same way: selection order is CLICK order, not
+//  stacking order, so the real z is read from the scene tree (leaves come
+//  back in paint order, back to front) and reversed. A selection made
+//  bottom-up would otherwise invert Crop's cookie cutter, Minus back's
+//  survivor and Subtract's direction. An unreadable tree leaves click order
+//  in place rather than aborting.
 //  3. THE ENGINE'S REFUSAL IS SHOWN, in words: the arrangement is capped at
 //     1000 inputs and 100 000 faces behind a work budget, and refused past
 //     any of them, never truncated. Both functions answer the sentence (or
@@ -167,14 +171,14 @@ export interface PathfinderDeps {
   setSelection: (ids: ElementId[]) => Promise<void>;
 }
 
-/** The write a shape mode makes over `selection` (first = kept), or null
- *  with fewer than two: what the click sends and what its preview
- *  dry-runs (engine ADR 1310), one value for both. */
+/** The write a shape mode makes over `ordered` (top to bottom: the first,
+ *  the front, is kept), or null with fewer than two: what the click sends
+ *  and what its preview dry-runs (engine ADR 1310), one value for both. */
 export function shapeModeMutation(
-  selection: readonly ElementId[],
+  ordered: readonly ElementId[],
   kind: PathfinderKind,
 ): Mutation | null {
-  const [kept, ...others] = selection;
+  const [kept, ...others] = ordered;
   if (!kept || others.length === 0) return null;
   return { op: "pathfinderBoolean", args: { kept, others, kind } } as Mutation;
 }
@@ -187,17 +191,33 @@ export function regionVerbMutation(
   return { op: verb, args: { elementIds: [...ordered] } } as Mutation;
 }
 
-/** One shape mode over the selection (first = kept). Answers the engine's
- *  refusal in words, or null. Fewer than two selected: nothing sent. */
+/** `selection` top to bottom by the real stacking order; an unreadable
+ *  tree leaves click order. */
+async function byStacking(
+  deps: PathfinderDeps,
+  selection: readonly ElementId[],
+): Promise<ElementId[]> {
+  try {
+    return topToBottom(selection, paintOrder(await deps.client.sceneTree()));
+  } catch {
+    return [...selection];
+  }
+}
+
+/** One shape mode over the selection, the front object kept. Answers the
+ *  engine's refusal in words, or null. Fewer than two selected: nothing
+ *  sent. */
 export async function runShapeMode(
   deps: PathfinderDeps,
   kind: PathfinderKind,
   label: string,
 ): Promise<string | null> {
   const selection = deps.getSelection();
-  const mutation = shapeModeMutation(selection, kind);
+  if (selection.length < 2) return null;
+  const ordered = await byStacking(deps, selection);
+  const mutation = shapeModeMutation(ordered, kind);
   if (!mutation) return null;
-  const kept = selection[0]!;
+  const kept = ordered[0]!;
   const reply = await deps.client.mutate(mutation);
   const refusal = refusalOf(reply, label);
   // The kept object holds the result: it stays selected.
@@ -213,12 +233,7 @@ export async function runRegionVerb(
 ): Promise<string | null> {
   const selection = deps.getSelection();
   if (selection.length < 2) return null;
-  let ordered = [...selection];
-  try {
-    ordered = topToBottom(selection, paintOrder(await deps.client.sceneTree()));
-  } catch {
-    // An unreadable tree leaves click order in place.
-  }
+  const ordered = await byStacking(deps, selection);
   const reply = await deps.client.mutate(regionVerbMutation(ordered, verb));
   const refusal = refusalOf(reply, label);
   // The verbs consume, replace and mint objects; naming a survivor would be

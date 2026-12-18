@@ -300,6 +300,8 @@ test.describe("ML service — Settings ▸ Models and the ML doors", () => {
     await expect(gen).toBeVisible();
     await gen.locator("[data-generate-prompt]").fill("a green card");
     await gen.locator('[data-action="generate-image"]').click();
+    // A preview first (Direct Layout 18.08); Place writes it.
+    await gen.locator('[data-action="generate-place"]').click();
     await expect(gen.locator("[data-generate-status]")).toHaveAttribute(
       "data-generate-status",
       "done",

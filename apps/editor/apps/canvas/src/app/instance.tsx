@@ -43,6 +43,10 @@ import type {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { completeJob, jobSessionOf } from "../embed/job-scope";
+import {
+  submitApplicability,
+  type SubmitGate,
+} from "../panels/data/template/submit-gate";
 import type {
   SubmitAck,
   SubmitRequest,
@@ -184,6 +188,9 @@ async function mayLeave(
 export function hostCommands(
   actions: HostActions,
   scope?: EditorScope,
+  /** Direct Layout 22.19 — what the template still lacks: Submit is
+   *  offered once every required field holds a value and fits. */
+  gate: SubmitGate | null = null,
 ): CommandContribution[] {
   const out: CommandContribution[] = [];
   const { submit, close, back } = actions;
@@ -191,6 +198,7 @@ export function hostCommands(
     out.push({
       id: "paged.host.submit",
       title: t(HOST.submit),
+      applicability: () => submitApplicability(gate),
       // Editor ADR 1253 — an embedded editor's Submit goes through its job
       // session: one request for the approved proof, never two.
       handler: () => {
