@@ -4302,7 +4302,7 @@
       "reg": "paged.actions",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "actions-panel.tsx",
       "delta": "Active step list and skipped-event count. Mark selection vs recorded object. Keep the existing preview."
     },
@@ -4428,7 +4428,7 @@
       "reg": "paged.journal",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "journal-panel.tsx",
       "delta": "Help → Diagnostics wide view. Keep the blind-spot ledger."
     },
@@ -4512,7 +4512,7 @@
       "reg": "paged.review-inspector",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "cockpit/mode-inspectors.tsx:323",
       "delta": "ComingSoon card. Route to Comments and ADR 1234 compare. No collaboration backend."
     },
