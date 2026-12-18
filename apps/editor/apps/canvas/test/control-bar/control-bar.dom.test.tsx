@@ -205,12 +205,17 @@ describe("DL-09.03 — the document, nothing selected: Go to by folio; Bleed is 
     await press(h, bleed());
     expect(bleed().hasAttribute("data-on")).toBe(false);
     expect(h.mutations(from)).toEqual([]);
-    // No object, text or tool controls.
+    // No object, text or tool controls: the new objects' defaults
+    // (Direct Layout 09.26) are the document's.
     expect(
       [...b.querySelectorAll(":scope > [data-bar-entry]")].map((e) =>
         e.getAttribute("data-bar-entry"),
       ),
-    ).toEqual(["paged.layout.pages", "paged.layout.view"]);
+    ).toEqual([
+      "paged.layout.pages",
+      "paged.layout.newObjects",
+      "paged.layout.view",
+    ]);
   });
 });
 
@@ -221,8 +226,9 @@ describe("the bar in its contexts", () => {
     expect(bar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.object);
     expect(entries(h)).toEqual([
       "paged.layout.transform",
-      "paged.layout.rotationOpacity",
+      "paged.layout.fill",
       "paged.layout.stroke",
+      "paged.layout.rotationOpacity",
       "paged.layout.arrange",
     ]);
     // The stroke's weight is on the bar; its ↗ opens the Stroke panel,
@@ -275,7 +281,7 @@ describe("the bar in its contexts", () => {
     expect((align[0] as { kind: string }).kind).toBe("left");
   });
 
-  test("a locked object: the locked group first, Unlock all on spread", async () => {
+  test("a locked object: the locked group first, with the lock's reason and its unlock", async () => {
     const h = await mount();
     await h.select([h.scene.locked]);
     await h.settle();
@@ -285,8 +291,10 @@ describe("the bar in its contexts", () => {
     ]);
     expect(entries(h)[0]).toBe("paged.layout.locked");
     expect(
-      bar(h).querySelector('[data-command="paged.object.unlockAllOnSpread"]'),
-    ).not.toBeNull();
+      bar(h)
+        .querySelector('[data-control-field="lock-action"] [data-lock-action]')!
+        .getAttribute("data-lock-action"),
+    ).toBe("unlockItem");
   });
 
   test("a text range: the target chip counts the words, and Frame | Text moves between the frame and its text", async () => {

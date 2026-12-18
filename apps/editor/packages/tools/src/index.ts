@@ -123,6 +123,13 @@ export {
   type ShearClient,
   type ReferenceKey,
 } from "./handlers/free-transform-tool";
+export {
+  previewTransform,
+  transformArmOf,
+  type TransformAmount,
+  type TransformArmClient,
+  type TransformPreview,
+} from "./handlers/free-transform-numeric";
 export { createSmoothHandler } from "./handlers/smooth-tool";
 export {
   createRotateHandler,
