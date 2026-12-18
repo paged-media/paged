@@ -147,7 +147,7 @@ import type {
   RecordsMethods,
   RecordsState,
 } from "./result-ref";
-import { recordRefs } from "./result-ref";
+import { mergeLabelOf, recordRefs } from "./result-ref";
 import {
   catalogueKeeper,
   catalogueMethods,
@@ -5205,7 +5205,7 @@ export function createSession(
         imageBase: options.imageBase,
         mergeId,
         dataQuery: options.query,
-        ...(ref ? { keys: ref.keys, revision: ref.revision } : {}),
+        ...mergeLabelOf(ref),
         clear: plan.remove,
         storedTemplate: stored,
       });

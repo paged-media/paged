@@ -88,7 +88,7 @@ export interface RecordsMethods {
   refStatus?(ref: QueryResultRef): Promise<RefStatus>;
   /** "Use N records": the query's current records (default: the output
    *  query's) become the records in use. Null when it has none. */
-  useRecords?(query?: string): Promise<QueryResultRef | null>;
+  chooseRecords?(query?: string): Promise<QueryResultRef | null>;
   /** The records in use, if any were chosen. */
   usedRecords?(): QueryResultRef | null;
   /** Throws {@link StaleRecordsError} unless `ref` is current. */
@@ -110,6 +110,18 @@ export interface RecordsDeps {
 
 const errText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
+
+/** What a merge labels its frames with (data ADR 572): the records' keys
+ *  and the revision, where the query names its records by a key. A position
+ *  (`#n`) is no record's identity, and the label has the record's row. */
+export function mergeLabelOf(ref: QueryResultRef | null): {
+  keys?: readonly string[];
+  revision?: number;
+} {
+  return ref && ref.keyFields.length > 0
+    ? { keys: ref.keys, revision: ref.revision }
+    : {};
+}
 
 /** The references and the records in use of one session. */
 export function recordRefs(deps: RecordsDeps) {
@@ -138,7 +150,7 @@ export function recordRefs(deps: RecordsDeps) {
       return (e.result_ref!(q) as QueryResultRef | undefined) ?? null;
     },
     refStatus: statusOf,
-    async useRecords(query?: string): Promise<QueryResultRef | null> {
+    async chooseRecords(query?: string): Promise<QueryResultRef | null> {
       used = await methods.resultRef(query);
       deps.emit();
       return used;
@@ -184,11 +196,11 @@ export function recordRefs(deps: RecordsDeps) {
     query: string,
     given?: QueryResultRef,
   ): Promise<QueryResultRef | null> {
-    const ref =
-      given ?? (used?.query === query ? used : await methods.resultRef(query));
-    if (!ref) return null;
-    await methods.requireCurrent(ref);
-    return ref;
+    const held = given ?? (used?.query === query ? used : null);
+    // A reference taken now is current; one held is checked.
+    if (!held) return methods.resultRef(query);
+    await methods.requireCurrent(held);
+    return held;
   }
 
   return {

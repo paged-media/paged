@@ -732,7 +732,7 @@ function commands(
     cmd<{ query?: string }>("media.paged.data.useRecords", async (a) => {
       await session.whenRestored();
       await session.refreshData();
-      const used = await session.useRecords?.(a.query);
+      const used = await session.chooseRecords?.(a.query);
       if (!used)
         throw new Error(
           "invalidValue: no query's records to use (or this data engine cannot name them)",

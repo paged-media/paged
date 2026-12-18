@@ -56,6 +56,7 @@ import {
 } from "@paged-media/shell";
 import { refusalText, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitSelect } from "@paged-media/ui";
 
 import {
   clearProvenanceMutation,
@@ -250,18 +251,18 @@ export function GeneratedPagesPanel(_props: PanelProps) {
       <CockpitSection title={t(M.preview)}>
         <CockpitRow label={t(M.page)}>
           <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
-            <select
+            <KitSelect
               data-generated-page=""
+              className="flex-1 min-w-0"
               value={pageId ?? ""}
               onChange={(e) => goTo(pageIds.indexOf(e.target.value))}
-              style={{ ...line, flex: 1, minWidth: 0 }}
             >
               {pageIds.map((id, i) => (
                 <option key={id} value={id}>
                   {t(M.pageName, { name: nameOf(i) })}
                 </option>
               ))}
-            </select>
+            </KitSelect>
             <CockpitBtn
               sm
               testId="generated-previous"
@@ -303,18 +304,17 @@ export function GeneratedPagesPanel(_props: PanelProps) {
         )}
         {prov.records.length > 1 && (
           <CockpitRow label={t(M.recordChoice)}>
-            <select
+            <KitSelect
               data-generated-record=""
               value={String(Math.min(pick, prov.records.length - 1))}
               onChange={(e) => setPick(Number(e.target.value))}
-              style={{ ...line, width: "100%" }}
             >
               {prov.records.map((r, i) => (
                 <option key={`${r.query ?? ""}:${r.key}`} value={String(i)}>
                   {r.key}
                 </option>
               ))}
-            </select>
+            </KitSelect>
           </CockpitRow>
         )}
         {query !== null && (

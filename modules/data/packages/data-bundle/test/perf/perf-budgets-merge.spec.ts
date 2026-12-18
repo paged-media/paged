@@ -136,6 +136,12 @@ const normalise = (s: string) => s.replace(/\r/g, "\n").replace(/\uFEFF/g, "");
 // committed, so a done merge read as failed. And the batch no longer
 // clones every text frame of the document per child (the scene's story
 // index is positional). The counts do not move.
+//
+// W8 with data ADR 572: the merge names the records it reads (one
+// `result_ref`, and `merge_records_of` in place of `merge_records`): wasm
+// calls 5 → 6. Their as-written view is the refresh's snapshot, taken with
+// the typed run before the merge: the merge itself queries the store no
+// more, store queries 1 → 0.
 const W8: Measured = onLabelled(
   {
     // 148 → 147, 13 → 12: the same −1 read net as below (template frame read
@@ -160,7 +166,8 @@ const W8: Measured = onLabelled(
     mutates: 0,
     mutationOps: 0,
     undoSteps: 1,
-    wasmCalls: 5,
+    wasmCalls: 6,
+    storeQueries: 0,
   },
 );
 

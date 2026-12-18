@@ -852,8 +852,8 @@ export const SCOPE = defineMessages("data.scope", {
 
 /** Data ADR 572: the records in use (`result-ref.ts`), in Choose records. */
 export const RECORDS = defineMessages("data.records", {
-  use: "Use {count, plural, one {# record} other {# records}}",
-  useHint:
+  choose: "Use {count, plural, one {# record} other {# records}}",
+  chooseHint:
     "Preview, the merge, the batch plan and the check read these records, at this revision, until you choose again",
   inUse:
     "{count, plural, one {# record} other {# records}} of {query} in use · revision {revision}",

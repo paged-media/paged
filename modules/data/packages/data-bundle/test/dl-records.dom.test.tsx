@@ -189,7 +189,7 @@ async function filterWithBuilder(
 }
 
 /** "Use N records" in Choose records; the reference it took. */
-async function useRecords(
+async function chooseInWorkspace(
   env: Env,
   root: HTMLElement,
 ): Promise<QueryResultRef> {
@@ -248,7 +248,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       // Visual filtering: the builder writes the query, quantity above zero.
       await filterWithBuilder(env, ws, "in_stock", "qty", "0");
       expect(s.setQueryKey("in_stock", ["id"])).toBeNull();
-      const visual = await useRecords(env, ws);
+      const visual = await chooseInWorkspace(env, ws);
       expect(visual.query).toBe("in_stock");
       expect(visual.keys).toEqual(["B", "C"]);
       expect(visual.keyFields).toEqual(["id"]);
@@ -267,7 +267,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       await s.refreshData();
       expect(s.listQueries().find((d) => d.id === "in_stock")!.sql).toBe(typed);
       expect(await s.resultRef!("in_stock")).toEqual(visual);
-      const sql = await useRecords(env, ws);
+      const sql = await chooseInWorkspace(env, ws);
       expect(sql.revision).toBe(visual.revision);
       expect(sql.keys).toEqual(["B", "C"]);
       // …and a script (or `paged invoke`) takes the same records.
@@ -440,7 +440,7 @@ describe.skipIf(!gate.ready && !gate.required)(
         );
       });
 
-      const used = await useRecords(env, ws);
+      const used = await chooseInWorkspace(env, ws);
       expect(used.keys).toHaveLength(24);
       expect(used.keys).toContain("0042");
       expect(used.keyFields).toEqual(["sku"]);

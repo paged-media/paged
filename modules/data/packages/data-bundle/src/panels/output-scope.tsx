@@ -110,9 +110,9 @@ export function OutputScope({
     };
   }, [session, used, snapshot]);
   const now = status?.of === used ? (status?.now ?? null) : null;
-  async function use(): Promise<void> {
+  async function takeRecords(): Promise<void> {
     await session.refreshData();
-    await session.useRecords?.(chosen ?? undefined);
+    await session.chooseRecords?.(chosen ?? undefined);
   }
 
   if (chosen === null) {
@@ -166,16 +166,16 @@ export function OutputScope({
       >
         {line}
       </span>
-      {session.useRecords ? (
+      {session.chooseRecords ? (
         <div style={row}>
           <button
             type="button"
             data-data-records-use
-            title={t(R.useHint)}
+            title={t(R.chooseHint)}
             disabled={shown === null || shown.error !== null}
-            onClick={() => void use()}
+            onClick={() => void takeRecords()}
           >
-            {t(R.use, { count: shown?.count ?? 0 })}
+            {t(R.choose, { count: shown?.count ?? 0 })}
           </button>
         </div>
       ) : null}

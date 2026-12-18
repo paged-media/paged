@@ -46,7 +46,8 @@ const CONSUMER: PluginManifest = {
   capabilities: { data: { read: true, write: true, bind: true } },
 };
 
-/** The queries the engine ran into its binding session (`store_ingest`). */
+/** The queries the engine ran into its binding session (`store_ingest`,
+ *  or one snapshot of a query's records, data ADR 572). */
 const ingested: string[] = [];
 
 async function loadBundleModule() {
@@ -59,6 +60,12 @@ async function loadBundleModule() {
         ingested.push(query);
         return ingest(query, sql);
       };
+      const snapshot = e.snapshot_query?.bind(e);
+      if (snapshot)
+        e.snapshot_query = (query: string, sql: string, sources: string[]) => {
+          ingested.push(query);
+          return snapshot(query, sql, sources);
+        };
       return e;
     },
   }));

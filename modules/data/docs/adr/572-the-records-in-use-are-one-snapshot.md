@@ -50,9 +50,10 @@ another order of the source's rows makes name another record.
    script, the CLI's `paged invoke` and plugin-sdk's object model take them with the command
    `media.paged.data.useRecords`; `media.paged.data.merge` reports the revision and the keys it
    merged.
-5. **A merged frame's label names its record's key.** The merge hands the engine the keys and
-   the revision (`MergeLabel.keys`, `revision`); each frame's label carries `key` and
-   `revision` beside the record's position. A host whose engine predates them merges without
+5. **A merged frame's label names its record's key.** Where the query names its records by a
+   key, the merge hands the engine the keys and the revision (`MergeLabel.keys`, `revision`);
+   each frame's label carries `key` and `revision` beside the record's position. A position
+   (`#n`) is no record's identity, so a query without a key labels as before. A host whose engine predates them merges without
    them and says so in the merge's diagnostics.
 6. The six steps of ADR 566 are on the Data layout's bar where it is wide, one step selector
    where it is short; the query panel stays mounted across the steps, so a filter being set up
