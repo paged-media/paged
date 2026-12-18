@@ -24,6 +24,11 @@
 //
 // Same Operation channel as the inspector and gestures; this is
 // the third consumer and the prerequisite for Stage 2 (QuickJS).
+//
+// A developer surface (the brief's 23.05): it starts read only, so an
+// inspection runs and a write, an undo or a redo is refused until Read
+// only is unticked. Its log is this editor session's; the author-facing
+// Script panel is a separate surface.
 
 import { useRef, useState } from "react";
 
@@ -39,6 +44,11 @@ const M = defineMessages("app.replPanel", {
   or: "or",
   placeholder: "command…",
   run: "run",
+  readOnly: "Read only",
+  readOnlyTitle:
+    "Inspections run; writes, undo and redo are refused until this is off",
+  refused: "refused: read only (untick Read only to run {command})",
+  session: "This editor session only",
 });
 
 interface LogEntry {
@@ -54,6 +64,7 @@ export function ReplPanel(_: PanelProps) {
   const client = useCanvasClient();
   const [draft, setDraft] = useState("");
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [readOnly, setReadOnly] = useState(true);
   const logRef = useRef<HTMLDivElement | null>(null);
 
   const append = (entry: LogEntry) => {
@@ -69,6 +80,10 @@ export function ReplPanel(_: PanelProps) {
 
   const run = async (line: string): Promise<string> => {
     const parsed: ParsedCommand = parseLine(line);
+    if (readOnly && parsed.kind !== "inspect" && parsed.kind !== "error")
+      return strings.t(M.refused, {
+        command: parsed.kind === "mutation" ? parsed.mutation.op : parsed.kind,
+      });
     switch (parsed.kind) {
       case "error":
         return `error: ${parsed.message}`;
@@ -104,7 +119,27 @@ export function ReplPanel(_: PanelProps) {
   };
 
   return (
-    <div className="flex flex-col h-full text-sm font-mono" data-repl="ready">
+    <div
+      className="flex flex-col h-full text-sm font-mono"
+      data-repl="ready"
+      data-repl-read-only={readOnly ? "true" : "false"}
+    >
+      <div className="flex items-center gap-2 px-2 py-1 border-b border-input font-sans text-xs text-muted-foreground">
+        <label
+          className="flex items-center gap-1"
+          title={strings.t(M.readOnlyTitle)}
+        >
+          <input
+            type="checkbox"
+            checked={readOnly}
+            onChange={(e) => setReadOnly(e.target.checked)}
+            data-repl-read-only-toggle
+          />
+          {strings.t(M.readOnly)}
+        </label>
+        <span className="flex-1" />
+        <span data-repl-session>{strings.t(M.session)}</span>
+      </div>
       <div
         ref={logRef}
         className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2"

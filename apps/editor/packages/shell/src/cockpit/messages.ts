@@ -31,6 +31,9 @@ export const COCKPIT = defineMessages("shell.cockpit", {
   noPanelOpen: "No panel open.",
   panelUnavailable:
     "This panel is unavailable. It may belong to a plugin that failed to load.",
+  developerSurface: "Development only",
+  developerSurfaceNote:
+    "A developer surface of this build. It is not part of the editor people use.",
   untitled: "Untitled document",
   noDocument: "No document",
   edited: "Edited",

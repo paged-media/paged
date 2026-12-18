@@ -134,10 +134,10 @@ describe("Script editor panel", () => {
 
   test("DL-22.17 — Run the starter on a blank one-page publication: output 1 and the history unchanged. Edit the draft, visit Export: the draft survives", async () => {
     covers("panel:paged.script-editor");
-    const h = await mountPanel(ScriptEditorPanel, {
+    const h = (await mountPanel(ScriptEditorPanel, {
       id: "paged.script-editor",
       document: "blank",
-    });
+    })) as unknown as H;
     expect(h.handle?.pageIds).toHaveLength(1);
     const history = await h.client.undoLog();
     const from = h.mark();
@@ -155,13 +155,13 @@ describe("Script editor panel", () => {
     await write(h, 'console.log("my draft");');
     const scope = h.scope;
     h.unmount();
-    const back = await mountPanel(ScriptEditorPanel, {
+    const back = (await mountPanel(ScriptEditorPanel, {
       id: "paged.script-editor",
       document: "blank",
       scope,
-    });
-    expect(source(back as H).value).toBe('console.log("my draft");');
-    expect(log(back as H).textContent).toContain("History unchanged.");
+    })) as unknown as H;
+    expect(source(back).value).toBe('console.log("my draft");');
+    expect(log(back).textContent).toContain("History unchanged.");
   });
 
   test("Run sends the source as one executeScript, the write lands, the output shows", async () => {

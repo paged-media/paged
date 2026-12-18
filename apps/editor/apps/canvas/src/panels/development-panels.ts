@@ -32,8 +32,19 @@
 // command, `openPanel` ignores its id, and the dock drops it from a
 // restored layout. A mode's slots and the panel rail lose it too, so no
 // slot reads "This panel is unavailable".
+//
+// And by PROFILE (the brief's §23, "only a permitted development profile
+// may load these tools"): a restricted session (a filler or a viewer, the
+// template and view presets) never registers them, even in a development
+// build and even when its profile names one, and a profile can switch them
+// off with the feature `panels:development`. Where they are registered,
+// PanelHost labels each developer panel "Development only".
 
-import type { ModeContribution, PanelContribution } from "@paged-media/shell";
+import type {
+  ModeContribution,
+  PanelContribution,
+  ResolvedProfile,
+} from "@paged-media/shell";
 
 import { DEVELOPMENT_PANELS } from "../app/build-flags";
 import { debugFlag } from "../app/debug-flags";
@@ -45,10 +56,26 @@ export function isDevelopmentPanel(
   return panel.devOnly === true || panel.unbacked === true;
 }
 
+/** The feature that switches the development panels off for a profile. */
+export const DEVELOPMENT_PANELS_FEATURE = "panels:development";
+
+/** Whether a profile may load the development panels: not a restricted
+ *  session (a filler or a viewer), and not one that switches them off. */
+export function profileAllowsDevelopmentPanels(
+  profile: Pick<ResolvedProfile, "role" | "features">,
+): boolean {
+  if (profile.role === "filler" || profile.role === "viewer") return false;
+  return profile.features[DEVELOPMENT_PANELS_FEATURE] !== false;
+}
+
 /** Whether an editor registers the development panels: the page entry of a
- *  development build, or a page that asks with `?debug=panels`. Never an
- *  embedded editor (`devTools` false). */
-export function registersDevelopmentPanels(devTools: boolean): boolean {
+ *  development build, or a page that asks with `?debug=panels`, under a
+ *  profile that permits them. Never an embedded editor (`devTools` false). */
+export function registersDevelopmentPanels(
+  devTools: boolean,
+  profile?: Pick<ResolvedProfile, "role" | "features">,
+): boolean {
+  if (profile && !profileAllowsDevelopmentPanels(profile)) return false;
   return devTools && (DEVELOPMENT_PANELS || debugFlag("panels"));
 }
 

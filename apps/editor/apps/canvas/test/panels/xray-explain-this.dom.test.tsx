@@ -110,7 +110,7 @@ describe("X-Ray: Explain this", () => {
     // Visit Feature title: its options open on it, and where the jump
     // left is kept.
     const from = h.mark();
-    const view: Camera = { ...h.paged.camera.peekCamera(), zoom: 4 };
+    const view: Camera = { ...h.paged.camera.peekCamera(), scale: 4 };
     await h.act(() => h.paged.camera.setCamera(view));
     await h.click(row.querySelector('[data-xray-show-style="Feature title"]')!);
     expect(h.dock().active).toBe(STYLES_PANELS.styleOptions.id);
@@ -121,7 +121,7 @@ describe("X-Ray: Explain this", () => {
     // Elsewhere meanwhile: another range, another view.
     await h.selectText(h.scene.storyId, 14, 20);
     await h.act(() =>
-      h.paged.camera.setCamera({ ...view, zoom: 1, tx: 40, ty: 90 }),
+      h.paged.camera.setCamera({ ...view, scale: 1, tx: 40, ty: 90 }),
     );
 
     // Back: the same range and the same view; nothing was written.
@@ -132,8 +132,8 @@ describe("X-Ray: Explain this", () => {
       end: 11,
     });
     const camera = h.paged.camera.peekCamera();
-    expect([camera.zoom, camera.tx, camera.ty]).toEqual([
-      view.zoom,
+    expect([camera.scale, camera.tx, camera.ty]).toEqual([
+      view.scale,
       view.tx,
       view.ty,
     ]);
