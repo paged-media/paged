@@ -299,3 +299,34 @@ Amended 2026-12-18 by Direct Layout track PN-3 (18.02, 18.23), see
 Evidence: `anchored-panel.dom.test.tsx` and `text-wrap-panel.dom.test.tsx` under
 `apps/canvas/test/panels/`. Neither study is claimed: 18.02's acceptance needs the spine mirror,
 18.23's an inverted contour with an inner edge.
+
+## Amendment 2026-12-18: the article edits are real; export tagging reads the engine and stays unbacked
+
+Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 20.01 and 21.05), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Articles** (`panels/structure/articles-panel.tsx`). The seams of 2026-12-18 (Move up, Move
+  down, Add selection and Remove, switched off with "no operation changes an article") are
+  live, on the article ops of engine ADR 1394: a chosen member moves along the reading order or
+  leaves the article; a chosen item outside the article is added after the member chosen
+  before it ("Add after …", with an insertion line under that member) or at the end; a chosen
+  article is renamed, gets the canvas selection, or is deleted (its items stay on their pages);
+  New article makes one from the canvas selection. Each is one undo step and the buttons are
+  reached with the keyboard from the tree. Moving a row changes the reading order only: no
+  geometry and no stacking order. The spread still shows no reading-order numbers, because
+  there is no overlay for them. The study is not claimed: its acceptance reads the order back
+  from a tagged PDF, and the PDF writer orders its structure tree by story and does not read
+  the articles.
+- **Export tagging** (`panels/output/export-tagging-panel.tsx`) is no longer a concept mock. It
+  lists the paragraph and character styles with their export tags from the `exportTags`
+  lookup, and sets the one mapping an export writes and the tests read back: a paragraph
+  style's PDF tag, which the tagged PDF role-maps to (`setStyleExportTag`, one undo step). The
+  rest is shown without controls, saying why: a character style's tags are kept with the
+  document but no export reads them, a paragraph style has no EPUB or HTML tag, and there is no
+  EPUB or HTML export. So it stays `unbacked`: development builds only, and a release profile
+  has no mapping control.
+
+Evidence: `apps/canvas/test/panels/articles-panel.dom.test.tsx` and
+`apps/canvas/test/panels/export-tagging-panel.dom.test.tsx` (the role map read from the
+exported PDF; both mappings kept through a `.paged` save and reopen);
+`apps/canvas/test/unit/panels/development-panels.dom.test.ts` for the gate.
