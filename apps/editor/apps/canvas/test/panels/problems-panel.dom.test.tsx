@@ -28,13 +28,21 @@ import { covers } from "@paged-media/test-kit";
 import { ProblemsPanel } from "../../src/panels/review/problems-panel";
 import { problemsOf } from "../../src/panels/review/problems-store";
 import { operationFeedbackOf } from "@paged-media/shell";
+import { usePublicationIssuesSource } from "../../src/issues/publication-issues";
 import { richScene } from "./fixtures";
+import { OVERSET, checksDocument, withInter } from "./support/checks";
 import { structureIdml } from "./support/structure";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(() => {
   unmountAll();
 });
+
+/** The panel with the app's issue gatherer, as the canvas app mounts it. */
+function WithIssues() {
+  usePublicationIssuesSource();
+  return <ProblemsPanel />;
+}
 
 const mount = () =>
   mountPanel(ProblemsPanel, { id: "paged.problems", scene: richScene });
@@ -52,7 +60,7 @@ describe("Problems panel", () => {
     covers("panel:paged.problems");
     const h = await mount();
     expect(h.root.querySelector("[data-problems-empty]")?.textContent).toBe(
-      "No problems detected.",
+      "No errors from commands, saving, imports or system events.",
     );
     expect(rows(h)).toEqual([]);
   });
@@ -135,12 +143,13 @@ describe("Problems panel", () => {
   });
 
   // UX audit F-09 (fixed): in a document with missing links, Publication
-  // health counted them while Problems said "No problems detected". The
-  // document's own findings (missing links, missing fonts) are listed now.
-  test("PN-350 (UX F-09): a missing link in the document is listed as a problem", async () => {
+  // health counted them while Problems said "No problems detected". Since
+  // Direct Layout PN-2 (the brief's 22.15) the document's own findings are
+  // Preflight's: the panel's Preflight link counts them, and opens it.
+  test("PN-350 (UX F-09): a missing link in the document is counted by the Preflight link, not as activity", async () => {
     covers("panel:paged.problems");
     // The structure fixture places an image whose file is not there.
-    const h = await mountPanel(ProblemsPanel, {
+    const h = await mountPanel(WithIssues, {
       id: "paged.problems",
       document: structureIdml(),
     });
@@ -148,22 +157,52 @@ describe("Problems panel", () => {
       status?: string;
     }>;
     expect(links.some((l) => l.status === "missing")).toBe(true);
-    expect(h.root.querySelector("[data-problems-empty]")).toBeNull();
-    const listed = [...h.root.querySelectorAll("[data-problem-message]")].map(
-      (m) => m.textContent ?? "",
+    const link = h.root.querySelector<HTMLElement>(
+      "[data-activity-preflight]",
+    )!;
+    expect(
+      Number(link.getAttribute("data-activity-preflight")),
+    ).toBeGreaterThan(0);
+    expect(link.textContent).toMatch(/^Preflight: \d+ publication issues?$/);
+    // Not listed twice: the log has no row for it.
+    expect(h.root.querySelector("[data-problems-empty]")?.textContent).toBe(
+      "No errors from commands, saving, imports or system events.",
     );
-    expect(listed.some((m) => m.startsWith("Missing link: "))).toBe(true);
-    // A click opens the panel that fixes it.
     h.registerPanel({
-      id: "paged.links",
-      title: "Links",
+      id: "paged.preflight",
+      title: "Preflight",
       component: () => null,
     } as never);
-    const row = [
-      ...h.root.querySelectorAll<HTMLElement>("[data-problem]"),
-    ].find((r) => r.textContent?.includes("Missing link"))!;
-    await h.click(row);
-    expect(h.dock()).toMatchObject({ active: "paged.links" });
+    await h.click(link);
+    expect(h.dock()).toMatchObject({ active: "paged.preflight" });
+  });
+
+  test("a refusal from the log is listed with its reason and dismissed; the Preflight link keeps its live count", async () => {
+    covers("panel:paged.problems");
+    const h = await mountPanel(WithIssues, {
+      id: "paged.problems",
+      document: checksDocument(),
+    });
+    await withInter(h);
+    await h.act(() => h.client.mutate(OVERSET));
+    await h.settle();
+    const preflight = () =>
+      h.root.querySelector<HTMLElement>("[data-activity-preflight]")!;
+    expect(preflight().textContent).toBe("Preflight: 1 publication issue");
+    await h.act(() =>
+      operationFeedbackOf(h.scope).report({
+        action: "Fit frame to content",
+        outcome: "blocked",
+        reason: "the frame's layer is locked",
+        source: "paged.object.fitFrameToContent",
+      }),
+    );
+    expect(rows(h).map((r) => r.message)).toEqual([
+      "Fit frame to content: the frame's layer is locked",
+    ]);
+    await h.click(h.root.querySelector<HTMLElement>("[data-problem-dismiss]")!);
+    expect(rows(h)).toEqual([]);
+    expect(preflight().textContent).toBe("Preflight: 1 publication issue");
   });
 
   // Editor ADR 1219 — UX audit F-02: an operation that failed and left an

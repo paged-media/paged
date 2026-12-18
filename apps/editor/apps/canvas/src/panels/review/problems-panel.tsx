@@ -30,18 +30,30 @@
 // the `Diagnostic` location type carries `source`/`line`, not a
 // document ref, so there is nothing to navigate to yet (noted in
 // BREAKAGE_LOG W-05).
+//
+// Direct Layout PN-2 (the brief's 22.15): it is "Activity and errors", the
+// record of what commands, saving, imports and system events did not do:
+// an operation's unresolved failure, a refusal from the recent log, and a
+// bundle's diagnostics. What is wrong with the publication itself (a
+// missing link or font, overset text) is Preflight's, counted live there:
+// one link says how many, so nothing is counted twice and an empty log
+// never reads as a clean publication.
 
 import { useSyncExternalStore } from "react";
 
 import {
+  createValueStore,
+  scoped,
   useCockpitActions,
-  useCollection,
+  useEditorScope,
   useFeedbackSnapshot,
   useOperationFeedback,
+  usePublicationIssues,
   useRegistries,
   type FeedbackAction,
+  type OperationOutcome,
+  type OperationReport,
 } from "@paged-media/shell";
-import type { FontSummary, LinkSummary } from "@paged-media/client";
 
 import { useProblems, type ProblemEntry } from "./problems-store";
 import { COMPAT_REPORT_PANEL } from "./compatibility-report-store";
@@ -49,10 +61,13 @@ import { font, radius, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.problemsPanel", {
-  missingLink: "Missing link: {name}",
-  missingFont: "Missing font: {family}",
-  title: "Problems",
-  empty: "No problems detected.",
+  title: "Activity and errors",
+  empty: "No errors from commands, saving, imports or system events.",
+  refused: "{action}: {reason}",
+  refusedPlain: "{action}: not done",
+  preflight:
+    "Preflight: {count, plural, =0 {no publication issues} one {# publication issue} other {# publication issues}}",
+  preflightTitle: "Open Preflight, where the publication's issues are checked",
   dismiss: "Dismiss",
   differences:
     "{count, plural, one {# difference from the source file} other {# differences from the source file}}: see the compatibility report",
@@ -81,53 +96,38 @@ type ListedProblem = ProblemEntry & {
   panel?: string;
   remedy?: FeedbackAction;
   feedbackKey?: string;
+  /** A refusal from the log, dismissed here alone. */
+  refusal?: OperationReport;
 };
 
-/** The bundle id the document's own findings are listed under. */
-const DOCUMENT_SOURCE = "paged.document";
+/** The outcomes of an operation that did not run: refused, not offered
+ *  here, a wrong value or a conflict. Failures reach `problems` already. */
+const REFUSALS: ReadonlySet<OperationOutcome> = new Set([
+  "blocked",
+  "unsupported",
+  "invalid-input",
+  "conflict",
+]);
 
-function fileName(uri: string): string {
-  const path = uri.replace(/[?#].*$/, "");
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(name) || uri;
-  } catch {
-    return name || uri;
-  }
-}
+/** The refusals this editor's activity list was asked to forget. */
+const DISMISSED = scoped("activityDismissed", () =>
+  createValueStore<ReadonlySet<OperationReport>>(new Set()),
+);
 
-/**
- * PN-350 (UX F-09): the document's own findings, as InDesign's preflight
- * lists them: every missing link and every missing font, each opening
- * the panel that fixes it (Links, Fonts). Read from the same collections
- * Publication health and the Links and Fonts panels count.
- */
-function useDocumentProblems(): ListedProblem[] {
-  const strings = useStrings();
-  const links = useCollection<LinkSummary>("links") ?? [];
-  const fonts = useCollection<FontSummary>("fonts") ?? [];
-  const out: ListedProblem[] = [];
-  for (const l of links) {
-    if (l.status !== "missing") continue;
-    out.push({
-      severity: "error",
-      message: strings.t(M.missingLink, { name: fileName(l.uri) }),
-      source: "links",
-      bundleId: DOCUMENT_SOURCE,
-      key: "links",
-      panel: "paged.links",
-    });
-  }
-  for (const f of fonts) {
-    if (!f.isMissing) continue;
-    out.push({
-      severity: "error",
-      message: strings.t(M.missingFont, { family: f.family }),
-      source: "fonts",
-      bundleId: DOCUMENT_SOURCE,
-      key: "fonts",
-      panel: "paged.fonts",
-    });
+/** The recent refusals not yet dismissed, newest first, one per key. */
+function refusalsOf(
+  log: readonly OperationReport[],
+  dismissed: ReadonlySet<OperationReport>,
+): OperationReport[] {
+  const seen = new Set<string>();
+  const out: OperationReport[] = [];
+  for (let i = log.length - 1; i >= 0; i--) {
+    const r = log[i]!;
+    if (!REFUSALS.has(r.outcome) || dismissed.has(r)) continue;
+    const key = r.key ?? `${r.source ?? ""}|${r.action}|${r.reason ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
   }
   return out;
 }
@@ -179,26 +179,52 @@ export function ProblemsPanel() {
     store.snapshot,
     store.snapshot,
   );
-  const documentProblems = useDocumentProblems();
+  const scope = useEditorScope();
+  const dismissedStore = scope.get(DISMISSED);
+  const dismissed = useSyncExternalStore(
+    dismissedStore.subscribe,
+    dismissedStore.get,
+    dismissedStore.get,
+  );
+  const snapshot = useFeedbackSnapshot();
+  // The publication's own issues, counted where Preflight counts them.
+  const { issues } = usePublicationIssues();
+  const publicationIssues = issues.filter((i) => i.severity !== "info").length;
   // UX audit F-02: an operation that failed and left an issue (a file that
   // did not open, a failed save) is listed until resolved or dismissed.
   const feedback = useOperationFeedback();
-  const operations: ListedProblem[] = useFeedbackSnapshot().problems.map(
-    (p) => ({
-      severity: p.report.outcome === "fatal-failure" ? "error" : "warning",
-      message: [p.text.headline, p.text.change].filter(Boolean).join(" "),
-      source: p.report.source,
-      bundleId: p.report.source ?? "paged.editor",
-      key: p.key,
-      remedy: p.report.remedy,
-      feedbackKey: p.key,
+  const operations: ListedProblem[] = snapshot.problems.map((p) => ({
+    severity: p.report.outcome === "fatal-failure" ? "error" : "warning",
+    message: [p.text.headline, p.text.change].filter(Boolean).join(" "),
+    source: p.report.source,
+    bundleId: p.report.source ?? "paged.editor",
+    key: p.key,
+    remedy: p.report.remedy,
+    feedbackKey: p.key,
+  }));
+  const refusals: ListedProblem[] = refusalsOf(snapshot.log, dismissed).map(
+    (r) => ({
+      severity: "warning",
+      message: r.reason
+        ? strings.t(M.refused, { action: r.action, reason: r.reason })
+        : strings.t(M.refusedPlain, { action: r.action }),
+      source: r.source,
+      bundleId: r.source ?? "paged.editor",
+      key: r.key ?? r.action,
+      remedy: r.remedy,
+      refusal: r,
     }),
   );
   const problems: ListedProblem[] = [
     ...operations,
-    ...documentProblems,
+    ...refusals,
     ...consolidateLosses(reported, strings.t),
   ];
+  const dismiss = (p: ListedProblem) => {
+    if (p.feedbackKey) feedback.resolve(p.feedbackKey);
+    else if (p.refusal)
+      dismissedStore.set(new Set([...dismissedStore.get(), p.refusal]));
+  };
   const registries = useRegistries();
 
   // The bundle's primary panel: first registered panel whose id sits
@@ -228,6 +254,15 @@ export function ProblemsPanel() {
       }}
     >
       <div style={kicker}>{strings.t(M.title)}</div>
+      <button
+        type="button"
+        data-activity-preflight={publicationIssues}
+        title={strings.t(M.preflightTitle)}
+        onClick={() => cockpitActions.openPanel?.("paged.preflight")}
+        style={linkStyle}
+      >
+        {strings.t(M.preflight, { count: publicationIssues })}
+      </button>
       {problems.length === 0 ? (
         <p
           data-problems-empty
@@ -289,18 +324,18 @@ export function ProblemsPanel() {
                       data-problem-location
                       style={{ color: "var(--pg-muted-fg)", marginLeft: 6 }}
                     >
-                      {p.feedbackKey ? "" : (p.source ?? p.key)}
+                      {p.feedbackKey || p.refusal ? "" : (p.source ?? p.key)}
                       {p.line !== undefined ? `:${p.line}` : ""}
                     </span>
                   </span>
                 </button>
-                {p.feedbackKey && (
+                {(p.feedbackKey || p.refusal) && (
                   <button
                     type="button"
                     data-problem-dismiss
                     aria-label={strings.t(M.dismiss)}
                     title={strings.t(M.dismiss)}
-                    onClick={() => feedback.resolve(p.feedbackKey!)}
+                    onClick={() => dismiss(p)}
                     style={dismissStyle}
                   >
                     ×
@@ -314,6 +349,19 @@ export function ProblemsPanel() {
     </div>
   );
 }
+
+const linkStyle: React.CSSProperties = {
+  display: "block",
+  margin: `0 0 ${space[2]}`,
+  padding: 0,
+  border: "none",
+  background: "transparent",
+  color: "var(--pg-link)",
+  textDecoration: "underline",
+  cursor: "pointer",
+  font: `12px ${font.sans}`,
+  textAlign: "left",
+};
 
 const dismissStyle: React.CSSProperties = {
   border: "none",

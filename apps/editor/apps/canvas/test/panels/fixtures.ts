@@ -96,7 +96,7 @@ async function byName(
 }
 
 /** The newest story (a text frame's, right after inserting it). */
-async function newestStory(client: CanvasClient): Promise<string> {
+export async function newestStory(client: CanvasClient): Promise<string> {
   const stories = (await client.collection("stories")) as Array<{
     selfId: string;
   }>;

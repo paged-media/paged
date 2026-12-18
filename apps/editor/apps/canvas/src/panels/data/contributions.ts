@@ -90,6 +90,11 @@ export const DATA_PANELS = {
     get title() {
       return t(M.data);
     },
+    // Its former name, in English and the editor's language (Direct
+    // Layout PN-2, ADR 1248): the finder still answers it.
+    get aliases() {
+      return [...new Set(["Data", t(M.formerData)])];
+    },
     component: DataPanel,
     defaultDock: "bottom",
     defaultGroup: "console",

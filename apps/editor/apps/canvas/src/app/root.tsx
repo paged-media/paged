@@ -106,6 +106,8 @@ import { problemsOf } from "../panels/review/problems-store";
 import { AddConstraintDialog } from "../constraints/add-constraint";
 // Direct Layout ST — the app's own Settings pages (the interface language).
 import "../settings/language-page";
+// Direct Layout PN-2 — Settings ▸ Models is the Models panel (22.12).
+import "../settings/models-page";
 import {
   constraintGlyphsContribution,
   fixPreviewContribution,

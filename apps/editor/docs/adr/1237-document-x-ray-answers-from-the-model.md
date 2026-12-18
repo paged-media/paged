@@ -68,3 +68,21 @@ anywhere.
   overlay show the engine's facts for a fixture document; the model and the history stay as they
   were); the overlay rule in `packages/shell/test/settings/view-toggles.test.ts`; the client on
   the real engine in `tests/headless/client-protocol-82.test.ts`.
+
+## Amendment (2026-12-18): Explain this offers the overridden value back and returns from a style
+
+Amended 2026-12-18 by Direct Layout track PN (PN-2, the brief's 22.21), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Use the value under an override.** A text property set locally on the selected range names
+  the value it overrides and offers it back ("Use 112 pt"): one `clearProperty` on the range's
+  `storyRange` address and the fact's object-model `path` (engine ADR 1389), one undo step. Only
+  that occurrence changes; another range with the same override keeps its value. A caret offers
+  nothing, since it names no occurrence.
+- **Show style, then Back.** A property set by a style, or overriding one, leads to that style's
+  options (`openStyleOptions`). The jump keeps where it left in the editor's scope
+  (`panels/review/xray-return.ts`): the text range or the items, and the camera. X-Ray shows
+  "Showing Feature title" with Back, which restores the same range, tool and view. Explaining and
+  the jump write nothing.
+
+Test: `apps/canvas/test/panels/xray-explain-this.dom.test.tsx` (DL-22.21).

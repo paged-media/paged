@@ -431,8 +431,8 @@
     Margins and columns  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
     Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
     Master pages  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
-    Navigator  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
+    Overview and zoom  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
   > Objects and images  {order 50, group Panels}
     Align  (when)  {paged.panel.show.paged.align, order 50, group Panels}
     Anchored object  (when)  {paged.panel.show.paged.anchored, order 50, group Panels}
@@ -454,7 +454,7 @@
     Hyperlinks  (when)  {paged.panel.show.paged.hyperlinks, order 60, group Panels}
   > Data and automation  {order 70, group Panels}
     Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
-    Data  (when)  {paged.panel.show.paged.data, order 70, group Panels}
+    Records table  (when)  {paged.panel.show.paged.data, order 70, group Panels}
     Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}
     Template  (when)  {paged.panel.show.paged.template, order 70, group Panels}
     Template form  (when)  {paged.panel.show.paged.template.form, order 70, group Panels}
@@ -472,9 +472,9 @@
     Review  (when)  {paged.panel.show.paged.review-inspector, order 80, group Panels}
     Separations  (when)  {paged.panel.show.paged.separations, order 80, group Panels}
   > Diagnostics  {order 90, group Panels}
+    Activity and errors  (when)  {paged.panel.show.paged.problems, order 90, group Panels}
     History  (when)  {paged.panel.show.paged.history, order 90, group Panels}
     Journal  (when)  {paged.panel.show.paged.journal, order 90, group Panels}
-    Problems  (when)  {paged.panel.show.paged.problems, order 90, group Panels}
 # Help
   Search commands…  icon ui-search  {paged.palette.toggle, order 5, group search}
   ---
@@ -926,8 +926,8 @@
     Ränder und Spalten  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
     Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
     Musterseiten  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
-    Navigator  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
+    Overview and zoom  (when)  {paged.panel.show.paged.navigator, order 40, group Panels}
   > Objekte und Bilder  {order 50, group Panels}
     Align  (when)  {paged.panel.show.paged.align, order 50, group Panels}
     Anchored object  (when)  {paged.panel.show.paged.anchored, order 50, group Panels}
@@ -949,7 +949,7 @@
     Hyperlinks  (when)  {paged.panel.show.paged.hyperlinks, order 60, group Panels}
   > Daten und Automatisierung  {order 70, group Panels}
     Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
-    Daten  (when)  {paged.panel.show.paged.data, order 70, group Panels}
+    Records table  (when)  {paged.panel.show.paged.data, order 70, group Panels}
     Script  (when)  {paged.panel.show.paged.script-editor, order 70, group Panels}
     Template  (when)  {paged.panel.show.paged.template, order 70, group Panels}
     Template form  (when)  {paged.panel.show.paged.template.form, order 70, group Panels}
@@ -967,9 +967,9 @@
     Review  (when)  {paged.panel.show.paged.review-inspector, order 80, group Panels}
     Separations  (when)  {paged.panel.show.paged.separations, order 80, group Panels}
   > Diagnose  {order 90, group Panels}
+    Aktivität und Fehler  (when)  {paged.panel.show.paged.problems, order 90, group Panels}
     Protokoll  (when)  {paged.panel.show.paged.history, order 90, group Panels}
     Journal  (when)  {paged.panel.show.paged.journal, order 90, group Panels}
-    Problems  (when)  {paged.panel.show.paged.problems, order 90, group Panels}
 # Hilfe
   Befehle suchen…  icon ui-search  {paged.palette.toggle, order 5, group search}
   ---

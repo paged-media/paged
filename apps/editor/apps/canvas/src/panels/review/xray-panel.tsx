@@ -29,33 +29,50 @@
 // said so. Each fact leads to the place it is changed: the style panels,
 // Links, Data, an unlock, the frames of a thread (a recorded jump, so Back
 // returns).
+//
+// Explain this (the brief's 22.21): a local value names the value it
+// overrides and offers it back ("Use 112 pt": the override taken off this
+// occurrence, one undo step), and Show style visits the rule that wins or
+// is overridden. Back returns to the same target, text range and zoom
+// (`xray-return.ts`).
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   changesTheDocument,
+  type Camera,
   type ContentSelection,
   type ElementId,
   type Explanation,
   type PropertyFact,
   type StyleChain,
+  type StyleRef,
   type ValueSource,
 } from "@paged-media/client";
 import {
   getViewToggle,
+  mutateReported,
   subscribeViewToggles,
+  TEXT_TOOL_ID,
   toggleViewToggle,
+  useCamera,
   useCanvasClient,
   useContentSelection,
   useEditorScope,
   usePaged,
   useRegistries,
   useSelection,
+  useTool,
 } from "@paged-media/shell";
 import { font, radius, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { revealItems } from "../../issues/reveal-targets";
+import {
+  openStyleOptions,
+  type StyleFamily,
+} from "../styles/style-options-panel";
+import { xrayReturnOf, type XRayReturn } from "./xray-return";
 
 const M = defineMessages("app.xrayPanel", {
   title: "Why?",
@@ -132,6 +149,13 @@ const M = defineMessages("app.xrayPanel", {
   effects: "Effects",
   opacity: "Opacity {value} %",
   unknown: "Not in the document",
+  restore: "Use {value}",
+  restoreTitle: "Take this occurrence's local value off; the style's applies",
+  showStyle: "Show style",
+  back: "Back to the explained {target}",
+  backText: "text",
+  backItem: "item",
+  visited: "Showing {name}",
 });
 
 /** What X-Ray explains: the text under the caret, else the first selected
@@ -230,6 +254,12 @@ export function XRayPanel() {
   );
   const target = targetOf(contentSelection, elementSelection);
   const key = target ? JSON.stringify(target) : "";
+  const returnStore = xrayReturnOf(scope);
+  const back = useSyncExternalStore(
+    returnStore.subscribe,
+    returnStore.get,
+    returnStore.get,
+  );
 
   useEffect(() => {
     const t: Target | null = key ? (JSON.parse(key) as Target) : null;
@@ -265,6 +295,7 @@ export function XRayPanel() {
           {t(M.mode)}
         </label>
       </div>
+      {back ? <BackRow back={back} /> : null}
       {!target ? (
         <p data-xray-empty style={muted}>
           {t(M.empty)}
@@ -274,13 +305,57 @@ export function XRayPanel() {
           {t(M.notFound)}
         </p>
       ) : (
-        <Facts x={x} />
+        <Facts x={x} text={target.kind === "text" ? target.selection : null} />
       )}
     </div>
   );
 }
 
-function Facts({ x }: { x: Explanation }) {
+/** Back from a rule Explain this visited: the same target, text range and
+ *  view as when the jump left. */
+function BackRow({ back }: { back: XRayReturn }) {
+  const strings = useStrings();
+  const scope = useEditorScope();
+  const paged = usePaged();
+  const tool = useTool();
+  const { setContentSelection } = useContentSelection();
+  const { setCamera } = useCamera();
+  const t = (k: string, p?: Record<string, string | number>) => strings.t(k, p);
+  const go = async () => {
+    xrayReturnOf(scope).set(null);
+    if (back.text) {
+      tool.setBaseTool(TEXT_TOOL_ID);
+      setContentSelection(back.text);
+    } else if (back.elements.length > 0) {
+      const selected = await paged.client.setElementSelection(
+        [...back.elements],
+        "replace",
+      );
+      paged.selection.setElementSelection(selected);
+      paged.selection.setElementGeometry(
+        await paged.client.elementGeometry(selected),
+      );
+    }
+    setCamera(back.camera);
+  };
+  return (
+    <div data-xray-back-row style={{ ...card, ...row }}>
+      <span data-xray-visited style={{ ...muted, flex: 1 }}>
+        {t(M.visited, { name: back.visited })}
+      </span>
+      <button
+        type="button"
+        data-xray-back
+        style={linkButton}
+        onClick={() => void go()}
+      >
+        {t(M.back, { target: t(back.text ? M.backText : M.backItem) })}
+      </button>
+    </div>
+  );
+}
+
+function Facts({ x, text }: { x: Explanation; text: ContentSelection | null }) {
   const strings = useStrings();
   const t = (k: string, p?: Record<string, string | number>) => strings.t(k, p);
   return (
@@ -292,7 +367,7 @@ function Facts({ x }: { x: Explanation }) {
       <ItemSection x={x} />
       <LockSection x={x} />
       <VisibilitySection x={x} />
-      {x.text ? <TextSection x={x} /> : null}
+      {x.text ? <TextSection x={x} text={text} /> : null}
       {x.objectStyle || x.appearance.length > 0 ? (
         <ObjectSection x={x} />
       ) : null}
@@ -532,10 +607,72 @@ function ChainLine(props: {
   );
 }
 
-function PropertyRow({ p }: { p: PropertyFact }) {
+/** The style a fact names: the one that wins, else the nearest one a
+ *  local value overrides. PURE. */
+export function styleOfFact(p: PropertyFact): StyleRef | null {
+  if (p.source.kind === "style") return p.source.style;
+  for (const s of p.shadowed)
+    if (s.source.kind === "style") return s.source.style;
+  return null;
+}
+
+const FAMILIES: Record<string, StyleFamily> = {
+  paragraph: "paragraph",
+  character: "character",
+  object: "object",
+};
+
+/** Explain this's jump to a style: remember where it left, then show the
+ *  style's options. */
+function useShowStyle(text: ContentSelection | null) {
+  const scope = useEditorScope();
+  const { elementSelection } = useSelection();
+  const { peekCamera } = useCamera();
+  return (style: StyleRef) => {
+    const family = FAMILIES[style.collection];
+    if (!family) return;
+    const back: XRayReturn = {
+      text,
+      elements: text ? [] : [...elementSelection],
+      camera: peekCamera() as Camera,
+      visited: style.name,
+    };
+    xrayReturnOf(scope).set(back);
+    openStyleOptions(scope, family, style.id);
+  };
+}
+
+function PropertyRow({
+  p,
+  text = null,
+}: {
+  p: PropertyFact;
+  text?: ContentSelection | null;
+}) {
   const strings = useStrings();
+  const client = useCanvasClient();
+  const showStyle = useShowStyle(text);
   const t = (k: string, q?: Record<string, string | number>) => strings.t(k, q);
   const local = p.source.kind === "character" || p.source.kind === "paragraph";
+  // The value under this occurrence's override, offered back: only for a
+  // text range (the occurrence named), and a property a path clears.
+  const under =
+    local && p.path && text && text.start !== text.end
+      ? (p.shadowed[0] ?? null)
+      : null;
+  const style = styleOfFact(p);
+  const restoreUnder = () => {
+    if (!under || !text || !p.path) return;
+    const lo = Math.min(text.start, text.end);
+    const hi = Math.max(text.start, text.end);
+    void mutateReported(client, {
+      op: "clearProperty",
+      args: {
+        address: `storyRange:${text.storyId}@${lo}..${hi}`,
+        path: p.path,
+      },
+    });
+  };
   return (
     <div
       data-xray-property={p.property}
@@ -565,42 +702,73 @@ function PropertyRow({ p }: { p: PropertyFact }) {
           })}
         </div>
       ))}
+      {under || style ? (
+        <div style={{ ...row, paddingLeft: 120 }}>
+          {under ? (
+            <button
+              type="button"
+              data-xray-use={formatValue(under.value, p.unit)}
+              title={t(M.restoreTitle)}
+              style={linkButton}
+              onClick={restoreUnder}
+            >
+              {t(M.restore, { value: formatValue(under.value, p.unit) })}
+            </button>
+          ) : null}
+          {style && FAMILIES[style.collection] ? (
+            <button
+              type="button"
+              data-xray-show-style={style.name}
+              style={linkButton}
+              onClick={() => showStyle(style)}
+            >
+              {t(M.showStyle)}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function TextSection({ x }: { x: Explanation }) {
+function TextSection({
+  x,
+  text: range,
+}: {
+  x: Explanation;
+  text: ContentSelection | null;
+}) {
   const strings = useStrings();
   const t = (k: string, p?: Record<string, string | number>) => strings.t(k, p);
-  const text = x.text!;
+  const facts = x.text!;
   return (
     <Section id="text" title={t(M.text)}>
       <ChainLine
         label={t(M.paragraphStyle)}
-        chain={text.paragraphStyle}
+        chain={facts.paragraphStyle}
         panel="paged.paragraph-styles"
         open={t(M.openParagraphStyles)}
       />
-      {text.characterStyle ? (
+      {facts.characterStyle ? (
         <ChainLine
           label={t(M.characterStyle)}
-          chain={text.characterStyle}
+          chain={facts.characterStyle}
           panel="paged.character-styles"
           open={t(M.openCharacterStyles)}
         />
       ) : (
         <div style={muted}>{t(M.noCharacterStyle)}</div>
       )}
-      {text.overrides > 0 ? (
-        <div data-xray-overrides={text.overrides} style={muted}>
-          {t(M.overrides, { count: text.overrides })}
+      {facts.overrides > 0 ? (
+        <div data-xray-overrides={facts.overrides} style={muted}>
+          {t(M.overrides, { count: facts.overrides })}
         </div>
       ) : null}
-      {text.mixed ? <div style={muted}>{t(M.mixed)}</div> : null}
-      {text.properties.map((p) => (
-        <PropertyRow key={p.property} p={p} />
+      {facts.mixed ? <div style={muted}>{t(M.mixed)}</div> : null}
+      {facts.properties.map((p) => (
+        <PropertyRow key={p.property} p={p} text={range} />
       ))}
-      {text.conditions
+      {facts.conditions
         .filter((c) => !c.visible)
         .map((c) => (
           <div key={c.id} style={muted}>

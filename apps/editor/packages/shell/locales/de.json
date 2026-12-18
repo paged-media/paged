@@ -353,6 +353,8 @@
   "shell.cockpit.unpinPanel": "Bedienfeld in die Leiste einklappen",
   "shell.cockpit.untitled": "Unbenanntes Dokument",
   "shell.cockpit.zoom": "Zoom",
+  "shell.cockpit.developerSurface": "Nur für die Entwicklung",
+  "shell.cockpit.developerSurfaceNote": "Eine Entwicklerfläche dieses Builds. Sie gehört nicht zum Editor, mit dem Menschen arbeiten.",
   "shell.collab.share": "Teilen",
   "shell.collab.soon": "Teilen und Zusammenarbeit folgen in Kürze",
   "shell.color.collapse": "{name} einklappen",

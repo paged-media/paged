@@ -88,10 +88,34 @@ export function PanelHost({ id }: { id: string }) {
           {/* DL-11.03: a field whose label another open panel repeats
               is named with this panel's title too. */}
           <FieldScope name={contribution.title || id}>
+            {contribution.devOnly ? <DeveloperLabel /> : null}
             <Component paged={paged} api={{ id }} />
           </FieldScope>
         </PanelErrorBoundary>
       </PanelBindingScope>
+    </div>
+  );
+}
+
+/** The brief's §23: a developer surface says so wherever it is shown (a
+ *  development build or `?debug=panels`; production never registers it). */
+function DeveloperLabel() {
+  const strings = useStrings();
+  return (
+    <div
+      data-developer-surface
+      role="note"
+      title={strings.t(COCKPIT.developerSurfaceNote)}
+      className="pg-ui-xs"
+      style={{
+        padding: "2px 8px",
+        color: "var(--pg-warning-fg)",
+        background: "var(--pg-warning-bed)",
+        borderBottom: "1px solid var(--chrome-border)",
+        fontWeight: 600,
+      }}
+    >
+      {strings.t(COCKPIT.developerSurface)}
     </div>
   );
 }
