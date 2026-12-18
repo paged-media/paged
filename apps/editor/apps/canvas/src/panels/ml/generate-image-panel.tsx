@@ -40,6 +40,7 @@ import {
   usePaged,
   useSelection,
 } from "@paged-media/shell";
+import { bytesToBase64 } from "@paged-media/helpers";
 import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
 
 import {
@@ -52,7 +53,7 @@ import {
   type ImageDestination,
 } from "../../ml/generate-image";
 import { useMlService, useMlSnapshot } from "../../ml/scope";
-import type { GeneratedImage } from "../../ml/service";
+import type { GeneratedImage, MlService } from "../../ml/service";
 import { objectNames } from "../output/object-names";
 
 const M = defineMessages("app.generateImagePanel", {
@@ -229,42 +230,35 @@ export function GenerateImagePanel() {
   const start = async () => {
     const at = effective(await imageDestination(paged));
     if (!at) return;
+    const aspect =
+      chosenShape !== "fit" ? aspectOf(chosenShape) : aspectFor(at);
+    const negativePrompt = negative.trim();
+    const request = generationRequest(
+      { prompt, aspect, ...(negativePrompt ? { negativePrompt } : {}) },
+      at,
+    );
     const controller = new AbortController();
     abort.current = controller;
     setPinned(at);
     setConfirmed(null);
     setRun({ kind: "running" });
-    try {
-      const made = await service.generateImage(
-        generationRequest(
-          {
-            prompt,
-            ...(negative.trim() ? { negativePrompt: negative.trim() } : {}),
-            ...(chosenShape !== "fit"
-              ? { aspect: aspectOf(chosenShape) }
-              : { aspect: aspectFor(at) }),
-          },
-          at,
-        ),
-        {
-          signal: controller.signal,
-          onProgress: (p) =>
-            setRun({ kind: "running", step: p.step, total: p.total }),
-        },
-      );
-      abort.current = null;
-      setRun({ kind: "previewed", made });
-    } catch (err) {
-      abort.current = null;
-      // Cancelled: back to the prompt, as it was.
-      if (controller.signal.aborted) {
-        setRun({ kind: "idle" });
-        setPinned(null);
-        return;
-      }
-      setRun({ kind: "error", message: failureText(err) });
-      setPinned(null);
+    const answer = await previewOf(service, request, {
+      signal: controller.signal,
+      onProgress: (p) =>
+        setRun({ kind: "running", step: p.step, total: p.total }),
+    });
+    abort.current = null;
+    if ("made" in answer) {
+      setRun({ kind: "previewed", made: answer.made });
+      return;
     }
+    setPinned(null);
+    // Cancelled: back to the prompt, as it was.
+    setRun(
+      controller.signal.aborted
+        ? { kind: "idle" }
+        : { kind: "error", message: failureText(answer.error) },
+    );
   };
 
   const placeAt = async (mode: "replace" | "place") => {
@@ -503,12 +497,23 @@ export function GenerateImagePanel() {
   );
 }
 
+/** The model's picture for `request`, or what went wrong (outside the
+ *  component: the compiler leaves a try/catch with branches uncompiled). */
+async function previewOf(
+  service: NonNullable<ReturnType<typeof useMlService>>,
+  request: Parameters<MlService["generateImage"]>[0],
+  options: Parameters<MlService["generateImage"]>[1],
+): Promise<{ made: GeneratedImage } | { error: unknown }> {
+  try {
+    return { made: await service.generateImage(request, options) };
+  } catch (error) {
+    return { error };
+  }
+}
+
 /** PNG bytes as a data URL (no object URL to revoke). */
 function pngDataUrl(png: Uint8Array): string {
-  let text = "";
-  for (let i = 0; i < png.length; i += 0x8000)
-    text += String.fromCharCode(...png.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(text)}`;
+  return `data:image/png;base64,${bytesToBase64(png)}`;
 }
 
 /** The generated picture, shown from its own bytes. */

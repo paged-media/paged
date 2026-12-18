@@ -30,6 +30,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { DataService, DataTableInfo } from "@paged-media/plugin-api";
 import { color, font, radius, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { countSql, keyCountSql, type RecordKey } from "./data-grid-model";
 import { recordStyle, type RecordCue } from "./data-record-status";
@@ -232,14 +233,8 @@ export function FreezeToggle({
 }) {
   const { t } = useStrings();
   return (
-    <label style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}>
-      <input
-        type="checkbox"
-        data-data-freeze=""
-        checked={on}
-        onChange={onToggle}
-      />
+    <KitCheckbox data-data-freeze="" checked={on} onChange={onToggle}>
       {t(M.freeze, { fields: fields.join(", ") })}
-    </label>
+    </KitCheckbox>
   );
 }
