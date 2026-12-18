@@ -67,3 +67,15 @@ draw's: paged.draw contributes no section and its own Appearance panel is retire
   `test/panels/appearance-panel.dom.test.tsx` (the rows, an add, a layer's fields, move, delete and
   Clear on the real engine) and `tests/fx-panels.spec.ts` FXP-LAYERS (Add new fill in the running
   editor and one undo), tagged with the feature row `frames-paths.native-appearance`.
+
+## Amendment (2026-12-18): a selected row, moved by keyboard
+
+Direct Layout 18.03 (ADR 1248). The panel leads with the shared transparency
+target and its blend and opacity ("Normal 100%"), with a link that opens the
+Transparency panel (ADR 309, amended). The paint rows are a list box: a
+click or focus selects a row, Up and Down walk the rows, and Alt+Up /
+Alt+Down move the selected layer one place, one write each. Focus follows
+the moved layer, whether a key or the row's own Move up / Move down moved
+it, so a second press moves it again. The row's own switch is the
+hide/show preview. Evidence: the DL-18.03 test in
+`test/panels/appearance-panel.dom.test.tsx`.

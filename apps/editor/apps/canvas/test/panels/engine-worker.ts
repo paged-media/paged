@@ -93,6 +93,14 @@ export class EngineWorker {
     this.terminated = true;
   }
 
+  /** The worker fails as a real one does (an uncaught error in its
+   *  scope): its "error" listeners hear it, and it answers nothing more. */
+  crash(message: string): void {
+    const event = { message } as unknown as MessageEvent;
+    for (const l of this.listeners.get("error") ?? []) l(event);
+    this.terminated = true;
+  }
+
   postMessage(data: unknown, _transfer?: unknown): void {
     if (this.terminated) return;
     this.inFlight += 1;
@@ -139,11 +147,31 @@ export class EngineWorker {
             mutationJson: string,
             bytes: Uint8Array,
           ): string;
+          amendWithBytesDirect?(
+            seq: number,
+            appliedSeq: number,
+            mutationJson: string,
+            bytes: Uint8Array,
+          ): string;
         };
         if (data.op === "mutateWithBytes" && direct.mutateWithBytesDirect) {
           const reply = JSON.parse(
             direct.mutateWithBytesDirect(
               data.seq,
+              data.mutationJson!,
+              data.bytes!,
+            ),
+          ) as { kind: string };
+          this.emit(reply);
+          if (reply.kind === "mutationApplied") this.resolve();
+          return;
+        }
+        // The same, applied into the undo step `appliedSeq` names.
+        if (data.op === "amendWithBytes" && direct.amendWithBytesDirect) {
+          const reply = JSON.parse(
+            direct.amendWithBytesDirect(
+              data.seq,
+              data.appliedSeq!,
               data.mutationJson!,
               data.bytes!,
             ),
@@ -267,6 +295,7 @@ type Incoming =
       kind: "direct";
       seq: number;
       op?: string;
+      appliedSeq?: number;
       mutationJson?: string;
       bytes?: Uint8Array;
     }

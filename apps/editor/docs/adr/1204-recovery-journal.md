@@ -114,3 +114,21 @@ Amended 2026-12-17 by Direct Layout track DG (13.25), see
 Tests: `packages/repository/test/recovery.test.ts` (leave), `packages/shell/test/state/recovery-restore.test.ts`
 (a stopped editor's close keeps the seven edits for the next start) and
 `packages/shell/test/chrome/engine-failure-notice.dom.test.tsx`.
+
+## Amendment 3 (2026-12-18): the recovery point carries its revision; one rule for the close
+
+Amended 2026-12-18 by Direct Layout track DG-3 (13.25), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **The confirmed copy names its revision.** A checkpoint's recovery point records the
+  document's revision the copy holds (the edits since it was opened, the count the save dialogs
+  use); the notice reads "Last recovery copy: {time} · revision {n} · {changes}" when the
+  client counts it.
+- **One rule for how an editor's session closes.** `recoveryCloseFor(client)` says it: keep the
+  copies when the client's engine stopped, close cleanly otherwise. The app's dispose uses it,
+  and so does a host's restart.
+
+Test: `apps/canvas/test/embed/engine-stopped.dom.test.tsx` (two embedded editors over real
+engines; the engine of one stops during a frame move after a confirmed copy of seven edits; the
+notice names it and offers the host's restart; the sibling keeps running; restarted, the editor
+restores the seven edits without the move).

@@ -382,11 +382,11 @@
   Comments  (when)  {paged.panel.show.paged.comments, order 0, group Workspace}
   Document map  (when)  {paged.panel.show.paged.document-map, order 0, group Workspace}
   Layers  (when)  {paged.panel.show.paged.layers, order 0, group Workspace}
-  Library  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   Links  (when)  {paged.panel.show.paged.links, order 0, group Workspace}
   Pages  (when)  {paged.panel.show.paged.pages, order 0, group Workspace}
   Properties  (when)  {paged.panel.show.paged.properties, order 0, group Workspace}
   Stories  (when)  {paged.panel.show.paged.stories, order 0, group Workspace}
+  Versions  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   ---
   ## Panels
   > Color  {order 10, group Panels}
@@ -448,10 +448,10 @@
     Text wrap  (when)  {paged.panel.show.paged.text-wrap, order 50, group Panels}
     Transparency  (when)  {paged.panel.show.paged.transparency, order 50, group Panels}
   > Interactive  {order 60, group Panels}
-    Articles  (when)  {paged.panel.show.paged.articles, order 60, group Panels}
     Bookmarks  (when)  {paged.panel.show.paged.bookmarks, order 60, group Panels}
     Cross-references  (when)  {paged.panel.show.paged.cross-references, order 60, group Panels}
     Hyperlinks  (when)  {paged.panel.show.paged.hyperlinks, order 60, group Panels}
+    Reading order  (when)  {paged.panel.show.paged.articles, order 60, group Panels}
   > Data and automation  {order 70, group Panels}
     Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
     Records table  (when)  {paged.panel.show.paged.data, order 70, group Panels}
@@ -460,6 +460,7 @@
     Template form  (when)  {paged.panel.show.paged.template.form, order 70, group Panels}
   > Output and review  {order 80, group Panels}
     Asset export  (when)  {paged.panel.show.paged.object-export, order 80, group Panels}
+    Check  (when)  {paged.panel.show.paged.check, order 80, group Panels}
     Compatibility report  (when)  {paged.panel.show.paged.import-report, order 80, group Panels}
     Design constraints  (when)  {paged.panel.show.paged.constraints, order 80, group Panels}
     Export center  (when)  {paged.panel.show.paged.export-center, order 80, group Panels}
@@ -877,11 +878,11 @@
   Comments  (when)  {paged.panel.show.paged.comments, order 0, group Workspace}
   Document map  (when)  {paged.panel.show.paged.document-map, order 0, group Workspace}
   Layers  (when)  {paged.panel.show.paged.layers, order 0, group Workspace}
-  Library  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   Links  (when)  {paged.panel.show.paged.links, order 0, group Workspace}
   Pages  (when)  {paged.panel.show.paged.pages, order 0, group Workspace}
   Eigenschaften  (when)  {paged.panel.show.paged.properties, order 0, group Workspace}
   Stories  (when)  {paged.panel.show.paged.stories, order 0, group Workspace}
+  Versions  (when)  {paged.panel.show.paged.library, order 0, group Workspace}
   ---
   ## Bedienfelder
   > Farbe  {order 10, group Panels}
@@ -943,10 +944,10 @@
     Textumfluss  (when)  {paged.panel.show.paged.text-wrap, order 50, group Panels}
     Transparency  (when)  {paged.panel.show.paged.transparency, order 50, group Panels}
   > Interaktiv  {order 60, group Panels}
-    Articles  (when)  {paged.panel.show.paged.articles, order 60, group Panels}
     Bookmarks  (when)  {paged.panel.show.paged.bookmarks, order 60, group Panels}
     Cross-references  (when)  {paged.panel.show.paged.cross-references, order 60, group Panels}
     Hyperlinks  (when)  {paged.panel.show.paged.hyperlinks, order 60, group Panels}
+    Reading order  (when)  {paged.panel.show.paged.articles, order 60, group Panels}
   > Daten und Automatisierung  {order 70, group Panels}
     Actions  (when)  {paged.panel.show.paged.actions, order 70, group Panels}
     Records table  (when)  {paged.panel.show.paged.data, order 70, group Panels}
@@ -955,6 +956,7 @@
     Template form  (when)  {paged.panel.show.paged.template.form, order 70, group Panels}
   > Ausgabe und Prüfung  {order 80, group Panels}
     Asset export  (when)  {paged.panel.show.paged.object-export, order 80, group Panels}
+    Check  (when)  {paged.panel.show.paged.check, order 80, group Panels}
     Compatibility report  (when)  {paged.panel.show.paged.import-report, order 80, group Panels}
     Gestaltungsregeln  (when)  {paged.panel.show.paged.constraints, order 80, group Panels}
     Exportzentrale  (when)  {paged.panel.show.paged.export-center, order 80, group Panels}

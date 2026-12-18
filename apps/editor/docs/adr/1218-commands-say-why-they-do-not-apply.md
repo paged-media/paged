@@ -191,3 +191,13 @@ Every old address is a `formerPaths` of its route and a deprecated id
 the row is. Tests: `packages/shell/test/chrome/menu/tree.test.ts`, `more.test.ts`,
 `apps/canvas/test/shell/menu-tree.dom.test.tsx`, `direct-layout-menus.dom.test.tsx` and
 `apps/canvas/test/unit/commands/menu-migration.test.ts`.
+
+## Amendment (2026-12-18): Go to page from search is one Back step
+
+Amended 2026-12-18 by Direct Layout track DG-3 (13.05), see
+[ADR 1248](1248-direct-layout-decisions.md). Search's "Go to page …" goes through the editor's one
+page go-to, the Go to page dialog's (`pageDoorsOf(scope).pages.goToPage`): it fits the page and
+records the place it leaves, so Back returns to the spread and the zoom the search started from.
+It used to tween the camera without a history entry. Test:
+`apps/canvas/test/panels/search-go-to-page.dom.test.tsx` (DL-13.05: offline, nothing asks the
+network).

@@ -26,6 +26,7 @@ import { createRoot } from "react-dom/client";
 import {
   setLibrary,
   setChromeStorageScope,
+  recoveryCloseFor,
   resolveProfile,
   type EditorProfile,
 } from "@paged-media/shell";
@@ -300,8 +301,8 @@ export function mountEditor(
       // whose engine stopped keeps them: its host restarts it (or the page
       // is reloaded), and the next start offers the work back (Direct
       // Layout 13.25).
-      const keep = (client as CanvasClient | null)?.failure != null;
-      void recovery.then((stop) => stop?.({ keep }));
+      const close = recoveryCloseFor(client as CanvasClient | null);
+      void recovery.then((stop) => stop?.(close));
     },
   };
 }

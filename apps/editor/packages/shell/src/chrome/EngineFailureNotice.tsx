@@ -128,10 +128,20 @@ export function EngineFailureNotice() {
       ? strings.t(ENGINE_FAILURE.notKept)
       : point === "none"
         ? strings.t(ENGINE_FAILURE.noPoint)
-        : strings.t(ENGINE_FAILURE.point, {
-            time: time(point.at),
-            changes: strings.t(ENGINE_FAILURE.changes, { count: point.edits }),
-          });
+        : point.revision === null
+          ? strings.t(ENGINE_FAILURE.point, {
+              time: time(point.at),
+              changes: strings.t(ENGINE_FAILURE.changes, {
+                count: point.edits,
+              }),
+            })
+          : strings.t(ENGINE_FAILURE.pointRevision, {
+              time: time(point.at),
+              revision: point.revision,
+              changes: strings.t(ENGINE_FAILURE.changes, {
+                count: point.edits,
+              }),
+            });
   const savedText = (() => {
     if (!saved) return strings.t(ENGINE_FAILURE.notSaved);
     const where = saved.where

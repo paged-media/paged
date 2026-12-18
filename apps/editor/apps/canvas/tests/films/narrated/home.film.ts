@@ -887,7 +887,7 @@ film("home", async (k) => {
     k.unfocus();
     await press(
       k,
-      page.getByRole("button", { name: "Prepress", exact: true }).last(),
+      page.getByRole("button", { name: "Check", exact: true }).last(),
     );
     await k.hold(500);
     await openPanel(page, "paged.preflight");

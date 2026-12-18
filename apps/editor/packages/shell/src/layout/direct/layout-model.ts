@@ -1028,8 +1028,13 @@ export function updateWorkspace(
 // ── the workspace's own undo stack (DL-07.02) ─────────────────────────
 
 export interface WorkspaceHistory {
-  /** Remember the layout a change replaced, under the change's label. */
-  record(before: LayoutV2, label: string): void;
+  /** Remember the layout a change replaced, under the change's label.
+   *  `sized` names the workspace whose sizes the change itself set (a
+   *  reset): Undo and Redo bring that workspace's sizes back with it. */
+  record(before: LayoutV2, label: string, sized?: string): void;
+  /** The workspace whose sizes the next Undo (Redo) brings back, if any. */
+  undoSized(): string | null;
+  redoSized(): string | null;
   /** The layout before the last change (the current one goes to redo). */
   undo(current: LayoutV2): LayoutV2 | null;
   redo(current: LayoutV2): LayoutV2 | null;
@@ -1046,11 +1051,14 @@ export interface WorkspaceHistory {
 export function carryUnrecorded(
   current: LayoutV2,
   restored: LayoutV2,
+  sized: string | null = null,
 ): LayoutV2 {
   const workspaces: Record<string, WorkspaceLayout> = {
     ...restored.workspaces,
   };
   for (const [key, now] of Object.entries(current.workspaces)) {
+    // The step set this workspace's sizes (a reset): they come back with it.
+    if (key === sized) continue;
     // A mode's workspace not yet stored is its default; a named one the
     // step did not have stays away (undoing Save as).
     const ws =
@@ -1081,27 +1089,30 @@ export function carryUnrecorded(
 /** A separate stack: document Undo never reaches it, and it never reaches
  *  the document. `depth` steps are kept. */
 export function createWorkspaceHistory(depth = 50): WorkspaceHistory {
-  const past: { layout: LayoutV2; label: string }[] = [];
-  const future: { layout: LayoutV2; label: string }[] = [];
+  type Step = { layout: LayoutV2; label: string; sized: string | null };
+  const past: Step[] = [];
+  const future: Step[] = [];
   return {
-    record(before, label) {
-      past.push({ layout: before, label });
+    record(before, label, sized) {
+      past.push({ layout: before, label, sized: sized ?? null });
       if (past.length > depth) past.shift();
       future.length = 0;
     },
     undo(current) {
       const step = past.pop();
       if (!step) return null;
-      future.push({ layout: current, label: step.label });
+      future.push({ layout: current, label: step.label, sized: step.sized });
       return step.layout;
     },
     redo(current) {
       const step = future.pop();
       if (!step) return null;
-      past.push({ layout: current, label: step.label });
+      past.push({ layout: current, label: step.label, sized: step.sized });
       return step.layout;
     },
     undoLabel: () => past[past.length - 1]?.label ?? null,
     redoLabel: () => future[future.length - 1]?.label ?? null,
+    undoSized: () => past[past.length - 1]?.sized ?? null,
+    redoSized: () => future[future.length - 1]?.sized ?? null,
   };
 }
