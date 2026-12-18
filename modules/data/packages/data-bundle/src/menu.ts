@@ -23,12 +23,18 @@ import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
 const C = "media.paged.data.command";
 
-/** `[path, command suffix, group]`. */
-const ENTRIES: [path: string, suffix: string, group: string][] = [
+/** `[path, command suffix, group, formerPaths]`. */
+const ENTRIES: [
+  path: string,
+  suffix: string,
+  group: string,
+  formerPaths?: readonly string[],
+][] = [
   // The data workspace's first steps (editor ADR 1245): Connect source,
-  // Choose records.
+  // Choose records. Data query… took the place of Dataset preview… (its
+  // preview grid shows the records), so the old address finds it.
   ["Data/Data sources…", "importData", "panel"],
-  ["Data/Data query…", "editQuery", "panel"],
+  ["Data/Data query…", "editQuery", "panel", ["Data/Dataset preview…"]],
   ["Data/Refresh from sources", "resolveBindings", "resolve"],
   ["Data/Place bindings on the page", "lowerBinding", "resolve"],
   ["Data/Merge records into the document", "mergeRecords", "resolve"],
@@ -61,7 +67,7 @@ const HOST_MENU_ROWS: [
 export function contributeMenu(host: BundleHost): Disposable {
   const handles: Disposable[] = [];
   const perGroup = new Map<string, number>();
-  for (const [path, suffix, group] of ENTRIES) {
+  for (const [path, suffix, group, formerPaths] of ENTRIES) {
     const n = (perGroup.get(group) ?? 0) + 1;
     perGroup.set(group, n);
     handles.push(
@@ -70,6 +76,7 @@ export function contributeMenu(host: BundleHost): Disposable {
         command: `${C}.${suffix}`,
         group,
         order: n * 10,
+        ...(formerPaths ? { formerPaths } : {}),
       }),
     );
   }
@@ -100,7 +107,7 @@ export const MENU_ENTRIES: readonly (readonly [
   suffix: string,
   group: string,
 ])[] = [
-  ...ENTRIES,
+  ...ENTRIES.map(([path, suffix, group]) => [path, suffix, group] as const),
   ...HOST_MENU_ROWS.map(
     ([path, suffix, group]) => [path, suffix, group] as const,
   ),
