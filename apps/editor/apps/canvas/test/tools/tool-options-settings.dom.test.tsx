@@ -186,7 +186,10 @@ describe("Settings ▸ Tool options", () => {
       q<HTMLInputElement>('[data-tool-options-page] [data-tool-option="star"]')!
         .checked,
     ).toBe(false);
-    expect(option("starInset").value).toBe("0");
+    // The inset is the star's: hidden while Star is off (Direct Layout
+    // 09.30), back at its default.
+    expect(option("starInset")).toBeNull();
+    expect(tool.getValue("paged.tool.polygon", "starInset")).toBe(0);
     expect(reset.disabled).toBe(true);
     await act(async () => q("[data-settings-done]")!.click());
     await m.settle();

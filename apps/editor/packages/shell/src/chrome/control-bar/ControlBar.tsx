@@ -85,6 +85,8 @@ import { BarCommandButton, BarPropertyField } from "./BarField";
 import { BarTarget } from "./BarTarget";
 import { FrameLevelControl } from "../FrameLevelControl";
 import { BAR_CONTEXT, LAYOUT_CONTEXT, useBarContexts } from "./contexts";
+import { useToolOptionControls } from "./tool-options";
+import { useViewToolControls } from "./view-tool";
 
 /** The fixed items (target chip, Customize) until measured. */
 const FIXED_DEFAULT = 300;
@@ -709,6 +711,9 @@ export function CustomizeBar() {
 export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
   const strings = useStrings();
   useTakesPins();
+  // The tool in hand's options are controls of its context (editor ADR 1255).
+  useToolOptionControls();
+  useViewToolControls();
   const { bar, prefs, views, candidates } = useBarOffer();
   const [measure] = useState(createLabelMeasure);
   const entries = views.map((v) => barEntryOf(v, measure));

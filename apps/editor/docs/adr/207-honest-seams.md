@@ -221,3 +221,15 @@ inert seam is gone:
 Evidence: the `DL-16.01`, `DL-16.07`, `DL-17.01`, `DL-17.14` and `DL-17.15` tests under
 `apps/canvas/test/panels/`, with `lists.dom.test.tsx`, `text-variables.dom.test.tsx` and
 `tab-ruler.dom.test.tsx`.
+
+## Amendment 2026-12-18: planned tools leave the rail for All tools
+
+The rail drew a planned tool (`status: "planned"`) as a dimmed, inert slot: the toolbox read
+complete and the tool's future home was visible. Direct Layout 10.06 asks the working rail to hold
+only tools that work, so a planned tool has no slot now, in a family card or a torn-off palette
+neither ([ADR 1255](1255-tool-option-bars-and-the-tool-rail.md)). The rail's **All tools** lists
+them, inert and without their reserved keys, under "Unavailable in this build"; the rest of the
+rule is unchanged: no activation command, no keybinding, a reserved shortcut that is not bound
+(Gap's U, Content Collector's B). A module's own tool of the same name (Image's Note) is a working
+tool and keeps its slot. Evidence: `DL-10.06` in `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
+

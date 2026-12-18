@@ -477,15 +477,18 @@ function scanShapes(ev, root, files, origin, owner) {
           [val("toolId"), val("fields")],
           n,
         )) {
-          const keys = Array.isArray(fields)
-            ? fields
-                .map((x) => plain(x)?.key)
-                .filter((k) => typeof k === "string")
+          // A readout (`readout: true`) is the tool's to write, not a
+          // setting (editor ADR 1255).
+          const settable = Array.isArray(fields)
+            ? fields.filter((x) => plain(x)?.readout !== true)
             : [];
+          const keys = settable
+            .map((x) => plain(x)?.key)
+            .filter((k) => typeof k === "string");
           found.toolOptions.push({
             toolId: typeof toolId === "string" ? toolId : null,
             keys,
-            fieldCount: Array.isArray(fields) ? fields.length : 0,
+            fieldCount: settable.length,
             at,
             file: f,
             origin,
