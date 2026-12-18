@@ -706,6 +706,10 @@ function activateDoc(
       // of plugin code, and that tension is recorded in the RFI rather
       // than resolved here.
       toolIds: ["paged.tool.type", "paged.tool.select"],
+      // A Word story is entered to type in it: the Type tool is armed on
+      // entry (extensions ADR 1116; a context that does not say so starts
+      // in inspection, with nothing armed).
+      entryMode: "tool",
       panelIds: [PANEL_ID],
       // No `onEnter` openPanel: the declaration above already opens
       // it, and it is the only path that can WITHHOLD a raise which

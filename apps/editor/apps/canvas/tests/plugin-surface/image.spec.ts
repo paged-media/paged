@@ -295,6 +295,8 @@ test.describe("plugin surface · paged.image", () => {
         ? {
             type: ec.type,
             entry: ec.entry,
+            entryMode: ec.entryMode ?? null,
+            exitPolicy: ec.exitPolicy,
             toolIds: ec.toolIds,
             panelIds: ec.panelIds,
           }
@@ -305,11 +307,12 @@ test.describe("plugin surface · paged.image", () => {
       `the ${EDIT_CONTEXT} edit context is registered`,
     ).not.toBeNull();
     expect(ctx?.entry, "entered by double-click").toBe("doubleClick");
-    // The context restricts the rail to its own tools — brush first,
-    // because that is what a designer who just double-clicked an image
-    // almost always wants. Order is load-bearing (`toolIds[0]` is focused
-    // on entry), so assert the head, not just membership.
-    expect(ctx?.toolIds?.[0]).toBe("media.paged.image.tool.brush");
+    // The context restricts the rail to its own tools, and entering arms
+    // none of them (extensions ADR 1116, inspect first): no entry mode is
+    // declared, and the edits are a draft the host applies on the way out.
+    expect(ctx?.toolIds).toContain("media.paged.image.tool.brush");
+    expect(ctx?.entryMode, "inspect first: no tool armed on entry").toBeNull();
+    expect(ctx?.exitPolicy).toBe("draft");
     expect(ctx?.panelIds, "the context names its own panel").toEqual([PANEL]);
   });
 
