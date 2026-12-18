@@ -17,8 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Theme (paged.theme, engine ADR 1056 / 1057): a preset applies through
-// setTheme, a slot edit is one setThemeColor and recolours the swatches that
+// Theme (paged.theme, engine ADR 1056 / 1057): a preset is previewed, then
+// applies through setTheme, a slot edit is one setThemeColor and recolours the swatches that
 // follow it, and a document with no theme makes one from its swatches. The
 // panel writes engine operations only.
 
@@ -31,11 +31,17 @@ import {
   themeSpec,
   type ThemeRow,
 } from "../../src/panels/color/theme-panel";
-import { mountPanel, unmountAll } from "./harness";
+import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);
 
 const mount = () => mountPanel(ThemePanel, { id: "paged.publication-setup" });
+
+/** Preview the chosen preset, then apply it. */
+async function applyPreset(h: PanelHarness) {
+  await h.click(h.root.querySelector('[data-action="preview-preset"]')!);
+  await h.click(h.root.querySelector('[data-action="apply-theme"]')!);
+}
 
 describe("Theme panel", () => {
   test("a document with no theme offers presets and a theme from swatches", async () => {
@@ -61,8 +67,12 @@ describe("Theme panel", () => {
       "office-2013",
     );
     const from = h.mark();
-    await h.click(h.root.querySelector('[data-action="apply-preset"]')!);
+    await h.click(h.root.querySelector('[data-action="preview-preset"]')!);
+    // A preview writes nothing; Apply theme is the one setTheme.
+    expect(h.mutations(from)).toEqual([]);
+    await h.click(h.root.querySelector('[data-action="apply-theme"]')!);
     expect(h.mutations(from).map((m) => m.op)).toEqual(["setTheme"]);
+    expect(h.root.querySelector("[data-theme-preview]")).toBeNull();
     const rows = (await h.client.collection("theme")) as ThemeRow[];
     expect(rows[0].name).toBe("Office 2013-2022");
     expect(h.root.querySelectorAll("[data-theme-slot]").length).toBe(12);
@@ -79,7 +89,7 @@ describe("Theme panel", () => {
       h.root.querySelector('[data-action="preset"]') as HTMLElement,
       "office-2013",
     );
-    await h.click(h.root.querySelector('[data-action="apply-preset"]')!);
+    await applyPreset(h);
     const from = h.mark();
     await h.act(() =>
       fireEvent.change(h.root.querySelector('[data-theme-slot="accent2"]')!, {
@@ -201,7 +211,7 @@ describe("Theme panel", () => {
       h.root.querySelector('[data-action="preset"]') as HTMLElement,
       "office-2013",
     );
-    await h.click(h.root.querySelector('[data-action="apply-preset"]')!);
+    await applyPreset(h);
     const select = h.root.querySelector<HTMLSelectElement>(
       '[data-style-kind="paragraph"] [data-style-font]',
     )!;
