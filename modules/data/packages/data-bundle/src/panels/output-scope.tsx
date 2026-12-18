@@ -28,7 +28,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import { space } from "@paged-media/panel-kit";
+import { FieldSelect, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { SCOPE as M } from "../messages";
@@ -111,7 +111,7 @@ export function OutputScope({
     <div style={wrap} data-data-scope>
       <label style={row}>
         <strong title={t(M.titleHint)}>{t(M.title)}</strong>
-        <select
+        <FieldSelect
           data-data-scope-pick
           aria-label={t(M.pick)}
           value={chosen}
@@ -126,7 +126,7 @@ export function OutputScope({
               </option>
             );
           })}
-        </select>
+        </FieldSelect>
       </label>
       <span
         style={note}

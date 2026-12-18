@@ -28,7 +28,13 @@ import {
   type ReactElement,
 } from "react";
 
-import { color, font, space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  color,
+  FieldSelect,
+  font,
+  space,
+} from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { CatalogueMode, TemplateFieldTarget } from "../catalogue";
@@ -142,21 +148,15 @@ export function TemplateFieldsSection(props: {
                 style={{ ...mono, width: 120 }}
               />
               {target.kind === "visibility" && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={
-                      inverted[target.name] ?? target.binding?.invert ?? false
-                    }
-                    onChange={(e) =>
-                      setInverted({
-                        ...inverted,
-                        [target.name]: e.target.checked,
-                      })
-                    }
-                  />{" "}
-                  {t(M.invert)}
-                </label>
+                <Checkbox
+                  label={t(M.invert)}
+                  checked={
+                    inverted[target.name] ?? target.binding?.invert ?? false
+                  }
+                  onChange={(on) =>
+                    setInverted({ ...inverted, [target.name]: on })
+                  }
+                />
               )}
               <button
                 type="button"
@@ -181,14 +181,14 @@ export function TemplateFieldsSection(props: {
             </div>
           ))}
           <div style={row}>
-            <select
+            <FieldSelect
               data-catalogue-mode
               value={mode}
               onChange={(e) => setMode(e.target.value as CatalogueMode)}
             >
               <option value="perRecord">{t(M.perRecord)}</option>
               <option value="perGroup">{t(M.perGroup)}</option>
-            </select>
+            </FieldSelect>
             {mode === "perGroup" && (
               <input
                 data-catalogue-by
