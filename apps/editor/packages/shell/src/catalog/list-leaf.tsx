@@ -742,14 +742,10 @@ export function ListLeaf({ props }: LeafProps) {
                   }
                   // PN-357 (R22, ADR 255): F2 starts the same inline
                   // rename from the keyboard (Enter stays "select").
-                  aria-keyshortcuts={
-                    [
-                      rename && !rename.disabled ? "F2" : null,
-                      draggable ? "Alt+ArrowUp Alt+ArrowDown" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" ") || undefined
-                  }
+                  aria-keyshortcuts={rowShortcuts(
+                    Boolean(rename && !rename.disabled),
+                    Boolean(draggable),
+                  )}
                   onKeyDown={(e) => {
                     if (rename && !rename.disabled && e.key === "F2") {
                       e.preventDefault();
@@ -915,4 +911,13 @@ export function ListLeaf({ props }: LeafProps) {
       </div>
     </LeafRow>
   );
+}
+
+/** A row's keyboard shortcuts (`aria-keyshortcuts`): F2 renames, Alt+Arrow
+ *  moves. */
+function rowShortcuts(renames: boolean, moves: boolean): string | undefined {
+  const keys: string[] = [];
+  if (renames) keys.push("F2");
+  if (moves) keys.push("Alt+ArrowUp Alt+ArrowDown");
+  return keys.length > 0 ? keys.join(" ") : undefined;
 }

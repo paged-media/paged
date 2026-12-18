@@ -57,6 +57,7 @@ import {
   rangeAddressOf,
 } from "../object-model";
 import { PANELS, PROPERTIES } from "../messages";
+import { rectOfA1 } from "../../../sheet-host-model/src";
 import type { WorkbookSession } from "../session";
 
 export const PROPERTIES_PANEL_ID = "media.paged.sheet.panel.properties";
@@ -365,10 +366,6 @@ export function publishPropertyBindings(
   };
 }
 
-/** A1 column letters' number (A = 1). */
-const columnNumber = (letters: string) =>
-  [...letters].reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0);
-
 /** What a cell or range address names: its sheet, its A1 text and how
  *  many cells it holds. */
 export function labelOf(
@@ -385,11 +382,7 @@ export function labelOf(
   if (bang < 0) return null;
   const sheet = id.slice(0, bang);
   const a1 = id.slice(bang + 1);
-  const m = /^([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/.exec(a1);
-  if (!m) return { sheet, a1, cells: 1 };
-  const cols = m[3]
-    ? Math.abs(columnNumber(m[3]) - columnNumber(m[1]!)) + 1
-    : 1;
-  const rows = m[4] ? Math.abs(Number(m[4]) - Number(m[2])) + 1 : 1;
-  return { sheet, a1, cells: rows * cols };
+  const r = rectOfA1(a1);
+  const cells = r ? (r.bottom - r.top + 1) * (r.right - r.left + 1) : 1;
+  return { sheet, a1, cells };
 }
