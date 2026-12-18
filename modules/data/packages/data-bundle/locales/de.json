@@ -311,6 +311,7 @@
   "data.pagination.tallRecord": "Ein Datensatz ist {height} pt hoch, mehr als die {frame} pt einer Seite: Er erhält eine eigene Seite und läuft über.",
   "data.pagination.template": "Vorlage",
   "data.query.addFilter": "Filter hinzufügen",
+  "data.query.resetFilter": "Filter zurücksetzen",
   "data.query.addSort": "Sortierung hinzufügen",
   "data.query.addTotal": "Summe hinzufügen",
   "data.query.ascending": "aufsteigend",
@@ -761,5 +762,19 @@
   "data.bar.noMoreIssues": "Kein Datensatz lässt Text im Übersatz.",
   "data.bar.return": "Zurück",
   "data.bar.template": "Vorlage",
-  "data.bar.templateTitle": "Die Datensatz-Vorschau verlassen; das Dokument zeigt die Vorlage"
+  "data.bar.templateTitle": "Die Datensatz-Vorschau verlassen; das Dokument zeigt die Vorlage",
+  "data.bar.steps": "Schritte",
+  "data.bar.stepNamed": "Schritt {n} von {total} · {step}",
+  "data.bar.previousStep": "Vorheriger Schritt",
+  "data.bar.nextStep": "Nächster Schritt",
+  "data.bar.recordKeyTitle": "Datensatz {key} der Revision {revision}",
+  "data.bar.recordsChanged": "Datensätze geändert",
+  "data.bar.recordsChangedTitle": "Die verwendeten Datensätze haben sich geändert, seit sie gewählt wurden (Revision {was} ist jetzt {now}): Wählen Sie sie neu",
+  "data.records.use": "{count, plural, one {# Datensatz} other {# Datensätze}} verwenden",
+  "data.records.useHint": "Vorschau, Zusammenführung, Stapelplan und Prüfung lesen diese Datensätze in dieser Revision, bis Sie neu wählen",
+  "data.records.inUse": "{count, plural, one {# Datensatz} other {# Datensätze}} aus {query} in Verwendung · Revision {revision}",
+  "data.records.keys": "Benannt nach {fields}: {keys}",
+  "data.records.positions": "Die Abfrage nennt keinen Schlüssel, daher sind ihre Datensätze Positionen: Legen Sie einen fest, damit sie ihre Namen behalten, wenn sich die Daten ändern.",
+  "data.records.changed": "Die Datensätze aus {query} haben sich geändert, seit Sie sie gewählt haben (Revision {was} ist jetzt {now}): Wählen Sie sie neu.",
+  "data.records.gone": "Die Datensätze aus {query} sind nicht mehr da: Wählen Sie sie neu."
 }

@@ -142,6 +142,12 @@ import {
 import { keptTextIssues, keptTexts, type KeptTextMethods } from "./kept-texts";
 import { repeat, type RepeatMethods } from "./repeat";
 import { outputChoice, type OutputMethods, type OutputState } from "./output";
+import type {
+  QueryResultRef,
+  RecordsMethods,
+  RecordsState,
+} from "./result-ref";
+import { recordRefs } from "./result-ref";
 import {
   catalogueKeeper,
   catalogueMethods,
@@ -227,7 +233,7 @@ export interface ReflowOptions {
 }
 
 /** A read-only snapshot for the panels. */
-export interface SessionState extends OutputState {
+export interface SessionState extends OutputState, RecordsState {
   /** Honest status of the engines (the panel renders it, never fakes it). */
   status: "idle" | "ready" | "engine-missing" | "error";
   message: string;
@@ -455,6 +461,8 @@ export interface SessionMergeOptions {
   /** `keep` (default): the template page stays, the output goes on new pages
    *  after it. `consume`: the template page holds the first output page. */
   template?: "consume" | "keep";
+  /** The records to merge (data ADR 572; default: the records in use). */
+  ref?: QueryResultRef;
   /** The template page (default: the active page). */
   pageId?: string;
   /** Image placeholders: rectangle id → field (`photo` or `@photo`). */
@@ -486,9 +494,7 @@ export interface DataMergeExport {
   fileName?: string;
 }
 
-/** The suffix of the id a query's as-written result (its CSV fields as the
- *  file has them) is delivered under for a merge; see `asWritten`. */
-export const AS_WRITTEN = "::as-written";
+export { AS_WRITTEN } from "./result-ref";
 
 /** The session API the panels + commands drive. */
 export interface DataSourceSession
@@ -504,7 +510,8 @@ export interface DataSourceSession
     RepeatMethods,
     CatalogueMethods,
     RecordTemplateMethods,
-    OutputMethods {
+    OutputMethods,
+    RecordsMethods {
   getState(): SessionState;
   /** The data door this session serves (`data@1`, extensions ADR 343). */
   dataDoor(): DataDoor;
@@ -854,7 +861,11 @@ export interface DataSourceSession
    *  (resolve → lower → paginate → export each unit) reuses the normal pipeline.
    *  Native server/CI execution is the napi-rs binding (M2); this is the in-app
    *  plan. Requires the query's result to be ingested first (`refreshData`). */
-  planBatch(queryId: string, mode: BatchMode): Promise<BatchPlan>;
+  planBatch(
+    queryId: string,
+    mode: BatchMode,
+    ref?: QueryResultRef,
+  ): Promise<BatchPlan>;
   /** §10 batch RUN: execute a plan over a record-flow binding — resolve, partition
    *  by `mode`, and paginate each unit. Returns one `BatchRun` per output
    *  document. Without `chain`, over the live chain the placed flow fills
@@ -1121,6 +1132,16 @@ export function createSession(
   const recordCounts = new Map<string, number>();
   const previewAt = new Map<string, number>();
   const outputs = outputChoice(queries, emit); // editor ADR 1245
+  const refs = recordRefs({
+    ensureEngine,
+    ensureStore,
+    sqlOf: (q) => (queries.has(q) ? trimSql(queries.get(q)!.sql) : null),
+    csvSources: () => [...importedCsv.keys()],
+    outputQuery: () => outputs.methods.outputQuery(),
+    emit,
+    warn: (message) => report({ level: "warn", source: "flow", message }),
+  }); // data ADR 572
+  const asWritten = refs.asWritten;
   /** Data ADR 562 / editor ADR 291's pipeline: each transform's and query's
    *  outcome at the last run (its rows, or why it gave none). */
   const lastRuns = new Map<string, { rowCount?: number; error?: string }>();
@@ -1484,36 +1505,6 @@ export function createSession(
   /** Merge into a COPY of this document (D-26): export it, open the copy
    *  (the session follows the switch and restores the copy's session), then
    *  merge there, consuming the template page. */
-  /** The records a merge places, read the way InDesign's Data Merge reads a
-   *  CSV: every field's text as the file has it (`9.90`, `007`, `01/02/2026`),
-   *  not the typed value the sniffer made of it (`9.9`, `7`, a date). The query
-   *  runs once more over the CSV sources' text twins and its result is
-   *  delivered under an id of its own, which is what the merge plans from; the
-   *  query's typed result, which bindings and previews read, is left as it is.
-   *  A value is typed only where the query asks for one (a CAST, a
-   *  computation). Answers `query` itself when there is nothing to read as
-   *  written (no CSV source, a handle without twins) or the query does not run
-   *  over text, and then says so. */
-  async function asWritten(query: string): Promise<string> {
-    const q = queries.get(query);
-    const csv = [...importedCsv.keys()];
-    if (!q || csv.length === 0) return query;
-    try {
-      const d = await ensureStore();
-      const id = `${query}${AS_WRITTEN}`;
-      if ((await d.ingestAsWritten(id, trimSql(q.sql), csv)) === null)
-        return query;
-      return id;
-    } catch (err) {
-      report({
-        level: "warn",
-        source: "flow",
-        message: `merge: query "${query}" does not run over its CSV as written (${errText(err)}), so its fields are typed values — CAST in the query to choose a type`,
-      });
-      return query;
-    }
-  }
-
   async function mergeToNewDocument(
     options: SessionMergeOptions,
     fail: (message: string) => MergeResult,
@@ -3504,10 +3495,12 @@ export function createSession(
         records: Object.fromEntries(recordCounts),
         preview: Object.fromEntries(previewAt),
         ...outputs.state(),
+        ...refs.state(),
       };
     },
 
     ...outputs.methods,
+    ...refs.methods,
 
     clearDiagnostics() {
       diagnostics.length = 0;
@@ -4159,7 +4152,7 @@ export function createSession(
           try {
             // The rows go from the store to the binding session inside the
             // engine; a re-delivery of the same data changes nothing.
-            const rows = await d.ingest(q.id, trimSql(q.sql));
+            const rows = await refs.ingest(d, q.id, trimSql(q.sql));
             keepRecordCount(q.id, rows);
             lastRuns.set(q.id, { rowCount: rows });
             door.touched(q.id);
@@ -4513,11 +4506,14 @@ export function createSession(
         if (kind === "rule" || kind === "recordFlow") return;
         // ADR 558: a property binding steps through host.objects.
         if (kind === "property" || kind === "visibility") {
-          await props.applyProperties({
+          // It shows `record` from now on (editor ADR 291), as a field does.
+          const undoStep = await steppedTo(bindingId, record, true);
+          const r = await props.applyProperties({
             record,
             ids: [bindingId],
             withVisibility: true,
           });
+          if (r.applied === 0) undoStep();
           return;
         }
 
@@ -5040,11 +5036,11 @@ export function createSession(
       };
     },
 
-    async planBatch(queryId, mode) {
+    async planBatch(queryId, mode, ref) {
       // §10: the engine partitions the query's resolved result into generation
       // units. Executing the plan reuses the normal resolve/lower/paginate path.
-      const e = await ensureEngine();
-      return e.plan_batch(queryId, mode) as BatchPlan;
+      // A reference (data ADR 572) is checked: a stale one is refused.
+      return refs.planBatch(await ensureEngine(), queryId, mode, ref);
     },
 
     async runRecordFlowBatch(bindingId, mode, chain) {
@@ -5151,6 +5147,14 @@ export function createSession(
           return fail(`the query did not run: ${state.message}`);
         }
       }
+      // Data ADR 572: the records in use, refused once they changed.
+      let input: Awaited<ReturnType<typeof refs.mergeInput>>;
+      try {
+        input = await refs.mergeInput(e, options.query, options.ref);
+      } catch (err) {
+        return fail(errText(err));
+      }
+      const { ref, records } = input;
 
       const mergeId = options.mergeId ?? `merge-${options.query}`;
       const mode = options.template ?? "keep";
@@ -5192,12 +5196,6 @@ export function createSession(
         }
       });
       await settleLabel();
-      let records: unknown;
-      try {
-        records = e.merge_records!(await asWritten(options.query));
-      } catch (err) {
-        return fail(`the query has no records to merge: ${errText(err)}`);
-      }
       const result = await writeMerge(host, records, {
         recordsPerPage: options.recordsPerPage ?? { mode: "single" },
         removeBlankLines: options.removeBlankLines ?? false,
@@ -5207,11 +5205,13 @@ export function createSession(
         imageBase: options.imageBase,
         mergeId,
         dataQuery: options.query,
+        ...(ref ? { keys: ref.keys, revision: ref.revision } : {}),
         clear: plan.remove,
         storedTemplate: stored,
       });
       if (result.ok && result.template)
         mergeTemplates.set(mergeId, result.template);
+      if (ref) result.ref = ref;
       mergeFrames = result.records.flatMap((r) =>
         r.frames.map((f) => ({
           binding: mergeId,

@@ -23,6 +23,8 @@ import type {
   StoryContent,
 } from "@paged-media/plugin-api";
 
+import type { QueryResultRef } from "./result-ref";
+
 /** `[top, left, bottom, right]`, page coordinates (pt). */
 export type Bounds = [number, number, number, number];
 
@@ -448,6 +450,11 @@ export interface MergeOptions {
   /** The session query the records come from, named in each label so the
    *  Data panel can mark and find a record's frames (editor ADR 291). */
   dataQuery?: string;
+  /** Data ADR 572: each record's key, by its row in the records, and the
+   *  revision they are of; each merged frame's label names its record's key
+   *  (an engine without keyed labels writes the labels without them). */
+  keys?: readonly string[];
+  revision?: number;
   /** Mutations that clear a previous run of this merge (`relower.ts`); they
    *  ride the merge's batch, so a re-merge is no extra undo step. */
   clear?: Mutation[];
@@ -475,6 +482,9 @@ export interface MergeResult {
   diagnostics: string[];
   /** The template the engine merged through (the session keeps it). */
   template?: MergeTemplate | null;
+  /** Data ADR 572: the records merged (the session's reference to them);
+   *  a record's key is `ref.keys[record]`. */
+  ref?: QueryResultRef;
 }
 
 /** The engine's report (`paged_merge::MergeReport`). */
@@ -532,6 +542,8 @@ function engineOptions(opts: MergeOptions): Record<string, unknown> {
     label: {
       merge: opts.mergeId,
       ...(opts.dataQuery ? { query: opts.dataQuery } : {}),
+      ...(opts.keys?.length ? { keys: [...opts.keys] } : {}),
+      ...(opts.revision !== undefined ? { revision: opts.revision } : {}),
     },
     ...(opts.clear?.length ? { clear: opts.clear } : {}),
     ...(opts.storedTemplate ? { storedTemplate: opts.storedTemplate } : {}),
@@ -563,13 +575,28 @@ export async function mergeRecords(
   }
   if (!doc) return failed(["merge: no document to merge into"]);
   let report: EngineReport;
+  const notes: string[] = [];
   try {
     report = (await doc.dataMerge(
       { records },
       engineOptions(opts),
     )) as EngineReport;
   } catch (e) {
-    return failed([`merge: ${errorText(e)}`]);
+    // An engine built before keyed labels refuses the keys (data ADR 572):
+    // merge without them, and say so.
+    if (!/unknown field `(keys|revision)`/.test(errorText(e)))
+      return failed([`merge: ${errorText(e)}`]);
+    notes.push(
+      "merge: this engine labels merged frames without their records' keys",
+    );
+    try {
+      report = (await doc.dataMerge(
+        { records },
+        engineOptions({ ...opts, keys: undefined, revision: undefined }),
+      )) as EngineReport;
+    } catch (again) {
+      return failed([`merge: ${errorText(again)}`]);
+    }
   }
   return {
     ok: report.ok,
@@ -586,9 +613,12 @@ export async function mergeRecords(
     })),
     overset: report.overset,
     mutateCalls: report.undoSteps,
-    diagnostics: report.diagnostics.map((d) =>
-      d.startsWith("merge:") ? d : `merge: ${d}`,
-    ),
+    diagnostics: [
+      ...notes,
+      ...report.diagnostics.map((d) =>
+        d.startsWith("merge:") ? d : `merge: ${d}`,
+      ),
+    ],
     template: report.template,
   };
 }

@@ -78,4 +78,12 @@ export const BAR = defineMessages("data.bar", {
   return: "Return",
   template: "Template",
   templateTitle: "Leave the record preview; the document shows the template",
+  steps: "Steps",
+  stepNamed: "Step {n} of {total} · {step}",
+  previousStep: "Previous step",
+  nextStep: "Next step",
+  recordKeyTitle: "Record {key} of revision {revision}",
+  recordsChanged: "Records changed",
+  recordsChangedTitle:
+    "The records in use changed since they were chosen (revision {was} is now {now}): choose them again",
 });

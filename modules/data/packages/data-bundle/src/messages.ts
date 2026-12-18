@@ -330,6 +330,7 @@ export const QUERY = defineMessages("data.query", {
   addTotal: "Add total",
   ungroup: "Ungroup",
   addFilter: "Add filter",
+  resetFilter: "Reset filter",
   addSort: "Add sort",
   groupByPick: "Group by…",
   writeSql: "Write SQL",
@@ -834,6 +835,21 @@ export const SCOPE = defineMessages("data.scope", {
   counting: "Counting…",
   uncounted: "The records could not be counted: {error}",
   none: "No query yet: define one under Data query, or bind a source's rows.",
+});
+
+/** Data ADR 572: the records in use (`result-ref.ts`), in Choose records. */
+export const RECORDS = defineMessages("data.records", {
+  use: "Use {count, plural, one {# record} other {# records}}",
+  useHint:
+    "Preview, the merge, the batch plan and the check read these records, at this revision, until you choose again",
+  inUse:
+    "{count, plural, one {# record} other {# records}} of {query} in use · revision {revision}",
+  keys: "Named by {fields}: {keys}",
+  positions:
+    "The query names no key, so its records are positions: declare one so they keep their names when the data changes.",
+  changed:
+    "The records of {query} changed since you chose them (revision {was} is now {now}): choose them again.",
+  gone: "The records of {query} are gone: choose them again.",
 });
 
 /** Editor ADR 1245: the data workspace's binding inspector

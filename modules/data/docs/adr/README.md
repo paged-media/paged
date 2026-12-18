@@ -37,6 +37,7 @@ decided on 2026-10-06, shipped on 2026-10-11 and recorded from the code on 2026-
 | [569](569-preview-is-a-read.md) | Preview record is a read: a record is drawn on a copy of the page in view by the engine's writers; Place this record writes it (PM-0023) | Accepted 2026-12-13, amended 2026-12-16 |
 | [570](570-a-refresh-is-reviewed-before-it-is-committed.md) | A refresh is reviewed before it is committed: what each field shows and what the data says, a choice per change, Keep mine is an engine override keyed by record (PM-0023) | Accepted 2026-12-13 |
 | [571](571-repeat-with-data.md) | Repeat with data: the selected group repeated once per record by the engine's composition (engine ADR 1385), the columns, the gaps and the picture fields set in the Bindings panel; `media.paged.data.repeat` (PM-0023) | Accepted 2026-12-13, amended 2026-12-16 |
+| [572](572-the-records-in-use-are-one-snapshot.md) | The records in use are one snapshot: a query's result has a revision, typed and as-written views of the same records, a reference `{query, revision, keys}` that preview, the output scope, the merge, the batch plan and the check take and refuse once stale; merged frames' labels carry the record's key (Direct Layout R06) | Accepted 2026-12-18 |
 
 Reserved by [PM-0015](../../../../docs/adr/PM-0015-data-and-actions-are-platform-layers.md)
 (2026-10-24), each written when its code lands: **562** (transforms) and **563** (asset

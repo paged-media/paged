@@ -21,6 +21,11 @@
 // records in the output. The choice is the session's (`setOutput`): the
 // Bindings panel's "Records from", the Dataset panel's query, Data Merge,
 // Repeat with data and the batch plan all read it.
+//
+// Data ADR 572: "Use N records" takes the reference to the chosen query's
+// records (its revision and the records' keys); preview, the merge, the
+// batch plan and the check read those records until they change, and the
+// scope says so when they did.
 
 import {
   useEffect,
@@ -31,7 +36,8 @@ import {
 import { space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
-import { SCOPE as M } from "../messages";
+import { RECORDS as R, SCOPE as M } from "../messages";
+import type { RefStatus } from "../result-ref";
 import type { DataSourceSession } from "../session";
 import { useSessionSnapshot } from "./use-session";
 
@@ -87,6 +93,28 @@ export function OutputScope({
     // The snapshot changes when the data does: count again.
   }, [session, chosen, sql, baseSql, snapshot]);
 
+  // The records in use, and whether they still are.
+  const used = snapshot.used?.query === chosen ? snapshot.used : null;
+  const [status, setStatus] = useState<{
+    of: typeof used;
+    now: RefStatus;
+  } | null>(null);
+  useEffect(() => {
+    if (!used || !session.refStatus) return;
+    let live = true;
+    void session.refStatus(used).then((now) => {
+      if (live) setStatus({ of: used, now });
+    });
+    return () => {
+      live = false;
+    };
+  }, [session, used, snapshot]);
+  const now = status?.of === used ? (status?.now ?? null) : null;
+  async function use(): Promise<void> {
+    await session.refreshData();
+    await session.useRecords?.(chosen ?? undefined);
+  }
+
   if (chosen === null) {
     return (
       <p style={note} data-data-scope-none>
@@ -138,6 +166,51 @@ export function OutputScope({
       >
         {line}
       </span>
+      {session.useRecords ? (
+        <div style={row}>
+          <button
+            type="button"
+            data-data-records-use
+            title={t(R.useHint)}
+            disabled={shown === null || shown.error !== null}
+            onClick={() => void use()}
+          >
+            {t(R.use, { count: shown?.count ?? 0 })}
+          </button>
+        </div>
+      ) : null}
+      {used ? (
+        <p
+          style={note}
+          data-data-records-in-use={used.revision}
+          data-data-records-keys={JSON.stringify(used.keys)}
+        >
+          {t(R.inUse, {
+            count: used.keys.length,
+            query: used.query,
+            revision: used.revision,
+          })}{" "}
+          {used.keyFields.length > 0
+            ? t(R.keys, {
+                fields: used.keyFields.join(", "),
+                keys:
+                  used.keys.slice(0, 6).join(", ") +
+                  (used.keys.length > 6 ? " …" : ""),
+              })
+            : t(R.positions)}
+        </p>
+      ) : null}
+      {used && now && now.status !== "current" ? (
+        <p style={warn} role="alert" data-data-records-stale>
+          {now.status === "stale"
+            ? t(R.changed, {
+                query: used.query,
+                was: used.revision,
+                now: now.revision,
+              })
+            : t(R.gone, { query: used.query })}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -157,4 +230,8 @@ const note: CSSProperties = {
   margin: 0,
   fontSize: 12,
   color: "var(--pg-muted-fg)",
+};
+const warn: CSSProperties = {
+  ...note,
+  color: "var(--status-warn, var(--pg-warning, #b45309))",
 };

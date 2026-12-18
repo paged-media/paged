@@ -874,6 +874,19 @@
               }
             }
           }
+        },
+        {
+          "id": "media.paged.data.useRecords",
+          "title": "Use the records a query has now: its revision and the records' keys",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "query": {
+                "kind": "text",
+                "optional": true
+              }
+            }
+          }
         }
       ],
       "templateFields": [

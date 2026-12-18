@@ -25,6 +25,7 @@
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 
+import type { QueryResultRef } from "../result-ref";
 import type { DataSourceSession } from "../session";
 
 /** How wide the preview's page is drawn, in pixels. */
@@ -51,6 +52,13 @@ export interface RecordViewState {
   busy: boolean;
   /** What the last Next issue found, when it found nothing. */
   note: "noMoreIssues" | null;
+  /** Data ADR 572: the records browsed (the records in use, else the
+   *  query's current ones), the key of the record shown, and, once the
+   *  records changed under the reference, the revisions: nothing is tried
+   *  then. */
+  ref: QueryResultRef | null;
+  key: string | null;
+  stale: { was: number; now: number } | null;
 }
 
 const EMPTY: RecordViewState = {
@@ -65,6 +73,9 @@ const EMPTY: RecordViewState = {
   overset: null,
   busy: false,
   note: null,
+  ref: null,
+  key: null,
+  stale: null,
 };
 
 /** The source a query reads: the first of `sources` its SQL names after
@@ -112,7 +123,25 @@ export function createRecordView(
     for (const l of [...listeners]) l();
   };
 
+  /** Whether the records browsed are still the ones the reference names;
+   *  says so when they are not. */
+  async function current(): Promise<boolean> {
+    const { ref } = state;
+    if (!ref || !session.refStatus) return true;
+    const now = await session.refStatus(ref);
+    if (now.status === "current") return true;
+    set({
+      stale: {
+        was: ref.revision,
+        now: now.status === "stale" ? now.revision : 0,
+      },
+      busy: false,
+    });
+    return false;
+  }
+
   async function tryRecord(record: number): Promise<void> {
+    if (!(await current())) return;
     const overset = await session.newlyOversetAt(record);
     if (state.record !== record) return;
     set({ overset });
@@ -143,7 +172,12 @@ export function createRecordView(
       const sql =
         session.listQueries().find((d) => d.id === query)?.sql ?? null;
       const source = sourceOfQuery(sql, st.sources);
-      const total = await session.recordCount(query);
+      const used = session.usedRecords?.() ?? null;
+      const ref =
+        used?.query === query
+          ? used
+          : ((await session.resultRef?.(query)) ?? null);
+      const total = ref ? ref.keys.length : await session.recordCount(query);
       let all: number | null = null;
       if (source !== null) {
         const out = await session.previewQuery(`SELECT * FROM ${source}`, 1);
@@ -160,8 +194,12 @@ export function createRecordView(
         total,
         all,
         record,
+        ref,
+        key: ref?.keys[record] ?? null,
+        stale: null,
         ...(moved ? { overset: null, picture: null } : {}),
       });
+      await current();
     },
 
     async go(record) {
@@ -169,7 +207,14 @@ export function createRecordView(
       if (query === null || total === 0) return;
       const at = Math.max(0, Math.min(total - 1, Math.floor(record)));
       session.setPreviewPosition(query, at);
-      set({ record: at, overset: null, picture: null, note: null, busy: true });
+      set({
+        record: at,
+        key: state.ref?.keys[at] ?? null,
+        overset: null,
+        picture: null,
+        note: null,
+        busy: true,
+      });
       try {
         await tryRecord(at);
       } finally {

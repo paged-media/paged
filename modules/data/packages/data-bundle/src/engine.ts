@@ -266,6 +266,16 @@ export interface DataEngineLike {
    *  as delivered), which the engine's merge (`doc.dataMerge`) writes.
    *  Optional: absent on a wasm artifact built before it. */
   merge_records?(query: string): unknown;
+  /** Data ADR 572: a query's records as one snapshot (typed and as written,
+   *  one revision) and the reference to it; the reference to a query's
+   *  current result; whether a reference is current; the records, the merge
+   *  records and the batch plan of a reference (each refuses a stale one). */
+  snapshot_query?(query: string, sql: string, sources: string[]): unknown;
+  result_ref?(query: string): unknown;
+  ref_status?(ref: unknown): unknown;
+  ref_records?(ref: unknown, view: "typed" | "asWritten"): unknown;
+  merge_records_of?(ref: unknown): unknown;
+  plan_batch_of?(ref: unknown, mode: unknown): unknown;
   /** Repeat layouts kept in the recipe (engine ADR 1385, data ADR 571). */
   set_layout?(layout: unknown): void;
   remove_layout?(group: string): boolean;

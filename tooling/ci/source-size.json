@@ -59,7 +59,7 @@
     "engine/core/crates/paged-mutate/src/operation.rs": 2268,
     "modules/sheet/sheet-grid/src/lib.rs": 2267,
     "engine/core/crates/paged-export-pdf/src/page.rs": 2265,
-    "engine/core/crates/paged-data-session/src/core.rs": 2254,
+    "engine/core/crates/paged-data-session/src/core.rs": 2231,
     "modules/sheet/packages/sheet-bundle/src/object-model.ts": 2224,
     "modules/doc/docx-export/src/review.rs": 2196,
     "platform/extensions/packages/plugin-sdk/src/harness.ts": 2161,

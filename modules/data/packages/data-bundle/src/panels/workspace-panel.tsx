@@ -23,9 +23,10 @@
 // the record templates. Preview variants: the record navigator and the data
 // sets. Validate: the refresh review, the outliers, the change report.
 // Publish: Data Merge, Repeat with data, the batch plan, the record flow's
-// pagination. The Bindings and Dataset panels stay mounted across the steps,
-// so a step change keeps what they hold (the record shown, the outliers
-// found, the rows read); the others are a step's alone.
+// pagination. The Bindings, Dataset and Query panels stay mounted across the
+// steps, so a step change keeps what they hold (the record shown, the
+// outliers found, the rows read, a filter being set up); the others are a
+// step's alone.
 
 import {
   useId,
@@ -139,12 +140,12 @@ export function makeWorkspacePanel(
           style={wrap}
         >
           {step === "connect" && <Sources />}
-          {step === "records" && (
-            <>
-              <OutputScope session={session} />
-              <Query />
-            </>
-          )}
+          {step === "records" && <OutputScope session={session} />}
+          {/* Mounted across the steps, so a filter being set up survives a
+              visit to another step (Direct Layout 30.01). */}
+          <div hidden={step !== "records"} data-data-step-body="records">
+            <Query />
+          </div>
           {step === "bind" && (
             <>
               <BindingInspector host={host} session={session} />
