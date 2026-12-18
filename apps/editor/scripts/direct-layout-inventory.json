@@ -2867,7 +2867,7 @@
       "source": "apps/editor/apps/canvas/src/panels/pages-list-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`pages-list-panel.tsx:151`: direct `deletePage`",
       "delta": "Thread, link and bookmark consequence check before deleting. Needs an engine \"what deleting these pages affects\" query (none found, unverified)."
     },
