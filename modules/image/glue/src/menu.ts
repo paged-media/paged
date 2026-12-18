@@ -380,6 +380,8 @@ const C = "media.paged.image.command";
 
 const CMD = defineMessages("image.command", {
   backToFrame: "Back to frame",
+  backToFramePending:
+    "Your unsaved pixel edits are committed to the picture, as one step of the document's history.",
 });
 
 /** Register every entry and the menu's own command, Back to frame,
@@ -388,20 +390,31 @@ const CMD = defineMessages("image.command", {
 export function contributeMenu(
   host: BundleHost,
   command: (c: CommandContribution) => Disposable,
+  /** The image session: does it hold pixel edits not yet handed to the
+   *  document? */
+  session?: { state(): { uncommitted: boolean } },
 ): Disposable {
   const handles: Disposable[] = [];
   // Back to frame (editor ADR 1248): leave the image for the frame that
   // holds it. The context's exit hands pending pixels to the document
   // (`exitPolicy: "commit-if-safe"`, `onExit` commits), so nothing is
-  // lost. It answers whether a context was left: `false` when the image
-  // is not being edited or the host cannot leave from a command, and such
-  // a host is offered no row.
+  // lost. With edits pending it says so first and lets the user stay (the
+  // Direct Layout brief's 08.12): the host asks, with what leaving does
+  // to them, and Cancel keeps the image, its layers and its unsaved
+  // pixels. It answers whether a context was left: `false` when the image
+  // is not being edited, the user stayed, or the host cannot leave from a
+  // command, and such a host is offered no row.
   handles.push(
     command({
       id: `${C}.backToFrame`,
       title: t(CMD.backToFrame),
       category: "Image",
-      handler: () => host.shell.exitEditContext({ commit: true }),
+      handler: () =>
+        host.shell.exitEditContext(
+          session?.state().uncommitted
+            ? { commit: true, pending: t(CMD.backToFramePending) }
+            : { commit: true },
+        ),
     }),
   );
   const canLeave = host.supports("shell.exitEditContext@1");
