@@ -163,6 +163,34 @@ export const READ_CASES: readonly ReadCase[] = [
     automation: (ed) => ed.automation.editor.get(address, path),
     cli: ["get", "{doc}", address, path],
   })),
+  // Engine ADR 1390 — the direct editor's lookups and a page removal's
+  // consequences.
+  ...(["conditionUsage", "swatchUsage", "textFields"] as const).map(
+    (kind): ReadCase => ({
+      fn: "paged.lookup",
+      variant: kind,
+      wire: (ask) =>
+        payload(ask, { kind: "requestLookup", payload: { kind } }, "lookup"),
+      boa: `paged.lookup(${JSON.stringify({ kind })})`,
+      plugin: (host) => host.document.lookup({ kind } as never),
+      cli: ["read", "lookup", "{doc}", JSON.stringify({ kind })],
+    }),
+  ),
+  {
+    fn: "paged.pageDeleteConsequences",
+    wire: (ask) =>
+      payload(
+        ask,
+        {
+          kind: "requestPageDeleteConsequences",
+          payload: { pageIds: [P.page] },
+        },
+        "pageDeleteConsequences",
+      ),
+    boa: `paged.pageDeleteConsequences(${JSON.stringify([P.page])})`,
+    plugin: (host) => host.document.pageDeleteConsequences([P.page]),
+    cli: ["read", "page-delete-consequences", "{doc}", P.page],
+  },
   {
     fn: "paged.schema",
     wire: async () => null,
@@ -225,6 +253,8 @@ export function cliValue(out: string): unknown {
     if ("result" in p) return p["result"];
     if ("value" in p) return p["value"];
     if ("meta" in p) return p["meta"];
+    // A reply whose payload is the answer (a lookup, engine ADR 1390).
+    return p;
   }
   return parsed;
 }

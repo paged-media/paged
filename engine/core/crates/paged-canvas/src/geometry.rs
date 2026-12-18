@@ -55,6 +55,17 @@ fn stream_lines<'a>(
 
 /// W1.13 — the byte offset at which a line's paragraph starts, in the
 /// stream the address names (body vs. cell). Pairs with `stream_lines`.
+/// Engine ADR 1390 — where the laid-out text of a story's body ends, in
+/// caret offsets: past it the text is overset. `None` when none is set.
+pub(crate) fn laid_out_end(built: &BuiltDocument, story_id: &str) -> Option<u32> {
+    stream_lines(built, story_id, &None)
+        .iter()
+        .map(|l| {
+            stream_paragraph_byte_offset(built, story_id, &None, l.paragraph_idx) + l.byte_range.end
+        })
+        .max()
+}
+
 fn stream_paragraph_byte_offset(
     built: &BuiltDocument,
     story_id: &str,

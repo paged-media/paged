@@ -1026,6 +1026,7 @@ export { RecoveryPrompt } from "./chrome/RecoveryPrompt";
 export {
   CanvasContextMenu,
   closeCanvasContextMenu,
+  isCanvasContextMenuOpen,
   openCanvasContextMenu,
   type ContextMenuEntry,
   type PickableObject,
@@ -1076,6 +1077,7 @@ export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
+  fixCommandOf,
   pageSpan,
   pdfPreviewFacts,
   pdfReadiness,
@@ -1083,6 +1085,7 @@ export {
   type PdfExportPlan,
   type PreviewFact,
   type ReadinessCheck,
+  type ReadinessFix,
   type ReadinessLevel,
 } from "./lib/export-readiness";
 
@@ -1432,33 +1435,7 @@ export {
 //    gates rows/sections on the bundle's published bindings.
 export { SchemaPanelRenderer } from "./catalog/schema-panel-renderer";
 export { resolveGate as resolveSchemaGate } from "./catalog/schema-gate";
-export type {
-  PanelSchema as ShellPanelSchema,
-  PanelSchemaSection as ShellPanelSchemaSection,
-  PanelSchemaRow as ShellPanelSchemaRow,
-  SchemaGate as ShellSchemaGate,
-  BindingsSurface as ShellBindingsSurface,
-  SchemaPanelRendererProps as ShellSchemaPanelRendererProps,
-  // B-01/G3 (schema v1.1, additive) — the list widget + applyEntity
-  // vocabulary.
-  WidgetCollectionBinding as ShellWidgetCollectionBinding,
-  SchemaRowAction as ShellSchemaRowAction,
-  SchemaListAction as ShellSchemaListAction,
-  SchemaListSpec as ShellSchemaListSpec,
-  // Schema v1.2 (additive) — tree rows / drag-reorder / inline rename.
-  SchemaTreeSpec as ShellSchemaTreeSpec,
-  SchemaListReorder as ShellSchemaListReorder,
-  SchemaReorderAction as ShellSchemaReorderAction,
-  SchemaReorderPayload as ShellSchemaReorderPayload,
-  SchemaListRename as ShellSchemaListRename,
-  SchemaRenameAction as ShellSchemaRenameAction,
-  SchemaRenamePayload as ShellSchemaRenamePayload,
-  // ADR 323 — the object-model property row (plugin-api panel schema).
-  PanelSchemaWidgetRow as ShellPanelSchemaWidgetRow,
-  PanelSchemaPropertyRow as ShellPanelSchemaPropertyRow,
-  PropertyFieldAddress as ShellPropertyFieldAddress,
-} from "./catalog/schema-panel-types";
-export { isPropertyRow as isShellPropertyRow } from "./catalog/schema-panel-types";
+export * from "./catalog/schema-panel-public";
 // ── ADR 023 phase C — the HOST side of the binding-provider seam: the
 //    hooks a host-owned panel uses to read/write through the shared
 //    registry, with fall-through to core. The app builds the ONE

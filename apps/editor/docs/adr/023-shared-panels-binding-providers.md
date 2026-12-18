@@ -497,6 +497,33 @@ Amended 2026-12-18 by Direct Layout track PN-2e (19.10, 19.03, 19.02, 19.09), se
 - **Gated, with the reason shown:** how many objects use a swatch, and replace-on-delete, wait for
   the engine's swatch use counts; a stroke on text waits for an engine text stroke.
 
+## Amendment (2026-12-18): the Fill and stroke picker
+
+Amended 2026-12-18 by Direct Layout track PN-2e (19.05, 19.06, 19.07), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **One picker for the Fill / colour row.** `paged.color` is the Fill and stroke picker: the
+  colour destination first, then the Color, Harmony and Gradients tabs. Harmony and Gradients
+  load the first time they open, and a gradient's shared definition is a drawer of the Gradients
+  tab that loads the first time it opens. The Color wheel, Gradients and Gradient options panels
+  are retired into `paged.color` by id (`deprecated-ids.json`, their names kept as finder
+  aliases). The row of the table above now reads `color` and `swatches`.
+- **Every tab writes to the destination.** The mixer's Apply, a harmony colour's Apply and a
+  gradient's press go to the named destination and nowhere else; with nothing selected and no
+  default chosen they write nothing and say why. An edit context that owns the selection's
+  colours keeps its own wells on the Color tab, and the Harmony and Gradients tabs then apply
+  nowhere and say so.
+- **A harmony is saved as swatches and a group, never twice.** Saving under a group's name that
+  the document already has offers to reuse that group and the swatches of the same colours, and
+  writes the missing ones in one batch.
+- **The definition is shared, the placement is each object's own.** The Gradients tab's angle,
+  length and start are the selected objects' own (`frameGradientFill*`,
+  `frameGradientStroke*`); a length entry keeps the start and moves the far end. The drawer
+  edits the shared definition as a draft that Cancel drops and Update gradient writes as one
+  `editGradient`: one undo step for every object that uses it.
+- **Gated, with the reason shown:** how many objects use a gradient waits for the engine's use
+  counts.
+
 ## Amendment (2026-12-18): Layers is one tree (ADR 1248)
 
 The Direct Layout brief's 15.06. The Layers panel no longer draws its rows through the schema

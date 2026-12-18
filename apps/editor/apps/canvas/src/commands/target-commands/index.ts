@@ -24,7 +24,12 @@
 // placement tables' and the context menus' (shell chrome/menu/placement,
 // canvas-context-menu.tsx), which place them by id.
 
-import type { CommandContribution, FeatureStore } from "@paged-media/shell";
+import type {
+  CommandContribution,
+  FeatureStore,
+  RouteContribution,
+} from "@paged-media/shell";
+import { placed } from "@paged-media/shell";
 import type { Role } from "@paged-media/client";
 
 import type { TargetCommandDeps } from "./deps";
@@ -67,6 +72,12 @@ export { PAGE_COMMAND_IDS, pageOfPayload } from "./page";
 
 /** The Problems panel's source id for these commands. */
 export const TARGET_DIAGNOSTIC_SOURCE = "paged.target";
+
+/** The menu bar's rows of these commands (the rest sit in the context
+ *  menus): Type ▸ Clear local overrides (the brief's 08.05). */
+export const TARGET_MENU_ITEMS: RouteContribution[] = [
+  placed(TEXT_COMMAND_IDS.clearLocalOverrides),
+];
 
 /** Every target-typed command, one table. */
 export function buildTargetCommands(

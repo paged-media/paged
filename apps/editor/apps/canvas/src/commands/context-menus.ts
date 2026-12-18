@@ -31,8 +31,9 @@
 // Every row is a command, greyed by its own `when`; a command the editor
 // does not register (a profile without it, a module not loaded) leaves its
 // row out. A row whose command needs engine support that does not exist
-// yet is not offered (ADR 249 as amended): Remove picture, and Select ›
-// row, column or table. The verbs every object answers (ADR 1242) stay a group of each
+// yet is not offered (ADR 249 as amended): Select › row, column or table.
+// Remove picture stands greyed in the picture's menu with its reason
+// (ADR 249, amendment of 2026-12-18). The verbs every object answers (ADR 1242) stay a group of each
 // object menu. A module's own rows join through the reserved
 // `Context/<target>/…` menu routes.
 
@@ -62,6 +63,10 @@ import {
   PAGED_OBJECT_SEND_TO_BACK,
   PAGED_OBJECT_UNGROUP,
 } from "./object";
+import {
+  PAGED_FILE_PUBLICATION_SETUP,
+  PAGED_LAYOUT_MARGINS_COLUMNS,
+} from "../app/publication-setup/publication-setup-command";
 import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
 import type { CellStyleChoice, StyleChoice } from "./target-commands";
@@ -104,7 +109,12 @@ export type MenuTarget =
   | { kind: "picture" }
   | { kind: "objects"; count: number }
   | { kind: "cell"; row: number; column: string }
-  | { kind: "page"; pageId: string; page: number }
+  | {
+      kind: "page";
+      pageId: string;
+      /** How the page is named: its folio ("7", "iv"), else its number. */
+      page: number | string;
+    }
   | { kind: "pasteboard" };
 
 /** The document's styles, read as the menu opens: the rows of Apply
@@ -184,6 +194,8 @@ function pictureRows(): Row[] {
     row(PAGED_EDIT_COPY, "clipboard"),
     ...ARRANGE.map((c) => row(c, "arrange", { submenu: t(M.arrange) })),
     row(PAGED_OBJECT_LOCK, "lock", { label: t(M.lockFrame) }),
+    // Greyed with its reason: no operation empties a frame yet.
+    row("paged.picture.remove", "delete"),
     row(PAGED_OBJECT_DELETE, "delete", { label: t(M.deleteFrame) }),
   ];
 }
@@ -245,13 +257,14 @@ function cellRows(
 }
 
 /** 08.17 — an empty spot on a page: that page's rows. */
-function pageRows(target: { pageId: string; page: number }): Row[] {
+function pageRows(target: { pageId: string; page: number | string }): Row[] {
   const onPage = { pageId: target.pageId };
   return [
-    row(PANEL("paged.document-setup"), "setup", {
+    row(PAGED_FILE_PUBLICATION_SETUP, "setup", {
       label: t(M.documentSetup),
+      payload: { section: "document" },
     }),
-    row(PANEL("paged.margins-columns"), "setup", {
+    row(PAGED_LAYOUT_MARGINS_COLUMNS, "setup", {
       label: t(M.marginsAndColumns),
     }),
     row(PANEL("paged.guides"), "setup", { label: t(M.rulerGuides) }),

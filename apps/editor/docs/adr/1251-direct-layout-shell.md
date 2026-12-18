@@ -140,3 +140,13 @@ workspace change: a placement table's row would be an orphan in the cockpit body
 tree the snapshot test reads. They move into the placement tables at the flip. Studies DL-07.01,
 DL-07.02, DL-07.03, DL-07.04, DL-07.10 and DL-07.12 are claimed by their component tests in
 `apps/canvas/test/shell/direct-layout-*.dom.test.tsx`.
+
+## Amendment 2026-12-18: undoing a reset brings its widths back
+
+Sizes stay no undo steps: undoing a move keeps the widths and heights set since
+(`carryUnrecorded`). A workspace reset is the exception, because it sets the sizes itself: the
+history records that the step set them (`record(before, label, sizes)`), and Undo or Redo of such
+a step brings back the sizes it replaced or set, with the tabs and the pins (the brief's 08.09:
+"Undo a workspace reset and confirm pins and widths return"). Evidence:
+`apps/canvas/test/shell/direct-layout-picker.dom.test.tsx` ("DL-08.09") and
+`packages/shell/test/direct-layout/docking.test.ts`.

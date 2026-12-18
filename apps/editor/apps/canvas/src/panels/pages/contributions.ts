@@ -24,10 +24,6 @@
 import type { PanelContribution } from "@paged-media/shell";
 import { DocumentMapPanel } from "./document-map-panel";
 import {
-  DocumentSetupPanel,
-  MarginsColumnsPanel,
-} from "./document-setup-panel";
-import {
   MastersPanel,
   PagesArtboardsPanel,
   PagesPanel,
@@ -39,6 +35,8 @@ import { M } from "../panel-titles";
 // Direct Layout PN-2 (ADR 1248): the Pages module is the one page
 // navigation surface. The Page list, Spreads and Outline panels it
 // replaced are retired; their ids are aliases (`deprecated-ids.json`).
+// Document setup and Margins and columns are sections of File ▸
+// Publication setup… (Direct Layout 18.05, 18.11), no longer panels.
 export const PAGES_PANELS = {
   pages: {
     id: "paged.pages",
@@ -74,24 +72,6 @@ export const PAGES_PANELS = {
     defaultDock: "left",
     defaultGroup: "cockpit",
     icon: "panel-pages",
-  },
-  documentSetup: {
-    id: "paged.document-setup",
-    get title() {
-      return t(M.documentSetup);
-    },
-    component: DocumentSetupPanel,
-    defaultDock: "right",
-    defaultGroup: "structure",
-  },
-  marginsColumns: {
-    id: "paged.margins-columns",
-    get title() {
-      return t(M.marginsColumns);
-    },
-    component: MarginsColumnsPanel,
-    defaultDock: "right",
-    defaultGroup: "structure",
   },
   // Engine ADR 1011 — pages as artboards placed on the canvas: list,
   // rename, reorder, options, rearrange, export per artboard.

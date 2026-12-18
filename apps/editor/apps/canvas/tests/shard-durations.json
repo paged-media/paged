@@ -83,10 +83,6 @@
         "seconds": 13.2,
         "tests": 3
       },
-      "color-wheel.spec.ts": {
-        "seconds": 29.7,
-        "tests": 4
-      },
       "command-authoring.spec.ts": {
         "seconds": 96.2,
         "tests": 11

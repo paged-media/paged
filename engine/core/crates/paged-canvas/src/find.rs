@@ -303,6 +303,7 @@ pub fn find(doc: &Document, spec: &FindSpec) -> Result<Vec<FindHit>, String> {
                 context: text[ctx_start..ctx_end].to_string(),
                 context_offset: (start - ctx_start) as u32,
                 groups,
+                ..FindHit::default()
             });
             if hits.len() >= limit {
                 return Ok(hits);

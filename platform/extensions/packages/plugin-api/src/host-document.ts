@@ -18,7 +18,8 @@
 
 // The document door, `host.document`: the one write door, undo, the
 // document's reads (collections, properties, geometry, the scene tree,
-// a story, a dry run, provenance, a style's impact) and its events.
+// a story, a dry run, provenance, a style's impact, the lookups) and its
+// events.
 // Re-exported from host.ts, where the rest of the BundleHost lives.
 
 import type {
@@ -29,6 +30,9 @@ import type {
   ElementProperties,
   HitFilter,
   HitResult,
+  LookupAnswer,
+  LookupQuery,
+  PageDeleteConsequences,
   PageId,
   PathAnchorsResult,
   PreviewQuery,
@@ -291,6 +295,20 @@ export interface DocumentSurface {
   styleImpact(
     query: Omit<StyleImpactQuery, "ticket">,
   ): Promise<StyleImpactReport | null>;
+  /** One of the direct editor's lookups (engine ADR 1390, protocol 92):
+   *  `query.kind` names it and the answer's `kind` says which — a face's
+   *  glyph coverage, a range's numbering, a table's shape (spans, header
+   *  and footer rows, cell styles and overrides), condition, swatch and
+   *  gradient use, the text fields and variables in the text. A read
+   *  (`capabilities.document.read`). Gated: `supports("document.lookup@1")`. */
+  lookup(query: LookupQuery): Promise<LookupAnswer>;
+  /** What deleting pages takes with it (engine ADR 1390, protocol 92): the
+   *  pages left, the text frames and pictures on them, each thread the
+   *  removal breaks (frames removed and left, the page its text goes on
+   *  to, an excerpt), and the bookmarks and hyperlink destinations on the
+   *  pages. Nothing is deleted. A read (`capabilities.document.read`).
+   *  Gated: `supports("document.pageDeleteConsequences@1")`. */
+  pageDeleteConsequences(pageIds: PageId[]): Promise<PageDeleteConsequences>;
   /** DOC-03 (protocol v54) — read a story's full content (paragraphs → runs →
    *  text + applied styles + direct overrides), or `null` when the story id
    *  doesn't resolve. Where `collection<StorySummary>("stories")` gives counts,

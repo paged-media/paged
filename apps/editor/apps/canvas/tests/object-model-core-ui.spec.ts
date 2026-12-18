@@ -33,7 +33,8 @@
 //   CUI-5  Text variables, gradients, cell / table styles create / delete;
 //   CUI-6  Conditions eye (setConditionVisible), Conditional text,
 //          Condition Options;
-//   CUI-7  Color group / numbering list / master options panels;
+//   CUI-7  Colour group name (Swatches' group drawer), numbering list and
+//          master options panels;
 //   CUI-8  Text Frame Options page growth (story flowGrow);
 //   CUI-9  Group transform; paragraph rules through host.objects;
 //   CUI-10 Table panel indexed row height / column width, delete table;
@@ -52,7 +53,7 @@ import {
   objQuery,
   undoOnce,
 } from "./e2e/harness/objects";
-import { selectElements, setCaret } from "./e2e/harness/ui";
+import { mutate, selectElements, setCaret } from "./e2e/harness/ui";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = pathResolve(__dirname, "..", "..", "..");
@@ -395,10 +396,16 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await expect.poll(() => count(page, "textVariable")).toBe(vars);
 
     await loadIdml(page, fixture("gradients"));
-    await openPanel(page, "paged.gradient-options");
-    const gr = page.locator('[data-object-options-panel="gradient"]');
+    // Color ▸ Gradients ▸ Create from fill… (Gradient Options became the
+    // Fill and stroke picker's Gradients tab, Direct Layout 19.07).
+    await openPanel(page, "paged.color");
+    await page.locator('[data-color-picker-tab-button="gradients"]').click();
     const grads = await count(page, "gradient");
-    await gr.locator('[data-cockpit-action="gradient-new"]').click();
+    await page
+      .locator(
+        '[data-gradients-list="ready"] [data-core-command-button="createGradient"]',
+      )
+      .click();
     await runDialog(page, await dialogFor(page, "createGradient"));
     await expect.poll(() => count(page, "gradient")).toBe(grads + 1);
     await undoOnce(page);
@@ -462,23 +469,41 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     );
   });
 
-  test("CUI-7 — Color Group, Numbering List and Master options: schema-driven fields on their addresses, one undo step, Bind to data… @feat:color-swatches.color-groups @feat:styles.bullets-numbering @feat:editor-shell.panels.master-pages @feat:round-tripping.undo-redo @level:happy", async ({
+  test("CUI-7 — a colour group's name in its Swatches drawer, Numbering List and Master options: each on its address, one undo step @feat:color-swatches.color-groups @feat:editor-shell.panels.swatches @feat:styles.bullets-numbering @feat:editor-shell.panels.master-pages @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await loadIdml(page, fixture("swatches"));
-    await openPanel(page, "paged.color-group-options");
-    const cg = page.locator('[data-object-options-panel="colorGroup"]');
-    const group = (await cg.getAttribute("data-options-target"))!;
+    // A group to name (setup: its creation is not under test here).
+    await mutate(page, {
+      op: "createColorGroup",
+      args: {
+        spec: { selfId: null, name: "Brand", members: ["Color/InkFull"] },
+      },
+    });
+    let group: string | undefined;
+    for (const address of await objQuery(page, "colorGroup")) {
+      if ((await objGet(page, address, "name")) === "Brand") group = address;
+    }
     expect(group).toMatch(/^colorGroup:/);
-    const name = fieldOf(cg, "name");
-    const before = await objGet(page, group, "name");
-    const input = name.locator("input").first();
+    // The group's details are a drawer of Swatches (the Color group
+    // options panel was retired into it); its name writes `name` on the
+    // group's address.
+    await openPanel(page, "paged.swatches");
+    const groupId = group!.slice("colorGroup:".length);
+    const section = page.locator(`[data-swatch-group="${groupId}"]`);
+    await section.locator('[data-action="open-group"]').click();
+    const drawer = page.locator(`[data-color-group-drawer="${groupId}"]`);
+    await expect(drawer).toBeVisible();
+    const before = await objGet(page, group!, "name");
+    const input = drawer.locator("[data-color-group-name]");
+    await expect(input).toHaveValue(String(before));
     await input.fill("Brand 2");
     await input.press("Enter");
-    await expect.poll(() => objGet(page, group, "name")).toBe("Brand 2");
+    await expect.poll(() => objGet(page, group!, "name")).toBe("Brand 2");
     await undoOnce(page);
-    await expect.poll(() => objGet(page, group, "name")).toBe(before);
-    expect((await bindToData(page, name, "name")).selector).toBe(group);
+    await expect.poll(() => objGet(page, group!, "name")).toBe(before);
+    await expect(input).toHaveValue(String(before));
+    await drawer.locator('[data-action="group-done"]').click();
 
     await loadIdml(page, fixture("numbering"));
     await openPanel(page, "paged.numbering-list-options");

@@ -132,6 +132,14 @@ export interface ContextExitRequest {
   /** The context's name as the user reads it. */
   label: string;
   reason: ContextExitReason;
+  /** What leaving does with the context's unfinished work, in the module's
+   *  words (`host.shell.exitEditContext`'s `pending`): the prompt says it
+   *  in place of its own sentence. */
+  detail?: string;
+  /** The answers offered, Cancel always among them; absent: all three. A
+   *  module's own way out offers that way and Cancel (the Direct Layout
+   *  brief's 08.12: Back to frame commits, and Cancel keeps everything). */
+  answers?: readonly ContextExitAnswer[];
 }
 
 /** A question waiting for its answer, as the prompt renders it. */
@@ -214,6 +222,8 @@ export function askContextExit(
       id,
       label: request.label,
       reason: request.reason,
+      ...(request.detail !== undefined ? { detail: request.detail } : {}),
+      ...(request.answers !== undefined ? { answers: request.answers } : {}),
       answer(answer) {
         const idx = s.queue.findIndex((p) => p.id === id);
         if (idx === -1) return; // already settled

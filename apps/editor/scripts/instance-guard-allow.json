@@ -81,6 +81,9 @@
     "apps/canvas/src/panels/review/history-panel.tsx": {
       "contextSnaps": "A WeakMap keyed by the edit context that owns the history (its owner object): one snapshot per context, so per editor by construction, and dropped with the context."
     },
+    "apps/canvas/src/commands/app/undo-steps.ts": {
+      "readers": "A WeakMap keyed by the editor's engine client: the document's next undo and redo steps Edit ▸ Undo and Redo name, one reader per engine, so per editor by construction, and dropped with the client."
+    },
     "apps/canvas/src/panels/review/history-store.ts": {
       "stores": "A WeakMap keyed by the editor's engine client: one history store per engine, so per editor by construction, and dropped with the client."
     },
