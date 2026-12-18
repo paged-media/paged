@@ -451,6 +451,7 @@ export {
   type StoryRangeId,
   type StoryRangeResolver,
 } from "./state/story-range";
+export { frameTextRange } from "./state/frame-text";
 
 // ── Tool stack (Concept 1) ─────────────────────────────────────
 export {

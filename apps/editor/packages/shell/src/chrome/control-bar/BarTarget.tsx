@@ -31,6 +31,7 @@ import { useObjectModel } from "../../catalog/object-model";
 import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
+import { frameTextRange } from "../../state/frame-text";
 import { useOptionalSelection } from "../../state/selection-context";
 import { CONTROL_BAR as M } from "./messages";
 
@@ -203,13 +204,19 @@ function TextLevelSwitch() {
   if (!content && !frame?.storyId) return null;
   const level = content ? "text" : "frame";
 
+  // Into the frame's own text: its first line, not the story's start
+  // (the second frame of a thread; 09.13).
   const toText = () => {
-    if (!frame?.storyId) return;
-    contentCtx.setContentSelection({
-      storyId: frame.storyId,
-      start: 0,
-      end: 0,
-    } as never);
+    const storyId = frame?.storyId;
+    if (!storyId || !frame) return;
+    const frameId = String((frame.id as unknown as { id: unknown }).id);
+    void frameTextRange(client, storyId, frameId).then(({ start }) =>
+      contentCtx.setContentSelection({
+        storyId,
+        start,
+        end: start,
+      } as never),
+    );
   };
   const toFrame = () => {
     if (!content) return;

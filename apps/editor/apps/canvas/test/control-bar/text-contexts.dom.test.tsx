@@ -250,7 +250,7 @@ const select = (h: H, testId: string) =>
   )!;
 const shown = (s: HTMLSelectElement) =>
   s.options[s.selectedIndex]?.textContent ?? null;
-const range = (h: H, a: number, b: number) =>
+const range = (h: { scene: { storyId: string } }, a: number, b: number) =>
   `storyRange:${h.scene.storyId}@${a}..${b}`;
 
 describe("DL-09.17 — the text range: target, face, ink, Local with its reset, the baseline bracket, ↗ per group", () => {
@@ -602,5 +602,196 @@ describe("DL-09.75 — compact text controls", () => {
     ]);
     expect(bar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.text);
     expect(JSON.stringify(camera)).toBe(cameraBefore);
+  });
+});
+
+// ── one text frame (09.13, 09.14) ────────────────────────────────────
+
+const FLOW = "Field notes on paper travel well and keep. ".repeat(14);
+
+interface Thread {
+  first: ElementId;
+  second: ElementId;
+  storyId: string;
+}
+
+/** A story threaded through two small frames, running past the second. */
+const threadScene: SceneBuilder<Thread> = async ({ client, handle }) => {
+  const m = (mutation: unknown) => apply(client, mutation as Mutation);
+  await client.registerFont("Inter", inter());
+  const pageId = handle.pageIds[0]!;
+  const first = (await m({
+    op: "insertTextFrame",
+    args: { pageId, bounds: [72, 72, 130, 300] },
+  }))!.createdId!;
+  const storyId = await newestStory(client);
+  await m({ op: "insertText", args: { storyId, offset: 0, text: FLOW } });
+  await m({
+    op: "set",
+    args: {
+      address: `storyRange:${storyId}@0..${FLOW.length}`,
+      path: "characterFontFamily",
+      value: { type: "text", value: "Inter" },
+    },
+  });
+  const second = (await m({
+    op: "insertTextFrame",
+    args: { pageId, bounds: [300, 72, 358, 300] },
+  }))!.createdId!;
+  await m({
+    op: "linkFrames",
+    args: { from: String(first.id), to: String(second.id) },
+  });
+  return { first, second, storyId };
+};
+
+type T = PanelHarness<Thread>;
+
+async function mountThread(): Promise<T> {
+  localStorage.clear();
+  width.set(1680);
+  return (await mountPanel(Bar, {
+    id: "paged.test.textBar",
+    scene: threadScene,
+  })) as T;
+}
+
+const tbar = (h: T) =>
+  h.root.querySelector<HTMLElement>("[data-paged-control-bar]")!;
+const tentries = (h: T) =>
+  [...tbar(h).querySelectorAll<HTMLElement>(":scope > [data-bar-entry]")].map(
+    (e) => e.getAttribute("data-bar-entry"),
+  );
+
+describe("DL-09.13 — a text frame: its level, Edit text, columns and thread", () => {
+  test("Enter the second frame's text and leave it: the same frame is selected again and the view stays still", async () => {
+    const h = await mountThread();
+    await h.select([h.scene.first]);
+    await h.settle();
+    expect(tbar(h).getAttribute("data-bar-contexts")).toContain(
+      BAR_CONTEXT.textFrame,
+    );
+    expect(tentries(h)).toContain("paged.layout.textFrame");
+    expect(
+      tbar(h)
+        .querySelector("[data-thread-state]")!
+        .getAttribute("data-thread-state"),
+    ).toBe("continues");
+    expect(
+      tbar(h).querySelector('[data-bar-field="paged.layout.columns"] input'),
+    ).not.toBeNull();
+
+    await h.select([h.scene.second]);
+    await h.settle();
+    expect(
+      tbar(h)
+        .querySelector("[data-thread-state]")!
+        .getAttribute("data-thread-state"),
+    ).toBe("overset");
+    // The frame's own text starts where its first line does.
+    const lines = (await h.client.lineEvidence({ story: h.scene.storyId }))
+      .lines;
+    const own = lines.filter((l) => l.frameId === String(h.scene.second.id));
+    expect(own.length).toBeGreaterThan(0);
+    const start = Math.min(...own.map((l) => l.caretStart));
+    expect(start).toBeGreaterThan(0);
+
+    const view = JSON.stringify(camera);
+    const from = h.mark();
+    await h.click(tbar(h).querySelector('[data-control-field="edit-text"]')!);
+    await h.settle();
+    expect([selected?.storyId, selected?.start, selected?.end]).toEqual([
+      h.scene.storyId,
+      start,
+      start,
+    ]);
+    expect(tbar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.text);
+    // Back to the frame by the target's level: that frame, no other.
+    await h.click(tbar(h).querySelector('[data-target-level="frame"]')!);
+    await h.settle();
+    expect(selected).toBeNull();
+    expect(tbar(h).getAttribute("data-bar-contexts")).toContain(
+      BAR_CONTEXT.textFrame,
+    );
+    expect(
+      tbar(h)
+        .querySelector("[data-thread-state]")!
+        .getAttribute("data-thread-state"),
+    ).toBe("overset");
+    // The level's Text goes to the same place as Edit text.
+    await h.click(tbar(h).querySelector('[data-target-level="text"]')!);
+    await h.settle();
+    expect([selected?.start, selected?.end]).toEqual([start, start]);
+    await h.click(tbar(h).querySelector('[data-target-level="frame"]')!);
+    await h.settle();
+    expect(JSON.stringify(camera)).toBe(view);
+    expect(h.mutations(from)).toEqual([]);
+  });
+});
+
+describe("DL-09.14 — an overset frame: its hidden lines, Show text, Continue story", () => {
+  test("Inspect the hidden lines and dismiss the preview: copy, size and frame stay as they were", async () => {
+    const h = await mountThread();
+    await h.select([h.scene.second]);
+    await h.settle();
+    expect(tbar(h).getAttribute("data-bar-contexts")).toContain(
+      BAR_CONTEXT.overset,
+    );
+    const flow = (await h.client.explain(h.scene.second, { aspect: "overset" }))
+      .flow!;
+    expect(flow.overset).toBe(true);
+    expect(flow.oversetLines).toBeGreaterThan(0);
+    const count = tbar(h).querySelector("[data-overset-lines]")!;
+    expect(count.getAttribute("data-overset-lines")).toBe(
+      String(flow.oversetLines),
+    );
+    expect(count.textContent).toBe(
+      `${flow.oversetLines} line${flow.oversetLines === 1 ? "" : "s"}`,
+    );
+
+    const whole = range(h, 0, FLOW.length);
+    const before = {
+      text: JSON.stringify(
+        await h.client.lineEvidence({ story: h.scene.storyId }),
+      ),
+      size: JSON.stringify(await h.get(whole, "characterFontSize")),
+      bounds: JSON.stringify(await h.client.elementGeometry([h.scene.second])),
+      undo: (await h.client.undoLog(0)).undoLen,
+    };
+    const from = h.mark();
+    const show = tbar(h).querySelector<HTMLButtonElement>(
+      '[data-control-field="show-overset"]',
+    )!;
+    await h.click(show);
+    await h.settle();
+    const preview = tbar(h).querySelector("[data-overset-preview]")!;
+    expect(preview).not.toBeNull();
+    expect(
+      [...preview.querySelectorAll("[data-overset-line]")].map(
+        (l) => l.textContent,
+      ),
+    ).toEqual(flow.oversetPreview ?? []);
+    expect(document.activeElement?.hasAttribute("data-overset-close")).toBe(
+      true,
+    );
+    await h.user.keyboard("{Escape}");
+    await h.settle();
+    expect(tbar(h).querySelector("[data-overset-preview]")).toBeNull();
+    expect(document.activeElement).toBe(show);
+    // Nothing was written: the copy, its size and the frame are as they were.
+    expect(h.mutations(from)).toEqual([]);
+    expect((await h.client.undoLog(0)).undoLen).toBe(before.undo);
+    expect(
+      JSON.stringify(await h.client.lineEvidence({ story: h.scene.storyId })),
+    ).toBe(before.text);
+    expect(JSON.stringify(await h.get(whole, "characterFontSize"))).toBe(
+      before.size,
+    );
+    expect(
+      JSON.stringify(await h.client.elementGeometry([h.scene.second])),
+    ).toBe(before.bounds);
+    expect(tbar(h).getAttribute("data-bar-contexts")).toContain(
+      BAR_CONTEXT.overset,
+    );
   });
 });

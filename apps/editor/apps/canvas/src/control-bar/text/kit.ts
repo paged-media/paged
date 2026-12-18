@@ -17,58 +17,21 @@
  */
 
 // The text contexts' share of the host's controls (CB-2b): their groups and
-// controls, each context a module of its own (./range, ./next-text,
-// ./frame, ./thread), the builders that give them the host's
-// `paged.layout.` ids, and the contexts they apply in.
+// controls, each context a module of its own (./range, ./frame, ./thread),
+// built with the object contexts' builders (`../contexts/types`), and the
+// contexts they apply in.
 
-import type {
-  ControlContribution,
-  ControlGroupContribution,
-} from "@paged-media/shell";
 import { BAR_CONTEXT } from "@paged-media/shell/control-bar-ui";
 
-export interface TextBarContribution {
-  groups: ControlGroupContribution[];
-  controls: ControlContribution[];
-}
+import { barContribution, type BarContribution } from "../contexts/types";
+
+export type TextBarContribution = BarContribution;
+
+/** The group and control builders (`paged.layout.` ids). */
+export const textBar = barContribution;
 
 /** A text selection: a caret or a range, in a story or a table cell. */
 export const TEXT_CONTEXTS = [BAR_CONTEXT.text, BAR_CONTEXT.cell] as const;
-
-const PREFIX = "paged.layout.";
-
-/** The group and control builders: ids under `paged.layout.`; a control
- *  is `custom` unless it says otherwise. */
-export function textBar() {
-  const g = (
-    id: string,
-    label: string,
-    contexts: readonly string[],
-    order: number,
-    rest: Partial<ControlGroupContribution> = {},
-  ): ControlGroupContribution => ({
-    id: `${PREFIX}${id}`,
-    label,
-    contexts,
-    order,
-    ...rest,
-  });
-  const c = (
-    id: string,
-    group: string,
-    label: string,
-    contexts: readonly string[],
-    rest: Omit<Partial<ControlContribution>, "id" | "group" | "label">,
-  ): ControlContribution => ({
-    id: `${PREFIX}${id}`,
-    group: `${PREFIX}${group}`,
-    label,
-    contexts,
-    type: "custom",
-    ...rest,
-  });
-  return { g, c };
-}
 
 /** Available over a range only; at a caret the reason. */
 export const rangeOnly =
