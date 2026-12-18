@@ -34,6 +34,7 @@ import {
   buildAppCommands,
   type AppCommandHandlers,
 } from "../../src/commands/app";
+import { issueFormUrl } from "../../src/commands/app/help-support";
 import { isOpenRecentDialogOpen } from "../../src/panels/review/open-recent-dialog";
 
 type HandlerName = keyof AppCommandHandlers;
@@ -227,14 +228,9 @@ describe("Help opens the documentation in a new, unlinked tab", () => {
     ]);
   });
 
-  test("Report an issue opens a new-issue form in a new tab", async () => {
+  test("Report an issue… opens the user's report, not a tab: nothing leaves on selection", async () => {
     covers("command:paged.help.reportIssue");
-    const opened = await openedBy("paged.help.reportIssue");
-    expect(opened).toHaveLength(1);
-    expect(opened[0][0]).toMatch(
-      /^https:\/\/github\.com\/paged-media\/.+\/issues\/new$/,
-    );
-    expect(opened[0].slice(1)).toEqual(["_blank", "noopener,noreferrer"]);
+    expect(await openedBy("paged.help.reportIssue")).toEqual([]);
   });
 
   // ADR 1218: "Help: …" topics the palette finds by their words.
@@ -258,15 +254,11 @@ describe("Help opens the documentation in a new, unlinked tab", () => {
   // Finding SH-1 (fixed): the product's code moved into the
   // paged-media/paged monorepo; the pre-monorepo editor repository is
   // archived, so an issue filed there would reach nobody.
-  test("SH-1: Report an issue files into the monorepo's tracker", async () => {
+  test("SH-1: Report an issue files into the monorepo's tracker", () => {
     covers("command:paged.help.reportIssue");
-    expect(await openedBy("paged.help.reportIssue")).toEqual([
-      [
-        "https://github.com/paged-media/paged/issues/new",
-        "_blank",
-        "noopener,noreferrer",
-      ],
-    ]);
+    expect(issueFormUrl("A", "B", null)).toMatch(
+      /^https:\/\/github\.com\/paged-media\/paged\/issues\/new\?/,
+    );
   });
 });
 

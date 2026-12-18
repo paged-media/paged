@@ -293,14 +293,17 @@ test.describe("registry invariants (built-ins + bundles)", () => {
           .map((m) => ({ path: m.path, command: m.command })),
       };
     });
+    // The Window menu's categories (the Direct Layout brief's chapter 33).
     const CATEGORIES = [
       "Color",
       "Styles",
-      "Type & Tables",
-      "Object & Layout",
+      "Type and tables",
+      "Pages and layout",
+      "Objects and images",
       "Interactive",
-      "Output",
-      "Utilities",
+      "Data and automation",
+      "Output and review",
+      "Diagnostics",
     ];
     const SHOW = "paged.panel.show.";
     const panelEntries = window.filter((m) => m.command.startsWith(SHOW));

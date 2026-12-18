@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Slide Show ▸ Custom Shows… (slide ADR 720): the deck's custom shows,
+// Presentations ▸ Custom Shows… (slide ADR 720): the deck's custom shows,
 // PowerPoint's Define Custom Show dialog as a panel. Pick a show, name it,
 // choose its slides and their order, play it. Each change is one undoable
 // write of the deck's label.

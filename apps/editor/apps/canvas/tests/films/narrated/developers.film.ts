@@ -204,7 +204,7 @@ film("developers", async (k) => {
 
   // ── The Script panel: one query, every frame's address. ──
   await k.scene("console", async () => {
-    await menu(k, ["Window", "Utilities", "Script"]);
+    await menu(k, ["Window", "Data and automation", "Script"]);
     await expect(panel).toBeVisible();
     k.focus(
       await aimView(

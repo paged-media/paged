@@ -29,6 +29,7 @@ import "./actions/messages";
 import "./ai/messages";
 import "./catalog/messages";
 import "./chrome/messages";
+import "./color/messages";
 import "./cockpit/messages";
 import "./components/messages";
 import "./lib/messages";

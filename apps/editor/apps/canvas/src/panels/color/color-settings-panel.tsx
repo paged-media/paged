@@ -18,11 +18,14 @@
  */
 
 // Concept 2 — Document Colour Settings: the working-space / intent /
-// BPC surface (InDesign's Color Settings) plus the soft-proof setup.
-// All writes are whole-state, non-undoable app configuration:
-// `setColorSettings` forces a full repaint (AC-3 — switching the
-// CMYK working space visibly changes the canvas), `setProofSetup`
-// toggles the output-condition simulation.
+// BPC surface (InDesign's Color Settings) plus the soft-proof setup,
+// also the Color section of Publication setup. Every write is one
+// object-model set on `doc` (`cmykProfile`, `renderingIntent`,
+// `blackPointCompensation`, `proofProfile`, `proofSimulatePaperWhite`),
+// which core resolves to `setColorSettings` / `setProofSetup` with the
+// other settings as the document has them (Direct Layout 19.04).
+// Switching the CMYK working space visibly changes the canvas (AC-3);
+// the proof toggles the output-condition simulation.
 //
 // Profiles are ASSETS registered over the wire (never baked into
 // the wasm): "Add profile…" registers a user-picked .icc under its
@@ -34,7 +37,11 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { changesTheDocument } from "@paged-media/client";
-import { chooseFiles, useCanvasClient } from "@paged-media/shell";
+import {
+  chooseFiles,
+  useCanvasClient,
+  useObjectModel,
+} from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.colorSettingsPanel", {
@@ -130,22 +137,23 @@ export function ColorSettingsPanel() {
     return off;
   }, [client, refresh]);
 
+  // Direct Layout 19.04: each setting is its own set on `doc`, which core
+  // resolves against the settings the document has, so a change to one
+  // keeps the others (the RGB policy, the proof's intent). A whole-state
+  // op built here sent them as null and dropped them.
+  const model = useObjectModel();
+  const setDoc = (path: string, value: unknown) =>
+    void model?.objects.set("doc", path, value).catch(() => {});
+
   const writeSettings = (next: {
     cmykProfile?: string;
     intent?: string;
     bpc?: boolean;
   }) => {
-    void client
-      .mutate({
-        op: "setColorSettings",
-        args: {
-          cmykProfileName: (next.cmykProfile ?? cmykProfile) || null,
-          rgbPolicy: null,
-          intent: next.intent ?? intent,
-          bpc: next.bpc ?? bpc,
-        },
-      })
-      .catch(() => {});
+    if (next.cmykProfile !== undefined)
+      setDoc("cmykProfile", next.cmykProfile || null);
+    if (next.intent !== undefined) setDoc("renderingIntent", next.intent);
+    if (next.bpc !== undefined) setDoc("blackPointCompensation", next.bpc);
   };
 
   const writeProof = (next: {
@@ -153,18 +161,13 @@ export function ColorSettingsPanel() {
     profile?: string;
     paperWhite?: boolean;
   }) => {
-    const on = next.on ?? proofOn;
-    const profile = next.profile ?? proofProfile;
-    void client
-      .mutate({
-        op: "setProofSetup",
-        args: {
-          profileName: on && profile ? profile : null,
-          simulatePaperWhite: next.paperWhite ?? paperWhite,
-          intent: null,
-        },
-      })
-      .catch(() => {});
+    if (next.on !== undefined || next.profile !== undefined) {
+      const on = next.on ?? proofOn;
+      const profile = next.profile ?? proofProfile;
+      setDoc("proofProfile", on && profile ? profile : null);
+    }
+    if (next.paperWhite !== undefined)
+      setDoc("proofSimulatePaperWhite", next.paperWhite);
   };
 
   const addProfile = () => {

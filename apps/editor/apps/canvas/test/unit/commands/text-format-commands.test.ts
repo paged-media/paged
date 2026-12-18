@@ -17,17 +17,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { routeAddress } from "@paged-media/shell";
+import { createEditorScope, routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
 import {
-  TEXT_FORMAT_MENU_ITEMS,
   TEXT_FORMAT_VERBS,
   applyTextVerb,
   buildTextFormatCommands,
 } from "../../../src/commands/text-format-commands";
+import {
+  TEXT_FORMAT_MENU_ITEMS,
+  TEXT_FORMAT_STATE,
+  textVerbChecked,
+} from "../../../src/commands/text-format-state";
 
 /** A fake client over one story, "Hello world" and "Second line". */
 function fake(
@@ -165,10 +169,37 @@ describe("the host text-format verbs", () => {
       commands.map((c) => c.id),
     );
     expect(
-      TEXT_FORMAT_MENU_ITEMS.every((m) =>
-        routeAddress(m).startsWith("Type/Format/"),
+      TEXT_FORMAT_MENU_ITEMS.every(
+        (m) =>
+          routeAddress(m).startsWith("Type/Character formatting/") ||
+          routeAddress(m).startsWith("Type/Paragraph formatting/"),
       ),
     ).toBe(true);
+  });
+
+  test("a toggle's row shows the selection's state: on, off or mixed (chapter 33's tri-state checks)", () => {
+    const scope = createEditorScope();
+    const paged = { scope };
+    const row = (verb: string) =>
+      TEXT_FORMAT_MENU_ITEMS.find((m) => m.command === `paged.text.${verb}`)!;
+    // A step verb is no toggle: no check.
+    expect(row("growFont").checked).toBeUndefined();
+    const checked = row("bold").checked as (state: unknown) => unknown;
+    expect(checked(paged)).toBe(false);
+    scope.get(TEXT_FORMAT_STATE).set(
+      new Map<string, unknown>([
+        ["characterFontStyle", "Bold"],
+        ["characterUnderline", "mixed"],
+        ["paragraphJustification", "CenterAlign"],
+      ]) as never,
+    );
+    expect(checked(paged)).toBe(true);
+    expect(textVerbChecked(paged, "italic")).toBe(false);
+    expect(textVerbChecked(paged, "underline")).toBe("mixed");
+    expect(textVerbChecked(paged, "alignCenter")).toBe(true);
+    expect(textVerbChecked(paged, "alignLeft")).toBe(false);
+    // Another editor's selection is its own.
+    expect(textVerbChecked({ scope: createEditorScope() }, "bold")).toBe(false);
   });
 
   test("every command writes its verb's property over the selection", async () => {

@@ -23,7 +23,7 @@
 // (over the presentation's BroadcastChannel); a key pressed in the
 // audience window comes back to the console; the console shows the next
 // slide and the notes; End show closes the audience window. The menu entry
-// Slide Show ▸ Presenter View does the same.
+// Presentations ▸ Presenter View does the same.
 
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
@@ -103,17 +103,17 @@ test.describe("journey · paged.slide presenter view", () => {
     await expect(page.locator('nav[aria-label="Main menu"]')).toBeVisible();
   });
 
-  test("Slide Show ▸ Presenter View from the menu @feat:plugin-slide.slideshow @level:happy", async ({
+  test("Presentations ▸ Presenter View from the menu @feat:plugin-slide.slideshow @level:happy", async ({
     page,
     context,
   }) => {
-    covers("menu:Slide Show/Presenter View");
+    covers("menu:Presentations/Presenter View");
     await openDeck(page);
     await installMenuProbe(page);
     const popupOpened = context.waitForEvent("page");
     await clickEntry(
       page,
-      "Slide Show/Presenter View",
+      "Presentations/Presenter View",
       "media.paged.slide.command.presenterView",
     );
     const popup = await popupOpened;

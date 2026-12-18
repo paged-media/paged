@@ -76,7 +76,7 @@ import type {
 import { useObjectModel } from "./object-model";
 import type { ShellObjectOp } from "./object-model-types";
 import { useCanvasClient } from "../state/canvas-client-context";
-import { useCollection } from "./use-collection";
+import { useCollectionRead } from "./use-collection";
 import { useReportBindingSurface } from "./panel-binding-surface";
 import { onDidChangeOf, useLive, type Listen } from "../state/live";
 
@@ -392,6 +392,11 @@ export function useCollectionOpOffered(
 export interface ProvidedCollection<T> {
   rows: T[] | null;
   provider: string | null;
+  /** Why the engine's list could not be read (never an empty list:
+   *  Direct Layout, PP); `null` when it was, or when a provider answers. */
+  error?: string | null;
+  /** Read the engine's list again. */
+  retry?: () => void;
 }
 
 /**
@@ -415,7 +420,8 @@ export function useProvidedCollection<T>(
   // binding lane). The hook still runs — hooks may not be conditional —
   // but NO provider is consulted, because asking one for rows the panel
   // will discard is how a seam starts doing work nobody can see.
-  const core = useCollection<T>((name ?? "swatches") as CollectionName);
+  const coreRead = useCollectionRead<T>((name ?? "swatches") as CollectionName);
+  const coreItems = coreRead.items;
   // ADR 023 follow-up — tell the shell that the panel this hook renders
   // inside is bound to `name`. That is what makes "does entering this
   // context displace a panel it serves?" answerable from the SAME
@@ -450,11 +456,17 @@ export function useProvidedCollection<T>(
     return () => {
       cancelled = true;
     };
-    // `core` is in the deps on purpose — see the doc comment.
-  }, [host, name, tick, core]);
+    // The core rows are in the deps on purpose — see the doc comment.
+  }, [host, name, tick, coreItems]);
 
   if (claim) return { rows: claim.rows as T[], provider: claim.provider };
-  return { rows: core, provider: null };
+  // A failed read is not an empty list: no rows, and the error.
+  return {
+    rows: coreRead.error !== null ? [] : coreItems,
+    provider: null,
+    error: coreRead.error,
+    retry: coreRead.retry,
+  };
 }
 
 // ------------------------------------------------------------ property

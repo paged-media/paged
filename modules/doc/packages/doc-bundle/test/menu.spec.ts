@@ -44,7 +44,7 @@ describe("doc menu entries", () => {
   });
 
   it("only this plugin's top level and host menus are used", () => {
-    const ALLOWED = ["Object"];
+    const ALLOWED = ["Insert"];
     const stray = MENU_ENTRIES.map(([p]) => p.split("/")[0]).filter(
       (t) => !ALLOWED.includes(t),
     );
@@ -64,13 +64,30 @@ describe("doc menu entries", () => {
 
 describe("one verb for placing a Word document", () => {
   it("the panel button and the command use the menu's label", () => {
+    // The Insert menu says the verb once: its row is the noun, the
+    // button and the command say "Insert" with it.
     const [path] = MENU_ENTRIES.find(([, s]) => s === "placeDoc")!;
-    expect(path.split("/").pop()).toBe(t(INSERT_LABEL));
+    const noun = path.split("/").pop()!;
+    expect(`Insert ${noun}`).toBe(t(INSERT_LABEL));
     const panel = makeOutlinePanel(createDocStore(), {
       insert: () => {},
       canInsert: () => true,
       selectFrame: () => {},
     });
     expect(panel.icon).toBe("panel-outline");
+  });
+});
+
+describe("the Direct Layout route (editor ADR 1248)", () => {
+  it("Word document… is Insert ▸ Documents and embeds, last in the host's content section, named by its Object path", () => {
+    expect(MENU_ENTRIES).toEqual([
+      [
+        "Insert/Documents and embeds/Word document…",
+        "placeDoc",
+        "content",
+        52,
+        ["Object/Insert Word document…"],
+      ],
+    ]);
   });
 });

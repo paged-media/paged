@@ -23,15 +23,18 @@ import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
 const C = "media.paged.data.command";
 
-/** `[path, command suffix, group]`. */
-const ENTRIES: [path: string, suffix: string, group: string][] = [
-  // KEEPS THE PATH users and a spec know (`Object ▸ Insert data
-  // binding…`, where the host once curated it), and paged.data owns it.
-  ["Object/Insert data binding…", "defineBinding", "insert-plugin"],
+/** `[path, command suffix, group, formerPaths]`. */
+const ENTRIES: [
+  path: string,
+  suffix: string,
+  group: string,
+  formerPaths?: readonly string[],
+][] = [
   // The data workspace's first steps (editor ADR 1245): Connect source,
-  // Choose records.
+  // Choose records. Data query… took the place of Dataset preview… (its
+  // preview grid shows the records), so the old address finds it.
   ["Data/Data sources…", "importData", "panel"],
-  ["Data/Data query…", "editQuery", "panel"],
+  ["Data/Data query…", "editQuery", "panel", ["Data/Dataset preview…"]],
   ["Data/Refresh from sources", "resolveBindings", "resolve"],
   ["Data/Place bindings on the page", "lowerBinding", "resolve"],
   ["Data/Merge records into the document", "mergeRecords", "resolve"],
@@ -40,11 +43,31 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
   ["Data/Apply a data set…", "applyDataSet", "dataset"],
 ];
 
+/** The rows in the host's own menus, `[path, command suffix, group, order,
+ *  formerPaths]`: Data binding… in Insert ▸ Fields and data (it was Object ▸
+ *  Insert data binding…, where the host once curated it; paged.data owns it) (editor ADR 1248; the design brief's chapter 33),
+ *  in the host's content section; the row names the path it had. */
+const HOST_MENU_ROWS: [
+  path: string,
+  suffix: string,
+  group: string,
+  order: number,
+  formerPaths?: readonly string[],
+][] = [
+  [
+    "Insert/Fields and data/Data binding…",
+    "defineBinding",
+    "content",
+    42,
+    ["Object/Insert data binding…"],
+  ],
+];
+
 /** Register every entry; one Disposable drops them all. */
 export function contributeMenu(host: BundleHost): Disposable {
   const handles: Disposable[] = [];
   const perGroup = new Map<string, number>();
-  for (const [path, suffix, group] of ENTRIES) {
+  for (const [path, suffix, group, formerPaths] of ENTRIES) {
     const n = (perGroup.get(group) ?? 0) + 1;
     perGroup.set(group, n);
     handles.push(
@@ -53,6 +76,18 @@ export function contributeMenu(host: BundleHost): Disposable {
         command: `${C}.${suffix}`,
         group,
         order: n * 10,
+        ...(formerPaths ? { formerPaths } : {}),
+      }),
+    );
+  }
+  for (const [path, suffix, group, order, formerPaths] of HOST_MENU_ROWS) {
+    handles.push(
+      host.contribute.menu({
+        path,
+        command: `${C}.${suffix}`,
+        group,
+        order,
+        formerPaths,
       }),
     );
   }
@@ -65,6 +100,17 @@ export function contributeMenu(host: BundleHost): Disposable {
   };
 }
 
-/** Exported for the bundle's own test. */
-export const MENU_ENTRIES = ENTRIES;
+/** Exported for the bundle's own test: every row, `[path, command suffix,
+ *  group]`, the host menus' last. */
+export const MENU_ENTRIES: readonly (readonly [
+  path: string,
+  suffix: string,
+  group: string,
+])[] = [
+  ...ENTRIES.map(([path, suffix, group]) => [path, suffix, group] as const),
+  ...HOST_MENU_ROWS.map(
+    ([path, suffix, group]) => [path, suffix, group] as const,
+  ),
+];
+export const HOST_MENU_ENTRIES = HOST_MENU_ROWS;
 export const MENU_COMMAND_PREFIX = C;

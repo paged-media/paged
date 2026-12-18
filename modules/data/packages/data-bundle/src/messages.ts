@@ -61,6 +61,12 @@ export const MENU = defineMessages("menu", {
   "Capture current values as a data set":
     "Capture current values as a data set",
   "Apply a data set…": "Apply a data set…",
+  // The Direct Layout routes (editor ADR 1248): the module's directory,
+  // Plugins ▸ Data, and Insert ▸ Fields and data ▸ Data binding…. The
+  // former segment above stays: search reads the row's old path through it.
+  Data: "Data",
+  "Fields and data": "Fields and data",
+  "Data binding…": "Data binding…",
 });
 
 /** The command category of paged.data's commands (categoryLabel). */

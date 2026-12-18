@@ -312,6 +312,7 @@ export function useEditContextEntry() {
         if (geometry.length > 0) setElementGeometry(geometry);
       },
       descend: (frame) => void enterPicture(frame, "edit"),
+      enter: (frame) => enterPicture(frame, "content"),
     });
   });
 

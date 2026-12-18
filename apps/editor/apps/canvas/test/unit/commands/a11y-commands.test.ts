@@ -75,15 +75,15 @@ describe("the commands", () => {
   test("ids, menus and keys", () => {
     covers("command:paged.view.objectTree");
     covers("menu:View/Go to object tree");
-    covers("menu:Object/Select next object below");
-    covers("menu:Object/Select next object above");
+    covers("menu:Object/Select/Select next object below");
+    covers("menu:Object/Select/Select next object above");
     expect(buildA11yCommands({ showPanel: () => {} }).map((c) => c.id)).toEqual(
       [A11Y_TREE_COMMAND],
     );
     expect(A11Y_MENU_ITEMS.map((m) => [routeAddress(m), m.command])).toEqual([
       ["View/Go to object tree", A11Y_TREE_COMMAND],
-      ["Object/Select next object below", PAGED_EDIT_SELECT_BELOW],
-      ["Object/Select next object above", PAGED_EDIT_SELECT_ABOVE],
+      ["Object/Select/Select next object below", PAGED_EDIT_SELECT_BELOW],
+      ["Object/Select/Select next object above", PAGED_EDIT_SELECT_ABOVE],
     ]);
     expect(A11Y_KEYBINDINGS.map((k) => [k.key, k.command])).toEqual([
       ["alt+shift+o", A11Y_TREE_COMMAND],

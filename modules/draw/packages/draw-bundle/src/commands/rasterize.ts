@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// RASTERIZE — Object ▸ Rasterize… (Illustrator's Rasterize): the selection
+// RASTERIZE — Draw ▸ Rasterize… (Illustrator's Rasterize): the selection
 // becomes ONE image frame of its pixels at a chosen resolution, over a
 // transparent or white ground, and the vector objects go.
 //

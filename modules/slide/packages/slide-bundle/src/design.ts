@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Slide ADRs 713 and 719 — Design ▸ Themes and the deck's document styles,
+// Slide ADRs 713 and 719 — Presentations ▸ Themes and the deck's document styles,
 // host side. The importer made the theme document resources: a "Theme"
 // swatch group whose swatches are theme colours by key (`Color/accent1`,
 // `Color/accent1 lumMod60000 lumOff40000`), the root paragraph styles
@@ -44,6 +44,7 @@ import { t } from "@paged-media/strings";
 
 import type { GalleryTheme, SlideEngine, ThemeIr } from "./engine.js";
 import { DESIGN } from "./messages.js";
+import { routeExtras, type SlideMenuRow } from "./menu-routes.js";
 import {
   LABEL_KEY,
   LABEL_VERSION,
@@ -78,10 +79,17 @@ export const DESIGN_TYPED = {
   remapThemeReference: `${P}.remapThemeReference`,
 } as const;
 
-/** `[path, command, group, order]`: the Design menu. */
-export const DESIGN_MENU: [string, string, string, number][] = [
-  ["Design/Themes", DESIGN_CMD.design, "themes", 10],
-  ["Design/Browse for Themes…", DESIGN_CMD.browseThemes, "themes", 20],
+/** `[path, command, group, order, formerPaths]`: Presentations' Themes
+ *  section (menu-routes.ts); it was the Design menu. */
+export const DESIGN_MENU: SlideMenuRow[] = [
+  ["Presentations/Themes", DESIGN_CMD.design, "themes", 210, ["Design/Themes"]],
+  [
+    "Presentations/Browse for Themes…",
+    DESIGN_CMD.browseThemes,
+    "themes",
+    220,
+    ["Design/Browse for Themes…"],
+  ],
 ];
 
 /** What Browse for Themes takes. */
@@ -726,9 +734,18 @@ export function contributeDesignCommands(
   add(DESIGN_CMD.browseThemes, t(DESIGN.browse), () =>
     pickTheme(host, deps.store),
   );
-  for (const [path, command, group, order] of DESIGN_MENU) {
+  for (const [path, command, group, order, formerPaths] of DESIGN_MENU) {
     if (ids.has(command))
-      handles.push(host.contribute.menu({ path, command, group, order }));
+      handles.push(
+        host.contribute.menu({
+          path,
+          command,
+          group,
+          order,
+          formerPaths,
+          ...routeExtras(path, group, formerPaths),
+        }),
+      );
   }
   return {
     ids,

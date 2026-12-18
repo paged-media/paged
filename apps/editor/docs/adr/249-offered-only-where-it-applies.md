@@ -1,6 +1,7 @@
 # ADR 249 — A control is offered only where it applies: the command's `when`, the field's kind
 
-- **Status:** Accepted 2026-10-19.
+- **Status:** Accepted 2026-10-19. Amended 2026-12-17: the menus offer a command only once
+  it exists, see [ADR 1248](1248-direct-layout-decisions.md).
 - **Scope:** `packages/shell/src/registries/types.ts` (`entryApplies`), `chrome/MenuBar.tsx`,
   plugin-sdk's `contribute.menu`, `apps/canvas/src/object-commands.ts`,
   `catalog/object-model.tsx` and `object-field.tsx` (not applicable), `catalog/leaves.tsx` and
@@ -49,3 +50,24 @@ the reason: a command answers `applicability(state)` (a state and, when it is no
 words), the registry's `applicability(id)` is the one answer `invoke`, the menus and the palette
 use, and an entry that does not apply stays greyed but tells why (its tooltip in the menus, a
 "Not available here" row in the palette instead of being hidden).
+
+## Amendment (2026-12-17): the chapter 33 rows that wait
+
+Amended 2026-12-17: the menus of the brief's chapter 33, see
+[ADR 1248](1248-direct-layout-decisions.md). A row the chapter names whose command does not exist
+yet is not offered as if it did (ADR 207 as amended): no route, no seam that looks enabled. The
+row keeps its old place until its command does: Layout ▸ Delete page and Object ▸ Generate
+image… are the moves the migration table still lists
+(`apps/canvas/src/commands/menu-migration.ts`, `hostMenuMoves`). File ▸ Package for handoff… came
+back once its command worked (`paged.file.package`, the brief's 13.22), at chapter 33's address. A context-menu row
+whose command is not registered is left out (ADR 232 §1), so a target's menu names only what
+runs. The rows chapter 08 names that wait on engine or editor support are not offered:
+
+- Remove picture (08.14): no operation takes the picture out of a frame and keeps the frame.
+- Select › row, column or table (08.16): neither the engine nor the editor selects more than one
+  cell or a whole table; Select cell stays.
+- Edit ▸ Settings ▸ Customize quick controls as a Settings page: the Settings window has none; the
+  row opens the Control panel, as the migration table says.
+
+A panel's row at its point of use applies where the panel does, and a Window row of the same
+panel stays one click from Find panel….
