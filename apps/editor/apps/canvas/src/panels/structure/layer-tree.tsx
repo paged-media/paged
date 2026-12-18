@@ -543,7 +543,7 @@ export function LayerTree(props: LayerTreeProps) {
         <button
           type="button"
           tabIndex={-1}
-          data-list-action=""
+          data-list-action={LAYERS_TOGGLE_VISIBLE_COMMAND}
           aria-label={`${strings.t(l.visible ? M.hide : M.show)}: ${name}`}
           title={strings.t(l.visible ? M.hide : M.show)}
           aria-pressed={!l.visible}
@@ -559,7 +559,7 @@ export function LayerTree(props: LayerTreeProps) {
         <button
           type="button"
           tabIndex={-1}
-          data-list-action=""
+          data-list-action={LAYERS_TOGGLE_LOCKED_COMMAND}
           aria-label={`${strings.t(l.locked ? M.unlock : M.lock)}: ${name}`}
           title={strings.t(l.locked ? M.unlock : M.lock)}
           aria-pressed={l.locked}
