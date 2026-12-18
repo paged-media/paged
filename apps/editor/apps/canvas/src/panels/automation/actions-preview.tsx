@@ -36,6 +36,7 @@ import {
   type RunPlan,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 const M = defineMessages("app.actionsPreview", {
   previewTitle: "What “{name}” will do here",
@@ -223,8 +224,7 @@ export function ActionParams({ action }: { action: PagedAction }) {
             style={{ ...input, flex: 1 }}
           />
           {typeof p.value === "boolean" ? (
-            <input
-              type="checkbox"
+            <KitCheckbox
               checked={p.value}
               aria-label={strings.t(M.paramValue, { label: p.label })}
               data-actions-param-value={p.id}

@@ -32,7 +32,7 @@ import type { DataPipelineStep, DataService } from "@paged-media/plugin-api";
 import { color, font, radius, space, status } from "@paged-media/panel-kit";
 import { useDataRevision } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { CodeEditor } from "@paged-media/ui";
+import { CodeEditor, KitCheckbox } from "@paged-media/ui";
 
 const M = defineMessages("app.dataPipeline", {
   toggle: "Pipeline",
@@ -250,21 +250,21 @@ function TransformEditor({
         <span style={muted}>{t(M.inputs)}</span>
         {readable.length === 0 && <span style={muted}>{t(M.noTables)}</span>}
         {readable.map((name) => (
-          <label key={name} style={{ ...small, display: "flex", gap: 4 }}>
-            <input
-              type="checkbox"
-              data-pipeline-input={name}
-              checked={inputs.includes(name)}
-              onChange={() =>
-                setInputs(
-                  inputs.includes(name)
-                    ? inputs.filter((x) => x !== name)
-                    : [...inputs, name],
-                )
-              }
-            />
+          <KitCheckbox
+            key={name}
+            data-pipeline-input={name}
+            checked={inputs.includes(name)}
+            onChange={() =>
+              setInputs(
+                inputs.includes(name)
+                  ? inputs.filter((x) => x !== name)
+                  : [...inputs, name],
+              )
+            }
+            labelProps={{ style: { ...small, display: "flex", gap: 4 } }}
+          >
             {name}
-          </label>
+          </KitCheckbox>
         ))}
       </div>
       <span style={muted}>{t(M.params)}</span>

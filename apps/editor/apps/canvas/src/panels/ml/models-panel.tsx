@@ -45,6 +45,7 @@ import {
   ModalDialogTitle,
   useEscapeHandler,
 } from "@paged-media/shell";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { reachableOrigin } from "../../plugins/plugin-consent";
 import { useMlService, useMlSnapshot } from "../../ml/scope";
@@ -362,22 +363,21 @@ function ConsentPrompt({
         {model.entry.licence.summary ? ` — ${model.entry.licence.summary}` : ""}
       </p>
       {needsAck && (
-        <label
-          style={{
-            display: "flex",
-            gap: 8,
-            alignItems: "center",
-            margin: "0 0 12px",
+        <KitCheckbox
+          data-testid="model-consent-ack"
+          checked={ack}
+          onChange={(e) => setAck(e.target.checked)}
+          labelProps={{
+            style: {
+              display: "flex",
+              gap: 8,
+              alignItems: "center",
+              margin: "0 0 12px",
+            },
           }}
         >
-          <input
-            type="checkbox"
-            data-testid="model-consent-ack"
-            checked={ack}
-            onChange={(e) => setAck(e.target.checked)}
-          />
           {strings.t(M.acknowledge, { title: model.entry.licence.title })}
-        </label>
+        </KitCheckbox>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <button
@@ -656,17 +656,14 @@ function TierBModel({
         </a>
         {entry.licence.summary ? ` — ${entry.licence.summary}` : ""}
       </div>
-      <label className="flex items-center gap-2 text-xs">
-        <input
-          type="checkbox"
-          data-setting="ml-acknowledge"
-          checked={model.acknowledged}
-          onChange={(e) =>
-            service.acknowledgeLicence(entry.id, e.target.checked)
-          }
-        />
+      <KitCheckbox
+        className="flex items-center gap-2 text-xs"
+        data-setting="ml-acknowledge"
+        checked={model.acknowledged}
+        onChange={(e) => service.acknowledgeLicence(entry.id, e.target.checked)}
+      >
         {strings.t(M.acknowledge, { title: entry.licence.title })}
-      </label>
+      </KitCheckbox>
       {!health?.ready && (
         <div
           role="note"

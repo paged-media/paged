@@ -66,6 +66,7 @@ import {
 } from "@paged-media/shell";
 import type { ElementId } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { DataIssuesLine } from "./data-issues";
 import {
@@ -839,19 +840,19 @@ function Grid({
           }}
         >
           {fields.map((f) => (
-            <label key={f.name} style={{ ...small, display: "flex", gap: 4 }}>
-              <input
-                type="checkbox"
-                checked={!hidden.has(f.name)}
-                onChange={() => {
-                  const next = new Set(hidden);
-                  if (next.has(f.name)) next.delete(f.name);
-                  else next.add(f.name);
-                  setHidden(next);
-                }}
-              />
+            <KitCheckbox
+              key={f.name}
+              checked={!hidden.has(f.name)}
+              onChange={() => {
+                const next = new Set(hidden);
+                if (next.has(f.name)) next.delete(f.name);
+                else next.add(f.name);
+                setHidden(next);
+              }}
+              labelProps={{ style: { ...small, display: "flex", gap: 4 } }}
+            >
               {f.name}
-            </label>
+            </KitCheckbox>
           ))}
         </div>
       )}

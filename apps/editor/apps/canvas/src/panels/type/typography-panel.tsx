@@ -49,6 +49,7 @@ import {
 } from "@paged-media/shell";
 import { FieldSelect, font, radius, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import {
   changeRange,
@@ -136,15 +137,14 @@ export function TypographyPanel() {
       <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
         <span style={{ ...kicker, margin: 0 }}>{t(M.title)}</span>
         <span style={{ flex: 1 }} />
-        <label style={{ ...muted, display: "flex", gap: 4 }}>
-          <input
-            type="checkbox"
-            data-typography-mode
-            checked={mode}
-            onChange={() => toggleViewToggle(scope, "typography")}
-          />
+        <KitCheckbox
+          data-typography-mode
+          checked={mode}
+          onChange={() => toggleViewToggle(scope, "typography")}
+          labelProps={{ style: { ...muted, display: "flex", gap: 4 } }}
+        >
           {t(M.mode)}
-        </label>
+        </KitCheckbox>
       </div>
       {!target || !report || !report.found ? (
         <p data-typography-empty style={muted}>

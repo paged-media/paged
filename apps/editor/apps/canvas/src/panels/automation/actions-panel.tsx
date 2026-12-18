@@ -68,6 +68,7 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { FieldSelect } from "@paged-media/panel-kit";
+import { KitCheckbox } from "@paged-media/ui";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PanelProps = any;
@@ -852,8 +853,7 @@ function ActionDetail({
                   opacity: step.disabled ? 0.45 : 1,
                 }}
               >
-                <input
-                  type="checkbox"
+                <KitCheckbox
                   checked={!step.disabled}
                   onChange={() => onToggleStep(i)}
                   aria-label={strings.t(M.stepEnabled, { n: i + 1 })}
@@ -1031,28 +1031,29 @@ function ActionDetail({
         data-actions-import-rule
         style={{ marginTop: 10, fontSize: 11, color: "var(--pg-muted-fg)" }}
       >
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input
-            type="checkbox"
-            data-actions-run-on-import
-            checked={rule?.enabled === true}
-            onChange={(e) =>
-              onRule(
-                e.target.checked
-                  ? {
-                      id: rule?.id ?? newActionId(),
-                      actionId: action.id,
-                      extensions: parseExtensions(extText),
-                      enabled: true,
-                    }
-                  : null,
-              )
-            }
-          />
+        <KitCheckbox
+          data-actions-run-on-import
+          checked={rule?.enabled === true}
+          onChange={(e) =>
+            onRule(
+              e.target.checked
+                ? {
+                    id: rule?.id ?? newActionId(),
+                    actionId: action.id,
+                    extensions: parseExtensions(extText),
+                    enabled: true,
+                  }
+                : null,
+            )
+          }
+          labelProps={{
+            style: { display: "flex", gap: 6, alignItems: "center" },
+          }}
+        >
           <span style={{ color: "var(--pg-fg)" }}>
             {strings.t(M.runOnImport)}
           </span>
-        </label>
+        </KitCheckbox>
         <div style={{ marginTop: 4, lineHeight: 1.5 }}>
           {strings.t(M.runOnImportNote)}
         </div>
@@ -1070,24 +1071,23 @@ function ActionDetail({
       </div>
 
       {hasDocBound && (
-        <label
-          style={{
-            display: "flex",
-            gap: 6,
-            alignItems: "flex-start",
-            fontSize: 11,
-            marginTop: 8,
-            color: "var(--pg-muted-fg)",
+        <KitCheckbox
+          checked={action.includeDocumentBound}
+          onChange={(e) => onIncludeDocumentBound(e.target.checked)}
+          data-actions-include-docbound
+          labelProps={{
+            style: {
+              display: "flex",
+              gap: 6,
+              alignItems: "flex-start",
+              fontSize: 11,
+              marginTop: 8,
+              color: "var(--pg-muted-fg)",
+            },
           }}
         >
-          <input
-            type="checkbox"
-            checked={action.includeDocumentBound}
-            onChange={(e) => onIncludeDocumentBound(e.target.checked)}
-            data-actions-include-docbound
-          />
           <span>{strings.t(M.includeDocBound)}</span>
-        </label>
+        </KitCheckbox>
       )}
 
       <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>

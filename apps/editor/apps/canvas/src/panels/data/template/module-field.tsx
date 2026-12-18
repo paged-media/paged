@@ -34,6 +34,7 @@ import {
   FieldSelect,
   FieldTextarea,
   space,
+  useFieldName,
 } from "@paged-media/panel-kit";
 import {
   chooseFiles,
@@ -41,7 +42,7 @@ import {
   type ShellObjectsSurface,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
-import { NumberInput } from "@paged-media/ui";
+import { KitCheckbox, NumberInput } from "@paged-media/ui";
 
 import { FORM } from "./messages";
 
@@ -205,6 +206,9 @@ export function ModuleFieldControl({
   onProblem(problem: string | null): void;
 }): ReactElement {
   const [loaded, write] = useModuleField(row);
+  // The row's name (the form's field label), for the one control that
+  // takes no FieldInput.
+  const named = useFieldName();
   const name = row.field.name;
   const commit = (value: unknown) => {
     onProblem(null);
@@ -261,8 +265,8 @@ export function ModuleFieldControl({
       );
     case "toggle":
       return (
-        <input
-          type="checkbox"
+        <KitCheckbox
+          {...named}
           data-field-input={name}
           checked={value === true}
           onChange={(e) => commit(e.currentTarget.checked)}

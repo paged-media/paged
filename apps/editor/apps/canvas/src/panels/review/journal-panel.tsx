@@ -70,6 +70,7 @@ import {
   type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 // The panel's words. The entries themselves (codes, data, origins) and the
 // client's declared blind spots are the recorder's own record and stay as
@@ -564,34 +565,36 @@ function ExportDialog({
       </p>
 
       <div style={{ display: "grid", gap: 6, margin: "0 0 12px" }}>
-        <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-          <input
-            type="checkbox"
-            data-journal-include-crash
-            checked={includeCrash}
-            onChange={(e) => setIncludeCrash(e.target.checked)}
-          />
+        <KitCheckbox
+          data-journal-include-crash
+          checked={includeCrash}
+          onChange={(e) => setIncludeCrash(e.target.checked)}
+          labelProps={{
+            style: { display: "flex", gap: 8, alignItems: "flex-start" },
+          }}
+        >
           <span>
             {strings.t(M.includeCrash)}
             <span style={{ color: color.mutedFg }}>
               {strings.t(M.includeCrashWhy)}
             </span>
           </span>
-        </label>
-        <label style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-          <input
-            type="checkbox"
-            data-journal-include-shape
-            checked={includeShape}
-            onChange={(e) => setIncludeShape(e.target.checked)}
-          />
+        </KitCheckbox>
+        <KitCheckbox
+          data-journal-include-shape
+          checked={includeShape}
+          onChange={(e) => setIncludeShape(e.target.checked)}
+          labelProps={{
+            style: { display: "flex", gap: 8, alignItems: "flex-start" },
+          }}
+        >
           <span>
             {strings.t(M.includeShape)}
             <span style={{ color: color.mutedFg }}>
               {strings.t(M.includeShapeWhy)}
             </span>
           </span>
-        </label>
+        </KitCheckbox>
       </div>
 
       <pre

@@ -43,6 +43,7 @@ import { ColorInput, color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import {
   formatLength,
+  KitCheckbox,
   NumberInput,
   parseLengthText,
   useDocumentUnit,
@@ -113,15 +114,14 @@ function ViewPreferencesForm() {
       | "measurementLabels",
     label: string,
   ) => (
-    <label style={checkStyle}>
-      <input
-        type="checkbox"
-        data-view-pref={key}
-        checked={prefs[key]}
-        onChange={(e) => setViewPreferences(scope, { [key]: e.target.checked })}
-      />
+    <KitCheckbox
+      data-view-pref={key}
+      checked={prefs[key]}
+      onChange={(e) => setViewPreferences(scope, { [key]: e.target.checked })}
+      labelProps={{ style: checkStyle }}
+    >
       <span>{label}</span>
-    </label>
+    </KitCheckbox>
   );
 
   // The shell's modal dialog (ADR 234, ADR 1206): focus moves in as it

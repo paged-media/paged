@@ -37,7 +37,7 @@ import {
   type EditorScope,
   useEscapeHandler,
 } from "@paged-media/shell";
-import { LengthInput, NumberInput } from "@paged-media/ui";
+import { KitCheckbox, LengthInput, NumberInput } from "@paged-media/ui";
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -264,15 +264,14 @@ function Check({
   data: string;
 }) {
   return (
-    <label className="flex items-center gap-1.5 text-xs">
-      <input
-        type="checkbox"
-        checked={checked}
-        data-reflect-check={data}
-        onChange={(e) => onChange(e.target.checked)}
-      />
+    <KitCheckbox
+      className="flex items-center gap-1.5 text-xs"
+      checked={checked}
+      data-reflect-check={data}
+      onChange={(e) => onChange(e.target.checked)}
+    >
       {label}
-    </label>
+    </KitCheckbox>
   );
 }
 

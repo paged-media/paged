@@ -47,7 +47,7 @@ import {
   type PagedEditor,
 } from "@paged-media/shell";
 import { color, FieldSelect, radius } from "@paged-media/panel-kit";
-import { KitSelect } from "@paged-media/ui";
+import { KitCheckbox, KitSelect } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { pageDoorsOf } from "../plugins/plugin-pages";
@@ -536,15 +536,14 @@ export function Check({
   set: (v: boolean) => void;
 }) {
   return (
-    <label style={inline}>
-      <input
-        type="checkbox"
-        data-find-option={id}
-        checked={on}
-        onChange={(e) => set(e.target.checked)}
-      />
+    <KitCheckbox
+      data-find-option={id}
+      checked={on}
+      onChange={(e) => set(e.target.checked)}
+      labelProps={{ style: inline }}
+    >
       <span>{label}</span>
-    </label>
+    </KitCheckbox>
   );
 }
 

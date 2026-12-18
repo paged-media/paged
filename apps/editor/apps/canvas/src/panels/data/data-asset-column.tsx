@@ -47,7 +47,7 @@ import {
   status,
 } from "@paged-media/panel-kit";
 import { useRegisteredActions, useDataRevision } from "@paged-media/shell";
-import { NumberInput } from "@paged-media/ui";
+import { KitCheckbox, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.dataPanel.assets", {
@@ -241,15 +241,17 @@ function ParamField({
   );
   if (typeof fallback === "boolean")
     return (
-      <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
+      <KitCheckbox
+        data-asset-param={name}
+        checked={v === true}
+        onChange={(e) => onChange(e.target.checked)}
+        boxAfter
+        labelProps={{
+          style: { display: "flex", gap: 4, alignItems: "center" },
+        }}
+      >
         {label}
-        <input
-          type="checkbox"
-          data-asset-param={name}
-          checked={v === true}
-          onChange={(e) => onChange(e.target.checked)}
-        />
-      </label>
+      </KitCheckbox>
     );
   if (typeof fallback === "number")
     return (

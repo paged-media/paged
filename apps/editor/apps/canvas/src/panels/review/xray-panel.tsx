@@ -67,6 +67,7 @@ import {
 } from "@paged-media/shell";
 import { font, radius, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { storyRangeAddress } from "../../document/story-range";
 import { revealItems } from "../../issues/reveal-targets";
@@ -288,15 +289,14 @@ export function XRayPanel() {
       <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
         <span style={{ ...kicker, margin: 0 }}>{t(M.title)}</span>
         <span style={{ flex: 1 }} />
-        <label style={{ ...muted, display: "flex", gap: 4 }}>
-          <input
-            type="checkbox"
-            data-xray-mode
-            checked={mode}
-            onChange={() => toggleViewToggle(scope, "xray")}
-          />
+        <KitCheckbox
+          data-xray-mode
+          checked={mode}
+          onChange={() => toggleViewToggle(scope, "xray")}
+          labelProps={{ style: { ...muted, display: "flex", gap: 4 } }}
+        >
           {t(M.mode)}
-        </label>
+        </KitCheckbox>
       </div>
       {back ? <BackRow back={back} /> : null}
       {!target ? (

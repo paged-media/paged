@@ -135,7 +135,7 @@ describe("paged.template.openAsTemplate", () => {
     await h.settle();
     // Leave the picture out.
     await h.click(
-      q(h, '[data-open-as-template-field="Photo"] input[type="checkbox"]')!,
+      q(h, '[data-open-as-template-field="Photo"] input[type=checkbox]')!,
     );
     const apply = q<HTMLButtonElement>(h, "[data-open-as-template-apply]")!;
     expect(apply.disabled).toBe(false);
@@ -274,7 +274,7 @@ describe("paged.template.openAsTemplate", () => {
     await h.click(q(h, "[data-open-as-template-author]")!);
     await h.settle();
     await h.click(
-      q(h, '[data-open-as-template-field="Credit"] input[type="checkbox"]')!,
+      q(h, '[data-open-as-template-field="Credit"] input[type=checkbox]')!,
     );
     const apply = q<HTMLButtonElement>(h, "[data-open-as-template-apply]")!;
     expect(apply.textContent).toBe("Make 3 fields");
