@@ -144,7 +144,13 @@ export type * from "./model.generated.js";
 
 export type { BlendModeInfo } from "./blend-modes.js";
 export type { BundleHandle, PagedBundle } from "./bundle.js";
-export type { ExitEditContextOptions } from "./context-exit.js";
+export type {
+  EditContextCommitResult,
+  EditContextEntryMode,
+  EditContextPendingWork,
+  EnterEditContextOptions,
+  ExitEditContextOptions,
+} from "./context-exit.js";
 
 export type {
   BundleHost,

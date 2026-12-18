@@ -62,6 +62,7 @@ export type {
   DeactivateReason,
   // Panels — expert-leaf React components in v0.
   PanelContribution,
+  PanelHome,
   PanelProps,
   PanelApi,
   // Overlays.

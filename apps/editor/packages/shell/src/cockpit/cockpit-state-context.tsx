@@ -49,6 +49,7 @@ import {
 import { useRegistries } from "../state/registries-context";
 import { useRegistryView } from "../state/live";
 import type { WorkflowMode } from "../state/workflow-mode-context";
+import type { TabSnapshot } from "../layout/direct/tab-snapshot";
 import {
   loadCockpitStore,
   saveModeUiState,
@@ -97,12 +98,23 @@ export interface CockpitActions {
    *  null. Read by the edit-context controller to decide whether raising
    *  a context's own panels would displace a panel it serves. */
   activeTab: (() => string | null) | null;
+  /** Direct Layout C3 (editor ADR 1256) — what the docks show now, kept by
+   *  an edit context to put back on its way out. Null where the
+   *  arrangement keeps no temporary tabs (the cockpit): there leaving a
+   *  context leaves the tabs as they are. */
+  tabSnapshot: (() => TabSnapshot) | null;
+  /** Put the docks back as `snapshot` showed them: a tab opened since that
+   *  is still temporary closes (not a workspace undo step), and each group
+   *  shows its tab again. A pinned tab stays. */
+  restoreTabs: ((snapshot: TabSnapshot) => void) | null;
 }
 
 const COCKPIT_ACTIONS = scoped("cockpitActions", (): CockpitActions => ({
   openPanel: null,
   closeTab: null,
   activeTab: null,
+  tabSnapshot: null,
+  restoreTabs: null,
 }));
 
 /** `scope`'s cockpit actions (one object for the editor's lifetime). */
@@ -119,14 +131,22 @@ export function bindCockpitActions(
     openPanel: NonNullable<CockpitActions["openPanel"]>;
     closeTab: NonNullable<CockpitActions["closeTab"]>;
     activeTab: NonNullable<CockpitActions["activeTab"]>;
+    tabSnapshot?: CockpitActions["tabSnapshot"];
+    restoreTabs?: CockpitActions["restoreTabs"];
   },
 ): () => void {
   const actions = cockpitActionsOf(scope);
-  Object.assign(actions, live);
+  Object.assign(actions, {
+    tabSnapshot: null,
+    restoreTabs: null,
+    ...live,
+  });
   return () => {
     actions.openPanel = null;
     actions.closeTab = null;
     actions.activeTab = null;
+    actions.tabSnapshot = null;
+    actions.restoreTabs = null;
   };
 }
 
