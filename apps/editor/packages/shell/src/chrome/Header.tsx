@@ -47,7 +47,7 @@ import { useStrings } from "@paged-media/strings";
 import { Icon } from "../icons";
 import { useDocumentMeta } from "../catalog/use-collection";
 import { useDocument } from "../state/document-context";
-import { useTheme } from "../state/theme-context";
+import { useEffectiveTheme, useTheme } from "../state/theme-context";
 import { ShareButton } from "./CollabCluster";
 import { FileDrop } from "./FileDrop";
 import { prettyKey } from "./menu/accelerators";
@@ -398,11 +398,23 @@ const THEME_NEXT = {
 export function ThemeToggle() {
   const strings = useStrings();
   const { preference, cycleTheme } = useTheme();
+  // System always says what it is now (the brief's 12.04).
+  const effective = useEffectiveTheme();
   const [hover, setHover] = useState(false);
+  const name =
+    preference === "system"
+      ? effective === "dark"
+        ? HEADER.themeSystemDark
+        : HEADER.themeSystemLight
+      : preference === "dark"
+        ? HEADER.themeDark
+        : HEADER.themeLight;
   return (
     <button
       type="button"
       data-theme-toggle={preference}
+      data-effective-theme={effective}
+      aria-label={strings.t(name)}
       title={strings.t(THEME_NEXT[preference])}
       onClick={cycleTheme}
       onMouseEnter={() => setHover(true)}
