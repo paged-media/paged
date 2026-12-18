@@ -8,8 +8,8 @@
   "entries": {
     "main": {
       "html": "index.html",
-      "raw": 4133741,
-      "gzip": 1320441
+      "raw": 3844707,
+      "gzip": 1238760
     },
     "embed": {
       "html": "embed.html",
