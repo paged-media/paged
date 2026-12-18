@@ -740,6 +740,7 @@ export function activate(host: BundleHost): BundleHandle {
       o,
       outputUi,
       () => s.isDeck() && s.list().length > 0,
+      (listener) => s.subscribe(listener),
     );
     disposers.push(() => {
       outputUi = null;

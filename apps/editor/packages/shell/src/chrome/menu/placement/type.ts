@@ -19,10 +19,10 @@
 
 // The Type menu's routes: where each command's row sits (editor ADR 1248;
 // Direct Layout MN-1, moved to the brief's 08.05 by MN-3). Typography and
-// stories: the panels, the styles, Character formatting and Paragraph
-// formatting (the 23 former Type ▸ Format actions, in sections), Glyphs,
-// Text variables and Set field value…. Stories ▸ is paged.doc's. The
-// inserts went to Insert.
+// stories: the panels, the styles and Clear local overrides, Character
+// formatting and Paragraph formatting (the 23 former Type ▸ Format actions,
+// in sections), Glyphs, Text variables and Set field value…. Stories ▸ is
+// paged.doc's. The inserts went to Insert.
 // Data only: the module that registers a row adds its behaviour
 // (`placed(command, { when, checked, labelFor })`, ./index.ts).
 
@@ -73,6 +73,15 @@ export const TYPE_ROUTES: readonly RoutePlacement[] = [
     path: "Type",
     label: "Character styles",
     order: 21,
+    group: "styles",
+  },
+  {
+    // The brief's 08.05: every property the text sets itself back to its
+    // styles' (the target command of the text's context menu, 08.13).
+    command: "paged.text.clearLocalOverrides",
+    path: "Type",
+    label: "Clear local overrides",
+    order: 22,
     group: "styles",
   },
   {

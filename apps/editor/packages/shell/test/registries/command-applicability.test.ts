@@ -84,6 +84,28 @@ describe("UXI-CMD-002 — a command's applicability and its reason @uxi:UXI-PNL-
     expect(r.applicability!("t.free")).toEqual({ state: "here" });
   });
 
+  test("a panel the editor does not offer takes its Show and Hide commands with it", () => {
+    const features = {
+      allows: (kind: string, id: string) =>
+        !(kind === "panel" && id === "t.assistant"),
+      onChange: () => ({ dispose() {} }),
+    };
+    const r = createCommandRegistry(() => ({}), features as never);
+    for (const id of [
+      "paged.panel.show.t.assistant",
+      "paged.panel.hide.t.assistant",
+      "paged.panel.show.t.layers",
+    ]) {
+      r.register({ id, title: id, handler: () => {} });
+    }
+    expect(r.offered!("paged.panel.show.t.assistant")).toBe(false);
+    expect(r.offered!("paged.panel.hide.t.assistant")).toBe(false);
+    expect(r.applicability!("paged.panel.show.t.assistant").state).toBe(
+      "absent",
+    );
+    expect(r.offered!("paged.panel.show.t.layers")).toBe(true);
+  });
+
   test("the first unmet need is the reason: the edit context before the selection", () => {
     const inContext = {
       ...docOpen,

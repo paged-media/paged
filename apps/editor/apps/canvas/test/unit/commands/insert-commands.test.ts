@@ -46,7 +46,8 @@ import {
   insertOptionsOf,
   buildInsertCommands,
   setFacingPages,
-  deleteCurrentPage,
+  deletePages,
+  requestDeletePages,
   insertEllipse,
   insertLine,
   boundsInView,
@@ -160,7 +161,7 @@ function inserts(
     ellipse: (p) => insertEllipse(p, report),
     line: (p) => insertLine(p, report),
     table: (p) => insertTable(p, report),
-    deletePage: (p) => deleteCurrentPage(p, report),
+    deletePage: (p) => requestDeletePages(p, report),
     placeImage: (p, dropped) => placeImage(p, report, dropped),
     // Generate Image has its own suite (panels/generate-image-panel).
     generateImage: () => undefined,
@@ -723,10 +724,7 @@ describe("pages: Add page, Delete page", () => {
     expect(await h.invoke("paged.insert.deletePage")).toBeUndefined();
     expect(h.fake.mutations()).toEqual([]);
     expect(h.reports).toEqual([]);
-    await deleteCurrentPage(
-      h.paged as never,
-      (s, m) => void h.reports.push([s, m]),
-    );
+    await deletePages(h.paged as never, (s, m) => void h.reports.push([s, m]));
     expect(h.fake.mutations()).toEqual([]);
     expect(h.reports[0]?.[1]).toMatch(
       /^Delete page refused: this is the document's only page/,

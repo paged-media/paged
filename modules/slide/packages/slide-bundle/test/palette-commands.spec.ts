@@ -50,7 +50,7 @@ import {
 import { contributeMenu, MENU_ENTRIES } from "../src/menu";
 import { ANIM_CMD, ANIM_MENU } from "../src/anim/contribute";
 import { SHOW_CMD, SHOW_MENU } from "../src/show/contribute";
-import { OUTPUT_CMD, OUTPUT_MENU } from "../src/output/commands";
+import { isDeckRow, OUTPUT_CMD, OUTPUT_MENU } from "../src/output/commands";
 import { CONTENT_CMD, CONTENT_MENU } from "../src/content-commands";
 import { DESIGN_CMD, DESIGN_MENU } from "../src/design";
 import { MASTER_CMD, MASTER_MENU } from "../src/masters-commands";
@@ -623,7 +623,8 @@ describe("paged.slide palette commands", () => {
     expect(r.menus.length).toBe(
       MENU_ENTRIES.length +
         SHOW_MENU.length +
-        OUTPUT_MENU.length +
+        // The deck's File rows wait for a deck (none is open here).
+        OUTPUT_MENU.filter(([path]) => !isDeckRow(path)).length +
         ANIM_MENU.length +
         CONTENT_MENU.length +
         DESIGN_MENU.length +

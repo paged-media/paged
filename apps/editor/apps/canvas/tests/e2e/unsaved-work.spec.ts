@@ -198,7 +198,7 @@ test.describe("Phase A — unsaved work", () => {
 });
 
 test.describe("B3 — the Pages panels stop being two halves", () => {
-  test("AC-PAGES-1 — Layout ▸ Delete page exists and removes the page in view @feat:layout-model.spreads-pages @feat:editor-shell.menus @level:happy", async ({
+  test("AC-PAGES-1 — Layout ▸ Delete pages… exists and, confirmed, removes the page in view @feat:layout-model.spreads-pages @feat:editor-shell.menus @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -248,7 +248,7 @@ test.describe("B3 — the Pages panels stop being two halves", () => {
         }
       ).__canvas.registries.menus.list(),
     );
-    expect(menuCommands.map((m) => m.path)).toContain("Layout/Delete page");
+    expect(menuCommands.map((m) => m.path)).toContain("Layout/Delete pages…");
 
     await page.evaluate(async () => {
       const cmd = (
@@ -262,6 +262,10 @@ test.describe("B3 — the Pages panels stop being two halves", () => {
       ).__canvas.registries.commands;
       await cmd.invoke("paged.insert.deletePage");
     });
+    // It asks first, naming the page (the brief's 08.06); Delete removes it.
+    const confirm = page.locator("[data-delete-pages-confirm]");
+    await expect(confirm).toBeVisible();
+    await confirm.click();
 
     await expect.poll(pageCount, { timeout: 8_000 }).toBe(before - 1);
   });

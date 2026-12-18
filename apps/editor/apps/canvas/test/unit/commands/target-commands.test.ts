@@ -603,6 +603,22 @@ describe("the picture target", () => {
     expect(verdict(explain, picture(["a", "b"], [])).state).toBe("here");
     expect(verdict(explain, state()).state).toBe("disabled");
   });
+
+  test("Remove picture never runs: on one picture it says why it waits, elsewhere what to select (ADR 249, amendment of 2026-12-18)", () => {
+    covers("command:paged.picture.remove");
+    const remove = cmds.get(PICTURE_COMMAND_IDS.removePicture);
+    expect(verdict(remove, picture(["a"]))).toEqual({
+      state: "disabled",
+      reason:
+        "Taking the picture out while keeping its frame is not possible yet: Replace image… changes it, Delete frame removes both.",
+    });
+    expect(verdict(remove, picture(["a", "b"])).reason).toBe(
+      "Select one frame with a picture.",
+    );
+    expect(verdict(remove, picture(["a"], [])).reason).toBe(
+      "Select one frame with a picture.",
+    );
+  });
 });
 
 describe("the table cell target", () => {

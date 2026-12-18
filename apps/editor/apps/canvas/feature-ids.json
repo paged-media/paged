@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1047,
+    "command": 1048,
     "keybinding": 221,
-    "menu": 745,
+    "menu": 746,
     "panel": 148,
     "tool": 123
   },
@@ -4571,6 +4571,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.picture.remove",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.picture.replace",
       "kind": "command",
       "owner": "editor"
@@ -8946,7 +8951,7 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Layout/Delete page",
+      "id": "menu:Layout/Delete pages…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -9717,6 +9722,11 @@
     },
     {
       "id": "menu:Type/Character styles",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Type/Clear local overrides",
       "kind": "menu",
       "owner": "editor"
     },
@@ -13154,6 +13164,12 @@
       "replacement": "menu:Insert/Slide media/Video…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Layout/Delete page",
+      "replacement": "menu:Layout/Delete pages…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     },
     {
       "id": "menu:Layout/Go back",

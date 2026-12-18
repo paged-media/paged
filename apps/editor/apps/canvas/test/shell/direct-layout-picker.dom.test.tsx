@@ -106,7 +106,14 @@ const press = async (key: string, init: Record<string, unknown> = {}) => {
   await settle();
 };
 
-async function mount() {
+interface ExtraPanel {
+  id: string;
+  title: string;
+  source?: string;
+  component: () => ReturnType<typeof StrokePanel>;
+}
+
+async function mount(extra: readonly ExtraPanel[] = []) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -143,6 +150,7 @@ async function mount() {
             devOnly: true,
             component: () => <p>REPL</p>,
           },
+          ...extra,
         ]}
         tools={BUILT_IN_TOOLS}
         modes={MODES}
@@ -372,6 +380,113 @@ describe("All panels (DL-07.01)", () => {
     expect(input.getAttribute("aria-activedescendant")).toBe(options[1]?.id);
     await press("Escape");
     expect(shell.picker()).toBeNull();
+    expect(shell.tabsOf("paged.stroke")).toBe(1);
+  });
+});
+
+describe("Window (DL-08.09)", () => {
+  test("DL-08.09 — Find panel…: Stroke finds the page's and Draw's panels and opens both; with the dock collapsed one reopens without a second tab; undoing a workspace reset brings the pin and the width back", async () => {
+    covers(
+      "command:paged.workspace.allPanels",
+      "command:paged.workspace.reset",
+    );
+    const shell = await mount([
+      {
+        id: "paged.draw.stroke",
+        title: "Stroke",
+        source: "paged.draw",
+        component: () => <p data-test-panel="paged.draw.stroke">Stroke</p>,
+      },
+    ]);
+    const findPanel = async () => {
+      await act(async () => {
+        await shell.registries().commands.invoke("paged.workspace.allPanels");
+      });
+      await settle();
+      expect(shell.picker()).not.toBeNull();
+    };
+    const groupOf = (id: string) =>
+      shell.tab(id)?.closest("[data-dl-group]")?.getAttribute("data-dl-group");
+
+    // Two results, each naming its owner and where it is.
+    await findPanel();
+    const found = await shell.find("Stroke");
+    expect(found.slice(0, 2)).toEqual([
+      {
+        id: "paged.stroke",
+        owner: "Core",
+        where: "Right dock · Swatches group",
+        selected: "true",
+      },
+      {
+        id: "paged.draw.stroke",
+        owner: "Draw",
+        where: "Not open",
+        selected: "false",
+      },
+    ]);
+    await press("Enter");
+    expect(focused()).toBe(shell.tab("paged.stroke"));
+    await findPanel();
+    await shell.find("Stroke");
+    await press("ArrowDown");
+    await press("Enter");
+    expect(shell.tabsOf("paged.draw.stroke")).toBe(1);
+    expect(focused()).toBe(shell.tab("paged.draw.stroke"));
+    const drawGroup = groupOf("paged.draw.stroke")!;
+    const side = drawGroup.split(".")[0]!;
+
+    // Its dock collapsed, then the panel reopened: its one tab again.
+    const more = shell.q(
+      `[data-dl-group="${drawGroup}"] [data-dl-group-more]`,
+    )!;
+    act(() => more.focus());
+    await press("Enter");
+    while (!focused()?.hasAttribute("data-dl-hide-dock"))
+      await press("ArrowDown");
+    await press("Enter");
+    expect(shell.q(`[data-dl-dock="${side}"]`)).toBeNull();
+    await findPanel();
+    const again = await shell.find("Stroke");
+    expect(again[1]?.where).toContain("hidden");
+    await press("ArrowDown");
+    await press("Enter");
+    expect(shell.q(`[data-dl-dock="${side}"]`)).not.toBeNull();
+    expect(shell.tabsOf("paged.draw.stroke")).toBe(1);
+    expect(shell.tabsOf("paged.stroke")).toBe(1);
+    expect(focused()).toBe(shell.tab("paged.draw.stroke"));
+
+    // A pin and a width of this workspace's own.
+    const pin = () => shell.q(`[data-dl-group="${drawGroup}"] [data-dl-pin]`);
+    act(() => pin()!.click());
+    await settle();
+    expect(pin()?.getAttribute("aria-pressed")).toBe("true");
+    const splitter = () => shell.q(`[data-dock-splitter="${side}"]`);
+    act(() => splitter()!.focus());
+    await press("ArrowLeft", { shiftKey: true });
+    const width = splitter()!.getAttribute("aria-valuenow");
+
+    // Reset, from Window ▸ Reset current workspace…, previews and resets.
+    await act(async () => {
+      await shell.registries().commands.invoke("paged.workspace.reset");
+    });
+    await settle();
+    const dialog = document.querySelector('[data-dl-workspace-dialog="reset"]');
+    expect(dialog).not.toBeNull();
+    act(() => dialog!.querySelector<HTMLElement>("[data-dl-reset]")!.click());
+    await settle();
+    expect(shell.tabsOf("paged.draw.stroke")).toBe(0);
+    expect(splitter()?.getAttribute("aria-valuenow")).not.toBe(width);
+
+    // Undone: the panel, its pin and the width are back.
+    await act(async () => {
+      await shell.registries().commands.invoke("paged.workspace.undo");
+    });
+    await settle();
+    expect(shell.tabsOf("paged.draw.stroke")).toBe(1);
+    expect(groupOf("paged.draw.stroke")).toBe(drawGroup);
+    expect(pin()?.getAttribute("aria-pressed")).toBe("true");
+    expect(splitter()?.getAttribute("aria-valuenow")).toBe(width);
     expect(shell.tabsOf("paged.stroke")).toBe(1);
   });
 });

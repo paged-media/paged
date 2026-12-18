@@ -11,7 +11,7 @@
   > Open by format  {order 16, group open}
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
-  Save  {paged.file.savePaged, order 30, group save}
+  Save  = (static)  {paged.file.savePaged, order 30, group save}
   Save a copy…  {paged.file.saveCopy, order 32, group save}
   Close  {paged.file.close, order 34, group save}
   ---
@@ -257,6 +257,7 @@
   ---
   Paragraph styles  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
   Character styles  {paged.panel.show.paged.character-styles, order 21, group styles}
+  Clear local overrides  {paged.text.clearLocalOverrides, order 22, group styles}
   ---
   > Character formatting  {order 30.01, group formatting}
     ## Emphasis
@@ -309,7 +310,7 @@
   Add page  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 10, group pages}
   Append page  (when)  {paged.insert.appendPage, order 10.5, group pages}
   Move pages…  {paged.core.movePage, order 11, group pages}
-  Delete page  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
+  Delete pages…  = (static)  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
   ---
   Master pages  {paged.panel.show.paged.master-pages, order 20, group masters}
   New master…  {paged.core.createMaster, order 21, group masters}
@@ -507,7 +508,7 @@
   > Nach Format öffnen  {order 16, group open}
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
-  Speichern  {paged.file.savePaged, order 30, group save}
+  Speichern  = (static)  {paged.file.savePaged, order 30, group save}
   Kopie speichern…  {paged.file.saveCopy, order 32, group save}
   Schließen  {paged.file.close, order 34, group save}
   ---
@@ -753,6 +754,7 @@
   ---
   Absatzformate  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
   Zeichenformate  {paged.panel.show.paged.character-styles, order 21, group styles}
+  Lokale Abweichungen löschen  {paged.text.clearLocalOverrides, order 22, group styles}
   ---
   > Zeichenformatierung  {order 30.01, group formatting}
     ## Hervorhebung
@@ -805,7 +807,7 @@
   Seite hinzufügen  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 10, group pages}
   Seite anhängen  (when)  {paged.insert.appendPage, order 10.5, group pages}
   Seiten verschieben…  {paged.core.movePage, order 11, group pages}
-  Seite löschen  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
+  Seiten löschen …  = (static)  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
   ---
   Musterseiten  {paged.panel.show.paged.master-pages, order 20, group masters}
   Neue Musterseite…  {paged.core.createMaster, order 21, group masters}

@@ -211,3 +211,22 @@ A host's `permissions` (`export`, `open`, `place`) are feature DENIALS
 ([ADR 1253](1253-embedded-jobs.md)): the profile's feature rules still decide what is offered,
 newest first, but a denied feature stays off whatever a later rule or an `enable` says. Every
 door reads the same check, the command registry's `offered`.
+
+## Amendment — 2026-12-18: two restricted presets, a bundle list's order, a panel's doors
+
+The Direct Layout brief's release check 4 (chapter 33) names three hosts: the full workspace, an
+anonymous embed and a constrained template. The two restricted ones are presets, so a host and a
+test boot the same thing (`?profile=`, `createEditor`): `embed-anonymous` is the full workspace
+without the picture editor (its generative tools need a model host) and without the assistant;
+`template-constrained` is a filler's full workspace, menus and search kept, with the publication
+and the picture editor only. Neither sets a storage scope: the recent commands and the stored
+workspace are the full editor's, and what a preset leaves out stays stored for when it is there
+again.
+
+A profile's bundle list activates in the order it names (it activated in the table's order): a
+host decides the order its modules load in, and the module directory does not depend on it (the
+brief's 08.08). A panel the editor does not offer (`panel:<id>` off) takes its Show and Hide
+commands with it, so the palette, the menus and the keys offer no door to it. Evidence:
+`apps/canvas/tests/e2e/direct-layout/menus/profiles.spec.ts` ("DL-RC4", "DL-08.08"),
+`apps/canvas/test/unit/profiles/apply.test.ts` and
+`packages/shell/test/registries/command-applicability.test.ts`.
