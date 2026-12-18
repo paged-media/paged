@@ -33,7 +33,7 @@ import {
 import { useStrings } from "@paged-media/strings";
 
 import { cleanStyleName, useStyleRows } from "../fields";
-import { TEXT } from "./messages";
+import { PICK } from "./picker-messages";
 import { TextSelect } from "./select";
 
 /** `CharacterStyle/$ID/[No character style]`, "" and the like: no style. */
@@ -51,7 +51,7 @@ export function ParagraphStyle() {
   return (
     <TextSelect
       field={field}
-      label={strings.t(TEXT.paragraphStyle)}
+      label={strings.t(PICK.paragraphStyle)}
       testId="paragraph-style"
       options={rows.map((r) => [r.selfId, cleanStyleName(r.name)] as const)}
       nameOf={(v) => cleanStyleName(v.replace(/^ParagraphStyle\//, ""))}
@@ -68,7 +68,7 @@ function CharacterStyleSelect(props: {
   const strings = useStrings();
   const field = useCharacterStyleProperty();
   const rows = useStyleRows("characterStyles");
-  const none = strings.t(TEXT.noCharacterStyle);
+  const none = strings.t(PICK.noCharacterStyle);
   const options = rows.map(
     (r) =>
       [
@@ -98,7 +98,7 @@ export function CharacterStyle() {
   return (
     <CharacterStyleSelect
       testId="character-style"
-      title={strings.t(TEXT.characterStyle)}
+      title={strings.t(PICK.characterStyle)}
       width={112}
     />
   );
@@ -108,10 +108,10 @@ export function CharacterStyle() {
 export function NextText() {
   const strings = useStrings();
   return (
-    <span data-bar-next-text="" title={strings.t(TEXT.nextTextTitle)}>
+    <span data-bar-next-text="" title={strings.t(PICK.nextTextTitle)}>
       <CharacterStyleSelect
         testId="next-text"
-        title={strings.t(TEXT.nextText)}
+        title={strings.t(PICK.nextText)}
         width={116}
       />
     </span>

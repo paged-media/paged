@@ -59,6 +59,7 @@ import {
 } from "./kit";
 import { LeadingField } from "./leading";
 import { TEXT } from "./messages";
+import { PICK } from "./picker-messages";
 import { CharacterStyle, NextText, ParagraphStyle } from "./styles";
 
 /** One OpenType feature of the selected text, on or off (07.05, 07.06):
@@ -126,12 +127,12 @@ export function rangeContribution(): TextBarContribution {
   );
   return {
     groups: [
-      g("paragraphStyle", t(TEXT.paragraphStyle), TEXT_CONTEXTS, 10, {
+      g("paragraphStyle", t(PICK.paragraphStyle), TEXT_CONTEXTS, 10, {
         priority: 90,
         collapse: "never",
         detail: { panel: "paged.paragraph-styles" },
       }),
-      g("nextText", t(TEXT.nextText), [BAR_CONTEXT.caret], 15, {
+      g("nextText", t(PICK.nextText), [BAR_CONTEXT.caret], 15, {
         priority: 75,
         detail: { panel: "paged.character-styles" },
       }),
@@ -154,7 +155,7 @@ export function rangeContribution(): TextBarContribution {
         collapse: "label",
         detail: { panel: "paged.paragraph" },
       }),
-      g("characterStyle", t(TEXT.characterStyle), TEXT_CONTEXTS, 60, {
+      g("characterStyle", t(PICK.characterStyle), TEXT_CONTEXTS, 60, {
         priority: 45,
         detail: { panel: "paged.character-styles" },
       }),
@@ -171,7 +172,7 @@ export function rangeContribution(): TextBarContribution {
       c(
         "paragraphStyle",
         "paragraphStyle",
-        t(TEXT.paragraphStyle),
+        t(PICK.paragraphStyle),
         TEXT_CONTEXTS,
         {
           type: "select",
@@ -180,7 +181,7 @@ export function rangeContribution(): TextBarContribution {
           render: ParagraphStyle,
         },
       ),
-      c("nextText", "nextText", t(TEXT.nextText), [BAR_CONTEXT.caret], {
+      c("nextText", "nextText", t(PICK.nextText), [BAR_CONTEXT.caret], {
         type: "select",
         property: "appliedCharacterStyle",
         minWidth: 116,
@@ -191,7 +192,7 @@ export function rangeContribution(): TextBarContribution {
       c(
         "characterStyle",
         "characterStyle",
-        t(TEXT.characterStyle),
+        t(PICK.characterStyle),
         TEXT_CONTEXTS,
         {
           type: "select",
@@ -201,13 +202,13 @@ export function rangeContribution(): TextBarContribution {
           render: CharacterStyle,
         },
       ),
-      c("fontFamily", "font", t(TEXT.font), TEXT_CONTEXTS, {
+      c("fontFamily", "font", t(PICK.font), TEXT_CONTEXTS, {
         type: "select",
         property: "characterFontFamily",
         minWidth: 132,
         render: FontFamily,
       }),
-      c("fontStyle", "font", t(TEXT.face), TEXT_CONTEXTS, {
+      c("fontStyle", "font", t(PICK.face), TEXT_CONTEXTS, {
         type: "select",
         property: "characterFontStyle",
         minWidth: 72,

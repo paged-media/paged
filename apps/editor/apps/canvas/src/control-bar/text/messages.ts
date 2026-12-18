@@ -22,30 +22,9 @@
 import { defineMessages } from "@paged-media/strings";
 
 export const TEXT = defineMessages("app.textControls", {
-  paragraphStyle: "Paragraph style",
-  characterStyle: "Character style",
-  nextText: "Next text",
-  nextTextTitle:
-    "The character style the text typed at the caret takes; the paragraph keeps its own",
   caretOnly: "Only at an insertion point",
   rangeOnly: "Only over selected text",
-  noCharacterStyle: "None",
-  font: "Font",
   fontGroup: "Font family and face",
-  face: "Face",
-  defaultFamily: "Document default",
-  defaultFace: "Default face",
-  missingFamily: "{family} (missing)",
-  missingFont: "Missing font",
-  missingTitle:
-    "{family} is not available: the text is set in {fallback} until the font is loaded",
-  missingNoFallback:
-    "{family} is not available; the face that stands in for it is not named",
-  fallback: "Fallback {face}",
-  noFallback: "Fallback not named",
-  reviewUses: "Review uses",
-  reviewUsesTitle:
-    "The faces the text asks for and what stands in for them (Fonts)",
   sizeLeading: "Size and leading",
   fontSize: "Size",
   leading: "Leading",
@@ -65,8 +44,6 @@ export const TEXT = defineMessages("app.textControls", {
   featureOn: "On",
   featureOff: "Off",
   featureMixed: "Mixed",
-  mixed: "Mixed",
-  // The text frame (09.13) and its overset (09.14).
   textFrame: "Text frame",
   editText: "Edit text",
   editTextTitle: "Put the caret at the start of this frame's own text",

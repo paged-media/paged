@@ -35,7 +35,7 @@ import {
 import { useStrings } from "@paged-media/strings";
 import { Icon } from "@paged-media/ui";
 
-import { TEXT } from "./messages";
+import { PICK } from "./picker-messages";
 import { readingOf, TextSelect } from "./select";
 
 /** A family the text asks for, as the engine resolves it: missing, and the
@@ -72,20 +72,20 @@ export function FontFamily() {
       : { missing: false, fallback: null };
   const name = (f: string) =>
     f === ""
-      ? strings.t(TEXT.defaultFamily)
+      ? strings.t(PICK.defaultFamily)
       : familyStanding(fonts, f).missing
-        ? strings.t(TEXT.missingFamily, { family: f })
+        ? strings.t(PICK.missingFamily, { family: f })
         : f;
   const options = fonts.map((f) => [f.family, name(f.family)] as const);
   const title =
     standing.missing && family
       ? standing.fallback
-        ? strings.t(TEXT.missingTitle, {
+        ? strings.t(PICK.missingTitle, {
             family,
             fallback: standing.fallback,
           })
-        : strings.t(TEXT.missingNoFallback, { family })
-      : strings.t(TEXT.font);
+        : strings.t(PICK.missingNoFallback, { family })
+      : strings.t(PICK.font);
   return (
     <span
       data-font-family-control=""
@@ -94,7 +94,7 @@ export function FontFamily() {
     >
       <TextSelect
         field={field}
-        label={strings.t(TEXT.font)}
+        label={strings.t(PICK.font)}
         title={title}
         testId="font-family"
         options={options}
@@ -105,7 +105,7 @@ export function FontFamily() {
             <span
               role="img"
               data-missing-font-mark=""
-              aria-label={strings.t(TEXT.missingFont)}
+              aria-label={strings.t(PICK.missingFont)}
               title={title}
               style={{
                 color: "var(--pg-warn, #b45309)",
@@ -121,13 +121,13 @@ export function FontFamily() {
         <>
           <span data-font-fallback="" title={title} style={note}>
             {standing.fallback
-              ? strings.t(TEXT.fallback, { face: standing.fallback })
-              : strings.t(TEXT.noFallback)}
+              ? strings.t(PICK.fallback, { face: standing.fallback })
+              : strings.t(PICK.noFallback)}
           </span>
           <button
             type="button"
             data-font-review=""
-            title={strings.t(TEXT.reviewUsesTitle)}
+            title={strings.t(PICK.reviewUsesTitle)}
             onClick={() =>
               void registries.commands
                 .invoke("paged.panel.show.paged.fonts")
@@ -135,7 +135,7 @@ export function FontFamily() {
             }
             style={linkButton}
           >
-            {strings.t(TEXT.reviewUses)}
+            {strings.t(PICK.reviewUses)}
           </button>
         </>
       ) : null}
@@ -166,11 +166,11 @@ export function FontFace() {
         .filter((s): s is string => !!s),
     ]),
   ];
-  const name = (s: string) => (s === "" ? strings.t(TEXT.defaultFace) : s);
+  const name = (s: string) => (s === "" ? strings.t(PICK.defaultFace) : s);
   return (
     <TextSelect
       field={field}
-      label={strings.t(TEXT.face)}
+      label={strings.t(PICK.face)}
       testId="font-face"
       options={styles.map((s) => [s, name(s)] as const)}
       nameOf={name}

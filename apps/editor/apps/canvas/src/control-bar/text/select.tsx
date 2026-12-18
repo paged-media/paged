@@ -34,7 +34,7 @@ import {
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
-import { TEXT } from "./messages";
+import { PICK } from "./picker-messages";
 
 const NONE = "__none__";
 
@@ -101,7 +101,7 @@ export function TextSelect(props: {
       >
         {reading.kind !== "value" ? (
           <option value={NONE} disabled>
-            {reading.kind === "mixed" ? strings.t(TEXT.mixed) : "…"}
+            {reading.kind === "mixed" ? strings.t(PICK.mixed) : "…"}
           </option>
         ) : null}
         {props.options.map(([v, words]) => (
