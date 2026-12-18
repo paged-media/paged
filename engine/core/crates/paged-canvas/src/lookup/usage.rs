@@ -234,7 +234,13 @@ impl CanvasModel {
                 .chain(ss.stroke_styles.values().map(text))
                 .chain(ss.conditions.values().map(text)),
         );
-        let gradients = count(&mut palette.gradients.values().map(text));
+        // A gradient's stops (its own entry carries its id, not a use).
+        let mut gradients = zero.clone();
+        for stop in palette.gradients.values().flat_map(|g| &g.stops) {
+            if let Some(n) = gradients.get_mut(&escaped(&stop.stop_color)) {
+                *n += 1;
+            }
+        }
         kinds
             .into_iter()
             .map(|(id, (kind, name))| {

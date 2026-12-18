@@ -1,0 +1,12 @@
+$ paged read page-delete-consequences
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <DOC>
+  <PAGES>...
+
+Usage: paged read page-delete-consequences <DOC> <PAGES>...
+
+For more information, try '--help'.

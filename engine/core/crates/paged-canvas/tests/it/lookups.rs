@@ -103,6 +103,8 @@ fn deleting_a_page_names_the_threads_it_breaks() {
     let pages = page_ids(&m);
     let (a, story) = frame_on(&mut m, &pages[0], "Runs on to the next page");
     let (b, _) = frame_on(&mut m, &pages[1], "");
+    // A story in one frame is a text frame, not a thread.
+    let (_, single) = frame_on(&mut m, &pages[0], "On its own");
     m.apply_mutation(&Mutation::LinkFrames {
         from: a.clone(),
         to: b.clone(),
@@ -120,7 +122,8 @@ fn deleting_a_page_names_the_threads_it_breaks() {
     let doomed = pages[0].clone();
     let report = m.page_delete_consequences(std::slice::from_ref(&doomed));
     assert_eq!(report.pages_left as usize, pages.len() - 1);
-    assert!(report.text_frames >= 1);
+    assert_eq!(report.text_frames, 2);
+    assert!(report.threads.iter().all(|t| t.story_id != single));
     let thread = report
         .threads
         .iter()
@@ -135,20 +138,30 @@ fn deleting_a_page_names_the_threads_it_breaks() {
     assert!(thread.excerpt.starts_with("Runs on"));
     // Every picture named is on the page, as the geometry read says.
     for p in &report.pictures {
-        let at = m.element_geometry(std::slice::from_ref(&p.element_id));
+        let id = p.element_id.strip_prefix("rectangle:").expect("an address");
+        let at = m.element_geometry(&[ElementId::Rectangle(id.into())]);
         assert_eq!(
             at[0].page_id.as_ref().map(|p| p.0.as_str()),
             Some(doomed.as_str())
         );
     }
-    // The second page breaks the thread's end: nothing follows it.
+    // The second page takes the thread's tail: its text runs on in the
+    // frame before, on page 1.
     let last = m.page_delete_consequences(std::slice::from_ref(&pages[1]));
     let tail = last
         .threads
         .iter()
         .find(|t| t.story_id == story)
         .expect("the thread is named");
-    assert_eq!(tail.continues_on_page, None);
+    assert_eq!(tail.continues_on_page, Some(1));
+    // Both pages: no frame stays.
+    let both = m.page_delete_consequences(&pages[..2]);
+    let gone = both
+        .threads
+        .iter()
+        .find(|t| t.story_id == story)
+        .expect("the thread is named");
+    assert_eq!((gone.frames_left, gone.continues_on_page), (0, None));
     // Unknown ids are ignored; nothing is deleted by asking.
     let none = m.page_delete_consequences(&["no-such-page".into()]);
     assert_eq!(none.pages_left as usize, pages.len());
@@ -400,6 +413,20 @@ fn swatch_use_follows_a_fill() {
     ))
     .expect("fill it");
     assert_eq!(count(&m, &color), before + 1);
+    // A gradient use is a stop of another gradient, never the gradient itself.
+    let LookupAnswer::SwatchUsage(uses) = lookup(&m, json!({ "kind": "swatchUsage" })) else {
+        panic!("wrong answer")
+    };
+    let palette = &m.scene().palette;
+    for u in &uses {
+        let stops = palette
+            .gradients
+            .values()
+            .flat_map(|g| &g.stops)
+            .filter(|s| s.stop_color == u.swatch_id)
+            .count() as u32;
+        assert_eq!(u.gradients, stops, "{}", u.swatch_id);
+    }
 }
 
 /// A face's coverage names the characters it has no glyph for.

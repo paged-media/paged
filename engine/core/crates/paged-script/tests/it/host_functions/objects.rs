@@ -169,7 +169,8 @@ fn page_delete_consequences() {
     ));
     assert_eq!(v["pagesLeft"], pages.len() - 1, "{v}");
     assert_eq!(v["textFrames"], 1, "{v}");
-    assert_eq!(v["threads"][0]["framesLeft"], 0, "{v}");
+    // One frame is a text frame, not a thread.
+    assert_eq!(v["threads"], serde_json::json!([]), "{v}");
     assert_eq!(ok(&mut m, "paged.pageDeleteConsequences([])"), "null");
 }
 

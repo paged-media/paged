@@ -39,7 +39,9 @@ pub struct PageDeleteConsequences {
     pub pages_left: u32,
     /// The text frames on the pages.
     pub text_frames: u32,
-    /// Each story with a frame on the pages, in story order.
+    /// Each threaded story (two frames or more) with a frame on the
+    /// pages, in story order. A story in one frame is a text frame, not a
+    /// thread.
     pub threads: Vec<BrokenThread>,
     /// The placed pictures on the pages.
     pub pictures: Vec<PictureOnPage>,
@@ -50,7 +52,7 @@ pub struct PageDeleteConsequences {
     pub hyperlink_destinations: u32,
 }
 
-/// A story the removal reaches.
+/// A thread the removal interrupts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]
@@ -62,10 +64,14 @@ pub struct BrokenThread {
     pub frames_left: u32,
     /// Where its text goes on: the page, as its 1-based position in the
     /// document as it stands, of the first frame left after the first one
-    /// removed in thread order. `None` when no frame follows it (the text
-    /// past it becomes overset, or the story loses every frame).
+    /// removed in thread order, else of the last one left before it (the
+    /// thread's tail goes; its text runs on there, overset). `None` when no
+    /// frame of the story stays.
     pub continues_on_page: Option<u32>,
-    /// The story's first words.
+    /// The text where the story resumes: from the start of the first
+    /// frame removed, as it is laid out now (the frames left take it on),
+    /// its first words; the story's first words when that frame holds no
+    /// laid-out text.
     pub excerpt: String,
 }
 
@@ -74,7 +80,8 @@ pub struct BrokenThread {
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]
 pub struct PictureOnPage {
-    pub element_id: ElementId,
+    /// Its address (`rectangle:<id>`), as scripts and the CLI name it.
+    pub element_id: String,
     /// The item's name, else its link's file name, else "".
     pub name: String,
 }
@@ -84,35 +91,43 @@ pub(crate) const EXCERPT_CHARS: usize = 60;
 
 /// A story's first [`EXCERPT_CHARS`] characters, whitespace collapsed.
 pub(crate) fn story_excerpt(story: &paged_model::Story) -> String {
+    excerpt_of(story.paragraphs.iter().enumerate().flat_map(|(i, p)| {
+        (i > 0)
+            .then_some('\n')
+            .into_iter()
+            .chain(p.runs.iter().flat_map(|r| r.text.chars()))
+    }))
+}
+
+/// The first [`EXCERPT_CHARS`] characters of `text`, whitespace collapsed
+/// and the private-use markers the text holds for its special characters
+/// (a page number, a footnote reference) left out.
+fn excerpt_of(text: impl Iterator<Item = char>) -> String {
     let mut out = String::new();
     let mut count = 0;
     let mut space = false;
-    'paragraphs: for (i, p) in story.paragraphs.iter().enumerate() {
-        if i > 0 {
+    for ch in text {
+        if ch.is_whitespace() || ch.is_control() {
             space = true;
+            continue;
         }
-        for r in &p.runs {
-            for ch in r.text.chars() {
-                if ch.is_whitespace() || ch.is_control() {
-                    space = true;
-                    continue;
-                }
-                if space && !out.is_empty() {
-                    if count + 1 >= EXCERPT_CHARS {
-                        break 'paragraphs;
-                    }
-                    out.push(' ');
-                    count += 1;
-                }
-                space = false;
-                if count >= EXCERPT_CHARS {
-                    out.push('…');
-                    break 'paragraphs;
-                }
-                out.push(ch);
-                count += 1;
+        if ('\u{e000}'..='\u{f8ff}').contains(&ch) {
+            continue;
+        }
+        if space && !out.is_empty() {
+            if count + 1 >= EXCERPT_CHARS {
+                break;
             }
+            out.push(' ');
+            count += 1;
         }
+        space = false;
+        if count >= EXCERPT_CHARS {
+            out.push('…');
+            break;
+        }
+        out.push(ch);
+        count += 1;
     }
     out
 }
@@ -136,6 +151,38 @@ impl CanvasModel {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The text from the start of `frame`, as laid out now: the story's
+    /// paragraph and byte the frame's first line starts at, on. `None`
+    /// when the frame holds no laid-out text of the story.
+    fn resume_excerpt(&self, story: &paged_scene::ParsedStory, frame: &str) -> Option<String> {
+        let (para, byte) = self
+            .built
+            .pages
+            .iter()
+            .flat_map(|p| p.story_layout.iter())
+            .filter(|l| {
+                l.story_id == story.self_id
+                    && l.cell.is_none()
+                    && l.frame_id.as_deref() == Some(frame)
+            })
+            .map(|l| (l.paragraph_idx as usize, l.byte_range.start as usize))
+            .min()?;
+        let paragraphs = story.story.paragraphs.get(para..)?;
+        let text = paragraphs.iter().enumerate().flat_map(move |(i, p)| {
+            let whole: String = p.runs.iter().map(|r| r.text.as_str()).collect();
+            let from = if i == 0 {
+                (byte.min(whole.len())..=whole.len())
+                    .find(|b| whole.is_char_boundary(*b))
+                    .unwrap_or(whole.len())
+            } else {
+                0
+            };
+            let tail: Vec<char> = whole[from..].chars().collect();
+            (i > 0).then_some('\n').into_iter().chain(tail)
+        });
+        Some(excerpt_of(text))
     }
 
     /// What deleting `page_ids` takes with it. Ids that name no page are
@@ -207,7 +254,7 @@ impl CanvasModel {
                     .or_else(|| link.map(link_file_name))
                     .unwrap_or_default();
                 out.pictures.push(PictureOnPage {
-                    element_id: element,
+                    element_id: paged_wire::Address::Rectangle { id: id.clone() }.to_string(),
                     name,
                 });
             }
@@ -224,24 +271,35 @@ impl CanvasModel {
                 })
                 .collect();
             let frames_removed = removed.iter().filter(|r| **r).count() as u32;
-            if frames_removed == 0 {
+            if frames_removed == 0 || chain.len() < 2 {
                 continue;
             }
             let first_removed = removed.iter().position(|r| *r).unwrap_or(0);
-            let continues_on_page = chain
+            let page_of_frame = |f: &&paged_model::TextFrame| {
+                f.self_id
+                    .clone()
+                    .and_then(|id| page_of.get(&ElementId::TextFrame(id)))
+                    .and_then(|p| order.get(p.as_str()).copied())
+            };
+            let next = chain
                 .iter()
                 .zip(&removed)
                 .skip(first_removed)
                 .find(|(_, r)| !**r)
-                .and_then(|(f, _)| f.self_id.clone())
-                .and_then(|id| page_of.get(&ElementId::TextFrame(id)))
-                .and_then(|p| order.get(p.as_str()).copied());
+                .map(|(f, _)| f);
+            let previous = first_removed.checked_sub(1).map(|i| &chain[i]);
+            let continues_on_page = next.or(previous).and_then(page_of_frame);
+            let excerpt = chain[first_removed]
+                .self_id
+                .as_deref()
+                .and_then(|frame| self.resume_excerpt(s, frame))
+                .unwrap_or_else(|| story_excerpt(&s.story));
             out.threads.push(BrokenThread {
                 story_id: s.self_id.clone(),
                 frames_removed,
                 frames_left: chain.len() as u32 - frames_removed,
                 continues_on_page,
-                excerpt: story_excerpt(&s.story),
+                excerpt,
             });
         }
 

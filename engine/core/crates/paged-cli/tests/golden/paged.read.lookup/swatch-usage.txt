@@ -1,0 +1,49 @@
+$ paged read lookup doc.paged '{"kind":"swatchUsage"}'
+--- exit: 0
+--- stdout
+{
+  "kind": "lookup",
+  "payload": {
+    "answer": [
+      {
+        "gradients": 1,
+        "items": 1,
+        "kind": "color",
+        "name": "Black",
+        "styles": 0,
+        "swatchId": "Color/Black",
+        "text": 0
+      },
+      {
+        "gradients": 1,
+        "items": 0,
+        "kind": "color",
+        "name": "Vermilion",
+        "styles": 0,
+        "swatchId": "Color/u1",
+        "text": 0
+      },
+      {
+        "gradients": 1,
+        "items": 0,
+        "kind": "gradient",
+        "name": "Dawn",
+        "styles": 0,
+        "swatchId": "Gradient/u0",
+        "text": 0
+      },
+      {
+        "gradients": 0,
+        "items": 0,
+        "kind": "swatch",
+        "name": "None",
+        "styles": 0,
+        "swatchId": "Swatch/None",
+        "text": 0
+      }
+    ],
+    "kind": "swatchUsage"
+  }
+}
+--- stderr
+(empty)

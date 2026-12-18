@@ -45,15 +45,17 @@ its own walk.
      set on.
 2. **What deleting pages takes.** `RequestPageDeleteConsequences { pageIds }` answers
    `PageDeleteConsequences { pagesLeft, textFrames, threads, pictures, bookmarks,
-   hyperlinkDestinations }`, the shape the Delete spread dialog reads. Every story with a frame
-   on the pages is a thread (one wholly removed has `framesLeft` 0). A thread names its story,
-   its frames removed and left, `continuesOnPage` — the 1-based position, in the document as it
-   stands, of the page of the first frame left after the first one removed, `null` when none
-   follows — and an excerpt. A picture is a rectangle with a link or a placed PDF, named by its
-   name, else its link's file name. A destination is on the pages when a page destination names
-   one or a text destination's paragraph is set on one. Unknown ids are ignored.
+   hyperlinkDestinations }`, the shape the Delete spread dialog reads. A thread is a story in two
+   frames or more with a frame on the pages (a story in one frame counts as a text frame). It
+   names its story, its frames removed and left, `continuesOnPage` — the 1-based position, in the
+   document as it stands, of the page of the first frame left after the first one removed, else
+   of the last one left before it; `null` when no frame of the story stays — and an excerpt: the
+   text where the story resumes, from the start of the first frame removed as it is laid out now.
+   A picture is a rectangle with a link or a placed PDF, named by its address (`rectangle:<id>`)
+   and its name, else its link's file name. A destination is on the pages when a page destination
+   names one or a text destination's paragraph is set on one. Unknown ids are ignored.
 3. **Facts on existing replies.** `StorySummary` gains `excerpt` (the first 60 characters,
-   whitespace collapsed), `frames` (its text frames on the document's spreads, in thread order;
+   whitespace collapsed, the markers of special characters left out), `frames` (its text frames on the document's spreads, in thread order;
    a parent spread's story lists none) and `pages` (the pages those frames are on, in page order,
    from the geometry read, so the same before the text is composed as after). `FindHit` gains
    `pageId`, `frameId` and `skip` (`locked`, `hidden`, `parent`, `overset`): its frame or the
