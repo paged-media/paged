@@ -17,15 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// SDK Phase 5 — Gradients panel acceptance.
-//
-// Validates that the collection-select primitive's
-// `valueType: "colorRef"` extension generalises to the gradients
-// collection. The panel mounts and the bound select carries the
-// expected data attributes; gradient apply via FillColor is
-// covered by the existing FrameFillColor unit tests + the
-// Swatches panel's AC-SWATCH-2 (both flow through the same
-// apply arm).
+// SDK Phase 5 — Gradients acceptance, in the Fill and stroke picker's
+// Gradients tab (`paged.color`, Direct Layout 19.07; it was the Gradients
+// panel, `paged.gradients`). The tab lists the DOCUMENT's gradients in the
+// shell's one chooser, and a press lands the gradient on the destination:
+// the selected frame's fill.
 
 import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
@@ -38,33 +34,34 @@ const __dirname = dirname(__filename);
 const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
 const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/gradients.idml`;
 
-test.describe("Phase 5 — Gradients panel", () => {
+test.describe("Phase 5 — Gradients", () => {
   test.beforeEach(async ({ page }) => {
     await openCanvas(page);
     await loadIdml(page, FIXTURE);
-    await openPanel(page, "paged.gradients");
+    await openPanel(page, "paged.color");
+    await page.locator('[data-color-picker-tab-button="gradients"]').click();
   });
 
-  // Coverage campaign P3 (Tier-1 depth): the panel's PRIMARY action driven
-  // through the REAL select — not a mutate() that merely mirrors what the
-  // select would do (the AC-SWATCH-2 shortcut this deliberately avoids).
-  test("AC-GRAD-2 — the select lists the DOCUMENT's gradients and picking one lands frameFillColor on the selection @feat:color-swatches.gradients @feat:editor-shell.panels.gradients @level:happy", async ({
+  // Coverage campaign P3 (Tier-1 depth): the tab's PRIMARY action driven
+  // through the REAL chooser — not a mutate() that merely mirrors what the
+  // press would do (the AC-SWATCH-2 shortcut this deliberately avoids).
+  test("AC-GRAD-2 — the Gradients tab lists the DOCUMENT's gradients and a press lands frameFillColor on the selection @feat:color-swatches.gradients @feat:editor-shell.panels.color @level:happy", async ({
     page,
   }) => {
-    const select = page.locator(
-      '[data-gradients-panel="ready"] select[data-collection="gradients"][data-value-type="colorRef"]',
-    );
-    await expect(select).toBeVisible();
+    const list = page.locator('[data-gradients-list="ready"]');
+    await expect(list).toBeVisible();
 
-    // The options derive from the loaded document, not a canned list: the
+    // The rows derive from the loaded document, not a canned list: the
     // gradients fixture ships real <Gradient> resources.
-    const gradientIds = await select
-      .locator('option[value^="Gradient/"]')
-      .evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+    const rows = list.locator('[data-chooser-option^="Gradient/"]');
+    await expect(rows.first()).toBeVisible();
+    const gradientIds = await rows.evaluateAll((rs) =>
+      rs.map((r) => r.getAttribute("data-chooser-option")!),
+    );
     expect(gradientIds.length).toBeGreaterThan(0);
 
     // Select a frame the way the app does (worker + React context), then
-    // drive the panel's select itself.
+    // press the tab's row itself.
     const target = await page.evaluate(async () => {
       type DebugCanvas = {
         client: {
@@ -101,8 +98,8 @@ test.describe("Phase 5 — Gradients panel", () => {
       return target;
     });
 
-    const picked = gradientIds[0];
-    await select.selectOption(picked);
+    const picked = gradientIds[0]!;
+    await list.locator(`[data-chooser-option="${picked}"]`).click();
 
     // The write landed in the MODEL (elementProperties readback), not just
     // in the widget.

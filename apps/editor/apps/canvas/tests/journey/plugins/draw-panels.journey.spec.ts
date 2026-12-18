@@ -26,7 +26,8 @@
 // contributing them and the host carries the rows instead: weight, colour,
 // cap, dashes and arrowheads in the Stroke panel (`paged.stroke`, its
 // "Dashes & arrows" section), corners in Object Options, the gradient's
-// angle and length in Gradients (`paged.gradients`). Two panels for one
+// angle and length in the Fill and stroke picker's Gradients tab
+// (`paged.color`, which the Gradients panel became). Two panels for one
 // stroke read as two different things.
 //
 // This journey proves the SAME user value the old one did, through the
@@ -35,7 +36,7 @@
 //   1. on a Pen-drawn open path, an end arrowhead and a dash pattern set in
 //      Stroke ▸ Dashes & arrows land in the model (read back through
 //      `host.objects`), each as ONE undo step;
-//   2. after applying a gradient, its angle set in the Gradients panel
+//   2. after applying a gradient, its angle set in the Gradients tab
 //      lands in the model as one undo step;
 //   3. the retired panels are gone from the registry, and draw's context
 //      panel is "Draw settings" (`media.paged.draw.panel.properties`),
@@ -139,7 +140,7 @@ test.describe("journey · paged.draw stroke + fill rows in the host panels", () 
     );
   });
 
-  test("a designer applies a gradient and sets its angle in the Gradients panel @feat:editor-shell.panels.gradients @feat:color-swatches.gradients @feat:round-tripping.undo-redo @level:happy", async ({
+  test("a designer applies a gradient and sets its angle in the picker's Gradients tab @feat:editor-shell.panels.color @feat:color-swatches.gradients @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     const designer = new Designer(page);
@@ -165,12 +166,13 @@ test.describe("journey · paged.draw stroke + fill rows in the host panels", () 
       .poll(() => objGet(page, address, "frameFillColor"))
       .toBe(gradient);
 
-    await designer.openPanel("paged.gradients");
-    const GRADIENTS = '[data-gradients-panel="ready"]';
+    await designer.openPanel("paged.color");
+    await page.locator('[data-color-picker-tab-button="gradients"]').click();
+    const GRADIENTS = '[data-gradient-placement="fill"]';
     await expect(page.locator(GRADIENTS)).toBeVisible({ timeout: 6_000 });
 
     // ── ANGLE — the row draw's Vector fill panel carried, now in
-    //    Gradients next to the applied gradient. ──
+    //    the Gradients tab next to the applied gradient. ──
     const angle = field(page, GRADIENTS, "frameGradientFillAngle");
     await expect(angle).toHaveAttribute("data-value-type", "number");
     await expect(

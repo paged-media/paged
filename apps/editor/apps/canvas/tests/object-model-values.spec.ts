@@ -25,9 +25,14 @@
 // `set` of the whole value (plugin-sdk `editValue`) = ONE batch = ONE undo
 // step, read back through `__canvas.objects` (the shared registry).
 //
-//   · a core path: `gradient:<id>` `stops` in the Gradient Options panel;
 //   · a plugin path: `plugin:media.paged.draw/appearance/<item>` `fills`
 //     and `strokes` in Object Options ▸ Appearance.
+//
+// A gradient's stops (`gradient:<id>` `stops`) were the core path, in the
+// Gradient Options panel. That panel is now the Fill and stroke picker's
+// gradient definition (Direct Layout 19.06), which edits the stops as a
+// draft written by Update gradient as one edit; OM-VAL-1 drives it there
+// and reads the stops back through the object model.
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -83,7 +88,7 @@ test.describe("ADR 323 §12.8 — list and struct values in PropertyField", () =
     test.setTimeout(120_000);
   });
 
-  test("OM-VAL-1 — Gradient Options lists the stops; add, edit, reorder and remove a stop, each ONE undo step @feat:color-swatches.gradients @feat:editor-shell.panels.gradients @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-VAL-1 — the gradient definition edits gradient:<id>'s stops: add, edit and reverse, each one Update gradient and ONE undo step @feat:color-swatches.gradients @feat:editor-shell.panels.color @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -136,24 +141,32 @@ test.describe("ADR 323 §12.8 — list and struct values in PropertyField", () =
     );
     expect(gradient, "created a gradient").not.toBe("");
 
-    await openPanel(page, "paged.gradient-options");
-    const panel = page.locator('[data-object-options-panel="gradient"]');
-    await expect(panel).toBeVisible();
-    const address = (await panel.getAttribute("data-options-target"))!;
-    expect(address).toMatch(/^gradient:/);
-    // Pick the one this test made (a blank document may carry others).
-    await panel
-      .locator(`[data-options-picker="gradient"]`)
-      .selectOption(`gradient:${gradient}`);
+    // Color ▸ Gradients: pick the one this test made (a blank document may
+    // carry others; with nothing selected the press applies nowhere), then
+    // Edit gradient….
+    await openPanel(page, "paged.color");
+    await page.locator('[data-color-picker-tab-button="gradients"]').click();
+    const drawer = page.locator(`[data-gradient-definition="${gradient}"]`);
+    const openDrawer = async () => {
+      await page
+        .locator(
+          `[data-gradients-list="ready"] [data-chooser-option="${gradient}"]`,
+        )
+        .click();
+      await page.locator('[data-action="edit-gradient"]').click();
+      await expect(drawer).toBeVisible();
+    };
+    const update = async () => {
+      await drawer.locator('[data-action="gradient-update"]').click();
+      await expect(drawer).toBeHidden();
+    };
+    await openDrawer();
     const target = `gradient:${gradient}`;
-    await expect(panel).toHaveAttribute("data-options-target", target);
-
     const before = (await objGet(page, target, "stops")) as Stop[];
     expect(before).toHaveLength(2);
-    const stops = list(panel, "stops");
-    await expect(stops).toHaveAttribute("data-list-length", "2");
-    // A stop is titled by its swatch's NAME, never the engine id (R13,
-    // editor ADR 254); the id only where the swatch has no name.
+    await expect(drawer.locator("[data-ramp-stop]")).toHaveCount(2);
+    // A stop is named by its swatch's NAME, never the engine id (R13,
+    // editor ADR 254).
     const stopName = await page.evaluate(async (ref) => {
       const c = (
         globalThis as unknown as {
@@ -172,31 +185,28 @@ test.describe("ADR 323 §12.8 — list and struct values in PropertyField", () =
     expect(stopName, "the first stop's swatch is named").not.toBe(
       before[0]!.stopColor,
     );
-    await expect(item(stops, 0).locator("[data-list-item-title]")).toHaveText(
-      stopName,
-    );
-    await expect(
-      item(stops, 0).locator('[data-struct-field="locationPct"]'),
-    ).toBeVisible();
+    const title = await drawer
+      .locator('[data-ramp-stop="0"]')
+      .getAttribute("title");
+    expect(title).toContain(stopName);
+    expect(title).not.toContain(before[0]!.stopColor);
 
-    // ADD — the panel's new item (Black at 100 %) appended: one set.
-    await stops.locator("[data-list-add]").click();
+    // ADD — halfway between stop 1 and stop 2: one edit.
+    await drawer.locator('[data-action="add-stop"]').click();
+    await expect(drawer.locator("[data-ramp-stop]")).toHaveCount(3);
+    await update();
     await expect
       .poll(
         async () => ((await objGet(page, target, "stops")) as Stop[]).length,
       )
       .toBe(3);
-    const added = ((await objGet(page, target, "stops")) as Stop[])[2]!;
-    expect(added.stopColor).toBe("Color/Black");
-    expect(added.locationPct).toBe(100);
     await undoOnce(page);
     await expect.poll(() => objGet(page, target, "stops")).toEqual(before);
 
-    // EDIT one field of one item — the other stop and fields stay.
-    await typeNumber(
-      item(stops, 0).locator('[data-struct-field="locationPct"]'),
-      "25",
-    );
+    // EDIT one field of one stop — the other stop and fields stay.
+    await openDrawer();
+    await typeNumber(drawer.locator("[data-gradient-stop-position]"), "25");
+    await update();
     await expect
       .poll(
         async () =>
@@ -209,8 +219,10 @@ test.describe("ADR 323 §12.8 — list and struct values in PropertyField", () =
     await undoOnce(page);
     await expect.poll(() => objGet(page, target, "stops")).toEqual(before);
 
-    // REORDER — the second stop moves up.
-    await item(stops, 1).locator("[data-list-move-up]").click();
+    // REVERSE — the stops trade places.
+    await openDrawer();
+    await drawer.locator('[data-action="reverse-gradient"]').click();
+    await update();
     await expect
       .poll(async () =>
         ((await objGet(page, target, "stops")) as Stop[]).map(
@@ -221,15 +233,9 @@ test.describe("ADR 323 §12.8 — list and struct values in PropertyField", () =
     await undoOnce(page);
     await expect.poll(() => objGet(page, target, "stops")).toEqual(before);
 
-    // REMOVE — and back in one undo.
-    await item(stops, 1).locator("[data-list-remove]").click();
-    await expect
-      .poll(
-        async () => ((await objGet(page, target, "stops")) as Stop[]).length,
-      )
-      .toBe(1);
-    await undoOnce(page);
-    await expect.poll(() => objGet(page, target, "stops")).toEqual(before);
+    // REMOVE — a gradient keeps two stops: the button says why it is off.
+    await openDrawer();
+    await expect(drawer.locator('[data-action="remove-stop"]')).toBeDisabled();
   });
 
   test("OM-VAL-2 — Object Options ▸ Appearance: paged.draw's fill and stroke stacks are list rows; add a layer, edit it, reorder, remove — each ONE undo step @feat:plugin-draw.appearance @feat:plugin-draw.appearance-panel @feat:round-tripping.undo-redo @level:happy", async ({

@@ -78,42 +78,50 @@ test.beforeEach(async ({ page }) => {
   await loadGestureFixture(page, "targets");
 });
 
-test("Color Wheel: dragging on the wheel changes the colour; Add to Swatches is one undo step", async ({
+test("Color ▸ Harmony: hovering a point previews it, and Save harmony is one undo step", async ({
   page,
 }) => {
-  covers("panel:paged.color-wheel");
-  await openPanel(page, "paged.color-wheel");
-  const wheel = page.locator("[data-wheel-disc]");
-  await expect(wheel).toBeVisible();
-  const hex = page.locator("[data-color-wheel] input").first();
-  const before = await hex.inputValue();
-  const box = (await wheel.boundingBox())!;
-  // From the centre (white) out towards the rim.
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height / 2, {
-    steps: 8,
-  });
-  await page.mouse.up();
-  await expect(hex).not.toHaveValue(before);
+  covers("panel:paged.color");
+  await openPanel(page, "paged.color");
+  await page.locator('[data-color-picker-tab-button="harmony"]').click();
+  const harmony = page.locator('[data-harmony-tab="ready"]');
+  await expect(harmony).toBeVisible();
+  await harmony.locator("[data-harmony-base]").fill("#E43420");
+  await harmony.locator("[data-harmony-base]").press("Enter");
+  const point = harmony.locator('[data-harmony-point="2"]');
+  const hex = (await point.getAttribute("data-harmony-hex"))!;
+  await point.hover();
+  await expect(harmony.locator("[data-harmony-preview]")).toHaveAttribute(
+    "data-harmony-preview",
+    hex,
+  );
 
   const swatchesBefore = (await collection(page, "swatches")).length;
-  await page.locator("[data-wheel-add-palette]").click();
+  const groupsBefore = (await collection(page, "colorGroups")).length;
+  await harmony.locator('[data-action="harmony-save"]').click();
+  await harmony.locator("[data-harmony-save-name]").fill("Browser triad");
+  await harmony.locator("[data-harmony-save-name]").press("Enter");
+  await expect(harmony.locator("[data-harmony-status]")).toContainText(
+    "Saved Browser triad",
+  );
   await expect
-    .poll(async () => (await collection(page, "swatches")).length)
-    .toBeGreaterThan(swatchesBefore);
+    .poll(async () => (await collection(page, "colorGroups")).length)
+    .toBe(groupsBefore + 1);
   await page.evaluate(() =>
     (globalThis as unknown as CanvasGlobal).__canvas.client.undo(),
   );
+  await expect
+    .poll(async () => (await collection(page, "colorGroups")).length)
+    .toBe(groupsBefore);
   await expect
     .poll(async () => (await collection(page, "swatches")).length)
     .toBe(swatchesBefore);
 });
 
-test("Gradients: dragging a stop along the ramp moves it in the model", async ({
+test("Color ▸ Gradients ▸ Edit gradient…: dragging a stop along the ramp moves it in the draft, and Update gradient writes it", async ({
   page,
 }) => {
-  covers("panel:paged.gradients");
+  covers("panel:paged.color");
   await mutate(page, {
     op: "createGradient",
     args: {
@@ -130,9 +138,13 @@ test("Gradients: dragging a stop along the ramp moves it in the model", async ({
   const gradient = (await collection(page, "gradients")).find(
     (g) => g.name === "Ramp",
   )!;
-  await openPanel(page, "paged.gradients");
-  // The only gradient is the one the editor opens on.
-  const ramp = page.locator('[data-gradient-ramp="ready"]');
+  await openPanel(page, "paged.color");
+  await page.locator('[data-color-picker-tab-button="gradients"]').click();
+  // The only gradient is the one Edit gradient… opens.
+  await page.locator('[data-action="edit-gradient"]').click();
+  const ramp = page.locator(
+    `[data-gradient-definition="${String(gradient.selfId)}"] [data-gradient-ramp="ready"]`,
+  );
   await expect(ramp).toBeVisible();
   const stop = ramp.locator('[data-ramp-stop="1"]');
   const track = (await ramp.boundingBox())!;
@@ -143,6 +155,9 @@ test("Gradients: dragging a stop along the ramp moves it in the model", async ({
     steps: 10,
   });
   await page.mouse.up();
+  // A draft: the shared definition is unchanged until Update gradient.
+  await expect(page.locator('[data-gradient-draft="dirty"]')).toBeVisible();
+  await page.locator('[data-action="gradient-update"]').click();
   await expect
     .poll(async () => {
       const detail = await page.evaluate(

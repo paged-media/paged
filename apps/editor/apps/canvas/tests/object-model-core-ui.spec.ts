@@ -396,10 +396,16 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await expect.poll(() => count(page, "textVariable")).toBe(vars);
 
     await loadIdml(page, fixture("gradients"));
-    await openPanel(page, "paged.gradient-options");
-    const gr = page.locator('[data-object-options-panel="gradient"]');
+    // Color ▸ Gradients ▸ Create from fill… (Gradient Options became the
+    // Fill and stroke picker's Gradients tab, Direct Layout 19.07).
+    await openPanel(page, "paged.color");
+    await page.locator('[data-color-picker-tab-button="gradients"]').click();
     const grads = await count(page, "gradient");
-    await gr.locator('[data-cockpit-action="gradient-new"]').click();
+    await page
+      .locator(
+        '[data-gradients-list="ready"] [data-core-command-button="createGradient"]',
+      )
+      .click();
     await runDialog(page, await dialogFor(page, "createGradient"));
     await expect.poll(() => count(page, "gradient")).toBe(grads + 1);
     await undoOnce(page);
