@@ -55,7 +55,6 @@ const PANELS: Array<[string, string]> = [
   ["paged.gradients", "editor-shell.panels.gradients"],
   ["paged.color-wheel", "editor-shell.panels.color-wheel"],
   ["paged.ink-manager", "editor-shell.panels.ink-manager"],
-  ["paged.color-settings", "editor-shell.panels.color-settings"],
   ["paged.document-map", "editor-shell.panels.document-map"],
   ["paged.pages", "editor-shell.panels.pages-navigator"],
   ["paged.master-pages", "editor-shell.panels.master-pages"],

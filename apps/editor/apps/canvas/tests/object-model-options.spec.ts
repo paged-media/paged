@@ -71,6 +71,36 @@ async function roundTrip(
   return field;
 }
 
+/** File ▸ Publication setup… at `section` (the Document setup, Margins
+ *  and columns and Color settings panels are its sections since Direct
+ *  Layout 18.05). */
+async function openSetup(page: Page, section: string): Promise<void> {
+  await page.waitForFunction(() =>
+    Boolean(
+      (globalThis as unknown as { __canvas?: { registries?: unknown } })
+        .__canvas?.registries,
+    ),
+  );
+  await page.evaluate(
+    (s) =>
+      (
+        globalThis as unknown as {
+          __canvas: {
+            registries: {
+              commands: { invoke(id: string, args: unknown): unknown };
+            };
+          };
+        }
+      ).__canvas.registries.commands.invoke("paged.file.publicationSetup", {
+        section: s,
+      }),
+    section,
+  );
+  await expect(
+    page.locator(`[data-publication-body="${section}"]`),
+  ).toBeVisible();
+}
+
 async function openStyleOptions(
   page: Page,
   family: string,
@@ -247,41 +277,47 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       .toEqual(before);
   });
 
-  test("OM-OPT-6 — Document Setup: bleed and an enum colour setting on doc → one undo each; Bind to data… targets doc @feat:editor-shell.panels.color-settings @feat:layout-model.spreads-pages @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-6 — Publication setup's Document section: bleed is staged, Apply writes it on doc as one undo step; Bind to data… targets doc @feat:layout-model.spreads-pages @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await loadIdml(page, fixture("layout"));
-    await openPanel(page, "paged.document-setup");
+    await openSetup(page, "document");
     const panel = page.locator('[data-document-setup-panel="ready"]');
     const before = await objGet(page, "doc", "documentBleedTop");
-    const field = await roundTrip(
-      page,
-      panel,
-      "doc",
-      "documentBleedTop",
-      before === 9 ? 12 : 9,
-    );
-    await expect(fieldOf(panel, "renderingIntent")).toHaveAttribute(
-      "data-value-type",
-      "enum",
-    );
+    const next = before === 9 ? 12 : 9;
+    const field = fieldOf(panel, "documentBleedTop");
+    await expect(field).toHaveAttribute("data-value-type", /.+/);
+    await typeInto(field, String(next));
+    // Staged: the document has not changed yet.
+    await expect(panel).toHaveAttribute("data-staged", "1");
+    expect(await objGet(page, "doc", "documentBleedTop")).toEqual(before);
+    await panel.locator('[data-action="review-staged"]').click();
+    await expect(
+      panel.locator('[data-review-change="documentBleedTop"]'),
+    ).toBeVisible();
+    await panel.locator('[data-action="apply-staged"]').click();
+    await expect
+      .poll(() => objGet(page, "doc", "documentBleedTop"))
+      .toEqual(next);
+    await undoOnce(page);
+    await expect
+      .poll(() => objGet(page, "doc", "documentBleedTop"))
+      .toEqual(before);
     const r = await bindToData(page, field, "documentBleedTop");
     expect(r.selector).toBe("doc");
   });
 
-  test("OM-OPT-6b — Document Setup: an enum colour setting writes through doc and undoes in one step @feat:editor-shell.panels.color-settings @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-6b — Publication setup's Color section: the rendering intent writes through doc and undoes in one step @feat:editor-shell.panels.color-settings @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     // (Core 71 final: a `Set` that lowers to setColorSettings is one undo
     // step that restores the previous settings.)
     await loadIdml(page, fixture("layout"));
-    await openPanel(page, "paged.document-setup");
-    const panel = page.locator('[data-document-setup-panel="ready"]');
-    const intent = fieldOf(panel, "renderingIntent");
-    await expect(intent).toHaveAttribute("data-value-type", "enum");
+    await openSetup(page, "color");
+    const intent = page.locator('[data-setting="intent"]');
     const was = await objGet(page, "doc", "renderingIntent");
     const pick = was === "Saturation" ? "Perceptual" : "Saturation";
-    await intent.locator("select").first().selectOption(pick);
+    await intent.selectOption(pick);
     await expect.poll(() => objGet(page, "doc", "renderingIntent")).toBe(pick);
     await undoOnce(page);
     await expect
@@ -289,11 +325,11 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       .toEqual(was);
   });
 
-  test("OM-OPT-7 — Margins and Columns: All pages writes ONE batch over every page = one undo @feat:layout-model.spreads-pages @feat:layout-model.text-columns @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-7 — Margins and columns: All pages stages, Apply writes ONE batch over every page = one undo @feat:layout-model.spreads-pages @feat:layout-model.text-columns @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await loadIdml(page, fixture("layout"));
-    await openPanel(page, "paged.margins-columns");
+    await openSetup(page, "margins");
     const panel = page.locator('[data-margins-columns-panel="ready"]');
     await panel.locator("[data-page-select]").selectOption("__all__");
     const addresses = (
@@ -306,6 +342,9 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       addresses.map((a) => objGet(page, a, "pageMarginTop")),
     );
     await typeInto(fieldOf(panel, "pageMarginTop"), "33");
+    // The target holds while a value is staged.
+    await expect(panel.locator("[data-page-select]")).toBeDisabled();
+    await panel.locator('[data-action="apply-staged"]').click();
     for (const a of addresses)
       await expect.poll(() => objGet(page, a, "pageMarginTop")).toBe(33);
     await undoOnce(page);
@@ -319,7 +358,12 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       .locator("[data-schema-sections]")
       .getAttribute("data-target"))!;
     const cols = await objGet(page, one, "pageColumnCount");
-    await roundTrip(page, panel, one, "pageColumnCount", cols === 3 ? 2 : 3);
+    const next = cols === 3 ? 2 : 3;
+    await typeInto(fieldOf(panel, "pageColumnCount"), String(next));
+    await panel.locator('[data-action="apply-staged"]').click();
+    await expect.poll(() => objGet(page, one, "pageColumnCount")).toBe(next);
+    await undoOnce(page);
+    await expect.poll(() => objGet(page, one, "pageColumnCount")).toEqual(cols);
   });
 
   test("OM-OPT-8 — Swatches ▸ Definition: the colour is ONE atomic write of swatch.color = one undo @feat:color-swatches.swatch.crud @feat:editor-shell.panels.swatches @feat:round-tripping.undo-redo @level:happy", async ({
