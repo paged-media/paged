@@ -276,6 +276,15 @@ export const ANIM = defineMessages("slide.anim", {
   previewAnimations: "Preview animations",
   animationPainter: "Animation Painter",
   animationPane: "Animation pane",
+  // Direct Layout 28.10: the sequence by keyboard, the selected effect's
+  // times in words.
+  whenClick: "Starts {start} s after click {click} and ends at {end} s.",
+  whenSlide: "Starts {start} s after the slide begins and ends at {end} s.",
+  previousEffect: "Previous effect · {name}",
+  firstEffect: "First effect of the slide",
+  movedAfter: "{name} now plays after {previous}.",
+  movedFirst: "{name} now plays first.",
+  reorderHint: "Up and Down choose an effect; Alt+Up and Alt+Down move it.",
 });
 
 /** The typed twins' titles (anim/contribute.ts), worded as the manifest's
