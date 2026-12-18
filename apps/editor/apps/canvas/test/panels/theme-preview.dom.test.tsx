@@ -104,7 +104,10 @@ function NamedThemePanel() {
 type H = PanelHarness<Fieldwork>;
 
 const mount = () =>
-  mountPanel(NamedThemePanel, { id: "paged.theme", scene: fieldwork });
+  mountPanel(NamedThemePanel, {
+    id: "paged.publication-setup",
+    scene: fieldwork,
+  });
 
 const q = (h: H, selector: string) => h.root.querySelector(selector);
 const colours = (h: H) =>
@@ -138,7 +141,7 @@ async function preview(h: H, presetId: string) {
 
 describe("Theme: preview, cancel and apply", () => {
   test("DL-19.11 — Preview a second theme, cancel, then apply it: the six linked tints update only after applying, while Fold red and the editor theme stay fixed", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     setThemePreference(h.scope, "dark");
     const editor = appearance(h);
@@ -202,7 +205,7 @@ describe("Theme: preview, cancel and apply", () => {
   });
 
   test("the title names the publication, not the editor", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     expect(q(h, "[data-theme-title]")?.textContent).toBe(
       "Document theme · Fieldwork journal",
@@ -210,7 +213,7 @@ describe("Theme: preview, cancel and apply", () => {
   });
 
   test("a slot expands to its current and proposed colour; its linked tints are said to be unreported", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await preview(h, "office-2013");
     const row = q(h, '[data-theme-compare-slot="accent2"] button')!;
@@ -232,7 +235,7 @@ describe("Theme: preview, cancel and apply", () => {
   });
 
   test("the styles that follow the headings font are named and counted", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createParagraphStyle",
@@ -265,7 +268,7 @@ describe("Theme: preview, cancel and apply", () => {
   });
 
   test("a picture the dry run cannot draw leaves the palette and says why", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     const client = h.client as unknown as {
       preview(q: unknown): Promise<unknown>;
