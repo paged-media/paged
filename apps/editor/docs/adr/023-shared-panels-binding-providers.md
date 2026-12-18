@@ -539,4 +539,7 @@ item row its words, page, state badges with their owner and the appearance targe
 that moves it to another layer in one undo step. Layer Options follow the layer row chosen
 (the front layer otherwise); the raw layer chooser is gone. A layer whose objects cannot be
 counted asks before deleting and offers Retry: an unknown count never deletes unasked.
+The document map hosts the same view (its Layers view, [ADR 1213](1213-page-lenses-and-semantic-zoom.md)),
+so two can be mounted at once: the `paged.layers.*` commands are registered while either is and
+act through the one last used, so a delete that asks asks where it was chosen.
 Claimed by DL-15.06 in `test/panels/layers-panel.dom.test.tsx`.
