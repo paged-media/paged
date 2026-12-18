@@ -61,9 +61,11 @@ and survives a control that fails.
    control renders in its own boundary: one that throws is replaced by "Reload controls", and
    the rest of the bar stands.
 4. **Customize** sits at the end of the bar: search pins a control without applying it, entries
-   move up and down by keyboard, and Reset forgets one context's arrangement only. The `paged.
-   control` panel is the same Customize (`CustomizeBar`, study 22.05); the horizontal strip of
-   Properties sections it held is gone. The arrangement (`{ pins, order? }` per context) is
+   move up and down by keyboard, and Reset forgets one context's arrangement only. Under Direct
+   Layout the `paged.control` panel is the same Customize (`CustomizeBar`, study 22.05); the
+   cockpit, which has no such bar until the flip, keeps the panel's horizontal strip of
+   Properties sections, its Stroke section the Stroke panel's body (dash, gap colour,
+   arrowheads) as the inspector's is. The arrangement (`{ pins, order? }` per context) is
    stored per editor under `paged.barPins.v1` through the StorageAdapter. Migration: on first
    read, when that key is absent, the bar seeds it from layout v2's `barPins` (ADR 1251); there
    is no older bar arrangement to migrate. Layout v2's `barPins` becomes the store once the
@@ -83,10 +85,15 @@ and survives a control that fails.
 6. **The host's controls** (`apps/canvas/src/control-bar/contributions.tsx`) re-express today's
    bar: Start (New document, Open, Open recent, Shortcuts); Opening (the file and the load's
    stage); Pages (‹ n / N ›, Go to by folio, Page setup from the size) and View (Bleed,
-   Preview); Transform, rotation, stroke and opacity, Align for two or more, Arrange; Locked
-   (Unlock all on spread); paragraph and character style, font, size and leading, tracking and
-   kerning, alignment, text fill, OpenType; Placing (the hint and Cancel); Free Transform's
-   options. A field both bars show is one component, split out of `cockpit/control-bar.tsx`.
+   Preview); Transform, rotation and opacity, Stroke (its ↗ the Stroke panel, where the dash,
+   the gap's colour and the arrowheads are), Align for two or more, Arrange; Locked (Unlock all
+   on spread); paragraph and character style, font, size and leading, tracking and kerning,
+   alignment, text fill, OpenType (Ligatures on the bar; Fractions and Ordinals offered at
+   priority 0, each a tag in `characterOtfFeatures` through the table the Character panel's
+   chips share, `panels/type/opentype-features.ts`); Placing (the hint and Cancel); Free
+   Transform's options. A field both bars show is one component, split out of
+   `cockpit/control-bar.tsx`. More draws a group's offered controls in the group's own
+   section when both are in More.
 7. **The cockpit keeps its bar.** Direct Layout mounts `ControlBar` in its bar region; the
    cockpit's `ContextToolbar` stays as it is until the flip, sharing the same field components
    and the same reference point.
@@ -95,15 +102,32 @@ and survives a control that fails.
 
 - A module can contribute property controls the host draws, moves into More and lets the user
   pin, without writing a bar of its own; an old group keeps working through the adapter.
-- The study claims of this change: DL-09.01, DL-09.03 and DL-07.05
+- The study claims of this change: DL-09.01, DL-09.03, DL-07.05 and DL-07.06
   (`apps/canvas/test/control-bar/control-bar.dom.test.tsx`) and DL-R04
-  (`apps/canvas/test/panels/reference-point-r04.dom.test.tsx`).
+  (`apps/canvas/test/panels/reference-point-r04.dom.test.tsx`: the nine origins upright,
+  turned, mirrored, turned and mirrored, free and linked, one undo step per edit). The brief's
+  slice-2 test (`apps/canvas/test/control-bar/cross-surface.dom.test.tsx`) has no inventory
+  id: one stroke weight typed in the bar, the inspector, a dialog and an embedded editor
+  sends the same `set` at full precision, with one undo step and the same Mixed.
+- Seams for the studies that build on this:
+  - PN 18.16 (Transform): the panel already reads the one point and link
+    (`useReferencePoint`, `SharedReferencePointGrid`, and `commitAxis`, `axisValue` and
+    `LinkControl` from `apps/canvas/src/control-bar/geometry.tsx`), so its aspect lock works;
+    the name and the inner and page-aligned labels are the study's.
+  - PN 22.05 (Control): `CustomizeBar` is the panel under Direct Layout; the study's claim
+    needs no further host change.
+  - FC 11.22 (read-only and unavailable): the geometry fields are `NumField`s (`fieldState`,
+    read-only without a commit); a lock reason or an inherited position goes through the
+    field's state, not through the reference point's maths.
+  - CB-2 (09.xx bars and the tool rail): a tool's options are controls in
+    `paged.layout.tool:<id>` (`toolContext`), and the contract's `when`, `readout`, `preset`,
+    `hints` and `expandedSurface` are there for the host to use.
 - Left for CB-2: the Opening bar's cancel and late-event acceptance (09.02), the Page and
-  Artboard tools' bars (09.04, 09.05), the nested-selection trail in the chip (09.10), Fractions
-  and the other OpenType features (07.06's acceptance), the host's use of the tool options'
-  `when`, `readout` and `preset` and of gesture `hints`, `expandedSurface`, the
-  `host.widgets` Checkbox, Select and Slider with field states, the recovery of an image session
-  through Reload controls (09.77), Library and Import on the empty bar, and drag to reorder.
+  Artboard tools' bars (09.04, 09.05), the nested-selection trail in the chip (09.10), the
+  host's use of the tool options' `when`, `readout` and `preset` and of gesture `hints`,
+  `expandedSurface`, the `host.widgets` Checkbox, Select and Slider with field states, the
+  recovery of an image session through Reload controls (09.77), Library and Import on the
+  empty bar, and drag to reorder.
 
 ## Evidence
 
@@ -112,8 +136,9 @@ priority 0, pins, explicit order, the active entry, freeze); `bar-model.test.ts`
 the group views, the adapter, path pins, the stored arrangement and its feature filter);
 `packages/shell/test/state/reference-point.test.ts`;
 `apps/canvas/test/control-bar/control-bar.dom.test.tsx` (each context over the real engine,
-More and its draft, Customize, the pin door, the boundary, the target chip);
+More and its draft, Customize with Fractions, the pin door, the boundary, the target chip);
 `apps/canvas/test/panels/reference-point-r04.dom.test.tsx`;
+`apps/canvas/test/control-bar/cross-surface.dom.test.tsx`;
 `apps/canvas/test/panels/control-panel.dom.test.tsx`;
 `packages/tools/test/free-transform-tool.test.ts`;
 `platform/extensions/packages/plugin-sdk/test/control-doors.spec.ts`.
