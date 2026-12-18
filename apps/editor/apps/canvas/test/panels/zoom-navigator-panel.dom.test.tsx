@@ -192,4 +192,41 @@ describe("Navigator: the panel", () => {
     await h.act(() => fireEvent.change(slider, { target: { value: "500" } }));
     expect(h.paged.camera.camera.scale).toBeCloseTo(Math.sqrt(0.05 * 40));
   });
+
+  test("arrow keys on the view pan only the view, by a tenth (Shift: a half); Back returns to where the panning began", async () => {
+    covers("panel:paged.navigator");
+    const h = await mount();
+    await fitPage(h, 0);
+    await h.act(() =>
+      h.paged.camera.setCamera({ ...h.paged.camera.camera, scale: 4 }),
+    );
+    const start = h.paged.camera.camera;
+    const view = q(h, "[data-navigator-view]");
+    expect(view.tabIndex).toBe(0);
+    let reached = 0;
+    const outer = (e: KeyboardEvent) => {
+      if (e.key.startsWith("Arrow")) reached++;
+    };
+    document.addEventListener("keydown", outer);
+    for (const key of ["ArrowRight", "ArrowRight", "ArrowDown"])
+      await h.act(() => fireEvent.keyDown(view, { key }));
+    await h.act(() =>
+      fireEvent.keyDown(view, { key: "ArrowLeft", shiftKey: true }),
+    );
+    document.removeEventListener("keydown", outer);
+    // Nothing past the rectangle saw the arrows (no nudge of a selection).
+    expect(reached).toBe(0);
+    const now = h.paged.camera.camera;
+    expect(now.scale).toBe(4);
+    expect(now.tx).toBeCloseTo(start.tx - 0.2 * VIEW[0] + 0.5 * VIEW[0]);
+    expect(now.ty).toBeCloseTo(start.ty - 0.1 * VIEW[1]);
+    // One return point for the whole run of keys.
+    expect(h.paged.camera.navigation.state().back).toBe(1);
+    const back = h.paged.camera.navigation.back(h.paged.camera.peekCamera())!;
+    expect([back.scale, back.tx, back.ty]).toEqual([
+      start.scale,
+      start.tx,
+      start.ty,
+    ]);
+  });
 });

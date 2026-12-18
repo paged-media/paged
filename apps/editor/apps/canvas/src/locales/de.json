@@ -2870,6 +2870,7 @@
   "app.zoomNavigator.zoom": "Zoom",
   "app.zoomNavigator.zoomIn": "Einzoomen",
   "app.zoomNavigator.zoomOut": "Auszoomen",
+  "app.zoomNavigator.viewKeys": "Die Ansicht: Pfeiltasten verschieben sie (mit Umschalt in größeren Schritten); Zurück kehrt dorthin zurück, wo das Verschieben begann",
   "commandCategory.Demo": "Demo",
   "commandCategory.Document": "Dokument",
   "commandCategory.Edit": "Bearbeiten",
