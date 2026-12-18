@@ -69,6 +69,7 @@ import {
 import { useBindingValue, useSetting } from "../use-bindings";
 import { ShortcutLookup } from "./shortcuts";
 import { GridPage, SmartGuidesPage, SnappingPage } from "./guides";
+import { PixelInspection } from "./pixel";
 
 export const PAGE = defineMessages("settings.pages", {
   effectiveTheme: "System is {theme} now",
@@ -641,6 +642,7 @@ function PixelPreviewPage() {
   return (
     <>
       <RowsOf page="pixel-preview" />
+      <PixelInspection />
       <PageNote>{strings.t(PAGE.displayNote)}</PageNote>
     </>
   );
