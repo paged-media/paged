@@ -1644,6 +1644,7 @@ export {
 export {
   ObjectFieldFrame,
   scopedBindTarget,
+  boundWords,
   useObjectBinding,
   useObjectField,
   wireTypeFor,
@@ -1665,6 +1666,8 @@ export {
 } from "./catalog/object-property-field";
 export {
   probeBound,
+  probeBinding,
+  type FieldBinding,
   OID_LABEL_KEY,
   checkArgs,
   formatValue,

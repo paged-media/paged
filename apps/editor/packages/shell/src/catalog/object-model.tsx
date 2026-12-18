@@ -70,7 +70,8 @@ import type {
 } from "./object-model-types";
 import {
   applyValueEdit,
-  probeBound,
+  probeBinding,
+  type FieldBinding,
   reduceValues,
   setOps,
   type FieldState,
@@ -171,6 +172,8 @@ export interface ObjectProperty {
   /** A paged.data binding targets this path on (one of) the targets —
    *  asked of the data door (`data@1`) and its bindings. */
   bound: boolean;
+  /** That binding: its source, record and value. */
+  binding: FieldBinding | null;
   /** ADR 023 — the plugin whose edit context answered, else null. */
   provider: string | null;
   inferred: boolean;
@@ -361,20 +364,24 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
   ]);
 
   // ---------------------------------------------------------- bound
+  // Direct Layout ch32, Bound: the binding's source, record and value.
   const dataService = useDataService();
-  const [bound, setBound] = useState(false);
-  if (nothingToRead && bound) setBound(false);
+  const [binding, setBinding] = useState<FieldBinding | null>(null);
+  if (nothingToRead && binding !== null) setBinding(null);
   useEffect(() => {
     const list = JSON.parse(addressesKey) as string[];
     if (!model || list.length === 0) return;
     let cancelled = false;
-    void probeBound(dataService, model.objects, list, req.path).then((hit) => {
-      if (!cancelled) setBound(hit);
-    });
+    void probeBinding(dataService, model.objects, list, req.path).then(
+      (hit) => {
+        if (!cancelled) setBinding(hit);
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [model, addressesKey, req.path, tick, dataService]);
+  const bound = binding !== null;
 
   // --------------------------------------------------------- commit
   const [error, setError] = useState<string | null>(null);
@@ -548,6 +555,7 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
     edit,
     error,
     bound,
+    binding,
     provider: claimed ? claimed.provider : null,
     inferred: !!(row && model?.isInferred?.(row)),
   };
