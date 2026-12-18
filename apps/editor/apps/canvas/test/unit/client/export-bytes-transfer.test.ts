@@ -56,6 +56,20 @@ const EXPORTS: Record<
     rest: { lost: [], links: [] },
   },
   exportPaged: { kind: "pagedExported", field: "bytes", rest: {} },
+  // v92 — a package's files, one buffer (engine ADR 1392).
+  requestPackagePlan: {
+    kind: "packagePlan",
+    field: "bytes",
+    rest: {
+      name: "doc",
+      files: [
+        { path: "doc.idml", offset: 0, size: 4 },
+        { path: "Links/a.png", offset: 4, size: 6 },
+      ],
+      report: { links: [] },
+      reportText: "Package report — doc\n",
+    },
+  },
   exportSwatchLibrary: {
     kind: "swatchLibraryExported",
     field: "aseBytes",
@@ -264,6 +278,14 @@ describe("the client's exports", () => {
       const ase = await client.exportSwatchLibrary();
       expect(ase).toBeInstanceOf(Uint8Array);
       expect([...ase]).toEqual(PDF);
+
+      // A package: each file its slice of the one buffer.
+      const plan = await client.packagePlan({ name: "doc" });
+      expect(plan.files.map((f) => [f.path, [...f.bytes]])).toEqual([
+        ["doc.idml", PDF.slice(0, 4)],
+        ["Links/a.png", PDF.slice(4)],
+      ]);
+      expect(plan.reportText).toBe("Package report — doc\n");
 
       // What crossed the boundary: typed arrays on the detached lane (the
       // client hands the very array on, no copy), `number[]` on the old.
