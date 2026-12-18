@@ -225,7 +225,8 @@ const INPUT =
 function usePageLabel() {
   const strings = useStrings();
   const pages = useCollection<PageSummary>("pages") ?? [];
-  return (o: TextFieldOccurrence, value = o.value) => {
+  return (o: TextFieldOccurrence, shown?: string) => {
+    const value = shown ?? o.value;
     const p = pages.find((x) => x.selfId === o.pageId);
     return p
       ? strings.t(M.pageValue, {

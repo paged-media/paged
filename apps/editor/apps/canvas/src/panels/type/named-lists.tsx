@@ -83,7 +83,7 @@ export const NL = defineMessages("app.namedLists", {
   carried:
     "A story that carries the count on from an earlier one: the engine does not report its numbers yet (it counts each story alone).",
   affectedPages: "Affected pages · {pages}",
-  useFailed: "Which stories use this list could not be read.",
+  storiesFailed: "Which stories use this list could not be read.",
   checking: "Numbering the draft…",
   previewUnavailable:
     "No preview of the draft's numbers: this editor cannot open a second copy of the document.",
@@ -349,7 +349,7 @@ export function NamedListEditor({
         </div>
         {doc.error !== null ? (
           <LoadFailed
-            message={strings.t(NL.useFailed)}
+            message={strings.t(NL.storiesFailed)}
             detail={doc.error}
             onRetry={doc.retry}
             attr="data-named-list-use-failed"

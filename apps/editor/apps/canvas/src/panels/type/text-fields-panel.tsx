@@ -84,7 +84,7 @@ export const M = defineMessages("app.textFields", {
   keepOthers:
     "{count, plural, one {The other occurrence keeps its value.} other {The other # occurrences keep their values.}}",
   applyHere: "Apply here",
-  useSource: "Use source",
+  takeSource: "Use source",
   sourceRule: "Every occurrence of {name}",
   inDocument:
     "{count, plural, one {# occurrence in the document} other {# occurrences in the document}}",
@@ -291,7 +291,7 @@ function ThisOccurrence({
           disabled={sourceValue === null || sourceValue === current.value}
           onClick={() => sourceValue !== null && apply(sourceValue)}
         >
-          {strings.t(M.useSource)}
+          {strings.t(M.takeSource)}
         </CockpitBtn>
         <CockpitBtn
           sm

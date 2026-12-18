@@ -285,8 +285,9 @@ export function FindResultsPanel() {
           data-find-page={g.position ?? "none"}
           onToggle={(e) => {
             const open = (e.currentTarget as HTMLDetailsElement).open;
-            if (open !== isOpen(g))
-              setFolded((f) => ({ ...f, [groupKey(g)]: open }));
+            if (open === isOpen(g)) return;
+            const key = groupKey(g);
+            setFolded((f) => ({ ...f, [key]: open }));
           }}
         >
           <summary data-find-page-summary="" style={summary}>
