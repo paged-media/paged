@@ -24,18 +24,12 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { onDocumentChange } from "@paged-media/client";
-import { FieldSelect } from "@paged-media/panel-kit";
 import { useCanvasClient, useObjectProperty } from "@paged-media/shell";
 import {
   NumericField,
   useDocumentUnit,
   type NumericCommitMeta,
 } from "@paged-media/ui";
-import { defineMessages, useStrings } from "@paged-media/strings";
-
-const M = defineMessages("app.controlBarFields", {
-  mixed: "— mixed —",
-});
 
 export type Prop = ReturnType<typeof useObjectProperty>;
 
@@ -188,49 +182,6 @@ export function cleanStyleName(name: string): string {
   return name.replace(/^\$ID\//, "");
 }
 
-/** A property chosen from a list, as a bar select. */
-export function PropertySelect(p: {
-  title: string;
-  field: Prop;
-  options: ReadonlyArray<readonly [string, string]>;
-  width: number;
-  testId: string;
-}) {
-  const strings = useStrings();
-  const s = p.field.state;
-  const value = s.state === "value" ? String(s.value ?? "") : "";
-  const known = p.options.some(([v]) => v === value);
-  return (
-    <FieldSelect
-      title={p.field.error ? `${p.title} — ${p.field.error}` : p.title}
-      aria-label={p.title}
-      data-control-field={p.testId}
-      value={s.state === "value" ? value : "__none__"}
-      disabled={!p.field.commit}
-      onChange={(e) => {
-        if (e.target.value !== "__none__")
-          void p.field.commit?.(e.target.value);
-      }}
-      onKeyDown={(e) => e.stopPropagation()}
-      style={{ ...selectBox, width: p.width }}
-    >
-      {s.state !== "value" && (
-        <option value="__none__" disabled>
-          {s.state === "mixed" ? strings.t(M.mixed) : p.title}
-        </option>
-      )}
-      {p.options.map(([v, label]) => (
-        <option key={v} value={v}>
-          {label}
-        </option>
-      ))}
-      {s.state === "value" && !known && value !== "" && (
-        <option value={value}>{cleanStyleName(value)}</option>
-      )}
-    </FieldSelect>
-  );
-}
-
 interface StyleRow {
   selfId: string;
   name: string;
@@ -276,16 +227,4 @@ export const valueText: CSSProperties = {
   fontSize: 12,
   color: "var(--pg-fg)",
   whiteSpace: "nowrap",
-};
-
-const selectBox: CSSProperties = {
-  height: 28,
-  padding: "0 6px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--chrome-divider)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-  flexShrink: 0,
 };

@@ -452,6 +452,7 @@ export {
   type StoryRangeResolver,
 } from "./state/story-range";
 export { frameTextRange } from "./state/frame-text";
+export { isUnresolved } from "./catalog/unresolved";
 
 // ── Tool stack (Concept 1) ─────────────────────────────────────
 export {

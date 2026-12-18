@@ -44,6 +44,7 @@ import { NumericField } from "@paged-media/ui";
 
 import { fieldDraftKey, useFieldDraft } from "../../catalog/field-draft";
 import { useObjectField } from "../../catalog/object-field";
+import { isUnresolved } from "../../catalog/unresolved";
 import type { ShellValueType } from "../../catalog/object-model-types";
 import { FIELD } from "../../catalog/messages";
 import {
@@ -73,26 +74,6 @@ function numberOf(value: unknown): number | null {
 }
 
 const NUMERIC = new Set(["number", "length", "angle", "percent"]);
-
-/** The field cannot say its value yet (study 09.18): a text selection
- *  whose story range is not read, targets whose values are not read, or a
- *  read that failed. */
-export function isUnresolved(
-  field: {
-    state: { state: string; code?: string };
-    addresses: readonly string[];
-    targets: readonly { address: string }[];
-  },
-  textSelected: boolean,
-): boolean {
-  if (field.state.state === "refused" && field.state.code === "failed")
-    return true;
-  if (field.addresses.length === 0) return textSelected;
-  return (
-    field.targets.length !== field.addresses.length ||
-    field.targets.some((t, i) => t.address !== field.addresses[i])
-  );
-}
 
 /** A path pinned from search has no type of its own: its editor follows
  *  the path's schema row (a switch, a menu, a length, a number in points,

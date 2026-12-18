@@ -108,7 +108,7 @@ export function CharacterStyle() {
 export function NextText() {
   const strings = useStrings();
   return (
-    <span data-next-text="" title={strings.t(TEXT.nextTextTitle)}>
+    <span data-bar-next-text="" title={strings.t(TEXT.nextTextTitle)}>
       <CharacterStyleSelect
         testId="next-text"
         title={strings.t(TEXT.nextText)}

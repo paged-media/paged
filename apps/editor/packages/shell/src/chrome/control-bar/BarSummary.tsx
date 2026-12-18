@@ -34,7 +34,7 @@ import {
   withProvenance,
 } from "../../catalog/property-provenance";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
-import { isUnresolved } from "./BarField";
+import { isUnresolved } from "../../catalog/unresolved";
 import { BAR_CONTEXT } from "./contexts";
 import { CONTROL_BAR as M } from "./messages";
 

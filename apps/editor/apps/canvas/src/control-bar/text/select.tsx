@@ -21,12 +21,17 @@
 // the value, Mixed over text that differs, and unresolved ("…") while the
 // selection's story range or value is still being read. Leaving it
 // untouched writes nothing; choosing writes that one property only, one
-// undo step, every other property of every run as it was.
+// undo step, every other property of every run as it was. The cockpit's
+// one-row bar draws the same pickers (`cockpit/control-bar.tsx`), so this
+// module and the ones it serves stay out of the bar's lazy subpath.
 
 import type { CSSProperties, ReactNode } from "react";
 import { FieldSelect } from "@paged-media/panel-kit";
-import { useContentSelection, type ObjectProperty } from "@paged-media/shell";
-import { isUnresolved } from "@paged-media/shell/control-bar-ui";
+import {
+  isUnresolved,
+  useContentSelection,
+  type ObjectProperty,
+} from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
 import { TEXT } from "./messages";
@@ -119,9 +124,9 @@ const wrap: CSSProperties = {
 };
 
 const selectBox: CSSProperties = {
-  height: 26,
+  height: 28,
   padding: "0 6px",
-  borderRadius: "var(--radius-sm)",
+  borderRadius: "var(--radius-md)",
   border: "1px solid var(--chrome-divider)",
   background: "var(--pg-muted)",
   color: "var(--pg-fg)",
