@@ -23,6 +23,7 @@
 
 import type { CSSProperties, ReactElement } from "react";
 
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { WORKFLOW } from "../messages";
@@ -100,7 +101,7 @@ export function StepSelector({
         <span data-data-step-position="" style={position}>
           {t(WORKFLOW.stepOf, { n: at + 1, total: WORKFLOW_STEPS.length })}
         </span>
-        <select
+        <FieldSelect
           id={id}
           data-data-step-select=""
           data-state={states[selected]}
@@ -114,7 +115,7 @@ export function StepSelector({
               {optionText(step, i)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       <button
         type="button"
