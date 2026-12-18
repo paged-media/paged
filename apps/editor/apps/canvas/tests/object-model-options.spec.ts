@@ -27,7 +27,7 @@
 //     definitions on `style:<family>/<self id>`;
 //   · Document Setup (`doc`), Margins and Columns (`page:<id>`, all pages
 //     = one batch);
-//   · Swatch Options (`swatch:<id>`, the colour as ONE atomic write),
+//   · Swatches ▸ Definition (`swatch:<id>`, the colour as ONE atomic write),
 //     Text Variables, Section Options, Guides, Layer Options;
 //   · Object Options (the page-item paths no other panel lays out) and
 //     the Table panel's schema cell fields.
@@ -322,22 +322,35 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     await roundTrip(page, panel, one, "pageColumnCount", cols === 3 ? 2 : 3);
   });
 
-  test("OM-OPT-8 — Swatch Options: the colour is ONE atomic write of swatch.color = one undo @feat:color-swatches.swatch.crud @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-8 — Swatches ▸ Definition: the colour is ONE atomic write of swatch.color = one undo @feat:color-swatches.swatch.crud @feat:editor-shell.panels.swatches @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await loadIdml(page, fixture("swatches"));
-    await openPanel(page, "paged.swatch-options");
-    const panel = page.locator('[data-swatch-options-panel="ready"]');
-    await expect(panel).toHaveAttribute("data-options-target", /^swatch:/);
-    const address = (await panel.getAttribute("data-options-target"))!;
+    await openPanel(page, "paged.swatches");
+    // "Brand Ink": a spot colour authored in Lab.
+    const id = "Color/InkFull";
+    const address = `swatch:${id}`;
+    const panel = page.locator('[data-swatches-panel="ready"]');
+    await panel
+      .locator(`[role="option"][data-swatch-id="${id}"]`)
+      .locator('[data-action="edit-swatch"]')
+      .click();
+    const definition = panel.locator(`[data-swatch-definition="${id}"]`);
+    await expect(definition).toBeVisible();
     const before = (await objGet(page, address, "color")) as {
       space: string;
       value: number[];
     };
     expect(typeof before).toBe("object");
-    await panel.locator("[data-swatch-color-space]").selectOption("RGB");
-    await panel.locator("[data-swatch-color-value]").fill("10, 200, 30");
-    await panel.locator('[data-cockpit-action="swatch-color-apply"]').click();
+    expect(before.space).not.toBe("RGB");
+    const name = await objGet(page, address, "name");
+    const model = await objGet(page, address, "model");
+
+    // The mixer over the swatch's own colour: an RGB value by its hex.
+    const hex = definition.locator("[data-swatch-editor] [data-mixer-hex]");
+    await expect(hex).toHaveValue(/^[0-9a-fA-F]{6}$/);
+    await hex.fill("0AC81E");
+    await hex.press("Enter");
     await expect
       .poll(async () => {
         const c = (await objGet(page, address, "color")) as {
@@ -347,6 +360,9 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
         return [c.space, c.value.map((n) => Math.round(n))];
       })
       .toEqual(["RGB", [10, 200, 30]]);
+    // The colour alone: the name and the ink type did not move.
+    expect(await objGet(page, address, "name")).toEqual(name);
+    expect(await objGet(page, address, "model")).toEqual(model);
     await undoOnce(page);
     await expect
       .poll(

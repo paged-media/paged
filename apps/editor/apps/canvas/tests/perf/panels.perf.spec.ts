@@ -119,12 +119,16 @@ test("swatches", async ({ page }) => {
   const { d, frames, swatches } = await seed(page);
   await d.openPanel("paged.swatches");
   await selectInPage(page, [frames[0]!]);
-  const fill = page.locator('[data-property-field="frameFillColor"] select');
-  await expect(fill.first()).toBeVisible();
+  // A press on a swatch fills the selected frame (the panel's destination).
+  const row = (id: string) =>
+    page.locator(
+      `[data-swatches-panel="ready"] [role="option"][data-swatch-id="${id}"]`,
+    );
+  await expect(row(swatches[0]!)).toBeVisible();
   const out: Sample[] = [];
   for (let i = 0; i < ROUNDS; i++) {
     await resetProbe(page);
-    await fill.first().selectOption(swatches[i % swatches.length]!);
+    await row(swatches[i % swatches.length]!).click();
     out.push(await sample(page));
   }
   results.swatches = out;
