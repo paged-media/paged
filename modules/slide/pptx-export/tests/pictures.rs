@@ -433,3 +433,82 @@ fn a_raster_is_rendered_at_its_own_pixel_density() {
         out.rasters_needed
     );
 }
+
+/// `placeholders` with slide 8's picture placeholder (`p:ph type="pic"
+/// idx="1"`) holding a picture, as PowerPoint writes one: a `p:pic` named
+/// "Paper fold" with the same `p:ph` and no box of its own.
+fn filled_placeholder() -> Vec<u8> {
+    let mut pkg = paged_ooxml::opc::OpcPackage::read(&fixture("placeholders")).unwrap();
+    let text = |pkg: &paged_ooxml::opc::OpcPackage, name: &str| {
+        String::from_utf8(pkg.part(name).unwrap().to_vec()).unwrap()
+    };
+    let slide = text(&pkg, "ppt/slides/slide8.xml");
+    let start = slide.find(r#"<p:sp><p:nvSpPr><p:cNvPr id="6""#).unwrap();
+    let end = start + slide[start..].find("</p:sp>").unwrap() + "</p:sp>".len();
+    let pic = r#"<p:pic><p:nvPicPr><p:cNvPr id="6" name="Paper fold"/><p:cNvPicPr><a:picLocks noGrp="1" noChangeAspect="1"/></p:cNvPicPr><p:nvPr><p:ph type="pic" idx="1"/></p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr/></p:pic>"#;
+    let slide = format!("{}{pic}{}", &slide[..start], &slide[end..]);
+    let rels = text(&pkg, "ppt/slides/_rels/slide8.xml.rels").replace(
+        "</Relationships>",
+        r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/paper-fold.jpeg"/></Relationships>"#,
+    );
+    let jpeg = pkg.part("docProps/thumbnail.jpeg").unwrap().to_vec();
+    pkg.set_part("ppt/slides/slide8.xml", slide.into_bytes());
+    pkg.set_part("ppt/slides/_rels/slide8.xml.rels", rels.into_bytes());
+    pkg.set_part("ppt/media/paper-fold.jpeg", jpeg);
+    pkg.write().unwrap()
+}
+
+#[test]
+fn a_picture_placeholder_keeps_its_placeholder_through_export() {
+    // Slide ADR 712, amended 2026-12-18: the picture carries its
+    // placeholder's type and index; an untouched deck is its own bytes, and
+    // a moved picture is written back as the placeholder's picture.
+    let bytes = filled_placeholder();
+    let base = imported(&bytes);
+    let out = export(&bytes, &base, &BTreeMap::new());
+    assert!(out.bytes == bytes, "an unedited deck is its original bytes");
+
+    let key = "ppt/slides/slide8.xml#6";
+    let mut doc = base.clone();
+    let sp = &mut doc.spreads[7].spread;
+    let label = |sp: &paged_model::Spread, id: &Option<String>| {
+        id.as_ref()
+            .map(|id| native::label_of(sp, id))
+            .filter(|l| l.shape.as_deref() == Some(key))
+    };
+    let i = (0..sp.rectangles.len())
+        .find(|&i| label(sp, &sp.rectangles[i].self_id).is_some())
+        .expect("the picture is a rectangle of slide 8");
+    assert_eq!(
+        label(sp, &sp.rectangles[i].self_id).unwrap().placeholder,
+        Some(("pic".to_string(), Some(1)))
+    );
+    let m = sp.rectangles[i]
+        .item_transform
+        .get_or_insert([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    m[4] += 10.0;
+    m[5] += 5.0;
+    let out = export(&bytes, &doc, &BTreeMap::new());
+    keep(&out.bytes, "picture-placeholder-moved");
+    assert!(out.not_exported.is_empty(), "{:?}", out.not_exported);
+    let xml = text(&out.bytes, "ppt/slides/slide8.xml");
+    let pic = &xml[xml.find("<p:pic>").expect("still a picture")..];
+    assert!(pic.contains(r#"<p:ph type="pic" idx="1"/>"#), "{pic}");
+    let deck = slide_resolve::resolve(&pptx_import::import_pptx(&out.bytes).unwrap());
+    let it = deck.slides[7]
+        .items
+        .iter()
+        .find(|it| it.meta.shape_id == 6)
+        .unwrap();
+    assert!(matches!(
+        it.kind,
+        slide_resolve::model::ItemKind::Picture { .. }
+    ));
+    assert_eq!(it.meta.placeholder, Some(("pic".to_string(), Some(1))));
+    assert!(
+        (it.transform[4] - 418.125).abs() < 0.05,
+        "{:?}",
+        it.transform
+    );
+    assert!((it.transform[5] - 82.75).abs() < 0.05, "{:?}", it.transform);
+}
