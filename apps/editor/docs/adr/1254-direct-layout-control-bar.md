@@ -137,6 +137,26 @@ and survives a control that fails.
   recovery of an image session through Reload controls (09.77), Library and Import on the
   empty bar, and drag to reorder.
 
+## Amendment (2026-12-18): Rotation turns about the reference point; Customize quick controls
+
+Amended 2026-12-18: the bar's Rotation (`paged.layout.rotation`, and the cockpit bar's angle)
+is one field, `RotationField` (`apps/canvas/src/control-bar/geometry.tsx`), that turns one item
+about the shared reference point as the Transform panel does (ADR 256, amendment of the same
+date). The Control panel is titled Customize quick controls (Control stays a finder alias): its
+body under Direct Layout is this bar's Customize, the one arrangement the bar reads (22.05); see
+ADR 1248.
+
+## Amendment (2026-12-18): the Prepress and Export bars' check and targets (09.72–09.74)
+
+Amended 2026-12-18: the Prepress bar says Check failed and offers Retry when the job's check
+fails, and names a report that no longer holds as the last result (its revision, job, standard
+and pages), never as current (09.72). The Export bar exports what its target pills choose:
+for the PDF job its main action is the next step, Review issue while a finding of a current
+check stands, else Export PDF…, and switching targets writes nothing and keeps the job (09.73);
+for page images it states the files, their pixel size and whether their names are unique before
+the batch is enabled, with the Export inspector's settings, plan (`imageExportPlan`) and run, and
+a name two pages share refuses the batch, named (09.74). See ADR 1248.
+
 ## Evidence
 
 `packages/shell/test/chrome/control-bar/bar-layout.test.ts` (the four widths, German labels,
@@ -148,5 +168,63 @@ More and its draft, Customize with Fractions, the pin door, the boundary, the ta
 `apps/canvas/test/panels/reference-point-r04.dom.test.tsx`;
 `apps/canvas/test/control-bar/cross-surface.dom.test.tsx`;
 `apps/canvas/test/panels/control-panel.dom.test.tsx`;
+`apps/canvas/test/panels/transform-pivot.dom.test.tsx` (DL-18.16, DL-22.05);
+`apps/canvas/test/panels/check-results.dom.test.tsx` (DL-09.72);
+`apps/canvas/test/panels/export-bar.dom.test.tsx` (DL-09.73, DL-09.74);
 `packages/tools/test/free-transform-tool.test.ts`;
 `platform/extensions/packages/plugin-sdk/test/control-doors.spec.ts`.
+
+## Amendment 2026-12-18 (CB-2a: the object and selection contexts)
+
+- **One module per context.** The host's page-item controls leave the one contribution list
+  for `apps/canvas/src/control-bar/contexts/`: the selection (`selection.tsx`), several
+  objects (`multiple.tsx`), a group and a nested selection (`group.tsx`), a locked selection
+  (`locked.tsx`), a placed picture and its placement (`picture.tsx`), Free Transform
+  (`free-transform.tsx`) and the new objects' defaults (`defaults.tsx`), with what they share
+  (`kit.tsx`, `reads.ts`, `messages.ts`). `registerHostControls` registers them beside the
+  text, document and placing controls; they load with it, on demand.
+- **Qualifier contexts.** What the one selected item is follows `paged.layout.object` as a
+  context of its own, never first: `rotated` (its transform turns it; a mirror alone does
+  not), `group`, `nested` (inside an entered group), `picture` and `textFrame`. The primary
+  stays `object`, so the object bar's pins and order serve every qualifier; a control that only
+  a turned item or a group has names its qualifier.
+- **Locked** is read from the engine's lock facts (`client.explain`'s LockFacts: the item's
+  own lock, its group's, its layer's, a parent page's or the session role's), no longer from
+  `elementLocked` alone, so a locked layer selects the locked bar. The bar says the source,
+  the layer, the owner and where to see it before its action: Unlock layer (the layer only),
+  Unlock (the object or its group), or, where the role forbids the change, the review route
+  (Comments). Unlock all on spread stays, in More and search.
+- **One spacing model.** Align's spacing (`useSpacing`, `spacing`) moves into the shared
+  `ALIGN_SCOPE` store the Align panel and the bar both read; `keyObjectPaused` and
+  `alignSpacingOf` are the shared reads. A key object that leaves the selection pauses the
+  bar's align buttons until another is chosen.
+- **A scrub previews.** The bar's X, Y, W and H scrub with a preview on the page, about the
+  reference point, coalesced into one undo step (`page-position.ts`'s writes take a
+  `coalesce` key); Escape puts the geometry back.
+- **Free Transform's amounts are previewed.** Scale (one field, or width and height when the
+  reference point's W/H link is off), Rotate and Shear by drive the engine's own arms
+  (`packages/tools` `previewTransform`): begun and updated, the amount shows on the page;
+  Apply commits it (one undo step) and Cancel or Escape cancels it. An applied amount is
+  relative: its field reads the identity again and the amount is announced beside it, so the
+  tool reopened never applies it twice. Leaving the tool or the selection cancels an amount
+  on show.
+- **The placement.** Inside a picture frame (`paged.imageContent`) the bar edits the picture,
+  not the frame: its scale and its offsets from the frame's edge in the frame's own space
+  (`imageContentTransform`; none reads as the identity, as the engine's content gestures read
+  it), the focal point (`frameFittingReferencePoint`), the resolution and Replace this
+  placement, which counts the other frames that keep the link (`LinkFacts.sameLink`). Enter
+  Placement enters the Content level the way Adjust crop does.
+- **New objects' defaults** are said as such ("New objects") before their wells and are
+  written through `host.objects` (the `doc` defaults' virtual paths: one undo step each).
+  Restore puts back the defaults from before the last change made on the bar as a step of
+  its own, so what was drawn in between keeps its paint.
+- **Recovery (09.77).** Inside an edit context a failed control also says the context's edits
+  are kept and offers "Review changes": the shell's way out through the context's exit
+  resolver (ADR 1214), whatever the failed strip was.
+- **Not built here.** The resolution reads `LinkFacts.effective_ppi`, which the engine fills
+  only from the import's link metadata: a picture placed or replaced in the session reads
+  "—". Table text and cell ranges (09.21, 09.22), the place cursor (09.25) and the fill
+  target (09.27) are not part of this amendment.
+
+Evidence: `apps/canvas/test/control-bar/object-contexts.dom.test.tsx` (DL-09.06, 09.07,
+09.08, 09.09, 09.10, 09.11, 09.12, 09.23, 09.24, 09.26, 09.77).

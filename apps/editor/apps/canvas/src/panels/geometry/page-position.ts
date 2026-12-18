@@ -61,6 +61,7 @@ import {
   boxReadout,
   leafReadout,
   lockRefusalOf,
+  decomposeTransform,
   moveDelta,
   refusedMutationReport,
   resizedBounds,
@@ -86,6 +87,7 @@ import {
 import {
   composedBox,
   resizableLeaf,
+  turnedAbout,
   unionBox,
   type PageBox,
   type PlacedLeaf,
@@ -96,8 +98,10 @@ import { defineMessages, t } from "@paged-media/strings";
 const M = defineMessages("app.pagePosition", {
   moveRefused: "Move refused: {reason}",
   resizeRefused: "Resize refused: {reason}",
+  rotateRefused: "Rotation refused: {reason}",
   moveAction: "move the selection",
   resizeAction: "resize the frame",
+  rotateAction: "rotate the frame",
 });
 
 /** The feedback keys of a refused move and resize: a retry that goes
@@ -105,6 +109,7 @@ const M = defineMessages("app.pagePosition", {
 const FEEDBACK_KEY = {
   [M.moveRefused]: "paged.object|move",
   [M.resizeRefused]: "paged.object|resize",
+  [M.rotateRefused]: "paged.object|rotate",
 } as Record<string, string>;
 
 /** A refused write as this editor's feedback says it (Direct Layout
@@ -117,7 +122,13 @@ async function refusalReport(
   refused: string,
   first: ElementId | undefined,
 ): Promise<OperationReport> {
-  const action = t(refused === M.resizeRefused ? M.resizeAction : M.moveAction);
+  const action = t(
+    refused === M.resizeRefused
+      ? M.resizeAction
+      : refused === M.rotateRefused
+        ? M.rotateAction
+        : M.moveAction,
+  );
   const base = refusedMutationReport(
     mutation,
     reply.payload.error,
@@ -149,8 +160,9 @@ export interface PagePosition {
   /** W / H can be written about a reference point: one box kind that
    *  keeps its own box (editor ADR 1254). */
   resizable: boolean;
-  /** Move the whole selection by `(dx, dy)`, rigidly, in one undo step. */
-  moveBy: (dx: number, dy: number) => Promise<void>;
+  /** Move the whole selection by `(dx, dy)`, rigidly, in one undo step.
+   *  `coalesce` joins it to the writes of one scrub (engine ADR 1304). */
+  moveBy: (dx: number, dy: number, opts?: WriteOptions) => Promise<void>;
   /** What X / Y / W / H read about `origin` (editor ADR 1254). */
   readout: (origin: ReferenceOrigin) => ReferenceReadout | null;
   /** Move the selection so the point at `origin` lands at `(x, y)`; a null
@@ -159,6 +171,7 @@ export interface PagePosition {
     origin: ReferenceOrigin,
     x: number | null,
     y: number | null,
+    opts?: WriteOptions,
   ) => Promise<void>;
   /** Resize the one leaf to `width` × `height` in its own axes about the
    *  point at `origin`, which stays where it is on the page. One undo step;
@@ -167,7 +180,20 @@ export interface PagePosition {
     origin: ReferenceOrigin,
     width: number,
     height: number,
+    opts?: WriteOptions,
   ) => Promise<void>;
+  /** Turn the one leaf to `angleDeg` about the point at `origin`, which
+   *  stays where it is on the page (Direct Layout 18.16: the bar, the
+   *  Transform panel and Free Transform turn about the same point). One
+   *  undo step. False when there is no one leaf to turn this way (several
+   *  items, a group): the caller writes the angle as it is. */
+  rotateTo: (origin: ReferenceOrigin, angleDeg: number) => Promise<boolean>;
+}
+
+/** A write's options: the coalesce key of the scrub it belongs to, so a
+ *  scrub's previews and its release are one undo step. */
+export interface WriteOptions {
+  coalesce?: string;
 }
 
 interface Footprint {
@@ -310,11 +336,14 @@ export function usePagePosition(): PagePosition {
    *  (it caches geometry and refreshes only on clicks and gestures). */
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const send = useCallback(
-    async (refused: string, ops: Mutation[]) => {
+    async (refused: string, ops: Mutation[], opts: WriteOptions = {}) => {
       // No ops: the write went through another door; refresh the chrome.
       if (ops.length > 0) {
         const mutation = asOneMutation(ops);
-        const reply = await client.mutate(mutation);
+        const reply = await client.mutate(
+          mutation,
+          opts.coalesce ? { coalesce: opts.coalesce } : {},
+        );
         const refusal = refusalOf(reply);
         if (refusal) {
           report(problemsSink, t(refused, { reason: refusal }));
@@ -356,7 +385,7 @@ export function usePagePosition(): PagePosition {
 
   // eslint-disable-next-line no-restricted-syntax -- a hook's result: callers may compare it (ADR 229)
   const moveBy = useCallback(
-    async (dx: number, dy: number) => {
+    async (dx: number, dy: number, opts: WriteOptions = {}) => {
       problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
       if (dx === 0 && dy === 0) return;
       const plan = await translationPlan(client, elementSelection, dx, dy);
@@ -364,7 +393,7 @@ export function usePagePosition(): PagePosition {
         report(problemsSink, t(M.moveRefused, { reason: plan.reason }));
         return;
       }
-      await send(M.moveRefused, plan.ops);
+      await send(M.moveRefused, plan.ops, opts);
     },
     [problemsSink, client, elementSelection, send],
   );
@@ -376,16 +405,18 @@ export function usePagePosition(): PagePosition {
     origin: ReferenceOrigin,
     x: number | null,
     y: number | null,
+    opts: WriteOptions = {},
   ) => {
     const r = footprintReadout(state, origin);
     if (!r) return;
     const [dx, dy] = moveDelta(r, x, y);
-    await moveBy(dx, dy);
+    await moveBy(dx, dy, opts);
   };
   const resizeTo = async (
     origin: ReferenceOrigin,
     width: number,
     height: number,
+    opts: WriteOptions = {},
   ) => {
     problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
     if (!resizableLeaf(leaf)) return;
@@ -398,7 +429,10 @@ export function usePagePosition(): PagePosition {
         model.addressOf(leaf.id),
         "frameBounds",
         bounds,
-        { label: "frameBounds" },
+        {
+          label: "frameBounds",
+          ...(opts.coalesce ? { coalesce: opts.coalesce } : {}),
+        },
       );
       if (!r.applied) {
         report(
@@ -410,16 +444,50 @@ export function usePagePosition(): PagePosition {
       await send(M.resizeRefused, []);
       return;
     }
-    await send(M.resizeRefused, [
-      {
-        op: "setElementProperty",
-        args: {
-          elementId: leaf.id,
-          path: "frameBounds",
-          value: { type: "bounds", value: bounds },
+    await send(
+      M.resizeRefused,
+      [
+        {
+          op: "setElementProperty",
+          args: {
+            elementId: leaf.id,
+            path: "frameBounds",
+            value: { type: "bounds", value: bounds },
+          },
         },
-      },
+      ],
+      opts,
+    );
+  };
+
+  const rotateTo = async (origin: ReferenceOrigin, angleDeg: number) => {
+    problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
+    const r = footprintReadout(state, origin);
+    if (!leaf || leaf.id.kind === "group" || !r) return false;
+    const parts = decomposeTransform(leaf.transform);
+    const turned = turnedAbout(
+      leaf.transform,
+      r.x,
+      r.y,
+      angleDeg - parts.angleDeg,
+    );
+    // The angle through its own path (what a script, the journal and an
+    // action see), then the move that keeps the point: one batch.
+    await send(M.rotateRefused, [
+      {
+        op: "set",
+        args: {
+          address: model?.addressOf(leaf.id) ?? `${leaf.id.kind}:${leaf.id.id}`,
+          path: "frameRotationAngle",
+          value: { type: "length", value: angleDeg },
+        },
+      } as Mutation,
+      {
+        op: "moveFrame",
+        args: { frameId: leaf.id.id, transform: turned },
+      } as Mutation,
     ]);
+    return true;
   };
 
   return {
@@ -430,5 +498,6 @@ export function usePagePosition(): PagePosition {
     readout,
     moveTo,
     resizeTo,
+    rotateTo,
   };
 }

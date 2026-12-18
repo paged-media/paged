@@ -559,7 +559,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:366",
       "delta": "No origin and no Fill. W/H keep the left edge fixed (fails the 33/83 mm test). Scrub has no preview."
     },
@@ -572,7 +572,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:432",
       "delta": "W/H go read-only. Add Local size and Page bounds readouts, plus a Transform… button that keeps the pivot."
     },
@@ -585,7 +585,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:490",
       "delta": "Align follows ALIGN_SCOPE key object and previews on hover. Missing Align-to/Key pickers, spacing, distribute, pause when the key leaves."
     },
@@ -598,7 +598,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:542",
       "delta": "Has Ungroup and arrange. Missing name, member count, bounds, and an \"Enter group\" action distinct from Ungroup."
     },
@@ -611,7 +611,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContextToolbar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`EditContextBreadcrumb.tsx` ContextTrail",
       "delta": "Trail never folds ancestors. No page-vs-group coordinate statement."
     },
@@ -624,7 +624,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:596",
       "delta": "Pivot grid, modes, shear resets to 0. Missing Scale, proportion lock, ✓/✗, announcement of the applied amount."
     },
@@ -637,7 +637,7 @@
       "source": "apps/editor/apps/canvas/src/panels/layers-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "delta": "Read `client.explain` LockFacts (includes role) and show the reason, then Unlock or the review route."
     },
     {
@@ -777,7 +777,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FrameLevelControl.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "FrameLevelControl.tsx",
       "delta": "Levels are done. Add Fit, Crop, and Resolution (`LinkFacts.effective_ppi`)."
     },
@@ -790,7 +790,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FrameLevelControl.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "ContextToolbar.tsx chip",
       "delta": "Add Scale, Offset X/Y, focal point, \"Replace this placement\" (`same_link`)."
     },
@@ -816,7 +816,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FillStrokeCluster.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "FillStrokeCluster.tsx (rail)",
       "delta": "Document defaults exist but are not undoable. Add a \"New objects\" label on the bar, None/Mixed/0 as distinct states, Restore previous."
     },
@@ -1412,7 +1412,7 @@
       "source": "apps/editor/apps/canvas/src/panels/cockpit/preflight-panel.tsx",
       "track": "PN",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "`panels/cockpit/preflight-findings.ts`",
       "delta": "No revision, scope or standard on findings."
     },
@@ -1425,7 +1425,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/toolbars.tsx",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "toolbars.tsx:542",
       "delta": "Only opens the dialog."
     },
@@ -1438,7 +1438,7 @@
       "source": "apps/editor/apps/canvas/src/panels/cockpit/export-views.tsx",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/cockpit/export-views.tsx`",
       "delta": "Add count, px dimensions, unique-name check."
     },
@@ -1477,7 +1477,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContributedBarItems.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`ContributedBarItems.tsx:44`",
       "delta": "Failure renders `null`. Add \"Reload controls\" (boundary reset key) and an exit named \"Review changes\"."
     },
@@ -3784,7 +3784,7 @@
       "reg": "paged.navigator",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "zoom-navigator-panel.tsx",
       "delta": "Rename \"Overview and zoom\". Add keyboard pan, fit page/spread/selection, and a popover at high zoom."
     },
@@ -3812,7 +3812,7 @@
       "reg": "paged.object-transform",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-transform-panel.tsx",
       "delta": "Rename Transform. Label inner and page-aligned bounds separately. Share one pivot with ContextToolbar. Make the aspect lock work or remove it."
     },
@@ -4176,7 +4176,7 @@
       "reg": "paged.export-center",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/export-center-panel.tsx",
       "delta": "\"Soon\" rows show in production (export-targets.ts:35); hide them. Wide grouped workspace with the last job first."
     },
@@ -4358,7 +4358,7 @@
       "reg": "paged.control",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "control-panel.tsx",
       "delta": "Replace with \"Customize Quick Controls\" for `shell/src/chrome/ContextToolbar.tsx`."
     },
@@ -4442,7 +4442,7 @@
       "reg": "paged.keyboard-shortcuts",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "keyboard-shortcuts-panel.tsx",
       "delta": "Search by combination; show conflicts. Replace \"Not in the registry\" (:71) with scopes."
     },
@@ -4456,7 +4456,7 @@
       "reg": "paged.models",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "models-panel.tsx, canvas/src/ml/models.json",
       "delta": "The sigmoid test fixture ships (models.json:6); move it to dev. Capability-first rows."
     },
@@ -4622,7 +4622,7 @@
       "reg": "paged.schema-list-demo",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "delta": "`data-source`, `data-grid`, `schema-list-demo`, `schema-tree-demo` and `repl` are reachable through the palette, `openPanel` and saved layouts; `devOnly` only hides them from Window. Gate them by profile at registration and label them."
     },
     {
@@ -4635,7 +4635,7 @@
       "reg": "paged.schema-tree-demo",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "delta": "`data-source`, `data-grid`, `schema-list-demo`, `schema-tree-demo` and `repl` are reachable through the palette, `openPanel` and saved layouts; `devOnly` only hides them from Window. Gate them by profile at registration and label them."
     },
     {
@@ -4907,7 +4907,7 @@
       "source": "modules/doc/packages/doc-bundle/src/panels/properties-panel.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "panels/properties-panel.ts",
       "delta": "Document / Mail merge / Block / Run are stacked. Make Document a summary, show Mail merge only when fields exist, link Paragraph → Run with an excerpt, and clear the stale run when its parent changes."
     },
@@ -5024,7 +5024,7 @@
       "source": "modules/slide/packages/slide-bundle/schema/slide.json",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "schema/slide.json, src/panel-fields.ts",
       "delta": "`index` is writable \"Slide number\" → read-only position plus a Move-to command. Add layout thumbnails and the hide explanation."
     },
@@ -5037,7 +5037,7 @@
       "source": "modules/slide/packages/slide-bundle/schema/slide.json",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "schema/slide.json",
       "delta": "Split Effect and Advance, show direction arrows, seconds with ms precision, Never vs 0, and an approximation label."
     },
@@ -5063,7 +5063,7 @@
       "source": "modules/slide/packages/slide-bundle/schema/deck.json",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "schema/deck.json",
       "delta": "Compact overview, fonts on demand linked to Fonts, a presentation-wide scope label."
     },
@@ -5232,7 +5232,7 @@
       "source": "modules/sheet/packages/sheet-bundle/src/panels/properties-panel.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "properties-panel.ts",
       "delta": "Order groups by scope, add a sticky sheet-name and range header."
     },

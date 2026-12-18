@@ -256,3 +256,77 @@ describe("check results: the Prepress and Export bars share the job", () => {
     );
   });
 });
+
+describe("check results: an outdated check on the bars", () => {
+  test("DL-09.72 — after a successful check, a change of standard and a check forced to fail: neither bar presents the earlier pass as current, the earlier report keeps its revision, job and standard, and Retry checks again", async () => {
+    covers("panel:paged.preflight");
+    const h = await mountPanel(PrepressAndExportBars, {
+      id: "test.bars",
+      document: checksDocument(),
+      scene: async ({ client }) => activateProfile(client),
+    });
+    await withInter(h);
+    await h.act(() =>
+      setOutputJob(h.scope, {
+        preset: "builtin:press",
+        name: "Press edition",
+        form: { ...readOutputJob(h.scope).form, standard: "pdfx4" },
+      }),
+    );
+    await h.settle();
+    const state = () =>
+      h.root
+        .querySelector("[data-prepress-check]")!
+        .getAttribute("data-prepress-check");
+    const label = () =>
+      h.root.querySelector("[data-prepress-check]")!.textContent;
+    const basis = () =>
+      h.root.querySelector("[data-check-basis]")?.textContent ?? null;
+    const summary = () =>
+      h.root.querySelector("[data-export-pdf-job]")!.textContent!;
+
+    // A check that passes.
+    await h.click(action(h.root, "prepress-validate"));
+    await h.settle();
+    expect(state()).toBe("current");
+    const passed = readCheckView(h.scope, "pdf").result!;
+    expect(passed.job.format).toBe("pdfx4");
+    const passedLabel = label();
+    expect(basis()).toBeNull();
+
+    // The standard changes: the pass is the job's previous result, with
+    // its revision, job, standard and pages.
+    await changeJob(h, { standard: "pdf17" });
+    await h.settle();
+    expect(state()).toBe("changed");
+    expect(label()).toBe("Changed since check");
+    const earlier = `Last result: Checked revision ${passed.revision} · Press edition · PDF/X-4 · All 2 pages`;
+    expect(basis()).toBe(earlier);
+    expect(summary()).toMatch(/ · Changed since check$/);
+
+    // The next check fails: failure and Retry, never the earlier pass.
+    const real = h.client.exportPdf.bind(h.client);
+    let fail = true;
+    h.client.exportPdf = ((...args: Parameters<typeof real>) =>
+      fail
+        ? Promise.reject(new Error("the renderer stopped"))
+        : real(...args)) as typeof h.client.exportPdf;
+    await h.click(action(h.root, "prepress-validate"));
+    await h.settle();
+    expect(state()).toBe("failed");
+    expect(label()).toBe("Check failed");
+    expect(action(h.root, "prepress-validate").textContent).toContain("Retry");
+    expect(summary()).toMatch(/ · Check failed$/);
+    expect(label()).not.toBe(passedLabel);
+    expect(basis()).toBe(earlier);
+    expect(readCheckView(h.scope, "pdf").status).toBe("failed");
+
+    // Retry, the renderer back: the new standard is checked and current.
+    fail = false;
+    await h.click(action(h.root, "prepress-validate"));
+    await h.settle();
+    expect(state()).toBe("current");
+    expect(readCheckView(h.scope, "pdf").result!.job.format).toBe("pdf17");
+    expect(basis()).toBeNull();
+  });
+});

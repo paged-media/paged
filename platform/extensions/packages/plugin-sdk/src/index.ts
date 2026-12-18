@@ -413,7 +413,10 @@ export {
 export { ROTATE_CURSOR } from "./overlay-handles.js";
 export { contributePanel, contributeSchemaPanel } from "./panels.js";
 export {
+  COMMAND_WIDGET,
+  commandRow,
   isPropertyRow,
+  textRow,
   propertyRow,
   propertyRows,
   propertyRowsOf,

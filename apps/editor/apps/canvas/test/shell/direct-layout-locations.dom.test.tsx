@@ -69,6 +69,7 @@ const MODES: ModeContribution[] = [
 
 const PANELS = [
   "paged.pages",
+  "paged.navigator",
   "paged.layers",
   "paged.paragraph-styles",
   "paged.swatches",
@@ -426,4 +427,32 @@ describe("Locations (SH-2)", () => {
       "Page 9 no longer exists. Showing page 8.",
     );
   });
+});
+
+describe("Overview and zoom from the shelf (Direct Layout 18.14)", () => {
+  test("the shelf opens the Navigator as a popover; Escape dismisses it and gives the focus back to its button", async () => {
+    const r = await mount();
+    const button =
+      r.view.container.querySelector<HTMLElement>("[data-dl-overview]")!;
+    expect(button.getAttribute("data-dl-overview")).toBe("closed");
+    expect(button.getAttribute("aria-label")).toBe("Overview and zoom");
+    await act(async () => {
+      button.focus();
+      fireEvent.pointerDown(button, { button: 0, pointerType: "mouse" });
+      button.click();
+    });
+    await settle(2);
+    const pop = document.querySelector<HTMLElement>(
+      "[data-dl-overview-popover]",
+    );
+    expect(
+      pop?.querySelector('[data-test-panel="paged.navigator"]'),
+    ).not.toBeNull();
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement ?? pop!, { key: "Escape" });
+    });
+    await settle(2);
+    expect(document.querySelector("[data-dl-overview-popover]")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  }, 60_000);
 });

@@ -84,7 +84,14 @@ export interface NumFieldProps {
   placeholder?: string;
   /** Relative write for a step (a move by `delta`), where an absolute
    *  commit would be computed against a position not yet re-read. */
-  onStep?: (delta: number) => void;
+  onStep?: (delta: number, meta: NumericCommitMeta) => void;
+  /** A scrub's live value (its writes share `meta.coalesceKey`: one undo
+   *  step), and its cancel (put back what was there). */
+  onPreview?: (n: number, meta: NumericCommitMeta) => void;
+  onCancelPreview?: (meta: NumericCommitMeta) => void;
+  /** With `bareLabel`, a glyph that is the field's scrub handle (the bar
+   *  draws the label above the field, the handle stays beside it). */
+  scrubIcon?: string;
   /** A geometry length: shown and stepped in the document unit (ADR 245);
    *  `value`, `min` and the commits stay in points. */
   length?: boolean;
@@ -110,6 +117,7 @@ export function NumField(p: NumFieldProps) {
     <NumericField
       variant="bar"
       label={p.bareLabel ? undefined : p.label}
+      icon={p.bareLabel ? p.scrubIcon : undefined}
       title={title}
       aria-label={title}
       value={p.value === "mixed" ? null : p.value}
@@ -124,6 +132,8 @@ export function NumField(p: NumFieldProps) {
       readOnly={!commit || (p.value === null && !p.placeholder)}
       onCommit={commit ? (n, meta) => commit(n, meta) : undefined}
       onStep={p.onStep}
+      onPreview={commit ? p.onPreview : undefined}
+      onCancelPreview={commit ? p.onCancelPreview : undefined}
       draft={p.onDraft ? (p.draft ?? null) : undefined}
       onDraft={p.onDraft}
       dataAttributes={{

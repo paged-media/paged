@@ -36,7 +36,10 @@
 //   Pin from search, Reset for this context only (07.06).
 // - Frozen while a pointer is down, a value is typed or a picker is open.
 // - Each control renders in its own boundary: a failure disables that
-//   control only, says so, and offers "Reload controls" (09.77).
+//   control only, says so, and offers "Reload controls" (09.77). Inside an
+//   edit context it also says the context's edits are kept and offers the
+//   shell's own way out, "Review changes", through the context's exit
+//   resolver, whatever the failed strip was.
 
 import type { ControlContribution } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
@@ -52,6 +55,7 @@ import {
 } from "react";
 
 import { appliesIn } from "../../registries/controls";
+import { useOptionalEditContextStack } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
@@ -90,8 +94,27 @@ const MORE_WIDTH = 88;
 
 // ── the boundary (09.77) ─────────────────────────────────────────────
 
+/** The way out of the active edit context while a control of the bar has
+ *  failed (09.77): the shell's own route, whatever the module's strip did.
+ *  Null outside an edit context. */
+interface RecoveryExit {
+  context: string;
+  retainedText: string;
+  retainedTitle: string;
+  label: string;
+  title: string;
+  run: () => void;
+}
+
 class ControlBoundary extends Component<
-  { id: string; children: ReactNode; failedText: string; reloadText: string },
+  {
+    id: string;
+    children: ReactNode;
+    failedText: string;
+    unavailableText: string;
+    reloadText: string;
+    exit: RecoveryExit | null;
+  },
   { failed: boolean; generation: number }
 > {
   state = { failed: false, generation: 0 };
@@ -103,6 +126,7 @@ class ControlBoundary extends Component<
     console.error(`[${this.props.id}] control failed:`, error);
   }
   render() {
+    const { exit } = this.props;
     if (this.state.failed)
       return (
         <span
@@ -112,6 +136,12 @@ class ControlBoundary extends Component<
           style={failedStyle}
         >
           <Icon name="ui-warn" size={12} />
+          <span data-controls-unavailable="">{this.props.unavailableText}</span>
+          {exit ? (
+            <span data-edits-retained={exit.context} title={exit.retainedTitle}>
+              {exit.retainedText}
+            </span>
+          ) : null}
           <button
             type="button"
             data-reload-controls=""
@@ -125,6 +155,17 @@ class ControlBoundary extends Component<
           >
             {this.props.reloadText}
           </button>
+          {exit ? (
+            <button
+              type="button"
+              data-review-changes=""
+              title={exit.title}
+              onClick={exit.run}
+              style={linkButton}
+            >
+              {exit.label}
+            </button>
+          ) : null}
         </span>
       );
     return (
@@ -133,6 +174,25 @@ class ControlBoundary extends Component<
       </span>
     );
   }
+}
+
+/** The recovery exit for the active edit context: leaving it goes through
+ *  the context's exit resolver (editor ADR 1214), which keeps its work or
+ *  asks first; nothing is discarded unasked. */
+function useRecoveryExit(): RecoveryExit | null {
+  const strings = useStrings();
+  const contexts = useOptionalEditContextStack();
+  const active = contexts?.active ?? null;
+  if (!contexts || !active) return null;
+  const context = active.label;
+  return {
+    context,
+    retainedText: strings.t(M.retained),
+    retainedTitle: strings.t(M.retainedTitle, { context }),
+    label: strings.t(M.reviewChanges),
+    title: strings.t(M.reviewChangesTitle, { context }),
+    run: () => void contexts.leaveTo(contexts.stack.length - 1, "breadcrumb"),
+  };
 }
 
 // ── one control, one group ───────────────────────────────────────────
@@ -189,6 +249,7 @@ function BarGroup({
 }) {
   const strings = useStrings();
   const registries = useRegistries();
+  const exit = useRecoveryExit();
   const hides = view.layout.compact?.hides ?? [];
   const controls = only
     ? view.controls.filter((c) => only.includes(c.id))
@@ -248,7 +309,9 @@ function BarGroup({
           <ControlBoundary
             id={c.id}
             failedText={strings.t(M.failed)}
+            unavailableText={strings.t(M.unavailable)}
             reloadText={strings.t(M.reload)}
+            exit={exit}
           >
             <ControlView
               control={c}

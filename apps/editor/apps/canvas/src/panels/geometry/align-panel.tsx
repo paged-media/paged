@@ -188,8 +188,13 @@ export function AlignPanel() {
   const store = useScoped(ALIGN_SCOPE);
   const scope = useSyncExternalStore(store.subscribe, store.get, store.get);
   const client = useCanvasClient();
-  const [useSpacing, setUseSpacing] = useState(false);
-  const [spacingPt, setSpacingPt] = useState(0);
+  // "Use spacing" is the editor's, shared with the control bar (09.08).
+  const useSpacing = scope.useSpacing === true;
+  const spacingPt = scope.spacing ?? 0;
+  const setUseSpacing = (on: boolean) =>
+    store.set({ ...store.get(), useSpacing: on });
+  const setSpacingPt = (pt: number) =>
+    store.set({ ...store.get(), spacing: pt });
   // The planned move of the distribute or spacing button under the pointer
   // or the focus: how many objects it moves, for the selection it was
   // planned on (a later selection drops it).

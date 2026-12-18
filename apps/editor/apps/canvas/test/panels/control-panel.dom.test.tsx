@@ -183,7 +183,11 @@ describe("Control panel under Direct Layout: Customize the toolbar", () => {
     covers("panel:paged.control");
     const h = await mountDirect();
     expect(h.root.querySelector("[data-customize-panel]")).not.toBeNull();
-    expect(rows(h)).toEqual(["paged.layout.pages", "paged.layout.view"]);
+    expect(rows(h)).toEqual([
+      "paged.layout.pages",
+      "paged.layout.newObjects",
+      "paged.layout.view",
+    ]);
   });
 
   test("a frame: pin Rotation from search; it lands in the object bar's arrangement only", async () => {

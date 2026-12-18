@@ -66,6 +66,11 @@ import { useViewedSpread } from "../../state/viewed-spread";
 import { checkStatusOf, STATUS } from "./check-status";
 import { SHELF_DRAWERS, type ShelfDrawerId } from "./composition";
 import { LocationsButton } from "./LocationsPopover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "../../components/ui/popover";
 import { DL } from "./messages";
 
 const FIT_COMMANDS: readonly (readonly [string, string])[] = [
@@ -162,6 +167,7 @@ export function Shelf() {
       <LocationsButton />
       <span style={dividerStyle} aria-hidden />
       <FitMenu />
+      <OverviewPopover />
       <ZoomControl side="top" />
       <FullScreenButton />
       <AllPanels />
@@ -373,6 +379,44 @@ function PageNavigator() {
         </span>
       )}
     </div>
+  );
+}
+
+/** Overview and zoom from the footer (Direct Layout 18.14): the Navigator
+ *  panel in a popover over the shelf, for a view zoomed in past the page.
+ *  Escape, or a click outside, dismisses it and gives the focus back to its
+ *  button. Absent when the editor does not register the panel. */
+const OVERVIEW_PANEL = "paged.navigator";
+
+function OverviewPopover() {
+  const strings = useStrings();
+  const registries = useRegistries();
+  const panels = useRegistryView(registries.panels);
+  const features = useRegistryView(registries.features);
+  const [open, setOpen] = useState(false);
+  if (!panels.get(OVERVIEW_PANEL) || !features.allows("panel", OVERVIEW_PANEL))
+    return null;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        data-dl-overview={open ? "open" : "closed"}
+        aria-label={strings.t(DL.overview)}
+        title={strings.t(DL.overview)}
+        style={shelfButtonStyle(open)}
+      >
+        <Icon name="ui-search" size={14} />
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={4}
+        data-dl-overview-popover=""
+        aria-label={strings.t(DL.overview)}
+        style={{ width: 232, padding: 0 }}
+      >
+        <PanelHost id={OVERVIEW_PANEL} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
