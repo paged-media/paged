@@ -1050,7 +1050,7 @@ impl CanvasModel {
         copy.document_defaults = self.document_defaults.clone();
         copy.session_policy = self.session_policy.clone();
         copy.snap_settings = self.snap_settings;
-        copy.view_settings = self.view_settings;
+        copy.view_settings = self.view_settings.clone();
         Ok(copy)
     }
 

@@ -123,6 +123,7 @@ mod place_image_wire;
 mod placed_pdf_page;
 mod placeholder_wire;
 mod planar_regions_wire;
+mod plate_view;
 mod presets;
 mod progressive_composition;
 mod property_sweep;

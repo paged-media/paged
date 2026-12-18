@@ -22,8 +22,11 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { KeyboardShortcutsPanel } from "./keyboard-shortcuts-panel";
-import { ActionsPanel, ScriptEditorPanel } from "../lazy-panels";
+import {
+  ActionsPanel,
+  KeyboardShortcutsPanel,
+  ScriptEditorPanel,
+} from "../lazy-panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

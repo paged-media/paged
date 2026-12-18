@@ -437,9 +437,10 @@ pub const DEFAULT_PAGE: &str = "1";
 
 /// How pages render to images: the command line's `paged render` flags
 /// fill it, and a script's option object deserialises into it (`page` — a
-/// 1-based number or a page id —, `all`, `dpi`, and engine ADR 1356's
+/// 1-based number or a page id —, `all`, `dpi`, engine ADR 1356's
 /// `pages`, `spreads`, `item`, `format`, `quality`, `colorSpace`,
-/// `antiAlias`, `bleed`, `transparent`).
+/// `antiAlias`, `bleed`, `transparent`, and engine ADR 1391's `plates` and
+/// `plateMode`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct RenderOptions {
@@ -475,6 +476,14 @@ pub struct RenderOptions {
     pub bleed: bool,
     /// A PNG's uncovered pixels transparent instead of paper white.
     pub transparent: bool,
+    /// Engine ADR 1391 — draw these separations plates instead of the
+    /// composite, as the press prints them: `cyan`, `magenta`, `yellow`,
+    /// `black` or a spot swatch's id (`Color/<id>`), the Ink Manager's
+    /// conversion and aliases applied.
+    pub plates: Option<Vec<String>>,
+    /// Engine ADR 1391 — `color` (each plate in its ink, the default) or
+    /// `gray`.
+    pub plate_mode: Option<String>,
 }
 
 impl Default for RenderOptions {
@@ -492,6 +501,8 @@ impl Default for RenderOptions {
             anti_alias: None,
             bleed: false,
             transparent: false,
+            plates: None,
+            plate_mode: None,
         }
     }
 }

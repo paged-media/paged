@@ -22,10 +22,13 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { AlignPanel } from "./align-panel";
-import { AnchoredPanel, ObjectTransformPanel } from "../lazy-panels";
-import { FrameFittingPanel } from "./frame-fitting-panel";
-import { PathfinderPanel } from "./pathfinder-panel";
+import {
+  AlignPanel,
+  AnchoredPanel,
+  FrameFittingPanel,
+  ObjectTransformPanel,
+  PathfinderPanel,
+} from "../lazy-panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

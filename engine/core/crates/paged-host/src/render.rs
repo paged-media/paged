@@ -110,6 +110,7 @@ pub fn snapshot(
         trim: false,
         quality: None,
         story: None,
+        plates: None,
     })?;
     expect_reply!(reply, WorkerToMainKind::SnapshotReady(p) => p, what)
 }
@@ -291,7 +292,40 @@ fn check_options(opts: &RenderOptions, format: ImageFormat) -> Result<()> {
             "an item's image is the item alone: no page, pages, all, spreads or bleed",
         ));
     }
+    // Engine ADR 1391 — a plate is printed on paper, page by page.
+    if opts.plates.is_some() || opts.plate_mode.is_some() {
+        if opts.item.is_some() || opts.transparent {
+            return Err(Error::invalid(
+                "plates are drawn on the paper of a page: no item, no transparency",
+            ));
+        }
+        plate_settings(opts)?;
+    }
     Ok(())
+}
+
+/// Engine ADR 1391 — the plate view `plates` and `plateMode` ask for.
+fn plate_settings(opts: &RenderOptions) -> Result<Option<paged_canvas::view::PlateViewSettings>> {
+    use paged_canvas::view::{PlateViewMode, PlateViewSettings};
+    let mode = match opts.plate_mode.as_deref() {
+        None | Some("color") => PlateViewMode::Color,
+        Some("gray") => PlateViewMode::Gray,
+        Some(other) => {
+            return Err(Error::invalid(format!(
+                "plateMode {other:?}: color or gray"
+            )))
+        }
+    };
+    Ok(match &opts.plates {
+        Some(plates) => Some(PlateViewSettings {
+            plates: plates.clone(),
+            mode,
+        }),
+        None if opts.plate_mode.is_some() => {
+            return Err(Error::invalid("plateMode needs plates"));
+        }
+        None => None,
+    })
 }
 
 /// The images the options ask for, in order.
@@ -453,6 +487,7 @@ fn draw_pages(
             Vec::new(),
             opts.transparent,
             false,
+            plate_settings(opts)?,
             &format!("render page {}", p + 1),
         )?;
         // Where the drawn region lands: the page's place in the image,
@@ -489,6 +524,7 @@ fn draw_item(
         vec![id.clone()],
         true,
         true,
+        None,
         &format!("render item {}", id.raw_id()),
     )?;
     Ok(Pixels {
@@ -508,6 +544,7 @@ fn request(
     only: Vec<ElementId>,
     transparent: bool,
     trim: bool,
+    plates: Option<paged_canvas::view::PlateViewSettings>,
     what: &str,
 ) -> Result<SnapshotPng> {
     let reply = session.send(MainToWorkerKind::RequestSnapshot {
@@ -528,6 +565,7 @@ fn request(
         trim,
         quality: None,
         story: None,
+        plates,
     })?;
     expect_reply!(reply, WorkerToMainKind::SnapshotReady(p) => p, what)
 }

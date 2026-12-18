@@ -520,3 +520,80 @@ fn provenance_style_impact_and_explain_answer_from_the_command_line() {
     let not = refused(&["read", "explain", doc, "nonsense"]);
     assert!(not.contains("not an element address"), "{not}");
 }
+
+/// Engine ADR 1391 — the inks at a point and a plate raster, from the
+/// command line: a Vermilion (M 100, Y 100) disc reads 200 % at its
+/// centre, and its magenta plate is not its cyan plate.
+#[test]
+fn the_ink_at_a_point_and_the_plates_answer_from_the_command_line() {
+    let d = dir("plates");
+    let blank = d.join("blank.paged");
+    let js = d.join("seed.js");
+    let doc = d.join("disc.paged");
+    std::fs::write(
+        &js,
+        r#"const pid = JSON.parse(paged.pages())[0].selfId;
+const sw = paged.createSwatch({ space: 'CMYK', value: [0, 100, 100, 0], name: 'Vermilion' });
+const disc = paged.insertOval(pid, [100, 100, 300, 300]);
+paged.set(disc, 'frameFillColor', sw);
+console.log('page=' + pid);"#,
+    )
+    .unwrap();
+    ok(&["new", "--size", "612x792", "-o", blank.to_str().unwrap()]);
+    let log = ok(&[
+        "script",
+        blank.to_str().unwrap(),
+        js.to_str().unwrap(),
+        "-o",
+        doc.to_str().unwrap(),
+    ]);
+    let page = log
+        .lines()
+        .find_map(|l| l.split_once("page=").map(|(_, id)| id.trim()))
+        .unwrap_or_else(|| panic!("seed script output: {log}"))
+        .to_string();
+    let doc = doc.to_str().unwrap();
+
+    let at = ok(&["read", "ink-at", doc, &page, "200", "200", "--compact"]);
+    assert!(
+        at.contains(r#""kind":"inkAt""#)
+            && at.contains(r#""totalPct":200"#)
+            && at.contains(r#""inkId":"magenta""#),
+        "ink-at: {at}"
+    );
+    let paper = ok(&["read", "ink-at", doc, &page, "500", "700", "--compact"]);
+    assert!(
+        paper.contains(r#""totalPct":0"#),
+        "ink-at on paper: {paper}"
+    );
+
+    let plate = |name: &str| {
+        let out = d.join(format!("{name}.png"));
+        ok(&[
+            "render",
+            doc,
+            "--dpi",
+            "24",
+            "--plates",
+            name,
+            "--plate-mode",
+            "gray",
+            "-o",
+            out.to_str().unwrap(),
+        ]);
+        std::fs::read(out).unwrap()
+    };
+    assert_ne!(plate("magenta"), plate("cyan"));
+    let sepia = d.join("sepia.png");
+    let bad = refused(&[
+        "render",
+        doc,
+        "--plates",
+        "cyan",
+        "--plate-mode",
+        "sepia",
+        "-o",
+        sepia.to_str().unwrap(),
+    ]);
+    assert!(bad.contains("plateMode"), "{bad}");
+}

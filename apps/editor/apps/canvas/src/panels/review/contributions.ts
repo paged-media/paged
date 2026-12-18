@@ -22,12 +22,13 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { HistoryPanel } from "./history-panel";
 import {
   CommentsPanel,
+  HistoryPanel,
   ImportReportPanel,
   JournalPanel,
   LibraryPanel,
+  ProblemsPanel,
   XRayPanel,
 } from "../lazy-panels";
 import {
@@ -35,7 +36,6 @@ import {
   ReviewInspectorPanel,
   StoryInspectorPanel,
 } from "./mode-inspectors";
-import { ProblemsPanel } from "./problems-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

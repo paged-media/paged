@@ -87,6 +87,9 @@ pub mod image_store;
 pub(crate) mod ink_planes;
 #[cfg(any(feature = "cpu", feature = "vello-backend"))]
 pub(crate) mod pattern_raster;
+/// Engine ADR 1391 — the separations plate view: one plate, or a set, as
+/// the press prints it, a display-list rewrite both lanes draw.
+pub mod plates;
 /// Engine ADR 1306 — the part of the canvas a page draws on screen, one
 /// rule for both lanes.
 pub mod screen;

@@ -339,9 +339,50 @@ pub struct SnapshotRequest<'a> {
     /// Engine ADR 1035 — draw this story alone instead of the page's items
     /// (`only` is then ignored).
     pub story: Option<&'a SnapshotStory>,
+    /// v92 (engine ADR 1391) — draw these separations plates instead of
+    /// the composite: a plate raster export.
+    pub plates: Option<&'a crate::view::PlateViewSettings>,
 }
 
 impl<'a> SnapshotRequest<'a> {
+    /// The request a `RequestSnapshot` message spells; `None` for any other
+    /// message.
+    pub fn of_message(kind: &'a crate::channel::MainToWorkerKind) -> Option<Self> {
+        let crate::channel::MainToWorkerKind::RequestSnapshot {
+            page_id,
+            target_width_px,
+            dpi,
+            hide_items,
+            markers,
+            only,
+            clip,
+            format,
+            background,
+            trim,
+            quality,
+            story,
+            plates,
+        } = kind
+        else {
+            return None;
+        };
+        Some(Self {
+            page_id,
+            target_width_px: *target_width_px,
+            dpi: *dpi,
+            hide: hide_items,
+            only,
+            clip: *clip,
+            format: *format,
+            background: *background,
+            markers: *markers,
+            trim: *trim,
+            quality: *quality,
+            story: story.as_ref(),
+            plates: plates.as_ref(),
+        })
+    }
+
     /// A v1 request: a whole page as a PNG on paper.
     pub fn page(page_id: &'a PageId, target_width_px: u32) -> Self {
         Self {
@@ -357,6 +398,7 @@ impl<'a> SnapshotRequest<'a> {
             trim: false,
             quality: None,
             story: None,
+            plates: None,
         }
     }
 
@@ -369,6 +411,7 @@ impl<'a> SnapshotRequest<'a> {
             && !self.trim
             && self.format == SnapshotFormat::Png
             && self.background == SnapshotBackground::Paper
+            && self.plates.is_none()
     }
 }
 
@@ -633,11 +676,43 @@ pub fn render_snapshot_request(
             Ok(())
         }
     };
+    // v92 (engine ADR 1391) — a plate raster: the plate view of the page,
+    // its paper over the page and the region asked.
+    let plated = req.plates.map(|spec| {
+        let mut bounds = paged_compose::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: page.width_pt,
+            h: page.height_pt,
+        };
+        if let Some(c) = clip {
+            let (x0, y0) = (bounds.x.min(c.x), bounds.y.min(c.y));
+            let x1 = (bounds.x + bounds.w).max(c.x + c.width);
+            let y1 = (bounds.y + bounds.h).max(c.y + c.height);
+            bounds = paged_compose::Rect {
+                x: x0,
+                y: y0,
+                w: x1 - x0,
+                h: y1 - y0,
+            };
+        }
+        paged_gpu::plates::plate_list(&page.list, &model.plate_view(spec), bounds)
+    });
+    let list = plated.as_ref().unwrap_or(&page.list);
     let (img, region) = match clip {
         None => {
             let px = |pt: f32| ((pt * scale).ceil().max(1.0)) as u32;
             fits(px(page.width_pt), px(page.height_pt))?;
-            (render_built_page(&page, dpi, background), None)
+            let img = match &plated {
+                Some(list) => {
+                    let mut opts = paged_gpu::RasterOptions::new(page.width_pt, page.height_pt);
+                    opts.dpi = dpi;
+                    opts.background = background;
+                    paged_gpu::rasterize(list, &opts)
+                }
+                None => render_built_page(&page, dpi, background),
+            };
+            (img, None)
         }
         Some(c) => {
             let (x0, y0) = ((c.x * scale).floor(), (c.y * scale).floor());
@@ -648,8 +723,7 @@ pub fn render_snapshot_request(
             let (w, h) = (((x1 - x0) as u32).max(1), ((y1 - y0) as u32).max(1));
             fits(w, h)?;
             let origin = (x0 / scale, y0 / scale);
-            let img =
-                paged_renderer::render_built_page_region(&page, origin, (w, h), dpi, background);
+            let img = paged_renderer::render_list_region(list, origin, (w, h), dpi, background);
             let region = SnapshotClip {
                 x: origin.0,
                 y: origin.1,
@@ -778,7 +852,7 @@ fn render_snapshot_inner(
     // the screen, so it draws in the session's view mode; a dpi-sized
     // render feeds the fidelity suites and draws the page as built.
     let view = match size {
-        SnapshotSize::WidthPx(_) => model.view_settings(),
+        SnapshotSize::WidthPx(_) => model.view_settings().clone(),
         SnapshotSize::Dpi(_) => crate::view::ViewSettings {
             mode: crate::view::ViewMode::OverprintPreview,
             ..Default::default()
@@ -790,7 +864,17 @@ fn render_snapshot_inner(
         dpi,
         paged_compose::Color::WHITE,
     );
-    let img = paged_gpu::rasterize(&page.list, &opts);
+    // v92 (engine ADR 1391) — the screen's plate view, over the page.
+    let plated = view.plates.as_ref().map(|spec| {
+        let bounds = paged_compose::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: page.width_pt,
+            h: page.height_pt,
+        };
+        paged_gpu::plates::plate_list(&page.list, &model.plate_view(spec), bounds)
+    });
+    let img = paged_gpu::rasterize(plated.as_ref().unwrap_or(&page.list), &opts);
 
     Ok(Snapshot {
         page_id: page_id.clone(),
@@ -826,6 +910,16 @@ pub fn render_screen_tile_png(
     let dpi = target_width_px as f32 / page.width_pt.max(1e-3) * 72.0;
     let extent = paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt).rect;
     let list = page.list.translated_for_raster(-extent.x, -extent.y);
+    // v92 (engine ADR 1391) — the plate view when the screen shows plates.
+    let list = model.screen_list(
+        &list,
+        paged_compose::Rect {
+            x: 0.0,
+            y: 0.0,
+            w: extent.w,
+            h: extent.h,
+        },
+    );
     let transparent = paged_compose::Color {
         r: 0.0,
         g: 0.0,

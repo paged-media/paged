@@ -564,32 +564,6 @@ export function InfoPanel() {
   );
 }
 
-const ObjectTransform = lazy(() =>
-  import("./geometry/object-transform-panel").then((m) => ({
-    default: m.ObjectTransformPanel,
-  })),
-);
-export function ObjectTransformPanel() {
-  return (
-    <Deferred>
-      <ObjectTransform />
-    </Deferred>
-  );
-}
-
-const Control = lazy(() =>
-  import("./inspector/control-panel").then((m) => ({
-    default: m.ControlPanel,
-  })),
-);
-export function ControlPanel() {
-  return (
-    <Deferred>
-      <Control />
-    </Deferred>
-  );
-}
-
 const Conditions = lazy(() =>
   import("./type/conditions-panel").then((m) => ({
     default: m.ConditionsPanel,
@@ -708,6 +682,276 @@ export function ConstraintsPanel() {
   return (
     <Deferred>
       <Constraints />
+    </Deferred>
+  );
+}
+
+const LazyKeyboardShortcutsPanel = lazy(() =>
+  import("./automation/keyboard-shortcuts-panel").then((m) => ({
+    default: m.KeyboardShortcutsPanel,
+  })),
+);
+export function KeyboardShortcutsPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <LazyKeyboardShortcutsPanel {...props} />
+    </Deferred>
+  );
+}
+
+const LazyInkManagerPanel = lazy(() =>
+  import("./color/ink-manager-panel").then((m) => ({
+    default: m.InkManagerPanel,
+  })),
+);
+export function InkManagerPanel() {
+  return (
+    <Deferred>
+      <LazyInkManagerPanel />
+    </Deferred>
+  );
+}
+
+const LazyDataGridPanel = lazy(() =>
+  import("./data/data-views").then((m) => ({ default: m.DataGridPanel })),
+);
+export function DataGridPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <LazyDataGridPanel {...props} />
+    </Deferred>
+  );
+}
+
+const LazyDataSourcePanel = lazy(() =>
+  import("./data/data-views").then((m) => ({ default: m.DataSourcePanel })),
+);
+export function DataSourcePanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <LazyDataSourcePanel {...props} />
+    </Deferred>
+  );
+}
+
+const LazyTemplateFormPanel = lazy(() =>
+  import("./data/template/form-panel").then((m) => ({
+    default: m.TemplateFormPanel,
+  })),
+);
+export function TemplateFormPanel() {
+  return (
+    <Deferred>
+      <LazyTemplateFormPanel />
+    </Deferred>
+  );
+}
+
+const LazyComponentLibraryPanel = lazy(() =>
+  import("./dev/stub-panels").then((m) => ({
+    default: m.ComponentLibraryPanel,
+  })),
+);
+export function ComponentLibraryPanel() {
+  return (
+    <Deferred>
+      <LazyComponentLibraryPanel />
+    </Deferred>
+  );
+}
+
+const LazyReplPanel = lazy(() =>
+  import("./dev/repl-panel").then((m) => ({ default: m.ReplPanel })),
+);
+export function ReplPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <LazyReplPanel {...props} />
+    </Deferred>
+  );
+}
+
+const LazySchemaListDemoPanel = lazy(() =>
+  import("./dev/schema-list-demo-panel").then((m) => ({
+    default: m.SchemaListDemoPanel,
+  })),
+);
+export function SchemaListDemoPanel() {
+  return (
+    <Deferred>
+      <LazySchemaListDemoPanel />
+    </Deferred>
+  );
+}
+
+const LazySchemaTreeDemoPanel = lazy(() =>
+  import("./dev/schema-tree-demo-panel").then((m) => ({
+    default: m.SchemaTreeDemoPanel,
+  })),
+);
+export function SchemaTreeDemoPanel() {
+  return (
+    <Deferred>
+      <LazySchemaTreeDemoPanel />
+    </Deferred>
+  );
+}
+
+const LazyAlignPanel = lazy(() =>
+  import("./geometry/align-panel").then((m) => ({ default: m.AlignPanel })),
+);
+export function AlignPanel() {
+  return (
+    <Deferred>
+      <LazyAlignPanel />
+    </Deferred>
+  );
+}
+
+const LazyFrameFittingPanel = lazy(() =>
+  import("./geometry/frame-fitting-panel").then((m) => ({
+    default: m.FrameFittingPanel,
+  })),
+);
+export function FrameFittingPanel() {
+  return (
+    <Deferred>
+      <LazyFrameFittingPanel />
+    </Deferred>
+  );
+}
+
+const LazyObjectTransformPanel = lazy(() =>
+  import("./geometry/object-transform-panel").then((m) => ({
+    default: m.ObjectTransformPanel,
+  })),
+);
+export function ObjectTransformPanel() {
+  return (
+    <Deferred>
+      <LazyObjectTransformPanel />
+    </Deferred>
+  );
+}
+
+const LazyPathfinderPanel = lazy(() =>
+  import("./geometry/pathfinder-panel").then((m) => ({
+    default: m.PathfinderPanel,
+  })),
+);
+export function PathfinderPanel() {
+  return (
+    <Deferred>
+      <LazyPathfinderPanel />
+    </Deferred>
+  );
+}
+
+const LazyControlPanel = lazy(() =>
+  import("./inspector/control-panel").then((m) => ({
+    default: m.ControlPanel,
+  })),
+);
+export function ControlPanel() {
+  return (
+    <Deferred>
+      <LazyControlPanel />
+    </Deferred>
+  );
+}
+
+const LazyHistoryPanel = lazy(() =>
+  import("./review/history-panel").then((m) => ({ default: m.HistoryPanel })),
+);
+export function HistoryPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <LazyHistoryPanel {...props} />
+    </Deferred>
+  );
+}
+
+const LazyProblemsPanel = lazy(() =>
+  import("./review/problems-panel").then((m) => ({ default: m.ProblemsPanel })),
+);
+export function ProblemsPanel() {
+  return (
+    <Deferred>
+      <LazyProblemsPanel />
+    </Deferred>
+  );
+}
+
+const LazyLinksPanel = lazy(() =>
+  import("./structure/links-panel").then((m) => ({ default: m.LinksPanel })),
+);
+export function LinksPanel() {
+  return (
+    <Deferred>
+      <LazyLinksPanel />
+    </Deferred>
+  );
+}
+
+const LazyTreePanel = lazy(() =>
+  import("./structure/tree-panel").then((m) => ({ default: m.TreePanel })),
+);
+export function TreePanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <LazyTreePanel {...props} />
+    </Deferred>
+  );
+}
+
+const LazyCellStylesPanel = lazy(() =>
+  import("./styles/cell-styles-panel").then((m) => ({
+    default: m.CellStylesPanel,
+  })),
+);
+export function CellStylesPanel() {
+  return (
+    <Deferred>
+      <LazyCellStylesPanel />
+    </Deferred>
+  );
+}
+
+const LazyObjectStylesPanel = lazy(() =>
+  import("./styles/object-styles-panel").then((m) => ({
+    default: m.ObjectStylesPanel,
+  })),
+);
+export function ObjectStylesPanel() {
+  return (
+    <Deferred>
+      <LazyObjectStylesPanel />
+    </Deferred>
+  );
+}
+
+const LazyTableStylesPanel = lazy(() =>
+  import("./styles/table-styles-panel").then((m) => ({
+    default: m.TableStylesPanel,
+  })),
+);
+export function TableStylesPanel() {
+  return (
+    <Deferred>
+      <LazyTableStylesPanel />
+    </Deferred>
+  );
+}
+
+const LazyZoomNavigatorPanel = lazy(() =>
+  import("./view/zoom-navigator-panel").then((m) => ({
+    default: m.ZoomNavigatorPanel,
+  })),
+);
+export function ZoomNavigatorPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <LazyZoomNavigatorPanel {...props} />
     </Deferred>
   );
 }

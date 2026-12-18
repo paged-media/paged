@@ -273,6 +273,41 @@ fn exports_go_through_the_command_line_s_functions() {
         )
         .unwrap();
     assert_eq!((render.files, render.pages), (vec![p("/out/p.png")], 1));
+    // Engine ADR 1391 — a plate raster: the plates asked, as printed.
+    let plate = app
+        .render(
+            a,
+            &p("/out/k.png"),
+            &RenderOptions {
+                dpi: 36.0,
+                plates: Some(vec!["black".into()]),
+                plate_mode: Some("gray".into()),
+                ..RenderOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(plate.files, vec![p("/out/k.png")]);
+    for bad in [
+        RenderOptions {
+            plate_mode: Some("gray".into()),
+            ..RenderOptions::default()
+        },
+        RenderOptions {
+            plates: Some(vec!["cyan".into()]),
+            plate_mode: Some("sepia".into()),
+            ..RenderOptions::default()
+        },
+        RenderOptions {
+            plates: Some(vec!["cyan".into()]),
+            transparent: true,
+            ..RenderOptions::default()
+        },
+    ] {
+        assert_eq!(
+            app.render(a, &p("/out/bad.png"), &bad).unwrap_err().kind,
+            HostErrorKind::Invalid
+        );
+    }
     // Engine ADR 1357 — a document from a profile, a flag over it.
     let made = app
         .create(&paged_host_api::NewDocument {
