@@ -20,7 +20,7 @@
 // selected, and why not, answered before anything runs: the Draw menu
 // keeps its rows and greys the ones that do not apply with the reason,
 // the palette lists them with it, and an invocation that does not apply
-// runs nothing (extensions ADR 348, amendment 4). The answer reads the
+// runs nothing (extensions ADR 348, amendment 5). The answer reads the
 // selection as the host keeps it, synchronously (`host.selection.get()`,
 // each id with its kind), so it is the same in every surface; what only
 // the document can say (a group's members, a recipe's record) is still

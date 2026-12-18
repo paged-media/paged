@@ -307,7 +307,7 @@ export interface ToolContribution {
   title: string;
   icon: string;
   /**
-   * Extensions ADR 348, amendment 4 (Direct Layout MC) — the tool's own
+   * Extensions ADR 348, amendment 5 (Direct Layout MC) — the tool's own
    * glyph, from the bundle's icon set: the inner markup of a 24×24
    * viewBox, line strokes in currentColor, no script, foreignObject or
    * event handlers (the host sanitizes it, as `PanelContribution.iconSvg`).
@@ -539,7 +539,7 @@ export interface CommandContribution {
   handler: (paged: unknown, payload?: unknown) => unknown | Promise<unknown>;
   when?: VisibilityPredicate;
   /**
-   * Extensions ADR 348, amendment 4 (Direct Layout 08.11) — whether the
+   * Extensions ADR 348, amendment 5 (Direct Layout 08.11) — whether the
    * command applies now and, when not, why, in the user's words: the menus
    * keep the row and grey it with the reason, the palette lists it with
    * the reason, and an invocation that does not apply runs nothing. Asked
@@ -551,7 +551,7 @@ export interface CommandContribution {
   applicability?: (state: unknown) => CommandApplicability;
 }
 
-/** Where a command stands (extensions ADR 348, amendment 4): `here` it
+/** Where a command stands (extensions ADR 348, amendment 5): `here` it
  *  applies; `elsewhere` it applies, but not in the context the user is in;
  *  `disabled` nothing it could act on is there; `absent` it does not exist
  *  in this build or profile. */

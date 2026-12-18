@@ -18,7 +18,7 @@
 
 // DIRECT LAYOUT 08.11 — Convert placed PDF to vectors applies to one
 // selected frame that holds a placed PDF or Illustrator file, and its menu
-// row says why when it does not (extensions ADR 348, amendment 4). The
+// row says why when it does not (extensions ADR 348, amendment 5). The
 // selection's kinds answer at once; whether the frame's picture is a PDF
 // is the document's to say, so it is read when the selection changes and
 // kept here, and the row reads what was kept. Until the read lands the

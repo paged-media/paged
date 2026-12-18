@@ -218,6 +218,6 @@ families, one slot each, written in one table per module (`tool-families.ts` in
   rail, a slot's face is a member that works there. A family card stands inside the window: down
   from its slot or up from it, whichever has the room, scrolling when taller (10.12 at 800 × 600).
 - **Glyphs.** A tool may carry its own glyph (`ToolContribution.iconSvg`, extensions ADR 348,
-  amendment 4); the rail draws it in place of `icon`. Image's tone and detail tools each have one,
+  amendment 5); the rail draws it in place of `icon`. Image's tone and detail tools each have one,
   drawn to the icon rules, in the module's bundle.
 

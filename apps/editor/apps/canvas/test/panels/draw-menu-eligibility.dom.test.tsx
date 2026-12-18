@@ -17,7 +17,7 @@
  */
 
 // Draw's menu rows say why they do not apply (Direct Layout 08.11;
-// extensions ADR 348, amendment 4): paged.draw loaded through the
+// extensions ADR 348, amendment 5): paged.draw loaded through the
 // editor's bundle loader on an engine document, its commands and menu
 // rows in the editor's registries, the selection the host's.
 

@@ -21,7 +21,7 @@
 // stamp's. Drawn to the editor's icon rules (apps/editor/CLAUDE.md,
 // "Icons"): 24×24 line glyphs in currentColor, 1.6 stroke, round caps and
 // joins. A tool carries its glyph as `iconSvg` (extensions ADR 348,
-// amendment 4), so the host's first load holds none of them.
+// amendment 5), so the host's first load holds none of them.
 
 const T = "media.paged.image.tool";
 
