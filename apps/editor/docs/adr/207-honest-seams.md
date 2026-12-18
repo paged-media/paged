@@ -233,9 +233,9 @@ rule is unchanged: no activation command, no keybinding, a reserved shortcut tha
 (Gap's U, Content Collector's B). A module's own tool of the same name (Image's Note) is a working
 tool and keeps its slot. Evidence: `DL-10.06` in `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
 
-## Amendment 2026-12-18: the article edits are real
+## Amendment 2026-12-18: the article edits are real; export tagging reads the engine and stays unbacked
 
-Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 20.01), see
+Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 20.01 and 21.05), see
 [ADR 1248](1248-direct-layout-decisions.md).
 
 - **Articles** (`panels/structure/articles-panel.tsx`). The seams of 2026-12-18 (Move up, Move
@@ -250,5 +250,16 @@ Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 20.01), see
   there is no overlay for them. The study is not claimed: its acceptance reads the order back
   from a tagged PDF, and the PDF writer orders its structure tree by story and does not read
   the articles.
+- **Export tagging** (`panels/output/export-tagging-panel.tsx`) is no longer a concept mock. It
+  lists the paragraph and character styles with their export tags from the `exportTags`
+  lookup, and sets the one mapping an export writes and the tests read back: a paragraph
+  style's PDF tag, which the tagged PDF role-maps to (`setStyleExportTag`, one undo step). The
+  rest is shown without controls, saying why: a character style's tags are kept with the
+  document but no export reads them, a paragraph style has no EPUB or HTML tag, and there is no
+  EPUB or HTML export. So it stays `unbacked`: development builds only, and a release profile
+  has no mapping control.
 
-Evidence: `apps/canvas/test/panels/articles-panel.dom.test.tsx`.
+Evidence: `apps/canvas/test/panels/articles-panel.dom.test.tsx` and
+`apps/canvas/test/panels/export-tagging-panel.dom.test.tsx` (the role map read from the
+exported PDF; both mappings kept through a `.paged` save and reopen);
+`apps/canvas/test/unit/panels/development-panels.dom.test.ts` for the gate.
