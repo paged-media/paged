@@ -374,7 +374,6 @@
         "modules/doc/packages/doc-bundle/test/panels/schema-renderer.tsx",
         "modules/draw/packages/draw-bundle/src/panels/blend-panel.tsx",
         "modules/draw/packages/draw-bundle/src/panels/graphic-styles-panel.tsx",
-        "modules/draw/packages/draw-bundle/src/panels/image-trace-panel.tsx",
         "modules/draw/packages/draw-bundle/src/panels/recipe-auto-update-toggle.tsx",
         "modules/image/glue/src/panels/brush-settings-panel.tsx",
         "modules/image/glue/src/panels/image-panel.tsx",
@@ -463,7 +462,6 @@
         "modules/doc/packages/doc-bundle/src/word/home-group.tsx",
         "modules/doc/packages/doc-bundle/src/word/review.tsx",
         "modules/draw/packages/draw-bundle/src/panels/blend-panel.tsx",
-        "modules/draw/packages/draw-bundle/src/panels/image-trace-panel.tsx",
         "modules/draw/packages/draw-bundle/src/panels/live-paint-panel.tsx",
         "modules/draw/packages/draw-bundle/test/panels/harness.tsx",
         "modules/image/glue/src/panels/brush-settings-panel.tsx",
@@ -574,7 +572,6 @@
       "baseline": [
         "apps/editor/apps/devtools/src/Properties.tsx",
         "modules/draw/packages/draw-bundle/src/panels/blend-panel.tsx",
-        "modules/draw/packages/draw-bundle/src/panels/image-trace-panel.tsx",
         "modules/image/glue/src/panels/image-panel.tsx",
         "modules/image/glue/src/panels/sections/canvas-section.tsx",
         "modules/image/glue/src/panels/sections/export-dialog.tsx",
