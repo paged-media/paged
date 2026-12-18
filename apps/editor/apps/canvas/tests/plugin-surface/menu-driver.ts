@@ -27,9 +27,9 @@
 //     Edit ▸ Select same ▸ Fill), except a two-segment `Insert …` verb,
 //     which moves to the Insert menu, capitalised (`Object/Insert
 //     spreadsheet…` → Insert ▸ Spreadsheet…);
-//   · a path under a menu of the plugin's own (`Sheet/Sort range…`) is
-//     folded into Plugins ▸ <name> (Plugins ▸ Sheet ▸ Sort range…), which
-//     is always on the bar, AND shows as a context menu of its own after
+//   · a path under a menu of the plugin's own (`Spreadsheets/Sort range…`) is
+//     folded into Plugins ▸ <name> (Plugins ▸ Spreadsheets ▸ Sort range…),
+//     which is always on the bar, AND shows as a context menu of its own after
 //     the divider while the plugin's content is selected or entered.
 //
 // `routeOf` turns a registered path into the clicks; `openLeaf` performs
@@ -102,7 +102,7 @@ export function routeOf(path: string): MenuRoute {
   };
 }
 
-/** The same path through its plugin's CONTEXT menu (`Sheet ▸ …`). */
+/** The same path through its plugin's CONTEXT menu (`Spreadsheets ▸ …`). */
 export function contextRouteOf(path: string): MenuRoute {
   const [top, ...rest] = path.split("/").filter(Boolean);
   return {

@@ -83,7 +83,7 @@ test.describe("SVG through the engine", () => {
   test("File ▸ Import ▸ SVG… brings in a gradient and a clip as one undo step @feat:editor-shell.import-svg-pdf-vectors @level:happy", async ({
     page,
   }) => {
-    covers("menu:File/Import/SVG…", "command:paged.file.importSvg");
+    covers("menu:File/Import artwork/SVG…", "command:paged.file.importSvg");
     await openShell(page, { doc: true });
     const before = await counts(page);
     const chooser = page.waitForEvent("filechooser");
@@ -112,9 +112,9 @@ test.describe("SVG through the engine", () => {
     page,
   }) => {
     covers(
-      "menu:File/Export/SVG (page)…",
+      "menu:File/Other formats/SVG page…",
       "command:paged.file.exportSvgPage",
-      "menu:File/Export/SVG (selection)…",
+      "menu:File/Other formats/SVG selection…",
       "command:paged.file.exportSvgSelection",
     );
     await openShell(page, { doc: true });

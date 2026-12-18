@@ -137,15 +137,48 @@ defineMessages("menu", {
   "Edit contents": "Edit contents",
   "Envelope mesh tool": "Envelope mesh tool",
   "Expand appearance": "Expand appearance",
+  // The Direct Layout routes (editor ADR 1248): Draw ▸ Distort and warp,
+  // Draw ▸ Trace image…, and Insert ▸ More shapes. The former segments
+  // above stay: search reads a moved row's old path in the editor's
+  // language through them.
+  "Distort and warp": "Distort and warp",
+  "Trace image…": "Trace image…",
+  "More shapes": "More shapes",
+  "Arc…": "Arc…",
+  "Spiral…": "Spiral…",
+  "Rectangular grid…": "Rectangular grid…",
+  "Polar grid…": "Polar grid…",
+  "Flare…": "Flare…",
 });
 
 const C = "media.paged.draw.command";
 
-/** `[path, command suffix, group]`. Order is positional: entries are
- *  numbered by index within their group so inserting one in the middle
- *  does not mean renumbering the file. */
-const ENTRIES: [path: string, suffix: string, group: string][] = [
-  // ── Paths ──
+/** A row: `[path, command suffix, group, formerPaths]`. A row the Direct
+ *  Layout menus moved (editor ADR 1248; the design brief's chapter 33)
+ *  names the address it had, so a search for the old route and a profile
+ *  that names its old `menu:` id still find it. */
+type Row = [
+  path: string,
+  suffix: string,
+  group: string,
+  formerPaths?: readonly string[],
+];
+
+/** The Draw menu (Plugins ▸ Draw, and the bar's contextual Draw menu while
+ *  a path is selected), in the brief's order (§08.11): Path, Compound path,
+ *  Stroke, Type on a path, Graphic style, Blend, Repeat, Pattern, Symbol,
+ *  Live paint, Objects on path, Distort and warp, Perspective, Expand
+ *  appearance, Trace image…, Rasterize…, Text to vector…, Update linked
+ *  recipes. POSITION IS ORDER: a row's order is its place in this table,
+ *  so every level lists its rows, and its sections, as the table does.
+ *
+ *  A submenu sits in the section (group) of its first row. The first
+ *  group of each submenu is named for the Draw menu's own section — `edit`
+ *  (paths and strokes), `build` (the live recipes), `distort`, `convert`,
+ *  `recipes` — so the top level divides into five sections, not one per
+ *  submenu; the groups after the first divide the submenu itself. */
+const DRAW_MENU: Row[] = [
+  // ── Path ──
   //    AN ELLIPSIS MEANS PARAMETERS, and since the Path Options panel
   //    it means it truthfully: a "…" row RAISES that panel at its
   //    section (`commands/path-options.ts`) and changes nothing. The
@@ -154,15 +187,13 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
   //    a question. Those ids are still commands — run bare (the command
   //    palette, a keybinding) they repeat the values last applied from
   //    the panel — they are just no longer what a "…" row runs.
-  //    "Outline stroke" carries no ellipsis and asks nothing: it
-  //    outlines the element's own stroke. Its overrides are one row down.
   // UX audit F-19 (editor ADR 1218): one home per command. Outline stroke
   // and Close path are the host's (Object ▸ Path), as Type on a path is
   // (Object ▸ Type on a path); the draw commands stay for the palette and
   // scripts, without a second menu row under another name.
-  ["Draw/Path/Outline stroke options…", "outlineStrokeOptions", "path"],
-  ["Draw/Path/Offset path…", "offsetPathOptions", "path"],
-  ["Draw/Path/Simplify…", "simplifyPathOptions", "path"],
+  ["Draw/Path/Outline stroke options…", "outlineStrokeOptions", "edit"],
+  ["Draw/Path/Offset path…", "offsetPathOptions", "edit"],
+  ["Draw/Path/Simplify…", "simplifyPathOptions", "edit"],
   ["Draw/Path/Join endpoints", "joinEndpoints", "path-ends"],
   ["Draw/Path/Average endpoints", "averageEndpoints", "path-ends"],
   [
@@ -170,14 +201,24 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
     "reversePathDirection",
     "path-direction",
   ],
+  //    Create outlines — the frame's glyphs become compound paths (one
+  //    per colour), the frame goes; protocol 66 (RFI C-69). It was
+  //    Draw ▸ Type ▸ Create outlines, a submenu of one row.
+  [
+    "Draw/Path/Create outlines",
+    "createOutlines",
+    "type-outlines",
+    ["Draw/Type/Create outlines"],
+  ],
 
-  // ── Transform — Reflect and Transform again are the host's
-  //    (Object ▸ Transform). ──
+  // ── Compound path ──
+  ["Draw/Compound path/Make", "makeCompoundPath", "edit"],
+  ["Draw/Compound path/Release", "releaseCompoundPath", "edit"],
 
-  // ── Stroke — (the dash editor is the host's: Object ▸ Stroke ▸ Dashes…). ──
+  // ── Stroke — (the dash editor is the host's: Object ▸ Stroke ▸ Dashes…).
   //    The width profile (the Width tool's bake, typed): run bare, the
-  //    command raises the panel's Width profile section.
-  ["Draw/Stroke/Width profile…", "widthProfile", "stroke"],
+  //    command raises the panel's Width profile section. ──
+  ["Draw/Stroke/Width profile…", "widthProfile", "edit"],
   // WP6.4 — brushes as live stroke styles: the Brushes panel (libraries,
   // Brush Options, width profiles), and the two verbs that need no row.
   ["Draw/Stroke/Brushes…", "brushes", "brushes"],
@@ -185,53 +226,23 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
   ["Draw/Stroke/Remove brush", "removeBrush", "brushes"],
   ["Draw/Stroke/New brush from selection", "newBrush", "brushes"],
 
-  // ── Compound path ──
-  ["Draw/Compound path/Make", "makeCompoundPath", "compound"],
-  ["Draw/Compound path/Release", "releaseCompoundPath", "compound"],
+  // ── Type on a path ──
+  ["Draw/Type on a path/Attach", "attachTextToPath", "edit"],
+  ["Draw/Type on a path/Detach", "detachTextFromPath", "edit"],
 
-  // ── Repeat ──
-  ["Draw/Repeat/Radial", "makeRadialRepeat", "repeat-make"],
-  ["Draw/Repeat/Grid", "makeGridRepeat", "repeat-make"],
-  ["Draw/Repeat/Mirror", "makeMirrorRepeat", "repeat-make"],
-  ["Draw/Repeat/Update", "updateRepeat", "repeat-edit"],
-  ["Draw/Repeat/Expand", "expandRepeat", "repeat-edit"],
-  ["Draw/Repeat/Release", "releaseRepeat", "repeat-edit"],
-
-  // ── Pattern ──
-  ["Draw/Pattern/Make from selection", "makePatternFromSelection", "pattern"],
-  ["Draw/Pattern/Edit tile field", "editPatternField", "pattern"],
-  ["Draw/Pattern/Release", "releasePatternField", "pattern"],
-  ["Draw/Pattern/Save as pattern swatch", "savePatternSwatch", "pattern"],
-
-  // ── Graphic styles ──
-  ["Draw/Graphic style/Save from selection", "saveGraphicStyle", "gs"],
-  ["Draw/Graphic style/Apply", "applyGraphicStyle", "gs"],
-  ["Draw/Graphic style/Redefine", "redefineGraphicStyle", "gs"],
-  ["Draw/Graphic style/Break link", "breakGraphicStyleLink", "gs"],
+  // ── Graphic style ──
+  ["Draw/Graphic style/Save from selection", "saveGraphicStyle", "build"],
+  ["Draw/Graphic style/Apply", "applyGraphicStyle", "build"],
+  ["Draw/Graphic style/Redefine", "redefineGraphicStyle", "build"],
+  ["Draw/Graphic style/Break link", "breakGraphicStyleLink", "build"],
   //    Draw ADR 367 — the library as a file: import and export (no "…":
   //    they raise no panel; the host's file dialog asks the one question).
   ["Draw/Graphic style/Import library", "importGraphicStyles", "gs-library"],
   ["Draw/Graphic style/Export library", "exportGraphicStyles", "gs-library"],
 
-  // ── Symbols ──
-  ["Draw/Symbol/Define from selection", "defineSymbol", "sym"],
-  ["Draw/Symbol/Place instance", "placeSymbolInstance", "sym"],
-  ["Draw/Symbol/Redefine", "redefineSymbol", "sym"],
-  ["Draw/Symbol/Break link", "breakSymbolLink", "sym"],
-  ["Draw/Symbol/Reset transform", "resetSymbolTransform", "sym"],
-  // WP6.8 — engine symbols: Replace symbol (the selected instances draw the
-  // chosen symbol) and Symbol options… (raises the panel's options).
-  ["Draw/Symbol/Replace symbol", "replaceSymbol", "sym"],
-  ["Draw/Symbol/Symbol options…", "symbolOptions", "sym"],
-
-  // ── Live paint ──
-  ["Draw/Live paint/Make", "makeLivePaintGroup", "lp"],
-  ["Draw/Live paint/Regenerate", "regenerateLivePaint", "lp"],
-  ["Draw/Live paint/Release", "releaseLivePaint", "lp"],
-
   // ── Blend ──
-  ["Draw/Blend/Make", "blendSelected", "blend-make"],
-  ["Draw/Blend/Update", "updateBlend", "blend-edit"],
+  ["Draw/Blend/Make", "blendSelected", "build"],
+  ["Draw/Blend/Update", "updateBlend", "build"],
   ["Draw/Blend/Replace spine", "replaceBlendSpine", "blend-spine"],
   ["Draw/Blend/Reverse spine", "reverseBlendSpine", "blend-spine"],
   [
@@ -239,161 +250,295 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
     "reverseBlendFrontToBack",
     "blend-spine",
   ],
-  ["Draw/Blend/Expand", "expandBlend", "blend-edit"],
-  ["Draw/Blend/Release", "releaseBlend", "blend-edit"],
+  ["Draw/Blend/Expand", "expandBlend", "blend-end"],
+  ["Draw/Blend/Release", "releaseBlend", "blend-end"],
 
-  // ── Objects on a path ──
-  ["Draw/Objects on path/Make", "makeObjectsOnPath", "oop"],
-  ["Draw/Objects on path/Update", "updateObjectsOnPath", "oop"],
-  ["Draw/Objects on path/Expand", "expandObjectsOnPath", "oop"],
-  ["Draw/Objects on path/Release", "releaseObjectsOnPath", "oop"],
+  // ── Repeat ──
+  ["Draw/Repeat/Radial", "makeRadialRepeat", "build"],
+  ["Draw/Repeat/Grid", "makeGridRepeat", "build"],
+  ["Draw/Repeat/Mirror", "makeMirrorRepeat", "build"],
+  ["Draw/Repeat/Update", "updateRepeat", "repeat-edit"],
+  ["Draw/Repeat/Expand", "expandRepeat", "repeat-edit"],
+  ["Draw/Repeat/Release", "releaseRepeat", "repeat-edit"],
 
-  // ── Type on a path ──
-  ["Draw/Type on a path/Attach", "attachTextToPath", "top"],
-  ["Draw/Type on a path/Detach", "detachTextFromPath", "top"],
-  // ── Type ▸ Create outlines — the frame's glyphs become compound paths
-  //    (one per colour), the frame goes; protocol 66 (RFI C-69). ──
-  ["Draw/Type/Create outlines", "createOutlines", "type-outlines"],
+  // ── Pattern ──
+  ["Draw/Pattern/Make from selection", "makePatternFromSelection", "build"],
+  ["Draw/Pattern/Edit tile field", "editPatternField", "build"],
+  ["Draw/Pattern/Release", "releasePatternField", "build"],
+  ["Draw/Pattern/Save as pattern swatch", "savePatternSwatch", "build"],
+
+  // ── Symbol ──
+  ["Draw/Symbol/Define from selection", "defineSymbol", "build"],
+  ["Draw/Symbol/Place instance", "placeSymbolInstance", "build"],
+  ["Draw/Symbol/Redefine", "redefineSymbol", "build"],
+  ["Draw/Symbol/Break link", "breakSymbolLink", "build"],
+  ["Draw/Symbol/Reset transform", "resetSymbolTransform", "build"],
+  // WP6.8 — engine symbols: Replace symbol (the selected instances draw the
+  // chosen symbol) and Symbol options… (raises the panel's options).
+  ["Draw/Symbol/Replace symbol", "replaceSymbol", "build"],
+  ["Draw/Symbol/Symbol options…", "symbolOptions", "build"],
+
+  // ── Live paint ──
+  ["Draw/Live paint/Make", "makeLivePaintGroup", "build"],
+  ["Draw/Live paint/Regenerate", "regenerateLivePaint", "build"],
+  ["Draw/Live paint/Release", "releaseLivePaint", "build"],
+
+  // ── Objects on path ──
+  ["Draw/Objects on path/Make", "makeObjectsOnPath", "build"],
+  ["Draw/Objects on path/Update", "updateObjectsOnPath", "build"],
+  ["Draw/Objects on path/Expand", "expandObjectsOnPath", "build"],
+  ["Draw/Objects on path/Release", "releaseObjectsOnPath", "build"],
+
+  // ── Distort and warp — the brief gathers the envelope and puppet
+  //    controls here; they were Object ▸ Puppet warp and Object ▸
+  //    Envelope distort. WP6.7: Puppet warp switches to the tool
+  //    (Illustrator lists no menu row; this one is for finding it).
+  //    WP6.3 (draw ADR 367): Illustrator's Envelope Distort, over the
+  //    engine's effect stack. ──
+  [
+    "Draw/Distort and warp/Puppet warp",
+    "puppetWarpTool",
+    "distort",
+    ["Object/Puppet warp"],
+  ],
+  [
+    "Draw/Distort and warp/Envelope distort/Make with warp",
+    "envelopeMakeWithWarp",
+    "envelope-make",
+    ["Object/Envelope distort/Make with warp"],
+  ],
+  [
+    "Draw/Distort and warp/Envelope distort/Make with mesh",
+    "envelopeMakeWithMesh",
+    "envelope-make",
+    ["Object/Envelope distort/Make with mesh"],
+  ],
+  [
+    "Draw/Distort and warp/Envelope distort/Make with top object",
+    "envelopeMakeWithTopObject",
+    "envelope-make",
+    ["Object/Envelope distort/Make with top object"],
+  ],
+  [
+    "Draw/Distort and warp/Envelope distort/Edit contents",
+    "envelopeEditContents",
+    "envelope-edit",
+    ["Object/Envelope distort/Edit contents"],
+  ],
+  [
+    "Draw/Distort and warp/Envelope distort/Envelope mesh tool",
+    "envelopeMeshTool",
+    "envelope-edit",
+    ["Object/Envelope distort/Envelope mesh tool"],
+  ],
+  [
+    "Draw/Distort and warp/Envelope distort/Expand",
+    "envelopeExpand",
+    "envelope-expand",
+    ["Object/Envelope distort/Expand"],
+  ],
+
+  // ── Perspective — Illustrator's Object ▸ Perspective pair, and the
+  //    drawing grid (it was View ▸ Perspective grid). Show / Hide and
+  //    Lock / Unlock are separate rows: a menu entry carries no checked
+  //    state. ──
+  [
+    "Draw/Perspective/Attach to active plane",
+    "attachToPerspective",
+    "distort",
+    ["Object/Perspective/Attach to active plane"],
+  ],
+  [
+    "Draw/Perspective/Release with perspective",
+    "releaseFromPerspective",
+    "distort",
+    ["Object/Perspective/Release with perspective"],
+  ],
+  [
+    "Draw/Perspective/Perspective grid/Show grid",
+    "perspectiveShowGrid",
+    "persp-show",
+    ["View/Perspective grid/Show grid"],
+  ],
+  [
+    "Draw/Perspective/Perspective grid/Hide grid",
+    "perspectiveHideGrid",
+    "persp-show",
+    ["View/Perspective grid/Hide grid"],
+  ],
+  [
+    "Draw/Perspective/Perspective grid/Lock grid",
+    "perspectiveLockGrid",
+    "persp-lock",
+    ["View/Perspective grid/Lock grid"],
+  ],
+  [
+    "Draw/Perspective/Perspective grid/Unlock grid",
+    "perspectiveUnlockGrid",
+    "persp-lock",
+    ["View/Perspective grid/Unlock grid"],
+  ],
+  [
+    "Draw/Perspective/Perspective grid/One-point perspective",
+    "perspectiveOnePoint",
+    "persp-preset",
+    ["View/Perspective grid/One-point perspective"],
+  ],
+  [
+    "Draw/Perspective/Perspective grid/Two-point perspective",
+    "perspectiveTwoPoint",
+    "persp-preset",
+    ["View/Perspective grid/Two-point perspective"],
+  ],
+  [
+    "Draw/Perspective/Perspective grid/Three-point perspective",
+    "perspectiveThreePoint",
+    "persp-preset",
+    ["View/Perspective grid/Three-point perspective"],
+  ],
+
+  // ── Expand appearance (WP6.3, draw ADR 367): the effect stack baked
+  //    into paths; it was Object ▸ Expand appearance. ──
+  [
+    "Draw/Expand appearance",
+    "expandAppearance",
+    "distort",
+    ["Object/Expand appearance"],
+  ],
+
+  // ── Trace ── the "…" raises the Image Trace panel (presets, options,
+  //    Trace / Re-trace); Re-trace runs with the record's options, a
+  //    direct variant beside it with its own command.
+  ["Draw/Trace image…", "imageTraceOptions", "convert", ["Draw/Image trace…"]],
+  ["Draw/Re-trace image", "retraceImage", "convert"],
+  // ── Rasterize — the selection becomes one image frame (extensions ADR
+  //    338). The "…" raises the Path Options panel's Rasterize section
+  //    (resolution, background). It was Object ▸ Rasterize…. ──
+  ["Draw/Rasterize…", "rasterizeOptions", "convert", ["Object/Rasterize…"]],
+  // WP8.3 — Text to vector: the agent writes an SVG, or a generated picture
+  // is traced. The "…" raises the panel where the prompt is typed.
+  ["Draw/Text to vector…", "textToVectorOptions", "convert"],
 
   // ── Every recipe the selection is a source of (pattern, repeat, blend,
   //    objects on a path, live paint), rebuilt in one go. ──
   ["Draw/Update linked recipes", "updateLinkedRecipes", "recipes"],
+];
 
-  // ── Insert — these MERGE into the host's existing Object menu rather
-  //    than living under Draw, because they mint a new page item and
-  //    that is what Object ▸ Insert already means. Each raises the Path
-  //    Options panel at its section (see "AN ELLIPSIS MEANS PARAMETERS"
-  //    above); the panel's Insert button is what mints the item. ──
-  ["Object/Insert arc…", "insertArcOptions", "plugin-insert"],
-  ["Object/Insert spiral…", "insertSpiralOptions", "plugin-insert"],
-  ["Object/Insert rectangular grid…", "insertRectGridOptions", "plugin-insert"],
-  ["Object/Insert polar grid…", "insertPolarGridOptions", "plugin-insert"],
-  //    WP6.1 part 2 — the Flare tool's dialog, reached from the menu as
-  //    well (a click with the tool raises the same section). Star is the
-  //    host's: Object ▸ Insert star….
-  ["Object/Insert flare…", "insertFlareOptions", "plugin-insert"],
+/** A row in one of the host's own menus: `[path, command suffix, group,
+ *  order, formerPaths]`, at the group and order of the host's section it
+ *  joins (a submenu takes the group and the lowest order of its first
+ *  row; another group would draw a separator). */
+type HostRow = [
+  path: string,
+  suffix: string,
+  group: string,
+  order: number,
+  formerPaths?: readonly string[],
+];
 
-  // ── Rasterize — merges into Object, where Illustrator keeps it: the
-  //    selection becomes one image frame (extensions ADR 338). The "…"
-  //    raises the Path Options panel's Rasterize section (resolution,
-  //    background). ──
-  ["Object/Rasterize…", "rasterizeOptions", "plugin-rasterize"],
-
-  // ── WP6.7 — Puppet Warp (switches to the tool; Illustrator keeps it in
-  //    the Free Transform group, and lists no menu row — this one is for
-  //    finding it), and Illustrator's Object ▸ Perspective pair. ──
-  ["Object/Puppet warp", "puppetWarpTool", "plugin-distort"],
-
-  // ── WP6.3 (draw ADR 367) — Illustrator's Object ▸ Envelope Distort, and
-  //    Object ▸ Expand Appearance, both over the engine's effect stack. ──
+const HOST_MENU_ROWS: HostRow[] = [
+  // ── Insert ▸ More shapes, beside the host's Star…: each mints a new
+  //    page item, and raises the Path Options panel at its section (see
+  //    "AN ELLIPSIS MEANS PARAMETERS" above); the panel's Insert button
+  //    is what mints it. They were Object ▸ Insert arc… and its siblings.
+  //    WP6.1 part 2: the Flare tool's dialog, reached from the menu as
+  //    well (a click with the tool raises the same section). ──
   [
-    "Object/Envelope distort/Make with warp",
-    "envelopeMakeWithWarp",
-    "envelope-make",
+    "Insert/More shapes/Arc…",
+    "insertArcOptions",
+    "shapes",
+    14,
+    ["Object/Insert arc…"],
   ],
   [
-    "Object/Envelope distort/Make with mesh",
-    "envelopeMakeWithMesh",
-    "envelope-make",
+    "Insert/More shapes/Spiral…",
+    "insertSpiralOptions",
+    "shapes",
+    15,
+    ["Object/Insert spiral…"],
   ],
   [
-    "Object/Envelope distort/Make with top object",
-    "envelopeMakeWithTopObject",
-    "envelope-make",
+    "Insert/More shapes/Rectangular grid…",
+    "insertRectGridOptions",
+    "shapes",
+    16,
+    ["Object/Insert rectangular grid…"],
   ],
   [
-    "Object/Envelope distort/Edit contents",
-    "envelopeEditContents",
-    "envelope-edit",
+    "Insert/More shapes/Polar grid…",
+    "insertPolarGridOptions",
+    "shapes",
+    17,
+    ["Object/Insert polar grid…"],
   ],
   [
-    "Object/Envelope distort/Envelope mesh tool",
-    "envelopeMeshTool",
-    "envelope-edit",
-  ],
-  ["Object/Envelope distort/Expand", "envelopeExpand", "envelope-expand"],
-  ["Object/Expand appearance", "expandAppearance", "plugin-expand"],
-  [
-    "Object/Perspective/Attach to active plane",
-    "attachToPerspective",
-    "plugin-perspective",
-  ],
-  [
-    "Object/Perspective/Release with perspective",
-    "releaseFromPerspective",
-    "plugin-perspective",
-  ],
-  // ── View ▸ Perspective grid — merges into the host's View menu, as in
-  //    Illustrator. Show / Hide and Lock / Unlock are separate rows: a
-  //    menu entry carries no checked state. ──
-  ["View/Perspective grid/Show grid", "perspectiveShowGrid", "persp-show"],
-  ["View/Perspective grid/Hide grid", "perspectiveHideGrid", "persp-show"],
-  ["View/Perspective grid/Lock grid", "perspectiveLockGrid", "persp-lock"],
-  ["View/Perspective grid/Unlock grid", "perspectiveUnlockGrid", "persp-lock"],
-  [
-    "View/Perspective grid/One-point perspective",
-    "perspectiveOnePoint",
-    "persp-preset",
-  ],
-  [
-    "View/Perspective grid/Two-point perspective",
-    "perspectiveTwoPoint",
-    "persp-preset",
-  ],
-  [
-    "View/Perspective grid/Three-point perspective",
-    "perspectiveThreePoint",
-    "persp-preset",
+    "Insert/More shapes/Flare…",
+    "insertFlareOptions",
+    "shapes",
+    18,
+    ["Object/Insert flare…"],
   ],
 
-  // ── Select same — merges into Edit, where selection verbs live. ──
-  ["Edit/Select same/Fill", "selectSameFill", "select-same"],
-  ["Edit/Select same/Stroke", "selectSameStroke", "select-same"],
-  ["Edit/Select same/Stroke weight", "selectSameStrokeWeight", "select-same"],
+  // ── Edit ▸ Select same, beside Select all, where selection verbs live. ──
+  ["Edit/Select same/Fill", "selectSameFill", "select", 11],
+  ["Edit/Select same/Stroke", "selectSameStroke", "select", 12],
+  ["Edit/Select same/Stroke weight", "selectSameStrokeWeight", "select", 13],
   //    The tolerance row raises the Path Options panel; the plain row
   //    above stays an exact match (commands/select-same.ts).
   [
     "Edit/Select same/Stroke weight within…",
     "selectSameStrokeWeightOptions",
-    "select-same",
+    "select",
+    14,
   ],
-  ["Edit/Select same/Opacity", "selectSameOpacity", "select-same-more"],
-  ["Edit/Select same/Blending mode", "selectSameBlendMode", "select-same-more"],
-  ["Edit/Select same/Appearance", "selectSameAppearance", "select-same-more"],
+  ["Edit/Select same/Opacity", "selectSameOpacity", "select-same-more", 15],
+  [
+    "Edit/Select same/Blending mode",
+    "selectSameBlendMode",
+    "select-same-more",
+    16,
+  ],
+  [
+    "Edit/Select same/Appearance",
+    "selectSameAppearance",
+    "select-same-more",
+    17,
+  ],
   [
     "Edit/Select same/Graphic style",
     "selectSameGraphicStyle",
     "select-same-more",
+    18,
   ],
   [
     "Edit/Select same/Symbol instance",
     "selectSameSymbolInstance",
     "select-same-more",
+    19,
   ],
-  ["Edit/Select same/Shape kind", "selectSameShapeKind", "select-same-more"],
+  [
+    "Edit/Select same/Shape kind",
+    "selectSameShapeKind",
+    "select-same-more",
+    20,
+  ],
   //    Global Edit selects by GEOMETRY (commands/global-edit.ts): the
   //    selection half of Illustrator's mode, not the mode.
   [
     "Edit/Select same/Geometry (Global Edit)",
     "globalEdit",
     "select-same-geometry",
+    21,
   ],
 
-  // ── Trace ── the "…" raises the Image Trace panel (presets, options,
-  //    Trace / Re-trace); Re-trace runs with the record's options.
-  ["Draw/Image trace…", "imageTraceOptions", "trace"],
-  ["Draw/Re-trace image", "retraceImage", "trace"],
-  // WP8.3 — Text to vector: the agent writes an SVG, or a generated picture
-  // is traced. The "…" raises the panel where the prompt is typed.
-  ["Draw/Text to vector…", "textToVectorOptions", "trace"],
-
-  // ── Colour — Recolor Artwork merges into Edit ▸ Edit colors, where
-  //    Illustrator keeps it; the "…" raises its panel. ──
-  ["Edit/Edit colors/Recolor artwork…", "recolorArtworkOptions", "edit-colors"],
+  // ── Colour — Recolor Artwork in Edit ▸ Edit colors, where Illustrator
+  //    keeps it; the "…" raises its panel. ──
+  ["Edit/Edit colors/Recolor artwork…", "recolorArtworkOptions", "colors", 30],
   [
     "Edit/Edit colors/Generative recolor…",
     "generativeRecolorOptions",
-    "edit-colors",
+    "colors",
+    31,
   ],
 ];
 
@@ -403,16 +548,27 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
  */
 export function contributeMenu(host: BundleHost): Disposable {
   const handles: Disposable[] = [];
-  const perGroup = new Map<string, number>();
-  for (const [path, suffix, group] of ENTRIES) {
-    const n = (perGroup.get(group) ?? 0) + 1;
-    perGroup.set(group, n);
+  let position = 0;
+  for (const [path, suffix, group, formerPaths] of DRAW_MENU) {
+    position += 1;
     handles.push(
       host.contribute.menu({
         path,
         command: `${C}.${suffix}`,
         group,
-        order: n * 10,
+        order: position * 10,
+        formerPaths,
+      }),
+    );
+  }
+  for (const [path, suffix, group, order, formerPaths] of HOST_MENU_ROWS) {
+    handles.push(
+      host.contribute.menu({
+        path,
+        command: `${C}.${suffix}`,
+        group,
+        order,
+        formerPaths,
       }),
     );
   }
@@ -428,6 +584,18 @@ export function contributeMenu(host: BundleHost): Disposable {
 /** Exported for the bundle's own test — the spec asserts every command
  *  named here is one the manifest actually declares, because the host
  *  REFUSES an entry pointing at nothing and a typo would otherwise
- *  surface as a missing menu item at runtime. */
-export const MENU_ENTRIES = ENTRIES;
+ *  surface as a missing menu item at runtime. Every row, `[path, command
+ *  suffix, group, formerPaths]`: the Draw menu's in its order, then the
+ *  host menus'. */
+export const MENU_ENTRIES: readonly Row[] = [
+  ...DRAW_MENU,
+  ...HOST_MENU_ROWS.map(([path, suffix, group, , formerPaths]): Row => [
+    path,
+    suffix,
+    group,
+    formerPaths,
+  ]),
+];
+export const DRAW_MENU_ENTRIES: readonly Row[] = DRAW_MENU;
+export const HOST_MENU_ENTRIES: readonly HostRow[] = HOST_MENU_ROWS;
 export const MENU_COMMAND_PREFIX = C;

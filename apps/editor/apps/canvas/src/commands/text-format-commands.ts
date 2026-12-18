@@ -38,9 +38,7 @@
 import type {
   CommandContribution,
   KeybindingContribution,
-  RouteContribution,
 } from "@paged-media/shell";
-import { placed } from "@paged-media/shell";
 import type { CanvasClient } from "@paged-media/client";
 import {
   TEXT_VERBS,
@@ -355,11 +353,6 @@ export function buildTextFormatCommands(
     },
   }));
 }
-
-/** Type > Format > <verb>. */
-export const TEXT_FORMAT_MENU_ITEMS: RouteContribution[] = ENTRIES.map((e) =>
-  placed(textCommandId(e.verb)),
-);
 
 /** The verbs, for tests. */
 export const TEXT_FORMAT_VERBS = TEXT_VERBS;

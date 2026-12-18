@@ -62,7 +62,7 @@ function Editor(props: PanelProps) {
       <ExportPdfDialog />
       {open && (
         <div data-test-center>
-          <ExportCenterPanel {...props} />
+          <ExportCenterPanel />
         </div>
       )}
       <div data-test-settings>

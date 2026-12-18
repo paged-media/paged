@@ -41,6 +41,7 @@ import {
   CockpitPanelHeader,
   CockpitRow,
   useCollection,
+  useCurrentPage,
 } from "@paged-media/shell";
 import { FieldSelect } from "@paged-media/panel-kit";
 import { formatAddress } from "@paged-media/plugin-sdk";
@@ -78,6 +79,8 @@ const M = defineMessages("app.documentSetupPanel", {
   paperWhite: "Paper white",
   conditions: "Conditions",
   activeSet: "Active set",
+  targetGone:
+    "The page these margins were for is no longer in the document. Choose a page.",
   page: "Page",
   bounds: "Bounds",
   master: "Master",
@@ -237,21 +240,39 @@ export function pageAddress(selfId: string): string {
   return formatAddress({ kind: "page", id: selfId });
 }
 
+/** Margins and columns of one page, or of every page at once. The page
+ *  is the viewed one (Direct Layout 18.11); in Publication setup it is
+ *  pinned to the page viewed when the dialog opened (`pin`), so scrolling
+ *  meanwhile does not move the edit to another page. A pinned page that
+ *  is gone takes the fields away and says why. */
 export function MarginsColumnsPanel() {
+  return <MarginsColumns />;
+}
+
+export function MarginsColumns({ pin = false }: { pin?: boolean }) {
   const strings = useStrings();
   const pages = useCollection<PageSummary>("pages");
+  const viewed = useCurrentPage().pageId;
+  const viewedId = viewed === null ? "" : String(viewed);
+  const [pinned] = useState(viewedId);
   const [pick, setPick] = useState<string>("");
-  const chosen = pick || pages?.[0]?.selfId || "";
+  const chosen = pick || (pin ? pinned : viewedId) || pages?.[0]?.selfId || "";
+  const gone =
+    pages !== null &&
+    chosen !== ALL &&
+    chosen !== "" &&
+    !pages.some((p) => p.selfId === chosen);
   // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
   const targets = useMemo(() => {
-    if (!pages || pages.length === 0) return [];
+    if (!pages || pages.length === 0 || gone) return [];
     if (chosen === ALL) return pages.map((p) => pageAddress(p.selfId));
     return [pageAddress(chosen)];
-  }, [pages, chosen]);
+  }, [pages, chosen, gone]);
   return (
     <div
       data-margins-columns-panel={pages ? "ready" : "loading"}
       data-page-targets={targets.length}
+      data-margins-target={chosen}
     >
       <CockpitPanelHeader title={strings.t(M.marginsAndColumns)} />
       <div className="px-3.5 pb-2">
@@ -259,9 +280,10 @@ export function MarginsColumnsPanel() {
           <FieldSelect
             data-page-select=""
             className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
-            value={chosen}
+            value={gone ? "" : chosen}
             onChange={(e) => setPick(e.target.value)}
           >
+            {gone && <option value="" disabled />}
             {(pages ?? []).map((p) => (
               <option key={p.selfId} value={p.selfId}>
                 {strings.t(M.pageN, { index: p.index })}
@@ -272,6 +294,15 @@ export function MarginsColumnsPanel() {
             )}
           </FieldSelect>
         </CockpitRow>
+        {gone && (
+          <p
+            role="note"
+            data-margins-target-gone=""
+            className="text-[12px] text-muted-foreground"
+          >
+            {strings.t(M.targetGone)}
+          </p>
+        )}
       </div>
       {targets.length > 0 && (
         <SchemaSections

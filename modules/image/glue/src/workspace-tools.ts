@@ -4,7 +4,7 @@
 //
 //   · RULER — drag a line; it stays until the next one (Escape clears).
 //     Shift keeps it to 45° steps. Its length and angle show in the Info
-//     panel and beside the line; Image ▸ Straighten to ruler levels it.
+//     panel and beside the line; Image ▸ Rotate and flip ▸ Straighten to ruler levels it.
 //   · COUNT — a click numbers a mark in the active count group; a drag on
 //     a mark moves it, Alt-click removes it.
 //   · NOTE — a click pins a note (its text is written in the image panel's

@@ -131,7 +131,7 @@ test.describe("UXI-T55 — issues where they are", () => {
     // Markers on the page, on the frame: View ▸ Show issue markers (the
     // switch in Publication health follows it).
     covers(
-      "menu:View/Show issue markers",
+      "menu:View/Editing aids/Show issue markers",
       "command:paged.view.toggleIssueMarkers",
     );
     await clickMenuRow(page, "View/Show issue markers");

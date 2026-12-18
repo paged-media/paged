@@ -26,7 +26,7 @@
 // result is written in ONE batch — one undo step, as one pin drag of the
 // tool is.
 //
-// `puppetWarpTool` is Object ▸ Puppet warp: it switches to the Puppet
+// `puppetWarpTool` is Draw ▸ Distort and warp ▸ Puppet warp: it switches to the Puppet
 // Warp tool. The contract has no "activate a tool" door; the editor's
 // command registry, on the handle a command handler is given, does — it
 // runs the `paged.tool.activate.<id>` command every rail entry has. That

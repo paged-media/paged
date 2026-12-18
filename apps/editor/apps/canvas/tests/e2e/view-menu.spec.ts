@@ -120,7 +120,7 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
     covers(
       "command:paged.view.outline",
       "keybinding:cmd+y→paged.view.outline",
-      "menu:View/Outline view",
+      "menu:View/Preview options/Outline view",
     );
     await openShell(page, { doc: true });
     await blurAll(page);
@@ -156,8 +156,8 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
     covers(
       "command:paged.view.overprintPreview",
       "command:paged.view.pixelPreview",
-      "menu:View/Overprint Preview",
-      "menu:View/Pixel Preview",
+      "menu:View/Preview options/Overprint preview",
+      "menu:View/Preview options/Pixel preview",
     );
     await openShell(page, { doc: true });
     await clickMenuRow(page, "View/Overprint Preview");
@@ -186,11 +186,11 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
       "command:paged.view.smartGuides",
       "command:paged.view.snapToPixel",
       "command:paged.view.pixelGrid",
-      "menu:View/Show grid",
-      "menu:View/Snap to grid",
-      "menu:View/Smart guides",
-      "menu:View/Snap to pixel",
-      "menu:View/Show pixel grid",
+      "menu:View/Grids and snapping/Show grid",
+      "menu:View/Grids and snapping/Snap to grid",
+      "menu:View/Grids and snapping/Smart guides",
+      "menu:View/Grids and snapping/Snap to pixel",
+      "menu:View/Grids and snapping/Show pixel grid",
     );
     await openShell(page, { doc: true });
     await clickMenuRow(page, "View/Show grid");
@@ -287,7 +287,7 @@ test.describe("View menu — view modes, grids, snapping, Rotate View [editor-sh
     page,
   }) => {
     covers(
-      "menu:View/Guides & grid preferences…",
+      "menu:View/Grids and snapping/Guides and grid preferences…",
       "command:paged.view.guidesAndGridPreferences",
     );
     await openShell(page, { doc: true });

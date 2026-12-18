@@ -187,7 +187,7 @@ describe("Color panel over a raster edit context [editor-shell.raster-color-bind
 });
 
 describe("Swatches over a raster edit context [editor-shell.raster-color-binding]", () => {
-  test("a click hands the swatch to the owner's fill well, Alt-click to the stroke well", async () => {
+  test("a press hands the swatch to the owner's fill well; with Stroke chosen, to the stroke well", async () => {
     covers("panel:paged.swatches");
     const o = rasterOwner();
     const h = await mountPanel(SwatchesPanel, {
@@ -195,31 +195,32 @@ describe("Swatches over a raster edit context [editor-shell.raster-color-binding
       scene: richScene,
       bindingProviders: o.registry,
     });
-    const red = h.root.querySelector<HTMLElement>(
-      `[data-swatch-id="${h.scene.red}"] [data-swatch-apply]`,
-    )!;
-    expect(red).not.toBeNull();
-    await h.click(red);
+    const red = () =>
+      h.root.querySelector<HTMLElement>(`[data-swatch-id="${h.scene.red}"]`)!;
+    expect(red()).not.toBeNull();
+    await h.click(red());
     expect(o.writes.at(-1)).toMatchObject({
       path: "frameFillColor",
       value: { type: "colorRef", value: h.scene.red },
     });
-    await h.user.keyboard("{Alt>}");
-    await h.user.click(red);
-    await h.user.keyboard("{/Alt}");
-    await h.settle();
+    await h.click(h.root.querySelector('[data-color-destination="stroke"]')!);
+    await h.click(red());
     expect(o.writes.at(-1)).toMatchObject({
       path: "frameStrokeColor",
       value: { type: "colorRef", value: h.scene.red },
     });
   });
 
-  test("over core a swatch name is not an apply target (the composition's select applies)", async () => {
+  test("over core, with nothing selected, a press writes nothing", async () => {
     covers("panel:paged.swatches");
     const h = await mountPanel(SwatchesPanel, {
       id: "paged.swatches",
       scene: richScene,
     });
-    expect(h.root.querySelector("[data-swatch-apply]")).toBeNull();
+    const from = h.mark();
+    await h.click(
+      h.root.querySelector<HTMLElement>(`[data-swatch-id="${h.scene.red}"]`)!,
+    );
+    expect(h.mutations(from)).toEqual([]);
   });
 });

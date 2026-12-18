@@ -74,13 +74,16 @@ test.describe("doc: Story view and Story Map", () => {
   test("the Story view writes the engine's story as one undo step and gives the canvas back where it was @feat:plugin-doc.outline-panel @level:edge", async ({
     page,
   }) => {
-    covers("command:media.paged.doc.command.storyView", "menu:View/Story view");
+    covers(
+      "command:media.paged.doc.command.storyView",
+      "menu:Type/Stories/Story view",
+    );
     await openUxiFixture(page, "C");
     const before = await camera(page);
     const history = await historyDepth(page);
 
-    // View ▸ Story view: the command, from the menu bar.
-    await clickMenuRow(page, "View/Story view");
+    // Type ▸ Stories ▸ Story view: the command, from the menu bar.
+    await clickMenuRow(page, "Type/Stories/Story view");
     const view = page.locator(`[data-story-view="${UXI_C.storyId}"]`);
     await expect(view).toBeVisible();
     const fields = view.locator("textarea[data-story-paragraph]");
@@ -128,13 +131,13 @@ test.describe("doc: Story view and Story Map", () => {
   }) => {
     covers(
       "command:media.paged.doc.command.storyMap",
-      "menu:View/Story map",
+      "menu:Type/Stories/Story map",
       "command:media.paged.doc.command.nextOverset",
-      "menu:View/Go to next overset story",
+      "menu:Type/Stories/Go to next overset story",
     );
     await openUxiFixture(page, "C");
     const history = await historyDepth(page);
-    await clickMenuRow(page, "View/Story map");
+    await clickMenuRow(page, "Type/Stories/Story map");
     const row = page.locator(`[data-story-map-story="${UXI_C.storyId}"]`);
     await expect(row).toBeVisible();
     const chips = row.locator("[data-story-map-frame]");
@@ -193,7 +196,7 @@ test.describe("doc: Story view and Story Map", () => {
       ).__canvas.client;
       await c.setElementSelection([], "replace");
     });
-    await clickMenuRow(page, "View/Go to next overset story");
+    await clickMenuRow(page, "Type/Stories/Go to next overset story");
     await expect.poll(() => selectedIds(page)).toEqual([UXI_C.second.id.id]);
   });
 });

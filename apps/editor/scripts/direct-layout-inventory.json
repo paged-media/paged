@@ -3952,7 +3952,7 @@
       "reg": "paged.color-group-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:784",
       "delta": "Becomes a drawer in Swatches. Add swatches… with multiselect. Remove from group must look different from Delete."
     },
@@ -3966,7 +3966,7 @@
       "reg": "paged.color-groups",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-groups-panel.tsx",
       "delta": "Becomes collapsible sections in Swatches, with counts, filter and a safe Ungroup."
     },
@@ -4050,7 +4050,7 @@
       "reg": "paged.swatch-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:391",
       "delta": "Attached editor that explains reserved colours. Duplicate. Replacement on delete. Use count probably missing in the engine (unverified)."
     },
@@ -4526,7 +4526,7 @@
       "reg": "paged.script-editor",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "script-editor.tsx",
       "delta": "Draft / Preview / Run; read-only starter. A script dry run is missing; `preview` takes a Mutation (unverified)."
     },
@@ -4568,7 +4568,7 @@
       "reg": "paged.typography",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "typography-panel.tsx",
       "delta": "Line context menu entry. Explicit scope. Invalidate on revision (`lineEvidence` carries it)."
     },
@@ -4582,7 +4582,7 @@
       "reg": "paged.xray",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "xray-panel.tsx",
       "delta": "\"Explain this\" on frame, value and guide. Jump and return."
     },
@@ -4648,7 +4648,7 @@
       "reg": "paged.repl",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "delta": "`data-source`, `data-grid`, `schema-list-demo`, `schema-tree-demo` and `repl` are reachable through the palette, `openPanel` and saved layouts; `devOnly` only hides them from Window. Gate them by profile at registration and label them."
     },
     {
@@ -5333,7 +5333,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC2",
@@ -5342,7 +5342,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC3",
@@ -5351,7 +5351,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC4",
@@ -5369,7 +5369,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-ready",

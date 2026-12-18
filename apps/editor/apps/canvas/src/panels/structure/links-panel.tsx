@@ -42,7 +42,7 @@
 // with `{ link }` — the panel branches on what the row offers, never on
 // who served it.
 
-import { useState, type CSSProperties } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import {
   ListRows,
@@ -86,6 +86,7 @@ import {
   type RelinkReviewState,
 } from "./links/relink-review";
 import { placementElement, usePlacementPages } from "./links/use-link-places";
+import { pickLink, pickedLink, subscribePickedLink } from "./link-focus";
 
 /** The export check's resolution floor (the readiness check's
  *  `LOW_RES_PPI`): the target when the output job names none. */
@@ -166,7 +167,15 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
   const target = usePrintTarget(strings);
   const [view, setView] = useState<View>("placements");
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  // The picked link lives in the editor's scope: "Show in Links" on a
+  // picture picks its frame's link (Direct Layout MN-3).
+  const selected = useSyncExternalStore(
+    (l) => subscribePickedLink(scope, l),
+    () => pickedLink(scope),
+    () => null,
+  );
+  const setSelected = (hostSelfId: string | null) =>
+    pickLink(scope, hostSelfId);
   const [all, setAll] = useState(false);
   const [review, setReview] = useState<RelinkReviewState | null>(null);
   const [busy, setBusy] = useState(false);

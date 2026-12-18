@@ -29,18 +29,14 @@ import {
   PAGED_INSERT_NEW_PAGE,
   PAGED_INSERT_PLACE_IMAGE,
   PAGED_INSERT_RECTANGLE,
-  PAGED_INSERT_TABLE,
   PAGED_INSERT_TEXT_FRAME,
 } from "./ids";
 import { insertApplies } from "./guards";
 import { deletePageApplies, insertAfterLabel } from "./pages";
 import { PLUGIN_INSERT_COMMANDS, pluginInsert } from "./plugin-inserts";
 
-/** Menu projection. The five object inserts head the Object menu
- *  (group "insert", above the arrange/group blocks); "Place…" takes
- *  the File slot its `soon` seam held (order 40, group "place" —
- *  the seam in `cockpit-menus.ts` is retired by this layer, the
- *  honest-stub convention doing its job); "Add page" heads Layout.
+/** Menu projection. The inserts sit in Insert (the brief's 08.03); Place
+ *  image… in File and in Insert; "Add page" and "Delete page" in Layout.
  *  Each item carries the same `when` as its command so the menu greys
  *  where the palette hides. */
 
@@ -52,8 +48,9 @@ export const INSERT_MENU_ITEMS: RouteContribution[] = [
   placed(PAGED_INSERT_RECTANGLE, { when: insertApplies }),
   placed(PAGED_INSERT_ELLIPSE, { when: insertApplies }),
   placed(PAGED_INSERT_LINE, { when: insertApplies }),
-  placed(PAGED_INSERT_TABLE, { when: insertApplies }),
   placed(PAGED_INSERT_PLACE_IMAGE, { when: insertApplies }),
+  // The brief's 08.03: Insert ▸ Place image…, a second route to File's.
+  placed(PAGED_INSERT_PLACE_IMAGE, { when: insertApplies }, "insert"),
   // Direct Layout 15.01 — "Insert page after 7": the row names the page
   // it acts on, the one the Pages module's footer and the key act on.
   placed(PAGED_INSERT_NEW_PAGE, {

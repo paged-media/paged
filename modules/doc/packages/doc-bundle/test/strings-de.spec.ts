@@ -72,10 +72,15 @@ describe("paged.doc in German", () => {
       log: { info() {} },
     } as unknown as BundleHost;
     contributeMenu(host).dispose();
-    expect(paths).toEqual(["Object/Insert Word document…"]);
-    expect(t(`menu.${paths[0]!.split("/")[1]}`)).toBe(
-      "Word-Dokument einfügen…",
-    );
+    expect(paths).toEqual(["Insert/Documents and embeds/Word document…"]);
+    expect(
+      paths[0]!
+        .split("/")
+        .slice(1)
+        .map((s) => t(`menu.${s}`)),
+    ).toEqual(["Dokumente und Einbettungen", "Word-Dokument…"]);
+    // The former path's label still reads in German (search's alias).
+    expect(t("menu.Insert Word document…")).toBe("Word-Dokument einfügen…");
   });
 
   it("writes the page line with German plurals, and English by default", () => {

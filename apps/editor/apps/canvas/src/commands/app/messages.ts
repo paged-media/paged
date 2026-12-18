@@ -55,7 +55,6 @@ export const M = defineMessages("app.appCommands", {
   showTypography: "Typography debugger",
   docs: "Documentation",
   idmlReference: "IDML format reference",
-  reportIssue: "Report an issue…",
   goToPage: "Go to page…",
   noPage: "There is no page {page} in this document.",
   helpScripting: "Help: Scripting the editor",
@@ -71,7 +70,6 @@ export const M = defineMessages("app.appCommands", {
   helpShortcutsWords: "keyboard, shortcut, keys, hotkey, chord, accelerator",
   undoNamed: "Undo {name}",
   redoNamed: "Redo {name}",
-  about: "paged editor · engine {version}",
 });
 
 // The words of this file's menu rows; the shell's menu bar shows each

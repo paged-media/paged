@@ -19,8 +19,8 @@
 
 // PLUGIN MENUS — paged.web (modules/web/packages/web-bundle/src/menu.ts).
 //
-// Seven entries: Object ▸ Insert web frame (filed under Insert ▸ Web
-// frame) and six under the Web menu, which the bar folds into Plugins ▸
+// Seven entries: Insert ▸ Documents and embeds ▸ Web frame (it was Object ▸
+// Insert web frame) and six under the Web menu, which the bar folds into Plugins ▸
 // Web and also shows as a CONTEXT menu while a web frame is selected.
 //
 // The Insert test places a real web frame (and proves one Undo removes it);
@@ -76,21 +76,26 @@ test.describe.serial("plugin menus — paged.web", () => {
     await new Designer(live).selectElements([webFrame!]);
   };
 
-  test("Object/Insert web frame — Insert ▸ Web frame places a web frame and raises its Source panel", async () => {
-    covers("menu:Object/Insert web frame");
-    await expectGreyedAndInert(bare, "Object/Insert web frame");
+  test("Insert/Documents and embeds/Web frame — Insert ▸ Web frame places a web frame and raises its Source panel", async () => {
+    covers("menu:Insert/Documents and embeds/Web frame");
+    await expectGreyedAndInert(bare, "Insert/Documents and embeds/Web frame");
     const out = await clickEntry(
       live,
-      "Object/Insert web frame",
+      "Insert/Documents and embeds/Web frame",
       "media.paged.web.command.insertWebFrame",
     );
     expect(out.shell).toEqual([
       { door: "openPanel", arg: "media.paged.web.panel.source" },
     ]);
-    expect(out.after, "Object/Insert web frame changes the document").not.toBe(
+    expect(
+      out.after,
+      "Insert/Documents and embeds/Web frame changes the document",
+    ).not.toBe(out.before);
+    await expectOneUndoRestores(
+      live,
+      "Insert/Documents and embeds/Web frame",
       out.before,
     );
-    await expectOneUndoRestores(live, "Object/Insert web frame", out.before);
     // Put the frame back for the Web verbs below, and keep its id.
     await runCommand(live, "media.paged.web.command.insertWebFrame");
     await expect

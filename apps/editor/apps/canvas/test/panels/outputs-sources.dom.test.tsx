@@ -92,7 +92,7 @@ const foldScene: SceneBuilder<{ fold: ElementId; pageId: string }> = async ({
       path: "fillColor",
       value: { type: "swatchRef", value: "Color/Black" },
     },
-  } as Mutation).catch(() => undefined);
+  } as unknown as Mutation).catch(() => undefined);
   return { fold, pageId };
 };
 

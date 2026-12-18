@@ -179,7 +179,7 @@ describe("the command and menu projection", () => {
     );
     expect(
       PATHFINDER_MENU_ITEMS.every((m) =>
-        routeAddress(m).startsWith("Object/Pathfinder/"),
+        routeAddress(m).startsWith("Object/Paths/Pathfinder/"),
       ),
     ).toBe(true);
   });
