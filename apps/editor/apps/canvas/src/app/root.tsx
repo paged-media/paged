@@ -73,7 +73,7 @@ import { TOOL_OPTION_DEFAULTS } from "@paged-media/tools";
 // @paged-media/client package boundary defeated Vite's static worker analysis:
 // prod dist shipped a raw un-transpiled `worker.ts` and no wasm (audit D6/E8).
 // See CanvasClientOptions for the full rationale.
-import { storyRangeOf } from "../document/story-range";
+import { storyRanges } from "../document/story-range";
 import CanvasRenderWorker from "../worker/worker.ts?worker";
 import { DEV_TOOLS } from "./build-flags";
 import type { BootGate } from "../plugins/plugin-bundle-loader";
@@ -425,7 +425,7 @@ export function CanvasAppRoot() {
       onSessionRoleChange={instance.role.set}
       bindingProviders={instance.services.bindingProviders}
       objectModel={instance.services.objects.model}
-      storyRanges={storyRangeOf}
+      storyRanges={storyRanges}
       scope={instance.scope}
       ownsPage={instance.ownsPage}
       guardUnload={instance.guardUnload}

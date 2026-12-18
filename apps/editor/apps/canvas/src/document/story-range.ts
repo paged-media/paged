@@ -32,17 +32,19 @@ import {
   fromElementId,
   paragraphTexts,
 } from "@paged-media/plugin-sdk";
-import type { StoryRangeId } from "@paged-media/shell";
+import type { StoryRangeId, StoryRangeResolver } from "@paged-media/shell";
 
 import { rawClient } from "../ui/typing-coalescer";
 
 /** A story's paragraph texts, in body order. */
 type ParagraphTexts = readonly string[];
 
-/** One story's paragraph texts, read at a document revision. */
+/** One story's paragraph texts, read at a document revision; `value` once
+ *  the read has answered. */
 interface TextsRead {
   at: string;
   texts: Promise<ParagraphTexts | null>;
+  value?: ParagraphTexts | null;
 }
 
 // Per editor by construction: keyed by the editor's engine client, one
@@ -90,9 +92,12 @@ export function storyParagraphTexts(
   }
   const kept = byStory.get(storyId);
   if (kept?.at === at) return kept.texts;
-  const texts = readTexts(client, storyId);
-  byStory.set(storyId, { at, texts });
-  return texts;
+  const read: TextsRead = { at, texts: readTexts(client, storyId) };
+  void read.texts.then((value) => {
+    read.value = value;
+  });
+  byStory.set(storyId, read);
+  return read.texts;
 }
 
 /** The paragraph a caret at content `offset` stands in. Its character
@@ -132,6 +137,20 @@ export function storyRangeIn(
   };
 }
 
+/** The story range of a table cell's own text: its offsets as they are
+ *  (`storyRangeOf`). */
+function cellRange(selection: ContentSelection): StoryRangeId {
+  return {
+    kind: "storyRange",
+    id: {
+      story_id: selection.storyId,
+      start: Math.min(selection.start, selection.end),
+      end: Math.max(selection.start, selection.end),
+      cell: selection.cell!,
+    },
+  };
+}
+
 /**
  * The story range a text selection covers, in story characters; null when
  * the story cannot be read. A table cell's own text is addressed by its
@@ -145,22 +164,32 @@ export async function storyRangeOf(
   selection: ContentSelection,
   { fresh = false }: { fresh?: boolean } = {},
 ): Promise<StoryRangeId | null> {
-  if (selection.cell) {
-    return {
-      kind: "storyRange",
-      id: {
-        story_id: selection.storyId,
-        start: Math.min(selection.start, selection.end),
-        end: Math.max(selection.start, selection.end),
-        cell: selection.cell,
-      },
-    };
-  }
+  if (selection.cell) return cellRange(selection);
   const paras = await (fresh
     ? readTexts(client, selection.storyId)
     : storyParagraphTexts(client, selection.storyId));
   return paras ? storyRangeIn(paras, selection) : null;
 }
+
+/** `storyRangeOf`'s answer when it needs no read: the story's texts at
+ *  the open revision have answered already. `undefined` otherwise. */
+export function peekStoryRange(
+  client: CanvasClient,
+  selection: ContentSelection,
+): StoryRangeId | null | undefined {
+  if (selection.cell) return cellRange(selection);
+  const at = revisionOf(client);
+  if (at === null) return undefined;
+  const kept = textsReads.get(rawClient(client))?.get(selection.storyId);
+  if (kept?.at !== at || kept.value === undefined) return undefined;
+  return kept.value ? storyRangeIn(kept.value, selection) : null;
+}
+
+/** The editor's story ranges, as `<PagedShell storyRanges>` takes them. */
+export const storyRanges: StoryRangeResolver = {
+  resolve: (client, selection) => storyRangeOf(client, selection),
+  peek: peekStoryRange,
+};
 
 /** A story range as the engine's address: `storyRange:<story>@<a>..<b>`,
  *  a caret's paragraph as `#<paragraph>` (engine ADR 1098, amendment).

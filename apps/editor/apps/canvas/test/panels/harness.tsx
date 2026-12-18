@@ -118,7 +118,7 @@ import {
   editorObjectsOf,
   type EditorObjects,
 } from "../../src/document/object-model";
-import { storyRangeOf } from "../../src/document/story-range";
+import { storyRanges } from "../../src/document/story-range";
 import {
   EngineWorker,
   headlessEngine,
@@ -436,7 +436,7 @@ export function ShellProviders({
                               <FormattingAffectsProvider>
                                 <SelectionProvider>
                                   <ContentSelectionProvider>
-                                    <StoryRangeProvider resolver={storyRangeOf}>
+                                    <StoryRangeProvider resolver={storyRanges}>
                                       <OverlaySignalsProvider>
                                         <GuideDragProvider>
                                           <ThreadingProvider>

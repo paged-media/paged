@@ -78,6 +78,7 @@ import {
   type ModelDump,
 } from "@paged-media/test-kit/headless";
 
+import { storyRanges } from "../../src/document/story-range";
 import { CanvasPanel } from "../../src/panels/canvas/canvas-panel";
 import { usePathEditMode } from "../../src/ui/usePathEditMode";
 import { layoutPages } from "../../src/ui/layout";
@@ -204,6 +205,7 @@ export async function mountCanvas(
         modes={MODES}
         initialMode="design"
         canvasComponent={CanvasPanel}
+        storyRanges={storyRanges}
         {...(profile
           ? {
               regions: profile.regions,

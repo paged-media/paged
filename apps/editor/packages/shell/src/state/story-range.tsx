@@ -56,13 +56,24 @@ import { useCanvasClient } from "./canvas-client-context";
  *  it stands in (engine ADR 1098, amendment), or a table cell's own text. */
 export type StoryRangeId = Extract<ElementId, { kind: "storyRange" }>;
 
-/** The story range a text selection covers; `null` when the story cannot
- *  be read. The app's is plugin-sdk's conversion over the story's text,
- *  read once per story and document revision. */
-export type StoryRangeResolver = (
-  client: CanvasClient,
-  selection: ContentSelection,
-) => Promise<StoryRangeId | null>;
+/** The app's conversion of a text selection to its story range:
+ *  plugin-sdk's over the story's text, read once per story and document
+ *  revision. */
+export interface StoryRangeResolver {
+  /** The story range `selection` covers; `null` when the story cannot be
+   *  read. */
+  resolve(
+    client: CanvasClient,
+    selection: ContentSelection,
+  ): Promise<StoryRangeId | null>;
+  /** The same answer at once when it needs no question to the engine (the
+   *  story's text at the open revision was read already); `undefined`
+   *  when it does. */
+  peek(
+    client: CanvasClient,
+    selection: ContentSelection,
+  ): StoryRangeId | null | undefined;
+}
 
 const Context = createContext<StoryRangeResolver | null>(null);
 
@@ -88,19 +99,6 @@ export function unconvertedStoryRange(
   };
 }
 
-/** The resolver a handler converts with when it writes (the hook below is
- *  for what renders). */
-export function useStoryRangeResolver(): StoryRangeResolver {
-  return useContext(Context) ?? resolveUnconverted;
-}
-
-function resolveUnconverted(
-  _client: CanvasClient,
-  selection: ContentSelection,
-): Promise<StoryRangeId> {
-  return Promise.resolve(unconvertedStoryRange(selection));
-}
-
 /** What `useStoryRange` keys a selection by. */
 function keyOf(selection: ContentSelection): string {
   return JSON.stringify([
@@ -116,9 +114,11 @@ function keyOf(selection: ContentSelection): string {
  * `null` without a selection, while the first range of a story is read,
  * and when the story cannot be read.
  *
- * While the range of a new selection is read, the last one of the same
- * story stands: a key typed or a property written does not flash the
- * panels empty. An answer that comes late (the selection moved, the
+ * A range the resolver knows at once is there at once, from the first
+ * render of a consumer mounted later (a field moving into More keeps its
+ * target). While the range of a new selection is read, the last one of
+ * the same story stands: a key typed or a property written does not flash
+ * the panels empty. An answer that comes late (the selection moved, the
  * document changed or a newer question was asked) is dropped.
  */
 export function useStoryRange(
@@ -130,7 +130,13 @@ export function useStoryRange(
   const [answer, setAnswer] = useState<{
     key: string;
     range: StoryRangeId | null;
-  } | null>(null);
+  } | null>(() => {
+    const known =
+      key !== null && selection && resolver
+        ? resolver.peek(client, selection)
+        : undefined;
+    return key !== null && known !== undefined ? { key, range: known } : null;
+  });
   // Nothing selected: no answer (set while rendering, not from an effect).
   if (key === null && answer !== null) setAnswer(null);
   useEffect(() => {
@@ -149,18 +155,26 @@ export function useStoryRange(
     };
     let live = true;
     let question = 0;
+    const settle = (range: StoryRangeId | null) => {
+      const json = JSON.stringify(range);
+      setAnswer((prev) =>
+        prev?.key === key && JSON.stringify(prev.range) === json
+          ? prev
+          : { key, range },
+      );
+    };
     const ask = () => {
       const n = ++question;
+      const known = resolver.peek(client, asked);
+      if (known !== undefined) {
+        settle(known);
+        return;
+      }
       const at = revisionOf(client);
-      void resolver(client, asked).then(
+      void resolver.resolve(client, asked).then(
         (range) => {
           if (!live || n !== question || revisionOf(client) !== at) return;
-          const json = JSON.stringify(range);
-          setAnswer((prev) =>
-            prev?.key === key && JSON.stringify(prev.range) === json
-              ? prev
-              : { key, range },
-          );
+          settle(range);
         },
         () => {
           /* the next change asks again */

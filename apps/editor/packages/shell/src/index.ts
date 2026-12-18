@@ -444,7 +444,6 @@ export {
   StoryRangeProvider,
   unconvertedStoryRange,
   useStoryRange,
-  useStoryRangeResolver,
   type StoryRangeId,
   type StoryRangeResolver,
 } from "./state/story-range";
