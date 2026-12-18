@@ -4876,5 +4876,7 @@
   "app.pictureAdjustEach.none": "Keine Korrekturen",
   "app.pictureAdjustEach.pending": "Neue Korrektur",
   "app.pictureAdjustEach.replace": "Alle Stapel ersetzen …",
-  "app.pictureAdjustEach.unread": "Seine Korrekturen konnten nicht gelesen werden."
+  "app.pictureAdjustEach.unread": "Seine Korrekturen konnten nicht gelesen werden.",
+  "app.templateSubmitGate.fillRequired": "{count, plural, one {# Pflichtfeld} other {# Pflichtfelder}} ausfüllen",
+  "app.templateSubmitGate.makeFit": "Den Text einpassen: {count, plural, one {# Feld läuft} other {# Felder laufen}} über den Rahmen hinaus"
 }

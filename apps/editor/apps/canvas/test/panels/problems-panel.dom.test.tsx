@@ -23,9 +23,7 @@
 // `host.diagnostics.set` does.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { deflateSync } from "node:zlib";
 import type { ElementId, Mutation } from "@paged-media/client";
-import { crc32 } from "@paged-media/helpers";
 import { covers } from "@paged-media/test-kit";
 
 import { ProblemsPanel } from "../../src/panels/review/problems-panel";
@@ -39,6 +37,7 @@ import { usePublicationIssuesSource } from "../../src/issues/publication-issues"
 import { richScene } from "./fixtures";
 import { OVERSET, checksDocument, withInter } from "./support/checks";
 import { structureIdml } from "./support/structure";
+import { greyPng } from "./support/png";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(() => {
@@ -56,41 +55,6 @@ function WithIssuesAndFeedback() {
   useFeedbackWiring();
   usePublicationIssuesSource();
   return <ProblemsPanel />;
-}
-
-const pngChunk = (type: string, data: Uint8Array) => {
-  const out = new Uint8Array(12 + data.length);
-  const view = new DataView(out.buffer);
-  view.setUint32(0, data.length);
-  out.set(new TextEncoder().encode(type), 4);
-  out.set(data, 8);
-  view.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
-  return out;
-};
-
-/** A real grey PNG, `width` × `height` (the engine decodes what it is
- *  given, and a fit needs the picture's pixel size). */
-function greyPng(width: number, height: number): Uint8Array {
-  const raw = new Uint8Array((width + 1) * height);
-  for (let y = 0; y < height; y++) raw.fill(128, y * (width + 1) + 1);
-  const head = new Uint8Array(13);
-  const hv = new DataView(head.buffer);
-  hv.setUint32(0, width);
-  hv.setUint32(4, height);
-  head.set([8, 0, 0, 0, 0], 8);
-  const parts = [
-    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
-    pngChunk("IHDR", head),
-    pngChunk("IDAT", new Uint8Array(deflateSync(raw))),
-    pngChunk("IEND", new Uint8Array()),
-  ];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
 }
 
 const mount = () =>

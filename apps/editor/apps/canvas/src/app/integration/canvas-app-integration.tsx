@@ -95,7 +95,7 @@ export function CanvasAppIntegration() {
   useRememberLastDocument();
   useReopenLastDocument();
 
-  useHostWiring(instance, registries);
+  useHostWiring(instance, registries, client);
   useJournalWiring(instance, registries, client, handle);
   // ADR-012 Tier 1 — the MENU path of the undo routing (the controller
   // owns the keyboard chords): while a modal context declares undo
