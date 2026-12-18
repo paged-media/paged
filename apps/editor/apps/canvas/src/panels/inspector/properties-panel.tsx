@@ -62,6 +62,11 @@ import { frameFittingComposition } from "../geometry/frame-fitting.composition";
 import { objectTransformComposition } from "../geometry/object-transform.composition";
 import { ParagraphSection } from "../type/paragraph-panel";
 import { strokeComposition } from "../appearance/stroke.composition";
+import {
+  OutputSection,
+  PathsSection,
+  useOutputBadges,
+} from "../output/output-section";
 import { AnchorPointsSection } from "./anchor-points-section";
 import {
   ShapeSuggestionsSection,
@@ -218,6 +223,9 @@ export function PropertiesPanel() {
       : null;
   const shapeFacts = useShapeFacts(shapeTarget);
   const shapeSuggestions = useShapeSuggestions(shapeFacts);
+  // Direct Layout 22.03 — the output exceptions badge the Output section's
+  // header, so they show while it is closed.
+  const outputBadges = useOutputBadges();
 
   // The sections, in the order they are offered (grouped when shown).
   const sections: SectionDef[] = [];
@@ -352,6 +360,27 @@ export function PropertiesPanel() {
         />
       ),
     });
+  }
+  if (hasElement && kind !== "points") {
+    sections.push(
+      {
+        id: "output",
+        group: "frame",
+        level: "advanced",
+        title: strings.t(M.sectionOutput),
+        body: <OutputSection />,
+        keywords: strings.t(M.kwOutput),
+        badges: outputBadges,
+      },
+      {
+        id: "paths",
+        group: "frame",
+        level: "advanced",
+        title: strings.t(M.sectionPaths),
+        body: <PathsSection />,
+        keywords: strings.t(M.kwPaths),
+      },
+    );
   }
   if (hasContent && kind !== "text") typeSections();
 

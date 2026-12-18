@@ -65,12 +65,12 @@ describe("UXI-PNL-001 — Properties search finds a property by its words", () =
     covers("panel:paged.properties");
     const h = await mount();
     await h.select([h.scene.rect]);
-    expect(visible(h)).toEqual(["object", "stroke"]);
+    expect(visible(h)).toEqual(["object", "stroke", "output", "paths"]);
     await find(h, "border");
     expect(visible(h)).toEqual(["stroke"]);
     expect(section(h, "stroke")!.hasAttribute("data-search-match")).toBe(true);
     await find(h, "");
-    expect(visible(h)).toEqual(["object", "stroke"]);
+    expect(visible(h)).toEqual(["object", "stroke", "output", "paths"]);
   });
 
   test("a field label is found and marked, and Enter goes to its field", async () => {
@@ -124,7 +124,7 @@ describe("UXI-PNL-001 — Properties search finds a property by its words", () =
     ).toContain("zzzz");
     await h.user.type(search(h), "{Escape}");
     expect(search(h).value).toBe("");
-    expect(visible(h)).toEqual(["object", "stroke"]);
+    expect(visible(h)).toEqual(["object", "stroke", "output", "paths"]);
   });
 });
 
