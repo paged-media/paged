@@ -58,16 +58,6 @@ const SEAMS = [
   { text: "Update link — awaiting engine support", op: "updateLink" },
   { text: "Relink history — awaiting engine support", op: "relinkAsset" },
   { text: "Go to link — awaiting engine support", op: "revealLink" },
-  { text: "New condition — awaiting engine support", op: "createCondition" },
-  { text: "Filter — awaiting engine support", op: "setConditionFilter" },
-  {
-    text: "Clear override — awaiting engine support",
-    op: "clearStyleOverride",
-  },
-  {
-    text: "Redefine style from selection — awaiting engine support",
-    op: "redefineStyle",
-  },
   {
     text: "Lock aspect — awaiting engine support",
     reason:
