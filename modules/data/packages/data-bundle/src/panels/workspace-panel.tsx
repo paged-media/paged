@@ -29,12 +29,14 @@
 
 import {
   useId,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
   type ReactElement,
 } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
+import { useContainerWidth } from "@paged-media/panel-kit";
 
 import type { DataSourceSession } from "../session";
 import {
@@ -49,6 +51,7 @@ import { OutputCheck } from "./output-check";
 import { ReviewList, type ReviewPosition } from "./review-list";
 import { makeBindingsPanel } from "./bindings-panel";
 import { WorkflowSteps } from "./data-workflow";
+import { compactSteps, StepSelector } from "./step-selector";
 import { makeDatasetPanel } from "./dataset-panel";
 import { OutputScope } from "./output-scope";
 import { makePaginationPanel } from "./pagination-panel";
@@ -103,18 +106,36 @@ export function makeWorkspacePanel(
       },
     );
     const body = useId();
+    // A narrow dock shows one step selector, a wide panel the six tabs
+    // (Direct Layout 30.01).
+    const frame = useRef<HTMLDivElement>(null);
+    const narrow = compactSteps(useContainerWidth(frame));
     return (
-      <div style={wrap} data-data-workspace={step}>
-        <WorkflowSteps
-          states={states}
-          selected={step}
-          controls={body}
-          onGo={setStep}
-        />
+      <div
+        ref={frame}
+        style={wrap}
+        data-data-workspace={step}
+        data-data-steps={narrow ? "selector" : "tabs"}
+      >
+        {narrow ? (
+          <StepSelector
+            states={states}
+            selected={step}
+            onGo={setStep}
+            id={`${body}-selector`}
+          />
+        ) : (
+          <WorkflowSteps
+            states={states}
+            selected={step}
+            controls={body}
+            onGo={setStep}
+          />
+        )}
         <div
-          role="tabpanel"
+          role={narrow ? "group" : "tabpanel"}
           id={body}
-          aria-labelledby={`${body}-tab-${step}`}
+          aria-labelledby={narrow ? `${body}-selector` : `${body}-tab-${step}`}
           style={wrap}
         >
           {step === "connect" && <Sources />}

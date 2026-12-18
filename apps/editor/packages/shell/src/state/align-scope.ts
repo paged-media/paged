@@ -51,6 +51,11 @@ export interface AlignScopeState {
    *  aligns against (the interaction spec's UXI-SEL-018, D-07: the
    *  preview reflects the reference). */
   previewing?: boolean;
+  /** "Use spacing" (InDesign's): distributing keeps this gap, in points,
+   *  instead of deriving it. The Align panel and the control bar share it
+   *  (Direct Layout 09.08). */
+  useSpacing?: boolean;
+  spacing?: number;
 }
 
 /** This editor's Align scope and key object. */
@@ -73,6 +78,25 @@ export function effectiveKeyObject(
   if (state.key && selection.some((id) => sameId(id, state.key!)))
     return state.key;
   return selection[0] ?? null;
+}
+
+/** The key the user chose has left the selection: aligning to the key
+ *  object waits until another key is chosen, rather than falling back to
+ *  an object the user did not pick (Direct Layout 09.08). */
+export function keyObjectPaused(
+  state: AlignScopeState,
+  selection: readonly ElementId[],
+): boolean {
+  return (
+    state.to === "keyObject" &&
+    state.key !== null &&
+    !selection.some((id) => sameId(id, state.key!))
+  );
+}
+
+/** The fixed spacing a distribute sends, or none. */
+export function alignSpacingOf(state: AlignScopeState): number | null {
+  return state.useSpacing ? (state.spacing ?? 0) : null;
 }
 
 /** A plain click on `hit` in key-object mode: makes it the key when it is

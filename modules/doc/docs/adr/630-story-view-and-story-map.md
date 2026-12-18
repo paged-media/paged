@@ -84,3 +84,15 @@ frames.
   picture. Thread lines and overset markers on the page stay the editing aids of editor ADR 1212.
 - The view sets text in one face; the layout's typography stays the Layout view's. Tables,
   anchored frames and notes are paragraphs of text here (their characters), not drawn.
+
+## Amendment (2026-12-18): the map reads the Stories panel's facts (Direct Layout 26.06)
+
+The map reads what the host's Stories panel reads (editor Direct Layout 15.02): the pages
+collection's printed folio (`name`, "vi"), not the page index plus one. Each frame is a tab stop
+named by its order, its place in the thread and its folio ("Frame 2 · Continuation · p. vi"); the
+arrow keys move along a thread. All, Overset and Unplaced filter the list, Find by opening words
+searches it, and the summary counts the stories that need space. An overset story's Go to the last
+frame selects that frame and shows its page. The Story view opened from a frame returns to the
+layout with that frame selected again. `test/panels/story-map.dom.test.tsx` holds the acceptance on
+the real engine. Residual: the overset word count ("18 words overset") needs the overflow's extent,
+which the contract's story summary does not carry; the map says "Overset" without a count.

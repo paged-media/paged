@@ -64,6 +64,14 @@ export interface BindingRef {
 
 export type SchemaGate = boolean | BindingRef;
 
+// ------------------------------------------------ v1.3: renderer v2 values
+//
+// plugin-api schema v1.3 (mirrored): text and numbers a schema shows read
+// as written or off a published binding — the same lookup a gate is.
+
+export type SchemaText = string | { bind: string };
+export type SchemaNumber = number | { bind: string };
+
 // ---------------------------------------------------------------- lists
 //
 // B-01 list widget + G3 apply-entity write — the schema's COLLECTION
@@ -135,6 +143,23 @@ export interface SchemaListAction {
    *  `applyEntity` actions additionally disable while the target
    *  selection is empty — the honest no-write-path rule). */
   enabled?: SchemaGate;
+  /** v1.3 — the action Enter runs on the highlighted row (the first one
+   *  whose gate holds). */
+  primary?: SchemaGate;
+}
+
+/** v1.3 — a search field over a list's rows. */
+export interface SchemaListSearch {
+  placeholder: string;
+  fields?: readonly string[];
+}
+
+/** v1.3 — one-of filter segments over one row field. */
+export interface SchemaListFilter {
+  field: string;
+  label: string;
+  all: string;
+  options: readonly { value: string; label: string }[];
 }
 
 // ------------------------------------------------------- v1.2: tree rows
@@ -309,6 +334,48 @@ export interface SchemaListSpec {
   reorder?: SchemaListReorder;
   /** ADDITIVE (v1.2) — double-click a row label to rename it. */
   rename?: SchemaListRename;
+  /** v1.3 — a search field over the rows. */
+  search?: SchemaListSearch;
+  /** v1.3 — filter segments over one row field. */
+  filter?: SchemaListFilter;
+}
+
+/** v1.3 — a command row's spec (widget `paged.command`). */
+export interface SchemaCommandSpec {
+  command: string;
+  label: string;
+  payload?: unknown;
+  payloadBind?: string;
+  primary?: boolean;
+  input?: {
+    label: string;
+    min?: SchemaNumber;
+    max?: SchemaNumber;
+    rangeMessage?: string;
+    field?: string;
+    initial?: SchemaNumber;
+  };
+}
+
+/** v1.3 — one choice of a `thumbnails` row. */
+export interface SchemaChoice {
+  value: string;
+  label: string;
+  detail?: string;
+  image?: string;
+}
+
+/** v1.3 — a duration row's units. */
+export interface PropertyTimeUnits {
+  stored: "ms" | "s";
+  shown: "ms" | "s";
+}
+
+/** v1.3 — a nullable value read as "never" when null. */
+export interface PropertyNever {
+  label: string;
+  toggle: string;
+  onValue?: number;
 }
 
 export interface PanelSchemaWidgetRow {
@@ -318,6 +385,12 @@ export interface PanelSchemaWidgetRow {
   /** ADDITIVE (v1.1) — present iff `widget` is the list widget
    *  (`paged.list`). Scalar rows ignore it. */
   list?: SchemaListSpec;
+  /** v1.3 — the leaf's `text` read off a published binding. */
+  text?: SchemaText;
+  /** v1.3 — present iff `widget` is the command row (`paged.command`). */
+  command?: SchemaCommandSpec;
+  /** v1.3 — more words a panel search finds the row by. */
+  terms?: readonly string[];
   visible?: SchemaGate;
   enabled?: SchemaGate;
   field?: undefined;
@@ -338,7 +411,7 @@ export interface PanelSchemaPropertyRow {
   path: string;
   kind?: string;
   label?: string;
-  style?: "select" | "segments" | "collection";
+  style?: "select" | "segments" | "collection" | "thumbnails";
   options?: readonly { value: string; label?: string; icon?: string }[];
   bindable?: boolean;
   /** §12.8 — a STRUCT path: the fields shown, in order. */
@@ -348,6 +421,12 @@ export interface PanelSchemaPropertyRow {
   props?: Record<string, unknown>;
   visible?: SchemaGate;
   enabled?: SchemaGate;
+  /** v1.3 — renderer v2 presentation (plugin-api mirrored). */
+  choices?: { bind: string };
+  time?: PropertyTimeUnits;
+  never?: PropertyNever;
+  readOnly?: boolean;
+  terms?: readonly string[];
   widget?: undefined;
   value?: undefined;
   list?: undefined;
@@ -366,6 +445,27 @@ export interface PanelSchemaSection {
   collapsible?: boolean;
   rows: PanelSchemaRow[];
   visible?: SchemaGate;
+  /** v1.3 — renderer v2 (plugin-api mirrored). */
+  id?: string;
+  detail?: SchemaText;
+  defaultOpen?: boolean;
+  changed?: SchemaGate;
+  active?: SchemaGate;
+}
+
+/** v1.3 — the sticky identity header. */
+export interface PanelSchemaHeader {
+  title: SchemaText;
+  detail?: SchemaText;
+  scope?: SchemaText;
+  visible?: SchemaGate;
+}
+
+/** v1.3 — changed-first order, views and search. */
+export interface PanelSchemaArrange {
+  changedFirst?: boolean;
+  views?: { changed: string; all: string };
+  search?: { placeholder: string };
 }
 
 export interface PanelSchema {
@@ -375,6 +475,8 @@ export interface PanelSchema {
   defaultDock?: "left" | "right" | "top" | "bottom" | "center";
   defaultGroup?: string;
   sections: PanelSchemaSection[];
+  header?: PanelSchemaHeader;
+  arrange?: PanelSchemaArrange;
 }
 
 /** The publish-bindings door the renderer subscribes to (the

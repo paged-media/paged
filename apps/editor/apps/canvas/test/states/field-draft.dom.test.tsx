@@ -41,12 +41,14 @@ import { addr, len, set, text } from "../panels/support/frames";
 afterEach(unmountAll);
 
 /** "Hello world / Second paragraph": "Hello" at 106 pt leading, "Second"
- *  at 14 pt; the frame is named Headline. */
+ *  at 14 pt; the frame is named Headline. "Second" is story characters
+ *  11..17, content offsets 12..18 (the break counts one): the ranges
+ *  address characters, the selection takes content offsets. */
 const scene: SceneBuilder<TextScene> = async (ctx) => {
   const s = await textScene(ctx);
   const m = (mutation: unknown) => apply(ctx.client, mutation as Mutation);
   await m(set(`storyRange:${s.storyId}@0..5`, "characterLeading", len(106)));
-  await m(set(`storyRange:${s.storyId}@12..18`, "characterLeading", len(14)));
+  await m(set(`storyRange:${s.storyId}@11..17`, "characterLeading", len(14)));
   await m(set(addr(s.textFrame), "itemName", text("Headline")));
   return s;
 };
@@ -83,7 +85,7 @@ function FrameName() {
 }
 
 const hello = (h: H) => `storyRange:${h.scene.storyId}@0..5`;
-const second = (h: H) => `storyRange:${h.scene.storyId}@12..18`;
+const second = (h: H) => `storyRange:${h.scene.storyId}@11..17`;
 const undoLen = async (h: H) => (await h.client.undoLog(0)).undoLen;
 const view = (h: H, which: "bar" | "inspector") =>
   h.root.querySelector<HTMLElement>(

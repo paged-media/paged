@@ -40,3 +40,14 @@ turned box, a mirror undone, so X and Y read where the chosen point is on the pa
 resize about that point for a rectangle, ellipse or text frame that is turned or mirrored but not
 sheared: the inner box is written, the transform kept, and the point stays where it was. Several
 items, a group or a sheared item read the selection's page box, and W and H are read-only there.
+
+## Amendment (2026-12-18): a turn about the reference point (Direct Layout 18.16)
+
+Amended 2026-12-18: the Transform panel (`paged.object-transform`, titled Transform; Object
+stays a finder alias) labels the object's own size, Object size, apart from Page bounds, the
+page-aligned box it covers, so a turned frame no longer reads as resized. A rotation typed in
+the panel or in the control bar's Rotation turns one item about the editor's one reference
+point: the angle (`frameRotationAngle`) and the turned transform (`moveFrame`) go as one batch,
+one undo step, because the engine's angle write turns about the item's inner origin. A group or
+several items keep the plain angle write. Reset rotation and Reset scale are in the panel; see
+ADR 1248.

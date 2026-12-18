@@ -129,7 +129,8 @@ export function makeSlideMaster(
     const [masters, setMasters] = React.useState<MasterSpread[] | null>(null);
     const [selected, setSelected] = React.useState<string | null>(null);
     const [phType, setPhType] = React.useState<string>("body");
-    const [size, setSize] = React.useState<string>("");
+    const [size, setSize] = React.useState<number | null>(null);
+    const NumericField = host.widgets.NumericField;
     const [fontStyle, setFontStyle] = React.useState<string>("");
     const [styled, setStyled] = React.useState<string | null>(null);
     const [, repaint] = React.useReducer((n: number) => n + 1, 0);
@@ -359,14 +360,14 @@ export function makeSlideMaster(
               >
                 <label>
                   {t(MASTERS.textSize)}{" "}
-                  <input
-                    data-master="style-size"
-                    type="number"
-                    min={1}
-                    style={{ width: 60 }}
-                    value={size}
-                    onChange={(e) => setSize(e.target.value)}
-                  />
+                  <span data-master="style-size">
+                    <NumericField
+                      value={size}
+                      min={1}
+                      ariaLabel={t(MASTERS.textSize)}
+                      onCommit={(v) => setSize(v)}
+                    />
+                  </span>
                 </label>
                 <label>
                   {t(MASTERS.textStyle)}{" "}
@@ -386,12 +387,10 @@ export function makeSlideMaster(
                 <button
                   type="button"
                   data-master="style-apply"
-                  disabled={size === "" && fontStyle === ""}
+                  disabled={size === null && fontStyle === ""}
                   onClick={() =>
                     void placeholderStyleMutation(host, current, ph, {
-                      ...(size !== "" && Number(size) > 0
-                        ? { size: Number(size) }
-                        : {}),
+                      ...(size !== null && size > 0 ? { size } : {}),
                       ...(fontStyle !== "" ? { fontStyle } : {}),
                     }).then(mutate)
                   }

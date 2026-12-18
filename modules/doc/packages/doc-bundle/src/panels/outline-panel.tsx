@@ -62,7 +62,18 @@ export interface OutlinePanelActions {
    *  is). Absent → the host cannot navigate, and headings are plain rows.
    *  Resolves false when the heading is not on the page any more. */
   revealHeading?: (text: string, occurrence: number) => Promise<boolean>;
+  /** The printed folio of the page in view (after a heading is shown). */
+  pageInView?: () => Promise<string | null>;
+  /** Save the open document as a Paged copy; absent without a save door. */
+  saveCopy?: () => Promise<boolean>;
 }
+
+/** "First occurrence" … for a heading whose words repeat. */
+const OCCURRENCE = [
+  OUTLINE.occurrenceFirst,
+  OUTLINE.occurrenceSecond,
+  OUTLINE.occurrenceThird,
+];
 
 /** The menu's verb, used everywhere a document is placed (a message key). */
 export const INSERT_LABEL = OUTLINE.insert;
@@ -212,6 +223,18 @@ function CappedList<T>({
   );
 }
 
+const sticky: React.CSSProperties = {
+  position: "sticky",
+  top: 0,
+  zIndex: 1,
+  background: "var(--pg-panel, var(--pg-bg, #ffffff))",
+  paddingBottom: 6,
+};
+const warnLine: React.CSSProperties = {
+  fontSize: 12,
+  color: "var(--pg-warning-fg, var(--pg-warning, #b54708))",
+};
+
 export function makeOutlinePanel(
   store: DocStore,
   actions: OutlinePanelActions,
@@ -223,6 +246,14 @@ export function makeOutlinePanel(
     const live = useLive(store, subscribeOf);
     const doc = live.get();
     const notice = live.notice();
+    // Direct Layout 26.01 — the heading search, and where the last heading
+    // shown landed.
+    const [query, setQuery] = React.useState("");
+    const [landed, setLanded] = React.useState<{
+      index: number;
+      folio: string | null;
+    } | null>(null);
+    const [open, setOpen] = React.useState<ReadonlySet<number>>(new Set());
 
     if (!doc) {
       return (
@@ -256,54 +287,121 @@ export function makeOutlinePanel(
         data-doc-panel="ready"
       >
         {notice && <Notice notice={notice} />}
-        {/* Document */}
-        <div style={rowStyle}>
-          <strong style={{ flex: 1, ...ellipsis }} title={doc.fileName}>
-            {doc.fileName}
-          </strong>
-          {doc.frameId != null && (
-            <button
-              type="button"
-              data-doc-select-frame
-              title={t(OUTLINE.selectFrameTitle)}
-              onClick={() => actions.selectFrame(doc.frameId)}
-            >
-              {t(OUTLINE.selectFrame)}
-            </button>
-          )}
+        {/* Document — the filename with what export does beside it, kept
+            in view while the outline scrolls (Direct Layout 26.01). */}
+        <div style={sticky} data-doc-header>
+          <div style={rowStyle}>
+            <strong style={{ flex: 1, ...ellipsis }} title={doc.fileName}>
+              {doc.fileName}
+            </strong>
+            {doc.frameId != null && (
+              <button
+                type="button"
+                data-doc-select-frame
+                title={t(OUTLINE.selectFrameTitle)}
+                onClick={() => actions.selectFrame(doc.frameId)}
+              >
+                {t(OUTLINE.selectFrame)}
+              </button>
+            )}
+          </div>
+          <div style={note} data-doc-summary>
+            {counts.join(" · ")}
+          </div>
+          <div style={note}>{summary.pageLine}</div>
+          <div
+            data-doc-readiness={saveBackLive ? "live" : "verbatim"}
+            role={saveBackLive ? undefined : "status"}
+            style={saveBackLive ? note : warnLine}
+          >
+            {t(saveBackLive ? OUTLINE.live : OUTLINE.keepsOriginal)}
+            {!saveBackLive && actions.saveCopy ? (
+              <button
+                type="button"
+                data-doc-save-copy
+                onClick={() => void actions.saveCopy!()}
+                style={{ marginLeft: 6 }}
+              >
+                {t(OUTLINE.saveCopy)}
+              </button>
+            ) : null}
+          </div>
         </div>
-        <div style={note} data-doc-summary>
-          {counts.join(" · ")}
-        </div>
-        <div style={note}>{summary.pageLine}</div>
         <InsertButton actions={actions} style={{ marginTop: 8 }} />
 
         {/* Outline */}
         <div style={section} data-doc-outline>
-          <h4 style={h4}>{t(OUTLINE.outline)}</h4>
+          <h4 style={h4}>{t(OUTLINE.headings)}</h4>
+          {outline.some((e) => e.kind === "heading") ? (
+            <input
+              type="search"
+              data-doc-outline-search
+              value={query}
+              placeholder={t(OUTLINE.findHeading)}
+              aria-label={t(OUTLINE.findHeading)}
+              onChange={(e) => setQuery(e.currentTarget.value)}
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                margin: "4px 0",
+              }}
+            />
+          ) : null}
           {outline.length === 0 ? (
             <p style={note}>{t(OUTLINE.noHeadings)}</p>
           ) : (
-            outline.map((entry, i) => (
-              <div
-                key={i}
-                data-doc-outline-entry={entry.kind}
-                style={{
-                  ...rowStyle,
-                  paddingLeft:
-                    entry.kind === "heading" ? (entry.level - 1) * 12 : 0,
-                  fontSize: 12,
-                }}
-              >
-                {entry.kind === "heading" && actions.revealHeading ? (
-                  <button
-                    type="button"
-                    data-doc-outline-reveal={i}
-                    title={t(OUTLINE.goTo, { text: entry.text })}
-                    onClick={() => {
-                      const occurrence = headingOccurrence(outline, i);
-                      void actions.revealHeading!(entry.text, occurrence).then(
-                        (ok) => {
+            outline.map((entry, i) => {
+              const q = query.trim().toLowerCase();
+              if (
+                q !== "" &&
+                (entry.kind !== "heading" ||
+                  !entry.text.toLowerCase().includes(q))
+              )
+                return null;
+              const occurrence =
+                entry.kind === "heading" ? headingOccurrence(outline, i) : 0;
+              const repeated =
+                entry.kind === "heading" &&
+                outline.some(
+                  (e, j) =>
+                    j !== i &&
+                    e.kind === "heading" &&
+                    e.text.trim() === entry.text.trim(),
+                );
+              const which = repeated
+                ? OCCURRENCE[occurrence]
+                  ? t(OCCURRENCE[occurrence]!)
+                  : t(OUTLINE.occurrenceN, { n: occurrence + 1 })
+                : null;
+              return (
+                <div
+                  key={i}
+                  data-doc-outline-entry={entry.kind}
+                  style={{
+                    ...rowStyle,
+                    paddingLeft:
+                      entry.kind === "heading" ? (entry.level - 1) * 12 : 0,
+                    fontSize: 12,
+                  }}
+                >
+                  {entry.kind === "heading" && actions.revealHeading ? (
+                    <button
+                      type="button"
+                      data-doc-outline-reveal={i}
+                      title={t(OUTLINE.goTo, { text: entry.text })}
+                      aria-label={
+                        which ? `${entry.text} · ${which}` : entry.text
+                      }
+                      onClick={() => {
+                        void actions.revealHeading!(
+                          entry.text,
+                          occurrence,
+                        ).then(async (ok) => {
+                          if (ok)
+                            setLanded({
+                              index: i,
+                              folio: (await actions.pageInView?.()) ?? null,
+                            });
                           if (!ok) {
                             store.setNotice({
                               severity: "info",
@@ -312,35 +410,44 @@ export function makeOutlinePanel(
                               }),
                             });
                           }
-                        },
-                      );
-                    }}
-                    style={{
-                      ...ellipsis,
-                      display: "block",
-                      width: "100%",
-                      textAlign: "left",
-                      background: "transparent",
-                      border: "none",
-                      padding: 0,
-                      color: "inherit",
-                      font: "inherit",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {entry.text}
-                  </button>
-                ) : entry.kind === "heading" ? (
-                  <span style={ellipsis} title={entry.text}>
-                    {entry.text}
-                  </span>
-                ) : (
-                  <span style={{ color: muted }}>
-                    {t(OUTLINE.table, { rows: entry.rows, cols: entry.cols })}
-                  </span>
-                )}
-              </div>
-            ))
+                        });
+                      }}
+                      style={{
+                        ...ellipsis,
+                        display: "block",
+                        width: "100%",
+                        textAlign: "left",
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        color: "inherit",
+                        font: "inherit",
+                        cursor: "pointer",
+                      }}
+                    >
+                      {entry.text}
+                      {which ? (
+                        <span style={{ color: muted }}> · {which}</span>
+                      ) : null}
+                      {landed?.index === i && landed.folio ? (
+                        <span data-doc-outline-landed style={{ color: muted }}>
+                          {" "}
+                          · {t(OUTLINE.shownOn, { page: landed.folio })}
+                        </span>
+                      ) : null}
+                    </button>
+                  ) : entry.kind === "heading" ? (
+                    <span style={ellipsis} title={entry.text}>
+                      {entry.text}
+                    </span>
+                  ) : (
+                    <span style={{ color: muted }}>
+                      {t(OUTLINE.table, { rows: entry.rows, cols: entry.cols })}
+                    </span>
+                  )}
+                </div>
+              );
+            })
           )}
           {outline.length >= OUTLINE_CAP && (
             <p style={{ ...note, marginTop: 4 }}>
@@ -350,13 +457,10 @@ export function makeOutlinePanel(
         </div>
 
         {/* Styles + swatches */}
-        <div style={section} data-doc-styles>
-          <h4 style={h4}>
-            {t(OUTLINE.styles, {
-              styles: ir.styles.length,
-              swatches: ir.swatches.length,
-            })}
-          </h4>
+        <details style={section} data-doc-styles>
+          <summary style={h4}>
+            {t(OUTLINE.stylesAndColors, { count: ir.styles.length })}
+          </summary>
           {ir.styles.length === 0 && <p style={note}>{t(OUTLINE.noStyles)}</p>}
           <CappedList
             items={ir.styles}
@@ -412,13 +516,14 @@ export function makeOutlinePanel(
               ))}
             </div>
           )}
-        </div>
+        </details>
 
-        {/* Diagnostics — what the lowering could not carry (ADR-007). */}
-        <div style={section} data-doc-diagnostics>
-          <h4 style={h4}>
-            {t(OUTLINE.diagnostics, { count: diagnostics.length })}
-          </h4>
+        {/* Import details — what the lowering could not carry (ADR-007),
+            behind their count; a long one opens by keyboard. */}
+        <details style={section} data-doc-diagnostics>
+          <summary style={h4}>
+            {t(OUTLINE.importDetails, { count: diagnostics.length })}
+          </summary>
           {diagnostics.length === 0 ? (
             <p style={note}>{t(OUTLINE.allCarried)}</p>
           ) : (
@@ -429,25 +534,34 @@ export function makeOutlinePanel(
               render={(d, i) => (
                 <div key={i} data-doc-diagnostic={d.severity} style={dotRow}>
                   <SeverityDot severity={lossDiagnosticSeverity(d.severity)} />
-                  <span style={clamp3} title={d.message}>
+                  <button
+                    type="button"
+                    aria-expanded={open.has(i)}
+                    data-doc-diagnostic-toggle={i}
+                    onClick={() => {
+                      const next = new Set(open);
+                      if (next.has(i)) next.delete(i);
+                      else next.add(i);
+                      setOpen(next);
+                    }}
+                    style={{
+                      ...(open.has(i) ? null : clamp3),
+                      textAlign: "left",
+                      background: "transparent",
+                      border: "none",
+                      padding: 0,
+                      color: "inherit",
+                      font: "inherit",
+                      cursor: "pointer",
+                    }}
+                  >
                     {d.message}
-                  </span>
+                  </button>
                 </div>
               )}
             />
           )}
-        </div>
-
-        {/* Save-back readiness */}
-        <div
-          style={section}
-          data-doc-readiness={saveBackLive ? "live" : "verbatim"}
-        >
-          <h4 style={h4}>{t(OUTLINE.savingBack)}</h4>
-          <p style={note}>
-            {t(saveBackLive ? OUTLINE.live : OUTLINE.notCaptured)}
-          </p>
-        </div>
+        </details>
       </div>
     );
   };

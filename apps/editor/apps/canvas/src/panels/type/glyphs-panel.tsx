@@ -98,7 +98,7 @@ export function GlyphsPanel() {
 
   const insert = (glyph: string) => {
     if (!contentSelection) return;
-    insertAt(client, contentSelection, glyph, setContentSelection);
+    void insertAt(client, contentSelection, glyph, setContentSelection);
     setRecent((prev) =>
       [glyph, ...prev.filter((g) => g !== glyph)].slice(0, 8),
     );

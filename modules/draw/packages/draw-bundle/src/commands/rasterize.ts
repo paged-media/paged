@@ -83,12 +83,17 @@ export interface RasterizeParams {
   /** Pixels per inch, 1 to 2400. */
   ppi: number;
   background: RasterizeBackground;
+  /** Leave the editable artwork in place under the image (Direct Layout
+   *  24.09, "Keep original"): the batch inserts the image and removes
+   *  nothing. */
+  keepOriginal: boolean;
 }
 
 /** Illustrator's "High (300 ppi)" on a transparent ground. */
 export const RASTERIZE_DEFAULTS: RasterizeParams = {
   ppi: 300,
   background: "transparent",
+  keepOriginal: false,
 };
 
 export const MIN_RASTERIZE_PPI = 1;
@@ -113,7 +118,7 @@ export function rasterizeParamsFrom(raw: unknown): RasterizeParams {
   )
     ? (r.background as RasterizeBackground)
     : RASTERIZE_DEFAULTS.background;
-  return { ppi, background };
+  return { ppi, background, keepOriginal: r.keepOriginal === true };
 }
 
 /** The handle the image frame is bound to inside the batch. */
@@ -196,7 +201,7 @@ export async function applyRasterize(
   host: BundleHost,
   params?: Partial<RasterizeParams>,
 ): Promise<ElementId | null> {
-  const { ppi, background } = rasterizeParamsFrom(params);
+  const { ppi, background, keepOriginal } = rasterizeParamsFrom(params);
   const selected = host.selection
     .get()
     .filter((id) => typeof id.id === "string");
@@ -217,7 +222,9 @@ export async function applyRasterize(
     );
     return null;
   }
-  const remove = removalOf(await host.document.tree(), selected);
+  const remove = keepOriginal
+    ? { groups: [], leaves: [] }
+    : removalOf(await host.document.tree(), selected);
   const batch = rasterizeBatchFor({
     pageId: pixels.pageId,
     bounds: pixels.bounds,

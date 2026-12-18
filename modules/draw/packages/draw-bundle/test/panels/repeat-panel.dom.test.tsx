@@ -41,6 +41,7 @@ import {
   applyMakeRepeat,
   makeRepeatPanel,
   readRepeatLibrary,
+  repeatClipReport,
   repeatInstanceOf,
   repeatSourceOf,
   REPEAT_PANEL_ID,
@@ -60,6 +61,7 @@ import {
   poly,
   seedRow,
   selectDuringWalk,
+  squareItem,
   selectionBurst,
   slowRecipeWrites,
   teardownPanels,
@@ -159,9 +161,9 @@ describe("Repeat options panel — rendered against the engine", () => {
           .all("[data-draw-repeat-field]")
           .map((el) => el.getAttribute("data-draw-repeat-field"));
       expect(fields()).toEqual(["count", "radiusPt", "startDeg", "sweepDeg"]);
-      panel.change("[data-draw-repeat-kind]", "grid");
+      await panel.click('[data-draw-repeat-kind="grid"]');
       expect(fields()).toEqual(["columns", "rows", "spacingX", "spacingY"]);
-      panel.change("[data-draw-repeat-kind]", "mirror");
+      await panel.click('[data-draw-repeat-kind="mirror"]');
       expect(fields()).toEqual(["angleDeg", "offsetPt"]);
     });
 
@@ -169,7 +171,7 @@ describe("Repeat options panel — rendered against the engine", () => {
       covers("panel:media.paged.draw.panel.repeat");
       const panel = await mountPanel(h, makeRepeatPanel);
       await drive(() => h.host.selection.set([poly("s0")]), panel.work);
-      panel.change("[data-draw-repeat-kind]", "grid");
+      await panel.click('[data-draw-repeat-kind="grid"]');
       panel.change('[data-draw-repeat-field="columns"]', "2");
       panel.change('[data-draw-repeat-field="rows"]', "1");
 
@@ -232,8 +234,7 @@ describe("Repeat options panel — rendered against the engine", () => {
     it("typed options survive the selection change that a Make needs (one record in the library)", async () => {
       expect((await readRepeatLibrary(h.host)).repeats).toHaveLength(1);
       const panel = await mountPanel(h, makeRepeatPanel);
-      const columns = () =>
-        panel.get<HTMLInputElement>('[data-draw-repeat-field="columns"]').value;
+      const columns = () => panel.value('[data-draw-repeat-field="columns"]');
       await drive(() => h.host.selection.set([]), panel.work);
       panel.change('[data-draw-repeat-field="columns"]', "7");
       expect(columns()).toBe("7");
@@ -418,5 +419,108 @@ describe("Repeat options panel — rendered against the engine", () => {
       expect(panel.attr(PANEL, "data-draw-repeat-active")).toBe("rep-1");
       expect(panel.cost()).toMatchObject({ reloads: 2, walks: 1 });
     });
+  });
+});
+
+// DIRECT LAYOUT 24.06 — the acceptance, against the engine: eight
+// positions requested near the edge of the clip frame (the page), clipping
+// on and Update this; seven copies exist (the original is the eighth
+// position), the panel says so and outlines the clipped copies; Remove
+// copies leaves the source exactly where and as large as it was.
+describe("DL-24.06 — Repeat options: the original counts, the frame's cuts are shown", () => {
+  let h: HeadlessHost;
+  const EDGE = poly("edge");
+
+  beforeAll(async () => {
+    h = await openHost();
+    // A 20 pt square whose right edge is 22 pt from the page's (612 pt).
+    await h.load(panelDocument(squareItem("edge", 570, 100)));
+    h.loadBundle(drawBundle);
+  });
+  afterAll(() => h?.dispose());
+  afterEach(() => teardownPanels(h));
+
+  it("DL-24.06 — eight positions near the frame edge, clipped and updated: seven copies; Remove copies keeps the source unchanged", async () => {
+    const before = await h.host.document.elementGeometry([EDGE]);
+    expect(before).toHaveLength(1);
+    const panel = await mountPanel(h, makeRepeatPanel);
+    await drive(() => h.host.selection.set([EDGE]), panel.work);
+
+    // Radial is the first tab; eight positions on a 40 pt ring.
+    expect(
+      panel.attr('[data-draw-repeat-kind="radial"]', "aria-selected"),
+    ).toBe("true");
+    panel.change('[data-draw-repeat-field="count"]', "8");
+    panel.change('[data-draw-repeat-field="radiusPt"]', "40");
+    expect(panel.value('[data-draw-repeat-field="count"]')).toBe("8");
+    await panel.click('[data-draw-repeat-make="radial"]');
+
+    // Unclipped, the copies that would cross the page edge are not placed.
+    let library = await readRepeatLibrary(h.host);
+    expect(library.repeats).toHaveLength(1);
+    const record = library.repeats[0]!;
+    const unclipped = record.instances.length;
+    expect(unclipped).toBeLessThan(7);
+
+    // Clip the copies to the frame and Update this.
+    await panel.click('[data-draw-repeat-toggle="clip"]');
+    expect(
+      panel.get<HTMLInputElement>('[data-draw-repeat-toggle="fitToArtboard"]')
+        .disabled,
+    ).toBe(true);
+    await panel.click("[data-draw-repeat-update]");
+
+    library = await readRepeatLibrary(h.host);
+    const clipped = library.repeats[0]!;
+    expect(clipped.params.count).toBe(8);
+    expect(clipped.params.clip).toBe(true);
+    // SEVEN copies exist: the original is the eighth position.
+    expect(clipped.instances).toHaveLength(7);
+    const geometry = await h.host.document.elementGeometry(
+      clipped.instances as never,
+    );
+    expect(geometry).toHaveLength(7);
+
+    // The panel counts the original in the total and names the cuts.
+    const report = await repeatClipReport(h.host, clipped);
+    const partly = report.clipped.filter((c) => c.cut === "partly").length;
+    expect(partly).toBeGreaterThan(0);
+    const label = panel.get(
+      `[data-draw-repeat-count="${clipped.id}"]`,
+    ).textContent;
+    expect(label).toContain("1 original + 7 copies");
+    expect(label).toContain(
+      `${partly} ${partly === 1 ? "copy" : "copies"} partly clipped`,
+    );
+    // …and outlines every clipped copy on the source's page.
+    const outlines = h
+      .overlayLayers()
+      .flatMap((l) => l.shapes)
+      .filter((shape) => "anchors" in shape && shape.dashed);
+    expect(outlines).toHaveLength(report.clipped.length);
+    // Turning the outlines off clears them.
+    await panel.click('[data-draw-repeat-toggle="showClipped"]');
+    expect(h.overlayLayers().flatMap((l) => l.shapes)).toHaveLength(0);
+
+    // Remove copies, keep original.
+    expect(panel.get("[data-draw-repeat-release]").textContent).toBe(
+      "Remove copies, keep original",
+    );
+    expect(panel.get("[data-draw-repeat-expand]").textContent).toBe(
+      "Expand into separate objects",
+    );
+    await panel.click("[data-draw-repeat-release]");
+    expect((await readRepeatLibrary(h.host)).repeats).toEqual([]);
+    expect(
+      await h.host.document.elementGeometry(clipped.instances as never),
+    ).toHaveLength(0);
+    const after = await h.host.document.elementGeometry([EDGE]);
+    expect(after).toHaveLength(1);
+    // Its box (own space) and its transform: the same coordinates and size.
+    expect(after[0]!.bounds).toEqual(before[0]!.bounds);
+    expect(after[0]!.itemTransform ?? null).toEqual(
+      before[0]!.itemTransform ?? null,
+    );
+    expect(after[0]!.pageId).toBe(before[0]!.pageId);
   });
 });

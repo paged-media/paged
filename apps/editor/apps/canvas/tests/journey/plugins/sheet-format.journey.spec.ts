@@ -70,7 +70,9 @@ test.describe("journey · paged.sheet cell formatting", () => {
     await page.keyboard.press(`${MOD}+Home`);
     await page.keyboard.press("Shift+ArrowRight");
     await openPanel(page, WORKBOOK_PANEL);
-    // The Workbook's sections are collapsed except "Place on page".
+    // Formatting is in the Workbook's Style group (Direct Layout 31.01),
+    // its sections collapsed.
+    await page.locator('[data-workbook-group="style"]').click();
     await page.locator('[data-sheet-section="format"] > summary').click();
     const section = page.locator("[data-sheet-format-section]");
     await expect(section).toContainText("A1:B1");
@@ -78,7 +80,7 @@ test.describe("journey · paged.sheet cell formatting", () => {
     // section points there.
     await section.locator("[data-sheet-open-properties]").click();
     const range = page.locator(
-      `[data-schema-panel="${PROPERTIES_PANEL}"] [data-schema-section="Selected range"]`,
+      `[data-schema-panel="${PROPERTIES_PANEL}"] [data-schema-section="Selection"]`,
     );
     await expect(range).toBeVisible({ timeout: 10_000 });
     const bold = range.locator(

@@ -15,6 +15,11 @@
       "members": ["frames", "outlines"],
       "default": "frames"
     },
+    "pageBox": {
+      "kind": "enum",
+      "members": ["crop", "media", "trim", "bleed", "art"],
+      "optional": true
+    },
     "pageId": { "kind": "text", "optional": true }
   }
 }

@@ -32,6 +32,17 @@
 //
 // The panel also says what is artwork and what is a swatch:
 // `PATTERN_PANEL_NOTE` and `PATTERN_SWATCH_NOTE` are pinned by tests.
+//
+// ONE SAVE (Direct Layout 24.05). Save swatch, Done, Release and Delete
+// copies made four combinations of swatch, artwork and editability. Now
+// the field has one Save swatch with a visible choice of what happens to
+// the copies after saving (remove them, or keep them), and the choice's
+// result is said in words while it is pointed at. "Dim preview only"
+// keeps the dimming a preview: the swatch and the field are saved at full
+// opacity, and kept copies are rebuilt at full opacity (a second undo
+// step). Release still keeps the editable artwork without a swatch. The
+// tile bounds can be shown on the page, and the IDML fallback is said
+// beside the Save.
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import * as React from "react";
@@ -52,22 +63,27 @@ import {
   type PatternLayout,
   type PatternParams,
 } from "../commands/pattern";
+import { patternTileBounds } from "../commands/pattern-tile-preview";
 import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
   About,
+  Checkbox,
+  ChoiceGroup,
+  ChoiceRow,
   color,
+  FieldSelect,
   font,
   Refusal,
   useActionFeedback,
 } from "@paged-media/panel-kit";
 import { RecipeAutoUpdateToggle } from "./recipe-auto-update-toggle";
-import { PanelIntro, tokenLabel } from "./panel-parts";
+import { NumberRow, PanelIntro, tokenLabel } from "./panel-parts";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.patternPanel", {
   summary:
     "Pattern editing mode: tile the selected artwork into copies that preview the pattern, then save it as a pattern swatch any object can take as a fill or stroke.",
-  note: "A pattern starts as pattern artwork: real copies of the artwork, which you can re-plan, select, delete or release. Save swatch turns the tile, the tile type, spacing and overlap into a pattern swatch in the document; the Swatches panel applies it as a fill (Alt: a stroke) to any object. Done saves the swatch and removes the copies. InDesign has no pattern swatch: an IDML export shows a stand-in color and keeps the pattern for paged to reopen. The copies always sit above the original; the overlap setting decides how the copies cover each other, and the vertical choice wins. Dimming sets the copies' opacity and is saved with the document. While Update automatically is on, editing the original re-plans the copies in the same undo step; with it off, they change only when you choose Re-plan. Making, re-planning, releasing and deleting the copies and saving the swatch are one undo step each; the saved settings are kept outside undo.",
+  note: "A pattern starts as pattern artwork: real copies of the artwork, which you can re-plan, select, delete or release. Save swatch turns the tile, the tile type, spacing and overlap into a pattern swatch in the document; the Swatches panel applies it as a fill (Alt: a stroke) to any object. After saving says whether the copies are then removed or kept as editable artwork. InDesign has no pattern swatch: an IDML export shows a stand-in color and keeps the pattern for paged to reopen. The copies always sit above the original; the overlap setting decides how the copies cover each other, and the vertical choice wins. Dimming sets the copies' opacity; with Dim preview only it is a preview, and the swatch and kept copies are saved at full opacity. While Update automatically is on, editing the original re-plans the copies in the same undo step; with it off, they change only when you choose Re-plan. Making, re-planning, releasing and deleting the copies and saving the swatch are one undo step each; the saved settings are kept outside undo.",
   rowLabel:
     "{layout} · {columns} × {rows} ({requested, plural, one {# copy} other {# copies}} requested, {placed} placed)",
   heading: "Patterns",
@@ -76,13 +92,20 @@ const M = defineMessages("draw.patternPanel", {
   fromSelection: "+ From selection",
   tile: "Tile",
   layout: "Layout",
-  hSpacing: "Horizontal spacing (pt, negative overlaps)",
-  vSpacing: "Vertical spacing (pt, negative overlaps)",
-  rowShift: "Row shift (0–1, brick and hex)",
+  layoutGrid: "Grid",
+  layoutBrick: "Brick by row",
+  layoutHex: "Hex",
+  hSpacing: "Horizontal gap (negative overlaps)",
+  vSpacing: "Vertical gap (negative overlaps)",
+  rowShift: "Row shift (brick and hex)",
   copies: "Copies",
   columns: "Columns",
   rows: "Rows",
-  dim: "Dim copies to (%)",
+  dim: "Copy opacity",
+  dimPreviewOnly: "Dim preview only",
+  dimPreviewOnlyHint:
+    "The copies are dimmed while you edit; the swatch and kept copies are saved at full opacity",
+  showTile: "Show tile bounds",
   overlap: "Overlap (which copy is in front)",
   rightInFront: "Right in front",
   leftInFront: "Left in front",
@@ -97,18 +120,31 @@ const M = defineMessages("draw.patternPanel", {
   select: "Select",
   deleteHint: "Remove every copy and keep the original artwork",
   deleteCopies: "Delete copies",
-  releaseHint: "Stop tracking this pattern; all the artwork stays",
+  releaseHint:
+    "Stop tracking this pattern without saving a swatch; all the artwork stays, editable",
   release: "Release",
   legacy:
     "{count} copies come from an older version that saved no settings. They can be released or deleted, but not re-planned.",
   title: "Pattern options",
   tileWidth: "Tile width (pt, 0 = artwork)",
   tileHeight: "Tile height (pt, 0 = artwork)",
-  saveSwatch: "Save swatch",
   saveSwatchHint:
     "Save this pattern as a pattern swatch with the settings above (an earlier save is updated)",
-  done: "Done",
-  doneHint: "Save the pattern swatch and remove the preview copies",
+  saveRemove: "Save swatch and remove copies",
+  saveKeep: "Save swatch and keep copies",
+  afterSaving: "After saving",
+  removeCopies: "Remove copies",
+  keepCopies: "Keep copies",
+  removeResult:
+    "Saving removes {count, plural, one {# copy} other {# copies}}; the original stays.",
+  keepResult:
+    "Saving keeps {count, plural, one {# copy} other {# copies}} as editable artwork.",
+  keepResultFull:
+    "Saving keeps {count, plural, one {# copy} other {# copies}} as editable artwork at full opacity.",
+  idmlNote:
+    "The original stays. IDML displays a fallback color for this pattern.",
+  cancel: "Cancel",
+  cancelHint: "Put the settings back to the saved ones",
   swatchOf: "Swatch: {swatch}",
 });
 
@@ -146,10 +182,6 @@ const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
   font: `12px ${font.sans}`,
 };
-const inputStyle: React.CSSProperties = {
-  width: 64,
-  font: `12px ${font.sans}`,
-};
 
 /** The one-line summary a field row shows: its layout, its requested
  *  copy count and how many tiles are actually on the page. Pure —
@@ -166,6 +198,37 @@ export function patternRowLabel(field: PatternField, placed: number): string {
 }
 
 const LAYOUTS: readonly PatternLayout[] = ["grid", "brick", "hex"];
+const LAYOUT_LABELS: Record<PatternLayout, string> = {
+  grid: M.layoutGrid,
+  brick: M.layoutBrick,
+  hex: M.layoutHex,
+};
+
+type AfterSaving = "remove" | "keep";
+
+/** The one Save (Direct Layout 24.05): the swatch, then what happens to
+ *  the copies. With `dimPreviewOnly` the dimming is a preview: the swatch
+ *  and the field are saved at full opacity, and kept copies are rebuilt
+ *  at it. */
+async function savePattern(
+  host: BundleHost,
+  field: string,
+  draft: PatternParams,
+  after: AfterSaving,
+  dimPreviewOnly: boolean,
+): Promise<string | null> {
+  const params = {
+    patternId: field,
+    ...draft,
+    dim: dimPreviewOnly ? 100 : draft.dim,
+  };
+  if (after === "remove")
+    return applySavePatternSwatch(host, { ...params, exit: true });
+  const swatch = await applySavePatternSwatch(host, params);
+  if (swatch && dimPreviewOnly && draft.dim !== 100)
+    await applyEditPattern(host, params);
+  return swatch;
+}
 
 export function makePatternPanel(host: BundleHost): {
   title: string;
@@ -180,6 +243,11 @@ export function makePatternPanel(host: BundleHost): {
     const [hasSelection, setHasSelection] = React.useState(false);
     const [draft, setDraft, followDraft] =
       useFollowedDraft<PatternParams>(PATTERN_DEFAULTS);
+    const [after, setAfter] = React.useState<AfterSaving>("remove");
+    /** The choice pointed at (hover or focus): its result is said. */
+    const [pointed, setPointed] = React.useState<AfterSaving | null>(null);
+    const [dimPreviewOnly, setDimPreviewOnly] = React.useState(true);
+    const [showTile, setShowTile] = React.useState(false);
 
     // WHAT A RELOAD COSTS (`test/panels/pattern-panel.dom.test.tsx`, and it
     // may only go down): the recipe part once, and the document's links
@@ -216,20 +284,52 @@ export function makePatternPanel(host: BundleHost): {
       value: number,
       onChange: (n: number) => void,
       attr: string,
-      step = 1,
+      opts: {
+        step?: number;
+        length?: boolean;
+        suffix?: string;
+        min?: number;
+        max?: number;
+      } = {},
     ) => (
-      <div style={rowStyle}>
-        <span style={{ flex: 1 }}>{label}</span>
-        <input
-          type="number"
-          step={step}
-          style={inputStyle}
-          data-draw-pattern-field={attr}
-          value={value}
-          onChange={(e) => onChange(Number(e.target.value))}
-        />
-      </div>
+      <NumberRow
+        host={host}
+        label={label}
+        value={value}
+        attr={["data-draw-pattern-field", attr]}
+        step={opts.step ?? 1}
+        length={opts.length}
+        suffix={opts.suffix}
+        min={opts.min}
+        max={opts.max}
+        onCommit={onChange}
+      />
     );
+
+    const activeField = fields.find((f) => f.id === active) ?? null;
+    const copiesOfActive = active ? (placed[active] ?? 0) : 0;
+    const resultOf = (choice: AfterSaving) =>
+      choice === "remove"
+        ? s.t(M.removeResult, { count: copiesOfActive })
+        : s.t(dimPreviewOnly ? M.keepResultFull : M.keepResult, {
+            count: copiesOfActive,
+          });
+
+    // The tile bounds, on request: the plan reads the sources, so it is
+    // never part of a reload.
+    React.useEffect(() => {
+      if (!showTile || !active) return;
+      const layer = host.overlay.layer();
+      let live = true;
+      void patternTileBounds(host, active, draft).then((tile) => {
+        if (!live || !tile) return;
+        layer.set([{ pageId: tile.pageId, rect: tile.rect }]);
+      });
+      return () => {
+        live = false;
+        layer.dispose();
+      };
+    }, [showTile, active, draft]);
 
     return (
       <div
@@ -263,7 +363,8 @@ export function makePatternPanel(host: BundleHost): {
         <div style={sectionStyle}>{s.t(M.tile)}</div>
         <div style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.layout)}</span>
-          <select
+          <FieldSelect
+            aria-label={s.t(M.layout)}
             style={{ font: `12px ${font.sans}` }}
             data-draw-pattern-layout
             value={draft.layout}
@@ -273,10 +374,10 @@ export function makePatternPanel(host: BundleHost): {
           >
             {LAYOUTS.map((l) => (
               <option key={l} value={l}>
-                {tokenLabel(l)}
+                {s.t(LAYOUT_LABELS[l])}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </div>
         {numberRow(
           s.t(M.tileWidth),
@@ -287,6 +388,7 @@ export function makePatternPanel(host: BundleHost): {
               tile: n > 0 ? [n, draft.tile?.[1] ?? n] : null,
             }),
           "tileWidth",
+          { length: true, min: 0 },
         )}
         {numberRow(
           s.t(M.tileHeight),
@@ -297,25 +399,28 @@ export function makePatternPanel(host: BundleHost): {
               tile: n > 0 ? [draft.tile?.[0] ?? n, n] : null,
             }),
           "tileHeight",
+          { length: true, min: 0 },
         )}
         {numberRow(
           s.t(M.hSpacing),
           draft.spacing[0],
           (n) => setDraft({ ...draft, spacing: [n, draft.spacing[1]] }),
           "spacingX",
+          { length: true },
         )}
         {numberRow(
           s.t(M.vSpacing),
           draft.spacing[1],
           (n) => setDraft({ ...draft, spacing: [draft.spacing[0], n] }),
           "spacingY",
+          { length: true },
         )}
         {numberRow(
           s.t(M.rowShift),
-          draft.offset,
-          (n) => setDraft({ ...draft, offset: n }),
+          Math.round(draft.offset * 100),
+          (n) => setDraft({ ...draft, offset: n / 100 }),
           "offset",
-          0.05,
+          { step: 5, suffix: "%", min: 0, max: 100 },
         )}
 
         <div style={sectionStyle}>{s.t(M.copies)}</div>
@@ -336,10 +441,19 @@ export function makePatternPanel(host: BundleHost): {
           draft.dim,
           (n) => setDraft({ ...draft, dim: n }),
           "dim",
+          { suffix: "%", min: 0, max: 100 },
         )}
+        <Checkbox
+          label={s.t(M.dimPreviewOnly)}
+          description={s.t(M.dimPreviewOnlyHint)}
+          checked={dimPreviewOnly}
+          onChange={setDimPreviewOnly}
+          inputProps={{ "data-draw-pattern-dim-preview-only": "" } as object}
+        />
         <div style={rowStyle}>
           <span style={{ flex: 1 }}>{s.t(M.overlap)}</span>
-          <select
+          <FieldSelect
+            aria-label={s.t(M.overlap)}
             style={{ font: `12px ${font.sans}` }}
             data-draw-pattern-overlap-h
             value={draft.overlap.horizontal}
@@ -356,8 +470,9 @@ export function makePatternPanel(host: BundleHost): {
           >
             <option value="rightInFront">{s.t(M.rightInFront)}</option>
             <option value="leftInFront">{s.t(M.leftInFront)}</option>
-          </select>
-          <select
+          </FieldSelect>
+          <FieldSelect
+            aria-label={s.t(M.overlap)}
             style={{ font: `12px ${font.sans}` }}
             data-draw-pattern-overlap-v
             value={draft.overlap.vertical}
@@ -374,22 +489,20 @@ export function makePatternPanel(host: BundleHost): {
           >
             <option value="bottomInFront">{s.t(M.bottomInFront)}</option>
             <option value="topInFront">{s.t(M.topInFront)}</option>
-          </select>
+          </FieldSelect>
         </div>
-        <div style={rowStyle}>
-          <label style={{ flex: 1 }} htmlFor="draw-pattern-fit">
-            {s.t(M.keepOnPage)}
-          </label>
-          <input
-            id="draw-pattern-fit"
-            type="checkbox"
-            data-draw-pattern-fit
-            checked={draft.fitToArtboard}
-            onChange={(e) =>
-              setDraft({ ...draft, fitToArtboard: e.target.checked })
-            }
-          />
-        </div>
+        <Checkbox
+          label={s.t(M.keepOnPage)}
+          checked={draft.fitToArtboard}
+          onChange={(fitToArtboard) => setDraft({ ...draft, fitToArtboard })}
+          inputProps={{ "data-draw-pattern-fit": "" } as object}
+        />
+        <Checkbox
+          label={s.t(M.showTile)}
+          checked={showTile}
+          onChange={setShowTile}
+          inputProps={{ "data-draw-pattern-show-tile": "" } as object}
+        />
 
         {fields.length === 0 ? (
           <div style={mutedStyle}>{s.t(M.empty)}</div>
@@ -451,39 +564,6 @@ export function makePatternPanel(host: BundleHost): {
                 <button
                   type="button"
                   style={iconBtn}
-                  title={s.t(M.saveSwatchHint)}
-                  data-draw-pattern-save-swatch
-                  onClick={() =>
-                    void run(() =>
-                      applySavePatternSwatch(host, {
-                        patternId: field.id,
-                        ...draft,
-                      }),
-                    )
-                  }
-                >
-                  {s.t(M.saveSwatch)}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
-                  title={s.t(M.doneHint)}
-                  data-draw-pattern-done
-                  onClick={() =>
-                    void run(() =>
-                      applySavePatternSwatch(host, {
-                        patternId: field.id,
-                        ...draft,
-                        exit: true,
-                      }),
-                    )
-                  }
-                >
-                  {s.t(M.done)}
-                </button>
-                <button
-                  type="button"
-                  style={iconBtn}
                   title={s.t(M.releaseHint)}
                   data-draw-pattern-release
                   onClick={() =>
@@ -505,6 +585,73 @@ export function makePatternPanel(host: BundleHost): {
               )}
             </div>
           ))
+        )}
+
+        {activeField && (
+          <div data-draw-pattern-save-area={activeField.id}>
+            <div style={sectionStyle}>{s.t(M.afterSaving)}</div>
+            <ChoiceGroup
+              label={s.t(M.afterSaving)}
+              style={{ display: "flex", gap: 12 }}
+            >
+              {(["remove", "keep"] as const).map((choice) => (
+                <ChoiceRow
+                  key={choice}
+                  checked={after === choice}
+                  onChoose={() => setAfter(choice)}
+                  onMouseEnter={() => setPointed(choice)}
+                  onMouseLeave={() => setPointed(null)}
+                  onFocus={() => setPointed(choice)}
+                  onBlur={() => setPointed(null)}
+                  style={{
+                    ...rowStyle,
+                    cursor: "pointer",
+                    fontWeight: after === choice ? 600 : 400,
+                  }}
+                  data-draw-pattern-after={choice}
+                >
+                  {after === choice ? "◉" : "○"}{" "}
+                  {s.t(choice === "remove" ? M.removeCopies : M.keepCopies)}
+                </ChoiceRow>
+              ))}
+            </ChoiceGroup>
+            <div style={mutedStyle} data-draw-pattern-after-result>
+              {resultOf(pointed ?? after)}
+            </div>
+            <div style={mutedStyle} data-draw-pattern-idml-note>
+              {s.t(M.idmlNote)}
+            </div>
+            <div style={{ ...rowStyle, justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                style={iconBtn}
+                title={s.t(M.cancelHint)}
+                data-draw-pattern-cancel
+                onClick={() => setDraft(activeField.params)}
+              >
+                {s.t(M.cancel)}
+              </button>
+              <button
+                type="button"
+                style={{ ...iconBtn, fontWeight: 600 }}
+                title={s.t(M.saveSwatchHint)}
+                data-draw-pattern-save
+                onClick={() =>
+                  void run(() =>
+                    savePattern(
+                      host,
+                      activeField.id,
+                      draft,
+                      after,
+                      dimPreviewOnly,
+                    ),
+                  )
+                }
+              >
+                {s.t(after === "remove" ? M.saveRemove : M.saveKeep)}
+              </button>
+            </div>
+          </div>
         )}
 
         {(placed[PATTERN_LEGACY_FIELD] ?? 0) > 0 && (

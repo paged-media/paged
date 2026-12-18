@@ -32,13 +32,13 @@ import {
   LayoutClusterLeaf,
   LayoutSectionLeaf,
   LengthLeaf,
-  ListLeaf,
   NumericScrubLeaf,
   ReadoutLeaf,
   SelectLeaf,
   ToggleGroupLeaf,
   ToggleSwitchLeaf,
 } from "./leaves";
+import { ListLeaf } from "./list-leaf";
 import { PropertyFieldLeaf } from "./property-field";
 import { PAGED_INPUT_PROPERTY } from "./property-field-migrate";
 

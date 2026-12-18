@@ -45,8 +45,9 @@ import { useStrings, type Strings } from "@paged-media/strings";
 
 import type { BundleHost, DataTableInfo } from "@paged-media/plugin-api";
 
-import { DATASETS } from "../messages";
+import { DATASETS, SNAPSHOT } from "../messages";
 import type { WorkbookSession } from "../session";
+import { SnapshotCard } from "./snapshot-card";
 
 // ---------------------------------------------------------------- styles
 
@@ -97,6 +98,23 @@ const sourceButton: CSSProperties = {
   padding: "4px 10px",
   cursor: "pointer",
   flex: "0 0 auto",
+};
+
+const snapshotButton: CSSProperties = {
+  ...sourceButton,
+  color: "var(--pg-fg)",
+  background: "var(--pg-bg)",
+  border: "1px solid var(--pg-border)",
+};
+
+const search: CSSProperties = {
+  font: `12px ${font.sans}`,
+  color: "var(--pg-fg)",
+  background: "var(--pg-bg)",
+  border: "1px solid var(--pg-border)",
+  borderRadius: radius.sm,
+  padding: "4px 8px",
+  marginBottom: space[1],
 };
 
 /** A dataset's display name from its provider id: the id is the only name
@@ -151,10 +169,17 @@ export function makeDatasetsPanel(
     const datasets = session.discoverDatasets();
     const st = live.state();
 
-    const onSource = (id: string) => {
+    const onSource = (id: string, live = true) => {
       host.log.info(`sourcing sheet from dataset "${id}"`);
-      void session.sourceFromDataset(id);
+      void (live
+        ? session.sourceFromDataset(id)
+        : session.sourceFromDataset(id, { live: false }));
     };
+    // Direct Layout 31.03 — one search over the tables and the datasets.
+    const [query, setQuery] = useState("");
+    const needle = query.trim().toLowerCase();
+    const matches = (name: string) =>
+      !needle || name.toLowerCase().includes(needle);
     // Using a dataset starts a fresh workbook: with another workbook open
     // that replaces it, so the button asks first (a confirmation beside it).
     const { armed, confirm, dialogFor } = useConfirm();
@@ -179,6 +204,10 @@ export function makeDatasetsPanel(
     }, []);
     const editing =
       st.dataSource?.kind === "table" ? st.dataSource.providerId : null;
+    const shownTables = tables.filter((tb) => matches(tb.name));
+    const shownDatasets = datasets.filter(
+      (d) => matches(d.id) || matches(datasetLabel(d.id)),
+    );
 
     return (
       <div
@@ -189,9 +218,16 @@ export function makeDatasetsPanel(
           flexDirection: "column",
         }}
       >
-        <div style={{ ...kicker, marginTop: 0 }}>
-          {t(DATASETS.tablesKicker)}
-        </div>
+        <input
+          data-datasets-search
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t(DATASETS.search)}
+          aria-label={t(DATASETS.search)}
+          style={search}
+        />
+        <div style={kicker}>{t(DATASETS.tablesKicker)}</div>
         {tables.length === 0 ? (
           <p data-data-tables-empty style={{ ...note, marginTop: 0 }}>
             {t(DATASETS.tablesEmpty)}
@@ -200,15 +236,19 @@ export function makeDatasetsPanel(
           <div
             style={{ display: "flex", flexDirection: "column", gap: space[2] }}
           >
-            {tables.map((tb) => (
+            {shownTables.map((tb) => (
               <div key={tb.name} data-data-table={tb.name} style={row}>
                 <div style={{ minWidth: 0 }}>
                   <div style={nameStyle} title={tb.name}>
                     {tb.name}
                   </div>
-                  <div style={metaStyle}>
-                    {fieldSummary(strings, tb.schema.fields)}
-                    {!tb.writable && t(DATASETS.derived)}
+                  <div
+                    data-data-table-writes={tb.writable ? "source" : "query"}
+                    style={metaStyle}
+                  >
+                    {tb.writable
+                      ? t(SNAPSHOT.sourceTable)
+                      : t(SNAPSHOT.queryResult, { count: tb.rowCount })}
                     {editing === tb.name && t(DATASETS.editing)}
                   </div>
                 </div>
@@ -243,6 +283,17 @@ export function makeDatasetsPanel(
           </p>
         )}
 
+        <div style={kicker}>{t(SNAPSHOT.workbookSnapshots)}</div>
+        {st.dataSource &&
+        st.dataSource.live === false &&
+        !st.dataSource.kind ? (
+          <SnapshotCard host={host} session={session} state={st} />
+        ) : (
+          <p data-snapshot-none style={{ ...note, marginTop: 0 }}>
+            {t(SNAPSHOT.none)}
+          </p>
+        )}
+
         <div style={kicker}>{t(DATASETS.kicker)}</div>
 
         {datasets.length === 0 ? (
@@ -259,9 +310,10 @@ export function makeDatasetsPanel(
               gap: space[2],
             }}
           >
-            {datasets.map((d) => {
+            {shownDatasets.map((d) => {
               const sourced = st.dataSource?.providerId === d.id;
               const stale = sourced && st.dataSource?.stale === true;
+              const snapshot = sourced && st.dataSource?.live === false;
               return (
                 <div
                   data-dataset-row
@@ -284,30 +336,54 @@ export function makeDatasetsPanel(
                           : t(DATASETS.inUse))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    data-dataset-source
-                    data-armed={armed === d.id ? "" : undefined}
-                    onClick={() => {
-                      if (workbookOpen && !sourced)
-                        confirm(d.id, () => onSource(d.id), {
-                          question: t(DATASETS.replaceTitle),
-                          action: t(DATASETS.confirmReplace),
-                        });
-                      else onSource(d.id);
-                    }}
-                    title={
-                      stale
-                        ? t(DATASETS.updateTitle)
-                        : workbookOpen && !sourced
-                          ? t(DATASETS.replaceTitle)
-                          : t(DATASETS.startTitle)
-                    }
-                    style={sourceButton}
-                  >
-                    {stale ? t(DATASETS.update) : t(DATASETS.use)}
-                  </button>
+                  {/* A snapshot takes its update through the review
+                      above, never by re-sourcing over its local edits. */}
+                  {!snapshot && (
+                    <button
+                      type="button"
+                      data-dataset-source
+                      data-armed={armed === d.id ? "" : undefined}
+                      onClick={() => {
+                        if (workbookOpen && !sourced)
+                          confirm(d.id, () => onSource(d.id), {
+                            question: t(DATASETS.replaceTitle),
+                            action: t(DATASETS.confirmReplace),
+                          });
+                        else onSource(d.id);
+                      }}
+                      title={
+                        stale
+                          ? t(DATASETS.updateTitle)
+                          : workbookOpen && !sourced
+                            ? t(DATASETS.replaceTitle)
+                            : t(DATASETS.startTitle)
+                      }
+                      style={sourceButton}
+                    >
+                      {stale ? t(DATASETS.update) : t(DATASETS.use)}
+                    </button>
+                  )}
+                  {!sourced && (
+                    <button
+                      type="button"
+                      data-dataset-snapshot
+                      data-armed={armed === `snap:${d.id}` ? "" : undefined}
+                      title={t(SNAPSHOT.createTitle)}
+                      onClick={() => {
+                        if (workbookOpen)
+                          confirm(`snap:${d.id}`, () => onSource(d.id, false), {
+                            question: t(DATASETS.replaceTitle),
+                            action: t(DATASETS.confirmReplace),
+                          });
+                        else onSource(d.id, false);
+                      }}
+                      style={snapshotButton}
+                    >
+                      {t(SNAPSHOT.create)}
+                    </button>
+                  )}
                   {dialogFor(d.id)}
+                  {dialogFor(`snap:${d.id}`)}
                 </div>
               );
             })}

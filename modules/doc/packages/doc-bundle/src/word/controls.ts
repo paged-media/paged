@@ -87,6 +87,54 @@ export function controlAt(
   return null;
 }
 
+/** Every control of a story with its content range (the offsets
+ *  `controlAt` counts), in story order. */
+export function controlRanges(
+  paragraphs: ReadonlyArray<{ runs: ReadonlyArray<ReadRun> }>,
+): Array<{ id: string; start: number; end: number }> {
+  const out: Array<{ id: string; start: number; end: number }> = [];
+  let offset = 0;
+  for (const p of paragraphs) {
+    for (const run of p.runs) {
+      const len = utf8.encode(run.text).length;
+      const id = run.control?.id;
+      const last = out[out.length - 1];
+      if (id && last?.id === id && last.end === offset) last.end += len;
+      else if (id) out.push({ id, start: offset, end: offset + len });
+      offset += len;
+    }
+    offset += 1;
+  }
+  return out;
+}
+
+/** Direct Layout 26.05 — put the caret in the story's next (or previous)
+ *  control from the caret, a jump the editor shows; false when there is
+ *  none that way, or no caret, or the host cannot move it. */
+export async function visitControl(
+  host: BundleHost,
+  dir: 1 | -1,
+): Promise<boolean> {
+  const sel = host.text?.selection() ?? null;
+  if (!sel || !host.supports("viewport.revealText@1")) return false;
+  const content = (await host.document.storyContent(sel.storyId)) as {
+    paragraphs: Array<{ runs: ReadRun[] }>;
+  } | null;
+  if (!content) return false;
+  const ranges = controlRanges(content.paragraphs);
+  const at = Math.min(sel.start, sel.end);
+  const here = ranges.find((r) => at >= r.start && at <= r.end);
+  const to =
+    dir === 1
+      ? ranges.find((r) => r.start > (here ? here.end : at))
+      : [...ranges].reverse().find((r) => r.end < (here ? here.start : at));
+  if (!to) return false;
+  return host.viewport.revealText(
+    { storyId: sel.storyId, start: to.start, end: to.start },
+    { select: true },
+  );
+}
+
 /** The control at the user's caret, read from the host. */
 export async function controlAtCaret(
   host: BundleHost,

@@ -287,7 +287,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         "The copies always sit above the original",
       );
       expect(t(PATTERN_PANEL_NOTE)).toContain(
-        "Dimming sets the copies' opacity",
+        "Dimming sets the copies' opacity; with Dim preview only it is a preview",
       );
       // Baking, re-planning and saving are ONE undo step each (measured
       // below and in pattern-swatch.spec.ts).

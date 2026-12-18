@@ -41,6 +41,9 @@ import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import {
   drawBundle,
   applyDeleteLivePaintFace,
+  framePathMutationFor,
+  livePaintLinks,
+  livePaintRegenerateLoss,
   applyFillLivePaintFace,
   applyMakeLivePaintGroup,
   getLivePaintFill,
@@ -73,6 +76,8 @@ import {
   RECORDS,
 } from "./harness";
 import { covers } from "@paged-media/test-kit";
+import { act } from "@testing-library/react";
+import { setRecipeAutoUpdate } from "../../src/commands/recipe-auto-update";
 
 /** `count` overlapping pairs: a 40 pt square `a<i>` and `b<i>`, the same
  *  square shifted 20 pt right and down — three faces per pair. */
@@ -241,9 +246,9 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(
         rows[0]!.getAttribute("data-draw-live-paint-face-materialised"),
       ).toBe("true");
-      // A face reads as "Area n" with its swatch's NAME (the face id and
-      // the swatch self-id are not for people).
-      expect(rows[0]!.textContent).toContain("Area 1");
+      // A face reads as "Region n" with its swatch's NAME (the face id
+      // and the swatch self-id are not for people).
+      expect(rows[0]!.textContent).toContain("Region 1");
       expect(rows[0]!.textContent).toContain("Black");
       expect(rows[0]!.textContent).not.toContain("Color/Black");
       expect(panel.get(ROW).textContent).toContain(
@@ -272,10 +277,55 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(panel.count("[data-draw-live-paint-face]")).toBe(1);
     });
 
-    it("a face row's Delete removes the artwork and forgets the paint", async () => {
+    it("a focused region row outlines its fill and leaves the selection alone; Regenerate first counts the fills an edit retired", async () => {
+      await h.host.selection.set([poly("p0")]);
+      const panel = await mountPanel(h, makeLivePaintPanel);
+      const row = panel.get("[data-draw-live-paint-face]");
+      act(() => {
+        row.focus();
+      });
+      await drive(() => undefined, panel.work);
+      expect(row.getAttribute("data-draw-live-paint-face-focused")).toBe(
+        "true",
+      );
+      const outline = h.overlayLayers().flatMap((l) => l.shapes);
+      expect(outline).toHaveLength(1);
+      // The overlap of a0 (40..80) and b0 (60..100): its outline.
+      const xs = (
+        outline[0] as unknown as { anchors: { anchor: [number, number] }[] }
+      ).anchors.map((a) => a.anchor[0]);
+      expect([Math.min(...xs), Math.max(...xs)]).toEqual([60, 80]);
+      expect(h.host.selection.get().map((e) => e.id)).toEqual(["p0"]);
+      act(() => {
+        row.blur();
+      });
+      await drive(() => undefined, panel.work);
+      expect(h.overlayLayers().every((l) => l.shapes.length === 0)).toBe(true);
+
+      // Nothing an edit retired: Regenerate runs at once.
+      expect(
+        await livePaintRegenerateLoss(
+          h.host,
+          (await readLivePaintLibrary(h.host)).groups[0]!,
+        ),
+      ).toMatchObject({ lost: [] });
+    });
+
+    it("Remove fill explains what Undo cannot restore, then removes the artwork and forgets the paint", async () => {
       covers("panel:media.paged.draw.panel.livePaint");
       const panel = await mountPanel(h, makeLivePaintPanel);
+      expect(panel.get("[data-draw-live-paint-face-delete]").textContent).toBe(
+        "Remove fill",
+      );
       await panel.click("[data-draw-live-paint-face-delete]");
+      expect(panel.get("[data-confirm-dialog]").textContent).toContain(
+        "Remove the fill of Region 1?",
+      );
+      expect(panel.get("[data-confirm-dialog]").textContent).toContain(
+        "so the next Regenerate removes it",
+      );
+      expect(await fills()).toHaveLength(1);
+      await panel.click("[data-confirm-action]");
 
       expect(await fills()).toEqual([]);
       expect(await leafIds(h)).toHaveLength(PRISTINE);
@@ -350,6 +400,11 @@ describe("Live paint panel — rendered against the engine", () => {
       covers("panel:media.paged.draw.panel.livePaint");
       const panel = await mountPanel(h, makeLivePaintPanel);
       await panel.click(`${ROW} [data-draw-live-paint-release]`);
+      expect(panel.get("[data-confirm-dialog]").textContent).toContain(
+        "Undo cannot restore the group's record.",
+      );
+      expect((await readLivePaintLibrary(h.host)).groups).toHaveLength(1);
+      await panel.click("[data-confirm-action]");
 
       expect((await readLivePaintLibrary(h.host)).groups).toEqual([]);
       for (const member of pair(0)) {
@@ -362,6 +417,65 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(await leafIds(h)).toHaveLength(PRISTINE + 1);
       expect(await fills()).toEqual([]);
       expect(panel.count("[data-draw-live-paint-row]")).toBe(0);
+    });
+  });
+
+  describe("an edit that retires a painted region (automatic updates off)", () => {
+    let h: HeadlessHost;
+
+    beforeAll(async () => {
+      h = await openHost();
+      await h.load(panelDocument(overlapPairs(1)));
+      h.loadBundle(drawBundle);
+    });
+    afterAll(() => {
+      setLivePaintFill(LIVE_PAINT_DEFAULT_FILL);
+      h?.dispose();
+    });
+    afterEach(() => teardownPanels(h));
+
+    it("Regenerate first says how many fills it would remove, and the fill stays until the update is confirmed", async () => {
+      setRecipeAutoUpdate(h.host, false);
+      await h.host.selection.set(pair(0));
+      await applyMakeLivePaintGroup(h.host);
+      expect(
+        await applyFillLivePaintFace(h.host, { groupId: "lp-1", x: 70, y: 70 }),
+      ).toHaveLength(1);
+      const panel = await mountPanel(h, makeLivePaintPanel);
+      // Move b0 clear of a0: their overlap no longer exists.
+      const corner = (x: number, y: number) => ({
+        anchor: [x, y] as [number, number],
+        left: [x, y] as [number, number],
+        right: [x, y] as [number, number],
+      });
+      await drive(
+        () =>
+          h.host.document.mutate(
+            framePathMutationFor(poly("b0"), {
+              anchors: [
+                corner(300, 300),
+                corner(340, 300),
+                corner(340, 340),
+                corner(300, 340),
+              ],
+              subpathStarts: [0],
+              subpathOpen: [false],
+            }),
+          ),
+        panel.work,
+      );
+      expect((await livePaintLinks(h.host, "lp-1")).fills).toHaveLength(1);
+
+      await panel.click(`${ROW} [data-draw-live-paint-regenerate]`);
+      await drive(() => undefined, panel.work);
+      const dialog = panel.get("[data-confirm-dialog]").textContent;
+      expect(dialog).toContain("Updating will remove 1 fill.");
+      expect(dialog).toContain("Region 1 · Black");
+      // Nothing is written before the answer: the fill survives.
+      expect((await livePaintLinks(h.host, "lp-1")).fills).toHaveLength(1);
+      await panel.click("[data-confirm-action]");
+      expect((await livePaintLinks(h.host, "lp-1")).fills).toEqual([]);
+      setRecipeAutoUpdate(h.host, true);
     });
   });
 

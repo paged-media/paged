@@ -74,10 +74,21 @@ export interface LocationCell {
   readonly pageId: string;
 }
 
-/** What was selected at a place: page items, and a table cell. */
+/** A text range (a caret when `start` = `end`) in a story. */
+export interface LocationText {
+  readonly storyId: string;
+  readonly start: number;
+  readonly end: number;
+  readonly affinity: boolean;
+}
+
+/** What was selected at a place: page items, a table cell, and the text
+ *  range being edited (Direct Layout 18.14: Previous view gives back the
+ *  text selection too). */
 export interface LocationSelection {
   readonly elements: readonly ElementId[];
   readonly cell: LocationCell | null;
+  readonly text?: LocationText | null;
 }
 
 /** A place in a document (the plan's location trail). */

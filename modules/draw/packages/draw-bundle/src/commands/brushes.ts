@@ -624,6 +624,47 @@ export async function applyWidthProfileStyle(
   return { applied };
 }
 
+/** Direct Layout 24.13 — the Brushes panel's pending stroke, written
+ *  together: a brush (with `options` over its own) or, without one, new
+ *  options for the brush the stroke has, and a width profile. ONE batch,
+ *  so one undo step restores the stroke and its width profile. */
+export async function applyStrokeStyle(
+  host: BundleHost,
+  payload: {
+    brush?: string | null;
+    options?: Partial<BrushOptions> | null;
+    profile?: string | null;
+  },
+): Promise<{ applied: number }> {
+  const def = payload.brush ? await brushById(host, payload.brush) : null;
+  const options = payload.options ? brushOptionsOf(payload.options) : null;
+  const points = payload.profile
+    ? widthPointsOf({ profile: payload.profile })
+    : null;
+  const ids = targets(host);
+  const applied = await rewriteStacks(host, ids, (r) => {
+    let stack: StackEntry[] = [...r.stack];
+    if (points)
+      stack = withStrokeStyle(
+        stack,
+        "widthProfile",
+        points.length > 0 ? widthProfileEntryFor(points) : null,
+      );
+    if (def) {
+      stack = withStrokeStyle(
+        stack,
+        "brush",
+        brushEntryFor(def, options ?? {}),
+      );
+    } else if (options) {
+      const at = stack.findIndex((e) => e.kind === "brush");
+      if (at >= 0) stack[at] = { ...stack[at]!, ...options };
+    }
+    return stack;
+  });
+  return { applied };
+}
+
 /** Make a brush of `type` from the first selected item's outline: its
  *  box becomes the brush frame (x along its width, y across its height,
  *  centred), stored in the document's library. */

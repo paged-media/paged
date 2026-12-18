@@ -357,6 +357,18 @@ export type {
   PropertyFieldOption,
   PropertySubField,
   PropertyListPresentation,
+  // Schema v1.3 — renderer v2: header, arrangement, list search and
+  // filters, command and read-only rows, thumbnails, durations, "never".
+  SchemaText,
+  SchemaNumber,
+  SchemaListSearch,
+  SchemaListFilter,
+  SchemaChoice,
+  SchemaCommandSpec,
+  PropertyTimeUnits,
+  PropertyNever,
+  PanelSchemaHeader,
+  PanelSchemaArrange,
 } from "./panel-schema.js";
 
 export type {

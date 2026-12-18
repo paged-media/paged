@@ -74,6 +74,7 @@ import {
   withProvenance,
 } from "./property-provenance";
 import { LIST, SECTION } from "./messages";
+import { useReportBound } from "./bound-count";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
   BoundsLeaf,
@@ -859,6 +860,8 @@ export function PropertyField(props: PropertyFieldProps) {
     schemaKind: props.schemaKind,
     targetRows: true,
   });
+  // Renderer v2: a closed schema section counts its bound values.
+  useReportBound(field.bound);
   const provenance = usePropertyProvenance(path, {
     addresses: field.addresses,
     scope,
@@ -943,7 +946,9 @@ export function PropertyField(props: PropertyFieldProps) {
     ...(label ? { label } : {}),
     ...(props.labelPosition ? { labelPosition: props.labelPosition } : {}),
     ...(seam ? { seam: true } : {}),
-    ...(numeric && field.bound ? { bound: true } : {}),
+    // The numeric field says "Bound to <source>" itself; its value is
+    // the binding's.
+    ...(numeric && field.bound ? { bound: field.binding?.query || true } : {}),
     ...(numeric && state.state === "mixed" ? { mixed: true } : {}),
     // A select over targets that differ says "Mixed", where one without a
     // value keeps the em-dash (Direct Layout 11.05).
@@ -1045,6 +1050,7 @@ export function PropertyField(props: PropertyFieldProps) {
   const adornment = (
     <Badges
       bound={numeric ? false : field.bound}
+      binding={field.binding}
       inferred={field.inferred}
       standing={labelStanding}
       onReset={labelStanding?.state === "local" ? reset : null}

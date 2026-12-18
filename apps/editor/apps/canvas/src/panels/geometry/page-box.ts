@@ -115,3 +115,30 @@ export function innerBoundsFor(
 export function resizableLeaf(leaf: PlacedLeaf | null): leaf is PlacedLeaf {
   return !!leaf && BOX_KINDS.has(leaf.id.kind) && keepsOwnBox(leaf.transform);
 }
+
+/** `transform` turned by `deltaDeg` about the page point `(px, py)`: its
+ *  linear part turned, its translation moved so the point stays where it
+ *  is (editor ADR 1254, the one reference point; Direct Layout 18.16). The
+ *  engine's rotation write keeps the translation, which turns an item about
+ *  its inner origin; this is the transform that write plus the move back.
+ *  In the engine's decomposition (R(θ) · F · S) turning by Δ is R(Δ) on
+ *  the left, so the angle read back is θ + Δ, mirror and scale kept. */
+export function turnedAbout(
+  transform: readonly number[] | null | undefined,
+  px: number,
+  py: number,
+  deltaDeg: number,
+): [number, number, number, number, number, number] {
+  const [a, b, c, d, tx, ty] = transform ?? [1, 0, 0, 1, 0, 0];
+  const rad = (deltaDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const turn = (x: number, y: number): [number, number] => [
+    cos * x - sin * y,
+    sin * x + cos * y,
+  ];
+  const [na, nb] = turn(a!, b!);
+  const [nc, nd] = turn(c!, d!);
+  const [ox, oy] = turn(tx! - px, ty! - py);
+  return [na, nb, nc, nd, ox + px, oy + py];
+}

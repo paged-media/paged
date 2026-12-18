@@ -37,11 +37,13 @@ import {
   useCanvasClient,
   useContentSelection,
   useObjectField,
+  useStoryRange,
 } from "@paged-media/shell";
 import type { Value } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { storyRangeAddress } from "../../document/story-range";
 import { LocalDifferences, useLocalDifferences } from "./local-differences";
 import { StyleApplyPanel } from "./style-apply";
 import { StylesBrowserTabs } from "./styles-browser";
@@ -99,15 +101,17 @@ export function CharacterStylesPanel() {
   const appliedId =
     applied.value?.type === "text" ? (applied.value.value as string) : "";
   const range = sel !== null && sel.start !== sel.end && !sel.cell;
+  // The selected characters, as the engine addresses them.
+  const address = storyRangeAddress(useStoryRange(range ? sel : null));
   const clear =
-    range && applied.onCommit && appliedId && appliedId !== NO_CHARACTER_STYLE
+    address && applied.onCommit && appliedId && appliedId !== NO_CHARACTER_STYLE
       ? () =>
           void mutateReported(
             client,
             {
               op: "set",
               args: {
-                address: `storyRange:${sel.storyId}@${sel.start}..${sel.end}`,
+                address,
                 path: "appliedCharacterStyle",
                 value: { type: "text", value: NO_CHARACTER_STYLE } as Value,
               },

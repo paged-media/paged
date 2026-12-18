@@ -36,6 +36,7 @@
 // over a multi-selection, one undo step.
 
 import { useState, type CSSProperties } from "react";
+import { Segment } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import type { Value } from "@paged-media/client";
 
@@ -43,6 +44,7 @@ import { useObjectBinding } from "../catalog/object-field";
 import { useContentSelection } from "../state/content-selection-context";
 import { useFormattingAffects } from "../state/formatting-affects-context";
 import { useSelection } from "../state/selection-context";
+import { Icon } from "../icons";
 import { COLOR } from "./messages";
 
 export type ColorTarget =
@@ -178,17 +180,20 @@ export function ColorDestinationBar({
   const t = strings.t;
   const { activeWell, setActiveWell } = useFormattingAffects();
   const { context } = destination;
+  // The kit's segment (its pressed mark), with a check before the caption
+  // of the one that is on (Direct Layout 11.26: a check marks Fill as the
+  // active property while the focus ring, the keyboard's, may be on
+  // Stroke). Every segment keeps the check's slot, so choosing moves no
+  // caption.
   const segment = (
     pressed: boolean,
     label: string,
     attr: string,
     onClick: () => void,
   ) => (
-    <button
-      type="button"
-      aria-pressed={pressed}
+    <Segment
+      pressed={pressed}
       data-color-destination={attr}
-      data-active={pressed ? "true" : "false"}
       onClick={onClick}
       style={{
         ...segmentStyle,
@@ -196,8 +201,21 @@ export function ColorDestinationBar({
         color: pressed ? "var(--pg-selected-ref-fg)" : "var(--pg-text-primary)",
       }}
     >
+      <span
+        aria-hidden
+        data-destination-check={pressed ? "" : undefined}
+        style={{
+          display: "inline-flex",
+          width: 12,
+          marginRight: 4,
+          verticalAlign: "-2px",
+          visibility: pressed ? "visible" : "hidden",
+        }}
+      >
+        <Icon name="ui-check" size={12} />
+      </span>
       {label}
-    </button>
+    </Segment>
   );
   return (
     <div

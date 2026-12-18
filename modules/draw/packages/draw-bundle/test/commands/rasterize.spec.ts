@@ -47,18 +47,33 @@ const node = (
   ({ id, kind: id?.kind ?? "page", label: "", children }) as SceneTreeNode;
 
 describe("draw — Object ▸ Rasterize, the pure parts [plugin-platform.render-snapshot-v2]", () => {
-  it("parameters: a ppi clamped to 1–2400 and rounded, the ground one of two", () => {
+  it("parameters: a ppi clamped to 1–2400 and rounded, the ground one of two, the original kept only when asked", () => {
     expect(rasterizeParamsFrom(undefined)).toEqual({
       ppi: 300,
       background: "transparent",
+      keepOriginal: false,
     });
-    expect(rasterizeParamsFrom({ ppi: 99999, background: "paper" })).toEqual({
+    expect(
+      rasterizeParamsFrom({
+        ppi: 99999,
+        background: "paper",
+        keepOriginal: true,
+      }),
+    ).toEqual({
       ppi: 2400,
       background: "paper",
+      keepOriginal: true,
     });
-    expect(rasterizeParamsFrom({ ppi: 0.2, background: "green" })).toEqual({
+    expect(
+      rasterizeParamsFrom({
+        ppi: 0.2,
+        background: "green",
+        keepOriginal: "yes",
+      }),
+    ).toEqual({
       ppi: 1,
       background: "transparent",
+      keepOriginal: false,
     });
     expect(rasterizeParamsFrom({ ppi: 149.6 }).ppi).toBe(150);
   });

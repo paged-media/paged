@@ -571,9 +571,108 @@ interface BindingsProbeObjects {
   query(selector: string): Promise<readonly string[]>;
 }
 
-/** What the badge reads of the data door (`data@1`): the defined bindings. */
+/** What the badge reads of the data door (`data@1`): the defined bindings,
+ *  where they are placed (and at which record), and what an expression
+ *  gives at a record. */
 interface BindingsProbeService {
-  bindings?(): Promise<readonly { target: string; path: string }[]>;
+  bindings?(): Promise<
+    readonly {
+      id?: string;
+      target: string;
+      path: string;
+      query?: string;
+      expr?: string;
+    }[]
+  >;
+  placements?(): Promise<
+    readonly { binding: string; address: string; record?: number }[]
+  >;
+  evaluate?(
+    query: string,
+    expr: string,
+    record: number,
+  ): Promise<{ display: string; error?: string }>;
+}
+
+/** A bound field's binding (Direct Layout ch32, Bound): its source (the
+ *  query), the expression, the record the targets show (0-based; null when
+ *  the binding is not placed once per record) and the value the
+ *  expression gives there (null when it cannot be evaluated). */
+export interface FieldBinding {
+  id: string;
+  query: string;
+  expr: string;
+  record: number | null;
+  display: string | null;
+}
+
+/** The first binding of `path` on one of `addresses`: its target is one of
+ *  them, or a selector that selects one. */
+async function findBinding(
+  service: BindingsProbeService | null,
+  objects: BindingsProbeObjects,
+  addresses: readonly string[],
+  path: string,
+) {
+  if (addresses.length === 0 || !service?.bindings) return null;
+  let bindings: Awaited<
+    ReturnType<NonNullable<BindingsProbeService["bindings"]>>
+  >;
+  try {
+    bindings = await service.bindings();
+  } catch {
+    return null;
+  }
+  for (const b of bindings) {
+    if (b.path !== path || !b.target) continue;
+    if (addresses.includes(b.target)) return b;
+    try {
+      const hits = await objects.query(b.target);
+      if (hits.some((h) => addresses.includes(h))) return b;
+    } catch {
+      /* a selector that does not resolve selects nothing */
+    }
+  }
+  return null;
+}
+
+/** The binding of `path` on `addresses` with its record and evaluated
+ *  value; null when none binds it (or no service is up). */
+export async function probeBinding(
+  service: BindingsProbeService | null,
+  objects: BindingsProbeObjects,
+  addresses: readonly string[],
+  path: string,
+): Promise<FieldBinding | null> {
+  const b = await findBinding(service, objects, addresses, path);
+  if (!b) return null;
+  const id = b.id ?? "";
+  let record: number | null = null;
+  try {
+    const placed = (await service?.placements?.()) ?? [];
+    const here = placed.find(
+      (p) => p.binding === id && addresses.includes(p.address),
+    );
+    record = here?.record ?? null;
+  } catch {
+    /* where it is placed is not known: no record */
+  }
+  let display: string | null = null;
+  if (b.query && b.expr && service?.evaluate) {
+    try {
+      const v = await service.evaluate(b.query, b.expr, record ?? 0);
+      display = v.error ? null : v.display;
+    } catch {
+      /* not evaluable now */
+    }
+  }
+  return {
+    id,
+    query: b.query ?? "",
+    expr: b.expr ?? "",
+    record,
+    display,
+  };
 }
 
 /** Is `path` bound on any of `addresses`? Asked of the document's data door
@@ -586,24 +685,7 @@ export async function probeBound(
   addresses: readonly string[],
   path: string,
 ): Promise<boolean> {
-  if (addresses.length === 0 || !service?.bindings) return false;
-  let bindings: readonly { target: string; path: string }[];
-  try {
-    bindings = await service.bindings();
-  } catch {
-    return false;
-  }
-  for (const b of bindings) {
-    if (b.path !== path || !b.target) continue;
-    if (addresses.includes(b.target)) return true;
-    try {
-      const hits = await objects.query(b.target);
-      if (hits.some((h) => addresses.includes(h))) return true;
-    } catch {
-      /* a selector that does not resolve selects nothing */
-    }
-  }
-  return false;
+  return (await findBinding(service, objects, addresses, path)) !== null;
 }
 
 /** The engine gates every `x-paged:` label value to `{ v, data }`. */

@@ -621,14 +621,16 @@ describe("draw conformance — IMAGE TRACE v0", () => {
         "setPluginMetadata",
         "setPluginMetadata",
       ]);
-      // The marker names the source the region was traced from.
+      // The marker names the source the region was traced from, and the
+      // shape and paint it was traced with (what a hand edit changes).
       const marker = batch.args.ops[4] as {
         args: { elementId: ElementId; value: string };
       };
       expect(marker.args.elementId).toEqual(poly("a"));
-      expect(tracedRegionOf(JSON.parse(marker.args.value))).toEqual({
-        of: IMAGE,
-      });
+      const read = tracedRegionOf(JSON.parse(marker.args.value));
+      expect(read?.of).toEqual(IMAGE);
+      expect(read?.paint).toBe(plan.regions[0].swatchId);
+      expect(read?.shape).toMatch(/^\d+:/);
       expect(batch.args.ops[2]).toEqual({
         op: "setElementProperty",
         args: {
@@ -819,9 +821,12 @@ describe("draw conformance — IMAGE TRACE v0", () => {
       expect(record?.oneShot).toBe(true);
       // The record names no region; the region names its source (ADR 360).
       expect(record?.regions).toEqual([]);
-      expect(
-        tracedRegionOf(await h.host.document.getMetadata(created[0])),
-      ).toEqual({ of: IMAGE });
+      const marker = tracedRegionOf(
+        await h.host.document.getMetadata(created[0]),
+      );
+      expect(marker?.of).toEqual(IMAGE);
+      // The region belongs to the record's generation (Trace as copy).
+      expect(marker?.gen).toBe(record?.generation);
 
       // ONE batch ⇒ ONE undo (DRW-6).
       await h.host.document.undo();

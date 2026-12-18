@@ -201,3 +201,16 @@ Bind fields has a second part that follows the selection, **Text for one record*
 (`panels/kept-text-section.tsx`, data ADR 571 as amended 2026-12-16): what the selected copy,
 catalogue page, table or record flow shows of one record, field by field, with Keep and Use the
 data's. The binding inspector says what is bound; this part says what one record reads.
+
+## Amendment (2026-12-18): one step selector in a narrow dock (Direct Layout 30.01, see ADR 1248)
+
+Six tabs wrap into three rows in a narrow dock. Below 560 px the workspace shows one step selector
+in their place (`panels/step-selector.tsx`): the step and its place ("Step · 2 of 6"), Previous and
+Next naming their steps, and a list of every step with its state; a wider workspace keeps the six
+tabs. The step a command asks for is the same either way.
+
+Open, and the reason 30.01 is not claimed: the brief's filter that recalculates at once and the one
+record selection that preview, validation and merge share need the query result as a reference
+(`QueryResultRef {query, revision, keys[]}`, Direct Layout R06) from data-js, and overrides that
+survive a reordering of the source rows need the engine's record keys. The six steps in the wide
+control bar (the Data mode's toolbar) wait for that sequence too.

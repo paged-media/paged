@@ -23,6 +23,13 @@
 // stroke through the same engine (smudge, mixer, history, art history,
 // background eraser, colour replacement, magic eraser).
 //
+// The panes come in four groups (tip and dynamics, texture and paint,
+// input and symmetry, tool options). On a narrow dock a full-width Group
+// and Pane chooser replaces the side list. Viewing a pane never switches
+// it: a pane is switched on by its own Use checkbox. Under the panes, the
+// sample stroke (`brush-sample-stroke.tsx`) previews the next stroke, and
+// Reset pane and Save preset act on the brush.
+//
 // `BrushSettingsView` is PURE — props in, elements out, no hooks — so a
 // spec can render any pane and assert the exact patch a control sends.
 // `makeBrushSettingsPanel` connects it to the session. Every setting is
@@ -30,10 +37,16 @@
 // stroke from its settings and samples), so a change applies from the
 // next stroke.
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
-import { space } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  FieldInput,
+  FieldSelect,
+  space,
+  useContainerWidth,
+} from "@paged-media/panel-kit";
 
 import type { BrushParams, LayerHistory } from "../engine";
 import { historySourceChoices } from "./sections/history-section";
@@ -42,6 +55,7 @@ import {
   BRUSH_CONTROLS,
   COLOR_REPLACE_MODES,
   COMBINE_MODES,
+  DEFAULT_BRUSH_DYNAMICS,
   LIMITS_MODES,
   SAMPLING_MODES,
   SYMMETRY_KINDS,
@@ -53,6 +67,7 @@ import {
 } from "../brush-dynamics";
 import type { UserBrushPreset } from "../brush-presets";
 import { mono, note, panelTitle, row, sectionTitle } from "./sections/styles";
+import { SampleStroke } from "./brush-sample-stroke";
 
 export const BRUSH_SETTINGS_PANEL_ID = "media.paged.image.panel.brushSettings";
 
@@ -76,6 +91,8 @@ export interface BrushSettingsSession {
     tool: K,
     patch: Partial<PaintToolOptions[K]>,
   ): void;
+  /** Save preset: the brush as it is now, as a new preset. */
+  saveBrushPreset?(name?: string): string;
   onDidChange(listener: () => void): { dispose(): void };
 }
 
@@ -116,9 +133,54 @@ export const BRUSH_PANES: readonly BrushPane[] = [
   "tools",
 ];
 
+export type BrushPaneGroup = "tip" | "paint" | "input" | "tools";
+
+/** The panes by group, in the order the list and the chooser show them. */
+export const BRUSH_PANE_GROUPS: ReadonlyArray<{
+  group: BrushPaneGroup;
+  panes: readonly BrushPane[];
+}> = [
+  { group: "tip", panes: ["tip", "shape", "scatter", "color", "transfer"] },
+  {
+    group: "paint",
+    panes: [
+      "texture",
+      "dual",
+      "noise",
+      "wetEdges",
+      "buildUp",
+      "protectTexture",
+      "lockAlpha",
+    ],
+  },
+  { group: "input", panes: ["pose", "smoothing", "symmetry"] },
+  { group: "tools", panes: ["tools"] },
+];
+
+const groupOf = (pane: BrushPane): BrushPaneGroup =>
+  BRUSH_PANE_GROUPS.find((g) => g.panes.includes(pane))?.group ?? "tip";
+
+/** Below this width the side list gives way to the Group / Pane chooser. */
+export const NARROW_BRUSH_SETTINGS = 360;
+
 const M = defineMessages("image.brushSettings", {
   title: "Brush Settings",
-  frozen: "Settings are fixed for a stroke when it starts.",
+  frozen:
+    "The sample previews the next stroke. An active stroke keeps its starting settings.",
+  group: "Group",
+  paneChoice: "Pane",
+  groupTip: "Tip and dynamics",
+  groupPaint: "Texture and paint",
+  groupInput: "Input and symmetry",
+  groupTools: "Tool-specific options",
+  paneOn: "{pane} · On",
+  paneOff: "{pane} · Off",
+  sample: "Sample stroke",
+  resetPane: "Reset pane",
+  savePreset: "Save preset…",
+  presetName: "Preset name",
+  save: "Save",
+  cancel: "Cancel",
   needsGpu: "Painting needs WebGPU, so the paint tools are disabled here.",
   // pane names
   tip: "Brush Tip Shape",
@@ -576,6 +638,79 @@ export interface BrushSettingsViewProps {
     tool: K,
     patch: Partial<PaintToolOptions[K]>,
   ) => void;
+  /** A narrow dock: the Group / Pane chooser instead of the side list. */
+  narrow?: boolean;
+  /** Save preset (absent: no Save preset button). */
+  onSavePreset?: (name: string) => void;
+}
+
+const GROUP_LABEL: Record<BrushPaneGroup, (typeof M)[keyof typeof M]> = {
+  tip: M.groupTip,
+  paint: M.groupPaint,
+  input: M.groupInput,
+  tools: M.groupTools,
+};
+
+/** The patch that puts a pane's settings back to their defaults (its
+ *  on/off state stays); null for a pane with nothing to reset. */
+function resetPatch(pane: BrushPane, d: BrushDynamics): DynamicsPatch | null {
+  const D = DEFAULT_BRUSH_DYNAMICS;
+  switch (pane) {
+    case "tip":
+      return { tip: { ...D.tip } };
+    case "shape":
+    case "scatter":
+    case "texture":
+    case "dual":
+    case "color":
+    case "transfer":
+    case "pose":
+      return {
+        [pane]: { ...D[pane], enabled: d[pane].enabled },
+      } as DynamicsPatch;
+    case "smoothing":
+      return { smoothing: { ...D.smoothing, amount: d.smoothing.amount } };
+    case "symmetry":
+      return { symmetry: { ...D.symmetry, kind: d.symmetry.kind } };
+    default:
+      return null;
+  }
+}
+
+/** Save preset…: a name, then Save (Enter) or Cancel (Escape). */
+function SavePreset({ onSave }: { onSave: (name: string) => void }) {
+  const [name, setName] = useState<string | null>(null);
+  if (name === null)
+    return (
+      <button type="button" data-brush-save-preset onClick={() => setName("")}>
+        {t(M.savePreset)}
+      </button>
+    );
+  const save = () => {
+    onSave(name);
+    setName(null);
+  };
+  return (
+    <span style={{ display: "flex", gap: space[1], flex: 1 }}>
+      <FieldInput
+        aria-label={t(M.presetName)}
+        value={name}
+        data-brush-save-preset-name
+        style={{ flex: 1, minWidth: 0 }}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") save();
+          else if (e.key === "Escape") setName(null);
+        }}
+      />
+      <button type="button" data-brush-save-preset-confirm onClick={save}>
+        {t(M.save)}
+      </button>
+      <button type="button" onClick={() => setName(null)}>
+        {t(M.cancel)}
+      </button>
+    </span>
+  );
 }
 
 /** Whether a pane is switched on, and the patch that switches it; null
@@ -1608,55 +1743,143 @@ function paneBody(p: BrushSettingsViewProps): ReactNode {
 /** The whole panel, pure. */
 export function BrushSettingsView(p: BrushSettingsViewProps) {
   const d = p.dynamics;
+  const group = groupOf(p.pane);
+  const sw = paneSwitch(p.pane, d);
+  const reset = resetPatch(p.pane, d);
+  const paneName = t(M[p.pane]);
+  const list = (
+    <ul
+      style={{ listStyle: "none", margin: 0, padding: 0, minWidth: "10em" }}
+      data-brush-panes
+    >
+      {BRUSH_PANE_GROUPS.map((g) => (
+        <li key={g.group} data-brush-pane-group={g.group}>
+          <div style={note}>{t(GROUP_LABEL[g.group])}</div>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {g.panes.map((pane) => {
+              const on = paneSwitch(pane, d);
+              const name = t(M[pane]);
+              return (
+                <li key={pane} style={{ display: "flex", gap: space[1] }}>
+                  {on ? (
+                    <input
+                      type="checkbox"
+                      aria-label={t(M.enablePane, { pane: name })}
+                      checked={on.on}
+                      disabled={p.disabled}
+                      data-brush-pane-enable={pane}
+                      onChange={(e) => p.onDynamics(on.patch(e.target.checked))}
+                    />
+                  ) : (
+                    <span style={{ width: "1.2em" }} />
+                  )}
+                  <button
+                    type="button"
+                    aria-pressed={p.pane === pane}
+                    data-brush-pane={pane}
+                    style={{ fontWeight: p.pane === pane ? 600 : 400 }}
+                    onClick={() => p.onPane(pane)}
+                  >
+                    {name}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+  const chooser = (
+    <div data-brush-pane-chooser>
+      <div style={row}>
+        <span style={{ flex: 1 }}>{t(M.group)}</span>
+        <FieldSelect
+          aria-label={t(M.group)}
+          value={group}
+          data-brush-group-choice
+          onChange={(e) => {
+            const next = BRUSH_PANE_GROUPS.find(
+              (g) => g.group === e.target.value,
+            );
+            if (next) p.onPane(next.panes[0]);
+          }}
+        >
+          {BRUSH_PANE_GROUPS.map((g) => (
+            <option key={g.group} value={g.group}>
+              {t(GROUP_LABEL[g.group])}
+            </option>
+          ))}
+        </FieldSelect>
+      </div>
+      <div style={row}>
+        <span style={{ flex: 1 }}>{t(M.paneChoice)}</span>
+        <FieldSelect
+          aria-label={t(M.paneChoice)}
+          value={p.pane}
+          data-brush-pane-choice
+          onChange={(e) => p.onPane(e.target.value as BrushPane)}
+        >
+          {(BRUSH_PANE_GROUPS.find((g) => g.group === group)?.panes ?? []).map(
+            (pane) => {
+              const on = paneSwitch(pane, d);
+              const name = t(M[pane]);
+              return (
+                <option key={pane} value={pane}>
+                  {on ? t(on.on ? M.paneOn : M.paneOff, { pane: name }) : name}
+                </option>
+              );
+            },
+          )}
+        </FieldSelect>
+      </div>
+    </div>
+  );
   return (
-    <div data-brush-settings>
+    <div
+      data-brush-settings
+      data-brush-settings-narrow={p.narrow ? "" : undefined}
+    >
       <h3 style={panelTitle}>{t(M.title)}</h3>
       {!p.gpu ? (
         <div style={note} data-brush-needs-gpu>
           {t(M.needsGpu)}
         </div>
       ) : null}
+      {p.narrow ? chooser : null}
       <div style={{ display: "flex", gap: space[2], alignItems: "flex-start" }}>
-        <ul
-          style={{ listStyle: "none", margin: 0, padding: 0, minWidth: "10em" }}
-          data-brush-panes
-        >
-          {BRUSH_PANES.map((pane) => {
-            const sw = paneSwitch(pane, d);
-            const name = t(M[pane]);
-            return (
-              <li key={pane} style={{ display: "flex", gap: space[1] }}>
-                {sw ? (
-                  <input
-                    type="checkbox"
-                    aria-label={t(M.enablePane, { pane: name })}
-                    checked={sw.on}
-                    disabled={p.disabled}
-                    data-brush-pane-enable={pane}
-                    onChange={(e) => p.onDynamics(sw.patch(e.target.checked))}
-                  />
-                ) : (
-                  <span style={{ width: "1.2em" }} />
-                )}
-                <button
-                  type="button"
-                  aria-pressed={p.pane === pane}
-                  data-brush-pane={pane}
-                  style={{ fontWeight: p.pane === pane ? 600 : 400 }}
-                  onClick={() => p.onPane(pane)}
-                >
-                  {name}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {p.narrow ? null : list}
         <div style={{ flex: 1, minWidth: 0 }} data-brush-pane-body={p.pane}>
-          <div style={sectionTitle}>{t(M[p.pane])}</div>
+          <div style={sectionTitle}>{paneName}</div>
+          {sw ? (
+            <Checkbox
+              label={t(M.enablePane, { pane: paneName })}
+              checked={sw.on}
+              disabled={p.disabled}
+              onChange={(on) => p.onDynamics(sw.patch(on))}
+              inputProps={{ "data-brush-pane-use": p.pane } as object}
+            />
+          ) : null}
           {paneBody(p)}
         </div>
       </div>
-      <div style={note}>{t(M.frozen)}</div>
+      <SampleStroke brush={p.brush} dynamics={d} label={t(M.sample)} />
+      <div style={note} data-brush-sample-note>
+        {t(M.frozen)}
+      </div>
+      <div style={{ ...row, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          data-brush-pane-reset={p.pane}
+          disabled={p.disabled || reset === null}
+          onClick={() => {
+            if (reset) p.onDynamics(reset);
+          }}
+        >
+          {t(M.resetPane)}
+        </button>
+        {p.onSavePreset ? <SavePreset onSave={p.onSavePreset} /> : null}
+      </div>
     </div>
   );
 }
@@ -1668,22 +1891,32 @@ export function makeBrushSettingsPanel(session: BrushSettingsSession) {
     const live = useLive(session, onDidChangeOf);
     useStrings();
     const [pane, setPane] = useState<BrushPane>("tip");
+    const box = useRef<HTMLDivElement>(null);
+    const width = useContainerWidth(box);
     const s = live.state();
     return (
-      <BrushSettingsView
-        pane={pane}
-        brush={s.brush}
-        dynamics={s.dynamics}
-        tools={s.paintTools}
-        history={s.history}
-        pattern={s.pattern}
-        gpu={s.gpu}
-        disabled={false}
-        onPane={setPane}
-        onBrush={(patch) => session.setBrushParams(patch)}
-        onDynamics={(patch) => session.setBrushDynamics(patch)}
-        onTool={(tool, patch) => session.setPaintToolOptions(tool, patch)}
-      />
+      <div ref={box}>
+        <BrushSettingsView
+          pane={pane}
+          brush={s.brush}
+          dynamics={s.dynamics}
+          tools={s.paintTools}
+          history={s.history}
+          pattern={s.pattern}
+          gpu={s.gpu}
+          disabled={false}
+          narrow={width !== null && width < NARROW_BRUSH_SETTINGS}
+          onPane={setPane}
+          onBrush={(patch) => session.setBrushParams(patch)}
+          onDynamics={(patch) => session.setBrushDynamics(patch)}
+          onTool={(tool, patch) => session.setPaintToolOptions(tool, patch)}
+          onSavePreset={
+            session.saveBrushPreset
+              ? (name) => session.saveBrushPreset?.(name)
+              : undefined
+          }
+        />
+      </div>
     );
   }
   return BrushSettingsPanel;

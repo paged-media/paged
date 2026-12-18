@@ -126,6 +126,10 @@ function PlainNumericField(
     props.state?.state === "locked" || props.state?.state === "unavailable";
   const commit = (raw: string) => {
     if (readOnly) return;
+    if (raw.trim() === "" && props.onClear) {
+      if (props.value !== null) props.onClear();
+      return;
+    }
     const n = Number(raw.trim().replace(",", "."));
     if (raw.trim() === "" || !Number.isFinite(n) || n === props.value) return;
     if (props.min !== undefined && n < props.min) return;

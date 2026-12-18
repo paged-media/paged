@@ -62,6 +62,7 @@ import { resolveBindings } from "./bindings";
 import { engineDocument } from "./engine-document";
 import {
   faceDiagnostics,
+  fontFallbacksOf,
   prepareEngineInputs,
   resourceDiagnostics,
 } from "./engine-inputs";
@@ -181,6 +182,9 @@ export interface BakeOutcome {
    *  (shrink at its smallest scale, or thread without a chain); `clip` is
    *  not measured and reports false. */
   overset: boolean;
+  /** Faces the host drew in its default font; null when it does not say
+   *  (or nothing was submitted). */
+  fontFallbacks: string[] | null;
   /** The scene layer, when one was produced (else null) — exposed for
    *  the B2 IDML-bake step (engine-gated) and for tests. */
   sceneLayer: SceneLayer | null;
@@ -203,6 +207,7 @@ export async function bakeWebFrame(
     submitted: false,
     diagnostics,
     overset: false,
+    fontFallbacks: null,
     sceneLayer: null,
   });
 
@@ -272,6 +277,7 @@ export async function bakeWebFrame(
       submitted: false,
       diagnostics: result.diagnostics,
       overset: false,
+      fontFallbacks: null,
       sceneLayer: null,
     };
   }
@@ -285,6 +291,7 @@ export async function bakeWebFrame(
   // render must STAY painted in the frame; disposing the surface would
   // `clear()` the just-submitted layer (the 0-visible-pixels defect).
   let submitted = false;
+  let fontFallbacks: string[] | null = null;
   const surface = persistentSceneSurface(host);
   if (surface) {
     // The local SceneLayer twin is the C-1 IR by construction
@@ -292,6 +299,7 @@ export async function bakeWebFrame(
     // the submit is a structural pass-through.
     const reply = await surface.submit(target.id, result.sceneLayer as never);
     submitted = true;
+    fontFallbacks = fontFallbacksOf(reply, host);
     result.diagnostics.push(...faceDiagnostics(reply, host));
   }
 
@@ -300,6 +308,7 @@ export async function bakeWebFrame(
     submitted,
     diagnostics: result.diagnostics,
     overset: result.overset ?? false,
+    fontFallbacks,
     sceneLayer: result.sceneLayer,
   };
 }
@@ -425,6 +434,9 @@ export interface FlowBakeOutcome {
   submittedCount: number;
   /** Whether content remained past the last frame (the flow overset). */
   overset: boolean;
+  /** Faces the host drew in its default font across the chain; null when
+   *  it does not say. */
+  fontFallbacks: string[] | null;
   /** The render diagnostics — the not-loaded note when the engine is absent. */
   diagnostics: WebDiagnostic[];
   /** The per-frame layers (chain order), for the B2 IDML-bake step +
@@ -461,6 +473,7 @@ export async function bakeWebFlow(
     rendered: false,
     submittedCount: 0,
     overset: false,
+    fontFallbacks: null,
     diagnostics: [{ severity: "info", message, source: "render" }],
     layers: [],
   });
@@ -499,6 +512,7 @@ export async function bakeWebFlow(
       rendered: false,
       submittedCount: 0,
       overset: false,
+      fontFallbacks: null,
       diagnostics: [
         {
           severity: "info",
@@ -542,6 +556,7 @@ export async function bakeWebFlow(
       rendered: false,
       submittedCount: 0,
       overset: false,
+      fontFallbacks: null,
       diagnostics: [
         {
           severity: "info",
@@ -560,6 +575,7 @@ export async function bakeWebFlow(
   const surface = persistentSceneSurface(host);
   const layers: (SceneLayer | null)[] = [];
   const faces: WebDiagnostic[] = [];
+  let fallbacks: Set<string> | null = null;
   let submittedCount = 0;
   for (let i = 0; i < chain.length; i += 1) {
     const layer = flow.frames[i] ?? null;
@@ -568,12 +584,10 @@ export async function bakeWebFlow(
     // string-id page item (asFrameTarget → null) can't receive a layer.
     const target = asFrameTarget(chain[i]);
     if (doSubmit && surface && layer && target) {
-      faces.push(
-        ...faceDiagnostics(
-          await surface.submit(target.id, layer as never),
-          host,
-        ),
-      );
+      const reply = await surface.submit(target.id, layer as never);
+      faces.push(...faceDiagnostics(reply, host));
+      const fell = fontFallbacksOf(reply, host);
+      if (fell) for (const f of fell) (fallbacks ??= new Set()).add(f);
       submittedCount += 1;
     }
   }
@@ -599,6 +613,7 @@ export async function bakeWebFlow(
     rendered: true,
     submittedCount,
     overset: flow.overset,
+    fontFallbacks: fallbacks ? [...fallbacks] : null,
     diagnostics,
     layers,
   };
@@ -621,6 +636,7 @@ export async function bakeWebFlows(
     rendered: false,
     submittedCount: 0,
     overset: false,
+    fontFallbacks: null,
     diagnostics: [{ severity: "info", message, source: "render" }],
     layers: [],
   });
@@ -655,6 +671,7 @@ export async function bakeWebFlows(
       rendered: false,
       submittedCount: 0,
       overset: false,
+      fontFallbacks: null,
       diagnostics,
       layers: groups.flatMap((g) => g.frames.map(() => null)),
     };
@@ -663,6 +680,7 @@ export async function bakeWebFlows(
   const surface = persistentSceneSurface(host);
   const layers: (SceneLayer | null)[] = [];
   const faces: WebDiagnostic[] = [];
+  let fallbacks: Set<string> | null = null;
   let submittedCount = 0;
   let anyOverset = false;
   diagnostics.push(
@@ -706,12 +724,10 @@ export async function bakeWebFlows(
       layers.push(layer);
       const target = asFrameTarget(groupFrames[i]);
       if (surface && layer && target) {
-        faces.push(
-          ...faceDiagnostics(
-            await surface.submit(target.id, layer as never),
-            host,
-          ),
-        );
+        const reply = await surface.submit(target.id, layer as never);
+        faces.push(...faceDiagnostics(reply, host));
+        const fell = fontFallbacksOf(reply, host);
+        if (fell) for (const f of fell) (fallbacks ??= new Set()).add(f);
         submittedCount += 1;
       }
     }
@@ -731,6 +747,7 @@ export async function bakeWebFlows(
     rendered: layers.some((l) => l !== null),
     submittedCount,
     overset: anyOverset,
+    fontFallbacks: fallbacks ? [...fallbacks] : null,
     diagnostics,
     layers,
   };
