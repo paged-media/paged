@@ -17,8 +17,9 @@
  */
 
 // A PDF built in code with one page per entry of `sizes` ([width, height] in
-// points), each a grey rectangle inset 10 pt from its edges: art the vector
-// placement carries as one path per page. Uncompressed, with a correct
+// points), each a grey rectangle that fills the page: art the vector
+// placement carries as one path per page, so the placed art's bounds are the
+// source page's at the placement's scale. Uncompressed, with a correct
 // cross-reference table.
 
 /** Points per millimetre. */
@@ -33,7 +34,7 @@ export function sizedPdf(sizes: readonly (readonly [number, number])[]) {
     `<< /Type /Pages /Kids [${sizes.map((_, i) => `${pageObj(i)} 0 R`).join(" ")}] ` +
     `/Count ${sizes.length} >>`;
   sizes.forEach(([w, h], i) => {
-    const body = `0.5 g 10 10 ${w - 20} ${h - 20} re f`;
+    const body = `0.5 g 0 0 ${w} ${h} re f`;
     objects[pageObj(i)] =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] ` +
       `/Contents ${contentObj(i)} 0 R >>`;

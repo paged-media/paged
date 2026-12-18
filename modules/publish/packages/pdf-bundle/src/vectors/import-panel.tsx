@@ -408,6 +408,8 @@ export function makeImportVectorsPanel(host: BundleHost) {
                   precision={1}
                   ariaLabel={strings.t(M.scale)}
                   onCommit={(v) => setTypedScale(v)}
+                  // A blank scale stays blank, and Place waits for one.
+                  onClear={() => setTypedScale(null)}
                 />
               </div>
               <div style={rowStyle} data-pdf-vectors-final-size="">

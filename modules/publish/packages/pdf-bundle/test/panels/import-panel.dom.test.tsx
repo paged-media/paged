@@ -166,7 +166,7 @@ async function chooseCreaseGuide(root: HTMLElement) {
 }
 
 describe("Import PDF or AI as vectors", () => {
-  it("places source page 2 at 50 % on page 7: 100 × 140 mm, one undo step", async () => {
+  it("DL-29.01 — a blank scale inhibits placement without touching the publication; source page 2 placed at 50 % on page 7 is 100 × 140 mm and one undo takes it away", async () => {
     const view = mount();
     const root = view.container;
     await chooseCreaseGuide(root);
@@ -198,6 +198,25 @@ describe("Import PDF or AI as vectors", () => {
     await drive(() =>
       fireEvent.change(target, { target: { value: pages[6] } }),
     );
+    // A blank scale: Place waits for one, says why, and the publication
+    // stays as it is.
+    const untouched = nodes(await h.host.document.tree()).length;
+    const blank = numeric(root, "scale", "Scale");
+    await drive(() => {
+      fireEvent.change(blank, { target: { value: "" } });
+      fireEvent.keyDown(blank, { key: "Enter" });
+    });
+    await waitFor(() =>
+      expect(
+        q<HTMLButtonElement>(root, "[data-pdf-vectors-place]")!.disabled,
+      ).toBe(true),
+    );
+    expect(root.textContent).toContain("Enter a scale to place the page.");
+    await drive(() =>
+      fireEvent.click(q<HTMLButtonElement>(root, "[data-pdf-vectors-place]")!),
+    );
+    expect(nodes(await h.host.document.tree()).length).toBe(untouched);
+
     const scale = numeric(root, "scale", "Scale");
     await drive(() => {
       fireEvent.change(scale, { target: { value: "50" } });
@@ -232,7 +251,7 @@ describe("Import PDF or AI as vectors", () => {
     );
     const after = nodes(await h.host.document.tree());
     const seen = new Set(before.map((n) => n.id?.id).filter(Boolean));
-    const pageSeven = after.find((n) => n.kind === "page" && n.label === "7");
+    const pageSeven = after.find((n) => n.kind === "Page" && n.label === "7");
     const added = (pageSeven?.children ?? []).filter(
       (n) => n.id && !seen.has(n.id.id),
     );
