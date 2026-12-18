@@ -283,6 +283,7 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   whereDownload: "download of {name}",
   reportSaved: "Saved: {saved}",
   point: "Last recovery copy: {time} · {changes}",
+  pointRevision: "Last recovery copy: {time} · revision {revision} · {changes}",
   changes: "{count, plural, one {one change} other {# changes}}",
   noPoint: "No recovery copy could be confirmed",
   notKept: "This editor keeps no recovery copy",

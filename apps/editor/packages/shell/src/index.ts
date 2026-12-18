@@ -998,6 +998,7 @@ export {
 // Editor ADR 1204 — the recovery journal, as an editor uses it.
 export {
   attachRecovery,
+  recoveryCloseFor,
   discardCheckpoint,
   postponeCheckpoint,
   purgeCheckpoints,

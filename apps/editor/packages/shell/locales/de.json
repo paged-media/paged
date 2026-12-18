@@ -1750,6 +1750,7 @@
   "shell.recoveryPrompt.discardAction": "{count, plural, one {# Änderung verwerfen} other {# Änderungen verwerfen}}",
   "shell.engineFailure.bodyNoCopy": "In dieser Sitzung kann nichts mehr geändert werden, und die laufende Änderung wurde nicht angewendet. Für die Arbeit seit dem letzten Speichern konnte keine Wiederherstellungskopie bestätigt werden: Neu laden kann sie verlieren.",
   "shell.engineFailure.point": "Letzte Wiederherstellungskopie: {time} · {changes}",
+  "shell.engineFailure.pointRevision": "Letzte Wiederherstellungskopie: {time} · Revision {revision} · {changes}",
   "shell.engineFailure.noPoint": "Es konnte keine Wiederherstellungskopie bestätigt werden",
   "shell.engineFailure.notKept": "Dieser Editor legt keine Wiederherstellungskopie an",
   "shell.engineFailure.copyReport": "Bericht kopieren",
