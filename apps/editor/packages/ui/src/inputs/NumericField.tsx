@@ -497,7 +497,15 @@ export function NumericField(props: NumericFieldProps) {
   const draftId = useId();
   const fieldId = useId();
   // The scrub in progress: its coalesce key and whether it previewed.
-  const scrubRef = useRef<{ key: string; previewed: boolean } | null>(null);
+  const scrubRef = useRef<{
+    key: string;
+    previewed: boolean;
+    from: number;
+    moved: boolean;
+  } | null>(null);
+  // The last press of the handle dragged the value: its click is the
+  // drag's end, not a click on the label.
+  const scrubMovedRef = useRef(false);
   const scrubCount = useRef(0);
   // The burst of arrow steps in progress: one coalesce key until the field
   // is left, typed in, settled, or idle for STEP_BURST_MS.
@@ -634,12 +642,16 @@ export function NumericField(props: NumericFieldProps) {
         scrubRef.current = {
           key: `numeric:${fieldId}:${scrubCount.current}`,
           previewed: false,
+          from: next,
+          moved: false,
         };
         setScrubFrom(shownValue);
       }
       setText(display(next));
       if (phase === "revert") return;
       const session = scrubRef.current;
+      if (phase === "update" && session && next !== session.from)
+        session.moved = true;
       if (phase === "update" && props.onPreview && session) {
         session.previewed = true;
         props.onPreview(canonical(next), meta("scrub"));
@@ -656,6 +668,7 @@ export function NumericField(props: NumericFieldProps) {
         props.onCancelPreview?.(meta("scrub"));
       }
       if (outcome === "cancel") setText(display(shownValue));
+      scrubMovedRef.current = session?.moved ?? false;
       scrubRef.current = null;
     },
   });
@@ -1082,6 +1095,18 @@ export function NumericField(props: NumericFieldProps) {
       }
       aria-hidden="true"
       data-pressed={scrub.isScrubbing ? "" : undefined}
+      // The handle is the field's label: a click that did not drag puts
+      // the focus in the field, its value selected for typing.
+      onClick={() => {
+        if (scrubMovedRef.current) {
+          scrubMovedRef.current = false;
+          return;
+        }
+        const el = inputRef.current;
+        if (!el || disabled) return;
+        el.focus();
+        el.select();
+      }}
       title={scrubbable ? strings.t(INPUT.dragToAdjust) : undefined}
       style={{
         ...(variant === "bar" ? barLabel : {}),
