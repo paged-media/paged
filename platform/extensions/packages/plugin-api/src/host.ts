@@ -80,6 +80,7 @@ import type {
 } from "./context-exit.js";
 import type { MlSurface } from "./ml.js";
 import type { ModelDoor } from "./model.js";
+import type { ToolsSurface } from "./tools-surface.js";
 import type { PublicationDoor } from "./publication.js";
 import type {
   DataAssetColumn,
@@ -3106,21 +3107,7 @@ export interface BindingsSurface {
 
 // ---------------------------------------------------------------- tools
 
-/** A tool-option value as the host's tool-options UI stores it. */
-export type ToolSettingValue = number | boolean | string;
-
-/** Read access to the values the host's tool-options UI holds for this
- *  bundle's tools (the fields declared in `ToolContribution.options`).
- *  `toolId` must be one of this bundle's own tool ids. Probe
- *  `supports("tools.settings@1")`: without a host backend `settings`
- *  answers `{}` and `onDidChangeSettings` never fires. */
-export interface ToolsSurface {
-  settings(toolId: string): Readonly<Record<string, ToolSettingValue>>;
-  onDidChangeSettings(
-    toolId: string,
-    listener: (settings: Readonly<Record<string, ToolSettingValue>>) => void,
-  ): Disposable;
-}
+export type { ToolSettingValue, ToolsSurface } from "./tools-surface.js";
 
 // ----------------------------------------------------------------- host
 

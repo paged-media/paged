@@ -3324,5 +3324,6 @@
   "image.tasks.selected": "{percent} % ausgewählt",
   "image.tasks.task": "Aufgabe",
   "image.tasks.tasks": "Bildaufgaben",
-  "image.tasks.zoom": "{percent} % Zoom"
+  "image.tasks.zoom": "{percent} % Zoom",
+  "image.tool.familyInspectAndSlice": "Image · Prüfen und Slicen"
 }

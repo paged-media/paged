@@ -35,6 +35,8 @@ export {
 } from "./chrome/control-bar/ControlBar";
 export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
 export { SharedStylePreview } from "./chrome/style-review/SharedStylePreview";
+// The fields a tool's bar shows for its values (editor ADR 1255).
+export { shownToolOptions } from "./tools/tool-options";
 export {
   publishWorkspaceBar,
   workspaceBarOf,

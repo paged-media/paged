@@ -336,6 +336,10 @@ export interface ToolContribution {
    * tool's rail slot stands for, as its card names it ("Frame tools").
    * The tools of one `group` are one family; the first member that names
    * it wins. Absent: the host names the family after its default tool.
+   * Amendment 3 (CB-2c): a family may hold several groups (the brief's
+   * "Core · Selection" holds the Selection, Direct Selection and Page
+   * slots); the rail shows them together, under one name and one card,
+   * and each group keeps its own slot.
    */
   family?: string;
   /** A sub-section of the family card the tool is listed under ("Frames",
@@ -345,6 +349,14 @@ export interface ToolContribution {
    *  does, in the user's terms ("Drag to draw a frame; click to type its
    *  size"). The title names the tool; this says what a drag does. */
   hint?: string;
+  /**
+   * Extensions ADR 348, amendment 3 (Direct Layout CB-2c) — the note the
+   * FAMILY card ends with: what the family's modifiers do, across its
+   * tools ("Alt-click a page to insert after it. Alt-drag an artboard to
+   * duplicate it."). The first member of the family that names it wins.
+   * Absent: the card has no note.
+   */
+  familyHint?: string;
 }
 
 // --------------------------------------------------------------- panels

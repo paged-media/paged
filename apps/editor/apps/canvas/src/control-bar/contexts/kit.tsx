@@ -297,7 +297,9 @@ const chipStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-const popoverStyle: CSSProperties = {
+/** A bar control's popover, under it: the swatch chooser, a merge's
+ *  question. */
+export const popoverStyle: CSSProperties = {
   position: "absolute",
   top: "100%",
   left: 0,

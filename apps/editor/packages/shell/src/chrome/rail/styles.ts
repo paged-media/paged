@@ -26,6 +26,10 @@ export const SLOT_SIZE = 28;
 const SLOT_GAP = 2;
 const RAIL_PAD_X = 5;
 const RAIL_WIDTH = 2 * SLOT_SIZE + SLOT_GAP + 2 * RAIL_PAD_X;
+/** The Direct Layout rail: one column, 54 px (the brief, §03). */
+export const SINGLE_RAIL_WIDTH = 54;
+/** A row of slots, for how many fit. */
+export const SLOT_PITCH = SLOT_SIZE + SLOT_GAP;
 
 export const railStyle: CSSProperties = {
   width: RAIL_WIDTH,
@@ -38,6 +42,15 @@ export const railStyle: CSSProperties = {
   borderRight: "1px solid var(--chrome-border)",
   background: "var(--chrome-rail-bg)",
   overflow: "hidden",
+};
+
+/** The tools and All tools below them: the tools scroll, All tools stays. */
+export const railToolbarStyle: CSSProperties = {
+  flex: "1 1 auto",
+  minHeight: 0,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
 };
 
 export const railToolsStyle: CSSProperties = {
@@ -54,6 +67,23 @@ export const clusterStyle: CSSProperties = {
   gap: SLOT_GAP,
 };
 
+/** All tools: below the tools, never scrolled away (Direct Layout 07.07). */
+export const allToolsStyle: CSSProperties = {
+  flexShrink: 0,
+  width: SLOT_SIZE,
+  height: SLOT_SIZE,
+  marginTop: 2,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  border: "1px solid transparent",
+  borderRadius: 5,
+  background: "transparent",
+  color: "var(--chrome-icon)",
+  cursor: "pointer",
+  padding: 0,
+};
+
 export const footStyle: CSSProperties = {
   marginTop: "auto",
   display: "flex",
@@ -63,8 +93,11 @@ export const footStyle: CSSProperties = {
   paddingTop: 4,
 };
 
+/** A divider between clusters, with its margins. */
+export const DIVIDER_HEIGHT = 9;
+
 export const dividerStyle: CSSProperties = {
-  width: 2 * SLOT_SIZE + SLOT_GAP - 12,
+  width: SLOT_SIZE,
   height: 1,
   margin: "4px auto",
   background: "var(--chrome-divider)",
@@ -165,6 +198,40 @@ export const tearOffStyle: CSSProperties = {
   cursor: "pointer",
   fontSize: 11,
   textAlign: "left",
+};
+
+/** The family card (editor ADR 1255): its name and count, its
+ *  sub-section headings, its note and Edit tools…. */
+export const cardHeadStyle: CSSProperties = {
+  padding: "4px 8px 6px",
+  fontSize: 11,
+  fontWeight: 600,
+  color: "var(--chrome-label)",
+};
+
+export const cardSectionStyle: CSSProperties = {
+  padding: "6px 8px 2px",
+  fontSize: 10.5,
+  color: "var(--chrome-label)",
+  borderTop: "1px solid var(--chrome-border)",
+  marginTop: 2,
+};
+
+export const cardHintStyle: CSSProperties = {
+  maxWidth: 220,
+  padding: "6px 8px 2px",
+  fontSize: 11,
+  lineHeight: 1.4,
+  color: "var(--chrome-label)",
+  borderTop: "1px solid var(--chrome-border)",
+  marginTop: 2,
+};
+
+export const cardEditStyle: CSSProperties = {
+  ...flyoutItemStyle,
+  marginTop: 2,
+  color: "var(--pg-link)",
+  fontSize: 12,
 };
 
 export const paletteStyle: CSSProperties = {

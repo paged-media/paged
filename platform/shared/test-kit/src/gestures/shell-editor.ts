@@ -188,6 +188,9 @@ export function createFakeShellEditor(
       set: (toolId: string, key: string, value: ToolSettingValue) => {
         settings.set(toolId, { ...(settings.get(toolId) ?? {}), [key]: value });
       },
+      reset: (toolId: string) => {
+        settings.delete(toolId);
+      },
       subscribe: () => () => {},
     },
     contentSelection: {
