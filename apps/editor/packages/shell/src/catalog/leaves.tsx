@@ -947,30 +947,46 @@ export function CollectionSelectLeaf({ value, onCommit, props }: LeafProps) {
   );
 }
 
-/** Option row for `SelectLeaf`. */
+/** Option row for `SelectLeaf`: its value, its words and, where the
+ *  panel gives one, what choosing it does (Direct Layout 11.05). */
 interface SelectOption {
   value: string;
   label: string;
+  description?: string;
 }
 
 function parseSelectOptions(props: Record<string, unknown>): SelectOption[] {
   const raw = Array.isArray(props.options) ? props.options : null;
   if (!raw) return [];
-  return (raw as SelectOption[]).filter(
-    (o): o is SelectOption =>
-      !!o &&
-      typeof o === "object" &&
-      typeof (o as SelectOption).value === "string" &&
-      typeof (o as SelectOption).label === "string",
-  );
+  return (raw as SelectOption[])
+    .filter(
+      (o): o is SelectOption =>
+        !!o &&
+        typeof o === "object" &&
+        typeof (o as SelectOption).value === "string" &&
+        typeof (o as SelectOption).label === "string",
+    )
+    .map((o) =>
+      typeof o.description === "string" && o.description
+        ? { value: o.value, label: o.label, description: o.description }
+        : { value: o.value, label: o.label },
+    );
 }
 
 /**
  * Generic enum select (static option list) bound to `Value::Text`,
  * in the kit Select chrome. Seam: disabled, showing `placeholder`.
- * Null: em-dash sentinel selected, disabled without a write path.
+ *
+ * Direct Layout 11.05: targets that disagree read "Mixed" (no value at
+ * all, the em-dash); an option
+ * carries what choosing it does as its title, and the chosen one's says
+ * so under the field; a value the options do not know (an imported
+ * one) is shown as itself and stays chosen, never rewritten, until
+ * another is picked.
  */
 export function SelectLeaf({ value, onCommit, props }: LeafProps) {
+  const strings = useStrings();
+  const hintId = useId();
   const options = parseSelectOptions(props);
   const seam = isSeam(props);
   if (seam) {
@@ -985,6 +1001,10 @@ export function SelectLeaf({ value, onCommit, props }: LeafProps) {
   }
   const { resolved, id } = unwrapIdValue(value);
   const showMixed = !resolved;
+  const unknown = resolved && options.every((o) => o.value !== id);
+  const hint = resolved
+    ? options.find((o) => o.value === id)?.description
+    : undefined;
   return (
     <LeafRow {...rowProps(props)}>
       <KitSelect
@@ -993,27 +1013,42 @@ export function SelectLeaf({ value, onCommit, props }: LeafProps) {
         disabled={onCommit == null}
         data-select-leaf
         data-mixed={showMixed ? "" : undefined}
+        data-unknown-value={unknown ? id : undefined}
+        aria-describedby={hint ? hintId : undefined}
         onChange={(e) => {
           if (e.target.value === "__mixed__") return;
+          if (e.target.value === id && resolved) return;
           onCommit?.({ type: "text", value: e.target.value } as Value);
         }}
       >
         {showMixed && (
           <option value="__mixed__" disabled>
-            —
+            {props.mixed === true ? strings.t(FIELD.mixed) : "—"}
           </option>
         )}
         {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
+          <option key={opt.value} value={opt.value} title={opt.description}>
             {opt.label}
           </option>
         ))}
-        {/* Keep an out-of-catalog current value visible rather than
-            snapping the select to the first option. */}
-        {resolved && options.every((o) => o.value !== id) ? (
-          <option value={id}>{id}</option>
+        {/* Keep an out-of-catalog current value visible, as itself,
+            rather than snapping the select to the first option. */}
+        {unknown ? (
+          <option value={id} data-unknown-option="">
+            {id}
+          </option>
         ) : null}
       </KitSelect>
+      {hint ? (
+        <span
+          id={hintId}
+          data-select-hint=""
+          className="block pt-[3px] text-[10.5px]"
+          style={{ color: "var(--pg-muted-fg)" }}
+        >
+          {hint}
+        </span>
+      ) : null}
     </LeafRow>
   );
 }

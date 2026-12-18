@@ -65,6 +65,7 @@ export const M = defineMessages("app.propertiesPanel", {
   sectionTransform: "Transform",
   sectionStroke: "Stroke",
   sectionFitting: "Picture",
+  sectionSource: "Source facts",
   sectionCharacter: "Character",
   sectionParagraph: "Paragraph",
   sectionOutput: "Output",
@@ -75,6 +76,8 @@ export const M = defineMessages("app.propertiesPanel", {
     "stroke, border, outline, line, weight, thickness, dash, arrow, arrowhead, cap, join, miter, gap",
   kwFitting:
     "fit, fitting, crop, scale image, auto fit, frame fitting, fill frame, center content",
+  kwSource:
+    "source, image size, pixels, resolution, ppi, effective resolution, color space, link, lock, master",
   kwCharacter:
     "font, typeface, family, size, type size, tracking, letter spacing, kerning, leading, line height, line spacing, style, case, baseline, skew, language",
   kwParagraph:

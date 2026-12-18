@@ -49,6 +49,7 @@ const M = defineMessages("shell.mutation", {
   itemLocked: "the object is locked",
   groupLocked: "its group is locked",
   roleLocked: "your role, {role}, may not change it",
+  masterLocked: "it is inherited from {master} and is edited there",
   showLayer: "Show in Layers",
   unlockAll: "Unlock all on spread",
 });
@@ -101,6 +102,12 @@ export async function lockRefusalOf(
       return { reason: t(M.groupLocked) };
     case "role":
       return { reason: t(M.roleLocked, { role: reason.role }) };
+    // Engine ADR 1393 — an item of a master is edited on its master; the
+    // inspector offers the route where the editor allows it (Direct
+    // Layout 11.22), so the refusal names the master and offers nothing
+    // a restricted editor would withhold.
+    case "master":
+      return { reason: t(M.masterLocked, { master: reason.name }) };
     default:
       return unlock;
   }

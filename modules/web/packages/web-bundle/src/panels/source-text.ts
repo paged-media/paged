@@ -61,6 +61,8 @@ export const SOURCE_TEXT = defineMessages("web.source", {
   pasteAria: "Paste HTML to ingest",
   htmlAria: "Web frame HTML",
   cssAria: "Web frame CSS",
+  lockedNote:
+    "The frame is locked: its source is read-only. Unlock it to edit.",
   // `{count}` comes in its parentheses: the strings guard reads a message
   // that ends a parameter with ")" as the end of the call.
   tags: "Tags {count}",

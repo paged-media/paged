@@ -261,6 +261,10 @@ pub enum LockReason {
     Container { id: String },
     /// Its layer, or a layer its layer sits in, is locked.
     Layer { id: String, name: String },
+    /// v92 (engine ADR 1393) — it is a master's item (`id` the master
+    /// spread's `Self`, `name` its name): the pages that apply the master
+    /// show it, and it is edited on the master (`OnMaster`), not on them.
+    Master { id: String, name: String },
     /// The session's role may not do these to it (the template policy,
     /// engine ADRs 1000 and 1001).
     Role { role: String, denied: Vec<String> },
@@ -322,6 +326,12 @@ pub struct LinkFacts {
     pub actual_ppi: Option<f32>,
     /// Its resolution at the size it is placed, ppi.
     pub effective_ppi: Option<f32>,
+    /// v92 (engine ADR 1393) — the picture's size in pixels, `[width,
+    /// height]`, of its cached original or its embedded bytes. Absent when
+    /// the picture's size is not known (a missing link that never drew).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub pixel_size: Option<[u32; 2]>,
     /// What replacing the picture does: the frame keeps its size and
     /// place and fits the new picture by this option (IDML's
     /// `FittingOnEmptyFrame`); none keeps the picture's own size.
@@ -1596,6 +1606,18 @@ impl CanvasModel {
                 name: display_name(layer.name.as_deref(), &layer.self_id),
             });
         }
+        // Inherited from a master: no page's mutation reaches it.
+        if let Some(master) = self
+            .scene
+            .master_spreads
+            .values()
+            .find(|m| std::ptr::eq(&m.spread, spread))
+        {
+            out.lock.reasons.push(LockReason::Master {
+                id: master.self_id.clone(),
+                name: display_name(master.name.as_deref(), &master.self_id),
+            });
+        }
         let session = self.session_policy();
         let allowed = match session.unbound() {
             Some(set) => set,
@@ -1708,6 +1730,7 @@ impl CanvasModel {
                 colorspace: row.as_ref().and_then(|r| r.colorspace.clone()),
                 actual_ppi,
                 effective_ppi: row.as_ref().and_then(|r| r.effective_ppi),
+                pixel_size: self.picture_pixel_size(id).map(|(w, h)| [w, h]),
                 fitting: view.fitting,
                 replace_permitted: allowed.has(paged_template::Permission::ImageReplace),
                 same_link,

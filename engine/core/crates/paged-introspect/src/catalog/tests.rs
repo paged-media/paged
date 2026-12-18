@@ -232,7 +232,10 @@ fn catalog_resolves_and_is_complete() {
     // 288 -> 294: ADR 1096 — a path's preset, its adjust values, its
     // adjust handle drag and a shape's text frame; ADR 1093 amendment
     // 2 — Office's two line ends.
-    assert_eq!(cat.settable_paths.len(), 294, "settable path count drifted");
+    //
+    // 294 -> 295: ADR 1393 — a picture's turn in its frame
+    // (`imageContentRotationAngle`).
+    assert_eq!(cat.settable_paths.len(), 295, "settable path count drifted");
     assert!(cat.host_functions.len() >= 20);
     assert!(!cat.elements.is_empty(), "elements section is empty");
     // representative + alias mappings

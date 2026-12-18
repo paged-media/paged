@@ -1035,6 +1035,9 @@ export const CORE_PATHS: Record<
   // Engine ADR 1378 — the size new pages take; a pre-90 engine has no row.
   documentPageWidth: V71,
   documentPageHeight: V71,
+  // Engine ADR 1393 — a picture's turn in its frame; a pre-92 engine has
+  // no row.
+  imageContentRotationAngle: V71,
   // Engine ADR 1040 — Track Changes and the markup view.
   documentTrackChanges: V71,
   documentTrackChangesAuthor: V71,

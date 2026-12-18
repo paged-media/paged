@@ -428,6 +428,7 @@ impl PropertyPath {
             PropertyPath::DocumentHorizontalUnits => "document.horizontalUnits",
             PropertyPath::DocumentVerticalUnits => "document.verticalUnits",
             PropertyPath::DocumentZeroPoint => "document.zeroPoint",
+            PropertyPath::ImageContentRotationAngle => "frame.imageContentRotationAngle",
             PropertyPath::DocumentOverprintBlack => "document.overprintBlack",
             PropertyPath::DocumentPageWidth => "document.pageWidth",
             PropertyPath::DocumentPageHeight => "document.pageHeight",

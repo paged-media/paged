@@ -24,7 +24,8 @@
 // Not a claim of DL-11.23: its acceptance also selects another record after
 // binding and reads the caption the binding formats, which takes the data
 // module's engine (modules/data) behind the service. The fake service here
-// answers the popover's own questions only.
+// answers the popover's own questions only; the whole acceptance, over the
+// real engines, is apps/canvas/test/data/bind-caption.dom.test.tsx.
 
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";

@@ -354,25 +354,16 @@ fn remove_layer_deletes_its_items_and_undo_restores_them() {
     ));
 }
 
-/// C-35 — LOCK IS A POINTER GUARD, NOT A MUTATION GUARD.
+/// C-35, amended by engine ADR 1393 — a layer's lock holds the ITEMS on
+/// it (`apply/lock.rs`, tested in `tests/it/layer_lock.rs`), never the
+/// layer itself.
 ///
-/// Pinned deliberately, because the behaviour is easy to mistake for
-/// a bug and easy to "fix" into a real one. `locked` is enforced at
-/// HIT-TEST (`paged-canvas/src/hit.rs`), so a user cannot click or
-/// drag a locked layer's items — and it is enforced NOWHERE in
-/// `apply/`, so a dispatched mutation lands normally.
-///
-/// Refusing every mutation on a locked layer is NOT obviously right:
-/// `SetLayerLocked` must work on a locked layer or nothing could be
-/// unlocked, and InDesign lets you delete a locked layer from its
-/// own panel. Which ops a lock should block is a product question.
-///
-/// What this test buys is that the answer stops being accidental:
-/// anyone tightening it has to change this test on purpose, and
-/// anyone relying on lock as a SCOPE or SAFETY mechanism can read
-/// here that it is not one.
+/// Refusing every mutation on a locked layer would be wrong, not merely
+/// strict: `SetLayerLocked` must work on a locked layer or nothing could
+/// be unlocked, and InDesign lets you rename it and delete it from its
+/// own panel. This pins that the writes to the layer still apply.
 #[test]
-fn a_locked_layer_still_takes_dispatched_mutations() {
+fn a_locked_layer_still_takes_layer_writes() {
     let mut project = Project::new(document_with_one_layer("ua"));
     project.document_mut().designmap.layers[0].locked = true;
 
