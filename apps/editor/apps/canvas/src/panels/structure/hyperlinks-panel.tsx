@@ -46,6 +46,7 @@ import type {
   PageSummary,
 } from "@paged-media/client";
 import { refusalText } from "@paged-media/panel-kit";
+import { KitSelect } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { FamilyTabs } from "../panel-family";
@@ -145,9 +146,7 @@ function DestinationFields({
     <>
       <label className="text-xs text-muted-foreground flex items-center gap-2">
         {strings.t(M.kind)}
-        <select
-          className={field}
-          style={line}
+        <KitSelect
           value={value.kind}
           onChange={(e) =>
             onChange({ ...value, kind: e.target.value as LinkKind })
@@ -159,7 +158,7 @@ function DestinationFields({
           <option value="anchor" disabled>
             {strings.t(M.kindAnchor)}
           </option>
-        </select>
+        </KitSelect>
       </label>
       <Reason attr="data-anchor-gated">{strings.t(M.anchorGated)}</Reason>
       {value.kind === "url" ? (
@@ -187,9 +186,7 @@ function DestinationFields({
       ) : value.kind === "page" ? (
         <label className="text-xs text-muted-foreground flex items-center gap-2">
           {strings.t(M.kindPage)}
-          <select
-            className={field}
-            style={line}
+          <KitSelect
             value={value.page}
             onChange={(e) => onChange({ ...value, page: e.target.value })}
             data-link-page
@@ -199,7 +196,7 @@ function DestinationFields({
                 {folioOf(p)}
               </option>
             ))}
-          </select>
+          </KitSelect>
         </label>
       ) : null}
     </>

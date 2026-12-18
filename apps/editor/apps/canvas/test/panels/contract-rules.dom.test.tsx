@@ -30,6 +30,7 @@ import { covers } from "@paged-media/test-kit";
 import { contractOfMeta } from "../../src/contract/model";
 import { usePublicationContractSource } from "../../src/contract/source";
 import { ContractPanel } from "../../src/panels/output/contract-panel";
+import { bytesToBase64 } from "@paged-media/helpers";
 import { buildFixtureIdml, rect } from "@paged-media/test-kit";
 
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -61,7 +62,7 @@ function imageFrame(
   pixels?: Uint8Array,
 ): string {
   const contents = pixels
-    ? `<Properties><Contents><![CDATA[${btoa(String.fromCharCode(...pixels))}]]></Contents></Properties>`
+    ? `<Properties><Contents><![CDATA[${bytesToBase64(pixels)}]]></Contents></Properties>`
     : "";
   return rect(self, box, { fill: "Swatch/None" }).replace(
     "</Rectangle>",

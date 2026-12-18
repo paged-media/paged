@@ -33,6 +33,7 @@ import type {
   WorkerToMain,
 } from "@paged-media/client";
 
+import { bytesToBase64 } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import type { PickedFile } from "../../../document/shell-file-picker";
@@ -127,15 +128,8 @@ export async function previewRelink(
   if (!shot || shot.pngBytes.length === 0) return { kind: "none" };
   return {
     kind: "drawn",
-    src: `data:image/png;base64,${base64(shot.pngBytes)}`,
+    src: `data:image/png;base64,${bytesToBase64(Uint8Array.from(shot.pngBytes))}`,
     widthPx: shot.widthPx,
     heightPx: shot.heightPx,
   };
-}
-
-function base64(bytes: readonly number[]): string {
-  let text = "";
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    text += String.fromCharCode(...bytes.slice(i, i + 0x8000));
-  return btoa(text);
 }
