@@ -1127,6 +1127,7 @@ export {
   DIRECT_LAYOUT_FEATURE,
   DIRECT_LAYOUT_PARAM,
   DIRECT_LAYOUT_VALUE,
+  chooseDirectLayout,
   directLayoutChosen,
   directLayoutRequest,
   directLayoutSetting,
