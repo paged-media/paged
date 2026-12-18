@@ -177,6 +177,53 @@ fn only_the_fields_named_are_written() {
         .is_err());
 }
 
+/// Each tagged range of the body: its element, start and end.
+fn ranges(m: &CanvasModel) -> Vec<(String, [u32; 2])> {
+    m.xml_elements()
+        .into_iter()
+        .filter(|r| r.story_id.as_deref() == Some("sBody"))
+        .filter_map(|r| r.range.map(|range| (r.self_id, range)))
+        .collect()
+}
+
+/// Direct Layout 13.04 — one undo of Open as template puts each tagged
+/// range back whole, not collapsed to its start, and leaves a range that
+/// was not made a field where it stood.
+#[test]
+fn undoing_open_as_template_restores_each_tagged_range() {
+    let mut m = model();
+    role(&mut m, Role::Author);
+    // A range of its own right after the price, left out of the template.
+    m.apply_mutation(&Mutation::TagRange {
+        story_id: "sBody".into(),
+        start: 28,
+        end: 34,
+        tag: "When".into(),
+        self_id: None,
+    })
+    .unwrap();
+    let before = ranges(&m);
+    assert_eq!(before.len(), 3);
+    assert!(before.iter().any(|(_, r)| *r == [24, 28]), "{before:?}");
+    let batch = m
+        .lower_open_as_template(
+            DeriveOptions::default(),
+            Some(&["Name".to_string(), "Price".to_string()]),
+        )
+        .unwrap();
+    m.apply_mutation(&batch).unwrap();
+    // The fields' elements wrap their placeholders; the other range stays.
+    assert_eq!(ranges(&m), before);
+    m.undo().expect("one undo");
+    assert_eq!(body(&m), "Dear Ada, your price is 9.99 today.");
+    assert_eq!(ranges(&m), before);
+    assert!(m.template_fields().is_empty());
+    // And the redo makes the same fields again.
+    m.redo().expect("redo");
+    assert_eq!(ranges(&m), before);
+    assert_eq!(values(&m).len(), 2);
+}
+
 #[test]
 fn a_filler_sets_run_fields_through_their_placeholders() {
     let mut m = model();

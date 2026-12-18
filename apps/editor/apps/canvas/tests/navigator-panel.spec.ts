@@ -148,7 +148,7 @@ test.describe("Pages navigator panel", () => {
         ).__canvas.handle.pageCount,
     );
     expect(pageCount).toBeGreaterThan(1);
-    const tiles = page.locator('button[title^="Jump to page "]');
+    const tiles = page.locator("button[data-page-tile]");
     await expect(tiles).toHaveCount(pageCount);
 
     // Primary action: clicking the LAST page's tile fit-navigates.
@@ -160,7 +160,7 @@ test.describe("Pages navigator panel", () => {
     const before = await readCamera(page);
     const rects = await pageRects(page);
     const target = rects[pageCount - 1];
-    await page.locator(`button[title^="Jump to page ${pageCount} "]`).click();
+    await tiles.nth(pageCount - 1).click();
     await expect
       .poll(async () => JSON.stringify(await readCamera(page)))
       .not.toBe(JSON.stringify(before));

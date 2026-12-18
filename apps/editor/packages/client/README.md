@@ -288,9 +288,20 @@ Protocol 92 (engine ADR 1391) shows separations plates: `setViewSettings`
 takes `plates: { plates, mode }` (`cyan` … `black` or a spot swatch's id;
 `color` or `gray`), and the canvas then draws those plates as the press
 prints them, the Ink Manager's conversion and aliases applied; a snapshot
-request takes the same `plates` for a plate raster. `inkAt(pageId, [x, y])`
-answers the plates' tints at a page point, their total and `unmeasuredPct`,
-the share of the point the plates cannot measure.
+request takes the same `plates` for a plate raster. `requestInkAt { pageId,
+point }`, sent with `send`, answers `inkAt`: the plates' tints at a page point,
+their total and `unmeasuredPct`, the share of the point the plates cannot
+measure.
+
+## The package of a document (protocol 92)
+
+`packagePlan({ name })` answers the open document's package as `paged package`
+writes it (engine ADR 1392): every file by its path in the folder
+(`<name>.idml` with its links pointed into `Links/`, `<name>.paged`, the
+linked files the document holds, the registered faces their licence lets a
+copy take, `Instructions.txt`, `<name> Report.txt`) with its bytes, and the
+report. The engine decides the package; the caller writes its files. The
+files' bytes travel as one buffer, each file a slice of it.
 
 ## The catalog
 

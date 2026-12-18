@@ -72,8 +72,8 @@ the composite where objects overlap.
    `InkAt`: each plate the page uses after routing, its tint at one 144 dpi pixel of the grey plate
    view (knockout and overprint as printed), `totalPct` their sum, and `unmeasuredPct`, the share
    of the pixel that is content of decision 2. Above 0 the total is a floor, and the panel says so.
-   Doors: `paged.inkAt(pageId, x, y)`, `paged read ink-at`, the client's `inkAt`, and
-   `host.document.inkAt` in the plug-in SDK.
+   Doors: `paged.inkAt(pageId, x, y)`, `paged read ink-at` and `host.document.inkAt` in the
+   plug-in SDK; the Separations panel sends `requestInkAt` through the client's `send`.
 7. **Coverage keeps its planes.** The `inkCoverage` numbers stay the CPU planes' (their histogram
    and `separatedPct` are what the panel's limit re-threshold reads); where objects overlap they
    count the highest tint, the plate view the printed one. The swatch ink limit stays exact

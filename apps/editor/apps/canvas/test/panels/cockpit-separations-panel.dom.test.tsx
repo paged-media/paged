@@ -451,10 +451,11 @@ describe("Separations: the Ink Manager's alias", () => {
     ).toEqual(["cyan", "magenta", "yellow", "black", h.scene.red]);
     // Both red objects print on it: the ink at each reads that plate.
     for (const y of [122, 242]) {
-      const reading = (await h.client.inkAt(h.handle!.pageIds[0]!, [
-        150,
-        y,
-      ])) as { plates: { inkId: string; tintPct: number }[] } | null;
+      const reply = await h.client.send({
+        kind: "requestInkAt",
+        payload: { pageId: h.handle!.pageIds[0]!, point: [150, y] },
+      });
+      const reading = reply.kind === "inkAt" ? reply.payload : null;
       const red = reading?.plates.find((p) => p.inkId === h.scene.red);
       expect(red?.tintPct).toBeGreaterThan(99);
       expect(reading?.plates.map((p) => p.inkId)).not.toContain(h.scene.red2);

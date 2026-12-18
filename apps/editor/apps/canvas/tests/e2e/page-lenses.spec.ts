@@ -96,14 +96,17 @@ test.describe("page lenses", () => {
       );
       await zoomTo(page, "300");
       const before = await camera(page);
+      const leftThere = (await selectionSnapshot(page)).elements;
       await row(page, `object:rectangle:${A.free.id.id}`).click();
       await expect
         .poll(async () => (await selectionSnapshot(page)).elements)
         .toEqual([A.free.id]);
       await expect(back).toBeEnabled();
+      // Back returns to the place left, with its selection (a place is a
+      // location: editor ADR 1211, amended 2026-12-17).
       await back.click();
       await expect.poll(() => camera(page)).toEqual(before);
-      expect((await selectionSnapshot(page)).elements).toEqual([A.free.id]);
+      expect((await selectionSnapshot(page)).elements).toEqual(leftThere);
       await page.locator("[data-document-map-search]").fill("");
 
       // Structure: the story, by its frame.

@@ -58,6 +58,38 @@ export interface DebugContextSnapshot {
   keybindings: { key: string; command: string }[];
 }
 
+/** The snapshot, its registry lists read when asked, not copied: bundles
+ *  and chrome register tools, commands and keys after the shell mounts,
+ *  and nothing re-renders the probe when they do, so a copy went stale
+ *  (537 of 1346 commands once the plug-ins had loaded). Built out here:
+ *  the compiler does not lower an object's get functions. */
+function liveSnapshot(
+  state: Pick<
+    DebugContextSnapshot,
+    "panels" | "editContext" | "inspectorContext"
+  >,
+  tool: { base: string | null; effective: string | null },
+  registries: ReturnType<typeof useRegistries>,
+): DebugContextSnapshot {
+  return {
+    ...state,
+    tools: {
+      ...tool,
+      get registered() {
+        return registries.tools.list().map((t) => t.id);
+      },
+    },
+    get commands() {
+      return registries.commands.list().map((c) => c.id);
+    },
+    get keybindings() {
+      return registries.keybindings
+        .list()
+        .map((k) => ({ key: k.key, command: k.command }));
+    },
+  };
+}
+
 /** Dev-only renderless probe: reads the cockpit tab state + edit-context
  *  stack (both providers are in scope here, unlike at the `__canvas`
  *  publish site) and mirrors them into `targetRef` for the journey-test
@@ -73,29 +105,27 @@ export function DebugContextProbe({
   const registries = useRegistries();
   const tool = useOptionalTool();
   useLayoutEffect(() => {
-    targetRef.current = {
-      panels: {
-        open: cockpit?.rightTabs ?? [],
-        active: cockpit?.activeTab ?? null,
+    targetRef.current = liveSnapshot(
+      {
+        panels: {
+          open: cockpit?.rightTabs ?? [],
+          active: cockpit?.activeTab ?? null,
+        },
+        editContext: editStack?.active
+          ? {
+              type: editStack.active.type,
+              scopeRoot: editStack.active.scopeRoot,
+              label: editStack.active.label,
+            }
+          : null,
+        inspectorContext: cockpit?.inspectorContext ?? null,
       },
-      editContext: editStack?.active
-        ? {
-            type: editStack.active.type,
-            scopeRoot: editStack.active.scopeRoot,
-            label: editStack.active.label,
-          }
-        : null,
-      inspectorContext: cockpit?.inspectorContext ?? null,
-      tools: {
+      {
         base: tool?.toolState.base ?? null,
         effective: tool?.effectiveTool ?? null,
-        registered: registries.tools.list().map((t) => t.id),
       },
-      commands: registries.commands.list().map((c) => c.id),
-      keybindings: registries.keybindings
-        .list()
-        .map((k) => ({ key: k.key, command: k.command })),
-    };
+      registries,
+    );
   });
   return null;
 }

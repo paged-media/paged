@@ -165,21 +165,25 @@ test.describe("Batch-minted pages", () => {
     expect(names).toEqual(["Cover", "Page 2", "Page 3"]);
   });
 
-  test("AC-BATCHPAGES-6 — the Spreads panel names batch-minted spreads by number, not by internal id @feat:editor-shell.panels.spreads @level:edge", async ({
+  test("AC-BATCHPAGES-6 — Pages → Spreads names batch-minted spreads by their folios, not by internal id @feat:editor-shell.panels.spreads @level:edge", async ({
     page,
   }) => {
     await batchInsertPages(page, 2);
     await expect.poll(() => pageCount(page)).toBe(3);
 
-    await openPanel(page, "paged.spreads");
-    const rows = page.locator('[data-spreads-panel="ready"] [data-list-row]');
-    await expect(rows).toHaveCount(3);
-    // A fresh document mints ids such as "us" that are no hex run, so only
-    // the comparison with the spread's own selfId catches them.
-    const names = (await rows.allInnerTexts()).map((t) =>
-      t.split("\n")[0]!.trim(),
-    );
-    expect(names).toEqual(["Spread 1", "Spread 2", "Spread 3"]);
+    // Direct Layout PN-2: the Spreads panel is the Pages module's Spreads
+    // view (`paged.spreads` is a deprecated alias of `paged.pages`).
+    await openPanel(page, "paged.pages");
+    await page.locator('[data-pages-view="spreads"]').click();
+    const titles = page.locator("[data-spreads-map] [data-spread-title]");
+    await expect(titles).toHaveCount(3);
+    // A fresh document mints ids such as "us" that are no hex run: a title
+    // is the spread's folio range and arrangement, never its selfId.
+    expect(await titles.allInnerTexts()).toEqual([
+      "1 · Single page",
+      "2 · Single page",
+      "3 · Single page",
+    ]);
   });
 
   test("AC-BATCHPAGES-2 — batch-minted pages get filmstrip thumbnails @feat:editor-shell.panels.pages-navigator @level:edge", async ({

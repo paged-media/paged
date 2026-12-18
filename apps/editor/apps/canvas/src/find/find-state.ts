@@ -55,7 +55,10 @@ export type FindStatus =
   | { kind: "found"; index: number; count: number }
   | { kind: "notFound" }
   | { kind: "replaced"; count: number }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string }
+  /** The scope has nothing to search: no caret for This story, no kept
+   *  range for Selection. Never a silent search of the publication. */
+  | { kind: "noScope"; scope: "story" | "selection" };
 
 export interface FindState {
   options: FindOptions;
@@ -136,9 +139,22 @@ export async function runSearch(
     return [];
   }
   const sel = deps.selection();
+  const spec = findSpecOf(options, sel?.storyId ?? null);
+  if (!spec) {
+    patchFind(store, {
+      hits: [],
+      current: -1,
+      searchedFor: options.find,
+      status: {
+        kind: "noScope",
+        scope: options.scope === "story" ? "story" : "selection",
+      },
+    });
+    return [];
+  }
   const reply = (await deps.client.send({
     kind: "requestFindText",
-    payload: { spec: findSpecOf(options, sel?.storyId ?? null) },
+    payload: { spec },
   })) as WorkerToMain;
   const payload =
     reply.kind === "foundText"
@@ -287,10 +303,12 @@ export async function replaceAll(
   if (hits.length === 0) return 0;
   const { options } = store.get();
   const sel = deps.selection();
+  const spec = findSpecOf(options, sel?.storyId ?? null);
+  if (!spec) return 0;
   const reply = await deps.client.mutate({
     op: "findReplace",
     args: {
-      spec: findSpecOf(options, sel?.storyId ?? null),
+      spec,
       replace: options.replace,
       replaceAll: true,
       ...(options.replaceParagraphStyle

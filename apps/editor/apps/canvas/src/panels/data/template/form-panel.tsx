@@ -27,6 +27,8 @@
 // shows the same values, because both read the document.
 
 import {
+  useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -63,7 +65,7 @@ import {
 import { useStrings } from "@paged-media/strings";
 
 import { JobCheckout } from "../../../embed/checkout";
-import { jobSessionStore } from "../../../embed/job-scope";
+import { jobSessionStore, onReviewRequest } from "../../../embed/job-scope";
 import { FORM, problemText } from "./messages";
 import { fieldFilled, formProgress, nextIncomplete } from "./progress";
 import { ModuleFieldControl } from "./module-field";
@@ -666,9 +668,23 @@ function FinishSection({
   const p = formProgress(rows);
   // An embedded editor's job (editor ADR 1253): its review, basket and
   // receipt replace the file actions.
-  const jobs = jobSessionStore(useEditorScope());
+  const scope = useEditorScope();
+  const jobs = jobSessionStore(scope);
   const checkout =
     useSyncExternalStore(jobs.subscribe, jobs.get, jobs.get) !== null;
+  const finish = () => {
+    if (p.ready) {
+      setStage("ready");
+      return;
+    }
+    setStage("blocked");
+    onBlocked(p.requiredMissing[0] ?? p.overset[0] ?? null);
+  };
+  // The host's Submit asks for the review when a quote waits to be
+  // reviewed or the proof does not pass (ADR 1253): the same as Finish,
+  // so a field that blocks it says so instead of the press doing nothing.
+  const reviewRequested = useEffectEvent(finish);
+  useEffect(() => onReviewRequest(scope, () => reviewRequested()), [scope]);
   // The one permission check: a withheld export has no button either.
   const offers = (id: string) => registries.commands.offered?.(id) !== false;
   const run = (id: string) => {
@@ -731,14 +747,7 @@ function FinishSection({
           data-form-finish=""
           title={strings.t(FORM.finishTitle)}
           style={{ ...sheetButton, ...touch, justifySelf: "start" }}
-          onClick={() => {
-            if (p.ready) {
-              setStage("ready");
-              return;
-            }
-            setStage("blocked");
-            onBlocked(p.requiredMissing[0] ?? p.overset[0] ?? null);
-          }}
+          onClick={finish}
         >
           {strings.t(FORM.finish)}
         </button>

@@ -32,11 +32,10 @@ import {
 } from "@paged-media/strings";
 
 import "../../../src/app/strings";
-import {
-  MENU_MIGRATION,
-  menuPathAliases,
-} from "../../../src/commands/menu-migration";
+import * as migration from "../../../src/commands/menu-migration";
 import { menuPathsSearchProvider } from "../../../src/search/menu-paths";
+
+const { MENU_MIGRATION, menuPathAliases } = migration;
 
 const SCRIPT = "paged.panel.show.paged.script-editor";
 const en = createStrings("en");
@@ -59,19 +58,22 @@ const panels = {
 
 describe("old menu paths as aliases", () => {
   test("Window ▸ Utilities ▸ Script, in English and in German", () => {
-    const provider = menuPathsSearchProvider(panels);
+    const provider = menuPathsSearchProvider(panels, migration);
     const english = provider.aliases!(SCRIPT);
     expect(english).toContain("Window › Utilities › Script");
     expect(english).toContain("Fenster › Hilfsprogramme › Script");
 
     setActiveStrings(de);
-    const german = menuPathsSearchProvider(panels).aliases!(SCRIPT);
+    const german = menuPathsSearchProvider(panels, migration).aliases!(SCRIPT);
     // The panel's own German title, which the menus' words do not hold.
     expect(german).toContain("Fenster › Hilfsprogramme › Skript");
   });
 
   test("every command the table moves is found by each address it had, in every shipped language", () => {
-    const provider = menuPathsSearchProvider({ get: () => undefined });
+    const provider = menuPathsSearchProvider(
+      { get: () => undefined },
+      migration,
+    );
     const missing: string[] = [];
     for (const m of MENU_MIGRATION) {
       if (!m.command || m.to === m.from) continue;
@@ -83,7 +85,10 @@ describe("old menu paths as aliases", () => {
   });
 
   test("a command the table does not name gains no words", () => {
-    const provider = menuPathsSearchProvider({ get: () => undefined });
+    const provider = menuPathsSearchProvider(
+      { get: () => undefined },
+      migration,
+    );
     expect(provider.aliases!("t.not.in.the.table")).toEqual([]);
   });
 });

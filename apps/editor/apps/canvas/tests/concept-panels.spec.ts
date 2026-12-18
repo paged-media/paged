@@ -22,8 +22,10 @@
 // Export Options concept became the live Asset Export panel, editor
 // ADR 288, e2e/asset-export.spec.ts). Each opens from the registry, renders its
 // kit-shaped seam structure with the Concept (or Partial) badge + the
-// Target footnote, and keeps every unbacked control disabled. Glyphs'
-// live insertion is covered separately (glyphs-panel.spec.ts).
+// Target footnote, and keeps every unbacked control disabled.
+//
+// 2026-12-18: Glyphs left this list: Common characters has no seams
+// (Direct Layout 17.08; glyphs-panel.spec.ts and the DOM tests).
 //
 // W2.4 (2026-06-06): Tabs flipped fully LIVE — its whole-list
 // `paragraphTabStops` editor has no remaining seams, so it left this
@@ -51,12 +53,6 @@ const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
 const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/geometry-groups.idml`;
 
 const CONCEPTS = [
-  { id: "paged.glyphs", ready: "glyphs-panel", badge: "partial" },
-  {
-    id: "paged.bullets-numbering",
-    ready: "bullets-panel",
-    badge: "partial",
-  },
   {
     id: "paged.export-tagging",
     ready: "export-tagging-panel",

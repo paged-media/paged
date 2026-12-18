@@ -52,7 +52,6 @@ describe("development panels", () => {
     ]);
     expect(BUILT_IN_PANELS.filter((p) => p.unbacked).map((p) => p.id)).toEqual([
       "paged.component-library",
-      "paged.story-inspector",
       "paged.export-tagging",
     ]);
   });
@@ -60,10 +59,12 @@ describe("development panels", () => {
   test("a production editor registers none of them", () => {
     const built = withoutDevelopmentPanels(SOURCE, false);
     expect(built.panels.filter(isDevelopmentPanel)).toEqual([]);
-    expect(built.panels.length).toBe(BUILT_IN_PANELS.length - 8);
+    expect(built.panels.length).toBe(BUILT_IN_PANELS.length - 7);
     const ids = new Set(built.panels.map((p) => p.id));
     expect(ids.has("paged.repl")).toBe(false);
-    expect(ids.has("paged.story-inspector")).toBe(false);
+    expect(ids.has("paged.export-tagging")).toBe(false);
+    // Story status is backed by the engine now (ADR 207, 2026-12-18).
+    expect(ids.has("paged.story-inspector")).toBe(true);
     // Every other built-in panel is still there.
     for (const p of BUILT_IN_PANELS)
       if (!isDevelopmentPanel(p)) expect(ids.has(p.id)).toBe(true);
@@ -93,7 +94,11 @@ describe("development panels", () => {
     for (const r of built.panelRail.filter((r) => host(r.panelId)))
       expect(ids.has(r.panelId)).toBe(true);
     const content = built.modes.find((m) => m.id === "content")!;
-    expect(content.slots?.tabs).toEqual(["paged.character", "paged.paragraph"]);
+    expect(content.slots?.tabs).toEqual([
+      "paged.character",
+      "paged.paragraph",
+      "paged.story-inspector",
+    ]);
     // The mode keeps its live title (a getter that follows the locale).
     expect(content.title).toBe(
       COCKPIT_MODES.find((m) => m.id === "content")!.title,

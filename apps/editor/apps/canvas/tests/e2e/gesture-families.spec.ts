@@ -120,6 +120,10 @@ test.describe("E2E-01 — create → Shift-move → Alt-resize → Shift-rotate 
       { settleMs: 200 },
     );
     await page.keyboard.up("Shift");
+    // Smart guides may pull the moved edges onto a target up to the
+    // snapping tolerance away: 4 screen px (view-preferences' default), so
+    // about 10 pt at this fit zoom, plus a pixel for rounding.
+    const snapPt = 5 / start.scale;
     // Worker commit lands asynchronously after pointer-up.
     await expect
       .poll(
@@ -127,7 +131,7 @@ test.describe("E2E-01 — create → Shift-move → Alt-resize → Shift-rotate 
           (await elementPageRectPt(page, ref))!.left - afterCreate.left,
         { timeout: 5_000 },
       )
-      .toBeGreaterThan(dxPx / start.scale - 6);
+      .toBeGreaterThan(dxPx / start.scale - snapPt);
     const afterMove = (await elementPageRectPt(page, ref))!;
     // Dominant-axis: y exactly suppressed; x within snap tolerance.
     expect(
@@ -135,10 +139,10 @@ test.describe("E2E-01 — create → Shift-move → Alt-resize → Shift-rotate 
       "TR-01: Shift suppressed the off-axis drift",
     ).toBeLessThan(0.75);
     expect(afterMove.left - afterCreate.left).toBeGreaterThan(
-      dxPx / start.scale - 6,
+      dxPx / start.scale - snapPt,
     );
     expect(afterMove.left - afterCreate.left).toBeLessThan(
-      dxPx / start.scale + 6,
+      dxPx / start.scale + snapPt,
     );
 
     // ── Alt-resize from centre (channel) ────────────────────────

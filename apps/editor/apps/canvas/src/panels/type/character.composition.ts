@@ -23,14 +23,14 @@
 //   Family            (stacked label + select)            LIVE (bespoke)
 //   [Style ▾ | 11 pt] (2-up: select + size metric)        LIVE | LIVE
 //   [16 pt  | 0    ]  (2-up: leading + tracking metrics)  LIVE
+//   Fill              (label-left swatch; leads with the
+//                      type's first settings, DL 17.02)  LIVE
 //   [Metrics| 0 pt ]  (2-up: kerning + baseline metrics)  LIVE
 //   [H 100 | V 100 | 0°] (3-up: scale + skew)             LIVE
 //   Case              (label-left segments ab/AB/Ab)      LIVE
 //   Position          (label-left icon segments)          LIVE
 //   Underline / Strikethru / Ligatures (check rows)       LIVE
 //   Language          (label-left select)                 LIVE
-//   Fill              (label-left swatch — live extra;
-//                      the card hosts fill in Properties)  LIVE
 //   OPENTYPE          (bespoke chips in character-panel)  seam
 //
 // W2.1 (2026-06-06) — protocol v28 lands the character formatting
@@ -182,6 +182,19 @@ export function characterComposition(strings: Strings): CompositionNode {
               },
             },
           ],
+        },
+        {
+          // The colour leads with family, face, size, leading and tracking
+          // (Direct Layout 17.02).
+          catalogId: PAGED_INPUT_COLOR_SWATCH,
+          props: { label: strings.t(M.fill) },
+          bindings: {
+            value: {
+              kind: "selectionProperty",
+              scope: "content",
+              path: "characterFillColor",
+            },
+          },
         },
         {
           catalogId: PAGED_LAYOUT_CLUSTER,
@@ -355,19 +368,6 @@ export function characterComposition(strings: Strings): CompositionNode {
               kind: "selectionProperty",
               scope: "content",
               path: "characterLanguage",
-            },
-          },
-        },
-        {
-          // LIVE extra beyond the card (the card hosts fill in the
-          // Properties inspector) — kept for capability.
-          catalogId: PAGED_INPUT_COLOR_SWATCH,
-          props: { label: strings.t(M.fill) },
-          bindings: {
-            value: {
-              kind: "selectionProperty",
-              scope: "content",
-              path: "characterFillColor",
             },
           },
         },

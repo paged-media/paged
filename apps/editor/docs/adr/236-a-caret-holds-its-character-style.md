@@ -30,3 +30,12 @@ text typed there, and the Character Styles panel marks it.
 PN-152 closes; the Character Styles panel's finding test and "text typed at that caret
 carries the held style" hold it. Paragraph styles need no hold: a caret applies them to its
 whole paragraph.
+
+Amended 2026-12-18 (Direct Layout 16.02), see [ADR 1248](1248-direct-layout-decisions.md): the
+held style is one state for every surface. The shell's `useCharacterStyleProperty` is
+`appliedCharacterStyle` of the text selection, held at a caret: the control bar's character
+style reads and chooses through it, as the Character Styles panel does, so a choice made on
+either is the one the other shows and the one the next insert carries. Choosing at a caret
+writes nothing. The panel's "Next text" line names the held style ("Only characters typed from
+this point take Emphasis."), and over a range Clear style sets `[No character style]` on the
+selected characters alone. Evidence: `character-styles-browser.dom.test.tsx` (DL-16.02).

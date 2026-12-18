@@ -82,6 +82,15 @@ function stubClaude(): Array<{ url: string; prompt: string }> {
 
 type H = PanelHarness<RichScene>;
 
+/** A request leaves once the SDK has loaded, which the first request does
+ *  (platform/shared/ai/src/transport.ts): wait for the `n`th to be sent. */
+async function untilSent(h: H, sent: readonly unknown[], n: number) {
+  for (let i = 0; i < 500 && sent.length < n; i++) {
+    await new Promise((r) => setTimeout(r, 20));
+    await h.settle();
+  }
+}
+
 const mount = () =>
   mountPanel(ScriptEditorPanel, {
     id: "paged.script-editor",
@@ -241,6 +250,7 @@ describe("Script editor panel", () => {
     await h.settle();
     expect(card()).toBeNull();
     // Send sends this request, as listed: the words, not the script.
+    await untilSent(h, sent, 1);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.prompt).toBe("make the frame red");
 
@@ -252,6 +262,7 @@ describe("Script editor panel", () => {
     expect(sent).toHaveLength(1);
     await h.click(h.view.getByRole("button", { name: "Send to Claude" }));
     await h.settle();
+    await untilSent(h, sent, 2);
     expect(sent).toHaveLength(2);
     expect(sent[1]!.prompt).toContain("and the stroke");
     expect(sent[1]!.prompt).toContain('console.log("mine");');
@@ -275,6 +286,7 @@ describe("Script editor panel", () => {
     ).toBe("off");
     await h.click(h.view.getByRole("button", { name: "Send to Claude" }));
     await h.settle();
+    await untilSent(h, sent, 1);
     expect(sent.map((s) => s.prompt)).toEqual(["make the frame red"]);
   });
 

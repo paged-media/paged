@@ -119,8 +119,15 @@ const HOST_MENU = [
   "Edit/Go to page…",
   // Editor ADR 290 — the ML service's Models settings page.
   "Edit/Settings/Models…",
-  // ADR 1201 D-03 — the opt-in "Tab hides panels (InDesign)".
+  // ADR 1201 D-03 — the opt-in "Tab hides panels (InDesign)", and (amended)
+  // the dialog that chooses the panel-hide chord.
   "Edit/Settings/Tab hides panels (InDesign)",
+  "Edit/Settings/Panel-hide shortcut…",
+  // Editor ADR 1247 — the Direct Layout workspace behind its flag, offered
+  // in a build with unfinished surfaces (the e2e build is one).
+  "Edit/Settings/Direct Layout workspace (preview)",
+  // Direct Layout ST — the settings directory.
+  "Edit/Settings…",
   // Editor ADRs 1208 and 1209 — the workspace's switch, the density
   // presets and the Focus workspace.
   "Edit/Settings/Adapt the workspace to the window",
@@ -192,6 +199,7 @@ const HOST_MENU = [
   "Object/Insert barcode…",
   "File/Place…",
   "Layout/Add page",
+  "Layout/Append page",
   "Layout/Delete page",
   "Edit/Run command…",
   "Object/Insert field…",
@@ -240,7 +248,9 @@ const HOST_MENU = [
   "File/Open recent…",
   "File/Close",
   "File/Automate/Batch…",
-  "File/Package…",
+  // Direct Layout 13.11 — Save a working copy; File ▸ Package… left the
+  // menus until it works (13.22).
+  "File/Save a copy…",
   "File/Print…",
   "Layout/Margins and columns…",
   "Layout/Ruler guides…",
@@ -550,6 +560,7 @@ test.describe("the host menu bar", () => {
         "menu:Object/Insert barcode…",
         "menu:File/Place…",
         "menu:Layout/Add page",
+        "menu:Layout/Append page",
         "menu:Layout/Delete page",
         "menu:Edit/Run command…",
         "menu:Object/Insert field…",
@@ -601,6 +612,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Close",
         "menu:File/Save a copy…",
         "menu:File/Print…",
+        "menu:File/Package…",
         "menu:Layout/Margins and columns…",
         "menu:Layout/Ruler guides…",
         "menu:Layout/Create guides…",
@@ -682,6 +694,7 @@ test.describe("the host menu bar", () => {
         "Object/Insert barcode…",
         "File/Place…",
         "Layout/Add page",
+        "Layout/Append page",
         "Layout/Delete page",
         "Edit/Select all",
       ];
@@ -797,6 +810,7 @@ test.describe("the host menu bar", () => {
       "menu:Object/Insert barcode…",
       "menu:File/Place…",
       "menu:Layout/Add page",
+      "menu:Layout/Append page",
       "menu:Layout/Delete page",
       "menu:Edit/Run command…",
       "menu:Object/Insert field…",
@@ -848,6 +862,7 @@ test.describe("the host menu bar", () => {
       "menu:File/Close",
       "menu:File/Save a copy…",
       "menu:File/Print…",
+      "menu:File/Package…",
       "menu:Layout/Margins and columns…",
       "menu:Layout/Ruler guides…",
       "menu:Layout/Create guides…",
@@ -982,6 +997,7 @@ test.describe("the host menu bar", () => {
         "menu:Object/Insert barcode…",
         "menu:File/Place…",
         "menu:Layout/Add page",
+        "menu:Layout/Append page",
         "menu:Layout/Delete page",
         "menu:Edit/Run command…",
         "menu:Object/Insert field…",
@@ -1033,6 +1049,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Close",
         "menu:File/Save a copy…",
         "menu:File/Print…",
+        "menu:File/Package…",
         "menu:Layout/Margins and columns…",
         "menu:Layout/Ruler guides…",
         "menu:Layout/Create guides…",

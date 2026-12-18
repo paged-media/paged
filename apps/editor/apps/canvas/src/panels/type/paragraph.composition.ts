@@ -21,11 +21,11 @@
 // to the deep1 card (gallery-deep1.jsx `Paragraph`):
 //
 //   Align              (stacked label + icon segments)     LIVE
+//   [0 pt | 6 pt]      (2-up space metrics, beside Align)  LIVE
 //   [0|0|0]            (3-up indents, sub-labels below)    LIVE
-//   [0 pt | 6 pt]      (2-up space metrics)                LIVE
 //   [Drop 0 | lines 0] (2-up + "Drop cap" caption)         LIVE
 //   Hyphenate          (check row)                         LIVE
-//   Align to baseline grid (check row)                     seam
+//   (Align to baseline grid: no path on the wire, omitted — DL-D6)
 //   Keep options       (disclosure)                        LIVE (v64)
 //   Span columns       (disclosure)                        LIVE (v64)
 //   Paragraph rules    (disclosure: above / below structs) LIVE (bespoke)
@@ -101,7 +101,6 @@ const M = defineMessages("app.paragraphComposition", {
   alignLeft: "Align left",
   alignCenter: "Align center",
   alignRight: "Align right",
-  alignToBaselineGrid: "Align to baseline grid",
   startLines: "Start lines",
   endLines: "End lines",
   spaceBefore: "Space before",
@@ -336,6 +335,39 @@ export function paragraphComposition(strings: Strings): CompositionNode {
         },
         {
           catalogId: PAGED_LAYOUT_CLUSTER,
+          // Spacing sits beside the alignment (Direct Layout 17.11).
+          props: {
+            count: 2,
+            sublabels: [strings.t(M.spaceBefore), strings.t(M.spaceAfter)],
+          },
+          bindings: {},
+          children: [
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-leading" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphSpaceBefore",
+                },
+              },
+            },
+            {
+              catalogId: PAGED_INPUT_LENGTH,
+              props: { icon: "ui-leading" },
+              bindings: {
+                value: {
+                  kind: "selectionProperty",
+                  scope: "content",
+                  path: "paragraphSpaceAfter",
+                },
+              },
+            },
+          ],
+        },
+        {
+          catalogId: PAGED_LAYOUT_CLUSTER,
           props: {
             count: 3,
             sublabels: [
@@ -390,35 +422,6 @@ export function paragraphComposition(strings: Strings): CompositionNode {
             hideUnreported: true,
           },
           bindings: paraAhead("paragraphLastLineIndent"),
-        },
-        {
-          catalogId: PAGED_LAYOUT_CLUSTER,
-          props: { count: 2 },
-          bindings: {},
-          children: [
-            {
-              catalogId: PAGED_INPUT_LENGTH,
-              props: { icon: "ui-leading" },
-              bindings: {
-                value: {
-                  kind: "selectionProperty",
-                  scope: "content",
-                  path: "paragraphSpaceBefore",
-                },
-              },
-            },
-            {
-              catalogId: PAGED_INPUT_LENGTH,
-              props: { icon: "ui-leading" },
-              bindings: {
-                value: {
-                  kind: "selectionProperty",
-                  scope: "content",
-                  path: "paragraphSpaceAfter",
-                },
-              },
-            },
-          ],
         },
         {
           catalogId: PAGED_LAYOUT_CLUSTER,
@@ -501,13 +504,8 @@ export function paragraphComposition(strings: Strings): CompositionNode {
           },
           bindings: paraAhead("paragraphSingleWordJustification"),
         },
-        {
-          // Engine gap — no align-to-baseline-grid PropertyPath on the
-          // v28 wire; stays an honest seam.
-          catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-          props: { label: strings.t(M.alignToBaselineGrid), seam: true },
-          bindings: {},
-        },
+        // Align to baseline grid has no paragraph path on the wire: it is
+        // omitted, not shown as a dead switch (ADR 1248, DL-D6).
         keepOptionsSection(strings),
         spanColumnsSection(strings),
       ],

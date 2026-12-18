@@ -31,11 +31,17 @@ import { createDebouncer } from "@paged-media/panel-kit";
 import {
   loadCockpitStore,
   loadDockStore,
+  PANEL_RENAMES,
 } from "../../cockpit/cockpit-persistence";
 import { scopedChromeKey } from "../../state/chrome-storage-scope";
 import { scoped, type EditorScope } from "../../state/editor-scope";
 import { editorStorage } from "../../state/storage";
-import { resolveLayout, serializeLayout, type LayoutV2 } from "./layout-model";
+import {
+  renamePanels,
+  resolveLayout,
+  serializeLayout,
+  type LayoutV2,
+} from "./layout-model";
 
 const LAYOUT_KEY_BASE = "paged.layout.v2";
 const LAYOUT_KEY = (scope: EditorScope) =>
@@ -56,7 +62,12 @@ export function loadLayout(scope: EditorScope): LoadedLayout {
     cockpit: loadCockpitStore(scope),
     docks: loadDockStore(scope),
   }));
-  return { ...resolved, failed: read.failed };
+  // A retired panel's saved tab opens its replacement (deprecated ids).
+  return {
+    ...resolved,
+    layout: renamePanels(resolved.layout, scope.get(PANEL_RENAMES)),
+    failed: read.failed,
+  };
 }
 
 /** The stored text as JSON (null when absent or no JSON); `failed` when

@@ -20,9 +20,8 @@
 // SDK Phase 5 / gallery pixel-parity — Text Frame Options, composed
 // to the deep1 card (gallery-deep1.jsx `TextFrame`):
 //
-//   COLUMNS kicker → [⫼ count | gutter] 2-up      LIVE
 //   Balance (label-left toggle)                   LIVE
-//   INSET SPACING kicker → 4-up T/L/B/R           LIVE
+//   (columns, gutter and insets: text-frame-measure.tsx, 17.16)
 //   Vert. justify (label-left icon segments)      LIVE
 //   Auto-size (label-left select)                 LIVE
 //   First baseline (label-left select)            LIVE
@@ -51,12 +50,9 @@
 
 import type { CompositionNode } from "@paged-media/catalog";
 import {
-  PAGED_INPUT_BOUNDS,
-  PAGED_INPUT_NUMERIC_SCRUB,
   PAGED_INPUT_SELECT,
   PAGED_INPUT_TOGGLE_GROUP,
   PAGED_INPUT_TOGGLE_SWITCH,
-  PAGED_LAYOUT_CLUSTER,
   PAGED_LAYOUT_SECTION,
   asPropertyFields,
 } from "@paged-media/shell";
@@ -75,10 +71,7 @@ const M = defineMessages("app.textFrameOptionsComposition", {
   leading: "Leading",
   fixed: "Fixed",
   textFrameOptions: "Text Frame Options",
-  columns: "Columns",
-  gutter: "gutter",
   balance: "Balance",
-  insetSpacing: "Inset spacing",
   vertJustify: "Vert. justify",
   autoSize: "Auto-size",
   firstBaseline: "First baseline",
@@ -122,72 +115,18 @@ export function textFrameOptionsComposition(strings: Strings): CompositionNode {
     bindings: {},
     children: [
       {
-        catalogId: PAGED_LAYOUT_SECTION,
-        props: { title: strings.t(M.columns) },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_LAYOUT_CLUSTER,
-            props: { count: 2 },
-            bindings: {},
-            children: [
-              {
-                // LIVE column count (clamped ≥1 + rounded engine-side).
-                catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-                props: { icon: "ui-cols-2" },
-                bindings: {
-                  value: {
-                    kind: "selectionProperty",
-                    scope: "element",
-                    path: "textFrameColumnCount",
-                  },
-                },
-              },
-              {
-                // LIVE column gutter (points).
-                catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-                props: { prefix: strings.t(M.gutter) },
-                bindings: {
-                  value: {
-                    kind: "selectionProperty",
-                    scope: "element",
-                    path: "textFrameColumnGutter",
-                  },
-                },
-              },
-            ],
+        // LIVE balance flag. Columns, gutter and the insets are the
+        // measure section (text-frame-measure.tsx, Direct Layout 17.16):
+        // checked against the frame's width before they are written.
+        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+        props: { label: strings.t(M.balance), labelPosition: "left" },
+        bindings: {
+          value: {
+            kind: "selectionProperty",
+            scope: "element",
+            path: "textFrameColumnBalance",
           },
-          {
-            // LIVE balance flag.
-            catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-            props: { label: strings.t(M.balance), labelPosition: "left" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "element",
-                path: "textFrameColumnBalance",
-              },
-            },
-          },
-        ],
-      },
-      {
-        catalogId: PAGED_LAYOUT_SECTION,
-        props: { title: strings.t(M.insetSpacing) },
-        bindings: {},
-        children: [
-          {
-            catalogId: PAGED_INPUT_BOUNDS,
-            props: { layout: "row4" },
-            bindings: {
-              value: {
-                kind: "selectionProperty",
-                scope: "element",
-                path: "frameInsetSpacing",
-              },
-            },
-          },
-        ],
+        },
       },
       {
         // LIVE vertical justification (TextFrame-only → em-dash on

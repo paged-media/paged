@@ -3,10 +3,10 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1006,
-    "keybinding": 219,
-    "menu": 725,
-    "panel": 153,
+    "command": 1008,
+    "keybinding": 221,
+    "menu": 727,
+    "panel": 150,
     "tool": 123
   },
   "features": [
@@ -4041,6 +4041,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.file.package",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.file.print",
       "kind": "command",
       "owner": "editor"
@@ -4122,6 +4127,11 @@
     },
     {
       "id": "command:paged.host.submit",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.insert.appendPage",
       "kind": "command",
       "owner": "editor"
     },
@@ -5331,6 +5341,11 @@
       "owner": "media.paged.doc"
     },
     {
+      "id": "keybinding:cmd+alt+p→paged.insert.newPage",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+alt+shift+d→paged.edit.duplicate",
       "kind": "keybinding",
       "owner": "editor"
@@ -5687,6 +5702,11 @@
     },
     {
       "id": "keybinding:ctrl+alt+]→paged.edit.selectAbove",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+alt+p→paged.insert.newPage",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -6962,6 +6982,11 @@
     },
     {
       "id": "menu:File/Open…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:File/Package…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -8387,6 +8412,11 @@
     },
     {
       "id": "menu:Layout/Add page",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Layout/Append page",
       "kind": "menu",
       "owner": "editor"
     },
@@ -10336,11 +10366,6 @@
       "owner": "editor"
     },
     {
-      "id": "panel:paged.outline",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
       "id": "panel:paged.output-readiness",
       "kind": "panel",
       "owner": "editor"
@@ -10352,11 +10377,6 @@
     },
     {
       "id": "panel:paged.pages",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.pages-list",
       "kind": "panel",
       "owner": "editor"
     },
@@ -10437,11 +10457,6 @@
     },
     {
       "id": "panel:paged.separations",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.spreads",
       "kind": "panel",
       "owner": "editor"
     },
@@ -11192,12 +11207,6 @@
       "removeIn": "0.93.0"
     },
     {
-      "id": "menu:File/Package…",
-      "replacement": null,
-      "deprecatedIn": "0.91.0",
-      "removeIn": "0.93.0"
-    },
-    {
       "id": "menu:Tools/Sample bundle hello",
       "replacement": null,
       "deprecatedIn": "0.91.0",
@@ -11236,6 +11245,24 @@
     {
       "id": "panel:media.paged.data.panel.templates",
       "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.outline",
+      "replacement": "panel:paged.document-map",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.pages-list",
+      "replacement": "panel:paged.pages",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.spreads",
+      "replacement": "panel:paged.pages",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     }

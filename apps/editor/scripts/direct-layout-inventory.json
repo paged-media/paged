@@ -2711,7 +2711,7 @@
       "source": "apps/editor/apps/canvas/src/panels/template/open-as-template-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`panels/template/open-as-template-dialog.tsx` (one undo step)",
       "delta": "Selecting a tag reveals its frame or range; show existing fields retained."
     },
@@ -2750,7 +2750,7 @@
       "source": "apps/editor/apps/canvas/src/find/find-ui.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "verify",
+      "status": "done",
       "observed": "`find/*` (ADR 303: modeless, first press finds)",
       "delta": "Style filters and special-character insert, if missing."
     },
@@ -2763,7 +2763,7 @@
       "source": "apps/editor/apps/canvas/src/find/find-commands.ts",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`find-state.ts:282` (one engine `findReplace`, one undo step)",
       "delta": "Before/after review with per-page counts; a document edit invalidates the count."
     },
@@ -2854,7 +2854,7 @@
       "source": "apps/editor/apps/canvas/src/panels/style-options-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`style-options-panel.tsx`: no scope preview",
       "delta": "Needs an engine query for the style's uses and pages, plus a draft preview. No capability found (unverified)."
     },
@@ -2893,7 +2893,7 @@
       "source": "apps/editor/apps/canvas/src/contract/sign-off-dialog.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`contract/sign-off-dialog.tsx`, `sign-off.ts`; engine `paged-cli/src/preflight.rs:sign_off` (engine ADR 1388: page digest, second person, `verified:false`)",
       "delta": "Capability exists. Show the revision and approval count; explain the retired first signature when the digest changed."
     },
@@ -2919,7 +2919,7 @@
       "source": "apps/editor/packages/shell/src/state/commands/export-commands.ts",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "same (page n of N, cancel between pages, ADR 272 close on success)",
       "delta": "Announcements to assistive tech per milestone (unverified)."
     },
@@ -2945,7 +2945,7 @@
       "source": "apps/editor/apps/canvas/src/panels/cockpit/export-center-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`cockpit-menus.ts:120` `soon(\"File/Package…\")`; Export Center row disabled",
       "delta": "Engine and host have it (`paged-cli/src/package.rs`, `paged_host::package`, engine ADR 1317, catalog op `paged.packageDocument`, fsType rule). The browser has no access to linked files: needs a directory-handle capability and a relink flow. Brief says keep it out of menus, so drop the `soon` seam."
     },
@@ -3154,7 +3154,7 @@
       "reg": "paged.pages",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`navigator-panel.tsx` (wraps `ui/Navigator`)",
       "delta": "Brief moves it to Pages → Thumbnails, a view of the map. The plus button appends after the last page (`onNew`): make it Insert after [folio] plus Append at end, one command shared with the Layout menu and keyboard. Add size slider, spreads, master labels (`PageSummary.applied_master` is already on the wire, `channel.rs:4308`) and an insertion line. Hide the duplicate canvas thumbnail rail. Fold `paged.pages-list` in."
     },
@@ -3280,7 +3280,7 @@
       "reg": "paged.character-styles",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`character-styles-panel.tsx`, `style-apply.tsx`",
       "delta": "The held style for the next text exists (`caret.held`); share it with the context bar. Remove the duplicated \"No character style\" selector and the disabled redefine and clear buttons. Show local differences from Explain `PropertyFact`."
     },
@@ -3294,7 +3294,7 @@
       "reg": "paged.component-library",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`cockpit/stub-panels.tsx`",
       "delta": "Brief: show only once available. Take it out of the production Window menu (`window-categories.ts:61`), keep the registration behind an explicit opt-in, and send searches to master pages and symbols."
     },
@@ -3308,7 +3308,7 @@
       "reg": "paged.object-styles",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-styles-panel.tsx`",
       "delta": "Thumbnail and the attributes the style governs. \"Apply to N objects\" excludes locked frames (Explain lock facts). Keep crop overrides by default and confirm before replacing overrides. Keep Edit definition separate."
     },
@@ -3322,7 +3322,7 @@
       "reg": "paged.paragraph-styles",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`paragraph-styles-panel.tsx`",
       "delta": "Redefine, override marks and next style are placeholders. Override badge from `TextFacts.overrides`. Reset one property (writing None clears a paragraph override in the engine). Select uses (`StyleDependents.items`, `FindSpec.paragraph_style`). Rendered samples need an engine render."
     },
@@ -3336,7 +3336,7 @@
       "reg": "paged.style-options",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`style-options-panel.tsx`",
       "delta": "Brief makes it a wide style editor. Today every field writes at once, one undo each (line 24). Needs a staged draft, category index, search, inherited and local differences, live sample, preview of affected pages, and Apply as one Batch. Enter through an explicitly chosen style; ask first on a mixed selection."
     },
@@ -3378,7 +3378,7 @@
       "reg": "paged.character",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`character-panel.tsx`",
       "delta": "Brief moves it to Properties → Character. A frame selection offers Edit text and Select text in frame instead of a bank of disabled controls. Family, face, size, leading, tracking and colour first. Automatic, mixed, inherited and local values (`ValueSource`). Named OpenType features with examples. Keep faces outside the preset list."
     },
@@ -3392,7 +3392,7 @@
       "reg": "paged.condition-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-options-panels.tsx:825`",
       "delta": "Brief moves it into the Conditions row. The panel holds one \"visible\" field: make it a switch beside the name. Show scope and passage count (engine). Staged visibility preview."
     },
@@ -3406,7 +3406,7 @@
       "reg": "paged.condition-sets",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`condition-sets-panel.tsx`",
       "delta": "Brief moves it to Conditions → Editions. Show the current set or Custom (can be compared on the client), Save as edition, and a before/after list plus page count through `RequestPreview`. A refused switch keeps the current label."
     },
@@ -3420,7 +3420,7 @@
       "reg": "paged.conditions",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`conditions-panel.tsx`",
       "delta": "Split Text tagged with (mixed counts) from Visible in this edition. Empty state explains how to import conditions. Hide the filter when the list is empty. Distinct marker for hidden text."
     },
@@ -3462,7 +3462,7 @@
       "reg": "paged.glyphs",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`concept/glyphs-panel.tsx`",
       "delta": "Rename \"Entire Font\" (line 53) to Common characters. Search by Unicode name (a client table), code point, availability in the font (engine needs a coverage query), recent characters, Copy without a caret."
     },
@@ -3476,7 +3476,7 @@
       "reg": "paged.index",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`index-panel.tsx`",
       "delta": "Replace the `Main:Sub` string with a topic-path editor with suggestions (topics are flattened today). Show the folio. Preview the Generate destination. Replacing an existing index already works."
     },
@@ -3504,7 +3504,7 @@
       "reg": "paged.paragraph",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`paragraph-panel.tsx`",
       "delta": "Lead with style, alignment and spacing. Indent diagram with start and end for the writing direction. Compact summaries for keeps, baseline and rules, including mixed values. Check breaks goes to the typography debugger (`RequestLineEvidence` exists)."
     },
@@ -3532,7 +3532,7 @@
       "reg": "paged.table",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`table-panel.tsx`",
       "delta": "Split into Table, Row/column, Cell and Text. Spans and header/footer counts are tracked locally because they cannot be read back (lines 41-57): needs engine reads. Show Unknown and require a proposal before a structural change."
     },
@@ -3574,7 +3574,7 @@
       "reg": "paged.text-frame-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`text-frame-options-panel.tsx`",
       "delta": "Inside and outside on facing spreads. Miniature frame with linked inset handles. Gutter inactive with one column. Block invalid measures and focus the field. Show the effect on the last linked frame (`RequestPreview` overset)."
     },
@@ -3644,7 +3644,7 @@
       "reg": "paged.artboards",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "artboards-panel.tsx",
       "delta": "Rows plus \"Rearrange all\" (:91). Make a thumbnail map. Rearrange as a preview that says whether artwork moves."
     },
@@ -3756,7 +3756,7 @@
       "reg": "paged.master-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:847",
       "delta": "\"Rename…\" duplicates the editable Name. Merge into one Master details view. Delete shows the exact dependency count."
     },
@@ -3770,7 +3770,7 @@
       "reg": "paged.master-pages",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "master-pages-panel.tsx",
       "delta": "No usage or thumbnails. Show \"used on N of M\" (from `appliedMaster`) and highlight those pages. Apply takes a range and an override policy."
     },
@@ -3798,7 +3798,7 @@
       "reg": "paged.section-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:666",
       "delta": "`insertSection` exists. Put \"Start section on page N\" on the page row. Preview folios with physical page numbers."
     },
@@ -3840,7 +3840,7 @@
       "reg": "paged.pages-list",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "pages-list-panel.tsx",
       "delta": "Separate viewed-page and selected-pages indicators. Becomes the map's list view. Named target; keep selection on refusal."
     },
@@ -3882,7 +3882,7 @@
       "reg": "paged.spreads",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "spreads-panel.tsx",
       "delta": "Replace the count list with a paired thumbnail map: binding, section, folio, issue badges."
     },

@@ -41,6 +41,7 @@ import {
   type DocumentMeta,
   type DocumentStats,
   type ExportPdfWireOptions,
+  type PackagePlanQuery,
   type ElementGeometryItem,
   type FontScope,
   type ElementId,
@@ -61,7 +62,6 @@ import {
   type PreviewReport,
   type CheckJob,
   type ProvenanceQuery,
-  type InkAtReading,
   type ProvenanceReport,
   type StyleImpactQuery,
   type StyleImpactReport,
@@ -815,11 +815,6 @@ export class CanvasClient {
     return readsImpl.styleImpact(this, this.core, query);
   }
 
-  /** v92 (engine ADR 1391): the inks at a page point, off the plate view. */
-  inkAt(pageId: PageId, at: [number, number]): Promise<InkAtReading | null> {
-    return readsImpl.inkAt(this, pageId, at);
-  }
-
   /**
    * Phase A — fetch oriented geometry (raw bounds + composed transform
    * + host page) for one or more elements. Used by the overlay to
@@ -1173,6 +1168,11 @@ export class CanvasClient {
    */
   async exportPaged(): Promise<Uint8Array> {
     return exportsImpl.exportPaged(this);
+  }
+
+  /** v92 (engine ADR 1392) — the document's package, as `paged package` writes it. */
+  async packagePlan(query: PackagePlanQuery) {
+    return exportsImpl.packagePlan(this, query);
   }
 
   /**

@@ -59,8 +59,9 @@
 //! style impact and `CancelLoad` (engine ADR 1389), `paged read provenance`,
 //! `paged read style-impact` and `paged read explain` closing three, the
 //! cancel of a load the CLI never makes progressive excused; 48 of 101 with
-//! v92's `RequestInkAt` (engine ADR 1391), `paged read ink-at`; what remains
-//! is almost entirely the first kind.
+//! v92's `RequestPackagePlan` (engine ADR 1392), which `paged package` sends;
+//! 49 of 102 with v92's `RequestInkAt` (engine ADR 1391), `paged read
+//! ink-at`; what remains is almost entirely the first kind.
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in
@@ -348,9 +349,9 @@ fn every_reason_is_a_reason() {
 
 /// The headline in the module doc, pinned against the code.
 #[test]
-fn the_cli_reaches_48_of_101() {
-    assert_eq!(kinds_the_cli_sends().len(), 48);
-    assert_eq!(every_kind().len(), 101);
+fn the_cli_reaches_49_of_102() {
+    assert_eq!(kinds_the_cli_sends().len(), 49);
+    assert_eq!(every_kind().len(), 102);
 }
 
 /// The second axis, started (ADR 132): the CLI's own source names

@@ -5,7 +5,7 @@
   "counts": {
     "clientMembers": 130,
     "wireKinds": 80,
-    "exports": 104
+    "exports": 106
   },
   "wireKinds": [
     "amendMutation",
@@ -55,13 +55,13 @@
     "requestGradientDetail",
     "requestGroupLeaves",
     "requestHiddenCharacters",
-    "requestInkAt",
     "requestLayers",
     "requestLineBounds",
     "requestLineEvidence",
     "requestMarqueeHits",
     "requestMeasureText",
     "requestMeasureTextBatch",
+    "requestPackagePlan",
     "requestPage",
     "requestParagraphBounds",
     "requestPathAnchors",
@@ -355,12 +355,6 @@
           "summary": "Protocol 91 (engine ADR 1389) — what a style reaches: its uses and those of the styles based on it, the uses whose own value wins for the changed property (`overridingUses`), their pages, and with a `change` the pages a dry run of it lays out differently and the page-count delta."
         },
         {
-          "name": "CanvasClient.inkAt",
-          "kind": "method",
-          "signature": "inkAt(pageId: PageId, at: [number, number]): Promise<InkAtReading | null>",
-          "summary": "v92 (engine ADR 1391): the inks at a page point, off the plate view."
-        },
-        {
           "name": "CanvasClient.elementGeometry",
           "kind": "method",
           "signature": "async elementGeometry(ids: ElementId[]): Promise<ElementGeometryItem[]>",
@@ -533,6 +527,12 @@
           "kind": "method",
           "signature": "async exportPaged(): Promise<Uint8Array>",
           "summary": "Serialise the loaded document to a `.paged` container (\"Save (.paged)\")."
+        },
+        {
+          "name": "CanvasClient.packagePlan",
+          "kind": "method",
+          "signature": "async packagePlan(query: PackagePlanQuery)",
+          "summary": "v92 (engine ADR 1392) — the document's package, as `paged package` writes it."
         },
         {
           "name": "CanvasClient.beginPdfExport",
@@ -1024,6 +1024,18 @@
           "name": "UndoLog",
           "kind": "type",
           "signature": "UndoLog",
+          "summary": null
+        },
+        {
+          "name": "PackageContents",
+          "kind": "type",
+          "signature": "PackageContents",
+          "summary": null
+        },
+        {
+          "name": "PackageReport",
+          "kind": "type",
+          "signature": "PackageReport",
           "summary": null
         }
       ]
@@ -2093,6 +2105,36 @@
           "name": "ParagraphComposition",
           "kind": "type",
           "signature": "ParagraphComposition",
+          "summary": null
+        },
+        {
+          "name": "PackageFace",
+          "kind": "type",
+          "signature": "PackageFace",
+          "summary": null
+        },
+        {
+          "name": "PackageLinkSource",
+          "kind": "type",
+          "signature": "PackageLinkSource",
+          "summary": null
+        },
+        {
+          "name": "PackagePlan",
+          "kind": "type",
+          "signature": "PackagePlan",
+          "summary": null
+        },
+        {
+          "name": "PackagePlanFile",
+          "kind": "type",
+          "signature": "PackagePlanFile",
+          "summary": null
+        },
+        {
+          "name": "PackagePlanQuery",
+          "kind": "type",
+          "signature": "PackagePlanQuery",
           "summary": null
         },
         {

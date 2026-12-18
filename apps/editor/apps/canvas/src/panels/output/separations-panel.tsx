@@ -284,9 +284,12 @@ export function SeparationsPanel() {
     // A pointer moves many times a second: ask once it rests.
     const timer = setTimeout(() => {
       void client
-        .inkAt(pageId as PageId, [at[0], at[1]])
-        .then((reading) => {
-          if (live) setInkAt(reading);
+        .send({
+          kind: "requestInkAt",
+          payload: { pageId: pageId as PageId, point: [at[0], at[1]] },
+        })
+        .then((reply) => {
+          if (live) setInkAt(reply.kind === "inkAt" ? reply.payload : null);
         })
         .catch(() => {});
     }, 60);

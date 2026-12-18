@@ -34,6 +34,14 @@ export const LAYOUT_ROUTES: readonly RoutePlacement[] = [
     icon: "ui-plus",
   },
   {
+    // Direct Layout 15.01 — Append at end, beside Insert after.
+    command: "paged.insert.appendPage",
+    path: "Layout",
+    label: "Append page",
+    order: 5.5,
+    group: "pages",
+  },
+  {
     command: "paged.insert.deletePage",
     path: "Layout",
     label: "Delete page",
