@@ -107,9 +107,6 @@ export function helpCommands(
 
 export const HELP_MENU_ITEMS: RouteContribution[] = [
   ...HELP_LINKS.map((l) => placed(l.id)),
-  // Direct Layout PN-2 (the brief's 22.10): Help ▸ Diagnostics ▸ Journal,
-  // the program's local record, as the migration table proposes it.
-  placed("paged.panel.show.paged.journal"),
   placed("paged.help.version", {
     labelFor: () => t(M.about, { version: ENGINE_VERSION }),
   }),

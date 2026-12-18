@@ -456,8 +456,6 @@
   IDML format reference  icon ui-component  {paged.help.idmlReference, order 11, group learn}
   Keyboard shortcuts  {paged.panel.show.paged.keyboard-shortcuts, order 20, group learn}
   ---
-  > Diagnostics  {order 25, group feedback}
-    Journal  {paged.panel.show.paged.journal, order 25, group feedback}
   Report an issue…  icon ui-warn  {paged.help.reportIssue, order 30, group feedback}
   ---
   About  = paged editor · engine <version>  (label line)  {paged.help.version, order 90, group about}
@@ -919,8 +917,6 @@
   IDML-Formatreferenz  icon ui-component  {paged.help.idmlReference, order 11, group learn}
   Tastaturbefehle  {paged.panel.show.paged.keyboard-shortcuts, order 20, group learn}
   ---
-  > Diagnostics  {order 25, group feedback}
-    Journal  {paged.panel.show.paged.journal, order 25, group feedback}
   Problem melden…  icon ui-warn  {paged.help.reportIssue, order 30, group feedback}
   ---
   Über  = paged editor · engine <version>  (label line)  {paged.help.version, order 90, group about}
