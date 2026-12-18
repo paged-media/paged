@@ -70,6 +70,9 @@ export interface ClaudeRequest {
   allowText: boolean;
   /** The selected objects' addresses when the request was made. */
   selection: readonly string[];
+  /** The selected words the request is about, as the review shows them
+   *  (Direct Layout 22.02). */
+  excerpt?: string;
   /** A `script` request: the script in the Script panel when it was made,
    *  sent with the request only when `send`. */
   script?: { lines: number; send: boolean };
