@@ -29,6 +29,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { KitSelect } from "@paged-media/ui";
 
 import { ToolOptionsFields } from "../../chrome/ToolOptionsPopover";
 import type { ToolContribution } from "../../registries/tool";
@@ -110,18 +111,20 @@ export function ToolOptionsPage() {
     <div data-tool-options-page={set.key}>
       <label style={rowStyle}>
         <span>{t(TOOL_OPTIONS_PAGE.tool)}</span>
-        <select
-          data-tool-options-tool=""
-          value={set.key}
-          onChange={(e) => setPicked(e.target.value)}
-          style={selectStyle}
-        >
-          {sets.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.owner.title}
-            </option>
-          ))}
-        </select>
+        <span style={{ width: 180 }}>
+          <KitSelect
+            data-tool-options-tool=""
+            aria-label={t(TOOL_OPTIONS_PAGE.tool)}
+            value={set.key}
+            onChange={(e) => setPicked(e.target.value)}
+          >
+            {sets.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.owner.title}
+              </option>
+            ))}
+          </KitSelect>
+        </span>
       </label>
       <div style={fieldsStyle} data-tool-options={set.key}>
         <ToolOptionsFields spec={set.spec} />
@@ -178,16 +181,6 @@ const rowStyle = {
   justifyContent: "space-between",
   gap: 12,
   padding: "8px 0",
-} as const;
-
-const selectStyle = {
-  minWidth: 160,
-  padding: "2px 4px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--radius-sm)",
-  background: "var(--pg-field)",
-  color: "inherit",
-  font: "inherit",
 } as const;
 
 const fieldsStyle = {
