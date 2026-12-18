@@ -74,6 +74,7 @@ defineMessages("menu", {
   "Bullets and numbering": "Bullets and numbering",
   "Character formatting": "Character formatting",
   Emphasis: "Emphasis",
+  "Clear local overrides": "Clear local overrides",
   "Case and position": "Case and position",
   "Size and tracking": "Size and tracking",
   "Paragraph formatting": "Paragraph formatting",

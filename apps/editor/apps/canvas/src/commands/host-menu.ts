@@ -49,6 +49,7 @@ import { SELECT_ALL_MENU_ITEM } from "./select-all";
 import { STAR_MENU_ITEMS } from "./star-commands";
 import { STROKE_DASH_MENU_ITEMS } from "./stroke-dash-commands";
 import { SVG_MENU_ITEMS } from "./svg-commands";
+import { TARGET_MENU_ITEMS } from "./target-commands";
 import { TEXT_FORMAT_MENU_ITEMS } from "./text-format-state";
 import { VIEW_MENU_ITEMS } from "./view-commands";
 
@@ -66,6 +67,7 @@ export function hostMenuRows(): MenuRegistrable[] {
     ...PATHFINDER_MENU_ITEMS,
     ...CORNER_MENU_ITEMS,
     ...TEXT_FORMAT_MENU_ITEMS,
+    ...TARGET_MENU_ITEMS,
     ...REFERENCE_MENU_ITEMS,
     ...APPEARANCE_MENU_ITEMS,
     ...STROKE_DASH_MENU_ITEMS,

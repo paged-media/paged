@@ -5,7 +5,7 @@
     "chrome": 5,
     "command": 1047,
     "keybinding": 221,
-    "menu": 745,
+    "menu": 746,
     "panel": 147,
     "tool": 123
   },
@@ -9717,6 +9717,11 @@
     },
     {
       "id": "menu:Type/Character styles",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:Type/Clear local overrides",
       "kind": "menu",
       "owner": "editor"
     },

@@ -257,6 +257,7 @@
   ---
   Paragraph styles  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
   Character styles  {paged.panel.show.paged.character-styles, order 21, group styles}
+  Clear local overrides  {paged.text.clearLocalOverrides, order 22, group styles}
   ---
   > Character formatting  {order 30.01, group formatting}
     ## Emphasis
@@ -752,6 +753,7 @@
   ---
   Absatzformate  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
   Zeichenformate  {paged.panel.show.paged.character-styles, order 21, group styles}
+  Lokale Abweichungen löschen  {paged.text.clearLocalOverrides, order 22, group styles}
   ---
   > Zeichenformatierung  {order 30.01, group formatting}
     ## Hervorhebung
