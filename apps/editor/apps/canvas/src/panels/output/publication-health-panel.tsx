@@ -17,38 +17,40 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — Publication health (Design mode's left footer in the
-// kit; a standalone panel here). REAL metrics from documentMeta + the
-// worker's live DocumentStats + the fonts/links collections.
+// Publication health (the brief's 21.06; Check → Overview). It leads with
+// what is unresolved: how many issues, the pages they stand on and what
+// they would do to the output, then the issues themselves with their
+// fixes (editor ADR 1223), each reported by the live layout reads, the PDF
+// check, or both under one issue. The output job's PDF check is stated
+// with its revision, and a result that no longer holds asks for a recheck
+// of the job. The other checks follow, and the document's statistics are
+// folded into a summary.
 //
-// W2.12 — the risk rows are now REAL counts wherever the W0.6 wire
-// summaries carry them: overset stories (`DocumentStats.overset_stories`),
-// missing fonts (`FontSummary.isMissing`), broken links
-// (`LinkSummary.status === "missing"`), low-res placements
-// (`LinkSummary.effectivePpi` below the 150-ppi convention), and the
-// last export's structured preflight findings rolled up by severity.
-// A clean count reads "0" with an OK dot; a non-zero count badges and
-// (for preflight) chevrons into the Preflight panel's findings.
+// It no longer leads with a "Ready · PDF 1.7" pill: that said the print
+// PDF was ready above an overset issue (amends editor ADR 266, 1223).
 
 import {
+  CHECK,
   CockpitPanelHeader,
   CockpitSection,
+  CockpitBtn,
   Icon,
   useCockpitActions,
   MetricTile,
   StatusPill,
-  printOutputFacts,
-  useCanvasClient,
+  changedWords,
+  findingCounts,
+  formatWords,
+  pagesWords,
   useCollection,
   useDocumentMeta,
   useDocumentStats,
+  usePublicationIssues,
 } from "@paged-media/shell";
 import type { FontSummary, LinkSummary } from "@paged-media/client";
 
-import { exportReadiness, exportTargetById } from "./export-targets";
-
-import { severityCounts, usePreflightFindings } from "./preflight-findings";
 import { IssuesSection } from "./issues-section";
+import { useJobCheck } from "./job-check";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { placedLinksValue } from "../../issues/publication-issues";
@@ -65,7 +67,6 @@ const M = defineMessages("app.cockpitPublicationHealthPanel", {
   preflightFindings: "Preflight findings",
   showPreflightFindings: "Show the preflight findings",
   title: "Publication health",
-  document: "Document",
   pages: "Pages",
   stories: "Stories",
   frames: "Frames",
@@ -73,12 +74,23 @@ const M = defineMessages("app.cockpitPublicationHealthPanel", {
   placedLinks: "Placed links",
   placedLinksEmbedded: "{count} · {embedded} embedded",
   colorMode: "Color mode",
-  risks: "Risks",
-  risksNote:
-    "Preflight findings populate after Prepress ▸ Validate output; the " +
-    "other counts read live from the document.",
   notWired: "This risk's data source isn't wired yet",
-  issues: "Issues",
+  unresolved: "Unresolved · All checks",
+  noIssues: "No unresolved issues.",
+  issuesOnPages:
+    "{count, plural, one {# issue affects} other {# issues affect}} {pages}.",
+  issuesNoPage:
+    "{count, plural, one {# issue affects} other {# issues affect}} the document.",
+  pagesOne: "page {page}",
+  pagesMany: "{count} pages",
+  textLost: "Text would be lost in the PDF.",
+  needsAttention: "Needs attention",
+  otherChecks: "Other checks",
+  statistics:
+    "Document statistics · {count, plural, one {# page} other {# pages}}",
+  preflight: "Preflight",
+  pdfStatus: "{job}: {status}",
+  pdfRecheck: "The PDF result needs a recheck of the job.",
 });
 
 /** Low-res convention — screen/preflight floor below which a placed
@@ -100,21 +112,14 @@ interface RiskRow {
 
 export function PublicationHealthPanel() {
   const strings = useStrings();
-  const client = useCanvasClient();
   const meta = useDocumentMeta();
   const stats = useDocumentStats();
   const fonts = useCollection<FontSummary>("fonts");
   const links = useCollection<LinkSummary>("links");
-  const { findings, runCount } = usePreflightFindings(client);
+  const { issues } = usePublicationIssues();
+  const check = useJobCheck();
+  const { view } = check;
   const loaded = meta != null && meta.pageCount > 0;
-  // The print PDF's readiness is the Export Center's own pill (ADR 266):
-  // the standard the export will meet, not a PDF/X-4 warning for a
-  // document that exports PDF 1.7.
-  const print = exportReadiness(
-    exportTargetById("pdf-x4"),
-    loaded,
-    printOutputFacts(meta),
-  );
 
   const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : null;
   const missingLinks = links
@@ -127,9 +132,42 @@ export function PublicationHealthPanel() {
     : null;
   const oversetStories =
     stats && stats.overset_stories != null ? stats.overset_stories : null;
-  const { errors, warnings } = severityCounts(findings);
-  // Preflight findings only count once an export has actually run.
-  const preflightCount = runCount > 0 ? errors + warnings : null;
+  const { errors, warnings } = findingCounts(view.result?.findings ?? null);
+  // Preflight findings only count once a check of the job has run.
+  const preflightCount = view.result ? errors + warnings : null;
+
+  // Issues first: how many, on which pages, and what they do to the PDF.
+  const unresolved = issues.filter((i) => i.severity !== "info");
+  const pages = [
+    ...new Set(
+      unresolved
+        .map((i) => i.pageIndex)
+        .filter((p): p is number => p !== undefined && p >= 0),
+    ),
+  ].sort((a, b) => a - b);
+  const pagesText =
+    pages.length === 1
+      ? strings.t(M.pagesOne, { page: pages[0]! + 1 })
+      : strings.t(M.pagesMany, { count: pages.length });
+  const summary =
+    unresolved.length === 0
+      ? strings.t(M.noIssues)
+      : pages.length > 0
+        ? strings.t(M.issuesOnPages, {
+            count: unresolved.length,
+            pages: pagesText,
+          })
+        : strings.t(M.issuesNoPage, { count: unresolved.length });
+  const losesText = unresolved.some((i) => i.kind === "overset");
+  const pdfChanged = changedWords(strings, view);
+  const pdfStatus =
+    view.status === "current"
+      ? strings.t(CHECK.findings, { count: errors + warnings })
+      : view.status === "changed"
+        ? strings.t(CHECK.changedSince)
+        : view.status === "failed"
+          ? strings.t(CHECK.failedShort)
+          : strings.t(CHECK.notChecked);
 
   const riskRows: RiskRow[] = [
     {
@@ -171,21 +209,94 @@ export function PublicationHealthPanel() {
 
   return (
     <div data-publication-health style={{ overflowY: "auto", height: "100%" }}>
-      <CockpitPanelHeader
-        title={strings.t(M.title)}
-        action={
-          loaded ? (
-            <StatusPill
-              tone={print.tone}
-              testId="print-readiness"
-              title={print.reason}
+      <CockpitPanelHeader title={strings.t(M.title)} />
+      {loaded && (
+        <CockpitSection title={strings.t(M.unresolved)}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <span
+              data-health-summary={unresolved.length}
+              style={{ fontSize: 12.5, fontWeight: 600 }}
             >
-              {print.label}
-            </StatusPill>
-          ) : undefined
-        }
-      />
-      <CockpitSection title={strings.t(M.document)}>
+              {summary}
+              {losesText ? ` ${strings.t(M.textLost)}` : ""}
+            </span>
+            {unresolved.length > 0 && (
+              <span className="pg-label">{strings.t(M.needsAttention)}</span>
+            )}
+            {/* Editor ADR 1223 — the issues where they are, with their
+                fixes, reported by layout, PDF, or both. */}
+            <IssuesSection />
+            <div
+              data-health-pdf={view.status}
+              data-health-output={check.spec?.format ?? ""}
+              style={{ display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <span className="pg-ui-xs" style={{ flex: 1 }}>
+                {strings.t(M.pdfStatus, {
+                  job: check.spec
+                    ? [
+                        check.spec.name,
+                        formatWords(check.spec.format),
+                        pagesWords(strings, check.spec.range, meta.pageCount),
+                      ]
+                        .filter((w): w is string => w !== null)
+                        .join(" · ")
+                    : strings.t(M.preflight),
+                  status: pdfStatus,
+                })}
+                {view.result
+                  ? ` · ${strings.t(CHECK.revision, { revision: view.result.revision })}`
+                  : ""}
+              </span>
+              <StatusPill
+                tone={
+                  view.status === "current"
+                    ? errors > 0
+                      ? "error"
+                      : warnings > 0
+                        ? "warn"
+                        : "ok"
+                    : view.status === "failed"
+                      ? "error"
+                      : "warn"
+                }
+                testId="health-pdf-state"
+                title={pdfChanged ?? undefined}
+              >
+                {pdfStatus}
+              </StatusPill>
+            </div>
+            {view.status === "changed" && (
+              <span className="pg-ui-xs" data-health-recheck-note="">
+                {strings.t(M.pdfRecheck)}
+              </span>
+            )}
+            <CockpitBtn
+              sm
+              testId="health-recheck"
+              disabled={view.running !== null || !check.spec}
+              onClick={() => void check.run()}
+            >
+              {view.running
+                ? strings.t(CHECK.checking)
+                : view.result
+                  ? strings.t(CHECK.recheck)
+                  : strings.t(CHECK.check)}
+            </CockpitBtn>
+          </div>
+        </CockpitSection>
+      )}
+      <CockpitSection title={strings.t(M.otherChecks)}>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {riskRows.map((r) => (
+            <RiskRowView key={r.key} row={r} />
+          ))}
+        </div>
+      </CockpitSection>
+      <CockpitSection
+        title={strings.t(M.statistics, { count: loaded ? meta.pageCount : 0 })}
+        defaultOpen={false}
+      >
         <div
           style={{
             display: "grid",
@@ -219,25 +330,6 @@ export function PublicationHealthPanel() {
             label={strings.t(M.colorMode)}
             value={meta?.colorMode ? meta.colorMode.toUpperCase() : "—"}
           />
-        </div>
-      </CockpitSection>
-      {/* Editor ADR 1223 — the issues where they are, with their fixes. */}
-      {loaded && (
-        <CockpitSection title={strings.t(M.issues)}>
-          <IssuesSection />
-        </CockpitSection>
-      )}
-      <CockpitSection title={strings.t(M.risks)}>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          {riskRows.map((r) => (
-            <RiskRowView key={r.key} row={r} />
-          ))}
-          <span
-            className="pg-ui-xs"
-            style={{ paddingTop: 8, lineHeight: 1.45 }}
-          >
-            {strings.t(M.risksNote)}
-          </span>
         </div>
       </CockpitSection>
     </div>

@@ -265,8 +265,8 @@ kinds of state move to a document. In the table, `state/…` and the paths marke
 | 37 | An edit context's exit question | `state/context-exit.ts` | `DocumentSession` |
 | 38 | Publication issues (ADR 1223) | `state/publication-issues.ts` | `DocumentSession` (check results) |
 | 39 | Readiness against the contract (ADR 1236) | `state/publication-readiness.ts` | `DocumentSession` (check results) |
-| 40 | Preflight findings | `apps/panels/cockpit/preflight-findings.ts` | `DocumentSession` (check results) |
-| 41 | The last PDF export's results | `chrome/export-pdf/dialog-events.ts` (shell) | `DocumentSession` (check results) |
+| 40 | Preflight findings | `state/check-results.ts` (shell) | `DocumentSession` (check results) |
+| 41 | The last PDF export's results | `state/check-results.ts` (shell) | `DocumentSession` (check results) |
 | 42 | Import losses | `apps/panels/compatibility-report-store.ts` | `DocumentSession` |
 | 43 | The publication contract and its sign-off (R07) | `apps/contract/source.ts`, `apps/contract/sign-off-state.ts` | `DocumentSession` |
 | 44 | Design constraints and their fix preview | `apps/constraints/store.ts` | `DocumentSession` |

@@ -41,6 +41,7 @@ import {
   capitalise,
   elementOfPlacement,
   useCanvasClient,
+  useCheckView,
   useCollection,
   useDataRevision,
   useDataService,
@@ -61,7 +62,6 @@ import type {
 } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
-import { usePreflightFindings } from "../output/preflight-findings";
 import {
   buildLayerTree,
   elementKey,
@@ -555,8 +555,15 @@ export interface PageIssues {
   missingLinks: ElementId[];
   lowRes: ElementId[];
   overset: ElementId[];
-  preflight: PreflightFinding[];
+  preflight: PageFinding[];
 }
+
+/** A check's finding as the lens counts it (the PDF check's, from the
+ *  check-result store). */
+export type PageFinding = Pick<PreflightFinding, "code" | "message"> & {
+  severity: string;
+  pageIndex?: number | null;
+};
 
 /** Low resolution: an image placed at under this many effective ppi. */
 export const LOW_RES_PPI = 150;
@@ -599,7 +606,7 @@ export function issuesByPage(
     id: ElementId;
     pageId: string | null;
   }>,
-  preflight: ReadonlyArray<PreflightFinding>,
+  preflight: ReadonlyArray<PageFinding>,
 ): PageIssues[] {
   const byIndex = new Map<number, PageIssues>();
   const at = (pageIndex: number) => {
@@ -669,16 +676,19 @@ export function locatedFromIssues(
 export function IssuesLens({ query, actions }: LensProps) {
   const strings = useStrings();
   const noun = useDeclaredPageNoun();
-  const client = useCanvasClient();
   const { handle } = useDocument();
   const pages = useCollection<PageSummary>("pages") ?? [];
   const fonts = useCollection<{ isMissing?: boolean }>("fonts") ?? [];
-  const preflight = usePreflightFindings(client);
+  const preflight = useCheckView("pdf");
   const located = locatedFromIssues(usePublicationIssues().issues);
 
   const pageIds = (handle?.pageIds ?? []).map(String);
-  const rows = issuesByPage(pageIds, located, preflight.findings ?? []).filter(
-    (p) => matches(query, String(p.pageIndex + 1), pages[p.pageIndex]?.name),
+  const rows = issuesByPage(
+    pageIds,
+    located,
+    preflight.result?.findings ?? [],
+  ).filter((p) =>
+    matches(query, String(p.pageIndex + 1), pages[p.pageIndex]?.name),
   );
   const missingFonts = fonts.filter((f) => f.isMissing).length;
   const summary = (p: PageIssues) =>
@@ -739,9 +749,7 @@ export function IssuesLens({ query, actions }: LensProps) {
       {rows.length === 0 && missingFonts === 0 && (
         <Note>{strings.t(query.trim() ? M.nothing : M.noIssues)}</Note>
       )}
-      {preflight.findings === null && (
-        <Note>{strings.t(M.preflightNotRun)}</Note>
-      )}
+      {preflight.result === null && <Note>{strings.t(M.preflightNotRun)}</Note>}
     </div>
   );
 }

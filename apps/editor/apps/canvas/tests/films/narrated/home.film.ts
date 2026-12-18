@@ -896,7 +896,9 @@ film("home", async (k) => {
       page.locator('[data-cockpit-action="run-validation"]:visible').first(),
     );
     await expect(
-      page.getByText("No findings — the document exports cleanly.").first(),
+      page
+        .getByText("No findings. The job's checks pass at this revision.")
+        .first(),
     ).toBeVisible({ timeout: 30_000 });
     await k.hold(1200);
   });

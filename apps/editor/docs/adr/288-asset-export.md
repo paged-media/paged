@@ -1,6 +1,7 @@
 # ADR 288 — Asset Export
 
-- **Status:** Accepted 2026-10-28.
+- **Status:** Accepted 2026-10-28. Amended 2026-12-17: name clashes are flagged, see
+  [ADR 1248](1248-direct-layout-decisions.md).
 - **Scope:** the Asset Export panel (`apps/canvas/src/panels/asset-export-panel.tsx`, dock id
   `paged.object-export`), its model, run and commands (`apps/canvas/src/asset-export/`), the
   Layers panel's drag payload (`panels/layer-objects.tsx`), `CanvasClient.requestSnapshot`'s
@@ -79,3 +80,13 @@ of reach of the editor.
   — items render to pixels.
 - Engine ADR 1031 — SVG through `paged-svg`; engine ADR 1011 — artboards; engine ADR 1005 —
   `paged-raster`.
+
+## Amendment (2026-12-17): name clashes are flagged
+
+Amended 2026-12-17 by Direct Layout track PN (the brief's 09.74), see [ADR 1248](1248-direct-layout-decisions.md).
+
+A name that clashes is no longer only counted up. The Asset Export panel lists every file that
+was renumbered, with the name it clashed with, before the export runs (`PlannedFile.clashesWith`).
+The Export Center's page images (`imageExportPlan`, `panels/output/export-targets.ts`) state the
+source, the file count, the names and each file's pixel size before the export is enabled, and
+refuse a batch in which two files would share a name, naming the file.

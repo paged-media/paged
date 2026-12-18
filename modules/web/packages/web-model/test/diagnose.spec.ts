@@ -72,6 +72,18 @@ describe("diagnoseHtml — balance", () => {
     expect(d[0].message).toBe("</div> has no matching open tag");
   });
 
+  it("names the tag's place: its line, column and length", () => {
+    const html = "<article>\n  <h2>Fold guide</h3>\n</article>";
+    const d = diagnoseHtml(html);
+    const stray = d.find((x) => x.message === "</h3> has no matching open tag");
+    expect(stray).toMatchObject({ line: 2, column: 17, length: 5 });
+    const lines = html.split("\n");
+    const at = stray!.column! - 1;
+    expect(lines[1]!.slice(at, at + stray!.length!)).toBe("</h3>");
+    const unclosed = d.find((x) => x.message === "<h2> is never closed");
+    expect(unclosed).toMatchObject({ line: 2, column: 3, length: 4 });
+  });
+
   it("self-closing and void tags do not unbalance", () => {
     expect(diagnoseHtml('<br><hr/><meta charset="utf-8"><p>x</p>')).toEqual([]);
   });

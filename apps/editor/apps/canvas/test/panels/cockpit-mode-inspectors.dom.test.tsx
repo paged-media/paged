@@ -21,14 +21,19 @@
 //
 //   paged.story-inspector   Content mode. An honest stub with one live
 //                           number (the document's story count).
-//   paged.output-readiness  Prepress mode. A PDF/X-4 checklist: live
-//                           rows from the meta / fonts / links reads, one
-//                           seam (bleed), and a verdict over the live rows.
+//   paged.output-readiness  Prepress mode (the brief's 21.07). The output
+//                           job's requirements: live rows from the meta /
+//                           fonts / links reads, the check still to do
+//                           (artwork at bleed), and the job's verdict over
+//                           the rows it requires.
 //   paged.review-inspector  Review mode. An honest stub.
 
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import type { PanelProps } from "@paged-media/shell";
 
+import { ExportToolbar, PrepressToolbar } from "../../src/cockpit/toolbars";
+import { PreflightPanel } from "../../src/panels/output/preflight-panel";
 import {
   OutputReadinessPanel,
   ReviewInspectorPanel,
@@ -43,7 +48,23 @@ import {
   pill,
 } from "./support/cockpit";
 
+// The output job's form is stored ("Options as last used"): each test
+// starts from the default job.
+beforeEach(() => localStorage.clear());
 afterEach(unmountAll);
+
+/** Every surface that states the output job, in one editor. */
+function OutputSurfaces(props: PanelProps) {
+  const { paged } = props;
+  return (
+    <>
+      <OutputReadinessPanel {...props} />
+      <PrepressToolbar paged={paged} />
+      <ExportToolbar paged={paged} />
+      <PreflightPanel />
+    </>
+  );
+}
 
 /** key → [pass, detail] of every checklist row (`null` pass = seam). */
 function checks(h: PanelHarness<unknown>) {
@@ -127,25 +148,98 @@ describe("Output readiness", () => {
       document: "none",
     });
     expect(pill(h.root, "readiness-x4")).toBeNull();
-    expect(checks(h).cmyk).toEqual({ pass: null, detail: "soon" });
-    expect(checks(h).bleed).toEqual({ pass: null, detail: "soon" });
+    expect(checks(h).cmyk).toEqual({ pass: null, detail: "—" });
+    expect(checks(h).bleed).toEqual({ pass: null, detail: "—" });
   });
 
-  test("a new document without a working CMYK profile: not ready, and says why", async () => {
+  test("a new document without a working CMYK profile: the options as last used meet PDF 1.7, and say so", async () => {
     covers("panel:paged.output-readiness");
     const h = await mountPanel(OutputReadinessPanel, {
       id: "paged.output-readiness",
     });
+    expect(h.root.querySelector("[data-output-required]")?.textContent).toBe(
+      "Required format · PDF 1.7",
+    );
     expect(checks(h)).toEqual({
-      cmyk: { pass: "false", detail: "No CMYK profile" },
+      cmyk: {
+        pass: "false",
+        detail: "No CMYK profile · not required for PDF 1.7",
+      },
       fonts: { pass: "true", detail: "ok" },
       links: { pass: "true", detail: "ok" },
       ppi: { pass: "true", detail: "ok" },
-      bleed: { pass: null, detail: "soon" },
+      // The check a bleed setting cannot do: whether the artwork reaches it.
+      bleed: { pass: null, detail: "Inspect" },
     });
     expect(pill(h.root, "readiness-x4")).toEqual({
-      text: "Not ready",
-      tone: "warn",
+      text: "PDF 1.7 ready",
+      tone: "ready",
+    });
+    expect(
+      h.root.querySelector("[data-readiness-fact='bleed-configured']")
+        ?.textContent,
+    ).toBe("Bleed configured · none");
+  });
+
+  test("DL-21.07 — a press job without a profile is blocked everywhere; after a PDF 1.7 proof it still requires its profile", async () => {
+    covers("panel:paged.output-readiness");
+    const h = await mountPanel(OutputSurfaces, {
+      id: "paged.output-readiness",
+    });
+    const select = h.root.querySelector<HTMLSelectElement>(
+      "[data-output-job-select]",
+    )!;
+    const blocked = () =>
+      h.root.querySelector("[data-output-blocked]")?.textContent ?? null;
+    // Blocked on every surface that states the job: the bars, Preflight.
+    const blockedEverywhere = () => ({
+      prepress: h.root
+        .querySelector("[data-prepress-job]")
+        ?.hasAttribute("data-job-blocked"),
+      export: h.root
+        .querySelector("[data-export-pdf-job]")
+        ?.hasAttribute("data-job-blocked"),
+      preflight: h.root.querySelector("[data-check-blocker]") !== null,
+    });
+    await h.choose(select, "builtin:press");
+    expect(blockedEverywhere()).toEqual({
+      prepress: true,
+      export: true,
+      preflight: true,
+    });
+    expect(h.root.querySelector("[data-prepress-job]")?.textContent).toMatch(
+      /^Press quality \(PDF\/X-4, marks\) · PDF\/X-4 · .+ · Export blocked$/,
+    );
+    expect(h.root.querySelector("[data-output-required]")?.textContent).toBe(
+      "Required format · PDF/X-4",
+    );
+    expect(blocked()).toBe(
+      "Export blocked. Choose a CMYK output intent for this job.",
+    );
+    expect(pill(h.root, "readiness-x4")?.text).toBe("Not ready");
+    expect(checks(h).cmyk).toEqual({
+      pass: "false",
+      detail: "Choose profile…",
+    });
+    await h.choose(select, "builtin:print");
+    expect(blocked()).toBeNull();
+    expect(pill(h.root, "readiness-x4")?.text).toBe("PDF 1.7 ready");
+    expect(blockedEverywhere()).toEqual({
+      prepress: false,
+      export: false,
+      preflight: false,
+    });
+    await h.choose(select, "builtin:press");
+    expect(blocked()).toBe(
+      "Export blocked. Choose a CMYK output intent for this job.",
+    );
+    expect(h.root.querySelector("[data-output-required]")?.textContent).toBe(
+      "Required format · PDF/X-4",
+    );
+    expect(blockedEverywhere()).toEqual({
+      prepress: true,
+      export: true,
+      preflight: true,
     });
   });
 

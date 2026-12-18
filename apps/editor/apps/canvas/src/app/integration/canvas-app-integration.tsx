@@ -32,6 +32,8 @@ import {
 import type { Camera } from "@paged-media/client";
 import { problemsOf } from "../../panels/review/problems-store";
 import { usePublicationIssuesSource } from "../../issues/publication-issues";
+import { useLayoutChecks } from "../../issues/layout-check";
+import { useActiveCheckJobSync } from "../../panels/output/job-check";
 import { useDesignConstraintsSource } from "../../constraints/source";
 import { useAutomaticCheckpoints } from "../../checkpoints/checkpoints";
 import { usePublicationContractSource } from "../../contract/source";
@@ -75,6 +77,10 @@ export function CanvasAppIntegration() {
   // Editor ADR 1223 — the publication's issues, gathered for the markers,
   // the page overview and Publication health.
   usePublicationIssuesSource();
+  // The check results (Direct Layout plan §3): the layout check after
+  // every change, and the PDF check's job kept the active output job.
+  useLayoutChecks();
+  useActiveCheckJobSync();
   // Editor ADR 1233 — the design constraints, evaluated as the document
   // changes; what does not hold joins those issues.
   useDesignConstraintsSource();
