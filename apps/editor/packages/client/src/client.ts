@@ -61,6 +61,9 @@ import {
   type PreviewQuery,
   type PreviewReport,
   type CheckJob,
+  type LookupAnswer,
+  type LookupQuery,
+  type PageDeleteConsequences,
   type ProvenanceQuery,
   type ProvenanceReport,
   type StyleImpactQuery,
@@ -127,7 +130,7 @@ import {
   SVG_IMPORT_MAX_BYTES,
   svgTooLarge,
 } from "./client-impl/support";
-import { UndoGroupState } from "./client-impl/undo-group";
+import { UndoGroupState, sendInUndoGroup } from "./client-impl/undo-group";
 import * as historyImpl from "./client-impl/history";
 import * as gesturesImpl from "./client-impl/gestures";
 import * as documentsImpl from "./client-impl/documents";
@@ -220,22 +223,9 @@ export class CanvasClient {
     if (MOVES_THE_HISTORY.has(kind.kind) && this.core.historyHolds.size > 0) {
       await historyImpl.historyReleased(this.core, HISTORY_WAIT_MS);
     }
-    const group = this.core.undoGroup;
-    if (group) {
-      if (kind.kind === "mutate") {
-        return group.serial((seq) =>
-          seq === null
-            ? this.core.post(kind)
-            : this.core.post({
-                kind: "amendMutation",
-                payload: { appliedSeq: seq, mutation: kind.payload },
-              }),
-        );
-      }
-      // An undo or a redo ends the chain: the engine would refuse the
-      // next amend anyway (ADR 1004), and the step after it is new.
-      if (kind.kind === "undo" || kind.kind === "redo") group.seq = null;
-    }
+    // In an open undo group a write joins the group's step.
+    const grouped = sendInUndoGroup(this.core, kind);
+    if (grouped) return grouped;
     if (kind.kind === "loadDocument" || kind.kind === "newBlankDocument") {
       return this.core.replacingDocument(
         () => this.core.post(kind),
@@ -813,6 +803,16 @@ export class CanvasClient {
     query: Omit<StyleImpactQuery, "ticket">,
   ): Promise<StyleImpactReport | null> {
     return readsImpl.styleImpact(this, this.core, query);
+  }
+
+  /** Protocol 92 (engine ADR 1390) — a lookup; `query.kind` names it. */
+  async lookup(query: LookupQuery): Promise<LookupAnswer> {
+    return readsImpl.lookup(this, query);
+  }
+
+  /** Protocol 92 (engine ADR 1390) — what deleting the pages takes along. */
+  pageDeleteConsequences(pageIds: string[]): Promise<PageDeleteConsequences> {
+    return readsImpl.pageDeleteConsequences(this, pageIds);
   }
 
   /**

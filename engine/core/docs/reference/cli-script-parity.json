@@ -538,6 +538,32 @@
       }
     },
     {
+      "command": "read lookup",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.lookup",
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read page-delete-consequences",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.pageDeleteConsequences",
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
       "command": "place",
       "counterpart": {
         "conformance": "place_file",
@@ -2421,8 +2447,8 @@
   "summary": {
     "capabilities": 35,
     "capabilitiesWithACommand": 29,
-    "commands": 85,
-    "pairs": 61,
+    "commands": 87,
+    "pairs": 63,
     "pending": 2,
     "process": 22
   }

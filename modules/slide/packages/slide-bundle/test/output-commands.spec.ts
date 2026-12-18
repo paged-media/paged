@@ -30,6 +30,7 @@ import type { BundleHost } from "@paged-media/plugin-api";
 
 import {
   contributeOutputCommands,
+  isDeckRow,
   OUTPUT_CMD,
   OUTPUT_MENU,
   OUTPUT_TYPED,
@@ -245,25 +246,46 @@ describe("[plugin-slide.output] palette commands", () => {
     const { output, calls } = fakeOutput();
     let deck = false;
     let opened = 0;
+    const listeners = new Set<() => void>();
+    const deckChanged = () => {
+      for (const l of [...listeners]) l();
+    };
     const h = contributeOutputCommands(
       host,
       output,
       { openExport: () => (opened++, true), openCustomShows() {} },
       () => deck,
+      (l) => {
+        listeners.add(l);
+        return () => listeners.delete(l);
+      },
     );
     expect([...commands.keys()].sort()).toEqual(
       Object.values(OUTPUT_CMD).sort(),
     );
-    expect(menus.map((m) => m.path)).toEqual(OUTPUT_MENU.map(([p]) => p));
+    const paths = () => menus.map((m) => m.path).sort();
+    // The deck's File rows are absent until a deck is open (08.01).
+    const always = OUTPUT_MENU.map(([p]) => p).filter((p) => !isDeckRow(p));
+    expect(paths()).toEqual([...always].sort());
     expect(commands.get(OUTPUT_CMD.export)!.when!()).toBe(false);
     deck = true;
+    deckChanged();
+    expect(paths()).toEqual(OUTPUT_MENU.map(([p]) => p).sort());
+    // A change that leaves it a deck places nothing twice.
+    deckChanged();
+    expect(menus).toHaveLength(OUTPUT_MENU.length);
     expect(commands.get(OUTPUT_CMD.export)!.when!()).toBe(true);
     await commands.get(OUTPUT_CMD.export)!.handler();
     expect(opened).toBe(1);
     await commands.get(OUTPUT_CMD.saveAsTemplate)!.handler();
     expect(calls.map(([n]) => n)).toEqual(["template", "save"]);
+    // Another document: the deck's rows go again.
+    deck = false;
+    deckChanged();
+    expect(paths()).toEqual([...always].sort());
     h.dispose();
     expect(commands.size).toBe(0);
     expect(menus).toEqual([]);
+    expect(listeners.size).toBe(0);
   });
 });

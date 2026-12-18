@@ -168,15 +168,17 @@ export function applyProfile<
   };
 
   // Bundles: a list activates only what it names, all in the boot lane
-  // (a bundle a profile asks for is part of that editor's start).
+  // (a bundle a profile asks for is part of that editor's start), in the
+  // order it names them, as a region's list is.
   let bundles: B[];
   if (profile.bundles === "all") {
     bundles = [...source.bundles];
   } else {
     const wanted = profile.bundles;
-    bundles = source.bundles
-      .filter((b) => wanted.includes(b.id))
-      .map((b) => ({ ...b, lane: "boot" }));
+    bundles = wanted.flatMap((id) => {
+      const b = source.bundles.find((x) => x.id === id);
+      return b ? [{ ...b, lane: "boot" }] : [];
+    });
     for (const id of wanted) {
       if (!source.bundles.some((b) => b.id === id)) {
         problems.push({ path: "bundles", message: `unknown bundle "${id}"` });

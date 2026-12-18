@@ -1,0 +1,128 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! Protocol 92 (engine ADR 1390) — the direct editor's lookups: reads a
+//! panel, a dialog or the control bar asks before it shows or changes
+//! anything, one query each, answered alike on every door (the editor's
+//! `requestLookup`, `paged.lookup`, `paged read lookup`, the plug-in
+//! host's `document.lookup`). Nothing here changes the document.
+
+mod find_place;
+mod glyphs;
+mod numbering;
+mod page_delete;
+mod tables;
+mod usage;
+
+pub use glyphs::GlyphCoverage;
+pub use numbering::ParagraphNumbering;
+pub(crate) use page_delete::story_excerpt;
+pub use page_delete::{BrokenThread, PageDeleteConsequences, PictureOnPage};
+pub use tables::{TableCellFacts, TableFacts};
+pub use usage::{ConditionUse, SwatchUse, TextFieldKind, TextFieldOccurrence};
+
+use serde::{Deserialize, Serialize};
+use tsify_next::Tsify;
+
+use crate::model::CanvasModel;
+
+/// What a lookup asks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
+pub enum LookupQuery {
+    /// Which characters of `text` the face `family`/`style` resolves to
+    /// has no glyph for.
+    GlyphCoverage {
+        family: String,
+        #[serde(default)]
+        style: Option<String>,
+        text: String,
+    },
+    /// The list each paragraph of a story is numbered in, with its level
+    /// and label; `start`/`end` (story characters) keep the paragraphs
+    /// the range touches.
+    Numbering {
+        story_id: String,
+        #[serde(default)]
+        start: Option<u32>,
+        #[serde(default)]
+        end: Option<u32>,
+    },
+    /// A table's shape: rows, columns, header and footer rows, each
+    /// cell's span, cell style and overrides.
+    Table {
+        table_id: String,
+        /// The story that holds the table; any story when absent.
+        #[serde(default)]
+        story_id: Option<String>,
+    },
+    /// Each condition's use: runs, characters and stories.
+    ConditionUsage,
+    /// Each swatch's and gradient's use by page items, text and styles.
+    SwatchUsage,
+    /// The text variables, fields and placeholders set in the text.
+    TextFields {
+        #[serde(default)]
+        story_id: Option<String>,
+    },
+}
+
+/// A lookup's answer: `kind` names the query's.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase", tag = "kind", content = "answer")]
+pub enum LookupAnswer {
+    GlyphCoverage(GlyphCoverage),
+    Numbering(Vec<ParagraphNumbering>),
+    /// `None` when no table has the id.
+    Table(Option<TableFacts>),
+    ConditionUsage(Vec<ConditionUse>),
+    SwatchUsage(Vec<SwatchUse>),
+    TextFields(Vec<TextFieldOccurrence>),
+}
+
+impl CanvasModel {
+    /// Answers `query` from the document as it stands.
+    pub fn lookup(&self, query: &LookupQuery) -> LookupAnswer {
+        match query {
+            LookupQuery::GlyphCoverage {
+                family,
+                style,
+                text,
+            } => LookupAnswer::GlyphCoverage(self.glyph_coverage(family, style.as_deref(), text)),
+            LookupQuery::Numbering {
+                story_id,
+                start,
+                end,
+            } => LookupAnswer::Numbering(self.paragraph_numbering(story_id, *start, *end)),
+            LookupQuery::Table { table_id, story_id } => {
+                LookupAnswer::Table(self.table_facts(table_id, story_id.as_deref()))
+            }
+            LookupQuery::ConditionUsage => LookupAnswer::ConditionUsage(self.condition_usage()),
+            LookupQuery::SwatchUsage => LookupAnswer::SwatchUsage(self.swatch_usage()),
+            LookupQuery::TextFields { story_id } => {
+                LookupAnswer::TextFields(self.text_fields(story_id.as_deref()))
+            }
+        }
+    }
+}

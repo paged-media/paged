@@ -144,6 +144,7 @@ export type * from "./model.generated.js";
 
 export type { BlendModeInfo } from "./blend-modes.js";
 export type { BundleHandle, PagedBundle } from "./bundle.js";
+export type { ExitEditContextOptions } from "./context-exit.js";
 
 export type {
   BundleHost,
@@ -463,6 +464,23 @@ export type {
   StyleImpactReport,
   StyleRef,
   ValueSource,
+} from "./wire.js";
+// `host.document.lookup` and `pageDeleteConsequences`' queries and answers
+// (engine ADR 1390).
+export type {
+  BrokenThread,
+  ConditionUse,
+  GlyphCoverage,
+  LookupAnswer,
+  LookupQuery,
+  PageDeleteConsequences,
+  ParagraphNumbering,
+  PictureOnPage,
+  SwatchUse,
+  TableCellFacts,
+  TableFacts,
+  TextFieldKind,
+  TextFieldOccurrence,
 } from "./wire.js";
 // `host.document.inkAt` and the plate view's settings (engine ADR 1391).
 export type { DocumentPlateReads } from "./plates.js";

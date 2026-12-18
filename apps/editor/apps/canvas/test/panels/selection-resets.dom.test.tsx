@@ -31,14 +31,13 @@ import type { CanvasClient, ColorPreview } from "@paged-media/client";
 import { CanvasClientProvider } from "@paged-media/shell";
 
 import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
-import { AppliedColour } from "../../src/panels/color/color-panel";
-import { GradientsPanel } from "../../src/panels/color/gradients-panel";
+import { AppliedColour, ColorPanel } from "../../src/panels/color/color-panel";
 import { AnchoredPanel } from "../../src/panels/geometry/anchored-panel";
 import { InspectorPanel } from "../../src/panels/inspector/inspector-panel";
 import { TablePanel } from "../../src/panels/tables/table-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { runCoreCommand } from "./support/styles";
+import { runCoreCommand, settleTimers } from "./support/styles";
 import { anchoredScene } from "./support/options";
 
 afterEach(() => {
@@ -137,11 +136,11 @@ describe("Table: drafts follow the cell and the table", () => {
   });
 });
 
-describe("New gradient…: each press makes its own gradient", () => {
+describe("Create from fill…: each press makes its own gradient", () => {
   function WithForm() {
     return (
       <>
-        <GradientsPanel />
+        <ColorPanel />
         <CoreCommandDialog />
       </>
     );
@@ -149,9 +148,13 @@ describe("New gradient…: each press makes its own gradient", () => {
 
   test("two runs of the form create two gradients", async () => {
     const h = await mountPanel(WithForm as ComponentType<never>, {
-      id: "paged.gradients",
+      id: "paged.color",
       scene: richScene,
     });
+    await h.click(
+      h.root.querySelector('[data-color-picker-tab-button="gradients"]')!,
+    );
+    await settleTimers(h);
     const before = (await h.client.collection("gradients")).length;
     const press = () =>
       h.click(

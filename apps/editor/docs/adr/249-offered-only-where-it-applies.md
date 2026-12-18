@@ -1,7 +1,8 @@
 # ADR 249 — A control is offered only where it applies: the command's `when`, the field's kind
 
 - **Status:** Accepted 2026-10-19. Amended 2026-12-17: the menus offer a command only once
-  it exists, see [ADR 1248](1248-direct-layout-decisions.md).
+  it exists, see [ADR 1248](1248-direct-layout-decisions.md). Amended 2026-12-18: Remove picture
+  stands greyed in the picture's menu and says why, see ADR 1248.
 - **Scope:** `packages/shell/src/registries/types.ts` (`entryApplies`), `chrome/MenuBar.tsx`,
   plugin-sdk's `contribute.menu`, `apps/canvas/src/object-commands.ts`,
   `catalog/object-model.tsx` and `object-field.tsx` (not applicable), `catalog/leaves.tsx` and
@@ -63,7 +64,8 @@ back once its command worked (`paged.file.package`, the brief's 13.22), at chapt
 whose command is not registered is left out (ADR 232 §1), so a target's menu names only what
 runs. The rows chapter 08 names that wait on engine or editor support are not offered:
 
-- Remove picture (08.14): no operation takes the picture out of a frame and keeps the frame.
+- Remove picture (08.14): no operation takes the picture out of a frame and keeps the frame
+  (amended 2026-12-18, below: the row stands greyed with its reason).
 - Select › row, column or table (08.16): neither the engine nor the editor selects more than one
   cell or a whole table; Select cell stays.
 - Edit ▸ Settings ▸ Customize quick controls as a Settings page: the Settings window has none; the
@@ -71,3 +73,22 @@ runs. The rows chapter 08 names that wait on engine or editor support are not of
 
 A panel's row at its point of use applies where the panel does, and a Window row of the same
 panel stays one click from Find panel….
+
+## Amendment (2026-12-18): Layout ▸ Delete pages…
+
+Amended 2026-12-18: Layout ▸ Delete page moved to Layout ▸ Delete pages… (the brief's 08.06), see
+[ADR 1248](1248-direct-layout-decisions.md). Its command, `paged.insert.deletePage`, now acts on
+the pages highlighted in the Pages panel, else the page in view; the row names them ("Delete pages
+6–7…") and the Pages panel's confirmation asks about exactly those pages before anything is
+deleted. An editor that mounts no confirmation (a headless one, a script's) deletes at once.
+
+## Amendment (2026-12-18): Remove picture says why it waits
+
+Amended 2026-12-18: Remove picture (08.14), see [ADR 1248](1248-direct-layout-decisions.md). The
+row stands in the picture's menu, between Lock frame and Delete frame, where the brief puts it, as
+a command that never applies (`paged.picture.remove`): on one picture it is greyed with the
+reason, that taking the picture out while keeping the frame is not possible yet and that Replace
+image… changes it and Delete frame removes both ([ADR 1218](1218-commands-say-why-they-do-not-apply.md));
+elsewhere it says what to select. It runs nothing, so no row looks enabled without a command
+behind it. Once an operation empties a frame, the command applies and the brief's acceptance can
+be claimed.

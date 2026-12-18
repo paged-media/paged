@@ -30,12 +30,17 @@
 // Bookmark, Cross-reference or Index entry command opens the host panel
 // that has its form (Cross-References: a named destination and a
 // cross-reference; Index: a page reference).
+//
+// An index entry marks a place in body text: with no caret (or one in a
+// table cell) the row stays greyed and says where to click (the brief's
+// 08.03, ADR 1218), and the palette and scripts get the same answer.
 
 import type {
+  CommandApplicability,
   CommandContribution,
   RouteContribution,
 } from "@paged-media/shell";
-import { placed } from "@paged-media/shell";
+import { placed, unmetNeed } from "@paged-media/shell";
 import type { CanvasClient } from "@paged-media/client";
 import {
   insertReference,
@@ -52,6 +57,10 @@ const M = defineMessages("app.referenceCommands", {
   bookmark: "Insert bookmark…",
   crossReference: "Insert cross-reference…",
   indexEntry: "New index entry…",
+  indexNeedsCaret:
+    "Click in the text where the entry belongs, or select the words to index.",
+  indexNotInCell:
+    "An index entry goes in body text: click outside the table first.",
 });
 
 // The menu leaves (`menu.<label>`).
@@ -176,6 +185,24 @@ export const REFERENCE_ENTRIES = [
   },
 ] as const;
 
+/** Whether an index entry has a place to go: a caret or range in body
+ *  text of an open document. */
+export function indexEntryApplicability(state: unknown): CommandApplicability {
+  const unmet = unmetNeed(state, ["document"]);
+  if (unmet) return unmet;
+  const sel =
+    (
+      state as {
+        contentSelection?: {
+          contentSelection?: { cell?: unknown } | null;
+        } | null;
+      } | null
+    )?.contentSelection?.contentSelection ?? null;
+  if (!sel) return { state: "disabled", reason: t(M.indexNeedsCaret) };
+  if (sel.cell) return { state: "disabled", reason: t(M.indexNotInCell) };
+  return { state: "here" };
+}
+
 /** The commands. `report` lands a refusal in the Problems panel. */
 export function buildReferenceCommands(
   deps: ReferenceDeps,
@@ -188,6 +215,9 @@ export function buildReferenceCommands(
     id,
     title: t(M[kind]),
     category: "Insert",
+    ...(kind === "indexEntry"
+      ? { applicability: indexEntryApplicability }
+      : {}),
     handler: async (_paged: unknown, payload?: unknown) => {
       const r = insertOf(kind, payload);
       if (!r) {

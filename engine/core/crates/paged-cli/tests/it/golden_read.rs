@@ -744,3 +744,26 @@ fn explain() {
     r.map_stdout(summarise_explanation)
         .golden("paged read explain", "frame-overset");
 }
+
+#[test]
+fn lookup() {
+    covers!("cli:paged read lookup");
+    let fx = seeded("read-lookup");
+    shared_errors(&fx, "lookup", &[r#"{"kind":"conditionUsage"}"#]);
+    fx.run(&["read", "lookup", "doc.paged", "{not json"])
+        .code(1)
+        .golden("paged read lookup", "input-query-not-json");
+    fx.run(&["read", "lookup", "doc.paged", r#"{"kind":"swatchUsage"}"#])
+        .code(0)
+        .golden("paged read lookup", "swatch-usage");
+}
+
+#[test]
+fn page_delete_consequences() {
+    covers!("cli:paged read page-delete-consequences");
+    let fx = seeded("read-page-delete-consequences");
+    shared_errors(&fx, "page-delete-consequences", &["usp"]);
+    fx.run(&["read", "page-delete-consequences", "doc.paged", "usp"])
+        .code(0)
+        .golden("paged read page-delete-consequences", "the-page");
+}

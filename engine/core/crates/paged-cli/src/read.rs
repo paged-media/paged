@@ -328,6 +328,27 @@ pub enum ReadCommand {
         #[arg(value_name = "Y", allow_negative_numbers = true)]
         y: f32,
     },
+    /// The direct editor's lookups (engine ADR 1390): a glyph coverage, a
+    /// range's numbering, a table's shape, condition, swatch and gradient
+    /// use, the text fields and variables.
+    Lookup {
+        #[command(flatten)]
+        on: ReadTarget,
+        /// The query, as JSON: `{"kind":"table","tableId":"u12"}`,
+        /// `{"kind":"conditionUsage"}`, `{"kind":"glyphCoverage","family":
+        /// "Minion Pro","text":"ſ"}`, ….
+        query: String,
+    },
+    /// What deleting pages takes with it (engine ADR 1390): the threads it
+    /// breaks, the frames and pictures on the pages, their bookmarks and
+    /// hyperlink destinations. Nothing is deleted.
+    PageDeleteConsequences {
+        #[command(flatten)]
+        on: ReadTarget,
+        /// The pages' ids.
+        #[arg(required = true)]
+        pages: Vec<String>,
+    },
 }
 
 impl ReadCommand {
@@ -357,7 +378,9 @@ impl ReadCommand {
             | Self::Provenance { on, .. }
             | Self::StyleImpact { on, .. }
             | Self::Explain { on, .. }
-            | Self::InkAt { on, .. } => on,
+            | Self::InkAt { on, .. }
+            | Self::Lookup { on, .. }
+            | Self::PageDeleteConsequences { on, .. } => on,
         }
     }
 }
@@ -796,6 +819,22 @@ pub fn run(what: &ReadCommand) -> Result<()> {
                 MainToWorkerKind::RequestInkAt {
                     page_id: paged_canvas::PageId(page.clone()),
                     point: (*x, *y),
+                },
+            )?;
+            emit(&reply, compact)
+        }
+        ReadCommand::Lookup { query, .. } => {
+            let query = serde_json::from_str(query)
+                .map_err(|e| anyhow!("{query:?} is not a lookup query: {e}"))?;
+            let reply =
+                paged_host::reads::read(&mut session, MainToWorkerKind::RequestLookup(query))?;
+            emit(&reply, compact)
+        }
+        ReadCommand::PageDeleteConsequences { pages, .. } => {
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestPageDeleteConsequences {
+                    page_ids: pages.clone(),
                 },
             )?;
             emit(&reply, compact)

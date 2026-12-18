@@ -60,6 +60,9 @@ pub fn is_read(kind: &MainToWorkerKind) -> bool {
             // overset lines) and a write's dry run answer without writing.
             | K::RequestProvenance(_)
             | K::RequestStyleImpact(_)
+            // Engine ADR 1390 — the lookups and a page removal's consequences.
+            | K::RequestLookup(_)
+            | K::RequestPageDeleteConsequences { .. }
             | K::RequestExplain { .. }
             | K::RequestPreview(_)
             // Engine ADR 1391 — the inks at a point, off the plate view.

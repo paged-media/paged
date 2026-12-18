@@ -184,6 +184,21 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         script(&["paged.inkAt", "paged.read", "document.read"], None),
     ),
     (
+        "read lookup",
+        script(&["paged.lookup", "paged.read", "document.read"], None),
+    ),
+    (
+        "read page-delete-consequences",
+        script(
+            &[
+                "paged.pageDeleteConsequences",
+                "paged.read",
+                "document.read",
+            ],
+            None,
+        ),
+    ),
+    (
         "place",
         script(&["frame.place", "paged.placeFile"], Some("place_file")),
     ),

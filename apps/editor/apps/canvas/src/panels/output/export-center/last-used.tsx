@@ -28,6 +28,7 @@ import type { CSSProperties } from "react";
 import {
   chooseOutputJob,
   CockpitBtn,
+  fixCommandOf,
   notifyExportPdfDialog,
   outputJobChoices,
   outputJobName,
@@ -108,7 +109,13 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
           <CockpitBtn
             primary
             testId="export-job-review"
-            onClick={() => show(first.fix?.panel ?? "paged.publication-health")}
+            onClick={() => {
+              // A readiness fix opens a panel or runs a command (Publication
+              // setup at its section); without one, Publication health.
+              if (!first.fix) return show("paged.publication-health");
+              const fix = fixCommandOf(first.fix);
+              void registries.commands.invoke(fix.command, fix.args);
+            }}
           >
             {strings.t(M.review)}
           </CockpitBtn>

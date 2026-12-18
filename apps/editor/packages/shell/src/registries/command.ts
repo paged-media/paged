@@ -130,6 +130,10 @@ export interface CommandRegistry extends Api.CommandRegistry {
   liveEditor(): unknown;
 }
 
+/** `paged.panel.show.<panel>` and `paged.panel.hide.<panel>`
+ *  (state/commands/built-in-commands.ts). */
+const PANEL_TOGGLE = /^paged\.panel\.(?:show|hide)\.(.+)$/u;
+
 /**
  * Backing for `invoke`: callers expect the registered handler to
  * run against the current `PagedEditor`. The registry holds a thunk
@@ -149,7 +153,15 @@ export function createCommandRegistry(
   // A feature change changes what is offered, so every view of the
   // commands (menus, palette, toolbars) re-reads.
   features?.onChange(() => changed());
-  const offered = (id: string) => features?.allows("command", id) ?? true;
+  // A panel's Show and Hide commands go with the panel: an editor that
+  // does not offer the panel offers no door to it either (the palette,
+  // the menus and the keys ask here).
+  const offered = (id: string) => {
+    if (!features) return true;
+    if (!features.allows("command", id)) return false;
+    const panel = PANEL_TOGGLE.exec(id)?.[1];
+    return panel === undefined || features.allows("panel", panel);
+  };
   let nextSeq = 1;
 
   // ADR 1218 — one answer to "does it apply, and if not, why", for invoke,

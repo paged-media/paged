@@ -137,6 +137,11 @@ export function compose(...parts: ContextOptions[]): ContextOptions {
 export const HOST_PROFILES = {
   full: "full",
   restricted: "template-fill",
+  // Release check 4's hosts (the brief's chapter 33): the full workspace
+  // less what an account or a key brings, and a filler's full workspace
+  // with the publication and the picture editor only.
+  anonymous: "embed-anonymous",
+  constrained: "template-constrained",
 } as const;
 
 export type HostProfile = keyof typeof HOST_PROFILES;

@@ -29,6 +29,7 @@
 
 import { defineMessages, type Strings } from "@paged-media/strings";
 
+import { PAGED_FILE_PUBLICATION_SETUP } from "../state/commands/new-document";
 import DIRECTORY from "./directory.json" with { type: "json" };
 
 /** Whose a value is (the inventory's `scope`). */
@@ -301,51 +302,58 @@ const DOCUMENT_ROW_TITLES = defineMessages("settings.document", {
 
 /** A setting of the active document. It belongs to the publication, so
  *  the directory never edits it: its row opens the editor that owns it,
- *  in the document's own scope. */
+ *  in the document's own scope. Since Direct Layout 18.05 that is File ▸
+ *  Publication setup…, at the section that holds the setting. */
 export interface DocumentRow {
   id: string;
   title: string;
   page: SettingsPageId;
-  /** The panel that owns it (opened by `paged.panel.show.<panel>`). */
-  panel: string;
+  /** The command that opens its editor, and the command's arguments. */
+  command: string;
+  args?: unknown;
 }
+
+const setup = (section: "document" | "margins" | "color" | "theme") => ({
+  command: PAGED_FILE_PUBLICATION_SETUP,
+  args: { section },
+});
 
 export const DOCUMENT_ROWS: readonly DocumentRow[] = [
   {
     id: "doc.setup",
     title: DOCUMENT_ROW_TITLES.setup,
     page: "publication",
-    panel: "paged.document-setup",
+    ...setup("document"),
   },
   {
     id: "doc.margins",
     title: DOCUMENT_ROW_TITLES.margins,
     page: "publication",
-    panel: "paged.margins-columns",
+    ...setup("margins"),
   },
   {
     id: "doc.theme",
     title: DOCUMENT_ROW_TITLES.theme,
     page: "publication",
-    panel: "paged.theme",
+    ...setup("theme"),
   },
   {
     id: "doc.themeFonts",
     title: DOCUMENT_ROW_TITLES.themeFonts,
     page: "publication",
-    panel: "paged.theme",
+    ...setup("theme"),
   },
   {
     id: "doc.color",
     title: DOCUMENT_ROW_TITLES.color,
     page: "publication",
-    panel: "paged.color-settings",
+    ...setup("color"),
   },
   {
     id: "doc.proof",
     title: DOCUMENT_ROW_TITLES.proof,
     page: "proof",
-    panel: "paged.color-settings",
+    ...setup("color"),
   },
 ];
 

@@ -22,7 +22,8 @@
 
 import { isNotAmendable } from "@paged-media/helpers";
 
-import type { WorkerToMain } from "../protocol";
+import type { MainToWorkerKind, WorkerToMain } from "../protocol";
+import type { ClientCore } from "./core";
 
 /** The bookkeeping of one open undo group. */
 export class UndoGroupState {
@@ -70,4 +71,28 @@ export class UndoGroupState {
   settled(): Promise<unknown> {
     return this.chain;
   }
+}
+
+/** `CanvasClient.send` in an open undo group: a mutation amends the
+ *  group's step (or opens it), in order; an undo or a redo ends the chain —
+ *  the engine would refuse the next amend anyway (ADR 1004), and the step
+ *  after it is new. `null`: send as usual. */
+export function sendInUndoGroup(
+  core: ClientCore,
+  kind: MainToWorkerKind,
+): Promise<WorkerToMain> | null {
+  const group = core.undoGroup;
+  if (!group) return null;
+  if (kind.kind === "mutate") {
+    return group.serial((seq) =>
+      seq === null
+        ? core.post(kind)
+        : core.post({
+            kind: "amendMutation",
+            payload: { appliedSeq: seq, mutation: kind.payload },
+          }),
+    );
+  }
+  if (kind.kind === "undo" || kind.kind === "redo") group.seq = null;
+  return null;
 }

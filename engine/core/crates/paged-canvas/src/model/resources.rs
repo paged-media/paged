@@ -549,10 +549,25 @@ impl CanvasModel {
         let overset_at = self.built.diagnostics.overset_continuations();
         // Data ADR 564 — the table cells whose text does not fit their row.
         let overset_cells = self.built.diagnostics.overset_cells();
+        // v92 — the pages a story's frames are on, in page order.
+        let frame_pages = self.text_frame_pages();
+        let pages_of = |frames: &[String]| {
+            let mut pages: Vec<&String> =
+                frames.iter().filter_map(|f| frame_pages.get(f)).collect();
+            pages.sort_by_key(|p| self.page_index.get(&PageId((*p).clone())).copied());
+            pages.dedup();
+            pages.into_iter().cloned().collect::<Vec<String>>()
+        };
         self.scene
             .stories
             .iter()
             .map(|s| {
+                let frames: Vec<String> = self
+                    .scene
+                    .frame_chain(&s.self_id)
+                    .iter()
+                    .filter_map(|f| f.self_id.clone())
+                    .collect();
                 let mut chars: u32 = 0;
                 for para in &s.story.paragraphs {
                     for run in &para.runs {
@@ -598,6 +613,9 @@ impl CanvasModel {
                                 r.section_start,
                             ),
                         }),
+                    excerpt: crate::lookup::story_excerpt(&s.story),
+                    pages: pages_of(&frames),
+                    frames,
                 }
             })
             .collect()

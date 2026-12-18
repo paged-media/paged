@@ -27,6 +27,7 @@
 import type { ElementId, PageSummary } from "@paged-media/client";
 import {
   documentUnitStore,
+  fixCommandOf,
   type PagedEditor,
   type PublicationIssue,
 } from "@paged-media/shell";
@@ -75,6 +76,7 @@ export interface IssueFix {
   run:
     | { kind: "mutate"; apply: (paged: PagedEditor) => Promise<boolean> }
     | { kind: "panel"; panel: string }
+    | { kind: "command"; command: string; args?: unknown }
     | { kind: "note" };
 }
 
@@ -269,11 +271,15 @@ export async function fixesOf(
         (c) => c.id === id,
       );
       const out: IssueFix[] = [];
-      if (check?.fix && check.fix.panel !== CONTRACT_PANEL)
+      const fix = check?.fix;
+      if (fix && fixCommandOf(fix).id !== CONTRACT_PANEL)
         out.push({
           id: "contract-fix",
-          label: check.fix.label,
-          run: { kind: "panel", panel: check.fix.panel },
+          label: fix.label,
+          run:
+            "panel" in fix
+              ? { kind: "panel", panel: fix.panel }
+              : { kind: "command", command: fix.command, args: fix.args },
         });
       out.push({
         id: "open-contract",

@@ -91,6 +91,7 @@ import type {
   SvgImportResult,
   DocumentSurface,
   EditContextContribution,
+  ExitEditContextOptions,
   FrameSurfaceContribution,
   PresentationContribution,
   PresentationState,
@@ -1307,9 +1308,8 @@ export type ShellBackend = Omit<
   | "onDidChangeSubContext"
 > &
   Partial<Pick<ShellSurface, "saveFile" | "enterEditContext">> & {
-    /** Leave the active edit context of `type` (extensions ADR 334); the
-     *  host answers false when that type is not the active one. */
-    exitEditContext?(type: string, opts: { commit: boolean }): Promise<boolean>;
+    /** Leave the active context of `type` (ADR 334); false if not active. */
+    exitEditContext?(type: string, o: ExitEditContextOptions): Promise<boolean>;
   };
 
 /**

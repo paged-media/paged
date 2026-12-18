@@ -36,6 +36,7 @@ import { Button } from "../../components/ui/button";
 import { useCanvasClient } from "../../state/canvas-client-context";
 import {
   exportAllowed,
+  fixCommandOf,
   pageSpan,
   type ReadinessCheck,
 } from "../../lib/export-readiness";
@@ -100,9 +101,11 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   const openFix = (check: ReadinessCheck) => {
     if (!check.fix) return;
     onClose();
+    const { command, args } = fixCommandOf(check.fix);
     operationFeedbackOf(scope).runAction({
       label: check.fix.label,
-      command: `paged.panel.show.${check.fix.panel}`,
+      command,
+      args,
     });
   };
 

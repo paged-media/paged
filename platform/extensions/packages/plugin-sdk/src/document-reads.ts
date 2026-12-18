@@ -19,11 +19,15 @@
 // The document door's whole-object reads (`host.document`): a story's frame
 // chain, a story as data, a write tried on a copy (engine ADRs 1310, 1382),
 // where values come from and what a style reaches (engine ADR 1389), the
-// inks at a point (engine ADR 1391). Each needs `capabilities.document.read`.
+// lookups and what a page removal takes (engine ADR 1390), and the inks at a
+// point (engine ADR 1391). Each needs `capabilities.document.read`.
 
 import type {
   FrameChainLink,
   InkAtReading,
+  LookupAnswer,
+  LookupQuery,
+  PageDeleteConsequences,
   PagedEditor,
   PreviewQuery,
   PreviewReport,
@@ -76,6 +80,28 @@ export function documentReads(
       });
       if (reply.kind === "inkAt") return reply.payload;
       throw new Error(`document.inkAt: the engine answered ${reply.kind}`);
+    },
+    async lookup(query: LookupQuery): Promise<LookupAnswer> {
+      requireDocRead("document.lookup");
+      const reply = await getEditor().client.send({
+        kind: "requestLookup",
+        payload: query,
+      });
+      if (reply.kind === "lookup") return reply.payload;
+      throw new Error(`document.lookup: the engine answered ${reply.kind}`);
+    },
+    async pageDeleteConsequences(
+      pageIds: string[],
+    ): Promise<PageDeleteConsequences> {
+      requireDocRead("document.pageDeleteConsequences");
+      const reply = await getEditor().client.send({
+        kind: "requestPageDeleteConsequences",
+        payload: { pageIds },
+      });
+      if (reply.kind === "pageDeleteConsequences") return reply.payload;
+      throw new Error(
+        `document.pageDeleteConsequences: the engine answered ${reply.kind}`,
+      );
     },
     async frameChain(storyId: string): Promise<FrameChainLink[]> {
       requireDocRead("document.frameChain");

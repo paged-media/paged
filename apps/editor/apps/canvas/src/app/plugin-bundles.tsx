@@ -87,6 +87,7 @@ import { referenceTypedCommands } from "@paged-media/helpers";
 import { referenceDoorOf } from "../commands/reference-commands";
 import { appCatalogRegistry } from "../panels/catalog-registry";
 import { problemsOf } from "../panels/review/problems-store";
+import { exitEditContextAsked } from "./exit-edit-context";
 import { useEditorInstance } from "./instance";
 
 // W3.1 — the schema-panel renderer the host injects. The shell renderer
@@ -299,13 +300,8 @@ export function PluginBundles() {
       },
       enterEditContext: (type, elementId) =>
         enterContextRef.current(type, elementId),
-      exitEditContext: async (type, opts) => {
-        const stack = liveExitStack();
-        if (stack.active?.type !== type) return false;
-        if (opts.commit) stack.commit();
-        else stack.cancel();
-        return true;
-      },
+      exitEditContext: (type, opts) =>
+        exitEditContextAsked(scope, () => liveExitStack(), type, opts),
       widgets: {
         CodeEditor,
         ColorPicker: HostColorPicker,
