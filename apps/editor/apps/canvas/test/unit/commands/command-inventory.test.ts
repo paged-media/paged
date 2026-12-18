@@ -37,7 +37,7 @@
 // hold the gaps, with their reasons). The derived families count as one id
 // each (`paged.panel.show.*`, …), as the gate counts them.
 
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -332,14 +332,21 @@ describe("the host command inventory", () => {
     // its file, so a renamed id fails here rather than going unseen.
     for (const [file, ids] of Object.entries(INLINE_IDS)) {
       const src = readFileSync(at(file), "utf8");
+      // A constant may live in an ids module the site imports (`./layer-ids`).
+      const near = [...src.matchAll(/from "(\.\.?\/[^"]+)"/g)]
+        .map((m) => join(at(file), "..", `${m[1]}.ts`))
+        .filter((f) => existsSync(f))
+        .map((f) => readFileSync(f, "utf8"));
       for (const id of ids) {
         if (id.endsWith(".*")) continue;
         const literal = src.includes(`"${id}"`);
-        const constant = [
-          ...src.matchAll(
-            /(?:export )?const ([A-Z_0-9]+)\s*=\s*\n?\s*"([^"]+)"/g,
-          ),
-        ].some((m) => m[2] === id && src.includes(`id: ${m[1]}`));
+        const constant = [src, ...near]
+          .flatMap((text) => [
+            ...text.matchAll(
+              /(?:export )?const ([A-Z_0-9]+)\s*=\s*\n?\s*"([^"]+)"/g,
+            ),
+          ])
+          .some((m) => m[2] === id && src.includes(`id: ${m[1]}`));
         const viaImport =
           file === "apps/canvas/src/app/register-commands.ts" &&
           id === AI_ASK_COMMAND &&

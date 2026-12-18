@@ -18,16 +18,20 @@
  */
 
 // Document Map (paged.document-map, Design mode's left panel): the
-// spreads with their page ranges and per-page status chips, search, a
-// click that fits the camera on the spread, the sections as chips with
-// Add section, and the Publication Health footer.
+// spreads with their page ranges and the problems on their pages, search,
+// a click that fits the camera on the spread, the sections as chips with
+// Add section, and the publication summary, one line that opens (Direct
+// Layout 15.04).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
 
+import type { PanelProps } from "@paged-media/shell";
+
 import { DocumentMapPanel } from "../../src/panels/pages/document-map-panel";
+import { usePublicationIssuesSource } from "../../src/issues/publication-issues";
 import { fitCamera, layoutPages } from "../../src/ui/layout";
 import { mountPanel, unmountAll } from "./harness";
 import {
@@ -40,8 +44,15 @@ import {
 
 afterEach(unmountAll);
 
+/** The map with the editor's gathering of the publication's issues (the
+ *  app runs it; the overset rows read it). */
+function MapWithIssues(props: PanelProps) {
+  usePublicationIssuesSource();
+  return <DocumentMapPanel {...props} />;
+}
+
 const mount = (document: "none" | "blank" | Uint8Array = structureIdml()) =>
-  mountPanel(DocumentMapPanel, { id: "paged.document-map", document });
+  mountPanel(MapWithIssues, { id: "paged.document-map", document });
 
 const spreads = (root: Element) =>
   [...root.querySelectorAll<HTMLElement>("[data-document-map-spread]")].map(
@@ -54,6 +65,8 @@ const chips = (root: Element) =>
     c.getAttribute("data-page-chip"),
     c.textContent,
   ]);
+const chipOf = (root: Element, kind: string) =>
+  root.querySelector<HTMLButtonElement>(`[data-page-chip="${kind}"]`);
 const footer = (root: Element) =>
   root.querySelector("[data-publication-health-footer]")!.textContent ?? "";
 const search = (root: Element) =>
@@ -82,18 +95,18 @@ describe("Document Map: states", () => {
     ).toBe("2");
   });
 
-  test("status chips: the missing link on its page, the missing font as a document-level seam on the first row", async () => {
+  test("status chips: the missing link on its page; the missing font belongs to no page, so to no row, and the summary counts it", async () => {
     covers("panel:paged.document-map");
     const h = await mount();
-    expect(chips(h.root)).toEqual([
-      ["missing-links", "1 missing link"],
-      ["fonts-seam", "fonts: doc-level"],
-    ]);
+    expect(chips(h.root)).toEqual([["missing-links", "1 missing link"]]);
     const missing = h.root.querySelector('[data-page-chip="missing-links"]')!;
     expect(missing.getAttribute("data-page-chip-spread")).toBe(S1);
+    expect(
+      h.root.querySelector("[data-publication-summary-count]")?.textContent,
+    ).toBe("2 issues");
   });
 
-  test("an overset story adds the overset seam chip", async () => {
+  test("an overset story is on the row of the page its text runs out on; its chip selects that frame", async () => {
     covers("panel:paged.document-map");
     const h = await mount(structureIdml({ font: "Inter" }));
     const inter = new Uint8Array(
@@ -104,12 +117,45 @@ describe("Document Map: states", () => {
       op: "insertText",
       args: { storyId: STRUCTURE.story, offset: 0, text: "word ".repeat(800) },
     } as never);
-    expect(chips(h.root).map((c) => c[0])).toContain("overset-seam");
+    for (let i = 0; i < 100 && !chipOf(h.root, "overset"); i++) {
+      await h.act(() => new Promise((r) => setTimeout(r, 20)));
+      await h.settle();
+    }
+    const chip = chipOf(h.root, "overset")!;
+    expect(chip.textContent).toBe("1 overset story");
+    expect(chip.getAttribute("data-page-chip-spread")).toBe(S1);
+    // No row says "somewhere in the document".
+    expect(h.root.textContent).not.toContain("doc-level");
+    await h.click(chip);
+    for (
+      let i = 0;
+      i < 100 && h.paged.selection.elementSelection.length === 0;
+      i++
+    )
+      await h.act(() => new Promise((r) => setTimeout(r, 20)));
+    expect(h.paged.selection.elementSelection).toEqual([STRUCTURE.textFrame]);
   });
 
-  test("the health footer counts pages, stories, frames, links and the risks", async () => {
+  test("a master shows on the rows whose pages differ from most pages, and only there", async () => {
     covers("panel:paged.document-map");
     const h = await mount();
+    // Every page shows the same master: no row repeats it, nor margins.
+    for (const key of [S1, S2])
+      expect(
+        h.root.querySelector(`[data-spread-meta="${key}"]`)?.textContent,
+      ).not.toMatch(/master|M \d/);
+  });
+
+  test("the publication summary is one line that opens on the counts of pages, stories, frames, links and the risks", async () => {
+    covers("panel:paged.document-map");
+    const h = await mount();
+    const line = h.root.querySelector<HTMLButtonElement>(
+      "[data-publication-summary]",
+    )!;
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(footer(h.root)).toBe("▸Publication summary2 issues");
+    await h.click(line);
+    expect(line.getAttribute("aria-expanded")).toBe("true");
     const text = footer(h.root);
     for (const part of [
       "2Pages",

@@ -1140,10 +1140,11 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
     "View/Go to object tree",
     { also: ["Window/Document map/Objects"] },
   ),
-  // The Outline is the Document map's Headings (Direct Layout PN-2).
+  // The Outline is the Document map's Headings (Direct Layout PN-2): its
+  // old name finds the deep link that opens the map on them (15.04).
   row(
     "Window/Utilities/Outline",
-    "paged.panel.show.paged.document-map",
+    "paged.documentMap.headings",
     "Window/Document map/Headings",
     { terms: ["Outline", "structure", "headings"] },
   ),

@@ -31,7 +31,15 @@ import type {
   PreflightFinding,
 } from "@paged-media/client";
 
+import type { PublicationIssue } from "@paged-media/shell";
+
 import {
+  masterDifferences,
+  oversetByPage,
+} from "../../src/panels/pages/map-rows";
+import type { PageMap } from "../../src/panels/pages/module/page-map";
+import {
+  headingTree,
   headingsOf,
   issuesByPage,
   lensesFor,
@@ -39,6 +47,7 @@ import {
   matches,
   pageLabel,
   recordsOf,
+  storiesUnderHeadings,
 } from "../../src/panels/pages/page-lenses";
 
 const rect = (id: string) => ({ kind: "rectangle", id }) as ElementId;
@@ -49,12 +58,14 @@ describe("the page lenses", () => {
     expect(lensesFor(false)).toEqual([
       "pages",
       "structure",
+      "stories",
       "layers",
       "issues",
     ]);
     expect(lensesFor(true)).toEqual([
       "pages",
       "structure",
+      "stories",
       "layers",
       "issues",
       "data",
@@ -143,5 +154,112 @@ describe("the page lenses", () => {
         ],
       },
     ]);
+  });
+});
+
+// Direct Layout 15.04: the headings as a tree of their top level, the
+// overset stories under their heading, and what a page row adds.
+describe("the document map's rows", () => {
+  const h = (id: string, level: number, pageIndex = 0) => ({
+    id,
+    level,
+    pageIndex,
+  });
+  const HEADINGS = [
+    h("intro", 2, 0),
+    h("features", 1, 1),
+    h("paper", 2, 2),
+    h("studio", 2, 4),
+    h("objects", 1, 6),
+  ];
+  const ids = (rows: ReturnType<typeof headingTree<(typeof HEADINGS)[0]>>) =>
+    rows.map((r) => [r.heading.id, r.branch, r.top, r.issues]);
+
+  test("an overset story falls under the last heading on or before its page", () => {
+    const under = storiesUnderHeadings(HEADINGS, [
+      { storyId: "s-early", pageIndex: 0 },
+      { storyId: "s-paper", pageIndex: 3 },
+      { storyId: "s-none", pageIndex: null },
+    ]);
+    expect(under.get("intro")).toEqual(["s-early"]);
+    expect(under.get("paper")).toEqual(["s-paper"]);
+    expect(under.get(null)).toEqual(["s-none"]);
+  });
+
+  test("the top level opens and closes what is under it; a search keeps a closed branch closed", () => {
+    covers("panel:paged.document-map");
+    const issues = new Map([["paper", ["body"]]]);
+    expect(ids(headingTree(HEADINGS, issues, new Set(), null, null))).toEqual([
+      ["intro", false, null, []],
+      ["features", true, "features", []],
+      ["paper", false, "features", ["body"]],
+      ["studio", false, "features", []],
+      ["objects", false, "objects", []],
+    ]);
+    // Closed: the branch row stays, nothing under it shows.
+    const closed = new Set(["features"]);
+    expect(ids(headingTree(HEADINGS, issues, closed, null, null))).toEqual([
+      ["intro", false, null, []],
+      ["features", true, "features", []],
+      ["objects", false, "objects", []],
+    ]);
+    // A search shows a branch over what matches under it, and only that.
+    const hit = (x: { id: string }) => x.id === "studio";
+    const none = () => false;
+    expect(ids(headingTree(HEADINGS, issues, new Set(), hit, none))).toEqual([
+      ["features", true, "features", []],
+      ["studio", false, "features", []],
+    ]);
+    // A story that matches keeps its heading (and its branch) in view.
+    const story = (_: unknown, s: string) => s === "body";
+    expect(ids(headingTree(HEADINGS, issues, new Set(), none, story))).toEqual([
+      ["features", true, "features", []],
+      ["paper", false, "features", ["body"]],
+    ]);
+    expect(ids(headingTree(HEADINGS, issues, closed, hit, none))).toEqual([
+      ["features", true, "features", []],
+    ]);
+  });
+
+  const page = (position: number, masterId: string | null) =>
+    ({ id: `p${position}`, position, masterId }) as PageMap["pages"][number];
+  const master = (id: string, prefix: string, name: string) =>
+    [id, { id, prefix, name, label: `${prefix}-${name}` }] as const;
+
+  test("a row names a master only where it differs from the one most pages show", () => {
+    const map = {
+      pages: [page(1, null), page(2, "uA"), page(3, "uA"), page(4, "uB")],
+      master: new Map([
+        master("uA", "A", "Standard"),
+        master("uB", "B", "Feature"),
+      ]),
+    } as unknown as PageMap;
+    expect([...masterDifferences(map)]).toEqual([
+      [0, ""],
+      [3, "B"],
+    ]);
+  });
+
+  test("an overset story is on the page its text runs out on; one with no page is counted apart", () => {
+    const frame = (id: string) => ({ kind: "textFrame", id }) as ElementId;
+    const issue = (
+      kind: PublicationIssue["kind"],
+      pageIndex?: number,
+      element?: ElementId,
+    ) =>
+      ({
+        id: `${kind}${pageIndex}`,
+        kind,
+        pageIndex,
+        element,
+      }) as PublicationIssue;
+    const { byPage, unplaced } = oversetByPage([
+      issue("overset", 8, frame("f9")),
+      issue("overset", 8, frame("g9")),
+      issue("overset", undefined, frame("pasteboard")),
+      issue("missing-font"),
+    ]);
+    expect([...byPage]).toEqual([[8, [frame("f9"), frame("g9")]]]);
+    expect(unplaced).toBe(1);
   });
 });

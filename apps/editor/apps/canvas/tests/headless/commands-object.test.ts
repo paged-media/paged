@@ -518,7 +518,7 @@ describe("Pathfinder", () => {
     return created;
   }
 
-  test("Unite folds the second shape into the first (the kept target); one undo step", async () => {
+  test("Unite folds the back shape into the front one (the kept target, by stacking order); one undo step", async () => {
     covers(
       "command:paged.pathfinder.unite",
       "command:paged.pathfinder.subtract",
@@ -527,17 +527,19 @@ describe("Pathfinder", () => {
     );
     const e = await open();
     const other = await overlapping(e);
+    // The frame inserted last is in front: it is the path the result keeps,
+    // whatever the selection's order (Direct Layout 18.19).
     const united = await run(e, "paged.pathfinder.unite");
     expect(e.problems()).toEqual([]);
-    expect(pageOne(united.after)).toContain(FRAME);
-    expect(pageOne(united.after)).not.toContain(elementKey(other as never));
+    expect(pageOne(united.after)).toContain(elementKey(other as never));
+    expect(pageOne(united.after)).not.toContain(FRAME);
     await expectOneUndoStep(e, united.before);
 
     for (const verb of ["subtract", "intersect", "exclude"]) {
       await e.select([T.frame.id, other as never]);
       const out = await run(e, `paged.pathfinder.${verb}`);
       expect(e.problems()).toEqual([]);
-      expect(pageOne(out.after)).not.toContain(elementKey(other as never));
+      expect(pageOne(out.after)).not.toContain(FRAME);
       await expectOneUndoStep(e, out.before);
     }
   });

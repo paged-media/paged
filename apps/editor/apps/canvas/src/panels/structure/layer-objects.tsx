@@ -17,44 +17,32 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// WP4.6 — the Layers panel's OBJECTS: each layer with the page items on
-// it, groups nested under their layer with expand / collapse (Illustrator's
-// sublayers, InDesign's disclosure triangles), front at top.
+// WP4.6 — the Layers panel's OBJECTS: the arithmetic and the read behind
+// the Layers tree (`layer-tree.tsx`, Direct Layout 15.06): each layer with
+// the page items on it, groups nested under their layer, front at top.
 //
-//   · a row click selects the item (the canvas selection, as a click on
-//     the canvas leaves it);
-//   · Locate object expands the tree down to the selection and scrolls its
-//     row into view;
-//   · the target circle targets the item for the Appearance / Effects
-//     panel (selects it and shows the panel); it is FILLED when the item
-//     has a non-default appearance (opacity, a blend mode, an effect);
 //   · a drag reorders: onto an item in the same container it takes that
 //     item's stacking slot (`reorderElement`, absolute index) — and its
 //     layer, when the target is on another one (`itemLayer` on every
 //     leaf, IDML's rule: a group has no layer, its members do); onto a
-//     layer row it moves to that layer. One batch, one undo step.
+//     layer row it moves to that layer. One batch, one undo step
+//     (`dropMutation`).
+//   · an item's appearance (opacity, a blend mode, an effect) fills the
+//     row's target circle (`readItem`).
 //
-// WHY THIS IS HOST REACT AND NOT THE SCHEMA LIST. The layer list above is
-// bound to the `layers` COLLECTION so an edit context can answer it
-// (ADR 023); page items are not a collection the engine serves per layer.
 // The read is the scene tree (stacking order, groups) joined with each
-// item's `itemLayer` and appearance properties, and it is drawn only while
-// core answers the layer list (a provider's rows are its own realm).
+// item's `itemLayer` and appearance properties (`useObjectTree`), done
+// only while core answers the layer list (a provider's rows are its own
+// realm). The Document map's Layers lens reads the same (`buildLayerTree`).
 //
 // LAYER COLOURS. InDesign gives each new layer the next colour of a fixed
 // sequence; the document's own `LayerColor` is not on the wire
 // (`LayerSummary` has no colour), so the chip shows that default sequence
 // by the layer's position, and says so in its title.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
-import {
-  Icon,
-  useCanvasClient,
-  useRegistries,
-  useRegistryView,
-  useSelection,
-} from "@paged-media/shell";
+import { useCanvasClient } from "@paged-media/shell";
 import type {
   ElementId,
   LayerSummary,
@@ -63,22 +51,8 @@ import type {
   SceneTreeNode,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
-import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { PAGED_ELEMENTS_MIME } from "../../asset-export/model";
-
-const M = defineMessages("app.layerObjects", {
-  objects: "Objects",
-  locate: "Locate object",
-  target: "Target for appearance",
-  hasAppearance: "Has an appearance",
-  expand: "Expand",
-  collapse: "Collapse",
-  empty: "No objects",
-  layerColour: "Layer color (InDesign's default sequence)",
-  loading: "Reading objects…",
-  noLayer: "No layer",
-});
+import { factsOf } from "../../ui/object-tree-model";
 
 /** InDesign's layer colour sequence (Light Blue, Red, Green, Blue,
  *  Yellow, Magenta, Cyan, Gray, Black, Orange, Dark Green, Teal, Tan,
@@ -182,7 +156,13 @@ export function readItem(entries: ReadonlyArray<PropertyEntry> | null): {
 
 type Facts = ReadonlyMap<
   string,
-  { layerId: string | null; appearance: boolean; name?: string | null }
+  {
+    layerId: string | null;
+    appearance: boolean;
+    name?: string | null;
+    locked?: boolean;
+    hidden?: boolean;
+  }
 >;
 
 function toNode(
@@ -210,6 +190,30 @@ function toNode(
     name: own?.name ?? null,
     children: kids.reverse(),
   };
+}
+
+/** The pages' top-level items in page order, each page's front first,
+ *  with their members (Layers' rows: each goes under its layer). */
+export function pageItems(
+  roots: ReadonlyArray<SceneTreeNode>,
+  facts: Facts,
+): ObjectNode[] {
+  const out: ObjectNode[] = [];
+  let pageNo = 0;
+  const visitPage = (page: SceneTreeNode) => {
+    const container = `page:${pageNo++}`;
+    const items = (page.children ?? [])
+      .map((c, i) => toNode(c, container, i, facts))
+      .filter((n): n is ObjectNode => n !== null);
+    out.push(...items.reverse());
+  };
+  for (const spread of roots) {
+    if (spread.kind === "Page") visitPage(spread);
+    for (const page of spread.children ?? []) {
+      if (page.kind === "Page") visitPage(page);
+    }
+  }
+  return out;
 }
 
 /** Every item node of the scene tree with an id, depth first (what the
@@ -282,26 +286,6 @@ export function buildLayerTree(
     .reverse();
 }
 
-/** The keys from the root down to `key` (exclusive), layer row first. */
-export function pathTo(
-  tree: ReadonlyArray<LayerBranch>,
-  key: string,
-): string[] | null {
-  const walk = (nodes: ObjectNode[], trail: string[]): string[] | null => {
-    for (const n of nodes) {
-      if (n.key === key) return trail;
-      const hit = walk(n.children, [...trail, n.key]);
-      if (hit) return hit;
-    }
-    return null;
-  };
-  for (const b of tree) {
-    const hit = walk(b.items, [`layer:${b.layer.selfId}`]);
-    if (hit) return hit;
-  }
-  return null;
-}
-
 function leavesOf(n: ObjectNode): ElementId[] {
   return n.children.length === 0 && n.kind !== "Group"
     ? [n.id]
@@ -351,6 +335,9 @@ type ItemFacts = {
   layerId: string | null;
   appearance: boolean;
   name: string | null;
+  /** The item's own lock and visibility (the Layers rows' badges). */
+  locked: boolean;
+  hidden: boolean;
 };
 
 /** Which items' facts an edit can have changed: `"all"` of them, only the
@@ -442,9 +429,11 @@ export function useObjectTree(enabled: boolean) {
         const kept = known.get(key);
         if (kept) facts.set(key, kept);
       }
-      ids.forEach((id, i) =>
-        facts.set(elementKey(id), readItem(entries[i]?.entries ?? null)),
-      );
+      ids.forEach((id, i) => {
+        const read = entries[i]?.entries ?? null;
+        const { locked, hidden } = factsOf(read);
+        facts.set(elementKey(id), { ...readItem(read), locked, hidden });
+      });
       return { roots, facts };
     };
     const refresh = () => {
@@ -488,296 +477,4 @@ export function useObjectTree(enabled: boolean) {
     };
   }, [client, enabled]);
   return state;
-}
-
-export interface LayerObjectsProps {
-  layers: ReadonlyArray<LayerSummary>;
-  /** Writes through the panel's provider-first mutate (one undo step). */
-  run: (mutation: Mutation, what: string) => Promise<void>;
-}
-
-export function LayerObjects({ layers, run }: LayerObjectsProps) {
-  const strings = useStrings();
-  const client = useCanvasClient();
-  const registries = useRegistries();
-  const panels = useRegistryView(registries.panels);
-  const { elementSelection, setElementSelection, setElementGeometry } =
-    useSelection();
-  const data = useObjectTree(true);
-  // Collapsed groups are the default; layers start open.
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const [closedLayers, setClosedLayers] = useState<ReadonlySet<string>>(
-    new Set(),
-  );
-  const [dragKey, setDragKey] = useState<string | null>(null);
-  const [locateKey, setLocateKey] = useState<string | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
-
-  const tree = data ? buildLayerTree(data.roots, layers, data.facts) : null;
-  const selected = new Set(elementSelection.map(elementKey));
-
-  // Locate: once the expanded row is on screen, scroll it into view.
-  useLayoutEffect(() => {
-    if (!locateKey) return;
-    const row = listRef.current?.querySelector<HTMLElement>(
-      `[data-object-row="${CSS.escape(locateKey)}"]`,
-    );
-    if (!row) return;
-    row.scrollIntoView?.({ block: "nearest" });
-    row.setAttribute("data-located", "");
-    setLocateKey(null);
-    // `open` is in the list: the row renders once its ancestors are open.
-  }, [locateKey, open, closedLayers]);
-
-  const find = (key: string): ObjectNode | null => {
-    const walk = (nodes: ObjectNode[]): ObjectNode | null => {
-      for (const n of nodes) {
-        if (n.key === key) return n;
-        const hit = walk(n.children);
-        if (hit) return hit;
-      }
-      return null;
-    };
-    for (const b of tree ?? []) {
-      const hit = walk(b.items);
-      if (hit) return hit;
-    }
-    return null;
-  };
-
-  const select = (id: ElementId) =>
-    client
-      .setElementSelection([id], "replace")
-      .then(async (ids) => {
-        setElementSelection(ids);
-        setElementGeometry(await client.elementGeometry(ids));
-      })
-      .catch(() => {});
-
-  const onLocate = () => {
-    if (!tree || elementSelection.length === 0) return;
-    const key = elementKey(elementSelection[0]!);
-    const trail = pathTo(tree, key);
-    if (!trail) return;
-    const layerKey = trail[0]!.slice("layer:".length);
-    setClosedLayers((prev) => {
-      const next = new Set(prev);
-      next.delete(layerKey);
-      return next;
-    });
-    setOpen((prev) => new Set([...prev, ...trail.slice(1)]));
-    setLocateKey(key);
-  };
-
-  const onTarget = (n: ObjectNode) => {
-    void select(n.id).then(() => {
-      const panel = panels.get("paged.appearance")
-        ? "paged.appearance"
-        : "paged.effects";
-      void registries.commands.invoke(`paged.panel.show.${panel}`);
-    });
-  };
-
-  const onDrop = (
-    target:
-      { kind: "layer"; layerId: string } | { kind: "item"; node: ObjectNode },
-  ) => {
-    const dragged = dragKey ? find(dragKey) : null;
-    setDragKey(null);
-    if (!dragged) return;
-    const m = dropMutation(dragged, target);
-    if (m) void run(m, "objectDrop");
-  };
-
-  const toggle = (key: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-
-  const renderNode = (n: ObjectNode, depth: number, colour: string) => {
-    const isGroup = n.kind === "Group";
-    const expanded = open.has(n.key);
-    return (
-      <div key={n.key} role="none">
-        <div
-          role="treeitem"
-          aria-selected={selected.has(n.key)}
-          aria-expanded={isGroup ? expanded : undefined}
-          data-object-row={n.key}
-          data-object-kind={n.kind}
-          data-selected={selected.has(n.key) ? "" : undefined}
-          draggable
-          className="flex h-6 cursor-default items-center gap-1 pr-1 hover:bg-muted/60 data-[selected]:bg-muted"
-          style={{ paddingLeft: 8 + depth * 14 }}
-          onClick={() => void select(n.id)}
-          onDragStart={(e) => {
-            e.dataTransfer?.setData("text/plain", n.key);
-            // Editor ADR 288 — the Asset Export panel collects a row
-            // dropped on it: the item's id rides as JSON.
-            e.dataTransfer?.setData(
-              PAGED_ELEMENTS_MIME,
-              JSON.stringify([n.id]),
-            );
-            setDragKey(n.key);
-          }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            onDrop({ kind: "item", node: n });
-          }}
-        >
-          {isGroup ? (
-            <button
-              type="button"
-              className="flex h-4 w-4 items-center justify-center"
-              aria-label={strings.t(expanded ? M.collapse : M.expand)}
-              data-object-twisty={n.key}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggle(n.key);
-              }}
-            >
-              <Icon
-                name={expanded ? "ui-chevron-down" : "ui-chevron-right"}
-                size={11}
-              />
-            </button>
-          ) : (
-            <span className="inline-block w-4" />
-          )}
-          <span
-            className="inline-block h-2 w-0.5 shrink-0"
-            style={{ background: colour }}
-            data-color-preview
-          />
-          <span className="min-w-0 flex-1 truncate text-xs">{n.label}</span>
-          <button
-            type="button"
-            className="flex h-4 w-4 items-center justify-center"
-            aria-label={strings.t(M.target)}
-            title={
-              n.appearance
-                ? `${strings.t(M.target)} · ${strings.t(M.hasAppearance)}`
-                : strings.t(M.target)
-            }
-            data-object-target={n.key}
-            data-appearance={n.appearance ? "filled" : "empty"}
-            onClick={(e) => {
-              e.stopPropagation();
-              onTarget(n);
-            }}
-          >
-            <span
-              className="inline-block h-2.5 w-2.5 rounded-full border border-current"
-              style={{ background: n.appearance ? "currentColor" : "none" }}
-            />
-          </button>
-        </div>
-        {isGroup &&
-          expanded &&
-          n.children.map((c) => renderNode(c, depth + 1, colour))}
-      </div>
-    );
-  };
-
-  return (
-    <div
-      className="flex flex-col"
-      data-layer-objects={tree ? "ready" : "loading"}
-    >
-      <div className="flex items-center justify-between border-b border-input px-2 py-1">
-        <span className="pg-ui-xs text-muted-foreground">
-          {strings.t(M.objects)}
-        </span>
-        <button
-          type="button"
-          className="flex h-5 w-5 items-center justify-center rounded hover:bg-muted/60 disabled:opacity-40"
-          aria-label={strings.t(M.locate)}
-          title={strings.t(M.locate)}
-          data-action="locate-object"
-          disabled={elementSelection.length === 0}
-          onClick={onLocate}
-        >
-          <Icon name="ui-target" size={13} />
-        </button>
-      </div>
-      <div
-        ref={listRef}
-        role="tree"
-        aria-label={strings.t(M.objects)}
-        className="max-h-[40vh] overflow-auto py-0.5"
-      >
-        {!tree && (
-          <p className="px-2 py-1 text-xs text-muted-foreground">
-            {strings.t(M.loading)}
-          </p>
-        )}
-        {tree?.map((b) => {
-          const key = b.layer.selfId;
-          const shut = closedLayers.has(key);
-          return (
-            <div key={key} role="none">
-              <div
-                role="treeitem"
-                aria-expanded={!shut}
-                data-object-layer={key}
-                className="flex h-6 items-center gap-1 px-1 font-medium"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  onDrop({ kind: "layer", layerId: key });
-                }}
-              >
-                <button
-                  type="button"
-                  className="flex h-4 w-4 items-center justify-center"
-                  aria-label={strings.t(shut ? M.expand : M.collapse)}
-                  data-layer-twisty={key}
-                  onClick={() =>
-                    setClosedLayers((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(key)) next.delete(key);
-                      else next.add(key);
-                      return next;
-                    })
-                  }
-                >
-                  <Icon
-                    name={shut ? "ui-chevron-right" : "ui-chevron-down"}
-                    size={11}
-                  />
-                </button>
-                <span
-                  className="inline-block h-3 w-3 shrink-0 rounded-[2px]"
-                  style={{ background: b.colour }}
-                  title={strings.t(M.layerColour)}
-                  data-layer-colour={b.colour}
-                  data-color-preview
-                />
-                <span className="min-w-0 flex-1 truncate text-xs">
-                  {key === NO_LAYER_ID
-                    ? strings.t(M.noLayer)
-                    : (b.layer.name ?? key)}
-                </span>
-                <span className="pg-value text-[10px] text-muted-foreground">
-                  {b.items.length}
-                </span>
-              </div>
-              {!shut &&
-                (b.items.length === 0 ? (
-                  <p className="py-0.5 pl-7 text-[11px] text-muted-foreground">
-                    {strings.t(M.empty)}
-                  </p>
-                ) : (
-                  b.items.map((n) => renderNode(n, 1, b.colour))
-                ))}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
 }

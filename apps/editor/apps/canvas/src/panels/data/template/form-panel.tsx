@@ -285,6 +285,27 @@ function FieldRow({
   const placePicture = async (file: File) => {
     setMessage(null);
     const bytes = new Uint8Array(await file.arrayBuffer());
+    // An empty picture field (Direct Layout 22.19): its value is its
+    // picture's link, so the chosen file is placed by its name first,
+    // through the field's own check, and its bytes then go into the
+    // document; a placed picture keeps its link and takes the new bytes.
+    if (!fieldFilled(row)) {
+      const named = await client.setTemplateFields([
+        { name: field.name, value: { kind: "image", uri: file.name } },
+      ]);
+      if (!named.ok) {
+        setMessage(
+          "problems" in named
+            ? named.problems
+                .map((p) => problemText(strings, p.problem))
+                .join("; ")
+            : named.reply.kind === "mutationFailed"
+              ? refusalText(named.reply.payload.error)
+              : strings.t(FORM.didNotApply),
+        );
+        return;
+      }
+    }
     const reply = await client.mutateWithBytes(
       { op: "replaceImageBytes", args: { elementId: row.targetId, bytes: [] } },
       bytes,
