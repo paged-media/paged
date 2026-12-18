@@ -54,7 +54,12 @@ import { decodeEnvelope } from "@paged-media/helpers";
 import { useCanvasClient } from "./canvas-client-context";
 import { useSelection } from "./selection-context";
 import { pageToContentPoint } from "./content-point";
-import { useEditContextStack, type EnterPoint } from "./edit-context-stack";
+import {
+  useEditContextStack,
+  type EnterOptions,
+  type EnterPoint,
+} from "./edit-context-stack";
+import { absentOwner, metadataOwners, reportOwnerAbsent } from "./owner-absent";
 import { useEditorScope } from "./editor-scope";
 import { useRegistries } from "./registries-context";
 import { TEXT_TOOL_ID, useOptionalTool } from "./tool-context";
@@ -213,7 +218,7 @@ export function useEditContextEntry() {
   const scope = useEditorScope();
   const { setElementSelection, setElementGeometry } = useSelection();
   const { enter, active, stack } = useEditContextStack();
-  const { editContexts, objectTypes } = useRegistries();
+  const { editContexts, objectTypes, commands } = useRegistries();
 
   // The picture frame's content level (D-05): one per editor, wired to
   // the live client and selection.
@@ -399,7 +404,23 @@ export function useEditContextEntry() {
             })),
         },
       );
-      if (!resolution) return false;
+      if (!resolution) {
+        // Owner absent (editor ADR 1259): the frame holds content a module
+        // made, and the module is not here — say what is missing and what
+        // still works, once, and change nothing.
+        if (!dryRun && !objectTypesOnly) {
+          const owner = absentOwner(metadataOwners(entries), (id) => {
+            const key = `x-paged:${id}`;
+            return (
+              editContexts.list().some((c) => c.metadataKey === key) ||
+              objectTypes.list().some((o) => o.metadataKey === key) ||
+              commands.list().some((c) => c.id.startsWith(`${id}.`))
+            );
+          });
+          if (owner) reportOwnerAbsent(scope, owner);
+        }
+        return false;
+      }
       // Editor ADR 282 — "would it enter?" answers here, entering nothing.
       if (dryRun) return true;
 
@@ -429,9 +450,11 @@ export function useEditContextEntry() {
     },
     [
       client,
+      commands,
       editContexts,
       objectTypes,
       enter,
+      scope,
       setElementSelection,
       setElementGeometry,
     ],
@@ -453,10 +476,15 @@ export function useEditContextEntry() {
    *  allows only the calling bundle's own types). Selects the element
    *  first, as the double-click entry does — the controller exits any
    *  context whose scope root leaves the selection. Resolves `false` when
-   *  no such context is registered. */
+   *  no such context is registered. `options.tool` arms that tool instead
+   *  of the inspect-first start (extensions ADR 1116). */
   // eslint-disable-next-line no-restricted-syntax -- a hook's result: callers may compare it (ADR 229)
   const enterContextByType = useCallback(
-    async (type: string, element: ElementId): Promise<boolean> => {
+    async (
+      type: string,
+      element: ElementId,
+      options?: EnterOptions,
+    ): Promise<boolean> => {
       const real = editContexts.get(type);
       if (!real) return false;
       try {
@@ -467,7 +495,7 @@ export function useEditContextEntry() {
       } catch {
         return false;
       }
-      enter(real, element);
+      enter(real, element, undefined, options);
       return true;
     },
     [client, editContexts, enter, setElementSelection, setElementGeometry],

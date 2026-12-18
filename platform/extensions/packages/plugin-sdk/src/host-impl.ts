@@ -227,6 +227,10 @@ import { foreignLabelKey } from "./labels.js";
 import { FALLBACK_WIDGETS } from "./widgets-fallback.js";
 import { makeSchemaPanelComponent } from "./schema-panel.js";
 import { mapBacking } from "./testing.js";
+import {
+  editContextFeatures,
+  type EditContextFeatureOptions,
+} from "./edit-context-features.js";
 import { regionAround, snapshotCropped } from "./rasterize.js";
 import {
   englishStrings,
@@ -1341,7 +1345,7 @@ export interface ToolSettingsBackend {
   subscribe(toolId: string, listener: () => void): () => void;
 }
 
-export interface CreateBundleHostOptions {
+export interface CreateBundleHostOptions extends EditContextFeatureOptions {
   /**
    * The host's trust assertion for this bundle (`docs/adr/319-trust-line.md`).
    * Defaults to `'first-party'` — the only value the loader accepts
@@ -1441,23 +1445,6 @@ export interface CreateBundleHostOptions {
    *  holds listeners that never run and `supports("document.onWillSave@1")`
    *  is false. */
   willSave?: WillSaveBackend;
-  /** W-19 — the host's shell fills `pageId` / `pagePoint` /
-   *  `contentPoint` on the `EnteredEditContext` of a POINTER entry (the
-   *  double-click, the Type-tool click on owned content). The SDK passes
-   *  the entered context through untouched either way; this flag only
-   *  makes `supports("editContext.enterPoint@1")` true, so it is the HOST
-   *  that vouches for delivery. */
-  editContextEnterPoint?: boolean;
-  /** Editor ADR 285 — the host's History panel lists an active edit
-   *  context's `historySteps` instead of the document's. Only makes
-   *  `supports("editContext.historySteps@1")` true; the SDK passes the
-   *  contribution through either way. */
-  editContextHistorySteps?: boolean;
-  /** Extensions ADR 1106 — the host resolves every way out of an edit
-   *  context by its `exitPolicy` (and shows its `label`). Only makes
-   *  `supports("editContext.exitPolicy@1")` true; the SDK passes the
-   *  contribution through either way. */
-  editContextExitPolicy?: boolean;
   /** The host's tool-options store. When absent, `host.tools.settings`
    *  answers `{}` and `supports("tools.settings@1")` is false. */
   toolSettings?: ToolSettingsBackend;
@@ -4880,7 +4867,7 @@ export function createBundleHost(
     // same stack push a double-click performs. A foreign or unregistered
     // type is a bug in the bundle, so it throws; a host that cannot enter
     // answers false.
-    async enterEditContext(type, elementId) {
+    async enterEditContext(type, elementId, entry) {
       if (!registeredContexts.has(type)) {
         throw new Error(
           `plugin-api: shell.enterEditContext("${type}") — ${manifest.id} has ` +
@@ -4895,7 +4882,7 @@ export function createBundleHost(
         );
         return false;
       }
-      return shellBackend.enterEditContext(type, elementId);
+      return shellBackend.enterEditContext(type, elementId, entry);
     },
     // Extensions ADR 334 — leave THIS bundle's active context. The host
     // checks the active type, so a bundle can never close another's.
@@ -6132,16 +6119,7 @@ export function createBundleHost(
     // disposed bundle's shapes onto the canvas.
     featureSet.add("overlay.layers@1");
   }
-  if (options?.editContextHistorySteps === true) {
-    // Editor ADR 285 — the host's History panel reads a context's
-    // `historySteps` (see the option).
-    featureSet.add("editContext.historySteps@1");
-  }
-  if (options?.editContextExitPolicy === true) {
-    // Extensions ADR 1106 — the host's one exit resolver reads a context's
-    // `exitPolicy` (see the option).
-    featureSet.add("editContext.exitPolicy@1");
-  }
+  for (const f of editContextFeatures(options)) featureSet.add(f);
   if (hostDrawsHandles(getEditor())) {
     // ADR 339 — the host draws the handle primitive on the same layer
     // sink, so handle sets and transform boxes are visible. Without it
@@ -6153,11 +6131,6 @@ export function createBundleHost(
     // ADR 1103 — the host's Selection tools ask the bundle's handle sets
     // before their own hit test, so `onHostDrag` listeners hear drags.
     featureSet.add("overlay.handles.hostDrag@1");
-  }
-  if (options?.editContextEnterPoint === true) {
-    // W-19 — the host shell vouches that a pointer entry carries the
-    // entering point (see the option).
-    featureSet.add("editContext.enterPoint@1");
   }
   if (getEditor().images) {
     // C-6 (I-06) — a real resource channel is wired (the editor routes the

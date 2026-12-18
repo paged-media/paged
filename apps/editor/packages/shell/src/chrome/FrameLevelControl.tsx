@@ -26,9 +26,17 @@
 // (ADR 1214); going down enters the level — "Edit image" is D-05's
 // explicit action. It sits in a bar of fixed height, so it never moves
 // the page (UXI-CTX-008).
+//
+// Direct Layout 07.08 (editor ADR 1259): each level says what it changes
+// (Frame: page position, size and stroke; Content: scale and crop inside
+// the frame; Edit image: pixels, masks and adjustment layers), and a
+// picture frame names its original link beside the levels, so the choice
+// is made knowing which file it is.
 
 import { useStrings } from "@paged-media/strings";
-import type { ElementId } from "@paged-media/client";
+import type { ElementId, LinkSummary } from "@paged-media/client";
+
+import { useCollection } from "../catalog/use-collection";
 
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useEditContextStack } from "../state/edit-context-stack";
@@ -112,39 +120,98 @@ function FrameLevels() {
     void enterFrameLevel(frame, level.id, owner ? level.contextType : null);
   };
 
+  const hintOf = (level: FrameLevel): string =>
+    strings.t(
+      level.id === "frame"
+        ? FRAME_CONTENT.frameHint
+        : level.id === "content"
+          ? FRAME_CONTENT.contentHint
+          : owner
+            ? FRAME_CONTENT.editOwnedHint
+            : FRAME_CONTENT.editImageHint,
+    );
+
   return (
-    <div
-      role="radiogroup"
-      aria-label={strings.t(FRAME_CONTENT.label)}
-      data-frame-levels=""
-      data-frame-level-current={current}
-      style={groupStyle}
-    >
-      {levels.map((level, i) => {
-        const on = i === currentIndex;
-        return (
-          <button
-            key={level.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            data-frame-level={level.id}
-            data-active={on ? "true" : undefined}
-            onClick={() => go(level, i)}
-            style={{
-              ...segmentStyle,
-              background: on ? "var(--selected-bg)" : "transparent",
-              color: on ? "var(--pg-primary)" : "var(--pg-muted-fg)",
-              fontWeight: on ? 600 : 400,
-            }}
-          >
-            {level.label}
-          </button>
-        );
-      })}
-    </div>
+    <>
+      <div
+        role="radiogroup"
+        aria-label={strings.t(FRAME_CONTENT.label)}
+        data-frame-levels=""
+        data-frame-level-current={current}
+        style={groupStyle}
+      >
+        {levels.map((level, i) => {
+          const on = i === currentIndex;
+          const hint = hintOf(level);
+          return (
+            <button
+              key={level.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-description={hint}
+              title={`${level.label} · ${hint}`}
+              data-frame-level={level.id}
+              data-frame-level-hint={hint}
+              data-active={on ? "true" : undefined}
+              onClick={() => go(level, i)}
+              style={{
+                ...segmentStyle,
+                background: on ? "var(--selected-bg)" : "transparent",
+                color: on ? "var(--pg-primary)" : "var(--pg-muted-fg)",
+                fontWeight: on ? 600 : 400,
+              }}
+            >
+              {level.label}
+            </button>
+          );
+        })}
+      </div>
+      {geometry?.hasImage === true ? <OriginalLink frame={frame} /> : null}
+    </>
   );
 }
+
+/** The picture's original link, by file name (Direct Layout 07.08). */
+function OriginalLink({ frame }: { frame: ElementId }) {
+  const strings = useStrings();
+  const links = useCollection<LinkSummary>("links");
+  const id = String((frame as unknown as { id?: unknown }).id ?? "");
+  const link = links?.find((l) => l.hostSelfId === id) ?? null;
+  if (!link?.uri) return null;
+  const name = fileNameOf(link.uri);
+  return (
+    <span
+      className="pg-ui-xs"
+      data-frame-link={link.uri}
+      title={strings.t(FRAME_CONTENT.originalLink, { name: link.uri })}
+      style={linkStyle}
+    >
+      {strings.t(FRAME_CONTENT.originalLink, { name })}
+    </span>
+  );
+}
+
+/** The last segment of a link's path or URL, decoded where it can be. */
+export function fileNameOf(uri: string): string {
+  const path = uri.replace(/[?#].*$/, "").replace(/[\\/]+$/, "");
+  const last = path.split(/[\\/]/).pop() ?? path;
+  try {
+    return decodeURIComponent(last) || uri;
+  } catch {
+    return last || uri;
+  }
+}
+
+const linkStyle: React.CSSProperties = {
+  flexShrink: 1,
+  minWidth: 0,
+  maxWidth: 180,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+  color: "var(--pg-muted-fg)",
+};
 
 const groupStyle: React.CSSProperties = {
   display: "inline-flex",

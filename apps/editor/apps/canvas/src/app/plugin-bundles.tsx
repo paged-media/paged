@@ -302,8 +302,8 @@ export function PluginBundles() {
       panelTarget: (panelId, target) => {
         if (panelId === STYLE_OPTIONS_PANEL) targetStyleOptions(scope, target);
       },
-      enterEditContext: (type, elementId) =>
-        enterContextRef.current(type, elementId),
+      enterEditContext: (type, elementId, options) =>
+        enterContextRef.current(type, elementId, options),
       exitEditContext: (type, opts) =>
         exitEditContextAsked(scope, () => liveExitStack(), type, opts),
       widgets: {

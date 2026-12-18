@@ -36,14 +36,31 @@
 // itself from its onEnter) queues behind the effects already waiting, so
 // the order is always the order of the actions. Each frame has an id of
 // its own; its contribution (its hooks) is held under that id.
+//
+// A DRAFT context (extensions ADR 1116, Direct Layout C3) is applied before
+// it leaves: its module's `onApply` answers whether the draft reached the
+// document, and only an ok answer leaves the context (`onExit` then). While
+// the answer is out the snapshot names the frame `applying`; a failed apply
+// keeps the context on the stack with its draft and says why
+// (`env.failed`). Save a copy (`onSaveCopy`) settles the same way and then
+// leaves as a cancel does. Every exit is recorded in the snapshot's
+// `lastExit` with its cause, so the controller knows whether to put the
+// entry's view back (editor ADR 1259).
 
 import type { ElementId } from "@paged-media/client";
+
+import type {
+  EditContextCommitResult,
+  EditContextEntryMode,
+  EditContextPendingWork,
+} from "@paged-media/plugin-api";
 
 import type {
   EditContextContribution,
   EnteredEditContext,
 } from "../registries/edit-context";
 import {
+  isDraftPolicy,
   resolutionOfAnswer,
   resolveContextExit,
   type ContextExitAnswer,
@@ -77,6 +94,42 @@ export interface EditContextFrame {
   label: string;
   /** The module's declared exit policy (null: none declared). */
   exitPolicy: ContextExitPolicy | null;
+  /** How the context starts (extensions ADR 1116): `inspect` arms none of
+   *  its tools, `tool` arms the first. */
+  entryMode: EditContextEntryMode;
+  /** The tool the entry asked for by name (`enterEditContext(type, id,
+   *  { tool })`), armed whatever the mode; null when none was asked for
+   *  or the context does not offer it. */
+  entryTool: string | null;
+}
+
+/** What an entry may ask for beyond the plain push (extensions ADR 1116). */
+export interface EnterOptions {
+  /** Arm this tool on entry, if the context offers it. */
+  tool?: string;
+}
+
+/** Why frames left the stack: an exit reason of the resolver, the
+ *  module's own exit (`commit`, `cancel`, `pop`), or the document going. */
+export type ExitCause = ContextExitReason | "module" | "document";
+
+/** The last exit, as the snapshot records it. */
+export interface EditContextExit {
+  /** Counts the exits, so a reader tells two apart. */
+  readonly seq: number;
+  /** The frames that left, top first. */
+  readonly frames: readonly EditContextFrame[];
+  readonly cause: ExitCause;
+}
+
+/** A draft's apply or copy that did not happen (extensions ADR 1116). */
+export interface DraftFailure {
+  /** The context's name. */
+  label: string;
+  /** What was attempted. */
+  action: "apply" | "copy";
+  /** The module's reason, when it gave one. */
+  reason?: string;
 }
 
 /** W-19 — where a POINTER entry happened, handed to the context's
@@ -104,9 +157,9 @@ export type EditContextAction =
       entered: EnteredEditContext;
     }
   /** Leave the TOP frame — only when it is `frameId` (if given). */
-  | { kind: "exit"; mode: ExitMode; frameId?: string }
+  | { kind: "exit"; mode: ExitMode; frameId?: string; cause?: ExitCause }
   /** Leave every frame, top to root. */
-  | { kind: "exitAll"; mode: ExitMode };
+  | { kind: "exitAll"; mode: ExitMode; cause?: ExitCause };
 
 /** A hook to run after the state commit. */
 export interface EditContextEffect {
@@ -240,6 +293,8 @@ export interface EditScopeLike {
 /** What the provider wires in: the resolve prompt and the scope queries. */
 export interface EditContextEnvironment {
   ask(request: ContextExitRequest): Promise<ContextExitAnswer>;
+  /** A draft's apply or copy failed: the context stays; say why. */
+  failed(failure: DraftFailure): void;
   scopeQuery: ScopeQuery | null;
   /** The whole scope of a root, cached by the client per document state. */
   editScope: ((root: ElementId) => Promise<EditScopeLike>) | null;
@@ -249,6 +304,10 @@ export interface EditContextSnapshot {
   stack: readonly EditContextFrame[];
   active: EditContextFrame | null;
   activeContribution: EditContextContribution | null;
+  /** The frame whose draft is being applied or copied, or null. */
+  applying: string | null;
+  /** The last exit and its cause, or null before the first. */
+  lastExit: EditContextExit | null;
 }
 
 export interface EditContextStore {
@@ -259,6 +318,7 @@ export interface EditContextStore {
     contribution: EditContextContribution,
     on: ElementId,
     at?: EnterPoint,
+    options?: EnterOptions,
   ): EditContextFrame;
   pop(): EditContextFrame | null;
   commit(): EditContextFrame | null;
@@ -270,6 +330,8 @@ export interface EditContextStore {
   resolveForDocumentSwitch(): Promise<boolean>;
   isDirty(frame: EditContextFrame): boolean;
   isActiveDirty(): boolean;
+  /** The module's unfinished adjustments of `frame` (`pendingWork`). */
+  pendingWork(frame: EditContextFrame): readonly EditContextPendingWork[];
   isInScope(id: ElementId | null | undefined): boolean;
   checkScope(ids: readonly ElementId[]): Promise<boolean[]>;
 }
@@ -280,13 +342,17 @@ export function createEditContextStore(): EditContextStore {
     stack: [],
     active: null,
     activeContribution: null,
+    applying: null,
+    lastExit: null,
   };
+  let exitSeq = 0;
   let seq = 0;
   const listeners = new Set<() => void>();
   const queue: EditContextEffect[] = [];
   let draining = false;
   let env: EditContextEnvironment = {
     ask: () => Promise.resolve("commit"),
+    failed: () => {},
     scopeQuery: null,
     editScope: null,
   };
@@ -337,12 +403,26 @@ export function createEditContextStore(): EditContextStore {
         if (!state.contributions.has(id)) scopes.delete(id);
       }
       const top = state.frames[state.frames.length - 1] ?? null;
+      const kept = new Set(state.frames.map((f) => f.id));
+      const left = before.frames.filter((f) => !kept.has(f.id)).reverse();
       snapshot = {
         stack: state.frames,
         active: top,
         activeContribution: top
           ? (state.contributions.get(top.id) ?? null)
           : null,
+        applying:
+          snapshot.applying !== null && kept.has(snapshot.applying)
+            ? snapshot.applying
+            : null,
+        lastExit:
+          left.length > 0 && action.kind !== "enter"
+            ? {
+                seq: ++exitSeq,
+                frames: left,
+                cause: action.cause ?? "module",
+              }
+            : snapshot.lastExit,
       };
       for (const l of [...listeners]) l();
     }
@@ -363,8 +443,97 @@ export function createEditContextStore(): EditContextStore {
   const exitTop = (mode: ExitMode): EditContextFrame | null => {
     const frame = top();
     if (!frame) return null;
-    dispatch({ kind: "exit", mode, frameId: frame.id });
+    dispatch({ kind: "exit", mode, frameId: frame.id, cause: "module" });
     return frame;
+  };
+
+  const setApplying = (id: string | null) => {
+    if (snapshot.applying === id) return;
+    snapshot = { ...snapshot, applying: id };
+    for (const l of [...listeners]) l();
+  };
+
+  /** A dirty draft whose module applies it (extensions ADR 1116). */
+  const appliesDraft = (frame: EditContextFrame): boolean =>
+    isDraftPolicy(frame.exitPolicy) &&
+    typeof state.contributions.get(frame.id)?.onApply === "function" &&
+    isDirty(frame);
+
+  /** Run a draft's apply or copy with the frame on the stack; on ok, leave
+   *  it (`mode`); else keep it and say why. True once it is gone. */
+  const settle = async (
+    frame: EditContextFrame,
+    action: DraftFailure["action"],
+    run: () => Promise<EditContextCommitResult>,
+    mode: ExitMode,
+    cause: ExitCause,
+  ): Promise<boolean> => {
+    setApplying(frame.id);
+    let result: EditContextCommitResult;
+    try {
+      result = await run();
+    } catch (err) {
+      result = { ok: false, reason: err instanceof Error ? err.message : "" };
+    }
+    if (snapshot.applying === frame.id) setApplying(null);
+    // Gone meanwhile (the module left by itself): nothing to keep.
+    if (!state.frames.some((f) => f.id === frame.id)) return true;
+    if (!result?.ok) {
+      const reason = result?.reason?.trim();
+      env.failed({ label: frame.label, action, ...(reason ? { reason } : {}) });
+      return false;
+    }
+    // Only the top can leave; a context entered above it meanwhile keeps
+    // this one.
+    if (top()?.id !== frame.id) return false;
+    dispatch({ kind: "exit", mode, frameId: frame.id, cause });
+    return true;
+  };
+
+  const applyDraft = (
+    frame: EditContextFrame,
+    cause: ExitCause,
+  ): Promise<boolean> =>
+    settle(
+      frame,
+      "apply",
+      () => state.contributions.get(frame.id)!.onApply!(),
+      "pop",
+      cause,
+    );
+
+  const saveCopy = (
+    frame: EditContextFrame,
+    cause: ExitCause,
+  ): Promise<boolean> => {
+    const copy = state.contributions.get(frame.id)?.onSaveCopy;
+    if (!copy) return Promise.resolve(false);
+    return settle(frame, "copy", () => copy(), "cancel", cause);
+  };
+
+  /** Leave `frame` as `mode` says for `cause`: a draft's commit is its
+   *  apply. Resolves true once it is gone. */
+  const finish = (
+    frame: EditContextFrame,
+    mode: "commit" | "copy" | "cancel",
+    cause: ExitCause,
+  ): Promise<boolean> => {
+    if (mode === "copy") return saveCopy(frame, cause);
+    if (mode === "commit" && appliesDraft(frame))
+      return applyDraft(frame, cause);
+    dispatch({ kind: "exit", mode, frameId: frame.id, cause });
+    return Promise.resolve(true);
+  };
+
+  const pendingWork = (
+    frame: EditContextFrame,
+  ): readonly EditContextPendingWork[] => {
+    const c = state.contributions.get(frame.id);
+    try {
+      return c?.pendingWork?.() ?? [];
+    } catch {
+      return [];
+    }
   };
 
   const isDirty = (frame: EditContextFrame): boolean => {
@@ -385,15 +554,45 @@ export function createEditContextStore(): EditContextStore {
       dirty: isDirty(frame),
       exitPolicy: frame.exitPolicy,
     });
+    if (resolution === "commit" && appliesDraft(frame)) {
+      // A draft leaves once its apply answers ok (extensions ADR 1116):
+      // the caller holds its event as it does for a question.
+      const done = applyDraft(frame, reason).finally(() => {
+        asking.delete(frame.id);
+      });
+      asking.set(frame.id, done);
+      return { outcome: "asking", done };
+    }
     if (resolution !== "ask") {
-      dispatch({ kind: "exit", mode: resolution, frameId: frame.id });
+      dispatch({
+        kind: "exit",
+        mode: resolution,
+        frameId: frame.id,
+        cause: reason,
+      });
       return { outcome: "left", done: Promise.resolve(true) };
     }
+    const draft = isDraftPolicy(frame.exitPolicy);
+    const contribution = state.contributions.get(frame.id);
     const done = env
-      .ask({ label: frame.label, reason })
+      .ask({
+        label: frame.label,
+        reason,
+        ...(draft
+          ? {
+              draft: true,
+              answers: [
+                "commit",
+                ...(contribution?.onSaveCopy ? (["copy"] as const) : []),
+                "discard",
+                "cancel",
+              ],
+            }
+          : {}),
+        pending: pendingWork(frame),
+      })
       .catch((): ContextExitAnswer => "cancel")
-      .then((answer) => {
-        asking.delete(frame.id);
+      .then(async (answer) => {
         // Gone meanwhile (the module left by itself): nothing to keep.
         if (!state.frames.some((f) => f.id === frame.id)) return true;
         const mode = resolutionOfAnswer(answer);
@@ -401,8 +600,10 @@ export function createEditContextStore(): EditContextStore {
         // Only the top can leave; a context entered above it meanwhile
         // keeps this one.
         if (top()?.id !== frame.id) return false;
-        dispatch({ kind: "exit", mode, frameId: frame.id });
-        return true;
+        return finish(frame, mode, reason);
+      })
+      .finally(() => {
+        asking.delete(frame.id);
       });
     asking.set(frame.id, done);
     return { outcome: "asking", done };
@@ -434,15 +635,22 @@ export function createEditContextStore(): EditContextStore {
     configure(next) {
       env = { ...env, ...next };
     },
-    enter(contribution, on, at) {
+    enter(contribution, on, at, options) {
+      const toolIds = contribution.toolIds ?? null;
+      const asked = options?.tool ?? null;
       const frame: EditContextFrame = {
         id: `ctx-${++seq}`,
         type: contribution.type,
         scopeRoot: on,
-        toolIds: contribution.toolIds ?? null,
+        toolIds,
         panelIds: contribution.panelIds ?? [],
         label: contextLabel(contribution),
         exitPolicy: contribution.exitPolicy ?? null,
+        entryMode: contribution.entryMode === "tool" ? "tool" : "inspect",
+        entryTool:
+          asked !== null && (toolIds === null || toolIds.includes(asked))
+            ? asked
+            : null,
       };
       const entered: EnteredEditContext = {
         type: frame.type,
@@ -463,10 +671,27 @@ export function createEditContextStore(): EditContextStore {
       return frame;
     },
     pop: () => exitTop("pop"),
-    commit: () => exitTop("commit"),
+    commit() {
+      const frame = top();
+      // A draft is applied first and leaves once the apply answers ok.
+      if (frame && appliesDraft(frame)) {
+        if (!asking.has(frame.id)) {
+          const done = applyDraft(frame, "module").finally(() => {
+            asking.delete(frame.id);
+          });
+          asking.set(frame.id, done);
+        }
+        return frame;
+      }
+      return exitTop("commit");
+    },
     cancel: () => exitTop("cancel"),
     exitAll(opts) {
-      dispatch({ kind: "exitAll", mode: opts?.commit ? "commit" : "pop" });
+      dispatch({
+        kind: "exitAll",
+        mode: opts?.commit ? "commit" : "pop",
+        cause: opts?.commit ? "module" : "document",
+      });
     },
     leave,
     leaveAll: (reason) => leaveTo(0, reason),
@@ -493,6 +718,7 @@ export function createEditContextStore(): EditContextStore {
       }
     },
     isDirty,
+    pendingWork,
     isActiveDirty() {
       const frame = top();
       return frame ? isDirty(frame) : false;
