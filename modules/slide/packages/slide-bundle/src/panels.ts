@@ -52,16 +52,16 @@ import { commandRow, propertyRows, textRow } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import { PANELS, PANEL_TEXT } from "./messages.js";
-import { SLIDE_BIND } from "./panel-bindings.js";
+import {
+  MOVE_SLIDE_TO_COMMAND,
+  SHOW_FONTS_COMMAND,
+  SLIDE_BIND,
+} from "./panel-bindings.js";
 import { SLIDE_PANEL_FIELDS, type PanelFieldList } from "./panel-fields.js";
 
 const DECK = "plugin:media.paged.slide/deck";
 
-/** Move the selected slide to a 1-based position (payload `{ slide,
- *  position }`). */
-export const MOVE_SLIDE_TO_COMMAND = "media.paged.slide.command.moveSlideTo";
-/** Open the editor's Fonts panel (the deck's fonts). */
-export const SHOW_FONTS_COMMAND = "media.paged.slide.command.showFonts";
+export { MOVE_SLIDE_TO_COMMAND, SHOW_FONTS_COMMAND };
 /** The host's picture commands, on the selected picture. */
 const CROP_COMMAND = "paged.picture.crop";
 const REPLACE_IMAGE_COMMAND = "paged.picture.replace";

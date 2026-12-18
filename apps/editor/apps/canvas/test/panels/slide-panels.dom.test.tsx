@@ -201,7 +201,7 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
   test("DL-28.03 — 13 in a 12-slide deck is refused with the range and slide 4 stays; 6 moves it to position 6", async () => {
     covers(
       "panel:media.paged.slide.panel.slide",
-      `command:${MOVE_SLIDE_TO_COMMAND}`,
+      "command:media.paged.slide.command.moveSlideTo",
     );
     // placeholders.pptx has 10 slides; two copies make 12.
     const bytes = await deck(async (_h, host) => {
