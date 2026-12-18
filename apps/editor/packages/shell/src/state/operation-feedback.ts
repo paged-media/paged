@@ -126,7 +126,15 @@ export interface OperationReport {
    *  feedback shows it, and once the document moves on says the result
    *  still describes that revision; it never takes a later one's. */
   revision?: { docId: string; revision: number };
+  /** A reversible change of the document (Direct Layout §32, Completed):
+   *  the feedback offers Undo, which takes this change back in one step,
+   *  for as long as it is the document's last change. Once the document
+   *  moved on, Undo would take back something else, and it is withdrawn. */
+  undo?: boolean;
 }
+
+/** The document's Undo, the command a reversible report offers. */
+export const FEEDBACK_UNDO_COMMAND = "paged.editor.undo";
 
 /** A report on the toast channel. */
 export interface FeedbackToast {
@@ -205,6 +213,7 @@ const M = defineMessages("shell.feedback", {
   unchanged: "Nothing changed.",
   changed: "The document changed.",
   details: "Details",
+  undo: "Undo",
   dismiss: "Dismiss",
   close: "Close",
   repeated: "{count}×",

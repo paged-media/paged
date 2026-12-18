@@ -1082,6 +1082,7 @@
   "shell.feedback.unchanged": "Nichts wurde geändert.",
   "shell.feedback.changed": "Das Dokument wurde geändert.",
   "shell.feedback.details": "Details",
+  "shell.feedback.undo": "Rückgängig",
   "shell.feedback.dismiss": "Verwerfen",
   "shell.feedback.close": "Schließen",
   "shell.feedback.repeated": "{count}×",

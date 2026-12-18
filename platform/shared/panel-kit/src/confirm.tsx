@@ -24,7 +24,8 @@
 // and a second click on the button itself was the unsafe default). Escape
 // or Cancel puts focus back on the button and changes nothing. The action
 // runs only from the confirmation's own button, and only after the
-// caller's re-check still holds (the same target, the same count); a
+// caller's re-check still holds (the same target, the same count; a
+// re-check may ask the engine, and the action waits for its answer); a
 // confirmation belongs to its target: when the target changes it is gone,
 // and it never runs against the new one. Never `window.confirm`.
 //
@@ -57,8 +58,10 @@ export interface ConfirmRequest {
   action?: string;
   /** Asked again when the action is confirmed: null while the target is
    *  still the one asked about (its identity, its count); otherwise why
-   *  not, said in the confirmation, and the action does not run. */
-  recheck?: () => string | null;
+   *  not, said in the confirmation, and the action does not run. It may
+   *  answer later (a count read again from the engine): the action
+   *  waits, and runs only if the confirmation is still open then. */
+  recheck?: () => string | null | Promise<string | null>;
 }
 
 /** Focus the safe choice when the confirmation opens. Module-level, so
@@ -72,6 +75,8 @@ export function ConfirmDialog(props: {
   onConfirm: () => void;
   /** Why the last confirm did not run (the re-check failed). */
   refusal?: string | null;
+  /** The re-check is under way: the action cannot be taken twice. */
+  checking?: boolean;
 }): React.ReactElement {
   const strings = useStrings();
   const { request, onCancel, onConfirm } = props;
@@ -154,7 +159,11 @@ export function ConfirmDialog(props: {
         <button
           type="button"
           data-confirm-action=""
-          onClick={onConfirm}
+          aria-disabled={props.checking ? true : undefined}
+          aria-busy={props.checking ? true : undefined}
+          onClick={() => {
+            if (!props.checking) onConfirm();
+          }}
           style={{ color: status.error }}
         >
           {action}
@@ -167,12 +176,27 @@ export function ConfirmDialog(props: {
 /** A pending confirmation: its key, the action, what it asks, the target
  *  it was asked about and where focus goes back to. */
 interface Pending {
+  /** This asking, apart from an earlier one of the same key. */
+  id: number;
   key: string;
   run: () => void;
   request: ConfirmRequest;
   target: string | undefined;
   returnTo: HTMLElement | null;
   refusal: string | null;
+  /** A re-check is under way. */
+  checking: boolean;
+}
+
+/** Whether a re-check answered later. */
+function isPromise(
+  value: string | null | Promise<string | null>,
+): value is Promise<string | null> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
 }
 
 export interface Confirm {
@@ -210,6 +234,13 @@ export function useConfirm(options: { target?: string } = {}): Confirm {
     if (pending !== null) setPending(null);
   }
   const open = pending !== null && pending.target === target ? pending : null;
+  // The confirmation open now, for a re-check that answers later: it acts
+  // only if the same asking is still open.
+  const openRef = React.useRef<Pending | null>(null);
+  React.useLayoutEffect(() => {
+    openRef.current = open;
+  });
+  const asked = React.useRef(0);
 
   const close = (back: boolean) => {
     const returnTo = open?.returnTo ?? null;
@@ -221,13 +252,16 @@ export function useConfirm(options: { target?: string } = {}): Confirm {
     confirm(key, run, request = {}, from) {
       if (open?.key === key) return;
       const active = from ?? document.activeElement;
+      asked.current += 1;
       setPending({
+        id: asked.current,
         key,
         run,
         request,
         target,
         returnTo: active instanceof HTMLElement ? active : null,
         refusal: null,
+        checking: false,
       });
     },
     disarm() {
@@ -239,15 +273,30 @@ export function useConfirm(options: { target?: string } = {}): Confirm {
         <ConfirmDialog
           request={open.request}
           refusal={open.refusal}
+          checking={open.checking}
           onCancel={() => close(true)}
           onConfirm={() => {
-            const refusal = open.request.recheck?.() ?? null;
-            if (refusal !== null) {
-              setPending({ ...open, refusal });
+            const verdict = open.request.recheck?.() ?? null;
+            const settle = (refusal: string | null) => {
+              const now = openRef.current;
+              // Closed, or asked again, while the answer was on its way.
+              if (now === null || now.id !== open.id) return;
+              if (refusal !== null) {
+                setPending({ ...now, refusal, checking: false });
+                return;
+              }
+              setPending(null);
+              if (now.returnTo?.isConnected) now.returnTo.focus();
+              now.run();
+            };
+            if (!isPromise(verdict)) {
+              settle(verdict);
               return;
             }
-            close(true);
-            open.run();
+            setPending({ ...open, refusal: null, checking: true });
+            void verdict.then(settle, (e: unknown) =>
+              settle(e instanceof Error ? e.message : String(e)),
+            );
           }}
         />
       );
@@ -267,7 +316,7 @@ export type ConfirmButtonProps = {
   /** The target's identity: the confirmation closes when it changes. */
   target?: string;
   /** Asked again on confirm (see `ConfirmRequest.recheck`). */
-  recheck?: () => string | null;
+  recheck?: () => string | null | Promise<string | null>;
   /** The action, run from the confirmation. */
   onConfirm: () => void;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;

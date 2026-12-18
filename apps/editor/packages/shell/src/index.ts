@@ -895,6 +895,7 @@ export { ReadinessBadge } from "./chrome/ReadinessBadge";
 // UXI-ASY-009/010/011).
 export {
   createOperationFeedback,
+  FEEDBACK_UNDO_COMMAND,
   isFailure,
   notifySinkOf,
   operationFeedbackOf,
