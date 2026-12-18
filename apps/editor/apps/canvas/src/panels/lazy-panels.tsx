@@ -499,3 +499,16 @@ export function TabsPanel() {
     </Deferred>
   );
 }
+
+const Constraints = lazy(() =>
+  import("./output/constraints-panel").then((m) => ({
+    default: m.ConstraintsPanel,
+  })),
+);
+export function ConstraintsPanel() {
+  return (
+    <Deferred>
+      <Constraints />
+    </Deferred>
+  );
+}
