@@ -4945,6 +4945,7 @@
   "app.cockpitToolbars.reviewFinding": "Preflight beim ersten Befund öffnen: {finding} ({where})",
   "app.cockpitToolbars.checkFirst": "Prüfen Sie den Auftrag, bevor Sie seine Befunde ansehen",
   "app.cockpitToolbars.exportBlocked": "Export blockiert",
+  "app.cockpitToolbars.lastResultBasis": "Letztes Ergebnis: {line}",
   "app.layoutCheck.overset": "Übersatztext",
   "app.layoutCheck.missingLink": "Fehlende Verknüpfung: {name}",
   "app.layoutCheck.lowRes": "Niedrig aufgelöstes Bild: {name} ({ppi} ppi)",

@@ -125,6 +125,7 @@ const M = defineMessages("app.cockpitToolbars", {
   reviewFinding: "Open Preflight at the first finding: {finding} ({where})",
   checkFirst: "Check the job before reviewing its findings",
   exportBlocked: "Export blocked",
+  lastResultBasis: "Last result: {line}",
 });
 
 // ── tiny shared primitives (kit Pill/Chip styling) ─────────────
@@ -408,24 +409,46 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
   const { errors, warnings } = findingCounts(view.result?.findings ?? null);
   const hasRun = view.result !== null;
   const stale = view.status !== "current";
-  const issueLabel = !hasRun
-    ? strings.t(M.preflight)
-    : stale
-      ? strings.t(M.changedSinceCheck)
-      : errors > 0
-        ? strings.t(M.errors, { count: errors })
-        : warnings > 0
-          ? strings.t(M.warnings, { count: warnings })
-          : strings.t(M.noIssues);
-  const issueDot = !hasRun
-    ? "var(--status-draft)"
-    : stale
-      ? "var(--status-review)"
-      : errors > 0
-        ? "var(--status-error)"
-        : warnings > 0
-          ? "var(--status-review)"
-          : "var(--status-approved)";
+  // Direct Layout 09.72: a failed run says so (and offers Retry) whatever
+  // an earlier run found; it never falls back to that earlier pass.
+  const failed = view.status === "failed";
+  const issueLabel = failed
+    ? strings.t(CHECK.failedShort)
+    : !hasRun
+      ? strings.t(M.preflight)
+      : stale
+        ? strings.t(M.changedSinceCheck)
+        : errors > 0
+          ? strings.t(M.errors, { count: errors })
+          : warnings > 0
+            ? strings.t(M.warnings, { count: warnings })
+            : strings.t(M.noIssues);
+  const issueDot = failed
+    ? "var(--status-error)"
+    : !hasRun
+      ? "var(--status-draft)"
+      : stale
+        ? "var(--status-review)"
+        : errors > 0
+          ? "var(--status-error)"
+          : warnings > 0
+            ? "var(--status-review)"
+            : "var(--status-approved)";
+  // The report kept while it no longer holds: its revision, job, standard
+  // and pages, so it reads as the earlier result it is.
+  const basis =
+    view.result && stale && meta
+      ? strings.t(M.lastResultBasis, {
+          line: strings.t(CHECK.checkedLine, {
+            revision: view.result.revision,
+            job: [
+              ...(view.result.job.name ? [view.result.job.name] : []),
+              formatWords(view.result.job.format),
+            ].join(" · "),
+            pages: pagesWords(strings, view.result.job.range, meta.pageCount),
+          }),
+        })
+      : null;
 
   // Validate checks the output job through the REAL PDF pipeline; the
   // result lands in the check-result store the Preflight panel, Health
@@ -488,9 +511,11 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
       >
         {running
           ? strings.t(M.validating)
-          : hasRun
-            ? strings.t(CHECK.recheck)
-            : strings.t(M.validate)}
+          : failed
+            ? strings.t(CHECK.retry)
+            : hasRun
+              ? strings.t(CHECK.recheck)
+              : strings.t(M.validate)}
       </Chip>
       {/* The count opens the first finding's object (the brief's 09.71). */}
       <Chip
@@ -506,7 +531,7 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
         disabled={first === null}
         onClick={first !== null ? () => reveal(findings[first]!) : undefined}
       >
-        {issueLabel}
+        <span data-prepress-check={view.status}>{issueLabel}</span>
         <span
           data-prepress-issue-dot
           style={{
@@ -517,6 +542,19 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
           }}
         />
       </Chip>
+      {basis && (
+        <span
+          data-check-basis=""
+          className="pg-ui-xs pg-value"
+          style={{
+            marginLeft: 6,
+            whiteSpace: "nowrap",
+            color: "var(--pg-text-secondary)",
+          }}
+        >
+          {basis}
+        </span>
+      )}
       <Sep />
       <Chip
         icon="ui-eye"
