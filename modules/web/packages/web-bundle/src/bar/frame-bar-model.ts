@@ -119,27 +119,10 @@ export function frameBarModel(
     );
   };
 
-  // The draft store says when a draft is kept, changed or dropped where it
-  // can (`subscribe`); otherwise the bar follows its `track` calls.
-  const followDrafts = (): Disposable => {
-    const store = drafts as DraftStore & {
-      subscribe?: (listener: (key: string) => void) => () => void;
-    };
-    if (typeof store.subscribe === "function") {
-      const off = store.subscribe(() => update());
-      return { dispose: off };
-    }
-    const track = store.track;
-    store.track = (k, draft, persisted) => {
-      track.call(store, k, draft, persisted);
-      if (k === key) update();
-    };
-    return {
-      dispose() {
-        store.track = track;
-      },
-    };
-  };
+  // The draft store says when a draft is kept, changed or dropped.
+  const followDrafts = (): Disposable => ({
+    dispose: drafts.subscribe(() => update()),
+  });
 
   const enter = (id: ElementId) => {
     leave();
