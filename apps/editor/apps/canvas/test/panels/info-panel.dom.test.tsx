@@ -21,15 +21,22 @@
 // cursor and the document meta. Read-only, so its tests are the states
 // and the model it follows; it has no controls.
 
+import { useLayoutEffect } from "react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { CANVAS_POINTER, documentUnitStore } from "@paged-media/shell";
+import {
+  CANVAS_POINTER,
+  documentUnitStore,
+  layoutPageRects,
+  useCamera,
+} from "@paged-media/shell";
+import type { Mutation, PageId } from "@paged-media/client";
 import { createBindingProviderRegistry } from "@paged-media/plugin-sdk";
 
 import { InfoPanel } from "../../src/panels/inspector/info-panel";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { shapesScene } from "./fixtures";
+import { apply, shapesScene, type SceneBuilder } from "./fixtures";
 
 afterEach(() => {
   unmountAll();
@@ -54,22 +61,27 @@ describe("Info panel", () => {
     covers("panel:paged.info");
     const h = await mount("none");
     expect(rows(h)).toEqual({
+      Location: "—",
       "Cursor X": "—",
       "Cursor Y": "—",
-      "Cursor page": "—",
       Document: "—",
       Pages: "0",
-      "Active page": "—",
+      "Current page": "—",
       Units: "—",
       "Color mode": "—",
-      Dirty: "no",
     });
   });
 
   test("a blank document: one page, clean", async () => {
     covers("panel:paged.info");
     const h = await mount("blank");
-    expect(rows(h)).toMatchObject({ Pages: "1", Units: "Points", Dirty: "no" });
+    expect(rows(h)).toMatchObject({
+      Pages: "1",
+      Units: "Points",
+      "Current page": "1 of 1",
+    });
+    // Unsaved changes are the save status's to say (DL-22.08).
+    expect(rows(h).Dirty).toBeUndefined();
     expect(h.sent("requestDocumentMeta").length).toBeGreaterThan(0);
   });
 
@@ -81,44 +93,6 @@ describe("Info panel", () => {
       args: { afterPageId: h.handle!.pageIds[0], masterId: null },
     } as never);
     expect(rows(h).Pages).toBe("2");
-  });
-
-  test("the active page reads as its position, not its IDML id", async () => {
-    covers("panel:paged.info");
-    const h = await mount("blank");
-    const first = h.handle!.pageIds[0];
-    await h.mutate({
-      op: "insertPage",
-      args: { afterPageId: first, masterId: null },
-    } as never);
-    const pages = (await h.client.collection("pages")) as Array<{
-      selfId: string;
-    }>;
-    await h.act(() => h.client.setActivePage(pages[1].selfId));
-    // The active page is host state: nothing re-reads it until the next
-    // model change, which is what the Pages panel's navigation sends.
-    await h.mutate({
-      op: "insertPage",
-      args: { afterPageId: first, masterId: null },
-    } as never);
-    expect(rows(h)["Active page"]).toBe("Page 3");
-  });
-
-  test("an edit reads dirty; a save reads clean until the next edit", async () => {
-    covers("panel:paged.info");
-    const h = await mount("blank");
-    await h.mutate({
-      op: "insertPage",
-      args: { afterPageId: h.handle!.pageIds[0], masterId: null },
-    } as never);
-    expect(rows(h).Dirty).toBe("yes");
-    await h.act(() => h.client.markSaved());
-    expect(rows(h).Dirty).toBe("no");
-    await h.mutate({
-      op: "insertPage",
-      args: { afterPageId: h.handle!.pageIds[0], masterId: null },
-    } as never);
-    expect(rows(h).Dirty).toBe("yes");
   });
 
   test("the cursor reads page-relative, in the document's ruler units", async () => {
@@ -135,7 +109,7 @@ describe("Info panel", () => {
     expect(rows(h)).toMatchObject({
       "Cursor X": "72 pt",
       "Cursor Y": "144 pt",
-      "Cursor page": "Page 1",
+      Location: "Page 1",
     });
     await h.act(() => documentUnitStore(h.scope).set("in"));
     expect(rows(h)).toMatchObject({ "Cursor X": "1 in", "Cursor Y": "2 in" });
@@ -265,5 +239,123 @@ describe("Info panel over an edit context with readouts (extensions ADR 340)", (
     ).toBeNull();
     expect(rows(h)["Cursor X"]).toBe("—");
     handle.dispose();
+  });
+});
+
+// Direct Layout 22.08: six pages, "The shape of paper" in a frame on the
+// sixth, the camera on the sixth.
+const sixPages: SceneBuilder<{ storyId: string; pageIds: string[] }> = async ({
+  client,
+  handle,
+}) => {
+  let after = handle.pageIds[0];
+  for (let i = 0; i < 5; i++) {
+    await apply(client, {
+      op: "insertPage",
+      args: { afterPageId: after, masterId: null },
+    } as Mutation);
+    const pages = (await client.collection("pages")) as Array<{
+      selfId: string;
+    }>;
+    after = pages[pages.length - 1]!.selfId as PageId;
+  }
+  const pages = (await client.collection("pages")) as Array<{
+    selfId: string;
+  }>;
+  const sixth = pages[5]!.selfId;
+  await apply(client, {
+    op: "insertTextFrame",
+    args: { pageId: sixth, bounds: [72, 72, 200, 400] },
+  } as Mutation);
+  const stories = (await client.collection("stories")) as Array<{
+    selfId: string;
+  }>;
+  const storyId = stories[stories.length - 1]!.selfId;
+  await apply(client, {
+    op: "insertText",
+    args: { storyId, offset: 0, text: "The shape of paper" },
+  } as Mutation);
+  return { storyId, pageIds: pages.map((p) => p.selfId) };
+};
+
+const cameraRef: { current: ReturnType<typeof useCamera> | null } = {
+  current: null,
+};
+function InfoWithCamera() {
+  const camera = useCamera();
+  useLayoutEffect(() => {
+    cameraRef.current = camera;
+  });
+  return <InfoPanel />;
+}
+
+describe("DL-22.08 — Info says what each readout is about", () => {
+  test("DL-22.08 — Select “The shape of paper” and move off page 6: the pointer reads Pasteboard while Current page remains 6 and the selection still shows four words", async () => {
+    covers("panel:paged.info");
+    const h = await mountPanel(InfoWithCamera, {
+      id: "paged.info",
+      scene: sixPages,
+    });
+    // The camera on page 6: its centre at the viewport's.
+    const rects = layoutPageRects(
+      h.handle!.pageSizesPt,
+      h.handle!.pageOriginsPt,
+    );
+    const six = rects[5]!;
+    await h.act(() => {
+      cameraRef.current!.setViewportSize([800, 600]);
+      cameraRef.current!.setCamera({
+        scale: 1,
+        tx: 400 - (six.x + six.w / 2),
+        ty: 300 - (six.y + six.h / 2),
+        rotation: 0,
+      });
+    });
+    await h.selectText(h.scene.storyId, 0, 18);
+    const until = async (ok: () => boolean) => {
+      for (let i = 0; i < 40 && !ok(); i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        await h.settle();
+      }
+    };
+    await until(() => rows(h)["Selected words"] === "4");
+    // On the page.
+    await h.act(() =>
+      h.scope.get(CANVAS_POINTER).set({
+        pageId: h.scene.pageIds[5] as PageId,
+        pagePoint: [100, 100],
+        docPoint: [six.x + 100, six.y + 100],
+      }),
+    );
+    expect(rows(h)).toMatchObject({
+      Location: "Page 6",
+      "Current page": "6 of 6",
+      "Selected words": "4",
+      "Selected characters": "18",
+    });
+    // Off it, onto the pasteboard left of the page.
+    const mm = 72 / 25.4;
+    await h.act(() =>
+      h.scope.get(CANVAS_POINTER).set({
+        pageId: null,
+        pagePoint: null,
+        docPoint: [six.x - 8 * mm, six.y + 41 * mm],
+      }),
+    );
+    expect(rows(h)).toMatchObject({
+      Location: "Pasteboard",
+      "Current page": "6 of 6",
+      "Selected words": "4",
+      "Selected characters": "18",
+    });
+    expect(Number.parseFloat(rows(h)["Cursor X"]!) / mm).toBeCloseTo(-8, 1);
+    expect(Number.parseFloat(rows(h)["Cursor Y"]!) / mm).toBeCloseTo(41, 1);
+    // The selection's words are the selection's; the publication counts
+    // every story.
+    expect(
+      h.root.querySelector('[data-info-section="selected-text"] h3')
+        ?.textContent,
+    ).toBe("Selected text");
+    expect(rows(h).Words).toBe("4");
   });
 });
