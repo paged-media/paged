@@ -67,6 +67,7 @@ describe("the Speaker notes panel's drafts (Direct Layout 28.02)", () => {
     expect((await stateOf(four)).notes).toBeUndefined();
     d.setActivePage(four);
     expect(d.panel(NOTES_PANEL_ID).title).toBe("Speaker notes");
+    expect(d.panel(NOTES_PANEL_ID).aliases).toContain("Notes");
 
     const view = mount(d.panel(NOTES_PANEL_ID));
     const field = () =>

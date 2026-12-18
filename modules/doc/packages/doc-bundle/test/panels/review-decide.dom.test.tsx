@@ -80,6 +80,8 @@ describe.skipIf(!docxPresent)(
       d = await docHost({ editor: true });
       await drive(() => d!.open("review-five.docx"));
       expect(d.panel(REVIEW_PANEL).title).toBe("Word changes and comments");
+      // Search still finds it by its former title.
+      expect(d.panel(REVIEW_PANEL).aliases).toContain("Review");
       const view = mount(d.panel(REVIEW_PANEL));
       const q = <T extends HTMLElement>(sel: string) =>
         view.container.querySelector<T>(sel);

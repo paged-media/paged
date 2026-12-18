@@ -57,6 +57,7 @@ describe("the SmartArt text panel (Direct Layout 28.11)", () => {
   it("saves a line break in point 1.1, Escape leaves point 1.2 as it was, and the focused point's shape is outlined", async () => {
     covers("panel:media.paged.slide.panel.smartart");
     expect(d.panel(SMARTART_PANEL_ID).title).toBe("SmartArt text");
+    expect(d.panel(SMARTART_PANEL_ID).aliases).toContain("Text Pane");
     const view = mount(d.panel(SMARTART_PANEL_ID));
     await d.host.selection.set([OUTLINE]);
     const field = (n: string) =>

@@ -801,6 +801,8 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: SMARTART_PANEL_ID,
           title: t(SMARTART.title),
+          // Its title before Direct Layout 28.11: search still finds it so.
+          aliases: ["Text Pane"],
           component: makeSmartArtPanel(host, smartArt),
           defaultDock: "right",
           rail: false,
@@ -814,6 +816,8 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: DESIGN_PANEL_ID,
           title: t(DESIGN.title),
+          // Its title before Direct Layout 28.12: search still finds it so.
+          aliases: ["Design"],
           component: makeDesignPanel(host, design, () =>
             pickTheme(host, design).catch((e: unknown) =>
               host.log.warn(`paged.slide browse for themes: ${String(e)}`),
@@ -831,6 +835,8 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: NOTES_PANEL_ID,
           title: t(NOTES.title),
+          // Its title before Direct Layout 28.02: search still finds it so.
+          aliases: ["Notes"],
           component: makeNotesPanel(host, s),
           defaultDock: "bottom",
           rail,

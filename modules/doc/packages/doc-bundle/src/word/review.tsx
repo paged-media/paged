@@ -1122,6 +1122,8 @@ export function contributeReview(
     host.contribute.panel({
       id: REVIEW_PANEL,
       title: t(REVIEW.panelTitle),
+      // Its title before Direct Layout 26.04: search still finds it so.
+      aliases: ["Review", "Revision review"],
       component: makeReviewPanel(store, commands),
       defaultDock: "right",
       icon: "panel-outline",
