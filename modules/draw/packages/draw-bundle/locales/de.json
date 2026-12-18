@@ -1198,5 +1198,11 @@
   "draw.tools.perspective": "Perspektive",
   "draw.tools.familySymbols": "Draw · Symbole",
   "draw.tools.familySymbolsHint": "Die Symbol-Werkzeuge ändern die ausgewählten Instanzen. 9-Slice-Hilfslinien ändern das Symbol, und jede Instanz folgt.",
-  "draw.tools.selectedInstance": "Ausgewählte Instanz"
+  "draw.tools.selectedInstance": "Ausgewählte Instanz",
+  "draw.eligibility.blendTwo": "Wählen Sie zum Angleichen zwei Pfade oder zwei Gruppen aus.",
+  "draw.eligibility.blendMixed": "Gleichen Sie zwei Pfade oder zwei Gruppen an, nicht einen Pfad und eine Gruppe.",
+  "draw.eligibility.blendNotPath": "Nur Pfade und Gruppen lassen sich angleichen, keine Ellipse und keine Symbolinstanz.",
+  "draw.eligibility.repeatNothing": "Wählen Sie das Bildmaterial aus, das wiederholt werden soll.",
+  "draw.eligibility.repeatNotArtwork": "Text lässt sich nicht wiederholen: Wählen Sie einen Pfad, eine Form oder eine Gruppe aus.",
+  "menu.Make blend": "Angleichung erstellen"
 }

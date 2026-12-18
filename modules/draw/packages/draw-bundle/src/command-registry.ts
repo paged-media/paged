@@ -38,6 +38,8 @@ import type {
 } from "@paged-media/plugin-api";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { applicabilityOf } from "./eligibility";
+
 export type CommandHandler = CommandContribution["handler"];
 
 /** The palette categories the command modules name (their exported
@@ -83,6 +85,8 @@ export function registerCommand(
   const sub = host.contribute.command({
     ...command,
     title: t(command.title),
+    // Direct Layout 08.11: why a row does not apply (eligibility.ts).
+    ...applicabilityOf(host, command.id),
   });
   table.set(command.id, command.handler);
   const own = table;

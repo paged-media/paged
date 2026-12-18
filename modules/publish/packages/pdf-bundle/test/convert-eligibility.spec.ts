@@ -1,0 +1,95 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// Convert placed PDF to vectors says when it does not apply (Direct
+// Layout 08.11): one selected frame whose placed file is a PDF (or an
+// Illustrator file with PDF content), read as the converter reads it.
+
+import { describe, expect, it } from "bun:test";
+
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+
+import { convertEligibility } from "../src/vectors/convert-eligibility";
+
+const enc = (s: string) => new TextEncoder().encode(s);
+const frame = (id: string): ElementId => ({ kind: "rectangle", id });
+
+/** A host whose selection the test sets; frames hold the files given. */
+function hostWith(files: Record<string, Uint8Array | null>) {
+  let selection: ElementId[] = [];
+  const listeners = new Set<(ids: ElementId[]) => void>();
+  const host = {
+    selection: {
+      get: () => selection,
+      onDidChange(l: (ids: ElementId[]) => void) {
+        listeners.add(l);
+        return { dispose: () => listeners.delete(l) };
+      },
+    },
+    document: {
+      elementGeometry: async (ids: ElementId[]) =>
+        ids.map((id) => ({
+          id,
+          pageId: "p1",
+          hasImage: files[String(id.id)] != null,
+        })),
+    },
+    assets: {
+      getPlacedImage: async (id: string) =>
+        files[id] ? { bytes: files[id] } : null,
+    },
+  } as unknown as BundleHost;
+  return {
+    host,
+    async select(ids: ElementId[]) {
+      selection = ids;
+      for (const l of listeners) l(ids);
+      // The document reads settle.
+      await new Promise((r) => setTimeout(r, 0));
+    },
+  };
+}
+
+describe("Convert placed PDF to vectors: eligibility", () => {
+  it("applies to one frame holding a placed PDF, and says why for anything else", async () => {
+    const { host, select } = hostWith({
+      pdf: enc("%PDF-1.7\n…"),
+      ai: enc("%!PS-Adobe-3.0\n…"),
+      photo: Uint8Array.of(0x89, 0x50, 0x4e, 0x47),
+      empty: null,
+    });
+    const e = convertEligibility(host);
+    const one = "Select one placed PDF or Illustrator frame.";
+    const not = "The selection is not a placed PDF or Illustrator file.";
+
+    await select([]);
+    expect(e.applicability()).toEqual({ state: "disabled", reason: one });
+    await select([frame("pdf"), frame("photo")]);
+    expect(e.applicability()).toEqual({ state: "disabled", reason: one });
+    await select([{ kind: "graphicLine", id: "l" }]);
+    expect(e.applicability()).toEqual({ state: "disabled", reason: not });
+
+    await select([frame("pdf")]);
+    expect(e.applicability()).toEqual({ state: "here" });
+    for (const id of ["ai", "photo", "empty"]) {
+      await select([frame(id)]);
+      expect(e.applicability(), id).toEqual({ state: "disabled", reason: not });
+    }
+    e.dispose();
+  });
+});

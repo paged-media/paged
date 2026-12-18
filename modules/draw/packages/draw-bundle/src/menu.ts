@@ -86,6 +86,7 @@ defineMessages("menu", {
   "Live paint": "Live paint",
   Regenerate: "Regenerate",
   Blend: "Blend",
+  "Make blend": "Make blend",
   "Replace spine": "Replace spine",
   "Reverse spine": "Reverse spine",
   "Reverse front to back": "Reverse front to back",
@@ -552,6 +553,11 @@ const HOST_MENU_ROWS: HostRow[] = [
   ],
 ];
 
+/** The objects' context-menu shortcuts: `[path, command suffix, group]`. */
+const CONTEXT_ROWS: ReadonlyArray<readonly [string, string, string]> = [
+  ["Context/objects/Make blend", "blendSelected", "draw"],
+];
+
 /**
  * Register every menu entry. Returns one Disposable that drops them all,
  * so deactivate stays a single call.
@@ -581,6 +587,14 @@ export function contributeMenu(host: BundleHost): Disposable {
         order,
         formerPaths,
       }),
+    );
+  }
+  // Direct Layout 08.11: the objects' context menu offers Make blend as a
+  // shortcut where it applies (two paths or two groups selected); the
+  // Draw menu keeps its row and says why not (eligibility.ts).
+  for (const [path, suffix, group] of CONTEXT_ROWS) {
+    handles.push(
+      host.contribute.menu({ path, command: `${C}.${suffix}`, group }),
     );
   }
   host.log.info(`contributed ${handles.length} menu entries`);

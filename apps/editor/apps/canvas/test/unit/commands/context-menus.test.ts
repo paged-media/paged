@@ -272,6 +272,36 @@ describe("the modules' rows and the bar's checks", () => {
       board.find((r) => r.command === "paged.view.smartGuides")?.checked,
     ).toBe(true);
   });
+
+  test("a bundle's row (a route named by its address) is offered only where its command applies", () => {
+    const blend = "media.paged.draw.command.blendSelected";
+    let state = "here";
+    const paged = {
+      registries: {
+        menus: {
+          routes: () => [
+            {
+              command: blend,
+              route: "Context/objects/Make blend",
+              path: "Context/objects",
+              label: "Make blend",
+            },
+          ],
+        },
+        commands: {
+          applicability: (id: string) =>
+            id === blend ? { state, reason: "Why not" } : { state: "here" },
+        },
+      },
+    } as never;
+    const offered = () =>
+      contextMenuFor(paged, { kind: "objects", count: 2 }).some(
+        (r) => r.command === blend,
+      );
+    expect(offered()).toBe(true);
+    state = "disabled";
+    expect(offered()).toBe(false);
+  });
 });
 
 describe("Select object here (07.09)", () => {

@@ -130,5 +130,7 @@
   "publish.pdfVectors.textHandling": "Textbehandlung",
   "publish.pdfVectors.textOutlines": "Konturen",
   "publish.pdfVectors.title": "PDF oder AI als Vektoren importieren",
-  "publish.pdfVectors.width": "Breite"
+  "publish.pdfVectors.width": "Breite",
+  "publish.pdfConvert.selectOne": "Wählen Sie einen Rahmen mit einem platzierten PDF oder einer Illustrator-Datei aus.",
+  "publish.pdfConvert.notPlaced": "Die Auswahl ist kein platziertes PDF und keine Illustrator-Datei."
 }
