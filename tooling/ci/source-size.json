@@ -29,7 +29,7 @@
     "modules/sheet/packages/sheet-bundle/src/lower.ts": 3491,
     "engine/core/crates/idml-import/src/styles.rs": 3474,
     "engine/core/crates/paged-renderer/src/pipeline/shapes.rs": 3445,
-    "platform/extensions/packages/plugin-api/src/host.ts": 3352,
+    "platform/extensions/packages/plugin-api/src/host.ts": 3350,
     "modules/doc/docx-conformance/src/lib.rs": 3256,
     "engine/core/crates/paged-mutate/src/apply/layer.rs": 3086,
     "engine/core/crates/paged-scene/src/lib.rs": 3083,

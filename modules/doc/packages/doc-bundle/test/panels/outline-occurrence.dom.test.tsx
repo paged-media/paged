@@ -20,10 +20,9 @@
 // engine: a Word document whose two "Fold tests" headings fall on pages 2
 // and 6. Each is labelled by its occurrence; the second is found and shown
 // on page 6; the line saying what Word export does stays beside the
-// filename in the panel's sticky header. The study's own acceptance (the
-// "keeps the original text" warning while navigating) cannot hold: that
-// warning means the text was not captured, and then there is no story to
-// navigate (doc ADR 602, amendment of 2026-12-18).
+// filename in the panel's sticky header. The study's claim, with the
+// export-limits line and the original-text case, is
+// outline-export-line.dom.test.tsx (doc ADR 602, amendments of 2026-12-18).
 
 import { afterEach, describe, expect, it } from "bun:test";
 

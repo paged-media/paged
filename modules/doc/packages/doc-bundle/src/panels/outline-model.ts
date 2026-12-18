@@ -148,6 +148,24 @@ export function sortedDiagnostics(ir: LoweredDoc): Diagnostic[] {
   );
 }
 
+/** What Word export keeps from the original instead of writing it from
+ *  the canvas (Direct Layout 26.01): the import's notes on what is drawn
+ *  approximately here and what is not shown here. Save-back splices only
+ *  the edited text, runs, cells and styles into the kept file (doc ADR
+ *  602), so neither is written from its stand-in. */
+export function exportLimits(ir: LoweredDoc): {
+  approximated: number;
+  omitted: number;
+} {
+  let approximated = 0;
+  let omitted = 0;
+  for (const d of ir.diagnostics) {
+    if (d.severity === "approximated") approximated += 1;
+    else if (d.severity === "dropped") omitted += 1;
+  }
+  return { approximated, omitted };
+}
+
 // ── A minimal document store (activate writes, the panel subscribes) ──
 
 export interface DocPanelDoc {
