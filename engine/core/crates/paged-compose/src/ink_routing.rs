@@ -166,6 +166,10 @@ impl<'a> RoutedInks<'a> {
     }
 }
 
+/// Where one routed spot ink's paints go: the new spot (`None`: process
+/// CMYK) and, for an alias, the channel scale.
+type SpotRoute = (Option<SpotInkId>, Option<[f32; 4]>);
+
 impl InkRouting {
     /// `list` with every spot paint moved to the plate it routes to: a
     /// converted ink becomes plain process CMYK (its alternate × its
@@ -187,8 +191,7 @@ impl InkRouting {
         let mut out = list.clone();
         // Old spot id → the paint's new spot (None: process) and the
         // channel scale for an alias.
-        let mut map: Vec<Option<(Option<SpotInkId>, Option<[f32; 4]>)>> =
-            vec![None; list.spot_inks.len()];
+        let mut map: Vec<Option<SpotRoute>> = vec![None; list.spot_inks.len()];
         for (i, ink) in list.spot_inks.iter().enumerate() {
             if !routed(&ink.name) {
                 continue;
