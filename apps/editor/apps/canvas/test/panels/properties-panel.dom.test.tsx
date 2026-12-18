@@ -79,7 +79,7 @@ describe("Properties panel: the route follows the selection", () => {
     await h.select([h.scene.rect]);
     expect(kind(h)).toBe("frame");
     expect(label(h)).toBe("Frame · 1 frame");
-    expect(sections(h)).toEqual(["object", "stroke"]);
+    expect(sections(h)).toEqual(["object", "stroke", "output", "paths"]);
     expect(h.root.querySelector("[data-ai-assistant-link]")).not.toBeNull();
   });
 
@@ -89,7 +89,7 @@ describe("Properties panel: the route follows the selection", () => {
     await h.select([h.scene.group]);
     expect(kind(h)).toBe("frame");
     expect(label(h)).toBe("Group · 2 objects");
-    expect(sections(h)).toEqual(["object", "stroke"]);
+    expect(sections(h)).toEqual(["object", "stroke", "output", "paths"]);
   });
 
   test("a group and a frame: titled Objects", async () => {
@@ -104,7 +104,7 @@ describe("Properties panel: the route follows the selection", () => {
     const h = await mount();
     await h.select([h.scene.rect, h.scene.oval]);
     expect(label(h)).toBe("Frame · 2 frames");
-    expect(sections(h)).toEqual(["object", "stroke"]);
+    expect(sections(h)).toEqual(["object", "stroke", "output", "paths"]);
   });
 
   test("a caret: Text, Character and Paragraph", async () => {
@@ -141,7 +141,7 @@ describe("Properties panel: the route follows the selection", () => {
     await h.steer("image");
     expect(kind(h)).toBe("image");
     expect(h.root.querySelector("[data-properties-no-image]")).not.toBeNull();
-    expect(sections(h)).toEqual(["object", "stroke"]);
+    expect(sections(h)).toEqual(["object", "stroke", "output", "paths"]);
   });
 
   test("a selection wins over the steer, and a new selection drops an image steer", async () => {

@@ -25,12 +25,12 @@ import type { PanelContribution } from "@paged-media/shell";
 import {
   AssetExportPanel,
   AttributesPanel,
+  ConstraintsPanel,
   ContractPanel,
   PreflightPanel,
   PublicationHealthPanel,
   SeparationsPanel,
 } from "../lazy-panels";
-import { ConstraintsPanel } from "./constraints-panel";
 import { ExportCenterPanel } from "./export-center-panel";
 import { ExportInspectorPanel, OutputsPanel } from "./export-views";
 import { ExportTaggingPanel } from "./export-tagging-panel";

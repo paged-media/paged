@@ -95,3 +95,22 @@ documents, and no surprise mutations.
   step and evaluation never moves anything — model and history unchanged; the glyphs as an
   editing aid; the fix's words, its preview that changes nothing, its one undo step and Undo;
   the label through a `.paged` save and an IDML export).
+
+## Amendment (2026-12-18): the panel repairs the selection's constraints, previewed from the keyboard
+
+Amended 2026-12-18 by Direct Layout track PN-2 (21.02), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Selection first.** With items selected, the panel lists the constraints that name them
+  (Selection · All rules) and counts the rest ("Other rules · 3 hold, 1 broken"). With nothing
+  selected it lists every constraint, as before.
+- **The repair sits on the broken constraint.** It names the reference (the first member) and what
+  would move, by the items' own names (never an id), with the measured deviation of an alignment
+  (Actual against Target, in the document's unit) and the fix's words. Preview repair on the page
+  is a pressed button a keyboard reaches; it shows the same dashed ghosts as the issue's fix
+  preview, under the issue's id. Escape dismisses it (the arbiter's transient tier) without a write;
+  Apply repair writes the fix as one batch, one undo step. The panel still never moves anything by
+  itself, and closing it takes its preview with it.
+
+Tests: `apps/canvas/test/panels/constraints-repair.dom.test.tsx` (DL-21.02 over the real engine:
+preview, Escape, the caption still at 20 mm, Apply and one Undo; the selection scope).

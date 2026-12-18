@@ -245,6 +245,32 @@ export function StoriesPanel() {
   );
 }
 
+const PictureAdjustments = lazy(() =>
+  import("./appearance/picture-adjustments-panel").then((m) => ({
+    default: m.PictureAdjustmentsPanel,
+  })),
+);
+export function PictureAdjustmentsPanel() {
+  return (
+    <Deferred>
+      <PictureAdjustments />
+    </Deferred>
+  );
+}
+
+const ObjectOptions = lazy(() =>
+  import("./options/object-options-panel").then((m) => ({
+    default: m.ObjectOptionsPanel,
+  })),
+);
+export function ObjectOptionsPanel() {
+  return (
+    <Deferred>
+      <ObjectOptions />
+    </Deferred>
+  );
+}
+
 const Attributes = lazy(() =>
   import("./output/attributes-panel").then((m) => ({
     default: m.AttributesPanel,
@@ -470,6 +496,19 @@ export function TabsPanel() {
   return (
     <Deferred>
       <Tabs />
+    </Deferred>
+  );
+}
+
+const Constraints = lazy(() =>
+  import("./output/constraints-panel").then((m) => ({
+    default: m.ConstraintsPanel,
+  })),
+);
+export function ConstraintsPanel() {
+  return (
+    <Deferred>
+      <Constraints />
     </Deferred>
   );
 }
