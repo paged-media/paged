@@ -55,12 +55,15 @@ import {
   type ObjectField,
 } from "@paged-media/shell";
 import type { Value } from "@paged-media/client";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
+
+import { EachPicture, useEachStack } from "./picture-adjust-each";
 
 const M = defineMessages("app.pictureAdjustmentsPanel", {
   empty: "No adjustments. The picture is drawn as placed.",
   nothing: "Select an image frame to adjust its picture.",
-  mixed: "The selected pictures differ; a change replaces every stack.",
+  mixed:
+    "The selected pictures' corrections differ. Add appends to each stack; Replace all stacks discards them.",
   add: "Add adjustment",
   preset: "Apply preset",
   reset: "Reset",
@@ -128,6 +131,12 @@ export const OPEN_IN_IMAGE_EDITOR_COMMAND_ID =
 export type RasterOp = { op: string } & Record<string, unknown>;
 
 type MessageKey = keyof typeof M;
+
+/** An op's name, as the Add menu says it. */
+export function opName(strings: Strings, op: RasterOp): string {
+  const spec = OPS.find((o) => o.op === op.op);
+  return spec ? strings.t(M[spec.label]) : op.op;
+}
 
 type FieldSpec =
   | {
@@ -401,7 +410,7 @@ export const PRESETS: ReadonlyArray<{
 
 /** The stack a binding reads: its value is the list itself (the object
  *  model wraps it in whichever wire variant its row names). */
-function unwrapStack(v: Value | null): RasterOp[] | null {
+export function unwrapStack(v: Value | null): RasterOp[] | null {
   const list = (v as { value?: unknown } | null)?.value;
   return Array.isArray(list) ? (list as RasterOp[]) : null;
 }
@@ -533,7 +542,7 @@ function CommitInput({
   );
 }
 
-function OpRow({
+export function OpRow({
   op,
   index,
   count,
@@ -722,6 +731,10 @@ const BINDINGS = {
 
 function StackEditor({ field }: { field: ObjectField }) {
   const strings = useStrings();
+  const each = useEachStack();
+  // Direct Layout 18.20: over pictures whose stacks differ, a new op is
+  // set up first and then appended to each stack, one batch.
+  const [pending, setPending] = useState<RasterOp | null>(null);
   const live = unwrapStack(field.value);
   const stack = live ?? [];
   const inert = field.onCommit == null;
@@ -746,7 +759,9 @@ function StackEditor({ field }: { field: ObjectField }) {
             value=""
             onChange={(e) => {
               const spec = OPS.find((o) => o.op === e.target.value);
-              if (spec) write([...stack, spec.make()]);
+              if (!spec) return;
+              if (mixed) setPending(spec.make());
+              else write([...stack, spec.make()]);
             }}
           >
             <option value="">{strings.t(M.add)}</option>
@@ -764,7 +779,9 @@ function StackEditor({ field }: { field: ObjectField }) {
             value=""
             onChange={(e) => {
               const preset = PRESETS.find((p) => p.id === e.target.value);
-              if (preset) write([...stack, ...preset.ops]);
+              if (!preset) return;
+              if (mixed) each.append(preset.ops);
+              else write([...stack, ...preset.ops]);
             }}
           >
             <option value="">{strings.t(M.preset)}</option>
@@ -776,13 +793,12 @@ function StackEditor({ field }: { field: ObjectField }) {
           </select>
         </div>
         {mixed && (
-          <div
-            className="pb-1 text-[11px]"
-            data-adjust-mixed=""
-            style={{ color: "var(--pg-muted-fg)" }}
-          >
-            {strings.t(M.mixed)}
-          </div>
+          <EachPicture
+            each={each}
+            pending={pending}
+            setPending={setPending}
+            note={strings.t(M.mixed)}
+          />
         )}
         {!mixed && stack.length === 0 && (
           <div
@@ -816,7 +832,7 @@ function StackEditor({ field }: { field: ObjectField }) {
           <button
             type="button"
             data-adjust-reset=""
-            disabled={inert || (stack.length === 0 && !mixed)}
+            disabled={inert || stack.length === 0 || mixed}
             onClick={() => write([])}
             className="h-[26px] rounded-[6px] border border-input px-2 text-[11px] disabled:opacity-55"
           >

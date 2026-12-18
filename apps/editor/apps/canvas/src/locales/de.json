@@ -3283,7 +3283,7 @@
   "menu.Picture adjustments…": "Bildanpassungen…",
   "app.pictureAdjustmentsPanel.empty": "Keine Anpassungen. Das Bild wird so gezeigt, wie es platziert ist.",
   "app.pictureAdjustmentsPanel.nothing": "Wählen Sie einen Bildrahmen, um sein Bild anzupassen.",
-  "app.pictureAdjustmentsPanel.mixed": "Die ausgewählten Bilder unterscheiden sich; eine Änderung ersetzt jede Liste.",
+  "app.pictureAdjustmentsPanel.mixed": "Die Korrekturen der ausgewählten Bilder unterscheiden sich. Hinzufügen hängt an jeden Stapel an; Alle Stapel ersetzen verwirft sie.",
   "app.pictureAdjustmentsPanel.add": "Anpassung hinzufügen",
   "app.pictureAdjustmentsPanel.preset": "Vorgabe anwenden",
   "app.pictureAdjustmentsPanel.reset": "Zurücksetzen",
@@ -4673,5 +4673,13 @@
   "app.strokeBody.open": "Offener Pfad",
   "app.strokeBody.sample": "Konturmuster",
   "app.pictureSection.adjustCrop": "Ausschnitt anpassen",
-  "app.pictureSection.adjustCropHint": "Bild im Rahmen verschieben und skalieren"
+  "app.pictureSection.adjustCropHint": "Bild im Rahmen verschieben und skalieren",
+  "app.pictureAdjustEach.append": "An jedes anhängen",
+  "app.pictureAdjustEach.cancel": "Abbrechen",
+  "app.pictureAdjustEach.confirm": "Verwerfen und ersetzen",
+  "app.pictureAdjustEach.discards": "Beim Ersetzen werden verworfen:",
+  "app.pictureAdjustEach.none": "Keine Korrekturen",
+  "app.pictureAdjustEach.pending": "Neue Korrektur",
+  "app.pictureAdjustEach.replace": "Alle Stapel ersetzen …",
+  "app.pictureAdjustEach.unread": "Seine Korrekturen konnten nicht gelesen werden."
 }
