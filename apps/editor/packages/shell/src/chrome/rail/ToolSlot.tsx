@@ -60,8 +60,8 @@ const LONG_PRESS_MS = 240;
 
 // One fetch for every slot: the first hover, press or focus starts it, so
 // a long-press (LONG_PRESS_MS) or Shift+F10 finds the items loaded.
-let flyoutItems: Promise<typeof import("./SlotFlyout")> | undefined;
-const loadFlyoutItems = () => (flyoutItems ??= import("./SlotFlyout"));
+// The module loader keeps the chunk: a second import() is the same one.
+const loadFlyoutItems = () => import("./SlotFlyout");
 const SlotFlyoutItems = lazy(loadFlyoutItems);
 
 export function ToolSlot({

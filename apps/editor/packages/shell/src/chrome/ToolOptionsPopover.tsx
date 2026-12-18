@@ -30,11 +30,10 @@ import { TOOL_OPTIONS } from "./messages";
 // then. Settings ▸ Tool options and the control bar import the fields
 // directly.
 
-let fields: Promise<typeof import("./tool-option-control")> | undefined;
 /** Fetch the option fields ahead of the first popover (the rail does as
- *  the pointer comes to a tool with options). */
-export const loadToolOptionFields = () =>
-  (fields ??= import("./tool-option-control"));
+ *  the pointer comes to a tool with options); the module loader keeps the
+ *  chunk, so a second import() is the same one. */
+export const loadToolOptionFields = () => import("./tool-option-control");
 const ToolOptionsFields = lazy(() =>
   loadToolOptionFields().then((m) => ({ default: m.ToolOptionsFields })),
 );
