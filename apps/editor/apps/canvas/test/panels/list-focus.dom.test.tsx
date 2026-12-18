@@ -57,7 +57,7 @@ const focusRow = (h: H, focus: { id: string; query?: string }) =>
 
 describe("a list's focus on return (extensions ADR 348 amendment 4)", () => {
   test("the row the search still shows: the search stays, the row is highlighted, scrolled into view and focused, once", async () => {
-    covers(`panel:${PANEL}`);
+    covers("panel:paged.schema-list-demo");
     const h = await mount();
     const { red, spot } = h.scene;
     await search(h, "r");
@@ -82,7 +82,7 @@ describe("a list's focus on return (extensions ADR 348 amendment 4)", () => {
   });
 
   test("a search that hides the row is cleared; a search the request names is the list's", async () => {
-    covers(`panel:${PANEL}`);
+    covers("panel:paged.schema-list-demo");
     const h = await mount();
     const { red, spot } = h.scene;
     await search(h, "spot");
@@ -99,7 +99,7 @@ describe("a list's focus on return (extensions ADR 348 amendment 4)", () => {
   });
 
   test("a request for another panel, or a row the list does not hold, leaves the list as it is", async () => {
-    covers(`panel:${PANEL}`);
+    covers("panel:paged.schema-list-demo");
     const h = await mount();
     const { red } = h.scene;
     await search(h, "spot");

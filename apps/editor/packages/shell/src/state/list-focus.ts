@@ -44,10 +44,9 @@ const LIST_FOCUS = scoped(
   (): ValueStore<ListFocusRequest | null> =>
     createValueStore<ListFocusRequest | null>(null),
 );
-
-// Request numbers grow across every editor of the page, so a request made
-// after the last one was done never repeats its number.
-let lastSeq = 0;
+// The editor's last request number: it grows, so a request made after the
+// last one was done never repeats its number.
+const LIST_FOCUS_SEQ = scoped("listFocusSeq", () => ({ last: 0 }));
 
 /** Ask `panelId`'s list that holds row `focus.id` for the focus. */
 export function requestListFocus(
@@ -60,7 +59,7 @@ export function requestListFocus(
     panelId,
     id: focus.id,
     ...(focus.query !== undefined ? { query: focus.query } : {}),
-    seq: ++lastSeq,
+    seq: ++scope.get(LIST_FOCUS_SEQ).last,
   });
 }
 

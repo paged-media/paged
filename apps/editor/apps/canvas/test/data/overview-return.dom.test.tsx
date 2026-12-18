@@ -110,7 +110,7 @@ async function sevenPages(ctx: {
 describe.skipIf(!dataBuilt)("the Data overview's way back (DL-30.02)", () => {
   test("DL-30.02 — Open at Bind fields for Price caption, Show frame on page 7, Back to overview: the focus returns to Price caption's row while the Unit price row of another query matches the search too", async () => {
     covers(
-      `panel:${OVERVIEW}`,
+      "panel:media.paged.data.panel.objects",
       "command:media.paged.data.command.defineBinding",
     );
     const h = await mountModulePanel(dataBundle, OVERVIEW, {
