@@ -10,7 +10,7 @@
   their fields loaded on demand),
   `packages/shell/src/tools/tool-options.ts`; the Polygon, Pencil and Measure tools of
   `packages/tools`; the rail, `packages/shell/src/chrome/rail/` (`arrangement.ts`,
-  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.28, 09.29, 09.30, 09.31, 09.33, 09.34, 09.36); ch10
+  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.04, 09.05, 09.28, 09.29, 09.30, 09.31, 09.33, 09.34, 09.36); ch10
   (10.01–10.06).
 
 ## Context
@@ -123,6 +123,25 @@ inset only while Star is on), offers presets beside a field and lets a tool show
     replaces every field), one undo step; a new text frame is set in them. Both groups give way
     while text is selected, whose own controls the bar shows. The Font list is the document's
     fonts, as the Character controls' is.
+16. **The Page tool acts on one page, its target** (09.04). On activation the target is the
+    selection's page, else the page nearest the view's centre, else the first; a click on a page
+    makes it the target (`pages/page-tool-state.ts`). The bar's Page readout ("7 of 96") and its
+    Preset (A4, A3, A5, Letter, Legal, Tabloid in either orientation; Custom otherwise), Width,
+    Height, Master, Insert after and Margins (which opens Margins and Columns) act on that page
+    alone; the controls are host controls in a module that loads on demand. A resize writes
+    `resizePage` on the one page, so a facing page keeps its size; Alt-click and Insert after write
+    `insertPage` after the target. Before a page changes, hovering highlights the physical page
+    under the pointer with its folio and size, and Alt adds the insertion edge in the gap after it
+    ("Insert after 7"); while a bar field has focus the target stays highlighted and in view.
+17. **The Artboard tool shows what a drag will do** (09.05). Board name and Snap to boards (on by
+    default) are tool options; X, Y, Size and the Alt-drag hint are host controls. Before a press,
+    over a handle of the selected board the tool names the handle, the edges it moves and
+    "Resize" with a resize cursor; over a board, its outline, "Move" and the move cursor. A moved
+    board snaps to its neighbours' edges. An Alt-drag shows the copy dashed where it would land,
+    with the original outlined, and Escape ends any drag with nothing written.
+18. **Shift+P names the selection's page first** (10.01): the Page tool's target, readout and
+    highlight are the selection's page before any insertion, so the page an Alt-click inserts
+    after is visible before it changes.
 
 ## Consequences
 

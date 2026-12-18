@@ -89,5 +89,18 @@
   "tools.nextDrag.rectangle": "Farbiges Rechteck",
   "tools.nextDrag.ellipse": "Farbige Ellipse",
   "tools.nextDrag.polygon": "Farbiges {sides}-seitiges Polygon",
-  "tools.nextDrag.star": "Farbiger Stern mit {points} Zacken"
+  "tools.nextDrag.star": "Farbiger Stern mit {points} Zacken",
+  "tools.page.page": "Seite",
+  "tools.page.pageOf": "{page} von {count}",
+  "tools.page.pageLabel": "Seite {page} · {size}",
+  "tools.page.insertAfter": "Nach {page} einfügen",
+  "tools.page.altInsert": "Danach eine Seite einfügen",
+  "tools.artboard.board": "Zeichenfläche",
+  "tools.artboard.defaultName": "Zeichenfläche {n}",
+  "tools.artboard.snap": "An Zeichenflächen ausrichten",
+  "tools.artboard.move": "Verschieben",
+  "tools.artboard.resize": "Größe ändern",
+  "tools.artboard.newBoard": "Neue Zeichenfläche",
+  "tools.artboard.duplicate": "Duplizieren",
+  "tools.artboard.oneAxis": "Eine Achse"
 }

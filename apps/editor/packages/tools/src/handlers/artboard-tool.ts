@@ -37,16 +37,27 @@
 // Every commit is ONE undo step. The board list is read from the `pages`
 // collection (each page's `canvasOriginPt`, `sizePt`, `boundsPt`) on
 // activation and after every commit.
+//
+// Direct Layout 09.05: before a press the tool shows what it would do —
+// over a handle of the selected board, that handle and the edges it
+// moves ("Resize"); over a board, its outline ("Move") — and an Alt-drag
+// shows the new board where it would land, the original staying put. The
+// bar's readout names the selected board; "Snap to boards" is the tool's
+// option (on unless the user turns it off).
 
 import type {
   CanvasPointerEvent,
+  CursorSpec,
   GestureHandler,
   PagedEditor,
+  ToolOptionField,
 } from "@paged-media/shell";
+import { t } from "@paged-media/strings";
 
 import {
   artboardAt,
   artboardsOf,
+  edgesOf,
   handleAt,
   handlePoint,
   HANDLE_IDS,
@@ -60,13 +71,59 @@ import {
   type PageSummaryLike,
 } from "../artboards/model";
 import { artboardSelectionOf } from "../artboards/selection";
+import { ARTBOARD_TOOL } from "../pages/messages";
 import { CLICK_DRAG_THRESHOLD_PX, pxToPt } from "./shared";
+
+export const ARTBOARD_TOOL_ID = "paged.tool.artboard";
+
+/** Direct Layout 09.05 — the tool's options on the bar: the selected
+ *  board's name (a readout the tool writes) and whether a moved or
+ *  resized board snaps to the others. */
+export const ARTBOARD_OPTION_FIELDS: ToolOptionField[] = [
+  {
+    kind: "select",
+    key: "board",
+    get label() {
+      return t(ARTBOARD_TOOL.board);
+    },
+    options: [],
+    readout: true,
+  },
+  {
+    kind: "toggle",
+    key: "snap",
+    get label() {
+      return t(ARTBOARD_TOOL.snap);
+    },
+  },
+];
+
+/** What the options read as while unset: snapping on. */
+export const ARTBOARD_OPTION_DEFAULTS = { snap: true };
 
 /** Handle half-size and grab tolerance, CSS px. */
 const HANDLE_PX = 4;
 const GRAB_PX = 7;
 /** Snap tolerance, CSS px. */
 const SNAP_PX = 6;
+
+/** The resize cursor of each handle. */
+const HANDLE_CURSOR: Record<HandleId, CursorSpec> = {
+  nw: { kind: "css", token: "nwse-resize" },
+  se: { kind: "css", token: "nwse-resize" },
+  ne: { kind: "css", token: "nesw-resize" },
+  sw: { kind: "css", token: "nesw-resize" },
+  n: { kind: "css", token: "ns-resize" },
+  s: { kind: "css", token: "ns-resize" },
+  e: { kind: "css", token: "ew-resize" },
+  w: { kind: "css", token: "ew-resize" },
+};
+
+/** What a press at a point would do: resize by a handle of the selected
+ *  board, or move a board. */
+type Part =
+  | { kind: "handle"; board: Artboard; handle: HandleId }
+  | { kind: "move"; board: Artboard };
 
 type Drag =
   | {
@@ -105,6 +162,8 @@ export function createArtboardHandler(): GestureHandler {
   let live: CanvasRect | null = null;
   let guides: { x: number | null; y: number | null } = { x: null, y: null };
   let unsubscribe: (() => void) | null = null;
+  /** What the pointer is over before a press. */
+  let hover: Part | null = null;
 
   const selection = () => (paged ? artboardSelectionOf(paged.client) : null);
   const selected = (): Artboard | null => {
@@ -120,18 +179,176 @@ export function createArtboardHandler(): GestureHandler {
         // Unnamed boards show their page number on the canvas; the panel
         // gives them their (translated) default name.
         boards = artboardsOf(pages, (i) => String(i));
+        publish();
         draw();
       })
       .catch(() => undefined);
+  };
+
+  /** Whether a moved or resized board snaps to the others (the tool's
+   *  option; on unless turned off). */
+  const snapping = () =>
+    paged?.toolSettings.getValue(ARTBOARD_TOOL_ID, "snap") !== false;
+
+  /** The bar's readout: the selected board's name. */
+  const publish = () => {
+    if (!paged) return;
+    const b = selected();
+    paged.toolSettings.set(
+      ARTBOARD_TOOL_ID,
+      "board",
+      !b
+        ? "—"
+        : b.named
+          ? b.name
+          : t(ARTBOARD_TOOL.defaultName, { n: b.index }),
+    );
+  };
+
+  /** What a press at `at` would do. */
+  const partAt = (at: readonly [number, number]): Part | null => {
+    if (!paged) return null;
+    const sel = selected();
+    const handle = sel ? handleAt(sel, at, pxToPt(paged, GRAB_PX)) : null;
+    if (sel && handle) return { kind: "handle", board: sel, handle };
+    const board = artboardAt(boards, at);
+    return board ? { kind: "move", board } : null;
+  };
+
+  /** Alt-drag: the original stays outlined where it is, and the new board
+   *  shows where it would land, dashed and named. */
+  const drawDuplicate = (board: Artboard, r: CanvasRect) => {
+    if (!paged) return;
+    const l = r.x - board.x;
+    const top = r.y - board.y;
+    const corner = (x: number, y: number) => ({
+      anchor: [x, y] as [number, number],
+      left: [x, y] as [number, number],
+      right: [x, y] as [number, number],
+    });
+    const shapes: Array<Record<string, unknown>> = [
+      { pageId: board.pageId, rect: [0, 0, board.h, board.w] },
+      {
+        pageId: board.pageId,
+        anchors: [
+          corner(l, top),
+          corner(l + r.w, top),
+          corner(l + r.w, top + r.h),
+          corner(l, top + r.h),
+        ],
+        close: true,
+        dashed: true,
+      },
+      {
+        kind: "text",
+        pageId: board.pageId,
+        x: l,
+        y: top - pxToPt(paged, 6),
+        text: t(ARTBOARD_TOOL.newBoard),
+        background: true,
+      },
+    ];
+    pushGuides(shapes, board);
+    paged.overlaySignals.setToolPreviews(shapes as never);
+  };
+
+  const pushGuides = (
+    shapes: Array<Record<string, unknown>>,
+    board: Artboard,
+  ) => {
+    if (guides.x !== null) {
+      const gx = guides.x - board.x;
+      shapes.push({
+        pageId: board.pageId,
+        points: [
+          [gx, -100000],
+          [gx, 100000],
+        ],
+      });
+    }
+    if (guides.y !== null) {
+      const gy = guides.y - board.y;
+      shapes.push({
+        pageId: board.pageId,
+        points: [
+          [-100000, gy],
+          [100000, gy],
+        ],
+      });
+    }
+  };
+
+  /** Before a press: the handle and the edges it would move, or the
+   *  outline of the board it would move, and the word for it under the
+   *  board. In the board's own page space. */
+  const hoverShapes = (part: Part): Array<Record<string, unknown>> => {
+    if (!paged) return [];
+    const b = part.board;
+    const shapes: Array<Record<string, unknown>> = [];
+    if (part.kind === "handle") {
+      const [hx, hy] = handlePoint(b, part.handle);
+      shapes.push({
+        kind: "handle",
+        pageId: b.pageId,
+        x: hx - b.x,
+        y: hy - b.y,
+        shape: "square",
+        sizePx: HANDLE_PX * 3,
+        active: true,
+      });
+      const e = edgesOf(part.handle);
+      const edge = (points: Array<[number, number]>) =>
+        shapes.push({ pageId: b.pageId, points });
+      if (e.left)
+        edge([
+          [0, 0],
+          [0, b.h],
+        ]);
+      if (e.right)
+        edge([
+          [b.w, 0],
+          [b.w, b.h],
+        ]);
+      if (e.top)
+        edge([
+          [0, 0],
+          [b.w, 0],
+        ]);
+      if (e.bottom)
+        edge([
+          [0, b.h],
+          [b.w, b.h],
+        ]);
+    } else {
+      shapes.push({ pageId: b.pageId, rect: [0, 0, b.h, b.w] });
+    }
+    shapes.push({
+      kind: "text",
+      pageId: b.pageId,
+      x: 0,
+      y: b.h + pxToPt(paged, 16),
+      text: t(
+        part.kind === "handle" ? ARTBOARD_TOOL.resize : ARTBOARD_TOOL.move,
+      ),
+      background: true,
+    });
+    return shapes;
   };
 
   /** The selected board's chrome, or the drag's rect, as tool previews in
    *  the board's own page space (the overlay shifts by its page rect). */
   const draw = () => {
     if (!paged) return;
+    if (drag?.kind === "move" && drag.duplicate && live) {
+      drawDuplicate(drag.board, live);
+      return;
+    }
     const board = drag?.board ?? selected();
     if (!board) {
-      paged.overlaySignals.setToolPreview(null);
+      const shapes = hover ? hoverShapes(hover) : [];
+      if (shapes.length > 0)
+        paged.overlaySignals.setToolPreviews(shapes as never);
+      else paged.overlaySignals.setToolPreview(null);
       return;
     }
     const r = live ?? board;
@@ -139,9 +356,9 @@ export function createArtboardHandler(): GestureHandler {
       x - board.x,
       y - board.y,
     ];
-    const [l, t] = local(r.x, r.y);
+    const [l, top] = local(r.x, r.y);
     const shapes: Array<Record<string, unknown>> = [
-      { pageId: board.pageId, rect: [t, l, t + r.h, l + r.w] },
+      { pageId: board.pageId, rect: [top, l, top + r.h, l + r.w] },
     ];
     const hs = pxToPt(paged, HANDLE_PX);
     shapes.push({
@@ -158,30 +375,12 @@ export function createArtboardHandler(): GestureHandler {
       kind: "text",
       pageId: board.pageId,
       x: l,
-      y: t - pxToPt(paged, 6),
+      y: top - pxToPt(paged, 6),
       text: label,
       background: Boolean(drag),
     });
-    if (guides.x !== null) {
-      const [gx] = local(guides.x, 0);
-      shapes.push({
-        pageId: board.pageId,
-        points: [
-          [gx, -100000],
-          [gx, 100000],
-        ],
-      });
-    }
-    if (guides.y !== null) {
-      const [, gy] = local(0, guides.y);
-      shapes.push({
-        pageId: board.pageId,
-        points: [
-          [-100000, gy],
-          [100000, gy],
-        ],
-      });
-    }
+    pushGuides(shapes, board);
+    if (!drag && hover) shapes.push(...hoverShapes(hover));
     paged.overlaySignals.setToolPreviews(shapes as never);
   };
 
@@ -250,13 +449,17 @@ export function createArtboardHandler(): GestureHandler {
     onActivate(p) {
       paged = p;
       unsubscribe?.();
-      unsubscribe = artboardSelectionOf(p.client).subscribe(draw);
+      unsubscribe = artboardSelectionOf(p.client).subscribe(() => {
+        publish();
+        draw();
+      });
       void read();
     },
     onDeactivate(reason) {
       if (reason === "suspend") return;
       drag = null;
       live = null;
+      hover = null;
       guides = { x: null, y: null };
       unsubscribe?.();
       unsubscribe = null;
@@ -264,6 +467,7 @@ export function createArtboardHandler(): GestureHandler {
     },
     onPointerDown(e: CanvasPointerEvent) {
       if (!paged || e.button !== 0) return;
+      hover = null;
       const at = e.docPoint;
       const sel = selected();
       const grab = pxToPt(paged, GRAB_PX);
@@ -306,11 +510,25 @@ export function createArtboardHandler(): GestureHandler {
       draw();
     },
     onPointerMove(e: CanvasPointerEvent) {
-      if (!paged || !drag) return;
+      if (!paged) return;
+      if (!drag) {
+        // Before a press: what it would do here, move or resize.
+        const next = partAt(e.docPoint);
+        const same =
+          next?.kind === hover?.kind &&
+          next?.board.pageId === hover?.board.pageId &&
+          (next?.kind !== "handle" ||
+            (hover?.kind === "handle" && next.handle === hover.handle));
+        if (same) return;
+        hover = next;
+        draw();
+        return;
+      }
       if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
       let dx = e.docPoint[0] - drag.start[0];
       let dy = e.docPoint[1] - drag.start[1];
-      const tol = pxToPt(paged, SNAP_PX);
+      // Snapping off: no tolerance, so no edge pulls the board.
+      const tol = snapping() ? pxToPt(paged, SNAP_PX) : -1;
       const b = drag.board;
       if (drag.kind === "move") {
         if (e.modifiers.shift) {
@@ -362,6 +580,8 @@ export function createArtboardHandler(): GestureHandler {
     onKey(e: KeyboardEvent) {
       if (!paged) return;
       if (e.key === "Escape") {
+        // A drag ends with nothing written (an Alt-drag creates no board);
+        // without one, the board is deselected.
         if (drag) endDrag();
         else selection()?.set(null);
         return;
@@ -392,5 +612,16 @@ export function createArtboardHandler(): GestureHandler {
         );
       }
     },
+    cursorAt(e: CanvasPointerEvent): CursorSpec | undefined {
+      const part = partAt(e.docPoint);
+      if (!part) return undefined;
+      return part.kind === "handle"
+        ? HANDLE_CURSOR[part.handle]
+        : { kind: "css", token: "move" };
+    },
+    modifierHints: [
+      { keys: ["alt"], label: t(ARTBOARD_TOOL.duplicate) },
+      { keys: ["shift"], label: t(ARTBOARD_TOOL.oneAxis) },
+    ],
   };
 }

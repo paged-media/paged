@@ -27,6 +27,10 @@
 import type { ToolSettings } from "@paged-media/shell";
 
 import {
+  ARTBOARD_OPTION_DEFAULTS,
+  ARTBOARD_TOOL_ID,
+} from "./handlers/artboard-tool";
+import {
   EYEDROPPER_DEFAULTS,
   EYEDROPPER_TOOL_ID,
 } from "./handlers/eyedropper-tool";
@@ -46,4 +50,5 @@ export const TOOL_OPTION_DEFAULTS: Readonly<Record<string, ToolSettings>> = {
   "paged.tool.smooth": { tolerance: DEFAULT_TOLERANCE_PT },
   [GRADIENT_SWATCH_TOOL_ID]: { spread: 0 },
   [EYEDROPPER_TOOL_ID]: { ...EYEDROPPER_DEFAULTS },
+  [ARTBOARD_TOOL_ID]: { ...ARTBOARD_OPTION_DEFAULTS },
 };

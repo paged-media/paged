@@ -49,10 +49,27 @@ export { createEllipseHandler } from "./handlers/ellipse-tool";
 export { createGradientFeatherHandler } from "./handlers/gradient-feather-tool";
 export { createGradientSwatchHandler } from "./handlers/gradient-tool";
 export { createLineHandler } from "./handlers/line-tool";
-export { createPageHandler } from "./handlers/page-tool";
+export { createPageHandler, PAGE_TOOL_ID } from "./handlers/page-tool";
+// Direct Layout 09.04 — the page the Page tool acts on, and the writes it
+// shares with the host's bar controls.
+export {
+  insertPageAfterMutation,
+  PAGE_PRESETS,
+  pageFolio,
+  pagePresetOf,
+  pageToolOf,
+  presetSize,
+  resizePageMutation,
+  type PageToolState,
+  type PageToolStore,
+  type PageToolSummary,
+} from "./pages/page-tool-state";
 // Engine ADR 1011 — artboards: the tool, the shared selection and the
 // geometry the Artboards panel and export per artboard use.
-export { createArtboardHandler } from "./handlers/artboard-tool";
+export {
+  ARTBOARD_TOOL_ID,
+  createArtboardHandler,
+} from "./handlers/artboard-tool";
 export {
   artboardSelectionOf,
   type ArtboardSelection,

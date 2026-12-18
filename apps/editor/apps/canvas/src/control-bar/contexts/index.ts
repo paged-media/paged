@@ -26,6 +26,7 @@ import { freeTransformContribution } from "./free-transform";
 import { groupContribution } from "./group";
 import { lockedContribution } from "./locked";
 import { multipleContribution } from "./multiple";
+import { pageToolsContribution } from "./page-tools";
 import { pictureContribution } from "./picture";
 import { placingContribution } from "./placing";
 import { selectionContribution } from "./selection";
@@ -48,6 +49,7 @@ export function objectContextContributions(): BarContribution {
     // pages and artboards.
     typeToolContribution(),
     frameToolsContribution(),
+    pageToolsContribution(),
   ];
   return {
     groups: parts.flatMap((p) => p.groups),

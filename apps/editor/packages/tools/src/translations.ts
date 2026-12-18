@@ -27,5 +27,6 @@ import de from "../locales/de.json" with { type: "json" };
 import "./messages";
 import "./handlers/frame-options";
 import "./handlers/next-drag";
+import "./pages/messages";
 
 defineTranslations("de", de);

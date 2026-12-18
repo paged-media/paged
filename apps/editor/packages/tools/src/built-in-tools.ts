@@ -69,8 +69,16 @@ import {
   createPolygonHandler,
   POLYGON_OPTION_FIELDS,
 } from "./handlers/polygon-tool";
-import { createArtboardHandler } from "./handlers/artboard-tool";
-import { createPageHandler } from "./handlers/page-tool";
+import {
+  ARTBOARD_OPTION_FIELDS,
+  ARTBOARD_TOOL_ID,
+  createArtboardHandler,
+} from "./handlers/artboard-tool";
+import {
+  createPageHandler,
+  PAGE_OPTION_FIELDS,
+  PAGE_TOOL_ID,
+} from "./handlers/page-tool";
 import {
   createPencilHandler,
   PENCIL_OPTION_FIELDS,
@@ -138,6 +146,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     // Editor-ops — click arms, Alt+click inserts after, drag resizes,
     // Delete removes the armed page (engine ops landed, protocol v24).
     gesture: createPageHandler,
+    // Direct Layout 09.04 — the page it acts on, "7 of 96"; the size,
+    // master and Insert after are the host's bar controls.
+    options: { toolId: PAGE_TOOL_ID, fields: PAGE_OPTION_FIELDS },
   },
   {
     // Engine ADR 1011 — pages as artboards placed freely on the canvas.
@@ -152,6 +163,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "selection",
     cluster: "select",
     gesture: createArtboardHandler,
+    // Direct Layout 09.05 — the selected board's name and Snap to boards;
+    // X, Y and the size are the host's bar controls.
+    options: { toolId: ARTBOARD_TOOL_ID, fields: ARTBOARD_OPTION_FIELDS },
   },
   // STUB — the Gap tool resizes the WHITESPACE between neighbouring
   // frames, which needs a neighbourhood solver on top of `resizeFrame`
