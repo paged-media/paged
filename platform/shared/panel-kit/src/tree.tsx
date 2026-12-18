@@ -194,31 +194,101 @@ export function visibleTreeRows<N extends TreeNode>(
   return out;
 }
 
+/** How a selection gesture changes the selection: `replace` it, or
+ *  `toggle` the row in and out of it (Shift, Cmd or Ctrl held). */
+export type TreeSelectMode = "replace" | "toggle";
+
+/** The scroll offset that shows row `index` in a `viewportPx` window of
+ *  rows `rowPx` high: unchanged when the row is in view already. */
+export function scrollToShowRow(
+  index: number,
+  scrollTop: number,
+  viewportPx: number,
+  rowPx: number,
+): number {
+  const top = index * rowPx;
+  const bottom = top + rowPx;
+  if (top < scrollTop) return top;
+  if (bottom > scrollTop + viewportPx) return Math.max(0, bottom - viewportPx);
+  return scrollTop;
+}
+
+/** `expanded` with every ancestor of `id` open (by `parentOf`); the same
+ *  map when each already is (`isOpen`, by default an explicit `true`). */
+export function revealPath(
+  expanded: ReadonlyMap<string, boolean>,
+  parentOf: (id: string) => string | null | undefined,
+  id: string,
+  isOpen: (id: string) => boolean = (p) => expanded.get(p) === true,
+): ReadonlyMap<string, boolean> {
+  let next: Map<string, boolean> | null = null;
+  for (let p = parentOf(id); p; p = parentOf(p)) {
+    if (isOpen(p)) continue;
+    next ??= new Map(expanded);
+    next.set(p, true);
+  }
+  return next ?? expanded;
+}
+
 export interface VirtualTreeProps<N extends TreeNode> {
   /** The tree's name, in words ("Structure"). */
   label: string;
   nodes: readonly N[];
   /** The selected node (controlled); kept while a filter hides it. */
   selectedId?: string | null;
-  /** Enter, Space or a click on a row. */
-  onSelect?: (id: string, node: N | null) => void;
+  /** Several selected nodes (controlled), in selection order; the tree
+   *  is then `aria-multiselectable`, and Shift, Cmd or Ctrl with a click,
+   *  Enter or Space toggles a row (`mode` "toggle"). Wins over
+   *  `selectedId`. */
+  selectedIds?: readonly string[];
+  /** Enter, Space or a click on a selectable row. */
+  onSelect?: (id: string, node: N | null, mode: TreeSelectMode) => void;
+  /** Whether a node can be selected (default: every one). A row that
+   *  cannot carries no `aria-selected`; Enter or Space opens or closes it. */
+  selectable?: (node: N) => boolean;
   /** Show only the rows whose name contains this (and their ancestors). */
   filter?: string;
-  /** Rows start expanded (default true). */
-  defaultExpanded?: boolean;
-  /** Row height and viewport height, px (defaults 24 and 320). */
+  /** Whether rows start expanded: one answer for all (default true) or
+   *  one per node. */
+  defaultExpanded?: boolean | ((node: N) => boolean);
+  /** Reveal the selection: when its first node changes (a selection made
+   *  elsewhere, on a canvas), open its ancestors, make it the active row
+   *  and scroll it into view. Default true. */
+  revealSelection?: boolean;
+  /** Row height, px (default 24). */
   rowHeight?: number;
-  height?: number;
+  /** Viewport height, px (default 320), or `fill`: as high as the tree's
+   *  box, measured (its container sets that height). */
+  height?: number | "fill";
   /** Rows rendered beyond the viewport on each side (default 6). */
   overscan?: number;
   /** A row's content (default its label). */
   renderRow?: (row: TreeRow<N>) => React.ReactNode;
+  /** A row's accessible name (default its label with its parentage);
+   *  null names it by its content (WCAG 2.5.3, the label in the name). */
+  rowName?: (row: TreeRow<N>) => string | null;
+  /** More attributes for a row (`data-*`, for styling and tests). */
+  rowAttrs?: (row: TreeRow<N>) => Record<string, string | undefined>;
+  /** The expand toggle's glyph (default a triangle). */
+  renderToggle?: (expanded: boolean) => React.ReactNode;
+  /** Escape in the tree: the host takes the focus back (to its canvas).
+   *  Unset, Escape is not the tree's. In the editor the Escape arbiter
+   *  decides first; the tree's handler there defers to this. */
+  onEscape?: () => void;
+  /** The ids of the rows the window draws, each time they change: what a
+   *  host reads per row (lock, page) is read for these only. */
+  onWindow?: (ids: readonly string[]) => void;
   /** A `data-*` attribute for tests on the tree. */
   attr?: string;
+  /** Classes on the tree (its place in a `fill` layout). */
+  className?: string;
 }
 
 const domId = (base: string, id: string) =>
   `${base}-${Array.from(id, (c) => c.charCodeAt(0).toString(36)).join("_")}`;
+
+/** Rows drawn where nothing has a height (a DOM without layout). */
+const FALLBACK_ROWS = 40;
 
 /** A windowed tree of parent-id nodes (see the module header). */
 export function VirtualTree<N extends TreeNode>(
@@ -226,35 +296,84 @@ export function VirtualTree<N extends TreeNode>(
 ): React.ReactElement {
   const strings = useStrings();
   const rowHeight = props.rowHeight ?? 24;
-  const height = props.height ?? 320;
+  const fill = props.height === "fill";
   const overscan = props.overscan ?? 6;
-  const defaultExpanded = props.defaultExpanded ?? true;
   const base = React.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const ref = React.useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = React.useState(0);
-  // Expansion as the ids that differ from the default.
-  const [toggled, setToggled] = React.useState<ReadonlySet<string>>(
-    () => new Set<string>(),
-  );
+  const [measured, setMeasured] = React.useState(0);
+  // Expansion the user (or a reveal) set; the rest is the default.
+  const [expanded, setExpandedMap] = React.useState<
+    ReadonlyMap<string, boolean>
+  >(() => new Map());
   const [activeId, setActiveId] = React.useState<string | null>(null);
+  const height =
+    typeof props.height === "number"
+      ? props.height
+      : fill && measured > 0
+        ? measured
+        : fill
+          ? FALLBACK_ROWS * rowHeight
+          : 320;
 
   const rows = buildTreeRows(props.nodes, strings.t(M.unattached));
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const isExpanded = (id: string) => defaultExpanded !== toggled.has(id);
+  const opensByDefault = (id: string): boolean => {
+    const node = byId.get(id)?.node;
+    const d = props.defaultExpanded ?? true;
+    if (typeof d === "boolean") return d;
+    // The orphan group (no node) is open to start with.
+    return node == null ? true : d(node);
+  };
+  const isExpanded = (id: string, map = expanded) =>
+    map.get(id) ?? opensByDefault(id);
   const query = (props.filter ?? "").trim().toLocaleLowerCase();
-  const visible = visibleTreeRows(
-    rows,
-    isExpanded,
+  const matches =
     query === ""
       ? undefined
-      : (r) => r.label.toLocaleLowerCase().includes(query),
-  );
+      : (r: TreeRow<N>) => r.label.toLocaleLowerCase().includes(query);
+  const visible = visibleTreeRows(rows, (id) => isExpanded(id), matches);
   const indexOf = new Map(visible.map((r, i) => [r.id, i]));
+  const multi = props.selectedIds !== undefined;
+  const selectedList: readonly string[] =
+    props.selectedIds ?? (props.selectedId != null ? [props.selectedId] : []);
+  const selected = new Set(selectedList);
+  const canSelect = (row: TreeRow<N>) =>
+    row.node === null || (props.selectable?.(row.node) ?? true);
+  const parentOf = (id: string) => byId.get(id)?.parentId ?? null;
+
+  // A selection made elsewhere opens the way to its row, makes it the
+  // active row and scrolls it into view: adjusted during render, the way
+  // React adjusts state to a changed input. A selection the tree does not
+  // hold yet (its nodes still loading) waits for them.
+  const firstSelected = selectedList[0] ?? null;
+  const [seenSelection, setSeenSelection] = React.useState<string | null>(null);
+  if (
+    props.revealSelection !== false &&
+    firstSelected !== null &&
+    seenSelection !== firstSelected &&
+    byId.has(firstSelected)
+  ) {
+    setSeenSelection(firstSelected);
+    const open = revealPath(expanded, parentOf, firstSelected, (id) =>
+      isExpanded(id),
+    );
+    if (open !== expanded) setExpandedMap(open);
+    setActiveId(firstSelected);
+    const index = visibleTreeRows(
+      rows,
+      (id) => isExpanded(id, open),
+      matches,
+    ).findIndex((r) => r.id === firstSelected);
+    if (index >= 0)
+      setScrollTop(scrollToShowRow(index, scrollTop, height, rowHeight));
+  }
+
   // The active row: the one set, else the selection, else the first.
   const active =
     (activeId !== null && indexOf.has(activeId) ? activeId : null) ??
-    (props.selectedId != null && indexOf.has(props.selectedId)
-      ? props.selectedId
+    (firstSelected !== null && indexOf.has(firstSelected)
+      ? firstSelected
       : null) ??
     visible[0]?.id ??
     null;
@@ -269,6 +388,7 @@ export function VirtualTree<N extends TreeNode>(
     return out;
   };
   const nameOf = (row: TreeRow<N>) => {
+    if (props.rowName) return props.rowName(row);
     const path = ancestorsOf(row.id)
       .reverse()
       .map((a) => a.label)
@@ -278,27 +398,34 @@ export function VirtualTree<N extends TreeNode>(
       : strings.t(M.within, { name: row.label, path });
   };
 
+  // The DOM scroll follows the state (a key moved the active row, a
+  // selection was revealed).
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && Math.abs(el.scrollTop - scrollTop) > 1) el.scrollTop = scrollTop;
+  }, [scrollTop]);
+
+  // A `fill` tree's height, from layout.
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!fill || !el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setMeasured(el.clientHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fill]);
+
   /** Make `id` the active row and scroll it into the viewport. */
   const activate = (id: string) => {
     setActiveId(id);
     const i = indexOf.get(id);
-    const el = ref.current;
-    if (i === undefined || !el) return;
-    const top = i * rowHeight;
-    let next = el.scrollTop;
-    if (top < next) next = top;
-    else if (top + rowHeight > next + height) next = top + rowHeight - height;
-    if (next !== el.scrollTop) {
-      el.scrollTop = next;
-      setScrollTop(next);
-    }
+    if (i === undefined) return;
+    setScrollTop((top) => scrollToShowRow(i, top, height, rowHeight));
   };
   const setExpanded = (id: string, open: boolean) => {
     if (isExpanded(id) === open) return;
-    const next = new Set(toggled);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setToggled(next);
+    const next = new Map(expanded);
+    next.set(id, open);
+    setExpandedMap(next);
     // Collapsing an ancestor of the active row makes it the active row.
     if (
       !open &&
@@ -307,9 +434,23 @@ export function VirtualTree<N extends TreeNode>(
     )
       setActiveId(id);
   };
-  const select = (row: TreeRow<N>) => props.onSelect?.(row.id, row.node);
+  const modeOf = (e: {
+    shiftKey: boolean;
+    metaKey: boolean;
+    ctrlKey: boolean;
+  }) =>
+    multi && (e.shiftKey || e.metaKey || e.ctrlKey) ? "toggle" : "replace";
+  const select = (row: TreeRow<N>, mode: TreeSelectMode) =>
+    props.onSelect?.(row.id, row.node, mode);
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      if (!props.onEscape) return;
+      props.onEscape();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (active === null) return;
     const i = indexOf.get(active)!;
     const row = visible[i]!;
@@ -341,7 +482,9 @@ export function VirtualTree<N extends TreeNode>(
         break;
       case "Enter":
       case " ":
-        select(row);
+        if (canSelect(row)) select(row, modeOf(e));
+        else if (row.hasChildren && query === "")
+          setExpanded(row.id, !expanded);
         break;
       default:
         handled = false;
@@ -357,7 +500,23 @@ export function VirtualTree<N extends TreeNode>(
     visible.length,
     Math.ceil((scrollTop + height) / rowHeight) + overscan,
   );
-  const windowed = visible.slice(first, last);
+  // The active row stays in the DOM (`aria-activedescendant` names it)
+  // even when the wheel scrolled it out of the window.
+  const activeIndex = active === null ? -1 : (indexOf.get(active) ?? -1);
+  const indices: number[] = [];
+  if (activeIndex >= 0 && activeIndex < first) indices.push(activeIndex);
+  for (let i = first; i < last; i++) indices.push(i);
+  if (activeIndex >= last) indices.push(activeIndex);
+  const windowed = indices.map((i) => ({ row: visible[i]!, index: i }));
+
+  // The host hears which rows are drawn, when that changes.
+  const windowKey = JSON.stringify(windowed.map((w) => w.row.id));
+  const notifyWindow = React.useEffectEvent((ids: readonly string[]) =>
+    props.onWindow?.(ids),
+  );
+  React.useEffect(() => {
+    notifyWindow(JSON.parse(windowKey) as string[]);
+  }, [windowKey]);
 
   const attr = props.attr ? { [props.attr]: "" } : {};
   return (
@@ -366,14 +525,16 @@ export function VirtualTree<N extends TreeNode>(
       ref={ref}
       role="tree"
       aria-label={props.label}
+      aria-multiselectable={multi ? true : undefined}
       tabIndex={0}
       aria-activedescendant={active === null ? undefined : domId(base, active)}
       data-tree-rows={visible.length}
+      className={props.className}
       onKeyDown={onKeyDown}
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       style={{
         position: "relative",
-        height,
+        ...(fill ? { minHeight: 0, maxHeight: "100%" } : { height }),
         overflowY: "auto",
         font: `12px/1.4 ${font.sans}`,
         color: color.fg,
@@ -383,32 +544,35 @@ export function VirtualTree<N extends TreeNode>(
         role="presentation"
         style={{ position: "relative", height: visible.length * rowHeight }}
       >
-        {windowed.map((row, k) => {
+        {windowed.map(({ row, index }) => {
           const expanded =
             row.hasChildren && (query !== "" || isExpanded(row.id));
-          const selected = props.selectedId === row.id;
+          const selectable = canSelect(row);
+          const isSelected = selectable && selected.has(row.id);
+          const name = nameOf(row);
           return (
             <div
               key={row.id}
+              {...props.rowAttrs?.(row)}
               id={domId(base, row.id)}
               role="treeitem"
               aria-level={row.depth + 1}
               aria-expanded={row.hasChildren ? expanded : undefined}
-              aria-selected={selected}
+              aria-selected={selectable ? isSelected : undefined}
               aria-setsize={row.setSize}
               aria-posinset={row.posInSet}
-              aria-label={nameOf(row)}
+              aria-label={name ?? undefined}
               data-tree-row={row.id}
               data-tree-orphans={row.id === ORPHAN_GROUP_ID ? "" : undefined}
               data-active={row.id === active ? "true" : undefined}
-              onClick={() => {
+              onClick={(e) => {
                 ref.current?.focus();
                 setActiveId(row.id);
-                select(row);
+                if (selectable) select(row, modeOf(e));
               }}
               style={{
                 position: "absolute",
-                top: (first + k) * rowHeight,
+                top: index * rowHeight,
                 left: 0,
                 right: 0,
                 height: rowHeight,
@@ -416,9 +580,10 @@ export function VirtualTree<N extends TreeNode>(
                 alignItems: "center",
                 gap: 4,
                 paddingLeft: 4 + row.depth * 14,
+                paddingRight: 4,
                 boxSizing: "border-box",
                 cursor: "default",
-                background: selected ? color.primarySoft : undefined,
+                background: isSelected ? color.primarySoft : undefined,
                 outline:
                   row.id === active ? `1px solid ${color.primary}` : undefined,
                 outlineOffset: -1,
@@ -437,14 +602,25 @@ export function VirtualTree<N extends TreeNode>(
                 style={{
                   width: 12,
                   flex: "none",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                   color: color.mutedFg,
                   cursor: row.hasChildren ? "pointer" : "default",
                 }}
               >
-                {row.hasChildren ? (expanded ? "▾" : "▸") : ""}
+                {row.hasChildren
+                  ? props.renderToggle
+                    ? props.renderToggle(expanded)
+                    : expanded
+                      ? "▾"
+                      : "▸"
+                  : ""}
               </span>
               <span
                 style={{
+                  flex: "1 1 auto",
+                  minWidth: 0,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
