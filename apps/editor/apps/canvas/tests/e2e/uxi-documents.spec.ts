@@ -28,6 +28,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { dialogs, save as saveDriver } from "../drivers";
 import { loadViaFileInput, openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 import { dumpDoc } from "./harness/model-dump";
@@ -127,14 +128,26 @@ async function openFixture(page: Page): Promise<void> {
     .toBe("new");
 }
 
-async function save(page: Page): Promise<void> {
-  const download = page.waitForEvent("download");
-  await page.evaluate(() =>
+const runSave = (page: Page) =>
+  page.evaluate(() =>
     (globalThis as unknown as Win).__canvas.registries.commands.invoke(
       "paged.file.savePaged",
     ),
   );
-  await download;
+
+/** Save (.paged) of the imported fixture: Save a working copy asks where
+ *  first, and the answer under automation is a download. */
+async function save(page: Page): Promise<void> {
+  await saveDriver.downloadPaged(page, () => runSave(page));
+}
+
+/** Couldn't update file (Direct Layout 13.12): a write the document's file
+ *  refused downloads nothing behind the person's back; the dialog says
+ *  where the work is. Closed here, so the header can be asked. */
+const CONFLICT = "Couldn't update file";
+async function saveToRefusingFile(page: Page): Promise<void> {
+  await runSave(page);
+  await dialogs.answer(page, CONFLICT, "Close");
 }
 
 const status = (page: Page) => page.locator("[data-save-status]");
@@ -157,7 +170,8 @@ test.describe("the save status says what a save did (editor ADR 1203)", () => {
     const before = await model(page);
     const depth = await undoDepth(page);
     // The file the document saves back to refuses the write: the local
-    // library commit and the download land, the target does not.
+    // library commit lands, the target does not, and nothing is downloaded
+    // in its place (13.12).
     await page.evaluate(() => {
       const w = globalThis as unknown as Win;
       w.__kinds = [];
@@ -175,7 +189,7 @@ test.describe("the save status says what a save did (editor ADR 1203)", () => {
         },
       });
     });
-    await save(page);
+    await saveToRefusingFile(page);
     await expect(status(page)).toHaveAttribute("data-save-state", "not-synced");
     await expect(status(page)).toHaveAttribute(
       "aria-label",
@@ -225,7 +239,7 @@ test.describe("the save status says what a save did (editor ADR 1203)", () => {
         },
       });
     });
-    await save(page);
+    await saveToRefusingFile(page);
     await expect(status(page)).toHaveAttribute("data-save-state", "not-synced");
     await status(page).click();
     await page.locator("[data-save-retry]").click();
@@ -356,7 +370,12 @@ test.describe("the recovery journal offers unsaved work back (editor ADR 1204)",
     await expect(page.getByTestId("recovery-dialog")).toBeVisible({
       timeout: 30_000,
     });
+    // Discard asks once more, naming what is lost (Direct Layout 13.03).
     await page.getByTestId("recovery-discard").click();
+    await page
+      .getByRole("alertdialog", { name: /^Discard the recovered copy of / })
+      .getByRole("button", { name: /^Discard \d+ changes?$/ })
+      .click();
     await expect(page.getByTestId("recovery-dialog")).toBeHidden();
     // A fresh load of the page: the old one's session is gone, its lock
     // with it.
