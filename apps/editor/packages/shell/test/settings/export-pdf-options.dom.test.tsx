@@ -87,6 +87,8 @@ function fakeClient(
   const client = {
     subscribe: () => () => {},
     onSaved: () => () => {},
+    // The colour profiles the engine holds (none here).
+    colorProfileNames: () => [],
     collection: async () => [],
     documentStats: async () => null,
     documentMeta: async () => ({

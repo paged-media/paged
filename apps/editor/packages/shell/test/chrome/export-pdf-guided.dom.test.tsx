@@ -101,6 +101,8 @@ function fakeClient(over: Partial<Record<string, unknown>> = {}): Fake {
   fake.client = {
     subscribe: () => () => {},
     onSaved: () => () => {},
+    // The colour profiles the engine holds (none here).
+    colorProfileNames: () => [],
     collection: async (name: string) => collections[name] ?? [],
     documentStats: async () => ({ overset_stories: 1 }),
     documentMeta: async () => ({
