@@ -18,6 +18,7 @@
  */
 
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -62,6 +63,7 @@ import {
 import { acceleratorLookup, prettyKey } from "./accelerators";
 import { fitMenus, useMenuBarFit } from "./more";
 import { useMenuReveal, type MenuRevealRequest } from "./reveal";
+import { WhyNote, whyIdOf } from "./why";
 import {
   buildMenuTree,
   commandNamespaceIs,
@@ -655,10 +657,14 @@ function renderLeaf(
     : ctx.applicability(item);
   const inapplicable = verdict.state !== "here";
   const greyed = Boolean(item.disabled) || inapplicable;
+  // The reason is a DOM note the row is described by (§32), beside the
+  // tooltip a pointer reads.
+  const whyId = whyIdOf("menu", [...at, item.command].join("/"));
   const why =
     inapplicable && !item.disabled && verdict.reason
       ? {
           title: verdict.reason,
+          "aria-describedby": whyId,
           "aria-disabled": true as const,
           // Greyed like a disabled item (specs and the menu's style read
           // `data-disabled`), yet still under the pointer for its tooltip.
@@ -718,33 +724,37 @@ function renderLeaf(
     // is aria-checked="mixed" with a dash.
     const on = checkedState(item, ctx.state);
     return (
-      <DropdownMenuCheckboxItem
-        key={item.command}
+      <Fragment key={item.command}>
+        <DropdownMenuCheckboxItem
+          disabled={radixDisabled}
+          checked={on === "mixed" ? "indeterminate" : on}
+          onSelect={onSelect}
+          {...why}
+          {...reveal}
+        >
+          {displayLabel(item, ctx)}
+          {trailing}
+        </DropdownMenuCheckboxItem>
+        {why.title && <WhyNote id={whyId} text={why.title} />}
+      </Fragment>
+    );
+  }
+  return (
+    <Fragment key={item.command}>
+      <DropdownMenuItem
         disabled={radixDisabled}
-        checked={on === "mixed" ? "indeterminate" : on}
         onSelect={onSelect}
         {...why}
         {...reveal}
       >
+        {iconSlot}
         {displayLabel(item, ctx)}
+        {/* E2 — the accelerator column; a seam shows `soon` instead, since
+            a blank column beside a greyed item reads as a missing key. */}
         {trailing}
-      </DropdownMenuCheckboxItem>
-    );
-  }
-  return (
-    <DropdownMenuItem
-      key={item.command}
-      disabled={radixDisabled}
-      onSelect={onSelect}
-      {...why}
-      {...reveal}
-    >
-      {iconSlot}
-      {displayLabel(item, ctx)}
-      {/* E2 — the accelerator column; a seam shows `soon` instead, since
-          a blank column beside a greyed item reads as a missing key. */}
-      {trailing}
-    </DropdownMenuItem>
+      </DropdownMenuItem>
+      {why.title && <WhyNote id={whyId} text={why.title} />}
+    </Fragment>
   );
 }
 

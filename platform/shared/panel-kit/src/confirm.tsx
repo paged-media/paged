@@ -319,6 +319,10 @@ export type ConfirmButtonProps = {
   recheck?: () => string | null | Promise<string | null>;
   /** The action, run from the confirmation. */
   onConfirm: () => void;
+  /** Why it cannot act now, in words: it stays focusable,
+   *  `aria-disabled`, described by the reason, and asks nothing (as
+   *  `IconButton`'s `unavailable`, Direct Layout §32). */
+  unavailable?: string | null;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;
 
 /** A button for one action that cannot be undone, and its confirmation
@@ -334,19 +338,29 @@ export function ConfirmButton(props: ConfirmButtonProps): React.ReactElement {
     recheck,
     onConfirm,
     style,
+    unavailable,
     ...rest
   } = props;
   const confirm = useConfirm({ target });
   const on = confirm.armed !== null;
+  const whyId = React.useId();
+  const off = unavailable != null && unavailable !== "";
+  const described = [rest["aria-describedby"], off ? whyId : undefined]
+    .filter(Boolean)
+    .join(" ");
   return (
     <>
       <button
         type="button"
         {...rest}
+        aria-disabled={off ? true : rest["aria-disabled"]}
+        aria-describedby={described === "" ? undefined : described}
+        data-unavailable={off ? "" : undefined}
         data-armed={on ? "true" : "false"}
         aria-expanded={on}
         style={on ? { ...style, color: status.error } : style}
         onClick={(e) =>
+          !off &&
           confirm.confirm(
             "confirm",
             onConfirm,
@@ -362,6 +376,11 @@ export function ConfirmButton(props: ConfirmButtonProps): React.ReactElement {
       >
         {label}
       </button>
+      {off ? (
+        <span id={whyId} hidden data-unavailable-reason="">
+          {unavailable}
+        </span>
+      ) : null}
       {confirm.dialogFor("confirm")}
     </>
   );
