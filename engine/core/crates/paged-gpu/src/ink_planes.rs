@@ -131,22 +131,12 @@ impl Coverage<'_> {
     }
 }
 
-/// How much of a spot ink a paint carries: the heaviest channel of the
-/// paint (the alternate × the use's tint) over the heaviest channel of
-/// the alternate at full strength. 0 for a spot whose alternate is
-/// paper.
-fn spot_tint_8(paint_cmyk: [f32; 4], alt: [u8; 4]) -> u16 {
-    let alt_max = alt
-        .iter()
-        .map(|v| *v as f32 / 255.0)
-        .fold(0.0_f32, f32::max);
-    let tint = if alt_max <= f32::EPSILON {
-        0.0
-    } else {
-        let [c, m, y, k] = paint_cmyk;
-        (c.max(m).max(y).max(k) / alt_max).clamp(0.0, 1.0)
-    };
-    (tint * 255.0).round() as u16
+/// How much of a spot ink a paint carries, 8-bit: [`SpotInk::tint_of`]
+/// (engine ADR 1391 — the one rule the plate view reads too).
+///
+/// [`SpotInk::tint_of`]: paged_compose::display_list::SpotInk::tint_of
+fn spot_tint_8(paint_cmyk: [f32; 4], ink: &paged_compose::SpotInk) -> u16 {
+    (ink.tint_of(paint_cmyk) * 255.0).round() as u16
 }
 
 fn ink_8(v: f32) -> u16 {
@@ -173,7 +163,7 @@ pub(crate) fn splat_cmyk_draw(
         if let Some(ink) = list.spot_ink(SpotInkId(spot_id)) {
             let idx = spot_id as usize;
             planes.ensure_spot_plane(idx, ink.cmyk_alternate);
-            let tint = spot_tint_8([c, m, y, k], ink.cmyk_alternate);
+            let tint = spot_tint_8([c, m, y, k], ink);
             for (t_idx, a) in cov.covered(pw, ph) {
                 let add = (tint * a + 127) / 255;
                 let plane = &mut planes.spots[idx];
@@ -277,7 +267,7 @@ pub(crate) fn compose_overprint(
         if let Some(ink) = list.spot_ink(SpotInkId(spot_id)) {
             let idx = spot_id as usize;
             p.ensure_spot_plane(idx, ink.cmyk_alternate);
-            let tint = spot_tint_8([c, m, y, k], ink.cmyk_alternate);
+            let tint = spot_tint_8([c, m, y, k], ink);
             for (t_idx, a) in cov.covered(w.min(p.w), h.min(p.h)) {
                 let bot = p.spots[idx][t_idx] as u16;
                 p.spots[idx][t_idx] = overprint_channel(bot, tint, a);

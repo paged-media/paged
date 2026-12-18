@@ -23,10 +23,10 @@
 
 import type { PanelContribution } from "@paged-media/shell";
 import { ColorPanel } from "./color-panel";
-import { InkManagerPanel } from "./ink-manager-panel";
 import { SwatchesPanel } from "./swatches-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
+import { InkManagerPanel } from "../lazy-panels";
 
 export const COLOR_PANELS = {
   inkManager: {

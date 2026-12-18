@@ -18,9 +18,11 @@
  */
 
 import { useEffect, useLayoutEffect } from "react";
+import type { CanvasClient } from "@paged-media/client";
 import { setDocumentSaver, setEngineRestart } from "@paged-media/shell";
 import { PAGED_FILE_SAVE_PAGED } from "../../commands/app";
 import { hostCommands, type EditorInstance } from "../instance";
+import { useSubmitGate } from "../../panels/data/template/submit-gate";
 import type { Registries } from "./types";
 
 /** The host's own wiring: its actions as commands, its restart and the
@@ -28,7 +30,11 @@ import type { Registries } from "./types";
 export function useHostWiring(
   instance: EditorInstance,
   registries: Registries,
+  client: CanvasClient | null = null,
 ): void {
+  // Direct Layout 22.19 — Submit waits for the template's required
+  // fields; read only where the host has a Submit.
+  const gate = useSubmitGate(instance.actions.submit ? client : null);
   // Editor ADR 1253 — the host's permissions, as denials, before the first
   // paint: what the host withheld is never drawn, offered or run.
   useLayoutEffect(() => {
@@ -38,13 +44,15 @@ export function useHostWiring(
   // Host actions as commands (docs/composable-editor.md §8.3): registered
   // only when the host supplies them, so a profile can place them in a
   // region (the actions bar, the header) and a feature can switch them off.
+  // Registered anew when the template's gate moves, so every view of the
+  // commands (the actions bar's Submit) re-reads its applicability.
   useEffect(() => {
-    const host = hostCommands(instance.actions, instance.scope);
+    const host = hostCommands(instance.actions, instance.scope, gate);
     const disposables = host.map((c) => registries.commands.register(c));
     return () => {
       for (const d of disposables) d.dispose();
     };
-  }, [instance, registries]);
+  }, [instance, registries, gate]);
   // The host's restart is what the engine-failure notice offers in an
   // embedded editor, which never reloads its host's page.
   useEffect(() => {

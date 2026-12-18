@@ -49,6 +49,10 @@ pub enum SceneView {
     Outline(u32),
     /// The CPU raster of an overprinting page at the scale bucket.
     OverprintRaster(u32),
+    /// The separations plate view (engine ADR 1391): the key of the plates
+    /// shown and the Ink Manager's routing, and the pictures' scale octave
+    /// as for [`SceneView::Pictures`] (0 for a page without pictures).
+    Plates(u64, u32),
 }
 
 impl SceneView {
@@ -64,10 +68,22 @@ impl SceneView {
         }
     }
 
+    /// The plate view `key` names (engine ADR 1391), whatever the mode: the
+    /// plates show overprint and knockout as printed.
+    pub fn plates(key: u64, pictures: bool, px_per_pt: f32) -> Self {
+        let octave = if pictures {
+            picture_octave(px_per_pt).to_bits()
+        } else {
+            0
+        };
+        SceneView::Plates(key, octave)
+    }
+
     /// The scale the scene is built for, when it depends on one.
     pub fn scale(self) -> Option<f32> {
         match self {
-            SceneView::Knockout => None,
+            SceneView::Knockout | SceneView::Plates(_, 0) => None,
+            SceneView::Plates(_, bits) => Some(f32::from_bits(bits)),
             SceneView::Outline(bits)
             | SceneView::OverprintRaster(bits)
             | SceneView::Pictures(bits) => Some(f32::from_bits(bits)),

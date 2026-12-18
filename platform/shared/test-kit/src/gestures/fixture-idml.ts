@@ -197,14 +197,21 @@ export const line = (self: string, a: Pt, b: Pt): string => {
 };
 
 /** A text frame threading `storyId` (a story of the spec's `stories`),
- *  with a baseline grid of its own when `o.baselineGrid` says so. */
+ *  with a baseline grid of its own when `o.baselineGrid` says so; `next`
+ *  and `previous` thread it to other frames of the story. */
 export const textFrame = (
   self: string,
   [t, l, b, r]: Box,
   storyId: string,
-  o: ItemOptions & { baselineGrid?: FrameGridOptions } = {},
+  o: ItemOptions & {
+    baselineGrid?: FrameGridOptions;
+    next?: string;
+    previous?: string;
+  } = {},
 ): string =>
   `<TextFrame Self="${self}" ParentStory="${storyId}" ContentType="TextType" ` +
+  (o.next ? `NextTextFrame="${o.next}" ` : "") +
+  (o.previous ? `PreviousTextFrame="${o.previous}" ` : "") +
   `GeometricBounds="${t} ${l} ${b} ${r}" ${attrs({ fill: "Swatch/None", ...o })}>` +
   geometry(
     [
@@ -241,6 +248,20 @@ export interface FixturePageSpec {
   items: readonly string[];
 }
 
+/** One paragraph of a fixture story: its text, or its text with the
+ *  paragraph style it applies and raw attributes for its paragraph and
+ *  character ranges (`BulletsAndNumberingListType="NumberedList"`,
+ *  `AppliedFont="Newsreader" FontStyle="Italic"`). */
+export type FixtureParagraph =
+  | string
+  | {
+      text: string;
+      /** A paragraph style's `Self`, e.g. `ParagraphStyle/Steps`. */
+      style?: string;
+      paragraphAttrs?: string;
+      characterAttrs?: string;
+    };
+
 export interface FixtureSpec {
   name: string;
   /** Page size, pt (default US Letter, 612 × 792). */
@@ -249,7 +270,18 @@ export interface FixtureSpec {
   /** Items of the master every page applies. */
   masterItems?: readonly string[];
   /** Stories, each a list of paragraphs (a text frame names one by id). */
-  stories?: ReadonlyArray<{ id: string; paragraphs: readonly string[] }>;
+  stories?: ReadonlyArray<{
+    id: string;
+    paragraphs: readonly FixtureParagraph[];
+  }>;
+  /** Raw `designmap.xml` children of the document, where InDesign writes
+   *  its `NumberingList`s and conditions. */
+  documentItems?: readonly string[];
+  /** Raw `Resources/Styles.xml` additions: paragraph styles (into the root
+   *  paragraph style group) and other elements after the groups. */
+  styles?: { paragraph?: readonly string[]; other?: readonly string[] };
+  /** Raw `Resources/Fonts.xml` content (`FontFamily` elements). */
+  fonts?: string;
   /** The CMYK working space the document declares (the designmap's
    *  `CMYKProfile`), by name only: no profile bytes travel with it. */
   cmykProfile?: string;
@@ -279,6 +311,7 @@ export function buildFixtureIdml(spec: FixtureSpec): Uint8Array {
     `<Document ${NS} Self="d" StoryList="${(spec.stories ?? []).map((st) => st.id).join(" ")}" Name="${spec.name}.indd"${spec.cmykProfile ? ` CMYKProfile="${spec.cmykProfile}"` : ""}>\n` +
     `<idPkg:Graphic src="Resources/Graphic.xml"/>\n<idPkg:Fonts src="Resources/Fonts.xml"/>\n` +
     `<idPkg:Styles src="Resources/Styles.xml"/>\n<idPkg:Preferences src="Resources/Preferences.xml"/>\n` +
+    (spec.documentItems ?? []).map((x) => `${x}\n`).join("") +
     `<idPkg:MasterSpread src="MasterSpreads/MasterSpread_um.xml"/>\n` +
     spec.pages
       .map((p) => `<idPkg:Spread src="Spreads/Spread_${p.id}.xml"/>\n`)
@@ -294,14 +327,20 @@ export function buildFixtureIdml(spec: FixtureSpec): Uint8Array {
       XML +
       `<idPkg:Story ${NS}><Story Self="${story.id}">` +
       story.paragraphs
-        .map(
-          (text, i) =>
-            `<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/$ID/[No paragraph style]">` +
-            `<CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]">` +
-            `<Content>${escapeXml(text)}</Content>` +
+        .map((p, i) => {
+          const para = typeof p === "string" ? { text: p } : p;
+          return (
+            `<ParagraphStyleRange AppliedParagraphStyle="${para.style ?? "ParagraphStyle/$ID/[No paragraph style]"}"` +
+            (para.paragraphAttrs ? ` ${para.paragraphAttrs}` : "") +
+            `>` +
+            `<CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]"` +
+            (para.characterAttrs ? ` ${para.characterAttrs}` : "") +
+            `>` +
+            `<Content>${escapeXml(para.text)}</Content>` +
             (i < story.paragraphs.length - 1 ? "<Br/>" : "") +
-            `</CharacterStyleRange></ParagraphStyleRange>`,
-        )
+            `</CharacterStyleRange></ParagraphStyleRange>`
+          );
+        })
         .join("") +
       `</Story></idPkg:Story>`,
   }));
@@ -324,7 +363,12 @@ export function buildFixtureIdml(spec: FixtureSpec): Uint8Array {
         `<Color Self="Color/Gray" Model="Process" Space="CMYK" ColorValue="0 0 0 30" Name="Gray"/>` +
         `<Swatch Self="Swatch/None" Name="None"/></idPkg:Graphic>`,
     },
-    { name: "Resources/Fonts.xml", data: empty("Fonts") },
+    {
+      name: "Resources/Fonts.xml",
+      data: spec.fonts
+        ? `${XML}<idPkg:Fonts ${NS}>${spec.fonts}</idPkg:Fonts>`
+        : empty("Fonts"),
+    },
     {
       name: "Resources/Styles.xml",
       data:
@@ -333,7 +377,10 @@ export function buildFixtureIdml(spec: FixtureSpec): Uint8Array {
         `<CharacterStyle Self="CharacterStyle/$ID/[No character style]" Name="$ID/[No character style]"/>` +
         `</RootCharacterStyleGroup><RootParagraphStyleGroup Self="rps">` +
         `<ParagraphStyle Self="ParagraphStyle/$ID/[No paragraph style]" Name="$ID/[No paragraph style]"/>` +
-        `</RootParagraphStyleGroup></idPkg:Styles>`,
+        (spec.styles?.paragraph ?? []).join("") +
+        `</RootParagraphStyleGroup>` +
+        (spec.styles?.other ?? []).join("") +
+        `</idPkg:Styles>`,
     },
     { name: "Resources/Preferences.xml", data: empty("Preferences") },
     { name: "MasterSpreads/MasterSpread_um.xml", data: master },

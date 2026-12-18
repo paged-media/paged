@@ -22,11 +22,13 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { AlignPanel } from "./align-panel";
-import { AnchoredPanel } from "../lazy-panels";
-import { FrameFittingPanel } from "./frame-fitting-panel";
-import { ObjectTransformPanel } from "./object-transform-panel";
-import { PathfinderPanel } from "./pathfinder-panel";
+import {
+  AlignPanel,
+  AnchoredPanel,
+  FrameFittingPanel,
+  ObjectTransformPanel,
+  PathfinderPanel,
+} from "../lazy-panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
@@ -45,9 +47,9 @@ export const GEOMETRY_PANELS = {
     defaultGroup: "properties",
   },
   pathfinder: {
-    // SDK Phase 5 (v1 sweep) — Pathfinder. v1 ships Union via
-    // BBox math; Subtract / Intersect / Exclude buttons exist
-    // but are disabled (need Bezier CSG, v2).
+    // Pathfinder: Combine (four shape modes previewed on the shapes,
+    // the region verbs as a gallery), Edit path, Convert (Direct Layout
+    // 18.19).
     id: "paged.pathfinder",
     get title() {
       return t(M.pathfinder);

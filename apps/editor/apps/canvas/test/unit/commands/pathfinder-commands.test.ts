@@ -18,9 +18,9 @@
  */
 
 // `paged.pathfinder.*`: the ten verbs through their runners over a recording
-// client. Shape modes: the FIRST selected object is the kept target. Region
-// verbs: `elementIds` top-to-bottom by the scene tree's paint order, not by
-// click order. Fewer than two: nothing sent. A refusal comes back in words.
+// client. Shape modes: the FRONT object by the scene tree's paint order is
+// the kept target. Region verbs: `elementIds` top-to-bottom by the same
+// order, not by click order. Fewer than two: nothing sent. A refusal comes back in words.
 
 import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
@@ -65,7 +65,7 @@ function fake(
 }
 
 describe("shape modes", () => {
-  test("Unite / Subtract / Intersect / Exclude keep the first selected and consume the rest, in one mutation", async () => {
+  test("Unite / Subtract / Intersect / Exclude keep the front object and consume the rest, in one mutation", async () => {
     covers(
       "command:paged.pathfinder.unite",
       "command:paged.pathfinder.subtract",
@@ -73,7 +73,8 @@ describe("shape modes", () => {
       "command:paged.pathfinder.exclude",
     );
     for (const kind of ["union", "subtract", "intersect", "exclude"] as const) {
-      const { deps, sent, selected } = fake([B, A, C]);
+      // Clicked back to front; painted c, a, b: b is the front.
+      const { deps, sent, selected } = fake([C, A, B]);
       expect(await runShapeMode(deps, kind, kind)).toBeNull();
       expect(selected).toEqual([[B]]);
       expect(sent).toEqual([

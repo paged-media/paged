@@ -65,3 +65,19 @@ basket, Check status and Try again for an unconfirmed request, and the receipt o
 shop's acknowledgement of this request (14.07–14.09). Export PDF shows only where the export is
 offered. Evidence: `apps/canvas/test/panels/template-progress.test.ts`,
 `apps/canvas/test/embed/checkout.dom.test.tsx`.
+
+## Amendment 2026-12-18: the host's Submit waits for the required fields
+
+Direct Layout track PN (PN-2, the brief's 22.19), see
+[ADR 1248](1248-direct-layout-decisions.md). Where the host gives the editor a Submit
+(`paged.host.submit`, [ADR 1253](1253-embedded-jobs.md)), it is offered as soon as every
+required field holds a value and nothing oversets, and until then it reads disabled with what is
+left ("Fill the 1 required field"; "Make the text fit…"). Optional fields left empty are not
+counted. The gate reads the engine's `templateFields` on every document change
+(`panels/data/template/submit-gate.ts`), and the host's commands are registered anew when it
+moves, so the actions bar re-reads it; a document without fields holds nothing back, and the
+public `@paged-media/editor` types are unchanged. An empty picture field takes a chosen photo:
+the file is placed by its name through the field's own check, then its bytes go into the
+document, so the field holds a value and the link reads embedded.
+
+- Tests: `apps/canvas/test/panels/template-submit-gate.dom.test.tsx` (`DL-22.19`).

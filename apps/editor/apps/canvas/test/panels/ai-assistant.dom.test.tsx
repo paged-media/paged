@@ -18,9 +18,10 @@
  */
 
 // AI Assistant (paged.ai-assistant, the shell's AIAssistant): Ask about
-// the open document (with what it found wrong), or build a new one from a
-// brief. There is no AI service in this lane: a request fails, and the
-// panel must say so in words.
+// the open document, or build a new one from a brief. What it checks on
+// this device is the publication's issues and a local text fit check
+// (Direct Layout 22.02), never sent. There is no AI service in this lane: a
+// request fails, and the panel must say so in words.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -30,6 +31,7 @@ import {
   setAiAvailability,
 } from "@paged-media/shell";
 
+import { usePublicationIssuesSource } from "../../src/issues/publication-issues";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { structureIdml } from "./support/structure";
@@ -40,6 +42,21 @@ afterEach(() => {
 });
 
 type H = PanelHarness<unknown>;
+
+/** The panel, with the editor's gatherer of the publication's issues. */
+function WithIssues() {
+  usePublicationIssuesSource();
+  return <AIAssistant />;
+}
+
+async function until(h: H, sel: string): Promise<HTMLElement> {
+  for (let i = 0; i < 50; i++) {
+    const el = h.root.querySelector<HTMLElement>(sel);
+    if (el) return el;
+    await h.settle();
+  }
+  throw new Error(`nothing matches ${sel}`);
+}
 
 const panel = (h: H) =>
   h.root.querySelector<HTMLElement>("[data-ai-assistant]")!;
@@ -57,17 +74,30 @@ describe("AI Assistant panel", () => {
     expect(h.view.getByRole("textbox", { name: "Brief" })).toBeTruthy();
   });
 
-  test("a document: Ask, with a diagnosis of what the document has wrong", async () => {
+  test("a document: Ask, with the publication's issues counted on this device", async () => {
     covers("panel:paged.ai-assistant");
     // The structure fixture has an image whose file is missing.
-    const h = await mountPanel(AIAssistant, {
+    const h = await mountPanel(WithIssues, {
       id: "paged.ai-assistant",
       document: structureIdml(),
     });
     expect(view(h)).toBe("ask");
-    expect(h.root.querySelector("[data-ai-diagnosis]")?.textContent).toContain(
-      "missing image",
+    const issues = await until(h, "[data-ai-issues]:not([data-ai-issues='0'])");
+    expect(issues.textContent).toContain("publication issue");
+    expect(issues.textContent).toContain("Checked on this device");
+    // The device's own diagnosis is gone from the panel: one list of
+    // issues, the publication's.
+    expect(h.root.querySelector("[data-ai-diagnosis]")).toBeNull();
+    h.registerPanel({
+      id: "paged.preflight",
+      title: "Preflight",
+      component: () => null,
+    } as never);
+    await h.click(
+      h.root.querySelector("[data-cockpit-action='ai-show-issues']")!,
     );
+    // Show issues goes where they are listed and fixed.
+    expect(h.dock()).toMatchObject({ active: "paged.preflight" });
     expect(
       h.view.getByRole("textbox", { name: "Ask the AI Assistant" }),
     ).toBeTruthy();
@@ -141,5 +171,113 @@ describe("AI Assistant panel", () => {
     expect(
       h.root.querySelector("[data-ai-unavailable]")?.textContent,
     ).toContain("not available");
+  });
+
+  test("DL-22.02 — Cancel at the review step, run the local fit check and undo a text edit. Verify that no assistant request was sent", async () => {
+    covers("panel:paged.ai-assistant");
+    setAiAvailability("available");
+    // Every request to the editor's AI service goes through fetch.
+    const sent: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      if (url.includes("/api/ai")) {
+        sent.push(url);
+        throw new Error("no AI service in this test");
+      }
+      return realFetch(input, init);
+    }) as typeof fetch;
+    try {
+      const h = await mountPanel(AIAssistant, {
+        id: "paged.ai-assistant",
+        document: "blank",
+      });
+      await h.mutate({
+        op: "insertTextFrame",
+        args: { pageId: h.handle!.pageIds[0], bounds: [100, 40, 160, 300] },
+      } as never);
+      const stories = (await h.client.collection("stories")) as {
+        selfId: string;
+      }[];
+      const storyId = stories[stories.length - 1]!.selfId;
+      await h.mutate({
+        op: "insertText",
+        args: { storyId, offset: 0, text: "The shape of paper" },
+      } as never);
+      await h.selectText(storyId, 0, 18);
+      const textOf = async () =>
+        (
+          (await h.get(`story:${storyId}`, "text")) as {
+            value?: unknown;
+          }
+        ).value;
+
+      // Ask is explicit: the request waits at the review, which shows what
+      // would leave the device, the four selected words among it.
+      await h.user.type(
+        h.view.getByRole("textbox", { name: "Ask the AI Assistant" }),
+        "Suggest three shorter headlines.",
+      );
+      await h.click(h.view.getByRole("button", { name: "Ask Claude" }));
+      const excerpt = await until(h, "[data-ai-consent-excerpt]");
+      expect(excerpt.textContent).toBe(
+        "the selected text: “The shape of paper” (4 words)",
+      );
+      expect(
+        h.root.querySelector("[data-ai-consent-scope]")?.textContent,
+      ).toContain("your request: “Suggest three shorter headlines.”");
+
+      // Cancel at the review step.
+      await h.click(
+        h.root.querySelector("[data-cockpit-action='ai-consent-cancel']")!,
+      );
+      expect(h.root.querySelector("[data-ai-consent]")).toBeNull();
+
+      // The local fit check, offline: the selected words fit.
+      const check = h.root.querySelector<HTMLElement>(
+        "[data-cockpit-action='ai-check-fit']",
+      )!;
+      expect(check.nextElementSibling?.textContent).toBe("Offline");
+      await h.click(check);
+      const fit = await until(h, "[data-ai-fit]");
+      expect(fit.getAttribute("data-ai-fit")).toBe("selection:fits");
+      expect(fit.textContent).toBe("The selected text fits its frames.");
+
+      // Undo a text edit.
+      await h.mutate({
+        op: "insertText",
+        args: { storyId, offset: 18, text: " today" },
+      } as never);
+      expect(await textOf()).toBe("The shape of paper today");
+      const undone = await h.client.undo();
+      expect(undone.kind).toBe("undoApplied");
+      expect(await textOf()).toBe("The shape of paper");
+
+      // A review made for one selection does not survive another: it is
+      // withdrawn, and says nothing was sent.
+      await h.user.type(
+        h.view.getByRole("textbox", { name: "Ask the AI Assistant" }),
+        "Make it shorter.",
+      );
+      await h.click(h.view.getByRole("button", { name: "Ask Claude" }));
+      await until(h, "[data-ai-consent]");
+      await h.selectText(storyId, 4, 9);
+      await until(h, "[data-ai-review-withdrawn]");
+      expect(h.root.querySelector("[data-ai-consent]")).toBeNull();
+
+      // No assistant request was sent.
+      await h.settle();
+      expect(sent).toEqual([]);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   });
 });

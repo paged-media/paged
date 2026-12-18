@@ -51,7 +51,8 @@ pub use resource_provider::{
 
 #[cfg(feature = "cpu")]
 pub use pipeline::{
-    render, render_built_page, render_built_page_region, render_document, separate_built_page,
+    render, render_built_page, render_built_page_region, render_document, render_list_region,
+    separate_built_page, separate_built_page_routed,
 };
 
 // Prepress: the CPU rasterizer's ink separation. Re-exported so the

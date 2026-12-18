@@ -31,10 +31,10 @@ import { fireEvent } from "@testing-library/react";
 
 import {
   FindReplaceDialog,
-  FindResultsPanel,
   FIND_RESULTS_PANEL,
   GoToDialog,
 } from "../../src/find/find-ui";
+import { FindResultsPanel } from "../../src/find/find-results";
 import { findStoreOf, patchFind } from "../../src/find/find-state";
 import { textScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -163,10 +163,16 @@ describe("paged.find-results", () => {
     await type(h, field, "a");
     await search();
     expect(document.querySelectorAll("[data-find-hit]")).toHaveLength(3);
-    // What the list cannot say yet is said under it.
-    expect(q(h, "[data-find-gated]").textContent).toContain(
-      "Grouping them by page",
-    );
+    // The hits are grouped by page (Direct Layout 17.06): every hit is
+    // in one group, and no note says grouping is missing.
+    expect(document.querySelector("[data-find-gated]")).toBeNull();
+    const groups = [...document.querySelectorAll("[data-find-page]")];
+    expect(
+      groups.reduce(
+        (n, g) => n + g.querySelectorAll("[data-find-hit]").length,
+        0,
+      ),
+    ).toBe(3);
   });
 
   test("match case and whole word narrow the hits; the hits follow edits", async () => {

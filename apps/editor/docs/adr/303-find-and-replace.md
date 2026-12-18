@@ -99,3 +99,16 @@ has the focus, and Escape is Back. A document edit while the review is open make
 Replace waits until the review has counted again and names the new count ("Replace 4"). Replace is
 still the engine's one `findReplace`, one undo step; the dialog then shows its status. Tests:
 `apps/canvas/test/panels/find-replace.dom.test.tsx` (DL-13.08) and the `doc-word-editing` journey.
+
+## Amendment (2026-12-18): results by page, and what a change passes by
+
+Amended 2026-12-18 by Direct Layout track PN-2h (17.06), see
+[ADR 1248](1248-direct-layout-decisions.md). Protocol 92 gives every hit its page, its frame and,
+when a change would pass it by, why (engine ADR 1390's `skip`). The Find Results panel
+(`find/find-results.tsx`, loaded lazily) groups the matches under their pages, each with its
+excerpt, and names a match a change passes by (on a master page, in overset text, locked or
+hidden) instead of hiding it. Replace All replaces only the eligible matches, in one batch and one
+undo step; the panel's summary counts what is editable and what is passed by ("5 editable here.
+Review 1 locked, 1 hidden and 1 overset matches."), and a passed-by match says why when it is the
+current one. Tests: `apps/canvas/test/panels/find-results.dom.test.tsx`
+(DL-17.06) and `apps/canvas/test/unit/find/find-model.test.ts`.
