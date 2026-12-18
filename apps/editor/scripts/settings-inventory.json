@@ -935,7 +935,7 @@
       "values": ["normal", "preview", "bleed", "slug", "presentation"],
       "effect": "the screen mode the overlays render (W toggles Normal and Preview)",
       "source": "apps/editor/packages/shell/src/state/screen-mode-context.tsx",
-      "marker": "useState<ScreenMode>(\"normal\")",
+      "marker": "createValueStore<ScreenMode>(\"normal\")",
       "sites": []
     },
     {
@@ -1049,7 +1049,7 @@
       "resetGroup": null,
       "protected": false,
       "default": "absent: no diagnostics",
-      "effect": "turns on per-load developer diagnostics (`debugFlag(name)`): `hits` marks hit tests, `hud` shows the viewport's developer readout (renderer, fps, cache, camera; UX audit F-21), `panels` registers the developer panels and the panels without an engine behind them in a production build's page entry (editor ADR 207, amendment of 2026-12-17)",
+      "effect": "turns on per-load developer diagnostics (`debugFlag(name)`): `hits` marks hit tests, `hud` shows the viewport's developer readout (renderer, fps, cache, camera; UX audit F-21), `panels` registers the developer panels and the panels without an engine behind them in a production build's page entry (editor ADR 207, amendment of 2026-12-17), `chaos` the fault injection; any other name is refused (editor ADR 1252, amendment of 2026-12-18)",
       "source": "apps/editor/apps/canvas/src/app/debug-flags.ts",
       "marker": "get(\"debug\",)",
       "sites": []
@@ -1065,9 +1065,9 @@
       "resetGroup": null,
       "protected": false,
       "default": "absent: no live script",
-      "effect": "the live-script playground loads /scripts/<id>.js into the demo guide; `embed` starts the guide collapsed to its pill, `autoplay` plays it",
+      "effect": "the live-script playground loads /scripts/<id>.js into the demo guide; `embed` starts the guide collapsed to its pill, `autoplay` plays it; an id that is not lower-case letters, digits and hyphens (64 at most) is refused before anything is fetched",
       "source": "apps/editor/apps/canvas/src/playground/PlaygroundController.tsx",
-      "marker": "p.get(\"script\")",
+      "marker": "new URLSearchParams(search).get(\"script\")",
       "sites": []
     },
     {
@@ -1097,7 +1097,7 @@
       "resetGroup": "units",
       "protected": false,
       "default": "absent: not calibrated",
-      "effect": "View ▸ Calibrated size: this screen's density in device pixels per inch, measured in View ▸ Calibrate screen size… (a bar stretched to 10 cm or 4 in against a ruler); divided by the device pixel ratio it is the camera scale at which an inch of the document is an inch on the screen (ADR 1201 D-12, editor ADR \"Navigation history and one current page\"); read with a shape check (ADR 247)",
+      "effect": "View ▸ Calibrated size: this screen's density in device pixels per inch, measured in View ▸ Calibrate screen size… (a bar stretched to 10 cm or 4 in against a ruler, or 5 cm or 2 in where the window is narrow); divided by the device pixel ratio it is the camera scale at which an inch of the document is an inch on the screen (ADR 1201 D-12, editor ADR \"Navigation history and one current page\"); kept with the display it was measured on (its size in device pixels) and not applied on another one (editor ADR 1252, amendment of 2026-12-18); read with a shape check (ADR 247)",
       "source": "apps/editor/packages/shell/src/state/zoom-calibration.ts",
       "marker": "\"paged.view.calibration\"",
       "sites": [["storedSetting", "STORAGE_KEY"]]
@@ -1219,9 +1219,8 @@
       "marker": "export function storedSetting<T>(",
       "sites": [
         ["getItem", "keyIn(scope)"],
-        ["setItem", "keyIn(scope)"],
-        ["removeItem", "keyIn(scope)"],
-        ["removeItem", "keyIn(scope)"]
+        ["setItem", "key"],
+        ["removeItem", "key"]
       ]
     },
     {
