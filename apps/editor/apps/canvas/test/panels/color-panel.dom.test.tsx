@@ -237,13 +237,15 @@ describe("Color panel: controls", () => {
     expect(channelInputs(h)).toHaveLength(1);
   });
 
-  // Direct Layout 19.01, its first clause (not claimed: the acceptance's
-  // "the next text frame still uses Black" is not read here).
-  test("CMYK, then RGB, then CMYK again, then the headline deselected: all four percentages survive, and the new-object default is untouched", async () => {
+  test("DL-19.01 — CMYK, then RGB, then CMYK again, then the headline deselected: all four percentages survive, and the next text frame's text is still Black", async () => {
     covers("panel:paged.color");
     const h = await mount();
     await settleTimers(h);
     const defaultsBefore = await h.get("doc", "defaultFillColor");
+    const headlineBefore = await h.get(
+      `storyRange:${h.scene.storyId}@0..8`,
+      "characterFillColor",
+    );
     await h.selectText(h.scene.storyId, 0, 8);
     await settleTimers(h);
     const values = ["12", "34", "56", "7"];
@@ -263,6 +265,25 @@ describe("Color panel: controls", () => {
     await settleTimers(h);
     expect(channelInputs(h).map((i) => i.value)).toEqual(values);
     expect(await h.get("doc", "defaultFillColor")).toEqual(defaultsBefore);
+    // The next text frame: its text takes Black, not the mix.
+    await h.mutate({
+      op: "insertTextFrame",
+      args: { pageId: h.handle!.pageIds[0], bounds: [300, 420, 420, 480] },
+    } as never);
+    const stories = (await h.client.collection("stories")) as Array<{
+      selfId: string;
+    }>;
+    const story = stories[stories.length - 1]!.selfId;
+    await h.mutate({
+      op: "insertText",
+      args: { storyId: story, offset: 0, text: "Next" },
+    } as never);
+    // Its text carries no colour of its own, as the untouched headline
+    // carries none: both are the document's default text colour, Black
+    // (IDML's [Black]); the mix was never written anywhere.
+    const fill = await h.get(`storyRange:${story}@0..4`, "characterFillColor");
+    expect(fill).toEqual({ type: "colorRef", value: null });
+    expect(fill).toEqual(headlineBefore);
   });
 
   test("hex: typing ff0000 makes the mixed colour RGB red, and Add to Swatches carries it", async () => {
