@@ -348,13 +348,7 @@
         "modules/image/glue/src/panels/sections/retouch-sections.tsx",
         "modules/image/glue/src/panels/sections/select-modify-section.tsx",
         "modules/image/glue/src/panels/sections/smart-object-section.tsx",
-        "modules/image/glue/src/panels/sections/workspace-section.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/doc-styles-section.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/format-section.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/grid-panel.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/workbook-panel.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/data-cards.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx"
+        "modules/image/glue/src/panels/sections/workspace-section.tsx"
       ]
     },
     {
@@ -383,13 +377,7 @@
         "modules/image/glue/src/panels/sections/pixel-view.tsx",
         "modules/image/glue/src/panels/sections/retouch-sections.tsx",
         "modules/image/glue/src/panels/sections/tone-section.tsx",
-        "modules/image/glue/src/panels/sections/workspace-section.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/chart-style-section.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/doc-styles-section.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/format-section.tsx",
-        "modules/sheet/packages/sheet-bundle/src/panels/workbook-panel.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/data-cards.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx"
+        "modules/image/glue/src/panels/sections/workspace-section.tsx"
       ]
     },
     {
@@ -431,9 +419,7 @@
       "patterns": ["<textarea(\\s|>|$)"],
       "baseline": [
         "modules/image/glue/src/panels/sections/workspace-section.tsx",
-        "modules/image/glue/src/type-overlay.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/data-cards.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx"
+        "modules/image/glue/src/type-overlay.tsx"
       ]
     },
     {
