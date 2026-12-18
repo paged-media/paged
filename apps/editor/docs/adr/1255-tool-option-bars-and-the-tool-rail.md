@@ -10,7 +10,8 @@
   their fields loaded on demand),
   `packages/shell/src/tools/tool-options.ts`; the Polygon, Pencil and Measure tools of
   `packages/tools`; the rail, `packages/shell/src/chrome/rail/` (`arrangement.ts`,
-  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.30, 09.31, 09.33, 09.34, 09.36); ch10 (10.01–10.06).
+  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.28, 09.29, 09.30, 09.31, 09.33, 09.34, 09.36); ch10
+  (10.01–10.06).
 
 ## Context
 
@@ -78,9 +79,10 @@ inset only while Star is on), offers presets beside a field and lets a tool show
    family is named by `ToolContribution.family`, else by the first member of its group that names
    one, else by the group's default tool. The core tools name the brief's five core families
    (Selection; Type and paths; Frames and shapes; Transform and cut; Color and view), with their
-   sub-sections and notes. Draw's and Image's tools keep their slots and name no family yet: their
-   families (10.07–10.21) are a later track's, so a Draw tool in a core slot (Flare beside the
-   shapes, the Knife beside the Scissors) is listed with the core family until it names its own.
+   sub-sections and notes. Draw's and Image's tools keep their slots; those in a core slot name a
+   family of their own module (Draw · Regions and cuts beside the Scissors, Image · Inspect and
+   slice beside the Eyedropper), so the core card lists them apart, under that name. Their full
+   families (10.07–10.21) are a later track's.
    The rail reads what a card lists as it draws (`familyToolsOf`); the card (`family-card.ts`), the
    flyout's items (`SlotFlyout.tsx`), the torn-off palette and a tool's option fields
    (`tool-option-control.tsx`) load on demand, prefetched by the first hover, press or focus on a
@@ -101,8 +103,37 @@ inset only while Star is on), offers presets beside a field and lets a tool show
     as the rail's foot and the mode switcher, so there is one zoom, one screen mode and one proof.
     The screen-mode menu takes the focus when it opens and gives it back to its button on Escape
     or a pick.
+13. **The frame tools share one set of options** (09.29), `paged.tool.frame`: Ratio and Fitting,
+    as host controls with a Shape switch that changes the tool within the family and a Content
+    readout ("Empty"). Ratio constrains the drag of all three frame tools. Fitting is a rule for a
+    later placement: the Rectangle Frame writes it as `frameFittingType` in the batch that makes
+    the frame, and loads no picture; a later `placeImage` without `fit` is fitted by that rule.
+    Fitting is offered on the Rectangle Frame only, because the engine keeps the rule on rectangles
+    alone. A tool's option spec names one settings namespace and the Polygon Frame's is the
+    polygon's, so these are bar controls, not tool options: Settings ▸ Tool options and the rail's
+    popover do not list them.
+14. **Frames and shapes share the polygon** (10.03). The Polygon Frame and the Polygon read one set,
+    `paged.tool.polygon` (`polygonOptionsOf`): sides and star inset. A Next drag readout on all six
+    frame and shape bars names what the next drag makes ("Empty 6-sided frame", "Painted 6-sided
+    polygon"). Draw's Flare moves from the core's `shape` slot to a Draw slot `flare`, keeping its
+    family (Draw · Repeat and space), so the shape flyout holds the core's shapes only.
+15. **The Type tool's bar is the text defaults** (09.28): its two gestures (Click: Place caret;
+    Drag: New frame) as readouts, then Style, Font and Size over `documentMeta().textDefaults`,
+    and Reset. A change writes one `setTextDefaults` merged with the current values (the mutation
+    replaces every field), one undo step; a new text frame is set in them. Both groups give way
+    while text is selected, whose own controls the bar shows. The Font list is the document's
+    fonts, as the Character controls' is.
 
 ## Consequences
+
+- 09.29 is not claimed: its test places a photograph in an elliptical frame by the chosen rule.
+  `paged_model::Oval` and `paged_model::Polygon` have no `frame_fitting`; the
+  `PropertyPath::FrameFittingType` setter (`paged-mutate`, `apply/set_property/image.rs`) has a
+  `NodeId::Rectangle` arm only; `apply_place_image` refuses `fit` on anything but a rectangle; and
+  `emit_oval_image` / `emit_polygon_image` stretch the picture with no named fit. The hollow
+  placeholder and painted shape previews wait for a fill primitive in the tool preview vocabulary.
+- 09.28's Leading and Columns are not on the bar: `TextDefaults` and `Mutation::SetTextDefaults`
+  hold no leading and no column count, and `insertTextFrame {pageId, bounds}` takes no columns.
 
 - The cockpit's context toolbar keeps its inline strip of the same fields until the flip.
 - Writing a readout notifies the tool's option subscribers on every measured move; the bar's
@@ -111,5 +142,6 @@ inset only while Star is on), offers presets beside a field and lets a tool show
   polygon. The e2e spec `gesture-polygon.spec.ts` switches Star on first.
 - The Direct Layout rail is narrower (54 px, one column); a user who wants the old toolbox picks
   Expanded once. The rail's foot (fill and stroke, proof, screen mode) is unchanged.
-- A Draw or Image tool that should leave a core card names its family; until then the core
-  cards of 10.03–10.05 list it (the regrouping those studies ask for is not done here).
+- A Draw or Image tool in a core slot is listed on that core card under its own module's family;
+  the regrouping of the module families (10.07–10.21) is a later track's. Draw's Flare has left
+  the core's shape slot (decision 14).

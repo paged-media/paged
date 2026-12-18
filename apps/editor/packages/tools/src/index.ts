@@ -94,8 +94,27 @@ export {
 export {
   createPolygonHandler,
   livePolygonInsert,
+  polygonOptionsOf,
   POLYGON_OPTION_DEFAULTS,
 } from "./handlers/polygon-tool";
+// Direct Layout 09.29 / 10.03 — the frame tools' shared options and what
+// the next drag of a frame or shape tool makes (the control bar's words).
+export {
+  ELLIPSE_FRAME_TOOL_ID,
+  FRAME_OPTION_DEFAULTS,
+  FRAME_OPTIONS,
+  FRAME_SETTINGS_ID,
+  FRAME_TOOL_IDS,
+  POLYGON_FRAME_TOOL_ID,
+  RECTANGLE_FRAME_TOOL_ID,
+} from "./handlers/frame-options";
+export {
+  FRAMES_AND_SHAPES_TOOL_IDS,
+  NEXT_DRAG,
+  nextDragOf,
+  nextDragWords,
+  type NextDrag,
+} from "./handlers/next-drag";
 export { TOOL_OPTION_DEFAULTS } from "./tool-option-defaults";
 // Engine ADR 1047 / editor ADR 310 — the live-shape geometry the
 // on-canvas widgets, the Transform panel's Shape section and the Polygon

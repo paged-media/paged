@@ -21,6 +21,7 @@
 
 import { cellRangeContribution } from "./cell-range";
 import { defaultsContribution } from "./defaults";
+import { frameToolsContribution } from "./frame-tools";
 import { freeTransformContribution } from "./free-transform";
 import { groupContribution } from "./group";
 import { lockedContribution } from "./locked";
@@ -28,6 +29,7 @@ import { multipleContribution } from "./multiple";
 import { pictureContribution } from "./picture";
 import { placingContribution } from "./placing";
 import { selectionContribution } from "./selection";
+import { typeToolContribution } from "./type-tool";
 import type { BarContribution } from "./types";
 
 export function objectContextContributions(): BarContribution {
@@ -41,6 +43,11 @@ export function objectContextContributions(): BarContribution {
     defaultsContribution(),
     placingContribution(),
     cellRangeContribution(),
+    // The tools in hand whose bar reads or writes the document or the
+    // tools' shared options (CB-2c): the Type tool, frames and shapes,
+    // pages and artboards.
+    typeToolContribution(),
+    frameToolsContribution(),
   ];
   return {
     groups: parts.flatMap((p) => p.groups),

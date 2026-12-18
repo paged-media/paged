@@ -72,5 +72,22 @@
   "tools.families.typeHint": "Text setzt beim Klicken eine Einfügemarke und zieht beim Ziehen einen Textrahmen auf.",
   "tools.families.framesHint": "Rahmen nehmen platzierte Inhalte auf. Formen verwenden die aktuelle Fläche und Kontur.",
   "tools.families.transformHint": "Der Bezugspunkt bleibt sichtbar, während Sie einen Rahmen drehen, skalieren oder verbiegen.",
-  "tools.families.colorHint": "Halten Sie die Leertaste, um vorübergehend zu verschieben. Alt-Klick mit dem Zoom verkleinert die Ansicht."
+  "tools.families.colorHint": "Halten Sie die Leertaste, um vorübergehend zu verschieben. Alt-Klick mit dem Zoom verkleinert die Ansicht.",
+  "tools.frame.ratio": "Seitenverhältnis",
+  "tools.frame.ratioFree": "Frei",
+  "tools.frame.fitting": "Einpassen",
+  "tools.frame.fittingNone": "Ohne",
+  "tools.frame.fittingFill": "Füllen und beschneiden",
+  "tools.frame.fittingFit": "Ganzes Bild einpassen",
+  "tools.frame.fittingStretch": "Auf Rahmen strecken",
+  "tools.frame.fittingCenter": "In Originalgröße zentrieren",
+  "tools.nextDrag.label": "Nächstes Aufziehen",
+  "tools.nextDrag.rectangleFrame": "Leerer rechteckiger Rahmen",
+  "tools.nextDrag.ellipseFrame": "Leerer elliptischer Rahmen",
+  "tools.nextDrag.polygonFrame": "Leerer {sides}-seitiger Rahmen",
+  "tools.nextDrag.starFrame": "Leerer Sternrahmen mit {points} Zacken",
+  "tools.nextDrag.rectangle": "Farbiges Rechteck",
+  "tools.nextDrag.ellipse": "Farbige Ellipse",
+  "tools.nextDrag.polygon": "Farbiges {sides}-seitiges Polygon",
+  "tools.nextDrag.star": "Farbiger Stern mit {points} Zacken"
 }

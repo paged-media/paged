@@ -30,6 +30,10 @@ import {
   EYEDROPPER_DEFAULTS,
   EYEDROPPER_TOOL_ID,
 } from "./handlers/eyedropper-tool";
+import {
+  FRAME_OPTION_DEFAULTS,
+  FRAME_SETTINGS_ID,
+} from "./handlers/frame-options";
 import { GRADIENT_SWATCH_TOOL_ID } from "./handlers/gradient-tool";
 import { PENCIL_DEFAULTS, PENCIL_TOOL_ID } from "./handlers/pencil-tool";
 import { POLYGON_OPTION_DEFAULTS } from "./handlers/polygon-tool";
@@ -37,6 +41,7 @@ import { DEFAULT_TOLERANCE_PT } from "./handlers/smooth-tool";
 
 export const TOOL_OPTION_DEFAULTS: Readonly<Record<string, ToolSettings>> = {
   "paged.tool.polygon": { ...POLYGON_OPTION_DEFAULTS },
+  [FRAME_SETTINGS_ID]: { ...FRAME_OPTION_DEFAULTS },
   [PENCIL_TOOL_ID]: { ...PENCIL_DEFAULTS },
   "paged.tool.smooth": { tolerance: DEFAULT_TOLERANCE_PT },
   [GRADIENT_SWATCH_TOOL_ID]: { spread: 0 },

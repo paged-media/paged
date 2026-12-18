@@ -43,6 +43,12 @@
 // Modifiers (gestures.md DR-02): Shift constrains the bounds to a
 // square via the shared `drawBoundsFor` (Alt-from-centre rides along
 // for free — same helper as the Ellipse tool).
+//
+// The Polygon FRAME tool is this handler with `frame: true` (Direct
+// Layout 10.03): it reads the same `paged.tool.polygon` sides, Star and
+// inset, so the two tools' bars and drags agree, and keeps the frame
+// options' ratio (`./frame-options`). It writes no fitting rule: a polygon
+// cannot hold one in the engine.
 
 import type {
   CanvasPointerEvent,
@@ -60,6 +66,7 @@ import {
   polygonInCircle,
 } from "../live-shapes/geometry";
 
+import { endForRatio, frameRatio } from "./frame-options";
 import {
   beginPageDrag,
   drawBoundsFor,
@@ -177,18 +184,43 @@ function starSetting(value: unknown): boolean | undefined {
   return value === true ? true : value === undefined ? undefined : false;
 }
 
+type Settings = Pick<PagedEditor["toolSettings"], "getValue">;
+
 /** Clamp a tool-setting number, falling back to `fallback` when the
  *  store has no (or a non-numeric) value yet. */
 function settingNumber(
-  paged: PagedEditor,
+  settings: Settings,
   key: string,
   fallback: number,
   min: number,
   max: number,
 ): number {
-  const raw = paged.toolSettings.getValue(TOOL_ID, key);
+  const raw = settings.getValue(TOOL_ID, key);
   const n = typeof raw === "number" && Number.isFinite(raw) ? raw : fallback;
   return Math.min(max, Math.max(min, n));
+}
+
+/** The sides and star inset the next drag of the Polygon or Polygon Frame
+ *  tool makes, from the one `paged.tool.polygon` set both read. */
+export function polygonOptionsOf(settings: Settings): {
+  sides: number;
+  starInset: number;
+} {
+  return {
+    sides: Math.round(
+      settingNumber(settings, "sides", DEFAULT_SIDES, MIN_SIDES, MAX_SIDES),
+    ),
+    starInset: effectiveStarInset(
+      starSetting(settings.getValue(TOOL_ID, "star")),
+      settingNumber(
+        settings,
+        "starInset",
+        DEFAULT_STAR_INSET,
+        0,
+        MAX_STAR_INSET,
+      ),
+    ),
+  };
 }
 
 /**
@@ -268,18 +300,25 @@ export function createPolygonHandler(
     drag = null;
   };
 
-  const boundsFor = (e: CanvasPointerEvent): Bounds =>
-    drawBoundsFor(drag!.startLocal, endLocalFor(drag!, e), e.modifiers);
+  const boundsFor = (e: CanvasPointerEvent): Bounds => {
+    const end = endLocalFor(drag!, e);
+    const ratio =
+      options.frame && paged ? frameRatio(paged.toolSettings) : null;
+    // A frame's ratio, when one is set, takes Shift's place.
+    return ratio
+      ? drawBoundsFor(
+          drag!.startLocal,
+          endForRatio(drag!.startLocal, end, ratio),
+          {
+            shift: false,
+            alt: e.modifiers.alt,
+          },
+        )
+      : drawBoundsFor(drag!.startLocal, end, e.modifiers);
+  };
 
-  const optionsFor = (): { sides: number; starInset: number } => ({
-    sides: Math.round(
-      settingNumber(paged!, "sides", DEFAULT_SIDES, MIN_SIDES, MAX_SIDES),
-    ),
-    starInset: effectiveStarInset(
-      starSetting(paged!.toolSettings.getValue(TOOL_ID, "star")),
-      settingNumber(paged!, "starInset", DEFAULT_STAR_INSET, 0, MAX_STAR_INSET),
-    ),
-  });
+  const optionsFor = (): { sides: number; starInset: number } =>
+    polygonOptionsOf(paged!.toolSettings);
 
   return {
     onActivate(p) {

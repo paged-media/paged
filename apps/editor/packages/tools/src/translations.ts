@@ -25,5 +25,7 @@ import de from "../locales/de.json" with { type: "json" };
 // Every message the German covers, so a catalogue never names a key
 // that is not defined.
 import "./messages";
+import "./handlers/frame-options";
+import "./handlers/next-drag";
 
 defineTranslations("de", de);
