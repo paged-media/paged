@@ -29,6 +29,7 @@ import { covers } from "@paged-media/test-kit";
 import type { PanelProps } from "@paged-media/shell";
 
 import { CharacterPanel } from "../../src/panels/type/character-panel";
+import { TextInputSurface } from "../../src/ui/TextInputSurface";
 import { textScene, type TextScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
@@ -36,14 +37,14 @@ afterEach(unmountAll);
 
 type H = PanelHarness<TextScene>;
 
-/** The panel beside the caret's text input. */
+/** The panel beside the caret's text input (the canvas's own surface). */
 function WithText(_props: PanelProps) {
   return (
     <>
-      <textarea
-        aria-label="Text"
-        data-canvas-surface="text"
-        data-caret-active="true"
+      <TextInputSurface
+        camera={{ scale: 1, tx: 0, ty: 0 }}
+        pageIds={[]}
+        pageRects={[]}
       />
       <CharacterPanel />
     </>

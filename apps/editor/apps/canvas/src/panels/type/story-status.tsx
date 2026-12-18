@@ -99,35 +99,44 @@ function useSelectedStory(): string | null {
 
 /** The chain and fit of `storyId`, read again on every change to the
  *  document. `null` while the first read is out. */
+/** The story's chain and the flow facts of its last frame, read once. */
+async function readChainFacts(
+  client: ReturnType<typeof useCanvasClient>,
+  storyId: string,
+): Promise<ChainFacts> {
+  const links = await client.frameChain(storyId);
+  const last = links[links.length - 1];
+  const x = last
+    ? await client.explain(
+        { kind: "textFrame", id: last.frameId } as ElementId,
+        // The flow facts come with the whole explanation.
+        { aspect: "all" },
+      )
+    : null;
+  return {
+    storyId,
+    frames: links.map((l) => l.frameId),
+    overset: x?.flow?.overset ?? links.some((l) => l.overflow),
+    oversetCharacters: x?.flow?.oversetCharacters ?? 0,
+    finalPage: x?.page?.name ?? null,
+  };
+}
+
 function useChainFacts(storyId: string | null): ChainFacts | null {
   const client = useCanvasClient();
   const [facts, setFacts] = useState<ChainFacts | null>(null);
   useEffect(() => {
     if (!storyId) return;
     let cancelled = false;
-    const read = async () => {
-      try {
-        const links = await client.frameChain(storyId);
-        const last = links[links.length - 1];
-        const x = last
-          ? await client.explain(
-              { kind: "textFrame", id: last.frameId } as ElementId,
-              // The flow facts come with the whole explanation.
-              { aspect: "all" },
-            )
-          : null;
-        if (cancelled) return;
-        setFacts({
-          storyId,
-          frames: links.map((l) => l.frameId),
-          overset: x?.flow?.overset ?? links.some((l) => l.overflow),
-          oversetCharacters: x?.flow?.oversetCharacters ?? 0,
-          finalPage: x?.page?.name ?? null,
-        });
-      } catch {
-        if (!cancelled) setFacts(null);
-      }
-    };
+    const read = () =>
+      readChainFacts(client, storyId).then(
+        (next) => {
+          if (!cancelled) setFacts(next);
+        },
+        () => {
+          if (!cancelled) setFacts(null);
+        },
+      );
     void read();
     const off = client.subscribe((msg) => {
       if (changesTheDocument(msg)) void read();

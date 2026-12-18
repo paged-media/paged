@@ -188,7 +188,8 @@ export function FrameMeasure() {
     const cols = numberOf(colsAt.get(address));
     const gut = numberOf(gutterAt.get(address));
     if (!g || !ins || cols === null || gut === null) continue;
-    pageId ??= (g.pageId as string | null | undefined) ?? null;
+    if (pageId === null)
+      pageId = (g.pageId as string | null | undefined) ?? null;
     frames.push({
       width: g.bounds[3] - g.bounds[1],
       height: g.bounds[2] - g.bounds[0],

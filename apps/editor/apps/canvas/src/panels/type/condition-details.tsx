@@ -43,6 +43,7 @@ import {
   useDocument,
 } from "@paged-media/shell";
 import { Disclosure, LoadFailed, StatusLine } from "@paged-media/panel-kit";
+import { KitSelect } from "@paged-media/ui";
 import type {
   ConditionSetSummary,
   ConditionSummary,
@@ -379,8 +380,9 @@ export function ConditionOptionsPanel() {
         <>
           <label className="flex items-center gap-2 px-3.5 pb-2 text-xs">
             <span>{strings.t(M.pickCondition)}</span>
-            <select
-              className="h-[26px] flex-1 rounded-[6px] border border-input bg-background px-2 text-xs"
+            <KitSelect
+              className="flex-1"
+              aria-label={strings.t(M.pickCondition)}
               value={condition.selfId}
               onChange={(e) => setPick(e.target.value)}
               data-condition-options-pick=""
@@ -390,7 +392,7 @@ export function ConditionOptionsPanel() {
                   {c.name}
                 </option>
               ))}
-            </select>
+            </KitSelect>
           </label>
           <ConditionDetails
             key={`${condition.selfId}|${condition.visible}`}
