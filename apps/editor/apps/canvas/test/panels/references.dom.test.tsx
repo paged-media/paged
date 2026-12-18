@@ -32,6 +32,7 @@ import type {
 import { cockpitActionsOf } from "@paged-media/shell";
 
 import { BookmarksPanel } from "../../src/panels/structure/bookmarks-panel";
+import { CrossReferencesPanel } from "../../src/panels/structure/cross-references-panel";
 import { HyperlinksPanel } from "../../src/panels/structure/hyperlinks-panel";
 import { STRUCTURE_PANELS } from "../../src/panels/structure/contributions";
 import { pageDoorsOf } from "../../src/plugins/plugin-pages";
@@ -655,5 +656,167 @@ describe("Hyperlinks", () => {
       { op: "deleteHyperlink", args: { hyperlinkId: links[1]!.selfId } },
     ] as never);
     await waitFor(h, () => rows(h.root).length === 1);
+  });
+});
+
+describe("Cross-references", () => {
+  const mountXref = () =>
+    mountPanel(CrossReferencesPanel, {
+      id: "paged.cross-references",
+      document: structureIdml({ headings: true }),
+    });
+  const targets = (h: H) =>
+    [...h.root.querySelectorAll<HTMLElement>("[data-xref-target]")].map(
+      (t) => t.querySelector("span")!.textContent,
+    );
+
+  test("a read that fails says so with the engine's words and Retry reads again", async () => {
+    covers("panel:paged.cross-references");
+    const h = await mountPanel(CrossReferencesPanel, {
+      id: "paged.cross-references",
+      document: structureIdml(),
+    });
+    await waitFor(
+      h,
+      () => q(h, '[data-cross-references-panel="ready"]') !== null,
+    );
+    const client = h.client as unknown as {
+      collection: (name: string) => Promise<unknown>;
+    };
+    const read = client.collection.bind(client);
+    client.collection = (name) =>
+      name === "crossReferences"
+        ? Promise.reject(new Error("the worker went away"))
+        : read(name);
+    // A change to the document reads the collection again.
+    await h.mutate({
+      op: "createBookmark",
+      args: { name: "Again", page: STRUCTURE.page1 },
+    } as Mutation);
+    await waitFor(h, () => q(h, "[data-panel-load-failed]") !== null);
+    expect(q(h, "[data-panel-load-failed]")!.textContent).toContain(
+      "The cross-references could not be read.",
+    );
+    expect(q(h, "[data-panel-load-failed]")!.textContent).toContain(
+      "the worker went away",
+    );
+    client.collection = read;
+    await h.click(q(h, "[data-panel-retry]")!);
+    await waitFor(
+      h,
+      () => q(h, '[data-cross-references-panel="ready"]') !== null,
+    );
+    expect(rows(h.root).map((r) => r.primary)).toEqual(["See the photo"]);
+  });
+  test("Refer to… keeps the insertion point while browsing, previews the result inline, and inserts the prefix and the reference in one step", async () => {
+    covers("panel:paged.cross-references");
+    const h = await mountXref();
+    await waitFor(h, () => targets(h).length === 2);
+    expect(targets(h)).toEqual(["Chapter One", "Section A"]);
+    expect(q(h, "[data-place-cursor]")).not.toBeNull();
+    expect(
+      q<HTMLButtonElement>(h, "[data-insert-cross-reference]")!.disabled,
+    ).toBe(true);
+
+    await h.caret(STRUCTURE.story, 0);
+    await waitFor(h, () => q(h, "[data-kept-insertion]") !== null);
+    // Browsing: the search, and the text cursor gone.
+    await h.typeInto(q<HTMLInputElement>(h, "[data-xref-search]")!, "section");
+    expect(targets(h)).toEqual(["Section A"]);
+    await h.click(q(h, '[data-xref-target="h:sstory:2"]')!);
+    expect(q(h, "[data-xref-preview]")!.textContent).toBe(
+      "Reads: see page sp1",
+    );
+    await h.leaveText();
+    expect(q(h, "[data-kept-insertion]")).not.toBeNull();
+
+    const from = h.mark();
+    await h.click(q(h, "[data-insert-cross-reference]")!);
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "batch",
+        args: {
+          ops: [
+            {
+              op: "insertText",
+              args: { storyId: STRUCTURE.story, offset: 0, text: "see page " },
+            },
+            {
+              op: "insertCrossReference",
+              args: {
+                storyId: STRUCTURE.story,
+                offset: 0,
+                contentOffset: 9,
+                target: { storyId: STRUCTURE.story, paragraph: 2 },
+                referTo: "pageNumber",
+                hyperlink: true,
+              },
+            },
+          ],
+        },
+      },
+    ] as never);
+    expect(q(h, "[data-reference-outcome]")!.textContent).toBe(
+      "The cross-reference was inserted.",
+    );
+    expect((await storyText(h, STRUCTURE.story)).startsWith("see page ")).toBe(
+      true,
+    );
+  });
+
+  test("the prefix and the kind are the user's; as text the preview reads the heading", async () => {
+    covers("panel:paged.cross-references");
+    const h = await mountXref();
+    await waitFor(h, () => targets(h).length === 2);
+    await h.click(q(h, '[data-xref-target="h:sstory:0"]')!);
+    await h.choose(q(h, "[data-refer-to]")!, "text");
+    expect(q(h, "[data-xref-preview]")!.textContent).toBe(
+      "Reads: see Chapter One",
+    );
+    await h.typeInto(q<HTMLInputElement>(h, "[data-xref-prefix]")!, "cf. ");
+    expect(q(h, "[data-xref-preview]")!.textContent).toBe(
+      "Reads: cf. Chapter One",
+    );
+  });
+
+  test("Show page visits the target and Back returns to the insertion point", async () => {
+    covers("panel:paged.cross-references");
+    const h = await mountXref();
+    const went: string[] = [];
+    const revealed: unknown[] = [];
+    pageDoorsOf(h.scope).setPageGoTo((id) => {
+      went.push(id);
+      return true;
+    });
+    pageDoorsOf(h.scope).setTextReveal(async (range, select) => {
+      revealed.push([range, select]);
+      return true;
+    });
+    await waitFor(h, () => targets(h).length === 2);
+    await h.caret(STRUCTURE.story, 4);
+    await h.click(q(h, '[data-xref-target="h:sstory:0"]')!);
+    expect(q(h, "[data-xref-back]")).toBeNull();
+    await h.click(q(h, "[data-xref-visit]")!);
+    expect(went).toEqual([STRUCTURE.page1]);
+    await h.click(q(h, "[data-xref-back]")!);
+    expect(revealed).toEqual([
+      [{ storyId: STRUCTURE.story, start: 4, end: 4 }, true],
+    ]);
+    expect(q(h, "[data-xref-back]")).toBeNull();
+  });
+
+  test("Update cross-references rewrites the sources from their destinations", async () => {
+    covers("panel:paged.cross-references");
+    const h = await mountPanel(CrossReferencesPanel, {
+      id: "paged.cross-references",
+      document: structureIdml(),
+    });
+    await waitFor(h, () => q(h, "[data-update-cross-references]") !== null);
+    const from = h.mark();
+    await h.click(q(h, "[data-update-cross-references]")!);
+    expect(h.mutations(from)).toEqual([
+      { op: "updateCrossReferences", args: {} },
+    ] as never);
+    await waitFor(h, () => q(h, "[data-reference-outcome]") !== null);
   });
 });
