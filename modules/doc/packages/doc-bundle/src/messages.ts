@@ -320,7 +320,7 @@ export const CONTROL = defineMessages("doc.control", {
 /** Word's Review tab (doc ADR 613): Track Changes, the markup views, the
  *  changes and the comment threads. */
 export const REVIEW = defineMessages("doc.review", {
-  panelTitle: "Review",
+  panelTitle: "Word changes and comments",
   trackChanges: "Track Changes",
   trackOn: "Track Changes: On",
   trackOff: "Track Changes: Off",
@@ -335,8 +335,6 @@ export const REVIEW = defineMessages("doc.review", {
   reject: "Reject",
   acceptAll: "Accept All Changes",
   rejectAll: "Reject All Changes",
-  acceptBy: "Accept all by {author}",
-  rejectBy: "Reject all by {author}",
   nextChange: "Next Change",
   previousChange: "Previous Change",
   nextComment: "Next Comment",
@@ -361,6 +359,29 @@ export const REVIEW = defineMessages("doc.review", {
   commentPlaceholder: "Comment",
   replyPlaceholder: "Reply",
   noTextForComment: "Select text, or place the caret in a word, to comment.",
+  // Direct Layout 26.04 — the panel's lists, focused decision and bulk fold.
+  showMarkup: "Show markup",
+  yourName: "Your name",
+  authorAll: "All authors · {count}",
+  authorOf: "{author} · {count} of {total}",
+  rowAdded: "Added “{text}”",
+  rowDeleted: "Deleted “{text}”",
+  showInText: "Show in text",
+  appliesTo:
+    "Decision applies to · {count, plural, one {# change} other {# changes}}",
+  focusToDecide: "Focus a change to decide on it.",
+  decideByAuthor:
+    "Decide by author · {count, plural, one {# change} other {# changes}}",
+  decideDocument:
+    "Decide for the document · {count, plural, one {# change} other {# changes}}",
+  bulkAcceptBy:
+    "Accept {count, plural, one {# change} other {# changes}} by {author}",
+  bulkRejectBy:
+    "Reject {count, plural, one {# change} other {# changes}} by {author}",
+  bulkAcceptAll:
+    "Accept {count, plural, one {the # change} other {all # changes}} in the document",
+  bulkRejectAll:
+    "Reject {count, plural, one {the # change} other {all # changes}} in the document",
 });
 
 /** Doc ADR 630 — the Story view and the Story Map. */
