@@ -30,6 +30,7 @@ import type {
 
 import {
   BAR_CONTEXT,
+  modeContext,
   resolveBarContexts,
   toolContext,
   type BarContextInput,
@@ -113,6 +114,25 @@ describe("resolveBarContexts", () => {
     );
     expect(image.primary).toBe("paged.image.edit");
     expect(image.contexts).toContain(BAR_CONTEXT.object);
+  });
+
+  test("a workflow mode other than Design comes last, never first, and only over a document", () => {
+    expect(
+      resolveBarContexts(state({ mode: "design", elements: 1 })).contexts,
+    ).toEqual([BAR_CONTEXT.object]);
+    const content = resolveBarContexts(state({ mode: "content", text: true }));
+    expect(content.contexts).toEqual([
+      BAR_CONTEXT.text,
+      modeContext("content"),
+    ]);
+    expect(content.primary).toBe(BAR_CONTEXT.text);
+    expect(resolveBarContexts(state({ mode: "review" })).contexts).toEqual([
+      BAR_CONTEXT.document,
+      "paged.layout.mode:review",
+    ]);
+    expect(
+      resolveBarContexts(state({ mode: "data", documentOpen: false })).contexts,
+    ).toEqual([BAR_CONTEXT.empty]);
   });
 });
 
