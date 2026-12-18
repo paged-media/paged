@@ -144,6 +144,19 @@ describe("the readiness check (UXI-FIL-004)", () => {
       from: 1,
       to: 1,
     });
+    // Direct Layout 18.15 — a bound names a page by its printed label
+    // first, then by position ("+N" whatever it is labelled).
+    const labels = ["i", "ii", "F–1", "F–2"].map((label) => ({ label }));
+    const range = { ...plan, pageScope: "range" as const };
+    expect(
+      pageSpan({ ...range, pageFrom: "F–1", pageTo: "F–2" }, 4, 0, labels),
+    ).toEqual({ from: 2, to: 3 });
+    expect(
+      pageSpan({ ...range, pageFrom: "ii", pageTo: "+3" }, 4, 0, labels),
+    ).toEqual({ from: 1, to: 2 });
+    expect(
+      pageSpan({ ...range, pageFrom: "F–2", pageTo: "F–1" }, 4, 0, labels),
+    ).toBeNull();
     expect(customBleedPt({ bleedPt: "-1" })).toBeNull();
     expect(customBleedPt({ bleedPt: "9" })).toBe(9);
     expect(

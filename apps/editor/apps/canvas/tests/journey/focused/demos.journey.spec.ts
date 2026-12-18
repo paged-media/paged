@@ -84,9 +84,20 @@ test.describe("journey · embedding demos", () => {
     covers("command:paged.host.close");
     const run = (id: string) =>
       page.locator(`[data-region-command="${id}"]`).click();
-    await run("paged.host.back");
+    // The host built the card with edits, none of them saved: Back and
+    // Close ask the replace question first (editor ADR 1253, 14.06), and
+    // Don't save leaves.
+    const leave = async (id: string) => {
+      await run(id);
+      const ask = page.getByRole("alertdialog", {
+        name: "Save changes to this document first?",
+      });
+      await ask.getByRole("button", { name: /^Don’t save/ }).click();
+      await expect(ask).toHaveCount(0);
+    };
+    await leave("paged.host.back");
     await expect(status(page)).toHaveText("back to the shop");
-    await run("paged.host.close");
+    await leave("paged.host.close");
     await expect(status(page)).toHaveText("closed without ordering");
     await run("paged.host.submit");
     await expect(status(page)).toHaveText("ordered: 250 cards");
@@ -349,18 +360,26 @@ test.describe("journey · embedding demos", () => {
     await page.locator("[data-demo-check]").click();
     await expect(verdict).toContainText("ready to print", { timeout: 30_000 });
 
-    // A name too long for its line: listed as an error, and Submit exports
-    // nothing.
+    // A name too long for its line: Submit exports nothing (the editor's
+    // proof does not pass, so the form says which field blocks it; editor
+    // ADR 1253), and the host's checks list it as an error.
     const name = page.locator('[data-field-input="name"]');
     await expect(name).toBeVisible({ timeout: 15_000 });
     await name.fill("Maximiliane Alexandra Rosenkranz");
     await name.press("Enter");
     const submit = page.locator('[data-region-command="paged.host.submit"]');
     await submit.click();
+    await expect(page.locator("[data-form-blocked]")).toContainText(
+      "does not fit",
+      { timeout: 30_000 },
+    );
+    await expect(page.locator("[data-demo-pdf]")).toContainText(
+      "Submit checks the card and exports it.",
+    );
+    await page.locator("[data-demo-check]").click();
     await expect(
       page.locator('[data-demo-findings] [data-demo-finding="error"]'),
     ).toContainText("Name does not fit", { timeout: 30_000 });
-    await expect(page.locator("[data-demo-pdf]")).toContainText("Not exported");
 
     await name.fill("Grace Example");
     await name.press("Enter");

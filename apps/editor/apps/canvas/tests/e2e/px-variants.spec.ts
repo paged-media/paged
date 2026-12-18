@@ -27,6 +27,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
 
+import { save as saveDriver } from "../drivers";
 import { openUxiFixture, UXI_A } from "./harness/uxi-fixtures";
 
 type Win = {
@@ -58,10 +59,12 @@ const frontX = (page: Page) =>
     return g?.itemTransform?.[4] ?? 0;
   }, UXI_A.front.id);
 
+/** Save (.paged): the imported fixture asks where first (Save a working
+ *  copy). */
 async function save(page: Page): Promise<void> {
-  const download = page.waitForEvent("download");
-  await invoke(page, "paged.file.savePaged");
-  await download;
+  await saveDriver.downloadPaged(page, () =>
+    invoke(page, "paged.file.savePaged"),
+  );
 }
 
 async function clearLibrary(page: Page): Promise<void> {

@@ -37,9 +37,9 @@ import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import {
   ColorGroupOptionsPanel,
   GradientOptionsPanel,
-  NumberingListOptionsPanel,
   SwatchOptionsPanel,
 } from "../../src/panels/options/object-options-panels";
+import { NumberingListOptionsPanel } from "../../src/panels/type/named-lists";
 import { apply, richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { optionLabels, rowsByName, runCoreCommand } from "./support/styles";
@@ -530,28 +530,42 @@ describe("Numbering List Options panel", () => {
       scene: richScene,
     });
     expect(h.root.querySelector("[data-options-empty]")?.textContent).toBe(
-      "This document has no numbering lists.",
+      "No named lists in this document.",
     );
   });
 
-  test("a list is picked by name; Name and Continue across stories write it", async () => {
+  test("a list is picked by name; Name and Across stories are a draft, saved as one edit", async () => {
     covers("panel:paged.numbering-list-options");
     const h = await mount();
     expect(optionLabels(picker(h, "numberingList"))).toEqual(["Steps"]);
     const address = optionsTarget(h)!;
     expect(address.startsWith("numberingList:")).toBe(true);
+    const listId = address.slice("numberingList:".length);
     const from = h.mark();
-    await h.typeInto("name", "Procedure");
+    const name = h.root.querySelector<HTMLInputElement>(
+      "[data-named-list-name]",
+    )!;
+    await h.user.clear(name);
+    await h.user.type(name, "Procedure");
+    await h.click(h.root.querySelector("[data-named-list-across-stories]")!);
+    expect(h.mutations(from)).toEqual([]);
     await h.click(
-      h.field("continueAcrossStories").querySelector('[role="switch"]')!,
+      h.root.querySelector('[data-cockpit-action="named-list-save"]')!,
     );
-    const sent = sentSets(h, from);
-    expect(
-      sent.map((m) => [m.args.address, m.args.path, m.args.value.value]),
-    ).toEqual([
-      [address, "name", "Procedure"],
-      [address, "continueAcrossStories", true],
-    ]);
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "editNumberingList",
+        args: {
+          listId,
+          spec: {
+            selfId: listId,
+            name: "Procedure",
+            continueAcrossStories: true,
+            continueAcrossDocuments: false,
+          },
+        },
+      },
+    ] as never);
     expect(await h.get(address, "continueAcrossStories")).toMatchObject({
       value: true,
     });

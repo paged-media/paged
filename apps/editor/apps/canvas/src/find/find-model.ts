@@ -41,9 +41,16 @@ export interface FindOptions {
   /** Replace with style. */
   replaceParagraphStyle: string | null;
   replaceCharacterStyle: string | null;
-  /** Search the caret's story only (InDesign's "Story"), else the document. */
-  storyOnly: boolean;
+  /** Where the search looks (the brief's 17.06): the whole publication,
+   *  the caret's story (InDesign's "Story"), or the text range that was
+   *  selected when Selection was chosen (`scopeRange`). */
+  scope: FindScope;
+  /** The range a Selection scope searches, kept from when it was chosen:
+   *  going to a hit moves the selection, the scope stays. */
+  scopeRange: CaretRange | null;
 }
+
+export type FindScope = "publication" | "story" | "selection";
 
 export const DEFAULT_FIND_OPTIONS: FindOptions = {
   find: "",
@@ -55,7 +62,8 @@ export const DEFAULT_FIND_OPTIONS: FindOptions = {
   characterStyle: null,
   replaceParagraphStyle: null,
   replaceCharacterStyle: null,
-  storyOnly: false,
+  scope: "publication",
+  scopeRange: null,
 };
 
 /** Word's special characters, in the order the Special menu lists them.
@@ -85,19 +93,31 @@ export const SPECIALS: ReadonlyArray<{
   { code: "^&", name: "foundText", replaceOnly: true },
 ];
 
-/** The engine's `FindSpec` for `options` (`storyId` when searching one
- *  story). Absent fields stay absent so the wire defaults apply. */
+/** The engine's `FindSpec` for `options`: `storyId` when searching the
+ *  caret's story (`storyId`, the caret's), `storyId` and `range` when
+ *  searching the kept selection. Absent fields stay absent so the wire
+ *  defaults apply. A scope that has nothing to search (no caret, no kept
+ *  range) is null: the caller says so rather than search the publication.
+ */
 export function findSpecOf(
   options: FindOptions,
   storyId: string | null = null,
-): FindSpec {
+): FindSpec | null {
   const spec: FindSpec = { find: options.find };
   if (options.mode !== "literal") spec.mode = options.mode;
   if (options.matchCase) spec.matchCase = true;
   if (options.wholeWord) spec.wholeWord = true;
   if (options.paragraphStyle) spec.paragraphStyle = options.paragraphStyle;
   if (options.characterStyle) spec.characterStyle = options.characterStyle;
-  if (options.storyOnly && storyId) spec.storyId = storyId;
+  if (options.scope === "story") {
+    if (!storyId) return null;
+    spec.storyId = storyId;
+  } else if (options.scope === "selection") {
+    const r = options.scopeRange;
+    if (!r || r.end <= r.start) return null;
+    spec.storyId = r.storyId;
+    spec.range = [r.start, r.end];
+  }
   return spec;
 }
 

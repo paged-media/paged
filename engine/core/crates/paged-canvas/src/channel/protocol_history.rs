@@ -949,7 +949,13 @@
 //   - `CancelLoad` answers `LoadCancelled`; `DocumentHandle.fontAlerts`, and
 //     `CompositionProgress.docId` and `fontAlerts`.
 //   New message kinds and mutations an older worker cannot answer, hence the bump.
-// v92 — lookups (engine ADR 1390; Direct Layout EN-2):
+// v92 — the package plan (engine ADR 1392; Direct Layout 13.22):
+//   - `RequestPackagePlan { name, linkBase, noIdml, noPaged, noLinks, noFonts, noReport,
+//     instructions, faces, linkSources, pdf }` answers `PackagePlan { name, files, report,
+//     reportText }`: every file of the document's package by its path, the report as JSON
+//     and as text. `paged package` writes it to disk, the editor into a folder.
+//   A new message kind an older worker cannot answer, hence the bump.
+// v92, with it — lookups (engine ADR 1390; Direct Layout EN-2):
 //   - `RequestLookup` answers `Lookup`: a glyph coverage, a range's numbering, a table's
 //     shape (spans, header and footer rows, cell styles and overrides), condition,
 //     swatch and gradient use, the text fields and variables set in the text.
@@ -958,4 +964,4 @@
 //     takes.
 //   - `StorySummary.excerpt`, `frames` and `pages`; `FindHit.pageId`, `frameId` and
 //     `skip`.
-//   New message kinds an older worker cannot answer, hence the bump.
+//   Added under the same protocol number as the package plan (both land in v92).

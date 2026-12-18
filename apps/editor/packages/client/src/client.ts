@@ -41,6 +41,7 @@ import {
   type DocumentMeta,
   type DocumentStats,
   type ExportPdfWireOptions,
+  type PackagePlanQuery,
   type ElementGeometryItem,
   type FontScope,
   type ElementId,
@@ -1167,6 +1168,11 @@ export class CanvasClient {
    */
   async exportPaged(): Promise<Uint8Array> {
     return exportsImpl.exportPaged(this);
+  }
+
+  /** v92 (engine ADR 1392) — the document's package, as `paged package` writes it. */
+  async packagePlan(query: PackagePlanQuery) {
+    return exportsImpl.packagePlan(this, query);
   }
 
   /**

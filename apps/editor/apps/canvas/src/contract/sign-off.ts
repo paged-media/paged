@@ -38,6 +38,7 @@ import {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { keepCheckpoint } from "../checkpoints/checkpoints";
+import { documentRevision } from "../embed/revision";
 import { preflightOnEngine } from "./engine-check";
 import { contractOfMeta } from "./model";
 import { SignOffForm } from "./sign-off-form";
@@ -83,6 +84,43 @@ async function standing(
   };
 }
 
+/** The pages' digest as a signature keeps it: the `combined` fold of
+ *  `paged.digest()` in sixteen hex digits (engine ADR 1388's
+ *  `pages_digest`). It is read from the reply's text, since a 64-bit
+ *  number does not survive `JSON.parse`. Null when the engine does not
+ *  answer it. */
+export async function currentPagesDigest(client: {
+  executeScript(source: string): Promise<{
+    output: readonly string[];
+    error?: string | null;
+  }>;
+}): Promise<string | null> {
+  const reply = await client.executeScript("paged.digest()");
+  if (reply.error) return null;
+  const combined = /"combined"\s*:\s*(\d+)/.exec(reply.output[0] ?? "");
+  return combined ? BigInt(combined[1]!).toString(16).padStart(16, "0") : null;
+}
+
+/** Who signed the pages as they are (`digest`), and who signed them as
+ *  they were before a change: a signature on other pages does not count. */
+export function signaturesOn(
+  signatures: readonly { by: string; digest: string }[],
+  digest: string | null,
+): { current: string[]; retired: string[] } {
+  const key = (name: string) =>
+    name.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+  const current: string[] = [];
+  const retired: string[] = [];
+  for (const s of signatures) {
+    const into = digest === null || s.digest === digest ? current : retired;
+    if (!into.some((n) => key(n) === key(s.by))) into.push(s.by);
+  }
+  return {
+    current,
+    retired: retired.filter((n) => !current.some((c) => key(c) === key(n))),
+  };
+}
+
 /** Ask the person to sign the open document's publication off, and do it. */
 export async function askSignOff(
   paged: PagedEditor,
@@ -113,6 +151,10 @@ async function ask(
   const { blocking: reasons, other } = await standing(paged);
   if (reasons.length > 0)
     return { signedOff: false, reason: "blocked", reasons };
+  const signed = signaturesOn(
+    contract.approval.signatures ?? [],
+    await currentPagesDigest(client),
+  );
   const answer = await new Promise<SignOffAnswer | null>((resolve) => {
     st.pending = {
       id: ++st.seq,
@@ -126,7 +168,9 @@ async function ask(
           )
         : null,
       secondPerson: contract.approval.secondPerson === true,
-      signedBy: (contract.approval.signatures ?? []).map((s) => s.by),
+      signedBy: signed.current,
+      retired: signed.retired,
+      revision: documentRevision(client),
       otherErrors: other,
       answer(a) {
         if (st.pending !== this) return;

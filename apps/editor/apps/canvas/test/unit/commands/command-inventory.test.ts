@@ -47,6 +47,7 @@ import { buildAppCommands } from "../../../src/commands/app";
 import { buildTransformCommands } from "../../../src/commands/transform-commands";
 import { buildTransformEachDialogCommands } from "../../../src/panels/geometry/transform-each-dialog";
 import { buildCreateGuidesCommands } from "../../../src/panels/pages/create-guides-dialog";
+import { buildPackageCommands } from "../../../src/app/package/package-command";
 import { buildPrintCommands } from "../../../src/app/print-pdf";
 import { saveCopyCommands } from "../../../src/app/save-doors";
 import { buildCoreCommandEntries } from "../../../src/commands/core-command-entries";
@@ -133,7 +134,7 @@ const SITES: Record<string, number> = {
   // The Direct Layout body's Focus workspace options (the brief's 07.12).
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": 1,
   // Editor ADR 1252 — the Settings window.
-  "packages/shell/src/settings/SettingsDialog.tsx": 1,
+  "packages/shell/src/settings/settings-command.tsx": 1,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -222,7 +223,7 @@ const INLINE_IDS: Record<string, string[]> = {
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": [
     "paged.view.focusWorkspaceOptions",
   ],
-  "packages/shell/src/settings/SettingsDialog.tsx": ["paged.settings.open"],
+  "packages/shell/src/settings/settings-command.tsx": ["paged.settings.open"],
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
@@ -273,6 +274,7 @@ function tableIds(): string[] {
     ...buildTransformEachDialogCommands(() => []),
     ...buildCreateGuidesCommands(),
     ...buildPrintCommands({ sourceName: () => null }),
+    ...buildPackageCommands(),
     ...saveCopyCommands({ instance: { actions: {} } } as never),
     ...buildReflectCommands({
       objects: { batch: noop as never },
@@ -383,6 +385,7 @@ describe("the host command inventory", () => {
       "transformEachDialogCommands",
       "createGuidesCommands",
       "printCommands",
+      "packageCommands",
       "reflectCommands",
       "buildBatchCommands()",
       "viewCommands",

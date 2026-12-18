@@ -248,6 +248,10 @@ test.describe("journey · Word inside paged", () => {
     await dialog.locator('[data-find-input="replace"]').fill("E");
     await dialog.locator('[data-find-option="matchCase"]').check();
     await dialog.locator('[data-find-action="replaceAll"]').click();
+    // Replace All is reviewed first (Direct Layout 13.08).
+    await dialog
+      .locator('[data-replace-review-action="apply"]:not([disabled])')
+      .click();
     await expect(dialog.locator("[data-find-status]")).toContainText(
       /replacements?/,
     );

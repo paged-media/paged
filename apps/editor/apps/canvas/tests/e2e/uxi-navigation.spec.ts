@@ -416,6 +416,7 @@ test.describe("UXI navigation — D. camera", () => {
       await page.locator("[data-zoom-field]").fill("80");
       await page.locator("[data-zoom-field]").press("Enter");
       const working = await settled(page);
+      const leftThere = await selectionSnapshot(page);
       await expect(back).toBeDisabled();
 
       // Go to page 12 (Edit ▸ Go to page…).
@@ -433,14 +434,15 @@ test.describe("UXI navigation — D. camera", () => {
       const selected = await selectionSnapshot(page);
       expect(selected.elements).toEqual([D.rotated(12)]);
 
-      // Back: page 12's view, then the working view, exactly; the
-      // target stays selected (a view change is not a selection change).
+      // Back: page 12's view, then the working view, exactly, with the
+      // selection left there: a place is a location (ADR 1211, amended
+      // 2026-12-17), and restoring it is still no document change.
       await back.click();
       expect((await settled(page)).cam).toEqual(onTwelve.cam);
       await page.keyboard.press("ControlOrMeta+PageUp");
       const returned = await settled(page);
       expect(returned.cam).toEqual(working.cam);
-      expect(await selectionSnapshot(page)).toEqual(selected);
+      expect(await selectionSnapshot(page)).toEqual(leftThere);
       await expect(back).toBeDisabled();
 
       // Forward twice: the target view again.

@@ -31,7 +31,7 @@ import { insertAt } from "../../src/ui/useTextEditing";
 import { richScene } from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import { styleApplySuite } from "./support/style-apply-suite";
-import { applyItem, appliedItem, applySelect } from "./support/styles";
+import { applyItem, appliedItem } from "./support/styles";
 
 afterEach(unmountAll);
 
@@ -64,7 +64,6 @@ describe("paged.character-styles: the model's runs", () => {
     const h = await mount();
     await h.selectText(h.scene.storyId, 1, 4);
     expect(appliedItem(h)).toBe(h.scene.characterStyle);
-    expect(applySelect(h).value).toBe(h.scene.characterStyle);
   });
 
   test("a range over Bold and plain text reads mixed: no row is marked", async () => {
@@ -118,16 +117,15 @@ describe("paged.character-styles: findings", () => {
   });
 
   // A mixed range showed the "[None]" option, which says no style is
-  // applied, when two different ones are. Fixed: it shows (Mixed).
+  // applied, when two different ones are. Fixed: it says the selection
+  // has more than one style, and no row is marked.
   test("PN-153: a mixed range does not show [None] as the applied style", async () => {
     covers("panel:paged.character-styles");
     const h = await mount();
     await h.selectText(h.scene.storyId, 0, 11);
-    const select = applySelect(h);
-    expect(select.options[select.selectedIndex]?.textContent).not.toBe(
-      "[None]",
+    expect(h.root.querySelector("[data-apply-mixed]")?.textContent).toBe(
+      "The selection has more than one style.",
     );
-    expect(select.options[select.selectedIndex]?.textContent).toBe("(Mixed)");
-    expect(select.hasAttribute("data-mixed")).toBe(true);
+    expect(appliedItem(h)).toBeNull();
   });
 });

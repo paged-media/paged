@@ -40,6 +40,13 @@ const M = defineMessages("app.signOffDialog", {
   second:
     "The contract asks for two people. The second signs the same pages; a change to a page in between starts again.",
   signedBy: "Signed so far: {names}.",
+  status: "Approval status",
+  revision: "Revision · {revision}",
+  required: "Required reviewers · {count}",
+  approvalsNone: "Approvals of these pages · none yet",
+  approvals: "Approvals of these pages · {count} of {required}",
+  retired:
+    "Approved before the pages changed: {names}. That approval no longer counts and must be given again.",
   other:
     "The contract does not ask for these, and they stay as they are: {errors}",
   by: "Your name",
@@ -96,6 +103,28 @@ export function SignOffForm({ pending }: { pending: PendingSignOff }) {
           </p>
         )}
         <p style={words}>{t(M.intro)}</p>
+        <dl data-sign-off-status="" style={statusList}>
+          <dt style={statusHead}>{t(M.status)}</dt>
+          <dd data-sign-off-revision="" style={statusRow}>
+            {t(M.revision, { revision: pending.revision })}
+          </dd>
+          <dd data-sign-off-required="" style={statusRow}>
+            {t(M.required, { count: pending.secondPerson ? 2 : 1 })}
+          </dd>
+          <dd data-sign-off-approvals="" style={statusRow}>
+            {pending.signedBy.length === 0
+              ? t(M.approvalsNone)
+              : t(M.approvals, {
+                  count: pending.signedBy.length,
+                  required: pending.secondPerson ? 2 : 1,
+                })}
+          </dd>
+        </dl>
+        {pending.retired.length > 0 && (
+          <p data-sign-off-retired="" style={{ ...words, color: status.warn }}>
+            {t(M.retired, { names: pending.retired.join(", ") })}
+          </p>
+        )}
         {pending.secondPerson && (
           <p data-sign-off-second="" style={words}>
             {t(M.second)}
@@ -177,6 +206,18 @@ const frame: CSSProperties = {
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
 };
 const words: CSSProperties = { margin: "0 0 10px", color: color.mutedFg };
+const statusList: CSSProperties = {
+  margin: "0 0 10px",
+  padding: "8px 10px",
+  borderRadius: radius.md,
+  border: `1px solid ${color.border}`,
+};
+const statusHead: CSSProperties = { fontWeight: 600, margin: "0 0 2px" };
+const statusRow: CSSProperties = {
+  margin: 0,
+  color: color.mutedFg,
+  fontVariantNumeric: "tabular-nums",
+};
 const hint: CSSProperties = {
   margin: "4px 0 10px",
   fontSize: 12,

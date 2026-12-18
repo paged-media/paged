@@ -284,6 +284,16 @@ the pages a dry run of it lays out differently. A newer `styleImpact` call
 supersedes an older one, which resolves `null`. `preview(...)` answers
 `changedPages` and `pageCountDelta` with every dry run.
 
+## The package of a document (protocol 92)
+
+`packagePlan({ name })` answers the open document's package as `paged package`
+writes it (engine ADR 1392): every file by its path in the folder
+(`<name>.idml` with its links pointed into `Links/`, `<name>.paged`, the
+linked files the document holds, the registered faces their licence lets a
+copy take, `Instructions.txt`, `<name> Report.txt`) with its bytes, and the
+report. The engine decides the package; the caller writes its files. The
+files' bytes travel as one buffer, each file a slice of it.
+
 ## Lookups (protocol 92)
 
 `lookup(query)` asks one of the direct editor's lookups (engine ADR 1390);

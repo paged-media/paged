@@ -73,6 +73,12 @@ export interface PanelContribution extends Api.PanelContribution {
    *  InDesign's categories, or `Workspace` for the few panels one click
    *  deep. Absent: derived from `defaultGroup` (PagedShell). */
   windowCategory?: WindowCategory;
+  /** Other names a search finds the panel by: the names of the panels it
+   *  replaced (Direct Layout PN-2; their ids are deprecated aliases of
+   *  this one), in the editor's language. Its show command carries them
+   *  as keywords, so the command palette and the panel picker both find
+   *  "Page list" as Pages. */
+  aliases?: readonly string[];
 }
 
 /** The Window menu's sections, in their order (InDesign's categories). */

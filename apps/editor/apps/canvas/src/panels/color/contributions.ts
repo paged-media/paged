@@ -22,6 +22,7 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
+import { ThemePanel } from "../lazy-panels";
 import { ColorGroupsPanel } from "./color-groups-panel";
 import { ColorPanel } from "./color-panel";
 import { ColorSettingsPanel } from "./color-settings-panel";
@@ -29,7 +30,6 @@ import { ColorWheelPanel } from "./color-wheel-panel";
 import { GradientsPanel } from "./gradients-panel";
 import { InkManagerPanel } from "./ink-manager-panel";
 import { SwatchesPanel } from "./swatches-panel";
-import { ThemePanel } from "./theme-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

@@ -114,6 +114,9 @@ test.describe("ADR 323 — text panels write through host.objects", () => {
     page,
   }) => {
     await openPanel(page, "paged.bullets-numbering");
+    // The glyph is a bullet's: the proposal's Bullets view shows it (a
+    // draft, nothing written).
+    await page.locator('[data-bullets-kind="bullets"]').click();
     const field = fieldOf(page, "paragraphBulletCharacter");
     await expect(field).toHaveAttribute("data-value-type", "text");
     const before = await objGet(page, range, "paragraphBulletCharacter");

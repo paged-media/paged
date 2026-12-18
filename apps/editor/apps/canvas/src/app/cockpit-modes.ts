@@ -92,10 +92,9 @@ export const COCKPIT_MODES: ModeContribution[] = [
       return t(M.contentBlurb);
     },
     // UX audit F-23 — the mode leads with what works: the Stories list on
-    // the left, Character and Paragraph in the dock; the story inspector
-    // (a "coming soon" card beside a live story count) is the last tab, in
-    // a development build only (`unbacked`; development-panels.ts drops
-    // the tab where the panel is not registered).
+    // the left, Character and Paragraph in the dock; Story status (the
+    // selected story's fit, chain and page growth, Direct Layout 17.12) is
+    // the last tab.
     slots: {
       left: "paged.stories",
       tabs: ["paged.character", "paged.paragraph", "paged.story-inspector"],

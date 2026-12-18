@@ -311,19 +311,20 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await expect.poll(() => count(page, "frame")).toBe(frames);
   });
 
-  test("CUI-4 — Pages list moves a page (core.movePage); Masters create / rename / delete through the typed commands, each one undo step @feat:editor-shell.panels.pages-list @feat:editor-shell.panels.master-pages @feat:master-spreads-overrides.apply-master-op @feat:round-tripping.undo-redo @level:happy", async ({
+  // Direct Layout PN-2: the page verbs are the Pages module's (List view)
+  // and the masters' are its Masters and Definition (`paged.master-pages`,
+  // `paged.master-options`); `paged.pages-list` is an alias of `paged.pages`.
+  test("CUI-4 — Pages → List moves a page (movePage); Masters create through the typed command, rename and delete in the Definition, each one undo step @feat:editor-shell.panels.pages-list @feat:editor-shell.panels.master-pages @feat:master-spreads-overrides.apply-master-op @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await loadIdml(page, fixture("masters"));
     const pages = await objQuery(page, "page");
     expect(pages.length).toBeGreaterThanOrEqual(2);
-    await openPanel(page, "paged.pages-list");
-    const list = page.locator('[data-pages-list-panel="ready"]');
-    await list
-      .locator("[data-page-list] [data-list-row], [data-page-list] > * > *")
-      .nth(1)
-      .click();
-    await list.locator('[data-toolbar-btn="move-page-earlier"]').click();
+    await openPanel(page, "paged.pages");
+    const module = page.locator("[data-pages-module]");
+    await module.locator('[data-pages-view="list"]').click();
+    await module.locator("[data-page-check]").nth(1).check();
+    await module.locator('[data-page-verb="earlier"]').click();
     await expect
       .poll(async () => (await objQuery(page, "page"))[0])
       .toBe(pages[1]);
@@ -331,7 +332,7 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     await expect.poll(() => objQuery(page, "page")).toEqual(pages);
 
     await openPanel(page, "paged.master-pages");
-    const masters = page.locator('[data-master-pages-panel="ready"]');
+    const masters = page.locator("[data-masters-module]");
     const before = await count(page, "master");
     const listed = await objQuery(page, "master");
     await masters.locator('[data-cockpit-action="master-new"]').click();
@@ -346,22 +347,18 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const fresh = (await objQuery(page, "master")).find(
       (a) => !listed.includes(a),
     )!;
+    const freshId = fresh.slice(fresh.indexOf(":") + 1);
 
-    await openPanel(page, "paged.master-options");
-    const options = page.locator('[data-object-options-panel="master"]');
-    await options.locator('[data-options-picker="master"]').selectOption(fresh);
-    await expect(options).toHaveAttribute("data-options-target", fresh);
-    await options.locator('[data-cockpit-action="master-rename"]').click();
-    const rename = await dialogFor(page, "renameMaster");
-    await expect(
-      rename.locator('[data-core-command-arg="master"]'),
-    ).toHaveValue(fresh);
-    await fillArg(rename, "name", "Renamed");
-    await runDialog(page, rename);
+    // The Definition: the name edited in one place.
+    await masters.locator(`[data-master-row="${freshId}"]`).click();
+    const name = masters.locator("[data-master-name]");
+    await name.fill("Renamed");
+    await name.press("Enter");
     await expect.poll(() => objGet(page, fresh, "name")).toBe("Renamed");
     await undoOnce(page);
     await expect.poll(() => objGet(page, fresh, "name")).toBe("C-Feature");
-    await options.locator('[data-cockpit-action="master-delete"]').click();
+    // No page uses it: Delete removes it at once.
+    await masters.locator(`[data-master-delete="${freshId}"]`).click();
     await expect.poll(() => count(page, "master")).toBe(before);
     await undoOnce(page);
     await expect.poll(() => count(page, "master")).toBe(before + 1);
@@ -488,13 +485,13 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const nl = page.locator('[data-object-options-panel="numberingList"]');
     const list = (await nl.getAttribute("data-options-target"))!;
     expect(list).toMatch(/^numberingList:/);
-    for (const p of [
-      "name",
-      "continueAcrossStories",
-      "continueAcrossDocuments",
-    ]) {
-      await expect(fieldOf(nl, p)).toHaveAttribute("data-value-type", /.+/);
-    }
+    // The staged Named lists editor (ADR 1248): name and continuity are a
+    // draft saved as one edit; book continuation is unavailable here.
+    await expect(nl.locator("[data-named-list-name]")).toBeVisible();
+    await expect(nl.locator("[data-named-list-across-stories]")).toBeVisible();
+    await expect(
+      nl.locator("[data-named-list-across-documents]"),
+    ).toBeDisabled();
 
     await openPanel(page, "paged.master-options");
     const ms = page.locator('[data-object-options-panel="master"]');

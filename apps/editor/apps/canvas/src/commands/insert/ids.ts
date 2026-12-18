@@ -28,6 +28,9 @@ export const PAGED_INSERT_PLACE_IMAGE = "paged.insert.placeImage";
 export const PAGED_INSERT_GENERATE_IMAGE = "paged.insert.generateImage";
 export const PAGED_INSERT_NEW_PAGE = "paged.insert.newPage";
 export const PAGED_INSERT_DELETE_PAGE = "paged.insert.deletePage";
+/** New pages after the last one (the Pages module's Append, Direct Layout
+ *  15.01); `{ count, master }` as Add page's. */
+export const PAGED_INSERT_APPEND_PAGE = "paged.insert.appendPage";
 /** Engine ADR 1312 — Document Setup's Facing pages, as a command:
  *  `{ facing }` sets it, no payload toggles it. */
 export const PAGED_INSERT_FACING_PAGES = "paged.insert.facingPages";

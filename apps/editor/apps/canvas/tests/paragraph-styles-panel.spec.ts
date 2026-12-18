@@ -49,19 +49,18 @@ test.describe("Phase 5 — Paragraph Styles panel", () => {
     await openPanel(page, "paged.paragraph-styles");
   });
 
-  test("AC-PSTYLE-2 — without content selection, the select shows the mixed/empty placeholder @feat:editor-shell.panels.paragraph-styles @feat:styles.paragraph.crud @level:edge", async ({
+  test("AC-PSTYLE-2 — without content selection, no style is marked applied and none can be applied @feat:editor-shell.panels.paragraph-styles @feat:styles.paragraph.crud @level:edge", async ({
     page,
   }) => {
-    // No content selection → the binding hook returns `value: null`
-    // → the select renders with its disabled `[None]` selected,
-    // mirroring the existing leaf "mixed" convention. The
-    // select element is still present and not disabled; the
-    // value reflects empty string (the [None] sentinel).
-    const select = page.locator(
-      '[data-paragraph-styles-panel="ready"] select[data-collection="paragraphStyles"]',
-    );
-    await expect(select).toBeVisible();
-    await expect(select).toHaveValue("");
+    // No content selection: the list shows the document's styles, no row
+    // is marked applied, and no row applies. There is no applied-style
+    // select above the list (ADR 1248, DL-D6: the list is the applied
+    // style).
+    const panel = page.locator('[data-paragraph-styles-panel="ready"]');
+    await expect(panel.locator("[data-apply-item]").first()).toBeVisible();
+    await expect(panel.locator("[data-applied]")).toHaveCount(0);
+    await expect(panel.locator("[data-apply-item]").first()).toBeDisabled();
+    await expect(panel.locator("[data-apply-select]")).toHaveCount(0);
   });
 
   test("AC-PSTYLE-3 — selecting a style writes appliedParagraphStyle through the apply layer @feat:editor-shell.panels.paragraph-styles @feat:styles.paragraph.crud @level:happy", async ({

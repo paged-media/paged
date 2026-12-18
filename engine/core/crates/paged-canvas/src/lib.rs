@@ -73,6 +73,7 @@ pub mod lookup;
 mod mesh_fill_export;
 pub mod model;
 pub mod mutate;
+pub mod package_plan;
 mod paint_v2_export;
 mod pattern_export;
 pub mod press;
