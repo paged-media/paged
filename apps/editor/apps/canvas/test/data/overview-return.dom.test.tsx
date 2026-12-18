@@ -46,6 +46,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { dataBundle, sessionFor } from "@paged-media/data";
 
+import { pageDoorsOf } from "../../src/plugins/plugin-pages";
 import { apply } from "../panels/fixtures";
 import { unmountAll } from "../panels/harness";
 import {
@@ -119,6 +120,13 @@ describe.skipIf(!dataBuilt)("the Data overview's way back (DL-30.02)", () => {
       pages: true,
     });
     const { onTwo, onSeven, pages } = h.scene;
+    // The canvas's camera, as the editor registers it: going to a page
+    // makes it the page the user is on.
+    const doors = pageDoorsOf(h.scope);
+    doors.setPageGoTo((page) => {
+      doors.publishActivePage(page);
+      return true;
+    });
     const session = sessionFor(h.bundleHost)!;
     await session.whenRestored();
     await session.registerCsvSource("papers", CSV);
@@ -225,7 +233,7 @@ describe.skipIf(!dataBuilt)("the Data overview's way back (DL-30.02)", () => {
       h.bundleHost.selection.get(),
     );
     expect(geometry[0]?.pageId).toBe(pages[6]!);
-    expect(h.pageShown()).toBe(pages[6]!);
+    expect(h.bundleHost.viewport.activePage()).toBe(pages[6]!);
     await until(
       () =>
         workspace.querySelector('[data-data-inspected="Price caption"]') !==

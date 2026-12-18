@@ -53,6 +53,24 @@ export interface PointerModifiers {
   cmd: boolean;
 }
 
+/** The effective tool's gesture dispatch (`ViewportCanvasProps.toolGesture`). */
+export interface ToolGestureProp {
+  onDown: (e: CanvasPointerEvent) => void;
+  onMove: (e: CanvasPointerEvent) => void;
+  onUp: (e: CanvasPointerEvent) => void;
+  /** Abort the in-flight tool gesture WITHOUT committing — pointer-
+   *  capture loss / window blur (INV-8). `onUp` commits; this rolls
+   *  back. */
+  onCancel: () => void;
+  /** D-09 — does the handler in hand suspend its drag losslessly? Asked
+   *  at the press (the session's `suspendable`). */
+  suspendsLosslessly?: () => boolean;
+  /** Per-position cursor refinement from the handler's `cursorAt`. */
+  hoverCursor?: (e: CanvasPointerEvent) => string | undefined;
+  /** The effective tool's id (the session's owner and trace). */
+  toolId?: string;
+}
+
 export interface ViewportCanvasProps {
   client: CanvasClient;
   /** The loaded document's id (`DocumentHandle.docId`). The view fits
@@ -149,19 +167,7 @@ export interface ViewportCanvasProps {
    *  tool (the Type tool: click places a caret, drag pulls out a text
    *  frame). Drives the dual dispatch in onPointerDown/onPointerUp. */
   legacyKeyForTool?: string | null;
-  toolGesture?: {
-    onDown: (e: CanvasPointerEvent) => void;
-    onMove: (e: CanvasPointerEvent) => void;
-    onUp: (e: CanvasPointerEvent) => void;
-    /** Abort the in-flight tool gesture WITHOUT committing — pointer-
-     *  capture loss / window blur (INV-8). `onUp` commits; this rolls
-     *  back. */
-    onCancel: () => void;
-    /** Per-position cursor refinement from the handler's `cursorAt`. */
-    hoverCursor?: (e: CanvasPointerEvent) => string | undefined;
-    /** The effective tool's id (the session's owner and trace). */
-    toolId?: string;
-  } | null;
+  toolGesture?: ToolGestureProp | null;
   /** Editor ADR 311 — the tool in hand works on the frame an edit context
    *  was entered on (Free Transform): a press over that frame goes to the
    *  tool, not to the context's content pointer. */
@@ -227,7 +233,7 @@ export interface PointerRecord {
   route: PressRouteKind;
   /** A registered tool's drag (the `tool` route, and the `type` route
    *  until its release). */
-  tool: { startPointer: [number, number]; maxDelta: number } | null;
+  tool: ToolDrag | null;
   /** A bundle's handle drag (extensions ADR 1103). */
   handle: {
     router: HostHandleRouter;
@@ -242,6 +248,25 @@ export interface PointerRecord {
   drag: DragState | null;
   /** The pinch (editor ADR 294). */
   pinch: Pinch | null;
+}
+
+/** A registered tool's drag, as the canvas keeps it for the press. */
+export interface ToolDrag {
+  startPointer: [number, number];
+  maxDelta: number;
+  /** The dispatch that took the press: its moves, its release and its
+   *  cancel go there, while its tool is in hand or a spring-load has
+   *  suspended it (D-09). Null for a Type-tool press with no handler. */
+  dispatch: ToolGestureProp | null;
+  /** The last pointer the handler heard, and where it was on screen: a
+   *  pan while the handler is suspended keeps that document point under
+   *  the pointer, and a release while it is suspended ends the drag
+   *  there. */
+  last: CanvasPointerEvent | null;
+  lastClient: [number, number];
+  /** The pan while the handler is suspended under the Hand (D-09): the
+   *  camera and the screen point it started from. */
+  pan: { startCam: Camera; startPointer: [number, number] } | null;
 }
 
 /** A worker gesture in flight (Phase B). `handle` is `null` until the

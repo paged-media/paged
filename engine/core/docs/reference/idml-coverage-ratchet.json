@@ -8,19 +8,19 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 135852,
+      "covered": 135869,
       "total": 633952,
-      "value": 0.214294
+      "value": 0.214321
     },
     "impactImport": {
-      "covered": 26915,
+      "covered": 26925,
       "total": 54667,
-      "value": 0.492345
+      "value": 0.492527
     },
     "weightedExport": {
-      "covered": 99772,
+      "covered": 99788,
       "total": 633952,
-      "value": 0.157381
+      "value": 0.157406
     },
     "misplacedReads": 30,
     "unseenReads": 438,
@@ -335,6 +335,10 @@
     "Resources/Styles|CellStyle@RightEdgeStrokeType|attr",
     "Resources/Styles|CellStyle@RightEdgeStrokeWeight|attr",
     "Resources/Styles|CellStyle@Self|attr",
+    "Resources/Styles|CellStyle@TextBottomInset|attr",
+    "Resources/Styles|CellStyle@TextLeftInset|attr",
+    "Resources/Styles|CellStyle@TextRightInset|attr",
+    "Resources/Styles|CellStyle@TextTopInset|attr",
     "Resources/Styles|CellStyle@TopEdgeStrokeColor|attr",
     "Resources/Styles|CellStyle@TopEdgeStrokeTint|attr",
     "Resources/Styles|CellStyle@TopEdgeStrokeType|attr",
@@ -555,6 +559,7 @@
     "Resources/Styles|Stripe@Width|attr",
     "Resources/Styles|StripedStrokeStyle@Name|attr",
     "Resources/Styles|StripedStrokeStyle@Self|attr",
+    "Resources/Styles|StyleExportTagMap@ExportClass|attr",
     "Resources/Styles|StyleExportTagMap@ExportTag|attr",
     "Resources/Styles|StyleExportTagMap@ExportType|attr",
     "Resources/Styles|TOCStyle@CreateBookmarks|attr",
@@ -1546,6 +1551,10 @@
     "Resources/Styles|CellStyle@RightEdgeStrokeType|attr",
     "Resources/Styles|CellStyle@RightEdgeStrokeWeight|attr",
     "Resources/Styles|CellStyle@Self|attr",
+    "Resources/Styles|CellStyle@TextBottomInset|attr",
+    "Resources/Styles|CellStyle@TextLeftInset|attr",
+    "Resources/Styles|CellStyle@TextRightInset|attr",
+    "Resources/Styles|CellStyle@TextTopInset|attr",
     "Resources/Styles|CellStyle@TopEdgeStrokeColor|attr",
     "Resources/Styles|CellStyle@TopEdgeStrokeTint|attr",
     "Resources/Styles|CellStyle@TopEdgeStrokeType|attr",

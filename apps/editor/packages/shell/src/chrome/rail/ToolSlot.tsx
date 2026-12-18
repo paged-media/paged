@@ -19,9 +19,13 @@
 
 // One slot of the tool rail (chrome/rail/ToolRail.tsx): its group's face
 // tool, the long-press / context-menu flyout of the group's members, and
-// the double-click tool-options popover.
+// the double-click tool-options popover. The flyout's items
+// (SlotFlyout.tsx) and the options' fields load on demand, fetched when
+// the pointer or the focus first comes to a slot.
 
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -32,14 +36,17 @@ import { createPortal } from "react-dom";
 import { useStrings } from "@paged-media/strings";
 import { applicabilityOf, applicabilityStyle } from "../applicability";
 import { Icon, hasIcon } from "../../icons";
-import { ToolOptionsPopover } from "../ToolOptionsPopover";
+import {
+  loadToolOptionFields,
+  ToolOptionsPopover,
+} from "../ToolOptionsPopover";
 import { useRovingFocus } from "../../focus/roving-focus";
 import { focusCanvasViewport } from "../../focus/canvas-surface";
 import type { ToolContribution, ToolGroupId } from "../../registries/tool";
 import { TOOL_RAIL } from "../messages";
 import { useEditorRoot, usePortalContainer } from "../../state/editor-root";
-import type { FamilyCard } from "./arrangement";
-import { formatShortcut, isPlanned, tooltipFor, type SlotModel } from "./model";
+import { familyToolsOf, type RailFamilies } from "./arrangement";
+import { isPlanned, tooltipFor, type SlotModel } from "./model";
 import { popoverAnchor, type RailAnchor } from "./RailTooltip";
 import {
   slotStyle,
@@ -47,22 +54,20 @@ import {
   slotActiveStyle,
   flyoutMarkerStyle,
   flyoutStyle,
-  flyoutItemStyle,
-  flyoutLabelStyle,
-  flyoutShortcutStyle,
-  tearOffStyle,
-  cardHeadStyle,
-  cardSectionStyle,
-  cardHintStyle,
-  cardEditStyle,
 } from "./styles";
 
 const LONG_PRESS_MS = 240;
 
+// One fetch for every slot: the first hover, press or focus starts it, so
+// a long-press (LONG_PRESS_MS) or Shift+F10 finds the items loaded.
+// The module loader keeps the chunk: a second import() is the same one.
+const loadFlyoutItems = () => import("./SlotFlyout");
+const SlotFlyoutItems = lazy(loadFlyoutItems);
+
 export function ToolSlot({
   slot,
   face,
-  card,
+  families,
   temporary = false,
   activeGroup,
   effectiveTool,
@@ -75,10 +80,10 @@ export function ToolSlot({
 }: {
   slot: SlotModel;
   face: ToolContribution;
-  /** The slot's family card (editor ADR 1255): the flyout lists the
-   *  family across its slots, by sub-section, with its note. Absent: the
-   *  slot's own members. */
-  card?: FamilyCard;
+  /** The rail's families: the flyout is the face's family card (editor
+   *  ADR 1255), the family across its slots, by sub-section, with its
+   *  note. Absent: the slot's own members. */
+  families?: RailFamilies;
   /** Drawn only for now (a specialist picked from All tools). */
   temporary?: boolean;
   activeGroup: ToolGroupId | undefined;
@@ -124,38 +129,28 @@ export function ToolSlot({
     items: '[role="menuitem"]',
     typeahead: true,
   });
-  // The flyout's rows: the card's sections and the other families' tools,
-  // or the slot's members.
-  const rows: Array<
-    | { kind: "head"; text: string; id: string }
-    | { kind: "tool"; tool: ToolContribution }
-  > = card
-    ? [
-        ...card.sections.flatMap((section) => [
-          ...(section.title
-            ? [
-                {
-                  kind: "head" as const,
-                  text: section.title,
-                  id: `s:${section.title}`,
-                },
-              ]
-            : []),
-          ...section.tools.map((tool) => ({ kind: "tool" as const, tool })),
-        ]),
-        ...card.others.flatMap((other) => [
-          {
-            kind: "head" as const,
-            text: other.family,
-            id: `f:${other.family}`,
-          },
-          ...other.tools.map((tool) => ({ kind: "tool" as const, tool })),
-        ]),
-      ]
-    : slot.members.map((tool) => ({ kind: "tool" as const, tool }));
-  const flyoutTools = rows.flatMap((r) => (r.kind === "tool" ? [r.tool] : []));
-  const hasFlyout = flyoutTools.length > 1;
+  // What the flyout lists: the family card's tools, or the slot's
+  // members. It is a flyout when it lists more than one.
+  const listed = families
+    ? familyToolsOf(
+        slot,
+        face,
+        families.tools,
+        families.familyOf,
+        families.usable,
+      )
+    : null;
+  const hasFlyout =
+    (listed
+      ? listed.members.length + listed.others.length
+      : slot.members.length) > 1;
   const isActive = activeGroup === slot.group;
+
+  // The pointer or the focus on the slot fetches what opening it shows.
+  const prefetch = () => {
+    if (hasFlyout) void loadFlyoutItems();
+    if (face.options) void loadToolOptionFields();
+  };
 
   const clearTimer = () => {
     if (longPressRef.current != null) {
@@ -173,6 +168,7 @@ export function ToolSlot({
 
   const onPointerDown = (e: ReactPointerEvent) => {
     onUnhint?.();
+    prefetch();
     if (e.button !== 0 || !hasFlyout) return;
     openedByHold.current = false;
     longPressRef.current = window.setTimeout(() => {
@@ -210,13 +206,14 @@ export function ToolSlot({
     onPick(face);
   };
 
-  useEffect(() => {
-    if (!flyoutOpen || !flyoutByKeyboard.current) return;
+  // The items are in the flyout: one opened from the keyboard takes focus.
+  const flyoutShown = () => {
+    if (!flyoutByKeyboard.current) return;
     flyoutByKeyboard.current = false;
     flyoutRef.current
       ?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled])')
       ?.focus();
-  }, [flyoutOpen]);
+  };
 
   // Close the flyout on a pointer-down OUTSIDE this slot. The
   // containment check keeps the opening gesture's own trailing pointer
@@ -282,6 +279,7 @@ export function ToolSlot({
         onPointerDown={onPointerDown}
         onPointerUp={clearTimer}
         onPointerEnter={(e) => {
+          prefetch();
           if (e.pointerType === "touch" || flyoutOpen) return;
           const at = popoverAnchor(containerRef.current);
           if (at) onHint?.(face, at);
@@ -291,6 +289,7 @@ export function ToolSlot({
           onUnhint?.();
         }}
         onFocus={(e) => {
+          prefetch();
           const at = popoverAnchor(containerRef.current);
           if (at && e.currentTarget.matches(":focus-visible"))
             onHint?.(face, at);
@@ -351,17 +350,17 @@ export function ToolSlot({
             style={{ ...flyoutStyle, left: flyoutPos.left, top: flyoutPos.top }}
             role="menu"
             aria-label={
-              card
+              listed
                 ? strings.t(TOOL_RAIL.familyCard, {
-                    family: card.family,
-                    count: card.count,
+                    family: listed.family,
+                    count: listed.members.length,
                   })
                 : strings.t(TOOL_RAIL.groupTools, {
                     tool: slot.defaultTool.title,
                   })
             }
             data-tool-flyout={slot.group}
-            data-tool-family={card?.family}
+            data-tool-family={listed?.family}
             onFocus={flyoutRoving.onFocus}
             onKeyDown={(e) => {
               if (e.key === "Escape" || e.key === "Tab") {
@@ -373,116 +372,43 @@ export function ToolSlot({
               flyoutRoving.onKeyDown(e);
             }}
           >
-            {onTearOff && (
-              <button
-                type="button"
-                role="menuitem"
-                title={strings.t(TOOL_RAIL.tearOffTitle)}
-                data-tool-tearoff={slot.group}
-                onClick={() => {
+            {/* Until the items arrive, the flyout stands empty at its
+                place: nothing around it moves. */}
+            <Suspense fallback={null}>
+              <SlotFlyoutItems
+                slot={slot}
+                face={face}
+                families={families}
+                effectiveTool={effectiveTool}
+                restricted={restricted}
+                onPick={(member, byPointer) => {
                   setFlyoutOpen(false);
-                  onTearOff(slot.group, {
-                    x: flyoutPos.left,
-                    y: flyoutPos.top,
-                  });
+                  onPick(member);
+                  if (byPointer) focusCanvasViewport({ engaged: true, root });
+                  else buttonRef.current?.focus();
                 }}
-                style={tearOffStyle}
-              >
-                ⠿ {strings.t(TOOL_RAIL.tearOff)}
-              </button>
-            )}
-            {card && (
-              <div style={cardHeadStyle} data-family-card-head="">
-                {strings.t(TOOL_RAIL.familyCard, {
-                  family: card.family,
-                  count: card.count,
-                })}
-              </div>
-            )}
-            {rows.map((row) => {
-              if (row.kind === "head")
-                return (
-                  <div
-                    key={row.id}
-                    role="presentation"
-                    data-family-section={row.text}
-                    style={cardSectionStyle}
-                  >
-                    {row.text}
-                  </div>
-                );
-              const member = row.tool;
-              const memberActive = member.id === effectiveTool;
-              const memberDimmed = restricted
-                ? !restricted.has(member.id)
-                : false;
-              const memberPlanned = isPlanned(member);
-              return (
-                <button
-                  key={member.id}
-                  type="button"
-                  role="menuitem"
-                  title={tooltipFor(member)}
-                  data-tool={member.id}
-                  data-tool-status={memberPlanned ? "planned" : undefined}
-                  aria-disabled={memberPlanned ? true : undefined}
-                  data-context-dimmed={memberDimmed ? "true" : undefined}
-                  data-applies={applicabilityOf({
-                    exists: true,
-                    appliesHere: !memberDimmed,
-                    id: member.id,
-                  })}
-                  onClick={(e) => {
-                    if (memberPlanned) return;
-                    setFlyoutOpen(false);
-                    onPick(member);
-                    if (e.detail > 0)
-                      focusCanvasViewport({ engaged: true, root });
-                    else buttonRef.current?.focus();
-                  }}
-                  style={{
-                    ...(memberActive
-                      ? { ...flyoutItemStyle, ...slotActiveStyle }
-                      : flyoutItemStyle),
-                    ...(memberDimmed ? { opacity: 0.35 } : null),
-                    ...(memberPlanned ? plannedStyle : null),
-                  }}
-                >
-                  <SlotGlyph tool={member} />
-                  <span style={flyoutLabelStyle}>{member.title}</span>
-                  {memberPlanned ? (
-                    <span style={flyoutShortcutStyle}>
-                      {strings.t(TOOL_RAIL.comingSoon)}
-                    </span>
-                  ) : (
-                    member.shortcut && (
-                      <span style={flyoutShortcutStyle}>
-                        {formatShortcut(member.shortcut)}
-                      </span>
-                    )
-                  )}
-                </button>
-              );
-            })}
-            {card?.hint && (
-              <div role="note" data-family-hint="" style={cardHintStyle}>
-                {card.hint}
-              </div>
-            )}
-            {card && onEditTools && (
-              <button
-                type="button"
-                role="menuitem"
-                data-family-edit-tools=""
-                onClick={() => {
-                  setFlyoutOpen(false);
-                  onEditTools();
-                }}
-                style={cardEditStyle}
-              >
-                {strings.t(TOOL_RAIL.editTools)}
-              </button>
-            )}
+                onTearOff={
+                  onTearOff
+                    ? () => {
+                        setFlyoutOpen(false);
+                        onTearOff(slot.group, {
+                          x: flyoutPos.left,
+                          y: flyoutPos.top,
+                        });
+                      }
+                    : undefined
+                }
+                onEditTools={
+                  onEditTools
+                    ? () => {
+                        setFlyoutOpen(false);
+                        onEditTools();
+                      }
+                    : undefined
+                }
+                onShown={flyoutShown}
+              />
+            </Suspense>
           </div>,
           portalContainer ?? document.body,
         )}

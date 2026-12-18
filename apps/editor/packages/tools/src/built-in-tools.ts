@@ -52,7 +52,11 @@ import {
   EYEDROPPER_OPTION_FIELDS,
   EYEDROPPER_TOOL_ID,
 } from "./handlers/eyedropper-tool";
-import { createGradientFeatherHandler } from "./handlers/gradient-feather-tool";
+import {
+  createGradientFeatherHandler,
+  FEATHER_OPTION_FIELDS,
+  GRADIENT_FEATHER_TOOL_ID,
+} from "./handlers/gradient-feather-tool";
 import {
   createGradientSwatchHandler,
   GRADIENT_OPTION_FIELDS,
@@ -64,13 +68,25 @@ import {
   MEASURE_OPTION_FIELDS,
   MEASURE_TOOL_ID,
 } from "./handlers/measure-tool";
-import { createMeshHandler, MESH_TOOL_ID } from "./handlers/mesh-tool";
+import {
+  createMeshHandler,
+  MESH_OPTION_FIELDS,
+  MESH_TOOL_ID,
+} from "./handlers/mesh-tool";
 import {
   createPolygonHandler,
   POLYGON_OPTION_FIELDS,
 } from "./handlers/polygon-tool";
-import { createArtboardHandler } from "./handlers/artboard-tool";
-import { createPageHandler } from "./handlers/page-tool";
+import {
+  ARTBOARD_OPTION_FIELDS,
+  ARTBOARD_TOOL_ID,
+  createArtboardHandler,
+} from "./handlers/artboard-tool";
+import {
+  createPageHandler,
+  PAGE_OPTION_FIELDS,
+  PAGE_TOOL_ID,
+} from "./handlers/page-tool";
 import {
   createPencilHandler,
   PENCIL_OPTION_FIELDS,
@@ -138,6 +154,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     // Editor-ops — click arms, Alt+click inserts after, drag resizes,
     // Delete removes the armed page (engine ops landed, protocol v24).
     gesture: createPageHandler,
+    // Direct Layout 09.04 — the page it acts on, "7 of 96"; the size,
+    // master and Insert after are the host's bar controls.
+    options: { toolId: PAGE_TOOL_ID, fields: PAGE_OPTION_FIELDS },
   },
   {
     // Engine ADR 1011 — pages as artboards placed freely on the canvas.
@@ -152,6 +171,9 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     section: "selection",
     cluster: "select",
     gesture: createArtboardHandler,
+    // Direct Layout 09.05 — the selected board's name and Snap to boards;
+    // X, Y and the size are the host's bar controls.
+    options: { toolId: ARTBOARD_TOOL_ID, fields: ARTBOARD_OPTION_FIELDS },
   },
   // STUB — the Gap tool resizes the WHITESPACE between neighbouring
   // frames, which needs a neighbourhood solver on top of `resizeFrame`
@@ -525,6 +547,8 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "colour",
     order: 1,
     gesture: createMeshHandler,
+    // Direct Layout 09.32 — the selected points' colour, on the bar.
+    options: { toolId: MESH_TOOL_ID, fields: MESH_OPTION_FIELDS },
   },
   {
     id: "paged.tool.gradientFeather",
@@ -538,6 +562,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     isGroupDefault: true,
     // Editor-ops — drag → whole-struct `frameGradientFeather` (v24).
     gesture: createGradientFeatherHandler,
+    // Direct Layout 09.32 — the opacity ramp's two ends.
+    options: {
+      toolId: GRADIENT_FEATHER_TOOL_ID,
+      fields: FEATHER_OPTION_FIELDS,
+    },
   },
 
   // ── D · Modification and Navigation tools ────────────────────

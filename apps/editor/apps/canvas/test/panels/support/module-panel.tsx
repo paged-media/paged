@@ -54,6 +54,7 @@ import { crc32 } from "@paged-media/helpers";
 import { requestListFocus } from "@paged-media/shell/state/list-focus";
 
 import { appCatalogRegistry } from "../../../src/panels/catalog-registry";
+import { pageDoorsOf } from "../../../src/plugins/plugin-pages";
 import {
   createEditorHostOptions,
   hostOptionsForPlugin,
@@ -260,8 +261,6 @@ export type ModulePanelHarness<S> = PanelHarness<S> & {
   reopen(): Promise<void>;
   /** With `dock`: the tab shown (what the module's `openPanel` opened). */
   activeTab(): string | null;
-  /** With `pages`: the page the module went to last. */
-  pageShown(): string | null;
 };
 
 /** Mount `panelId`, a schema panel `bundle` contributes, on `document`. */
@@ -276,8 +275,11 @@ export async function mountModulePanel<S = undefined>(
      *  <Activity> (state, DOM and scroll kept), each scrolling in its own
      *  container; the module's `openPanel` shows one. `panelId` first. */
     dock?: readonly string[];
-    /** The editor's page navigation as a page shown (`goToPage` records
-     *  it; supports("viewport.pages@1") is true). Default none. */
+    /** A surface of the editor mounted beside the panel (the control
+     *  bar), in the same editor. */
+    beside?: ComponentType;
+    /** The editor's page doors (`viewport.pages@1`): a module that
+     *  follows the active page (a deck's store) runs as in the editor. */
     pages?: boolean;
   },
 ): Promise<ModulePanelHarness<S>> {
@@ -301,7 +303,16 @@ export async function mountModulePanel<S = undefined>(
       () => shown,
     );
   }
-  const h = await mountPanel(Slot, {
+  const Beside = options.beside;
+  function Root() {
+    return (
+      <>
+        <Slot />
+        {Beside ? <Beside /> : null}
+      </>
+    );
+  }
+  const h = await mountPanel(Beside ? Root : Slot, {
     ...options,
     id: options.id ?? "test.module-panel",
     registries: options.before ?? options.registries,
@@ -342,20 +353,6 @@ export async function mountModulePanel<S = undefined>(
     }
     return Dock;
   };
-  let pageShown: string | null = null;
-  const pageListeners = new Set<(page: string | null) => void>();
-  const pagesBackend = {
-    goToPage(page: string) {
-      pageShown = page;
-      for (const l of pageListeners) l(page);
-      return true;
-    },
-    activePage: () => pageShown,
-    onDidChangeActivePage(l: (page: string | null) => void) {
-      pageListeners.add(l);
-      return () => void pageListeners.delete(l);
-    },
-  };
   const openTab = (id: string) => {
     if (!options.dock?.includes(id)) return;
     active = id;
@@ -373,7 +370,7 @@ export async function mountModulePanel<S = undefined>(
     workerResolvers: {},
     moduleManifest: { modules: {} },
     origin: "http://localhost",
-    pages: options.pages ? { pages: pagesBackend } : {},
+    pages: options.pages ? pageDoorsOf(h.scope) : {},
     objects: h.objects.registry,
   } as unknown as EditorHostOptionDeps;
   const { shared } = createEditorHostOptions(deps);
@@ -407,6 +404,5 @@ export async function mountModulePanel<S = undefined>(
       await h.settle();
     },
     activeTab: () => active,
-    pageShown: () => pageShown,
   });
 }

@@ -45,6 +45,11 @@
 //     with its own cursor and a short hint beside the pointer
 //     (UXI-DRW-003, paged.draw ADR 370). A click on the run's last
 //     anchor finishes the open path, as Enter does.
+//   · MARKS THE CLOSE POINT (Direct Layout 10.02): while a path of two
+//     anchors or more is in progress, its first anchor is ringed on the
+//     hint layer, and the ring is lit while a click would close there; the
+//     rubber band is the next segment and the hint the live finish or
+//     cancel. `hints(state)` gives the host's status area the next step.
 //   · SENDS the plan: `penPlanMutation` lowers it to ONE mutation — an
 //     `insertPath`, or one `batch` — so every gesture is one undo step
 //     (invariant 9 / INV-1). Nothing is mutated before that.
@@ -61,6 +66,7 @@ import type {
   CursorSpec,
   GestureHandler,
   PagedEditor,
+  ToolPreviewShape,
 } from "@paged-media/shell";
 import { PEN_TOOL } from "../messages";
 import type { ElementId, PathAnchorsResult } from "@paged-media/client";
@@ -83,6 +89,7 @@ import { createHostSnapper } from "./snapper";
 import {
   overLastAnchor,
   penCursor,
+  penGuide,
   penHint,
   penStateOf,
   type PenState,
@@ -152,6 +159,8 @@ const HINT_LAYER = "paged.tool.pen.hint";
 /** The hint's offset from the pointer, screen px (right and below the
  *  cursor's badge). */
 const HINT_OFFSET_PX: Vec2 = [18, 30];
+/** The close point's ring, screen px across. */
+const CLOSE_MARKER_PX = 12;
 
 export function createPenHandler(): GestureHandler {
   let paged: PagedEditor | null = null;
@@ -274,20 +283,26 @@ export function createPenHandler(): GestureHandler {
     return penCursor(stateAt(point));
   };
 
-  /** The hint beside the pointer, in the editor's language, on an overlay
-   *  layer of its own (the tool-preview slot keeps the path). */
+  /** The first anchor a click would close the path on: the path in
+   *  progress has two anchors or more. */
+  const closePoint = (): Vec2 | null => {
+    if (!page || !snapshot?.active || snapshot.anchors.length < 2) return null;
+    return snapshot.anchors[0]!.anchor;
+  };
+
+  /** The hint beside the pointer, in the editor's language, and the close
+   *  point's ring, on an overlay layer of their own (the tool-preview slot
+   *  keeps the path). */
   const paintHint = () => {
     const signals = paged?.overlaySignals;
     if (!signals) return;
     const at = pointerAt;
-    const key = at ? penHint(stateAt(at.point)) : null;
-    if (!at || !key) {
-      signals.removeOverlayLayer?.(HINT_LAYER);
-      return;
-    }
-    const k = ptPerPx();
-    signals.setOverlayLayer?.(HINT_LAYER, [
-      {
+    const state = at ? stateAt(at.point) : null;
+    const key = state ? penHint(state) : null;
+    const shapes: ToolPreviewShape[] = [];
+    if (at && key) {
+      const k = ptPerPx();
+      shapes.push({
         kind: "text",
         pageId: at.pageId,
         x: at.point[0] + HINT_OFFSET_PX[0] * k,
@@ -295,8 +310,24 @@ export function createPenHandler(): GestureHandler {
         text: t(key),
         size: 11,
         background: true,
-      },
-    ]);
+      });
+    }
+    const close = closePoint();
+    if (close && page)
+      shapes.push({
+        kind: "handle",
+        pageId: page.pageId,
+        x: close[0],
+        y: close[1],
+        shape: "round",
+        sizePx: CLOSE_MARKER_PX,
+        active: state === "close",
+      });
+    if (shapes.length === 0) {
+      signals.removeOverlayLayer?.(HINT_LAYER);
+      return;
+    }
+    signals.setOverlayLayer?.(HINT_LAYER, shapes);
   };
 
   const reset = () => {
@@ -616,6 +647,10 @@ export function createPenHandler(): GestureHandler {
     busy() {
       // A path under construction: Escape cancels its open run.
       return page !== null && machine !== null;
+    },
+    hints(state) {
+      const anchors = page && snapshot?.active ? snapshot.anchors.length : 0;
+      return penGuide(state.phase, anchors);
     },
     cursorAt: stateCursor,
     // The press's own states (pulling a handle) show while it holds the

@@ -607,11 +607,7 @@ impl CanvasModel {
                 };
                 let label = list_labels
                     .entry(story)
-                    .or_insert_with(|| {
-                        let s = scene.stories.iter().find(|s| s.self_id == story);
-                        s.map(|s| paged_renderer::pipeline::story_list_labels(scene, &s.story))
-                            .unwrap_or_default()
-                    })
+                    .or_insert_with(|| paged_renderer::pipeline::printed_list_labels(scene, story))
                     .get(para)
                     .cloned()
                     .flatten();
@@ -946,7 +942,7 @@ fn is_paint_path(path: &paged_mutate::PropertyPath) -> bool {
 /// space) and its text; a paragraph number is the label without its
 /// trailing separator (`1.⇥` → `1`); a text anchor's name prints for a
 /// text destination only (a paragraph destination's is empty).
-fn cross_reference_text(
+pub(crate) fn cross_reference_text(
     format: &paged_model::CrossReferenceFormat,
     target: &paged_model::Paragraph,
     label: Option<&str>,

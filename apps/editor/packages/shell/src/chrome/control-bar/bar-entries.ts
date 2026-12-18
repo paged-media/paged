@@ -48,6 +48,9 @@ export interface BarGroupView {
   readonly controls: readonly ControlContribution[];
   readonly layout: ControlGroupLayout;
   readonly pinned: boolean;
+  /** The context whose arrangement keeps it, when not the primary's: the
+   *  workspace's, for its own groups and pins. */
+  readonly keptIn?: string;
 }
 
 const LEGACY_PREFIX = "legacy:";
@@ -92,6 +95,10 @@ export interface BarOffer {
   groups: readonly ControlGroupContribution[];
   legacy: readonly ControlBarGroupContribution[];
   prefs: ContextBarPrefs;
+  /** The workspace's context and its arrangement, kept beside the
+   *  primary's: its groups and pins take their own order within the
+   *  places the host's order gives them. */
+  secondary?: { context: string; prefs: ContextBarPrefs };
 }
 
 /** Every control that applies in the contexts (search and Customize list
@@ -116,14 +123,16 @@ const layoutOf = (g: ControlGroupLayout): ControlGroupLayout => ({
 function propertyPin(
   offer: BarOffer,
   id: string,
+  prefs: ContextBarPrefs = offer.prefs,
+  contexts: readonly string[] = offer.contexts,
 ): ControlContribution | undefined {
   if (!id.startsWith(PROPERTY_PIN)) return undefined;
   const path = id.slice(PROPERTY_PIN.length);
   if (path === "") return undefined;
   return {
     id,
-    label: offer.prefs.notes?.[id]?.label ?? path,
-    contexts: offer.contexts,
+    label: prefs.notes?.[id]?.label ?? path,
+    contexts,
     group: id,
     type: "number",
     property: path,
@@ -138,7 +147,16 @@ export function barGroupViews(offer: BarOffer): BarGroupView[] {
   const pins = offer.prefs.pins
     .map((id) => controls.find((c) => c.id === id) ?? propertyPin(offer, id))
     .filter((c): c is ControlContribution => c !== undefined);
-  const pinned = new Set(pins.map((c) => c.id));
+  const second = offer.secondary;
+  const secondPins = (second?.prefs.pins ?? [])
+    .filter((id) => !offer.prefs.pins.includes(id))
+    .map(
+      (id) =>
+        controls.find((c) => c.id === id && appliesIn(c, [second!.context])) ??
+        propertyPin(offer, id, second!.prefs, [second!.context]),
+    )
+    .filter((c): c is ControlContribution => c !== undefined);
+  const pinned = new Set([...pins, ...secondPins].map((c) => c.id));
 
   // Groups by id, in the host's order (then registration).
   const groupIds: string[] = [];
@@ -194,14 +212,55 @@ export function barGroupViews(offer: BarOffer): BarGroupView[] {
       layout: { priority: c.priority ?? 50, collapse: "more" },
       pinned: true,
     });
-  const all = [...views, ...offered];
-  const order = offer.prefs.order;
-  if (!order) return all;
+  for (const c of secondPins)
+    views.push({
+      id: pinEntryId(c.id),
+      label: c.label,
+      controls: [c],
+      layout: { priority: c.priority ?? 50, collapse: "more" },
+      pinned: true,
+      keptIn: second!.context,
+    });
+  let all = [...views, ...offered];
+  if (second) {
+    // A group is the workspace's when its controls apply in the workspace's
+    // context and in no other the bar is for.
+    const others = offer.contexts.filter((c) => c !== second.context);
+    const ownedBySecond = (v: BarGroupView) =>
+      v.controls.length > 0 &&
+      v.controls.every(
+        (c) => appliesIn(c, [second.context]) && !appliesIn(c, others),
+      );
+    all = all.map((v) =>
+      v.keptIn === undefined && ownedBySecond(v)
+        ? { ...v, keptIn: second.context }
+        : v,
+    );
+    all = ordered(all, second.prefs.order, (v) => v.keptIn === second.context);
+  }
+  return ordered(all, offer.prefs.order, (v) => v.keptIn === undefined);
+}
+
+/** `all` with the entries `mine` keeps sorted by `order`, each within the
+ *  places those entries hold (the others stay where they are). An entry
+ *  the order does not name follows the named ones, in its place. Pure. */
+function ordered(
+  all: readonly BarGroupView[],
+  order: readonly string[] | undefined,
+  mine: (v: BarGroupView) => boolean,
+): BarGroupView[] {
+  if (!order) return [...all];
   const at = (id: string) => {
     const i = order.indexOf(id);
     return i < 0 ? order.length + all.findIndex((v) => v.id === id) : i;
   };
-  return [...all].sort((a, b) => at(a.id) - at(b.id));
+  const slots = all.flatMap((v, i) => (mine(v) ? [i] : []));
+  const sorted = slots.map((i) => all[i]!).sort((a, b) => at(a.id) - at(b.id));
+  const out = [...all];
+  slots.forEach((slot, k) => {
+    out[slot] = sorted[k]!;
+  });
+  return out;
 }
 
 /** The narrowest useful width of a control without one of its own. */

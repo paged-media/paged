@@ -24,9 +24,10 @@
 //   Back          leave the cells (a cell being typed is entered, as Done)
 //   Cell          the sheet, the cell, its formula next to its result and
 //                 format, Enter and Cancel. The formula is the session's ONE
-//                 open cell edit: the cell editor over the frame and the
-//                 surface's own formula field type into the same text, and
-//                 it stays bound to its cell while the grid is expanded.
+//                 open cell edit: the cell editor over the frame, the
+//                 surface's own formula field and the Grid panel's formula
+//                 bar and cell editor type into the same text, and it stays
+//                 bound to its cell while the grid is expanded.
 //   Source        where the cells come from: an opened file, a snapshot or a
 //                 linked dataset or table (Direct Layout 31.03)
 //   Range format  the selection's display format: a kind, a currency and
@@ -195,8 +196,10 @@ export function makeSheetBar(
       display,
       numFmt,
       readOnly: isReadOnlySource(st.dataSource) || !st.engine,
+      // The open edit's own sheet (it stays on it, 31.02), else the active.
       sheetName:
-        live.sheets().find((s) => s.id === st.activeSheet)?.name ?? null,
+        live.sheets().find((s) => s.id === (edit?.sheet ?? st.activeSheet))
+          ?.name ?? null,
     };
   }
 

@@ -319,6 +319,7 @@ fn hyperlink(start: u32, end: u32) -> Mutation {
         end,
         url: format!("https://paged.media/{start}-{end}"),
         page: None,
+        anchor: None,
     }
 }
 

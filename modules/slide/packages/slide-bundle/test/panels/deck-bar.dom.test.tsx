@@ -242,15 +242,41 @@ describe("the deck's control bar (09.67)", () => {
       `Title · From the layout ${layoutName?.kind === "value" ? layoutName.value : ""}`,
     );
     expect(readout().dataset.placeholderPicture).toBeUndefined();
-    // Replace image and Crop are the host's commands on the selected picture.
-    const commands = d.h
+    // Replace on this slide and Crop are the host's commands on the
+    // selected picture; View master is the Slide Master view.
+    const group = d.h
       .controlsContributed()
-      .filter((c) => c.group === `${NS}.placeholder` && c.type === "action")
-      .map((c) => [c.id, c.command]);
-    expect(commands).toEqual([
+      .filter((c) => c.group === `${NS}.placeholder`);
+    expect(
+      group.filter((c) => c.type === "action").map((c) => [c.id, c.command]),
+    ).toEqual([
       [`${NS}.placeholder.replace`, "paged.picture.replace"],
       [`${NS}.placeholder.crop`, "paged.picture.crop"],
+      [`${NS}.placeholder.master`, "media.paged.slide.command.slideMaster"],
     ]);
+    // Fit and Focus are the frame's fitting and focal point, the
+    // inspector's fields over the selection.
+    expect(
+      group.filter((c) => c.property).map((c) => [c.id, c.property]),
+    ).toEqual([
+      [`${NS}.placeholder.fit`, "frameFittingType"],
+      [`${NS}.placeholder.focus`, "frameFittingReferencePoint"],
+    ]);
+    // The picture's controls wait for a picture: a title has none.
+    const state = {
+      contexts: ["slideDeck", "paged.layout.object"],
+      selectionCount: 1,
+      editContext: "slideDeck",
+    };
+    for (const c of group.filter((c) => c.availability))
+      expect(c.availability!(state).available).toBe(false);
+    for (const c of group.filter((c) => c.availability))
+      expect(
+        c.availability!({
+          ...state,
+          contexts: [...state.contexts, "paged.layout.picture"],
+        }).available,
+      ).toBe(true);
     await drive(() => d.host.selection.set([]));
     await waitFor(() =>
       expect(readout().textContent).toBe("No placeholder selected"),
