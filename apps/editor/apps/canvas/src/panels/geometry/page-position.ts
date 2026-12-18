@@ -64,10 +64,13 @@ import {
   moveDelta,
   refusedMutationReport,
   resizedBounds,
+  scoped,
   useCanvasClient,
+  useEditorScope,
   useObjectModel,
   useOperationFeedback,
   useSelection,
+  type EditorScope,
   type OperationReport,
   type ReferenceOrigin,
   type ReferenceReadout,
@@ -232,23 +235,29 @@ async function readFootprint(
 
 /** One footprint read per selection and document state, shared by every
  *  field that asks: the bar's X, Y, W and H and the inspector's Transform
- *  section are separate controls over the same read. Keyed by the
- *  client's edit count (it moves with every reply that may change the
- *  document, before the change is heard), dropped on every load. */
-const sharedReads = new WeakMap<object, Map<string, Promise<Footprint>>>();
+ *  section are separate controls over the same read. Kept per editor,
+ *  keyed by the client's edit count (it moves with every reply that may
+ *  change the document, before the change is heard), dropped on every
+ *  load. */
+const FOOTPRINT_READS = scoped("pagePosition.footprintReads", () => ({
+  client: null as object | null,
+  reads: new Map<string, Promise<Footprint>>(),
+}));
 
 function readFootprintShared(
+  scope: EditorScope,
   client: ReturnType<typeof useCanvasClient>,
   ids: ElementId[],
   selectionKey: string,
 ): Promise<Footprint> {
-  let reads = sharedReads.get(client);
-  if (!reads) {
-    const fresh = new Map<string, Promise<Footprint>>();
-    reads = fresh;
-    sharedReads.set(client, fresh);
+  const cache = scope.get(FOOTPRINT_READS);
+  const { reads } = cache;
+  if (cache.client !== client) {
+    cache.client = client;
+    reads.clear();
     client.subscribe((msg) => {
-      if (msg.kind === "documentLoaded") fresh.clear();
+      if (msg.kind === "documentLoaded" && cache.client === client)
+        reads.clear();
     });
   }
   const key = `${client.editMark}|${selectionKey}`;
@@ -269,6 +278,7 @@ export function usePagePosition(): PagePosition {
   const problemsSink = useProblems();
   const feedback = useOperationFeedback();
   const client = useCanvasClient();
+  const scope = useEditorScope();
   const model = useObjectModel();
   const { elementSelection, elementGeometry, setElementGeometry } =
     useSelection();
@@ -285,7 +295,7 @@ export function usePagePosition(): PagePosition {
     if (ids.length === 0) return;
     let cancelled = false;
     const refetch = async () => {
-      const next = await readFootprintShared(client, ids, selectionKey);
+      const next = await readFootprintShared(scope, client, ids, selectionKey);
       if (!cancelled) setState(next);
     };
     void refetch();
@@ -294,7 +304,7 @@ export function usePagePosition(): PagePosition {
       cancelled = true;
       off();
     };
-  }, [client, selectionKey]);
+  }, [scope, client, selectionKey]);
 
   /** Send one batch; report a refusal; re-read the selection chrome
    *  (it caches geometry and refreshes only on clicks and gestures). */
