@@ -154,6 +154,8 @@
   "app.referenceCommands.bookmark": "Lesezeichen einfügen …",
   "app.referenceCommands.crossReference": "Querverweis einfügen …",
   "app.referenceCommands.indexEntry": "Neuer Indexeintrag …",
+  "app.referenceCommands.indexNeedsCaret": "Klicken Sie in den Text, wo der Eintrag hingehört, oder wählen Sie die Wörter aus, die in den Index sollen.",
+  "app.referenceCommands.indexNotInCell": "Ein Indexeintrag gehört in den Fließtext: Klicken Sie zuerst außerhalb der Tabelle.",
   "app.a11yCommands.objectTree": "Zum Objektbaum",
   "app.actionsPanel.batch": "Stapelverarbeitung…",
   "app.actionsPanel.cancel": "Abbrechen",
