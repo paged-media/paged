@@ -38,18 +38,30 @@
 // would be sent — the request, the script in the editor (sent only when
 // ticked) and what Claude's scripts read from the document — and Send
 // sends this request only; the next one asks again.
+//
+// The brief's 22.17: the starter is a read (the open document's pages), so
+// running it as it is changes nothing and works on any document. The draft
+// and its log belong to the editor, not to the panel: a workspace change
+// that takes the panel away and brings it back finds them as they were.
+// After a run the log says what it did to the history (unchanged, or the
+// one undo step its writes made). A dry run is not offered: the engine
+// cannot yet run a script without writing.
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import {
   aiUnavailableText,
   ConsentCard,
+  createValueStore,
   describeAiError,
   plainSummary,
   PoweredByClaude,
+  prettyKey,
   runEditorAgent,
+  scoped,
   useAiAvailability,
   useCanvasClient,
+  useEditorScope,
   type ClaudeRequest,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -70,7 +82,10 @@ const M = defineMessages("app.scriptEditor", {
   running: "running…",
   run: "Run ▶",
   source: "Script source",
-  empty: "Cmd-Enter to run. Output appears here.",
+  empty: "{keys} to run. Output appears here.",
+  undoLimit: "A run's writes are one undo step: one Undo reverses all of them.",
+  historyUnchanged: "History unchanged.",
+  historyStep: "One undo step: {label}.",
 });
 
 interface LogEntry {
@@ -79,6 +94,15 @@ interface LogEntry {
   error: string | null;
   /** A line from Claude (its summary, a refusal) rather than a run. */
   note?: string;
+  /** What a run did to the history: null unchanged, else its step's name. */
+  history?: { step: string | null };
+}
+
+/** The editor's script: its draft and its log, kept while the panel comes
+ *  and goes with the workspace. */
+interface ScriptDraft {
+  readonly source: string;
+  readonly log: readonly LogEntry[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -100,18 +124,31 @@ function scriptAskPrompt(pending: PendingAsk): string {
   return `${request.text}\n\nThe script now in the Script panel (revise it, or write a new one):\n\`\`\`js\n${script}\n\`\`\``;
 }
 
-const EXAMPLE = `// Try editing the textFrame's opacity from JS.
-// All scene-graph writes go through the Operation channel,
-// so Cmd-Z undoes them.
-paged.set("textFrame:ua365e1", "frameOpacity", 50);
-console.log("set opacity to 50");
+/** The starter: a read, so running it changes nothing, on any document.
+ *  Code, not UI words: it stays as written in every language. */
+export const SCRIPT_STARTER = `// A read: how many pages the open document has.
+// Nothing is written, so the history stays as it is.
+const pages = JSON.parse(paged.pages());
+console.log(pages.length);
 `;
+
+const DRAFT = scoped("scriptDraft", () =>
+  createValueStore<ScriptDraft>({ source: SCRIPT_STARTER, log: [] }),
+);
 
 export function ScriptEditorPanel(_: PanelProps) {
   const strings = useStrings();
   const client = useCanvasClient();
-  const [source, setSource] = useState<string>(EXAMPLE);
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const draft = useEditorScope().get(DRAFT);
+  const { source, log } = useSyncExternalStore(
+    draft.subscribe,
+    draft.get,
+    draft.get,
+  );
+  const setSource = (next: string) =>
+    draft.set({ ...draft.get(), source: next });
+  const setLog = (next: (prev: readonly LogEntry[]) => LogEntry[]) =>
+    draft.set({ ...draft.get(), log: next(draft.get().log) });
   const [running, setRunning] = useState(false);
   const [ask, setAsk] = useState("");
   const [asking, setAsking] = useState<AbortController | null>(null);
@@ -145,7 +182,10 @@ export function ScriptEditorPanel(_: PanelProps) {
         selection: [],
         // The user's own script goes along unless they untick it; the
         // untouched example is not theirs, and stays here.
-        script: { lines, send: lines > 0 && script.trim() !== EXAMPLE.trim() },
+        script: {
+          lines,
+          send: lines > 0 && script.trim() !== SCRIPT_STARTER.trim(),
+        },
       },
       script,
     });
@@ -218,12 +258,29 @@ export function ScriptEditorPanel(_: PanelProps) {
   const run = async () => {
     if (running) return;
     setRunning(true);
+    const before = await client.undoLog(1).catch(() => null);
     await client
       .executeScript(source)
-      .then((result) => {
+      .then(async (result) => {
+        const after = await client.undoLog(1).catch(() => null);
+        const top = (l: typeof after) => l?.undo[l.undo.length - 1] ?? null;
+        const history =
+          before && after
+            ? {
+                step:
+                  top(after)?.appliedSeq === top(before)?.appliedSeq
+                    ? null
+                    : (top(after)?.label ?? null),
+              }
+            : undefined;
         setLog((prev) => [
           ...prev,
-          { source, output: result.output, error: result.error },
+          {
+            source,
+            output: result.output,
+            error: result.error,
+            ...(history ? { history } : {}),
+          },
         ]);
         requestAnimationFrame(() => {
           logRef.current?.scrollTo({
@@ -331,6 +388,12 @@ export function ScriptEditorPanel(_: PanelProps) {
           {running ? strings.t(M.running) : strings.t(M.run)}
         </button>
       </div>
+      <div
+        className="px-2 py-1 text-xs text-muted-foreground border-b border-input"
+        data-script-undo-limit
+      >
+        {strings.t(M.undoLimit)}
+      </div>
       <textarea
         aria-label={strings.t(M.source)}
         value={source}
@@ -353,7 +416,9 @@ export function ScriptEditorPanel(_: PanelProps) {
         data-script-log
       >
         {log.length === 0 ? (
-          <div className="text-muted-foreground">{strings.t(M.empty)}</div>
+          <div className="text-muted-foreground">
+            {strings.t(M.empty, { keys: prettyKey("cmd+enter") })}
+          </div>
         ) : (
           log.map((entry, i) => (
             <div key={i} className="border-b border-input/30 mb-1 pb-1">
@@ -370,6 +435,16 @@ export function ScriptEditorPanel(_: PanelProps) {
                   ✗ {entry.error}
                 </div>
               )}
+              {entry.history ? (
+                <div
+                  className="text-muted-foreground font-sans"
+                  data-script-history={entry.history.step ?? "unchanged"}
+                >
+                  {entry.history.step === null
+                    ? strings.t(M.historyUnchanged)
+                    : strings.t(M.historyStep, { label: entry.history.step })}
+                </div>
+              ) : null}
             </div>
           ))
         )}

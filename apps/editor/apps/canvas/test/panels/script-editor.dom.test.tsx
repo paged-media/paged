@@ -24,9 +24,16 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { resetAiAvailability, setAiAvailability } from "@paged-media/shell";
+import {
+  prettyKey,
+  resetAiAvailability,
+  setAiAvailability,
+} from "@paged-media/shell";
 
-import { ScriptEditorPanel } from "../../src/panels/automation/script-editor";
+import {
+  SCRIPT_STARTER,
+  ScriptEditorPanel,
+} from "../../src/panels/automation/script-editor";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
@@ -114,12 +121,47 @@ async function write(h: H, text: string) {
 }
 
 describe("Script editor panel", () => {
-  test("opens on the example and the log's hint", async () => {
+  test("opens on the starter, a read, and the log's hint in the platform's keys", async () => {
     covers("panel:paged.script-editor");
     const h = await mount();
-    expect(source(h).value).toContain("paged.set(");
-    expect(log(h).textContent).toBe("Cmd-Enter to run. Output appears here.");
+    expect(source(h).value).toBe(SCRIPT_STARTER);
+    expect(source(h).value).not.toContain("paged.set(");
+    expect(log(h).textContent).toBe(
+      `${prettyKey("cmd+enter")} to run. Output appears here.`,
+    );
     expect(runButton(h).disabled).toBe(false);
+  });
+
+  test("DL-22.17 — Run the starter on a blank one-page publication: output 1 and the history unchanged. Edit the draft, visit Export: the draft survives", async () => {
+    covers("panel:paged.script-editor");
+    const h = await mountPanel(ScriptEditorPanel, {
+      id: "paged.script-editor",
+      document: "blank",
+    });
+    expect(h.handle?.pageIds).toHaveLength(1);
+    const history = await h.client.undoLog();
+    const from = h.mark();
+    await h.click(runButton(h));
+    const entry = log(h).querySelector("[data-script-history]")!;
+    // The engine prints a console line with its level.
+    expect(entry.parentElement?.firstElementChild?.textContent).toBe("[log] 1");
+    expect(entry.getAttribute("data-script-history")).toBe("unchanged");
+    expect(entry.textContent).toBe("History unchanged.");
+    expect(h.mutations(from)).toEqual([]);
+    expect(await h.client.undoLog()).toEqual(history);
+
+    // The draft is the editor's: Export's workspace takes the panel away,
+    // coming back brings the draft and its log.
+    await write(h, 'console.log("my draft");');
+    const scope = h.scope;
+    h.unmount();
+    const back = await mountPanel(ScriptEditorPanel, {
+      id: "paged.script-editor",
+      document: "blank",
+      scope,
+    });
+    expect(source(back as H).value).toBe('console.log("my draft");');
+    expect(log(back as H).textContent).toContain("History unchanged.");
   });
 
   test("Run sends the source as one executeScript, the write lands, the output shows", async () => {
@@ -268,7 +310,7 @@ describe("Script editor panel", () => {
     expect(sent[1]!.prompt).toContain('console.log("mine");');
   });
 
-  test("the untouched example script is not offered to Claude", async () => {
+  test("the untouched starter script is not offered to Claude", async () => {
     covers("panel:paged.script-editor");
     setAiAvailability("available");
     const sent = stubClaude();
