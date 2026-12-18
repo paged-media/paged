@@ -518,11 +518,17 @@ export const CONTENT = defineMessages("slide.content", {
 
 /** The SmartArt text pane (panels/smartart-panel.tsx). */
 export const SMARTART = defineMessages("slide.smartart", {
-  title: "Text Pane",
+  title: "SmartArt text",
   empty: "Select a SmartArt graphic to edit its text.",
   heading: "Type your text here",
   point: "Point {number}",
-  hint: "Enter writes the text; Shift+Enter starts a new paragraph. Points are edited, not added: the diagram keeps its layout.",
+  hint: "Enter writes the text; Shift+Enter breaks the line within the point. Points are edited, not added: the diagram keeps its layout.",
+  // Direct Layout 28.11: the active point's keys, a hidden point's reason.
+  editing: "Enter saves · Shift+Enter adds a line · Escape cancels",
+  savePoint: "Save point",
+  cancel: "Cancel",
+  hidden: "Read-only · this layout shows no shape for it",
+  saved: "Point {number} saved.",
 });
 
 /** Presentations ▸ Themes and the deck's document styles (slide ADRs 713, 719;
