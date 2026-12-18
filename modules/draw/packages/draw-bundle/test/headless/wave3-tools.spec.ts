@@ -129,17 +129,17 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
     await h.host.selection.set([]);
   });
 
-  it("every new tool is keyless, in the host flyout Illustrator keeps it in", () => {
+  it("every new tool is keyless, in its Draw family's slot", () => {
     const tools = h.toolsContributed();
     const group = (id: string) => tools.find((t) => t.id === id);
-    // Flare has a slot of Draw's own since Direct Layout 10.03: the host's
-    // shape flyout holds the core's painted shapes only.
+    // Direct Layout 10.07–10.11: Reshape is Anchors and paths', Join, Path
+    // Eraser and Shaper are Regions and cuts', Flare is Repeat and space's.
     expect(WAVE3_TOOL_IDS.map((id) => group(id)?.group)).toEqual([
-      "transform",
-      "pencil",
-      "pencil",
-      "flare",
-      "pencil",
+      "anchors",
+      "shapeBuilder",
+      "shapeBuilder",
+      "repeat",
+      "shapeBuilder",
     ]);
     for (const id of WAVE3_TOOL_IDS)
       expect(group(id)!.shortcut).toBeUndefined();

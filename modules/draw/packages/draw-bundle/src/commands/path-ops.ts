@@ -64,6 +64,7 @@ import type {
 
 import { registerCommand } from "../command-registry";
 import { oneBatchFor } from "./batch-handles";
+import { supportsPathOps } from "./path-kinds";
 import { defineMessages } from "@paged-media/strings";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
@@ -121,17 +122,10 @@ const sideToken = (v: unknown): OffsetSideToken | undefined =>
   v === "both" || v === "left" || v === "right" ? v : undefined;
 
 /** The four path-bearing kinds the topology ops accept (the same set
- *  the anchor tools edit). Exported for the brush handlers (the blob
- *  brush's unite targets + the eraser's subtract targets filter the
- *  selection through the same gate). */
-export function supportsPathOps(id: ElementId): boolean {
-  return (
-    id.kind === "polygon" ||
-    id.kind === "rectangle" ||
-    id.kind === "textFrame" ||
-    id.kind === "graphicLine"
-  );
-}
+ *  the anchor tools edit; path-kinds.ts). Exported for the brush handlers
+ *  (the blob brush's unite targets + the eraser's subtract targets filter
+ *  the selection through the same gate). */
+export { supportsPathOps };
 
 // ---------------------------------------------------------- builders
 // Exported so the conformance specs assert the EXACT wire shape each

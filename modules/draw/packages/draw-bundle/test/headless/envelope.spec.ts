@@ -96,11 +96,11 @@ describe("draw conformance — Envelope distort and Expand appearance (WP6.3) [p
     await h.host.selection.set([]);
   });
 
-  it("the Envelope Mesh tool is keyless, in the Free Transform flyout", () => {
+  it("the Envelope Mesh tool is keyless, beside Puppet Warp in Repeat and space", () => {
     covers("tool:media.paged.draw.tool.envelopeMesh");
     const tools = h.toolsContributed();
     const tool = tools.find((t) => t.id === ENVELOPE_TOOL_IDS[0]);
-    expect(tool?.group).toBe("transform");
+    expect(tool?.group).toBe("repeat");
     expect(tool?.shortcut).toBeUndefined();
   });
 
