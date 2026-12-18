@@ -6,7 +6,7 @@
     "command": 1048,
     "keybinding": 221,
     "menu": 745,
-    "panel": 140,
+    "panel": 141,
     "tool": 123
   },
   "features": [
@@ -10392,6 +10392,11 @@
     },
     {
       "id": "panel:paged.character-styles",
+      "kind": "panel",
+      "owner": "editor"
+    },
+    {
+      "id": "panel:paged.check",
       "kind": "panel",
       "owner": "editor"
     },

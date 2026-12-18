@@ -88,11 +88,13 @@ test.describe("session continuity (F-06)", () => {
     await openCanvas(page);
     await page.waitForTimeout(2_000);
     await expect(page.locator("[data-empty-canvas]")).toBeVisible();
-    // File ▸ Open recent… lists the library's document; it opens.
+    // File ▸ Open recent… lists the library's document; selected, its
+    // primary action opens it (Direct Layout 13.02).
     await clickMenuRow(page, "File/Open recent…");
     const row = page.locator('[data-open-recent-kind="library"]').first();
     await expect(row).toContainText("uxi-a");
     await row.click();
+    await page.locator('[data-open-recent-primary="library"]').click();
     await expect.poll(() => ready(page), { timeout: 30_000 }).toBe(true);
     expect(await modelSnapshot(page)).toBe(model);
   });

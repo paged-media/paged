@@ -43,6 +43,7 @@ import {
 import { useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
+  bindStoredSetting,
   createValueStore,
   operationFeedbackOf,
   oneOf,
@@ -58,6 +59,7 @@ import {
 
 import { defineMessages, t } from "@paged-media/strings";
 
+import { DEVELOPMENT_PANELS } from "../../app/build-flags";
 import { downloadBytes } from "../../document/shell-file-saver";
 
 const M = defineMessages("app.cockpitExportTargets", {
@@ -194,6 +196,13 @@ export const EXPORT_TARGETS: ExportTarget[] = [
   },
 ];
 
+/** The targets a surface lists: the future ones ("soon") only in a
+ *  development or test build, never in production (the brief's 21.03:
+ *  "Hide future targets from production"). */
+export const SHOWN_TARGETS: readonly ExportTarget[] = EXPORT_TARGETS.filter(
+  (target) => target.live || DEVELOPMENT_PANELS,
+);
+
 export function exportTargetById(id: string): ExportTarget {
   return EXPORT_TARGETS.find((t) => t.id === id) ?? EXPORT_TARGETS[0];
 }
@@ -306,6 +315,12 @@ export const EXPORT_IMAGE_SETTING = storedSetting<ImageSettings>(
 const IMAGE = scoped("exportImageSettings", (scope) =>
   createValueStore<ImageSettings>(EXPORT_IMAGE_SETTING.read(scope)),
 );
+
+// Settings ▸ Stored choices lists it apart from the PDF's choices; a reset
+// forgets it and the panel shows the defaults at once.
+bindStoredSetting(EXPORT_IMAGE_SETTING, {
+  onReset: (scope) => scope.get(IMAGE).set(IMAGE_DEFAULTS),
+});
 
 export function setImageSettings(
   scope: EditorScope,

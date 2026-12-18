@@ -145,7 +145,13 @@ describe("Library panel", () => {
       asked.push(String(message));
       return true;
     }) as typeof confirm;
+    // Restore… asks in the panel first, and says what restoring does.
     await h.click(versions(h)[1].querySelector("[data-library-restore]")!);
+    const ask = versions(h)[1].querySelector("[data-library-restore-confirm]")!;
+    expect(ask.textContent).toContain(
+      "Restoring creates a new version. Today's edits remain in history.",
+    );
+    await h.click(ask.querySelector("[data-library-restore-go]")!);
     await h.settle();
     expect(asked).toHaveLength(1);
     const log = await lib.log(entry.id);
@@ -174,7 +180,8 @@ describe("Library panel", () => {
     expect(refs["releases/v1"]).toBe(
       versions(h)[0].getAttribute("data-library-version")!,
     );
-    expect(versions(h)[0].textContent).toContain("released v1");
+    expect(versions(h)[0].getAttribute("data-library-milestone")).toBe("v1");
+    expect(versions(h)[0].textContent).toContain("v1");
   });
 
   // UX audit F-13 (fixed): each version showed a content hash as its

@@ -120,3 +120,17 @@ grouped docks; the cockpit remains until the flip. The Direct Layout workspace
 ([ADR 1251](1251-direct-layout-shell.md)) arranges panels in groups with their own tabs, behind
 the profile feature `workspace.directLayout`; this record still describes the cockpit, the
 default until then.
+
+## Amendment 2026-12-18 — the Check workspace replaces Prepress
+
+Amended by Direct Layout track PN-2f, see [ADR 1248](1248-direct-layout-decisions.md). The
+`prepress` mode keeps its id and is titled **Check**. Its left slot is the panel `paged.check`, a
+host whose tab row offers Overview (`paged.publication-health`), Findings (`paged.preflight`),
+Rules (`paged.publication-contract`), Plates (`paged.separations`), Inks (`paged.ink-manager`)
+and Import (`paged.import-report`), only those that are registered and allowed. Each tab renders
+the registered panel in place through `PanelHost`, so every member keeps its id, its Window row
+and its own registration. The workspace opens on Findings. "Prepress" stays a finder alias of
+`paged.check`. The tab row is the shared panel-family row (`apps/canvas/src/panels/panel-family.tsx`),
+which a family member may also render itself and then swap tabs in its dock. Code:
+`apps/canvas/src/panels/output/check/check-workspace.tsx`; test:
+`apps/canvas/test/panels/check-workspace.dom.test.tsx`.

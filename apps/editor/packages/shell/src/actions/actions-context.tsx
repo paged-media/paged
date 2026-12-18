@@ -56,7 +56,8 @@
 // selection on the canvas ends its session with what it did, measured
 // from the document (`interaction/transform-intent.ts`), and records as one
 // `paged.object.transformSelection` step on the selection — no longer an
-// uncaptured gesture.
+// uncaptured gesture. Amendment 2: that step is recorded skipped (a
+// replay leaves it out until the user includes it).
 
 import { t } from "@paged-media/strings";
 import { ACTIONS } from "./messages";
@@ -646,7 +647,12 @@ export function ActionsProvider({ children }: PropsWithChildren) {
     if (!isRecording) return;
     return interactions.onCommitted(({ intent }) => {
       if (!recordingRef.current || replayingRef.current) return;
-      const step = stepFromIntent(intent, liveRef.current);
+      // ADR 1240, amendment 2: recorded, and skipped until included.
+      const step = {
+        ...stepFromIntent(intent, liveRef.current),
+        gesture: true,
+        disabled: true,
+      };
       setRecording((prev) =>
         prev
           ? {

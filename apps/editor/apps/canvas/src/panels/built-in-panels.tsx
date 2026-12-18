@@ -58,6 +58,7 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
   OUTPUT_PANELS.separations,
   OUTPUT_PANELS.publicationHealth,
   OUTPUT_PANELS.contract,
+  OUTPUT_PANELS.check,
   OUTPUT_PANELS.constraints,
   STRUCTURE_PANELS.stories,
   REVIEW_PANELS.comments,

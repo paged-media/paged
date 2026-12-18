@@ -90,3 +90,19 @@ was renumbered, with the name it clashed with, before the export runs (`PlannedF
 The Export Center's page images (`imageExportPlan`, `panels/output/export-targets.ts`) state the
 source, the file count, the names and each file's pixel size before the export is enabled, and
 refuse a batch in which two files would share a name, naming the file.
+
+## Amendment (2026-12-18): a name clash blocks the export
+
+Amended 2026-12-18 by Direct Layout track PN-2f (21.01), see
+[ADR 1248](1248-direct-layout-decisions.md). A name that two assets would write is no longer
+counted up ("Logo 2.png"). The panel names each shared file and the assets that write it, and
+Export stays unavailable until every path is unique. Export All Assets refuses the same way and
+writes nothing. Files to create lists one row per file, with its scale, its resolved name and
+its final pixels, and a summary says how many unique files go into the archive or how many
+separate downloads there will be. With no asset, the panel leads with Add selection, One
+combined asset and Add pages. A vector row shows no pixel scale. Page transparency shows only
+for a page or artboard in a format that keeps alpha. A collected object takes its own name
+(Object options ▸ Name) first. File names keep the asset's name as typed. Code:
+`apps/canvas/src/asset-export/{model,commands,run}.ts`,
+`apps/canvas/src/panels/output/asset-export-panel.tsx`; test:
+`apps/canvas/test/panels/asset-export-files.dom.test.tsx` (DL-21.01).

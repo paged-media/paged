@@ -277,6 +277,46 @@ export function resetViewToggles(scope: EditorScope): void {
   EDITING_AIDS_SETTING.clear(scope);
 }
 
+// `paged.view.editingAids` itself, for the directory: the aids as one
+// remembered record. Its reset puts every aid back and forgets the key, so
+// a later default is the editor's, not a copy of today's.
+const aidsOf = (scope: EditorScope): Record<EditingAidToggle, boolean> => {
+  const out = {} as Record<EditingAidToggle, boolean>;
+  for (const aid of EDITING_AID_TOGGLES) out[aid] = getViewToggle(scope, aid);
+  return out;
+};
+const AIDS_DEFAULTS = Object.fromEntries(
+  EDITING_AID_TOGGLES.map((aid) => [aid, DEFAULTS[aid]]),
+) as Record<EditingAidToggle, boolean>;
+const AIDS_SEEN = scoped("viewToggles.aids", () => ({
+  key: "",
+  value: AIDS_DEFAULTS,
+}));
+bindSetting<Record<EditingAidToggle, boolean>>(AIDS_STORAGE_KEY, {
+  get: (scope) => {
+    const value = aidsOf(scope);
+    const key = JSON.stringify(value);
+    const seen = scope.get(AIDS_SEEN);
+    if (seen.key !== key) {
+      seen.key = key;
+      seen.value = value;
+    }
+    return seen.value;
+  },
+  set: (scope, aids) => {
+    for (const aid of EDITING_AID_TOGGLES)
+      if (typeof aids[aid] === "boolean") setViewToggle(scope, aid, aids[aid]);
+  },
+  isSet: (scope) => EDITING_AIDS_SETTING.stored(scope),
+  reset: (scope) => {
+    for (const aid of EDITING_AID_TOGGLES)
+      setViewToggle(scope, aid, DEFAULTS[aid]);
+    EDITING_AIDS_SETTING.clear(scope);
+  },
+  subscribe: subscribeViewToggles,
+  defaults: AIDS_DEFAULTS,
+});
+
 // The Settings directory reaches each toggle by its inventory id
 // (`view.<toggle>`, scripts/settings-inventory.json): the same value the
 // View menu ticks and the canvas draws.

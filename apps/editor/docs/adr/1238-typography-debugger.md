@@ -57,3 +57,21 @@ checking a loose line or a ladder of hyphens tried a change and undid it.
   `test/unit/typography-evidence.test.ts` (the sentences, the change range, the writes);
   `tests/e2e/xray.spec.ts` (the panel shows the engine's lines; a preview leaves the model and
   the undo depth unchanged; Apply is one undo step).
+
+## Amendment (2026-12-18): a preview is bound to its paragraph, caret, revision and change
+
+Amended 2026-12-18 by Direct Layout track PN (PN-2, the brief's 22.20), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Apply writes what was previewed, while it is fresh.** A preview keeps the mutation it
+  composed and what it was made for: the story, the range it changes, the caret, the document's
+  revision (`lineEvidence` carries it) and the drafted change. When any of them differs (the caret
+  moved, an edit landed, the change was redrafted) the preview is stale: it says so, its Apply is
+  gone, and nothing is written until a fresh preview is confirmed. Before, Apply recomputed the
+  range from the caret at the moment of the click, so a preview of one paragraph could be applied
+  to another.
+- **Apply names its scope**: "Apply to ¶ 2", "Apply to ¶ 2–3", or "Apply to the whole story" when
+  no text is selected (a text frame), never widened without saying so.
+- Not yet: the line context menu's "Why this break?" waits for the target-typed text menu (MN).
+
+Test: `apps/canvas/test/panels/typography-preview-scope.dom.test.tsx` (DL-22.20).

@@ -437,7 +437,6 @@
         "apps/editor/apps/canvas/src/panels/ml/generate-image-panel.tsx",
         "apps/editor/apps/canvas/src/panels/ml/models-panel.tsx",
         "apps/editor/apps/canvas/src/panels/pages/variants-panel.tsx",
-        "apps/editor/apps/canvas/src/panels/review/history-panel.tsx",
         "apps/editor/apps/canvas/src/panels/review/journal-panel.tsx",
         "apps/editor/apps/canvas/src/panels/structure/cross-references-panel.tsx",
         "apps/editor/apps/canvas/src/panels/structure/layers-panel.tsx",

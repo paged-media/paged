@@ -33,7 +33,11 @@
 // (`ConnectConfig.transferBuffers`).
 
 import type { EditorConfig, EditorEvent, EditorHandle } from "./create-editor";
-import { diagnostic, type Diagnostic } from "./diagnostics";
+import {
+  diagnostic,
+  type Diagnostic,
+  type IntegrationReport,
+} from "./diagnostics";
 import type { EditorErrorCode } from "./errors";
 import type { JobTag } from "./job";
 import type { SubmitRequest } from "./submission";
@@ -123,6 +127,9 @@ export type FrameToHost =
     }
   | { type: "paged:event"; event: EditorEvent }
   | { type: "paged:diagnostic"; diagnostic: Diagnostic }
+  /** The editor's set-up, sent once as it becomes ready (the brief's
+   *  14.11): what the host checks before a customer starts. */
+  | { type: "paged:report"; report: IntegrationReport }
   | {
       type: "paged:action";
       id: number;
@@ -252,6 +259,13 @@ const FRAME_TO_HOST: Record<FrameToHost["type"], Shape> = {
   },
   "paged:diagnostic": {
     diagnostic: (v) => isObject(v) && isString(v.code) && isString(v.message),
+  },
+  "paged:report": {
+    report: (v) =>
+      isObject(v) &&
+      isString(v.transport) &&
+      isObject(v.handlers) &&
+      Array.isArray(v.diagnostics),
   },
   "paged:action": {
     id: isId,

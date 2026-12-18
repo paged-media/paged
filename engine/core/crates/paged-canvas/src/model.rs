@@ -493,6 +493,16 @@ fn frame_mutation_error(e: paged_mutate::OperationError) -> crate::channel::Work
             node: node_address(node),
             action: action.clone(),
         },
+        // Engine ADR 1393 — the same refusal; the layer is named in the
+        // action, and X-Ray's lock facts carry it as a reason.
+        E::LayerLocked {
+            node,
+            layer,
+            action,
+        } => crate::channel::WorkerError::Locked {
+            node: node_address(node),
+            action: format!("{action} (it is on the locked layer \"{layer}\")"),
+        },
         E::NonFinite { field } => crate::channel::WorkerError::NonFinite {
             field: field.clone(),
         },

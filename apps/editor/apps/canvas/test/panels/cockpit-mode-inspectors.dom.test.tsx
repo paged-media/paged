@@ -27,11 +27,13 @@
 //                           fonts / links reads, the check still to do
 //                           (artwork at bleed), and the job's verdict over
 //                           the rows it requires.
-//   paged.review-inspector  Review mode. An honest stub.
+//   paged.review-inspector  Review mode: the comment threads and the
+//                           compare with a checkpoint (Direct Layout PN-2,
+//                           the brief's 22.16); no approval control.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import type { PanelProps } from "@paged-media/shell";
+import { cockpitActionsOf, type PanelProps } from "@paged-media/shell";
 
 import { ExportToolbar, PrepressToolbar } from "../../src/cockpit/toolbars";
 import { PreflightPanel } from "../../src/panels/output/preflight-panel";
@@ -342,20 +344,74 @@ describe("Output readiness", () => {
 });
 
 describe("Review inspector", () => {
-  test("an honest stub on any document: the card, no control, nothing sent", async () => {
-    covers("panel:paged.review-inspector");
-    for (const document of ["none", "blank"] as const) {
-      const h = await mountPanel(ReviewInspectorPanel, {
-        id: "paged.review-inspector",
-        document,
-      });
-      expect(comingSoonTitles(h.root)).toEqual(["Approvals coming soon"]);
-      expect(h.root.textContent).toContain(
-        "Approve, request changes and version compare land with the collaboration backend.",
-      );
-      expect(enabledControls(h.root)).toEqual([]);
-      expect(h.mutations()).toEqual([]);
-      h.unmount();
-    }
+  /** Settle until `probe` finds something: the Comments section is lazy. */
+  const until = async (
+    h: PanelHarness<unknown>,
+    probe: () => Element | null | undefined,
+  ) => {
+    for (let i = 0; i < 100 && !probe(); i++) await h.settle();
+    expect(probe()).toBeTruthy();
+  };
+  const thread = (id: string, item: string, text: string) =>
+    ({
+      op: "insertCommentThread",
+      args: {
+        anchor: { kind: "item", item },
+        comment: {
+          id,
+          author: "Ann Author",
+          initials: "AA",
+          date: "2026-11-01T09:00:00Z",
+          text,
+        },
+      },
+    }) as never;
+
+  test("DL-22.16 — On a host with comments and comparison but no approvals, type a reply, inspect the other thread and return. The draft survives and no approval control appears", async () => {
+    covers("panel:paged.review-inspector", "panel:paged.comments");
+    const opened: string[] = [];
+    const h = await mountPanel(ReviewInspectorPanel, {
+      id: "paged.review-inspector",
+      scene: richScene,
+    });
+    cockpitActionsOf(h.scope).openPanel = (id: string) => {
+      opened.push(id);
+    };
+    const rect = h.scene.rect.id as string;
+    await h.mutate(thread("t1", rect, "Is this the final crop?"));
+    await h.mutate(thread("t2", rect, "Check the caption"));
+    const card = (id: string) =>
+      h.root.querySelector<HTMLElement>(`[data-thread="${id}"]`);
+    const replyOf = (id: string) =>
+      card(id)?.querySelector<HTMLInputElement>("[data-reply-input]");
+    await until(h, () => replyOf("t1"));
+    // A reply typed, not sent.
+    await h.act(async () => {
+      replyOf("t1")!.focus();
+      await h.user.type(replyOf("t1")!, "Yes, keep it");
+    });
+    expect(replyOf("t1")!.value).toBe("Yes, keep it");
+    // Inspect the other thread, then the Compare section, and return.
+    await h.click(card("t2")!);
+    expect(card("t2")!.getAttribute("aria-current")).toBe("true");
+    await h.click(h.root.querySelector("[data-review-tab=compare]")!);
+    expect(card("t1")).toBeNull();
+    await h.click(h.root.querySelector("[data-review-compare-open]")!);
+    expect(opened).toEqual(["paged.library"]);
+    await h.click(h.root.querySelector("[data-review-tab=comments]")!);
+    await until(h, () => replyOf("t1"));
+    await h.click(card("t1")!);
+    // The draft survived; nothing was sent.
+    expect(replyOf("t1")!.value).toBe("Yes, keep it");
+    expect(replyOf("t2")!.value).toBe("");
+    expect(
+      h.mutations().filter((m) => (m as { op: string }).op === "insertComment"),
+    ).toEqual([]);
+    // No approval control anywhere, and no promise of one.
+    expect(comingSoonTitles(h.root)).toEqual([]);
+    expect(h.root.textContent).not.toMatch(/approv/i);
+    expect(
+      [...h.root.querySelectorAll("button")].map((b) => b.textContent),
+    ).not.toContainEqual(expect.stringMatching(/approve|request changes/i));
   });
 });

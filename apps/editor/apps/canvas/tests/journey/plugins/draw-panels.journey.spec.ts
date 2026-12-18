@@ -25,16 +25,17 @@
 // property, so the draw build from ux/panels-2026-10 (a0947ef) stopped
 // contributing them and the host carries the rows instead: weight, colour,
 // cap, dashes and arrowheads in the Stroke panel (`paged.stroke`, its
-// "Dashes & arrows" section), corners in Object Options, the gradient's
-// angle and length in the Fill and stroke picker's Gradients tab
-// (`paged.color`, which the Gradients panel became). Two panels for one
+// arrowheads an open path offers, and its one dash editor), corners in
+// Object Options, the gradient's angle and length in the Fill and stroke
+// picker's Gradients tab (`paged.color`, which the Gradients panel
+// became). Two panels for one
 // stroke read as two different things.
 //
 // This journey proves the SAME user value the old one did, through the
 // panels a designer now reaches:
 //
 //   1. on a Pen-drawn open path, an end arrowhead and a dash pattern set in
-//      Stroke ▸ Dashes & arrows land in the model (read back through
+//      Stroke's arrowheads and dash editor land in the model (read back through
 //      `host.objects`), each as ONE undo step;
 //   2. after applying a gradient, its angle set in the Gradients tab
 //      lands in the model as one undo step;
@@ -65,7 +66,7 @@ const field = (page: Page, panel: string, path: string) =>
 const isNone = (v: unknown) => v === null || v === "" || v === "None";
 
 test.describe("journey · paged.draw stroke + fill rows in the host panels", () => {
-  test("a designer sets an arrowhead and a dash pattern on a path in Stroke ▸ Dashes & arrows @feat:editor-shell.panels.stroke @feat:frames-paths.arrowheads @feat:frames-paths.stroke-dashed @feat:round-tripping.undo-redo @level:happy", async ({
+  test("a designer sets an arrowhead and a dash pattern on a path in Stroke @feat:editor-shell.panels.stroke @feat:frames-paths.arrowheads @feat:frames-paths.stroke-dashed @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     const designer = new Designer(page);
@@ -83,16 +84,15 @@ test.describe("journey · paged.draw stroke + fill rows in the host panels", () 
     await designer.selectElement("polygon", pathId);
     const address = `polygon:${pathId}`;
 
-    // ── 2. The host Stroke panel, its Dashes & arrows section opened. ──
+    // ── 2. The host Stroke panel: an open path offers its arrowheads
+    //    (DL-18.22). ──
     await designer.openPanel("paged.stroke");
     const STROKE = '[data-stroke-panel="ready"]';
     await expect(page.locator(STROKE)).toBeVisible({ timeout: 6_000 });
-    const section = page.locator(`${STROKE} [data-section="Dashes & arrows"]`);
-    await expect(section).toBeVisible();
-    const toggle = section.locator("[data-section-toggle]");
-    if ((await toggle.getAttribute("aria-expanded")) !== "true")
-      await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(
+      page.locator(`${STROKE} [data-stroke-path="open"]`),
+    ).toBeVisible();
+    await expect(page.locator(`${STROKE} [data-stroke-arrows]`)).toBeVisible();
 
     // ── 3. END ARROWHEAD — pick "Triangle"; the model holds core's enum
     //    member, and one undo takes it back off. ──
@@ -117,13 +117,9 @@ test.describe("journey · paged.draw stroke + fill rows in the host panels", () 
       .poll(() => objGet(page, address, "frameStrokeEndArrowhead"))
       .toBe("TriangleArrowHead");
 
-    // ── 4. DASH PATTERN — a list of lengths (dash, gap … in pt), typed
-    //    into the row and committed with Enter: one write, one undo. ──
-    const dash = field(page, STROKE, "frameStrokeDashArray");
-    await expect(dash).toHaveAttribute("data-value-type", "list");
-    const dashInput = dash.locator("input").first();
-    await dashInput.fill("6, 3");
-    await dashInput.press("Enter");
+    // ── 4. DASH PATTERN — the one dash editor's switch dashes the line
+    //    with its 6 / 3 pt pairs: one write, one undo. ──
+    await page.locator(`${STROKE} [data-toggle-switch="dash-dashed"]`).click();
     await expect
       .poll(() => objGet(page, address, "frameStrokeDashArray"))
       .toEqual([6, 3]);

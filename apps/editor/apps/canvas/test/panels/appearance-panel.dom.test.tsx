@@ -255,3 +255,133 @@ describe("Appearance panel", () => {
     expect(sections(h).slice(0, 2)).toEqual(["stroke", "fill"]);
   });
 });
+
+describe("DL-18.03 — Appearance: rows selected and moved by keyboard", () => {
+  test("DL-18.03 — Change the second stroke to 80% opacity, move it up by keyboard and undo once: its original position and 80% opacity return while the paper stroke remains unchanged", async () => {
+    covers("panel:paged.appearance");
+    const h = await mount();
+    const rect = h.scene.rect;
+    // The frame's own stroke is paper, half a point.
+    await h.mutate({
+      op: "batch",
+      args: {
+        ops: [
+          {
+            op: "setElementProperty",
+            args: {
+              elementId: rect,
+              path: "frameStrokeColor",
+              value: { type: "colorRef", value: "Color/Paper" },
+            },
+          },
+          {
+            op: "setElementProperty",
+            args: {
+              elementId: rect,
+              path: "frameStrokeWeight",
+              value: len(0.5),
+            },
+          },
+        ],
+      },
+    } as never);
+    await h.select([rect]);
+    // A second stroke, under the paper one.
+    await h.click(action(h, "add-stroke", "[data-appearance-actions]"));
+    await h.settle();
+    await h.click(action(h, "down", '[data-appearance-row="2"]'));
+    await h.settle();
+    const read = async () =>
+      layersOf(await h.get(addr(rect), "frameAppearance"))!;
+    expect((await read()).map((l) => l.kind)).toEqual([
+      "frameFill",
+      "stroke",
+      "frameStroke",
+    ]);
+    const paper = {
+      color: await h.get(addr(rect), "frameStrokeColor"),
+      weight: await h.get(addr(rect), "frameStrokeWeight"),
+    };
+    // The second stroke (second from the front) to 80 %.
+    let from = h.mark();
+    await h.typeInto(
+      h.root.querySelector<HTMLInputElement>(
+        '[data-appearance-row="1"] input[aria-label="Opacity"]',
+      )!,
+      "80",
+    );
+    expect(h.mutations(from)).toHaveLength(1);
+    expect(
+      h.root
+        .querySelector('[data-appearance-row="1"]')!
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    // Up by keyboard: one write, and focus stays on the moved layer.
+    from = h.mark();
+    await h.act(() =>
+      h.root.querySelector<HTMLElement>('[data-appearance-row="1"]')!.focus(),
+    );
+    await h.user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    await h.settle();
+    expect(h.mutations(from)).toHaveLength(1);
+    let layers = await read();
+    expect(layers.map((l) => l.kind)).toEqual([
+      "frameFill",
+      "frameStroke",
+      "stroke",
+    ]);
+    expect(layers[2]!.opacityPct).toBe(80);
+    expect(document.activeElement?.getAttribute("data-appearance-row")).toBe(
+      "2",
+    );
+    // One undo: back to second place, still at 80 %.
+    await h.act(() => h.client.undo());
+    await h.settle();
+    layers = await read();
+    expect(layers.map((l) => l.kind)).toEqual([
+      "frameFill",
+      "stroke",
+      "frameStroke",
+    ]);
+    expect(layers[1]!.opacityPct).toBe(80);
+    // The paper stroke as it was.
+    expect(await h.get(addr(rect), "frameStrokeColor")).toEqual(paper.color);
+    expect(await h.get(addr(rect), "frameStrokeWeight")).toEqual(paper.weight);
+  });
+
+  test("Move up on a row keeps focus on the moved layer's Move up", async () => {
+    covers("panel:paged.appearance");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    await h.click(action(h, "add-fill", "[data-appearance-actions]"));
+    await h.settle();
+    // [frameFill, fill, frameStroke]: the frame's fill one place up.
+    await h.click(action(h, "up", '[data-appearance-row="0"]'));
+    await h.settle();
+    expect(
+      layerKinds(await h.get(addr(h.scene.rect), "frameAppearance")),
+    ).toEqual(["fill", "frameFill", "frameStroke"]);
+    expect(document.activeElement?.getAttribute("data-appearance-action")).toBe(
+      "up",
+    );
+    expect(
+      document.activeElement
+        ?.closest("[data-appearance-row]")
+        ?.getAttribute("data-appearance-row"),
+    ).toBe("1");
+  });
+
+  test("the panel leads with the target and its transparency", async () => {
+    covers("panel:paged.appearance");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    const head = h.root.querySelector("[data-appearance-target]")!;
+    expect(
+      head.querySelector<HTMLSelectElement>("[data-target-select]")!.value,
+    ).toBe("object");
+    expect(
+      head.querySelector('[data-appearance-transparency="object"]')!
+        .textContent,
+    ).toBe("Normal 100%");
+  });
+});

@@ -41,7 +41,11 @@ import {
   type EngineContractCheck,
   type EngineFinding,
 } from "./engine-check";
-import type { PublicationContract } from "./model";
+import {
+  groupsToReview,
+  type PublicationContract,
+  type RuleGroup,
+} from "./model";
 
 export type ContractLevel = "blocker" | "warning" | "info" | "ok";
 
@@ -56,6 +60,37 @@ export interface ContractCheck {
   items?: ElementId[];
   /** The publication's own issues (editor ADR 1223) report this already. */
   inHealth?: boolean;
+  /** An exception the reviewers recorded lets it pass. */
+  excepted?: boolean;
+}
+
+/** The rule group a check belongs to (the brief's 21.10); null for the
+ *  checks of no one group (the approval, the engine's state). */
+export function groupOfCheck(id: string): RuleGroup | null {
+  switch (id) {
+    case "export-standard":
+    case "export-range":
+    case "export-bleed":
+    case "page-size":
+    case "bleed":
+    case "output-intent":
+      return "print";
+    case "image-ppi":
+    case "image-ppi-unknown":
+    case "rgb":
+    case "export-links":
+    case "export-resolution":
+      return "images";
+    case "export-fonts":
+    case "fonts-allowed":
+      return "fonts";
+    case "data":
+    case "data-fields":
+    case "data-issues":
+      return "data";
+    default:
+      return null;
+  }
 }
 
 export type Readiness = "blocked" | "attention" | "ready" | "approved";
@@ -135,6 +170,9 @@ export const CONTRACT_WORDS = defineMessages("app.contractCheck", {
   contractPanel: "Publication contract",
   checking: "Checking the document against its contract…",
   engineFailed: "The engine could not check the contract: {error}",
+  rulesToReview:
+    "{count, plural, one {# rule group is} other {# rule groups are}} still to review.",
+  excepted: "Exception by {by}: {reason}. {text}",
 });
 
 const W = CONTRACT_WORDS;
@@ -311,6 +349,86 @@ function engineChecks(
   return checks;
 }
 
+/** What the document is, as a proposed contract's groups show it beside
+ *  what they require (the brief's 21.10: detected values apart from
+ *  required ones). Null where the document does not say. */
+export interface DetectedValues {
+  standard: "pdfx4" | "pdf17";
+  outputIntent: string | null;
+  /** The first page's size, pt, and how many pages differ from it. */
+  page: { widthPt: number; heightPt: number; others: number } | null;
+  /** The least bleed of any page, pt. */
+  bleedPt: number | null;
+  /** The lowest measured resolution of a placed picture, ppi; null when
+   *  none was measured. */
+  lowestPpi: number | null;
+  /** The engine measured every picture against the contract's floor and
+   *  found none below it. */
+  ppiAtFloor: boolean;
+  missingLinks: number;
+  rgbImages: number;
+  missingFonts: number;
+  emptyRequiredFields: number;
+  dataIssues: number;
+}
+
+export function detectedValues(
+  facts: ContractFacts,
+  engine: EngineContractCheck | null = null,
+): DetectedValues {
+  const pages = facts.pages ?? [];
+  const first = pages[0];
+  const bleeds = pages.map((p) =>
+    Math.min(
+      p.bleedTopPt ?? 0,
+      p.bleedLeftPt ?? 0,
+      p.bleedBottomPt ?? 0,
+      p.bleedRightPt ?? 0,
+    ),
+  );
+  // The engine measures what a link does not record (a picture's pixels
+  // against its scale on the page): its findings below the floor count.
+  const ppiFindings = engineFindings(engine, "contract.ppi");
+  const ppis = [
+    ...(facts.links ?? []).map((l) => l.effectivePpi),
+    ...ppiFindings.map((f) => f.detail?.["ppi"]),
+  ].filter((n): n is number => typeof n === "number" && n > 0);
+  const unmeasured = ppiFindings.reduce(
+    (n, f) => n + Number(f.detail?.["unknown"] ?? 0),
+    0,
+  );
+  return {
+    standard: facts.print.standard,
+    outputIntent: facts.print.outputIntent,
+    page: first
+      ? {
+          widthPt: first.sizePt[0],
+          heightPt: first.sizePt[1],
+          others: pages.filter(
+            (p) =>
+              Math.abs(p.sizePt[0] - first.sizePt[0]) > 0.01 ||
+              Math.abs(p.sizePt[1] - first.sizePt[1]) > 0.01,
+          ).length,
+        }
+      : null,
+    bleedPt: bleeds.length ? Math.min(...bleeds) : null,
+    lowestPpi: ppis.length ? Math.round(Math.min(...ppis)) : null,
+    ppiAtFloor:
+      engine !== null &&
+      "findings" in engine &&
+      ppiFindings.every((f) => typeof f.detail?.["ppi"] !== "number") &&
+      unmeasured === 0,
+    missingLinks: (facts.links ?? []).filter((l) => l.status === "missing")
+      .length,
+    rgbImages: (facts.links ?? []).filter((l) =>
+      /rgb/i.test(l.colorspace ?? ""),
+    ).length,
+    missingFonts: (facts.fonts ?? []).filter((f) => f.isMissing).length,
+    emptyRequiredFields: facts.emptyRequiredFields,
+    dataIssues: facts.dataIssues,
+  };
+}
+
 /** Assess `facts` against `contract`: blockers first. */
 export function assessContract(
   contract: PublicationContract,
@@ -407,6 +525,29 @@ export function assessContract(
     if (facts.emptyRequiredFields === 0 && facts.dataIssues === 0)
       checks.push({ id: "data", level: "ok", text: t(W.dataOk) });
   }
+  // An exception lets one finding pass, as it was when the reviewer
+  // decided: a different finding of the same check stays open.
+  for (const e of contract.exceptions ?? []) {
+    const c = checks.find(
+      (x) =>
+        x.id === e.check &&
+        x.text === e.text &&
+        (x.level === "blocker" || x.level === "warning"),
+    );
+    if (!c) continue;
+    c.level = "info";
+    c.text = t(W.excepted, { by: e.by, reason: e.reason, text: e.text });
+    c.excepted = true;
+  }
+  // A proposed contract is reviewed group by group before approval.
+  const toReview = contract.review ? groupsToReview(contract).length : 0;
+  if (toReview > 0)
+    checks.push({
+      id: "rules-review",
+      level: "warning",
+      text: t(W.rulesToReview, { count: toReview }),
+      fix: { label: t(W.contractPanel), panel: "paged.publication-contract" },
+    });
   const a = contract.approval;
   const approvedFresh = a.status === "approved" && !facts.editedSinceApproval;
   checks.push({

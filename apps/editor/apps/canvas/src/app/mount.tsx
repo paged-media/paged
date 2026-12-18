@@ -26,6 +26,7 @@ import { createRoot } from "react-dom/client";
 import {
   setLibrary,
   setChromeStorageScope,
+  recoveryCloseFor,
   resolveProfile,
   type EditorProfile,
 } from "@paged-media/shell";
@@ -40,17 +41,9 @@ import { CanvasClient } from "@paged-media/client";
 import LibraryWorker from "../document/library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
 import { startRecovery } from "./recovery-start";
-import { BUILT_IN_TOOLS } from "@paged-media/tools";
-import { applyProfile } from "../profiles/apply";
 import { profileFromSearch } from "../profiles/from-url";
 import { refuseUnresolved } from "../profiles/refuse";
-import {
-  registersDevelopmentPanels,
-  withoutDevelopmentPanels,
-} from "../panels/development-panels";
-// ADR 222 — the bundles are NOT imported here: each is a dynamic import()
-// in the table, so each is its own chunk and none sits in the entry.
-import { PLUGIN_BUNDLES } from "../plugins/plugin-bundle-table";
+import { registeredSurfaces } from "./registered-surfaces";
 import { HostColorPicker } from "../plugins/plugin-color-picker";
 import { setHostColorPicker } from "@paged-media/panel-kit";
 import { editorIdAliases } from "./id-deprecations";
@@ -68,10 +61,7 @@ import {
 } from "@paged-media/shell";
 import { DIRECT_LAYOUT_PREVIEW } from "./build-flags";
 import { assertCrossOriginIsolated } from "../boot/cross-origin-isolation-check";
-import { COCKPIT_MODES, PANEL_RAIL } from "./cockpit-modes";
 import { markStartDecided } from "../document/session-continuity";
-import { BUILT_IN_PANELS } from "../panels/built-in-panels";
-import { withWindowCategories } from "../panels/window-categories";
 import {
   EditorInstanceProvider,
   createEditorServices,
@@ -190,23 +180,9 @@ export function createEditorInstance(
   // (`scripts/profile-presets-guard.mjs` catches a renamed id).
   // Editor ADR 207, amendment of 2026-12-17: the developer panels and the
   // panels without an engine behind them are registered only in a
-  // development build's page entry (or with `?debug=panels`).
-  const built = withoutDevelopmentPanels(
-    {
-      // UX audit F-18 — each panel's Window-menu category.
-      panels: withWindowCategories(BUILT_IN_PANELS),
-      modes: COCKPIT_MODES,
-      panelRail: PANEL_RAIL,
-    },
-    registersDevelopmentPanels(options.devTools === true),
-  );
-  const surfaces = applyProfile(profile, {
-    panels: built.panels,
-    tools: BUILT_IN_TOOLS,
-    panelRail: built.panelRail,
-    modes: built.modes,
-    bundles: PLUGIN_BUNDLES,
-  });
+  // development build's page entry (or with `?debug=panels`), and only
+  // under a profile that permits them (the brief's §23).
+  const surfaces = registeredSurfaces(profile, options.devTools === true);
   const problems = [...resolved.problems, ...surfaces.problems];
   for (const problem of problems) {
     console.warn(`[editor profile] ${problem.path}: ${problem.message}`);
@@ -325,8 +301,8 @@ export function mountEditor(
       // whose engine stopped keeps them: its host restarts it (or the page
       // is reloaded), and the next start offers the work back (Direct
       // Layout 13.25).
-      const keep = (client as CanvasClient | null)?.failure != null;
-      void recovery.then((stop) => stop?.({ keep }));
+      const close = recoveryCloseFor(client as CanvasClient | null);
+      void recovery.then((stop) => stop?.(close));
     },
   };
 }

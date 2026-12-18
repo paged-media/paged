@@ -82,3 +82,18 @@ back only over a `.paged` or an `.idml`" now reads "only over a `.paged`". An `.
 the picker is an imported source like a Word or Excel file: it keeps no write-back handle, and its
 first save asks for a `.paged` destination ([ADR 1203](1203-save-status-says-what-is-saved-where.md),
 amendment of 2026-12-17).
+
+## Amendment 2 (2026-12-18): a picture dropped over a picture asks first
+
+Amended 2026-12-18 by Direct Layout track DG-3 (13.09), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+A drop whose intent is `replace-frame-content` no longer replaces at once. Place asks
+(`askReplacePicture`): a sheet names the incoming file, the picture the frame holds, the frame's
+size and that its effects are kept, and says that only the picture inside the frame will change.
+Replace picture writes the picture into the frame (its bounds, effects and every other property
+stay); New frame places the picture in a new frame where it was dropped; Cancel, or Escape,
+changes nothing. The drop's payload says so (`PlaceDropPayload.replaces`). An editor that mounts
+no sheet (a host's own shell) replaces as before. The sheet's body loads the first time it shows.
+
+Test: `apps/canvas/test/shell/place-image-sheet.dom.test.tsx`.

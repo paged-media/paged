@@ -110,6 +110,7 @@ export const WINDOW_CATEGORY: Readonly<Record<string, WindowCategory>> = {
   "paged.publication-health": "Output and review",
   "paged.constraints": "Output and review",
   "paged.publication-contract": "Output and review",
+  "paged.check": "Output and review",
   "paged.separations": "Output and review",
   "paged.object-export": "Output and review",
   "paged.export-tagging": "Output and review",

@@ -21,8 +21,7 @@
 // (Solid, Dashed, Dotted, Dash-dot).
 //
 // WHY THIS LIVES IN THE EDITOR AND NOT IN A PLUGIN. `frameStrokeDashArray`
-// is a page-item property the Stroke panel's "Dashes & arrows" section
-// already edits; the presets were reachable only as paged.draw commands
+// is a page-item property the Stroke panel's dash editor already edits; the presets were reachable only as paged.draw commands
 // (PM-0017). The write is the shared one (`dashArrayOp` in
 // `@paged-media/helpers`), which paged.draw's own dash editor builds through
 // as well.

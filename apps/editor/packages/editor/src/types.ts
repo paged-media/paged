@@ -601,9 +601,16 @@ export interface Diagnostic {
   readonly detail?: Readonly<Record<string, string | number | boolean>>;
 }
 
-/** How an embedded editor is set up (`EditorHandle.diagnose`). */
+/** How an embedded editor is set up (`EditorHandle.diagnose`; a framed
+ *  editor sends it to its host as it becomes ready). */
 export interface IntegrationReport {
   readonly transport: "direct" | "iframe";
+  /** `direct`: a mount on the host's page, which takes no messages;
+   *  `originChecked`: a frame, which hears its parent window on
+   *  `parentOrigin` only, never a sibling frame on the same origin. */
+  readonly messages: "direct" | "originChecked";
+  /** The origin of the page that drives a framed editor. */
+  readonly parentOrigin?: string;
   readonly crossOriginIsolated: boolean;
   readonly engine: "ready" | "failed";
   readonly profile: string;
@@ -792,6 +799,11 @@ export type RemoteEditorHandle = {
   onDiagnostic(listener: (diagnostic: Diagnostic) => void): () => void;
   /** The job and revision of the editor's latest answer or event. */
   job(): JobTag | null;
+  /** The editor's set-up as the frame reported it when it became ready:
+   *  transport, isolation, engine, profile and role, storage, the host
+   *  actions it has, and what needs the integrator's attention. Null from
+   *  a frame that sent none. */
+  report(): IntegrationReport | null;
   dispose(): void;
 };
 
@@ -801,6 +813,10 @@ export interface ConnectConfig extends Omit<
   "actions" | "engineWasm"
 > {
   actions?: HostActions;
+  /** Hears what the bridge refused or the editor reported for the
+   *  integrator from the start: the report's findings (a missing handler,
+   *  an unknown permission) arrive before `connectEditor` resolves. */
+  onDiagnostic?: (diagnostic: Diagnostic) => void;
   /** The frame's origin; else the iframe's `src` origin. */
   origin?: string;
   /** How long to wait for the frame, in ms (default 60 s). */

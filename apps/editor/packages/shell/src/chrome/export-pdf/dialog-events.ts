@@ -40,5 +40,15 @@ export function notifyExportPdfDialog(
   scope.get(DIALOG).emit(action);
 }
 
+/** Hear `scope`'s export dialog open and close: a surface that says what
+ *  the next export includes (the Bookmarks panel) reads the options again
+ *  when it closes. */
+export function onExportPdfDialog(
+  scope: EditorScope,
+  listener: (action: DialogAction) => void,
+): () => void {
+  return scope.get(DIALOG).subscribe(listener);
+}
+
 /** The feedback key of the export's result (one toast, updated). */
 export const PDF_EXPORT_FEEDBACK_KEY = "paged.export.pdf";

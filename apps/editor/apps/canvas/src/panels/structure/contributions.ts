@@ -22,12 +22,14 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { StoriesPanel } from "../lazy-panels";
-import { ArticlesPanel } from "./articles-panel";
-import { BookmarksPanel } from "./bookmarks-panel";
-import { CrossReferencesPanel } from "./cross-references-panel";
+import {
+  ArticlesPanel,
+  BookmarksPanel,
+  CrossReferencesPanel,
+  HyperlinksPanel,
+  StoriesPanel,
+} from "../lazy-panels";
 import { FIND_RESULTS_PANEL, FindResultsPanel } from "../../find/find-ui";
-import { HyperlinksPanel } from "./hyperlinks-panel";
 import { LayersPanel } from "./layers-panel";
 import { LinksPanel } from "./links-panel";
 import { TreePanel } from "./tree-panel";
@@ -73,6 +75,10 @@ export const STRUCTURE_PANELS = {
     id: "paged.articles",
     get title() {
       return t(M.articles);
+    },
+    // Its former name (English and the editor's).
+    get aliases() {
+      return [...new Set(["Articles", t(M.articlesFormer)])];
     },
     component: ArticlesPanel,
     defaultDock: "left",
