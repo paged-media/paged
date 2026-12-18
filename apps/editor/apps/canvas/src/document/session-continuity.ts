@@ -182,7 +182,9 @@ export async function reopenLastDocument(paged: PagedEditor): Promise<boolean> {
   });
 }
 
-/** One row of File ▸ Open recent. */
+/** One row of File ▸ Open recent. A file's `access` says whether the
+ *  browser still lets the editor read it (`expired`: it must be selected
+ *  again, Locate file; Direct Layout 13.02). */
 export type RecentDocument =
   | {
       kind: "library";
@@ -191,7 +193,14 @@ export type RecentDocument =
       at: number;
       entry: DocumentEntry;
     }
-  | { kind: "file"; id: string; name: string; at: number; file: RecentFile };
+  | {
+      kind: "file";
+      id: string;
+      name: string;
+      at: number;
+      file: RecentFile;
+      access: "granted" | "expired";
+    };
 
 /** The library's documents and the files opened lately, newest first. */
 export async function recentDocuments(
@@ -204,6 +213,11 @@ export async function recentDocuments(
     ? await library.list().catch(() => [] as DocumentEntry[])
     : [];
   const files = identity ? await identity.recentFiles(limit) : [];
+  // Whether each file may still be read, asked without a prompt: one the
+  // browser would ask about again is to be located (13.02).
+  const access = await Promise.all(
+    files.map((f) => canRead(f.handle as unknown as ReadableHandle)),
+  );
   return [
     ...docs
       .filter((d) => d.kind !== "data")
@@ -214,12 +228,13 @@ export async function recentDocuments(
         at: entry.updatedAt,
         entry,
       })),
-    ...files.map((file): RecentDocument => ({
+    ...files.map((file, i): RecentDocument => ({
       kind: "file",
       id: file.key,
       name: file.name,
       at: file.seenAt,
       file,
+      access: access[i] ? "granted" : "expired",
     })),
   ]
     .sort((a, b) => b.at - a.at)
@@ -263,6 +278,40 @@ export async function openRecent(
   );
   await openFile(paged, file, sinks);
   return true;
+}
+
+/**
+ * Open recent's Locate file (Direct Layout 13.02): a file whose access
+ * expired is chosen again in the browser's picker, which `pick` opens (in
+ * that file's folder, where it can). A cancelled picker changes nothing
+ * and answers `cancelled`: the open document, its zoom and its selection
+ * stay, and the dialog stays with the row. A chosen file opens through File
+ * ▸ Open's own path, with its replace question; the open publication stays
+ * until the new one is ready.
+ */
+export async function locateRecent(
+  paged: PagedEditor,
+  pick: () => Promise<File | null>,
+  sinks: { setStatus: (s: string) => void; pushWarning: (w: string) => void },
+): Promise<"cancelled" | "opened"> {
+  const file = await pick();
+  if (!file) return "cancelled";
+  await openFile(paged, file, sinks);
+  return "opened";
+}
+
+/** Whether the browser lets the editor read `handle` now, asked without a
+ *  prompt. */
+async function canRead(handle: ReadableHandle): Promise<boolean> {
+  if (typeof handle?.getFile !== "function") return false;
+  try {
+    return (
+      ((await handle.queryPermission?.({ mode: "read" })) ?? "granted") ===
+      "granted"
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function readPermission(handle: ReadableHandle): Promise<boolean> {

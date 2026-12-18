@@ -117,7 +117,7 @@ describe("Search commands", () => {
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       asked.push(String(input));
       throw new TypeError("Failed to fetch");
-    }) as typeof fetch;
+    }) as unknown as typeof fetch;
     const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
     Object.defineProperty(navigator, "onLine", {
       configurable: true,

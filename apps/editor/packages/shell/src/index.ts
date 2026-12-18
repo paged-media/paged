@@ -824,6 +824,8 @@ export {
   PAGED_FILE_NEW,
   PAGED_FILE_OPEN_IDML,
 } from "./state/commands/file-commands";
+// File ▸ Open's picker (Open recent's Locate file, Direct Layout 13.02).
+export { pickDocumentFile } from "./shell/registration/pick-document-file";
 // Editor ADR 1220 — File ▸ New document…: the dialog, its presets and the
 // setup a document is created from.
 export {
