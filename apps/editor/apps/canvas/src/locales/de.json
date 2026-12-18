@@ -6043,5 +6043,22 @@
   "app.pageToolBar.boardHeight": "Höhe der Zeichenfläche",
   "app.pageToolBar.altDrag": "Alt-Ziehen",
   "app.pageToolBar.duplicate": "Duplizieren",
-  "app.pageToolBar.duplicateTitle": "Eine Zeichenfläche mit Alt ziehen, um dort, wo Sie sie loslassen, eine Kopie abzulegen"
+  "app.pageToolBar.duplicateTitle": "Eine Zeichenfläche mit Alt ziehen, um dort, wo Sie sie loslassen, eine Kopie abzulegen",
+  "app.gradientToolBar.target": "Ziel",
+  "app.gradientToolBar.targetTitle": "Was ein Ziehen mit dem Verlaufswerkzeug festlegt",
+  "app.gradientToolBar.frameFill": "Rahmenfläche",
+  "app.gradientToolBar.noGradient": "Keine Verlaufsfläche",
+  "app.gradientToolBar.nothingSelected": "Nichts ausgewählt",
+  "app.gradientToolBar.stops": "Farbregler",
+  "app.gradientToolBar.start": "Anfang",
+  "app.gradientToolBar.startTitle": "Der erste Farbregler des Verlaufs",
+  "app.gradientToolBar.end": "Ende",
+  "app.gradientToolBar.endTitle": "Der letzte Farbregler des Verlaufs",
+  "app.gradientToolBar.axis": "Achse",
+  "app.gradientToolBar.angle": "Winkel",
+  "app.gradientToolBar.length": "Länge",
+  "app.gradientToolBar.edit": "Farbregler …",
+  "app.gradientToolBar.editTitle": "Die Farbregler des Verlaufs bearbeiten; jedes Objekt, das ihn verwendet, folgt",
+  "app.gradientToolBar.needsGradient": "Füllen Sie die Auswahl zuerst mit einem Verlaufsfeld",
+  "app.gradientToolBar.needsSelection": "Wählen Sie ein Objekt mit einer Verlaufsfläche aus"
 }

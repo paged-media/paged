@@ -23,6 +23,7 @@ import { cellRangeContribution } from "./cell-range";
 import { defaultsContribution } from "./defaults";
 import { frameToolsContribution } from "./frame-tools";
 import { freeTransformContribution } from "./free-transform";
+import { gradientToolContribution } from "./gradient-tool";
 import { groupContribution } from "./group";
 import { lockedContribution } from "./locked";
 import { multipleContribution } from "./multiple";
@@ -49,6 +50,8 @@ export function objectContextContributions(): BarContribution {
     // pages and artboards.
     typeToolContribution(),
     frameToolsContribution(),
+    // The Gradient tool's target, stops and axis (09.32).
+    gradientToolContribution(),
     pageToolsContribution(),
   ];
   return {

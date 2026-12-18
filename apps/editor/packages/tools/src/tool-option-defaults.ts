@@ -38,6 +38,10 @@ import {
   FRAME_OPTION_DEFAULTS,
   FRAME_SETTINGS_ID,
 } from "./handlers/frame-options";
+import {
+  FEATHER_DEFAULTS,
+  GRADIENT_FEATHER_TOOL_ID,
+} from "./handlers/gradient-feather-tool";
 import { GRADIENT_SWATCH_TOOL_ID } from "./handlers/gradient-tool";
 import { PENCIL_DEFAULTS, PENCIL_TOOL_ID } from "./handlers/pencil-tool";
 import { POLYGON_OPTION_DEFAULTS } from "./handlers/polygon-tool";
@@ -49,6 +53,7 @@ export const TOOL_OPTION_DEFAULTS: Readonly<Record<string, ToolSettings>> = {
   [PENCIL_TOOL_ID]: { ...PENCIL_DEFAULTS },
   "paged.tool.smooth": { tolerance: DEFAULT_TOLERANCE_PT },
   [GRADIENT_SWATCH_TOOL_ID]: { spread: 0 },
+  [GRADIENT_FEATHER_TOOL_ID]: { ...FEATHER_DEFAULTS },
   [EYEDROPPER_TOOL_ID]: { ...EYEDROPPER_DEFAULTS },
   [ARTBOARD_TOOL_ID]: { ...ARTBOARD_OPTION_DEFAULTS },
 };

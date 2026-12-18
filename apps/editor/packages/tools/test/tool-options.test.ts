@@ -45,6 +45,11 @@ import {
 } from "../src/handlers/polygon-tool";
 import { createSmoothHandler } from "../src/handlers/smooth-tool";
 import {
+  createGradientFeatherHandler,
+  FEATHER_DEFAULTS,
+  GRADIENT_FEATHER_TOOL_ID,
+} from "../src/handlers/gradient-feather-tool";
+import {
   ARTBOARD_OPTION_DEFAULTS,
   ARTBOARD_TOOL_ID,
   createArtboardHandler,
@@ -127,6 +132,8 @@ describe("the host tool options", () => {
       "paged.tool.eyedropper.mode",
       "paged.tool.eyedropper.opacity",
       "paged.tool.eyedropper.sampleSize",
+      "paged.tool.gradientFeather.endOpacity",
+      "paged.tool.gradientFeather.startOpacity",
       "paged.tool.gradientSwatch.mode",
       "paged.tool.gradientSwatch.spread",
       "paged.tool.pencil.closeDistance",
@@ -492,6 +499,74 @@ describe("the Pencil seeds its unset defaults on activate", () => {
       smoothing: "smooth",
       closeDistance: 8,
     });
+  });
+});
+
+/** The two ends of the opacity ramp one Gradient Feather drag writes with
+ *  these settings. */
+async function featherRamp(
+  settings: Record<string, unknown> | undefined,
+  after?: Record<string, number>,
+): Promise<[number, number]> {
+  const { fake, g } = harness({
+    selection: [PATH],
+    toolSettings: settings
+      ? { [GRADIENT_FEATHER_TOOL_ID]: settings as Record<string, number> }
+      : undefined,
+  });
+  await g.tool(createGradientFeatherHandler);
+  for (const [k, v] of Object.entries(after ?? {}))
+    fake.setToolSetting(GRADIENT_FEATHER_TOOL_ID, k, v);
+  await g.drag({ from: [100, 100], to: [300, 100] }).settle();
+  const spec = (
+    leaves(fake)[0]!.args as {
+      value: { value: { stops: Array<{ alphaPct: number }> } };
+    }
+  ).value.value;
+  return [spec.stops[0]!.alphaPct, spec.stops[1]!.alphaPct];
+}
+
+describe("settings paged.tool.gradientFeather.startOpacity and endOpacity", () => {
+  const declared = (key: string) =>
+    DECLARED.find(
+      (d) => d.toolId === GRADIENT_FEATHER_TOOL_ID && d.field.key === key,
+    )!.field;
+
+  it("default: opaque to transparent, the classic feather", async () => {
+    covers(
+      "setting:paged.tool.gradientFeather.startOpacity",
+      "setting:paged.tool.gradientFeather.endOpacity",
+    );
+    expect(FEATHER_DEFAULTS).toEqual({ startOpacity: 100, endOpacity: 0 });
+    expect(await featherRamp(undefined)).toEqual([100, 0]);
+    expect(
+      await featherRamp({ ...TOOL_OPTION_DEFAULTS[GRADIENT_FEATHER_TOOL_ID] }),
+    ).toEqual([100, 0]);
+  });
+
+  it("the values are the ramp's ends; the declared 0…100 % is the clamp; a non-number falls back", async () => {
+    covers(
+      "setting:paged.tool.gradientFeather.startOpacity",
+      "setting:paged.tool.gradientFeather.endOpacity",
+    );
+    for (const key of ["startOpacity", "endOpacity"]) {
+      expect(declared(key).min).toBe(0);
+      expect(declared(key).max).toBe(100);
+    }
+    expect(await featherRamp({ startOpacity: 80, endOpacity: 20 })).toEqual([
+      80, 20,
+    ]);
+    expect(await featherRamp({ startOpacity: 140, endOpacity: -5 })).toEqual([
+      100, 0,
+    ]);
+    expect(await featherRamp({ startOpacity: "80", endOpacity: null })).toEqual(
+      [100, 0],
+    );
+  });
+
+  it("a value set while the tool is in hand is the one the next drag uses", async () => {
+    covers("setting:paged.tool.gradientFeather.endOpacity");
+    expect(await featherRamp(undefined, { endOpacity: 35 })).toEqual([100, 35]);
   });
 });
 

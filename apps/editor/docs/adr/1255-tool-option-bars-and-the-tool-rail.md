@@ -10,7 +10,7 @@
   their fields loaded on demand),
   `packages/shell/src/tools/tool-options.ts`; the Polygon, Pencil and Measure tools of
   `packages/tools`; the rail, `packages/shell/src/chrome/rail/` (`arrangement.ts`,
-  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.04, 09.05, 09.28, 09.29, 09.30, 09.31, 09.33, 09.34, 09.36); ch10
+  `family-card.ts`, `SlotFlyout.tsx`, `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.04, 09.05, 09.28, 09.29, 09.30, 09.31, 09.32, 09.33, 09.34, 09.36); ch10
   (10.01–10.06).
 
 ## Context
@@ -142,6 +142,29 @@ inset only while Star is on), offers presets beside a field and lets a tool show
 18. **Shift+P names the selection's page first** (10.01): the Page tool's target, readout and
     highlight are the selection's page before any insertion, so the page an Alt-click inserts
     after is visible before it changes.
+19. **The Gradient tool's bar is the fill's ramp** (09.32): what a drag sets ("Frame fill"), the
+    tool's Mode, the fill's first and last stops as solid-colour chips, the selection's Angle and
+    Length, and Stops…. A chip pick rewrites the shared gradient as one `editGradient`; Stops…
+    opens the definition drawer, loaded on first use. Angle and Length are the shell's property
+    fields over `frameGradientFillAngle` and `frameGradientFillLength`, the paths a drag writes, so
+    a typed value is one undo step. Gradient Feather's bar is its opacity ramp, two tool options
+    (start and end opacity, 100 → 0 by default) that every feather drag writes into its stops;
+    Mesh's bar reads the selected points' colour ("Node color", or Mixed).
+20. **Ramps show before release** (10.05). A Gradient Swatch drag shows the selection's stops
+    along the axis at their positions, by name; a Feather drag labels each end with its opacity; a
+    Mesh hover rings the point a click would add; the Eyedropper names its sample scope (Pixel
+    color or Object appearance) beside the pointer. Held Space over the Feather pans and gives the
+    Feather back with its opacities and the slot's remembered member unchanged.
+21. **The Pen and Smooth show the next step** (10.02). From the second point the Pen marks the
+    first as the close point and lights it when the pointer is over it, beside the rubber band and
+    the live finish or cancel hint. Before a click over a path, Smooth shows what its tolerance
+    removes: those points, the redrawn portion and a count with the tolerance in the document's
+    unit, measured as the engine's simplify measures.
+22. **Transforms read at the pivot; Scissors shows its cut** (10.04). While Rotate, Scale or Shear
+    drags, the pivot is marked and the angle, size (in the document's unit) or skew reads before
+    and after, by the engine's own arithmetic (`handlers/pivot-readout.ts`); Escape or the release
+    removes it with the drag. A Scissors hover rings the point a click would cut at ("Cut here"),
+    found by the planner the click uses, so the cut lands where it was shown.
 
 ## Consequences
 
@@ -151,6 +174,13 @@ inset only while Star is on), offers presets beside a field and lets a tool show
   `NodeId::Rectangle` arm only; `apply_place_image` refuses `fit` on anything but a rectangle; and
   `emit_oval_image` / `emit_polygon_image` stretch the picture with no named fit. The hollow
   placeholder and painted shape previews wait for a fill primitive in the tool preview vocabulary.
+- The ramps are named, not painted: the tool preview vocabulary (`ToolPreviewShape`) has no
+  colour or paint fill. Smooth previews the engine's first step (points dropped at the tolerance),
+  not the curve refit after it. The pivot readout reads the first target; for an item inside a
+  group, Scale reads its page axes where the engine uses the group's.
+- `GestureHandler.hints()` (the Pen, Eyedropper, transforms, Smooth and Scissors give them) are
+  read by plugin-sdk's gesture DSL only; the shell shows no hint area yet, so the on-canvas labels
+  carry the studies.
 - 09.28's Leading and Columns are not on the bar: `TextDefaults` and `Mutation::SetTextDefaults`
   hold no leading and no column count, and `insertTextFrame {pageId, bounds}` takes no columns.
 

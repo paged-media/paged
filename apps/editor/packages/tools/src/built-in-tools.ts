@@ -52,7 +52,11 @@ import {
   EYEDROPPER_OPTION_FIELDS,
   EYEDROPPER_TOOL_ID,
 } from "./handlers/eyedropper-tool";
-import { createGradientFeatherHandler } from "./handlers/gradient-feather-tool";
+import {
+  createGradientFeatherHandler,
+  FEATHER_OPTION_FIELDS,
+  GRADIENT_FEATHER_TOOL_ID,
+} from "./handlers/gradient-feather-tool";
 import {
   createGradientSwatchHandler,
   GRADIENT_OPTION_FIELDS,
@@ -64,7 +68,11 @@ import {
   MEASURE_OPTION_FIELDS,
   MEASURE_TOOL_ID,
 } from "./handlers/measure-tool";
-import { createMeshHandler, MESH_TOOL_ID } from "./handlers/mesh-tool";
+import {
+  createMeshHandler,
+  MESH_OPTION_FIELDS,
+  MESH_TOOL_ID,
+} from "./handlers/mesh-tool";
 import {
   createPolygonHandler,
   POLYGON_OPTION_FIELDS,
@@ -539,6 +547,8 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "colour",
     order: 1,
     gesture: createMeshHandler,
+    // Direct Layout 09.32 — the selected points' colour, on the bar.
+    options: { toolId: MESH_TOOL_ID, fields: MESH_OPTION_FIELDS },
   },
   {
     id: "paged.tool.gradientFeather",
@@ -552,6 +562,11 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     isGroupDefault: true,
     // Editor-ops — drag → whole-struct `frameGradientFeather` (v24).
     gesture: createGradientFeatherHandler,
+    // Direct Layout 09.32 — the opacity ramp's two ends.
+    options: {
+      toolId: GRADIENT_FEATHER_TOOL_ID,
+      fields: FEATHER_OPTION_FIELDS,
+    },
   },
 
   // ── D · Modification and Navigation tools ────────────────────

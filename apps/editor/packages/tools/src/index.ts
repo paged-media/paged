@@ -46,8 +46,17 @@ export {
   type MutateReply,
 } from "./handlers/shared";
 export { createEllipseHandler } from "./handlers/ellipse-tool";
-export { createGradientFeatherHandler } from "./handlers/gradient-feather-tool";
-export { createGradientSwatchHandler } from "./handlers/gradient-tool";
+export {
+  createGradientFeatherHandler,
+  GRADIENT_FEATHER_TOOL_ID,
+} from "./handlers/gradient-feather-tool";
+// Direct Layout 09.32 — the Gradient tool's bar reads the selection's ramp.
+export {
+  createGradientSwatchHandler,
+  fillRampOf,
+  GRADIENT_SWATCH_TOOL_ID,
+  type RampStop,
+} from "./handlers/gradient-tool";
 export { createLineHandler } from "./handlers/line-tool";
 export { createPageHandler, PAGE_TOOL_ID } from "./handlers/page-tool";
 // Direct Layout 09.04 — the page the Page tool acts on, and the writes it

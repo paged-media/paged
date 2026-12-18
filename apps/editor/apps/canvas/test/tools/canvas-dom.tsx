@@ -35,7 +35,7 @@
 // it starts at the identity and a test zooms with `g.zoom(scale)`.
 
 import { act, cleanup, render } from "@testing-library/react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, type ComponentType } from "react";
 
 import {
   CanvasClient,
@@ -182,13 +182,16 @@ export interface MountCanvasOptions {
   profile?: ResolvedProfile;
   /** The editor's own stores (its settings storage, say). */
   scope?: EditorScope;
+  /** More of the app's canvas integration, mounted inside the shell: a
+   *  test of typing mounts the text entry (`useTextEditing`) here. */
+  integration?: ComponentType;
 }
 
 export async function mountCanvas(
   idml: Uint8Array,
   options: MountCanvasOptions = {},
 ): Promise<MountedCanvas> {
-  const { profile, scope } = options;
+  const { profile, scope, integration: More } = options;
   stubDom();
   const engines = await headlessEngineModule();
   const worker = createEngineWorker(engines.create(), {
@@ -224,6 +227,7 @@ export async function mountCanvas(
         {...(scope ? { scope } : {})}
       >
         <Integration handle={handle} onBridge={(b) => (bridge = b)} />
+        {More ? <More /> : null}
       </PagedShell>,
     );
   });
