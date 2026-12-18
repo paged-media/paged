@@ -264,14 +264,12 @@ describe("DL-15.07 — Properties leads with the target's own section", () => {
     expect(
       first.querySelector("[data-picture-section]")?.firstElementChild,
     ).toBe(crop);
-    // A fit, chosen here.
+    // A fit, chosen here (the method is a select, DL-11.05).
     const fit = () =>
-      section(h, "fitting")!
-        .querySelector(
-          '[data-property-field="frameFittingType"] [data-active="true"]',
-        )
-        ?.getAttribute("data-option-value");
-    await h.press("frameFittingType", "FillProportionally");
+      section(h, "fitting")!.querySelector<HTMLSelectElement>(
+        '[data-property-field="frameFittingType"] select',
+      )?.value;
+    await h.choose("frameFittingType", "FillProportionally");
     expect(fit()).toBe("FillProportionally");
     // A caret in the story: typography leads.
     await h.select([h.scene.textFrame]);
