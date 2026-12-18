@@ -21,8 +21,9 @@
 // that property in the bar's form. Same door (`host.objects`), same draft
 // key (`fieldDraftKey`: the bar's leading and the inspector's leading over
 // the same text share one draft), same standing (inherited, local,
-// locked), and a local value offers its reset where the engine can clear
-// it. A `command` control is a button that runs the command.
+// locked), and a local value offers the inspector's reset
+// (`useResetProperty`, the engine's `clearProperty`) where the engine
+// can clear it. A `command` control is a button that runs the command.
 
 import type { ControlContribution } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
@@ -34,18 +35,13 @@ import type { ShellValueType } from "../../catalog/object-model-types";
 import { fieldValueStateOf } from "../../catalog/property-field-model";
 import {
   usePropertyProvenance,
+  useResetProperty,
   withProvenance,
 } from "../../catalog/property-provenance";
-import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useRegistries } from "../../state/registries-context";
 import { CONTROL_BAR as M } from "../messages";
 import { PROPERTY_PIN } from "./bar-arrangement";
 import { BAR_CONTEXT } from "./contexts";
-
-/** Whether the engine can clear a property (EN-1, protocol 91). */
-type Clearing = {
-  clearProperty?: (args: { address: string; path: string }) => Promise<unknown>;
-};
 
 function numberOf(value: unknown): number | null {
   if (typeof value === "number") return value;
@@ -99,7 +95,6 @@ export function BarPropertyField({
   placement: "bar" | "more";
 }) {
   const strings = useStrings();
-  const client = useOptionalCanvasClient() as Clearing | null;
   const path = contributed.property!;
   const scope =
     context === BAR_CONTEXT.text || context === BAR_CONTEXT.cell
@@ -107,7 +102,11 @@ export function BarPropertyField({
       : "element";
   const field = useObjectField({ path, scope });
   const control = drawnAs(contributed, field.row?.type);
-  const provenance = usePropertyProvenance(path, { scope });
+  const provenance = usePropertyProvenance(path, {
+    addresses: field.addresses,
+    scope,
+  });
+  const reset = useResetProperty(provenance);
   const draftKey =
     field.addresses.length > 0 ? fieldDraftKey(path, field.addresses) : null;
   const { draft, setText } = useFieldDraft(draftKey, `bar.${placement}`);
@@ -117,12 +116,6 @@ export function BarPropertyField({
     String(numberOf(v) ?? v),
   );
   const commit = field.commit;
-  const canClear =
-    typeof client?.clearProperty === "function" && field.addresses.length > 0;
-  const reset = () => {
-    for (const address of field.addresses)
-      void client?.clearProperty?.({ address, path });
-  };
   const testId = { "data-control-id": control.id, "data-property": path };
 
   if (NUMERIC.has(control.type)) {
@@ -166,10 +159,10 @@ export function BarPropertyField({
           {...(standing && standing.state !== "mixed"
             ? { state: standing }
             : {})}
-          {...(canClear ? { onReset: reset } : {})}
+          {...(reset && local ? { onReset: () => void reset() } : {})}
           dataAttributes={{ "data-control-field": control.id }}
         />
-        {local && !canClear ? (
+        {local && !reset ? (
           <span
             data-reset-unavailable=""
             role="note"
