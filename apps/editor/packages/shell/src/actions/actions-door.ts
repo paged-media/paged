@@ -195,6 +195,49 @@ export function definitionOf(action: PagedAction): ActionDefinition {
 
 const js = (v: unknown) => JSON.stringify(v);
 
+/** The script's text selection: `paged.contentSelection()` counts content
+ *  offsets (UTF-8 bytes, one per paragraph break), a story range counts
+ *  story characters with no break (engine ADR 1390), so the script
+ *  converts over the story's `content`, whose "\n" between paragraphs
+ *  lays the content offsets out byte for byte. A caret names its
+ *  paragraph: the breaks before it. A table cell's own text is addressed
+ *  by its cell with its offsets as they are, as the editor addresses it:
+ *  no read gives a cell's text, so they are exact for a cell's first
+ *  paragraph of ASCII text only (extensions ADR 1115). */
+const TEXT_SELECTION_LINES = [
+  "const caret = JSON.parse(paged.contentSelection());",
+  "// The selection in story characters, as a story range counts them.",
+  "const storyRangeOf = (sel) => {",
+  '  const esc = (id, stops) => [...id].map((c) => (c === "%" || stops.includes(c) ? encodeURIComponent(c) : c)).join("");',
+  "  const lo = Math.min(sel.start, sel.end);",
+  "  const hi = Math.max(sel.start, sel.end);",
+  '  const story = esc(sel.storyId, "@");',
+  "  if (sel.cell) {",
+  '    const cell = `${esc(sel.cell.tableId, "@/")}/${sel.cell.row},${sel.cell.col}`;',
+  "    return `storyRange:${story}@${cell}@${lo}..${hi}`;",
+  "  }",
+  '  const read = JSON.parse(paged.get(`story:${sel.storyId}`, "content") ?? "null");',
+  '  const text = read && typeof read.value === "string" ? read.value : "";',
+  "  const at = (offset) => {",
+  "    let bytes = 0;",
+  "    let chars = 0;",
+  "    let breaks = 0;",
+  "    for (const c of text) {",
+  "      if (bytes >= offset) break;",
+  "      const p = c.codePointAt(0);",
+  "      bytes += p < 0x80 ? 1 : p < 0x800 ? 2 : p < 0x10000 ? 3 : 4;",
+  '      if (c === "\\n") breaks += 1;',
+  "      else chars += 1;",
+  "    }",
+  "    return { chars, breaks };",
+  "  };",
+  "  const a = at(lo);",
+  "  const b = at(hi);",
+  '  return `storyRange:${story}@${a.chars}..${b.chars}` + (lo === hi ? `#${a.breaks}` : "");',
+  "};",
+  "const textSelection = caret ? storyRangeOf(caret) : null;",
+];
+
 /** A payload as a script expression: selection tokens become the script's
  *  own selection variables. */
 function scriptValue(value: unknown): string {
@@ -235,11 +278,7 @@ export function toPagedScript(
     lines.push(
       "const selection = JSON.parse(paged.selection()).map((e) => paged.address(e));",
     );
-  if (uses.has("text"))
-    lines.push(
-      "const caret = JSON.parse(paged.contentSelection());",
-      "const textSelection = caret ? `storyRange:${caret.storyId}@${caret.start}..${caret.end}` : null;",
-    );
+  if (uses.has("text")) lines.push(...TEXT_SELECTION_LINES);
   for (const { index, step } of plan.run) {
     const n = index + 1;
     if (isStopStep(step)) {
