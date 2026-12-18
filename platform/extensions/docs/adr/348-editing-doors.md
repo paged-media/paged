@@ -166,7 +166,7 @@ search that shows several matching rows the user cannot tell which one they left
 - **The editor** (shell `state/list-focus.ts`): `openPanel` records the request per editor before
   it shows the panel; the schema list that holds the row takes it and marks it done. No probe: a
   host of an older contract ignores the option and opens the panel as before.
-- Versions: plugin-sdk and plugin-api 0.74.3-canary.172, API_VERSION 0.2.616 (placeholders,
+- Versions: plugin-sdk and plugin-api 0.74.3-canary.173, API_VERSION 0.2.617 (placeholders,
   renumbered on landing). First consumer: paged.data's Data overview (editor ADR 1245, amendment
   2026-12-18 "the way back to the overview"). Claim: `DL-30.02` in the editor's
   `test/data/overview-return.dom.test.tsx`; the host's behaviour in
