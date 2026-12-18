@@ -69,6 +69,15 @@ The control bar repeated the inspector's fields with no way into the rest.
   (`UXI-PNL-001`, `UXI-PNL-010` and "More…" in the running editor, with the document and the undo
   log).
 
+## Amendment (2026-12-17): the bar's More (ADR 1254)
+
+§5's "More…" opened Properties and focused the matching field. In the Direct Layout bar it is
+More: a popover with the groups the bar could not fit, counted and searchable, in the bar's
+order, holding the same fields and drafts as the bar and the inspector; the field being edited
+moves into it with its focus. Each group's ↗ opens its inspector section, and Customize pins and
+orders controls per context. The cockpit's one-row bar keeps "More…" and its focus return until
+the flip (ADR 1247).
+
 ## Amendment (2026-12-18): the target's own section leads
 
 Direct Layout 15.07 (ADR 1248). The section a target is about opens the

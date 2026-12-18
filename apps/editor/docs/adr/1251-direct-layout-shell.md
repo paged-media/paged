@@ -2,7 +2,8 @@
 
 - **Status:** Accepted 2026-12-17. Implements the plan's W0.5 (the flag) and SH-1 (the first
   half of the new shell) of [`direct-layout-plan.md`](../direct-layout-plan.md). The cockpit
-  stays the default until the flip (ADR 1247).
+  stays the default until the flip (ADR 1247). Amended 2026-12-18: a removed lock target
+  (see the last amendment).
 - **Scope:** `packages/shell/src/layout/direct/` (the body, its header, document row, docks and
   shelf, the flag, the layout model and its store), `packages/shell/src/layout/ShellServices.tsx`
   and `packages/shell/src/cockpit/CanvasColumn.tsx` (shared by both bodies), the region ids
@@ -150,3 +151,11 @@ a step brings back the sizes it replaced or set, with the tabs and the pins (the
 "Undo a workspace reset and confirm pins and widths return"). Evidence:
 `apps/canvas/test/shell/direct-layout-picker.dom.test.tsx` ("DL-08.09") and
 `packages/shell/test/direct-layout/docking.test.ts`.
+
+## Amendment (2026-12-18): a lock whose target is removed (Direct Layout §32, Removed target)
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md):
+the strip names the missing target in its heading; the locked panel's controls sit in a
+disabled, inert fieldset, so nothing is written and no other object takes the edit; it offers
+Follow selection, the page that held the target ("Show page N"), and Copy value where a value is
+known. Tests: `apps/canvas/test/states/action-removed-target.dom.test.tsx` (`DL-S-removed-target`).

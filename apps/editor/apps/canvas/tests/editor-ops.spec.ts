@@ -462,16 +462,19 @@ test.describe("Editor-ops — protocol v24 engine operations", () => {
     expect(cleared.value).toBeNull();
   });
 
-  test("fill/stroke cluster writes DOCUMENT defaults when nothing is selected @feat:color-swatches.document-defaults @feat:frames-paths.frame.insert @feat:frames-paths.line.insert @feat:frames-paths.path.insert @level:happy", async ({
+  test("fill/stroke cluster writes DOCUMENT defaults when nothing is selected and New object default is chosen @feat:color-swatches.document-defaults @feat:frames-paths.frame.insert @feat:frames-paths.line.insert @feat:frames-paths.path.insert @level:happy", async ({
     page,
   }) => {
     // No selection → the cluster's D button routes to
     // `setDocumentDefaults` (AC-7's empty-selection clause): no fill,
-    // black stroke.
+    // black stroke. The defaults are an explicit scope (Direct Layout
+    // ch32 "No target"): D waits until New object default is chosen.
     await expect(
       page.locator('[data-fill-stroke-cluster="ready"]'),
     ).toBeVisible();
     const dBtn = page.locator("[data-fs-default]");
+    await expect(dBtn).toBeDisabled();
+    await page.locator("[data-fs-defaults]").click();
     await expect(dBtn).toBeEnabled();
     await dBtn.click();
     await expect

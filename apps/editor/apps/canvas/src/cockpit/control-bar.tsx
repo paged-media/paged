@@ -44,18 +44,7 @@
 // and the page-footprint hook behind the Object panel's Bounds row — so
 // the bar and the panels cannot disagree.
 
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
-import {
-  onDocumentChange,
-  type ElementId,
-  type FontSummary,
-} from "@paged-media/client";
+import { type ElementId, type FontSummary } from "@paged-media/client";
 import {
   ContributedControlBarGroups,
   currentPageIndex,
@@ -78,6 +67,7 @@ import {
   useObjectModel,
   useObjectProperty,
   useRegistries,
+  useReferencePoint,
   useScreenMode,
   useSelection,
   useSelectionObjectType,
@@ -89,19 +79,30 @@ import {
   FREE_TRANSFORM_TOOL_ID,
   REFERENCE_KEYS,
   freeTransformBoxOf,
-  referencePointOf,
+  originOfReferenceKey,
+  originPointOf,
   shearSelectionBy,
   type ReferenceKey,
 } from "@paged-media/tools";
-import {
-  formatLengthPair,
-  NumericField,
-  useDocumentUnit,
-} from "@paged-media/ui";
+import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
+import { useSyncExternalStore } from "react";
 
 import { ALIGN_COMMAND, type AlignKind } from "../commands/align-plan";
 import { focusInspectorField, INSPECTOR_TARGET } from "./inspector-focus";
-import { usePagePosition } from "../panels/geometry/page-position";
+import {
+  Label,
+  NumField,
+  PropertyNum,
+  PropertySelect,
+  cleanStyleName,
+  useStyleRows,
+  valueText,
+} from "../control-bar/fields";
+import {
+  GeometryField,
+  LinkControl,
+  OriginControl,
+} from "../control-bar/geometry";
 import { layoutPages } from "../ui/layout";
 import { Chip, Sep, ToolPill } from "./toolbars";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
@@ -129,14 +130,6 @@ const M = defineMessages("app.cockpitControlBar", {
   // The name of what the bar edits, read first (the brief's "Target").
   target: "Target",
   objects: "{count, plural, one {# object} other {# objects}}",
-  resizeHint:
-    "Rotated, sheared, grouped or multiple objects resize through Transform",
-  leftEdge: "Left edge (pt)",
-  topEdge: "Top edge (pt)",
-  widthLabel: "W",
-  width: "Width (pt)",
-  heightLabel: "H",
-  height: "Height (pt)",
   rotation: "Rotation (degrees)",
   strokeLabel: "Stroke",
   strokeWeight: "Stroke weight (pt)",
@@ -253,37 +246,32 @@ export function DesignControlBar() {
 
 // ── nothing selected ───────────────────────────────────────────────
 
-function DocumentControls() {
+/** The pages: ‹ n / N ›, the current page from the camera (the shell's
+ *  `currentPageIndex`, UXI-CAM-015). Shared with the Direct Layout bar. */
+export function usePageReadout() {
   const navigateToPages = usePageNavigation();
-  const strings = useStrings();
   const { handle } = useDocument();
   const { camera, viewportSize } = useCamera();
-  const screenMode = useScreenMode();
-  const unit = useDocumentUnit();
   const sizes = handle?.pageSizesPt ?? [];
-  if (!handle || sizes.length === 0) {
-    return (
-      <span
-        className="pg-ui-xs"
-        style={{ paddingLeft: 4, color: "var(--pg-muted-fg)" }}
-      >
-        {strings.t(M.noDocument)}
-      </span>
-    );
-  }
-  // The one current page (the shell's `currentPageIndex`, UXI-CAM-015):
-  // the page at the viewport's centre, else the nearest, rotation
+  if (!handle || sizes.length === 0) return null;
+  // The page at the viewport's centre, else the nearest, rotation
   // included — the page Fit page fits and an insert lands on.
   const rects = layoutPages(sizes, handle.pageOriginsPt);
   const at = currentPageIndex(rects, camera, viewportSize);
   const current = at < 0 ? 0 : at;
   const go = (i: number) =>
     navigateToPages([Math.max(0, Math.min(sizes.length - 1, i))]);
-  const [w, h] = sizes[current];
-  const bleedOn = screenMode.screenMode === "bleed";
+  return { current, count: sizes.length, size: sizes[current]!, go };
+}
+
+/** ‹ n / N ›. */
+export function PageNavigator() {
+  const strings = useStrings();
+  const pages = usePageReadout();
+  if (!pages) return null;
+  const { current, count, go } = pages;
   return (
     <>
-      <Label>{strings.t(M.page)}</Label>
       <ToolPill
         icon="ui-chevron-left"
         title={strings.t(M.previousPage)}
@@ -296,38 +284,102 @@ function DocumentControls() {
         data-control-page
         style={{ ...valueText, minWidth: 54, textAlign: "center" }}
       >
-        {current + 1} / {sizes.length}
+        {current + 1} / {count}
       </span>
       <ToolPill
         icon="ui-chevron-right"
         title={strings.t(M.nextPage)}
-        disabled={current >= sizes.length - 1}
+        disabled={current >= count - 1}
         onClick={() => go(current + 1)}
         testId="page-next"
       />
-      <Sep />
-      <span
-        className="pg-value"
-        title={strings.t(M.pageSize)}
-        style={{ ...valueText, color: "var(--pg-muted-fg)" }}
-      >
-        {formatLengthPair(w, h, unit)}
-      </span>
-      <Sep />
-      <Chip
-        icon="ui-page"
-        on={bleedOn}
-        testId="design-bleed"
-        title={bleedOn ? strings.t(M.normalView) : strings.t(M.showBleed)}
-        onClick={() => screenMode.setScreenMode(bleedOn ? "normal" : "bleed")}
-      >
-        {strings.t(M.bleed)}
-      </Chip>
     </>
   );
 }
 
-function PreviewChip() {
+/** The current page's size, in the document unit; with `onOpen`, a
+ *  button that opens page setup. */
+export function PageSizeReadout({ onOpen }: { onOpen?: () => void } = {}) {
+  const strings = useStrings();
+  const unit = useDocumentUnit();
+  const pages = usePageReadout();
+  if (!pages) return null;
+  const [w, h] = pages.size;
+  const text = formatLengthPair(w, h, unit);
+  if (onOpen)
+    return (
+      <button
+        type="button"
+        className="pg-value"
+        data-control-field="page-size"
+        title={strings.t(M.pageSize)}
+        onClick={onOpen}
+        style={{
+          ...valueText,
+          border: 0,
+          background: "transparent",
+          cursor: "pointer",
+          padding: "0 4px",
+        }}
+      >
+        {text}
+      </button>
+    );
+  return (
+    <span
+      className="pg-value"
+      title={strings.t(M.pageSize)}
+      style={{ ...valueText, color: "var(--pg-muted-fg)" }}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** Bleed shown or not (the screen mode). */
+export function BleedChip() {
+  const strings = useStrings();
+  const screenMode = useScreenMode();
+  const bleedOn = screenMode.screenMode === "bleed";
+  return (
+    <Chip
+      icon="ui-page"
+      on={bleedOn}
+      testId="design-bleed"
+      title={bleedOn ? strings.t(M.normalView) : strings.t(M.showBleed)}
+      onClick={() => screenMode.setScreenMode(bleedOn ? "normal" : "bleed")}
+    >
+      {strings.t(M.bleed)}
+    </Chip>
+  );
+}
+
+function DocumentControls() {
+  const strings = useStrings();
+  const { handle } = useDocument();
+  if (!handle || (handle.pageSizesPt ?? []).length === 0) {
+    return (
+      <span
+        className="pg-ui-xs"
+        style={{ paddingLeft: 4, color: "var(--pg-muted-fg)" }}
+      >
+        {strings.t(M.noDocument)}
+      </span>
+    );
+  }
+  return (
+    <>
+      <Label>{strings.t(M.page)}</Label>
+      <PageNavigator />
+      <Sep />
+      <PageSizeReadout />
+      <Sep />
+      <BleedChip />
+    </>
+  );
+}
+
+export function PreviewChip() {
   const strings = useStrings();
   const screenMode = useScreenMode();
   const previewOn = screenMode.screenMode === "preview";
@@ -366,14 +418,66 @@ function kindLabel(strings: Strings, ids: readonly ElementId[]): string {
     : strings.t(M.object);
 }
 
+/** Align the selected objects (two or more): left, centre, right, top,
+ *  middle, bottom. D-07 — against what the Align panel names (the key
+ *  object, the page, …), as every align route does; hovering a button
+ *  shows that reference on the canvas (UXI-SEL-018). Shared with the
+ *  Direct Layout bar. */
+export function AlignButtons({ ids }: { ids: readonly ElementId[] }) {
+  const strings = useStrings();
+  const { commands } = useRegistries();
+  const model = useObjectModel();
+  const alignStore = useScoped(ALIGN_SCOPE);
+  const align = (kind: AlignKind) => {
+    if (!model) return;
+    void commands
+      .invoke(ALIGN_COMMAND, {
+        kind,
+        targets: ids.map((id) => model.addressOf(id)),
+        ...alignScopeArgs(alignStore.get(), ids, (id) => model.addressOf(id)),
+      })
+      .catch(() => {});
+  };
+  const preview = (on: boolean) => previewAlignReference(alignStore, on);
+  return (
+    <>
+      {(
+        [
+          ["left", "ui-obj-align-left", M.alignLeft],
+          ["centerH", "ui-obj-align-center-h", M.centerHorizontally],
+          ["right", "ui-obj-align-right", M.alignRight],
+          ["top", "ui-obj-align-top", M.alignTop],
+          ["centerV", "ui-obj-align-center-v", M.centerVertically],
+          ["bottom", "ui-obj-align-bottom", M.alignBottom],
+        ] as const
+      ).map(([kind, icon, title]) => (
+        <span
+          key={kind}
+          className="contents"
+          onPointerEnter={() => preview(true)}
+          onPointerLeave={() => preview(false)}
+          onFocus={() => preview(true)}
+          onBlur={() => preview(false)}
+        >
+          <ToolPill
+            icon={icon}
+            title={strings.t(title)}
+            onClick={() => align(kind)}
+            testId={`align-${kind}`}
+          />
+        </span>
+      ))}
+    </>
+  );
+}
+
 function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
   const strings = useStrings();
-  const { box, edgeLeaf, moveBy, setEdges } = usePagePosition();
+
   const rotation = useObjectProperty({ path: "frameRotationAngle" });
   const stroke = useObjectProperty({ path: "frameStrokeWeight" });
   const opacity = useObjectProperty({ path: "frameOpacity" });
   const { commands } = useRegistries();
-  const model = useObjectModel();
   // F-45 — content a module owns is named as the module names it ("Web
   // frame", "Spreadsheet"), not by the host kind it is drawn with.
   const owned = useSelectionObjectType()?.editContext?.label ?? null;
@@ -383,20 +487,6 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
     (ids[0] as unknown as { kind?: string }).kind === "group";
   const run = (id: string, args?: unknown) =>
     void commands.invoke(id, args).catch(() => {});
-  // D-07 — the bar aligns against what the Align panel names (the key
-  // object, the page, …), as every align route does; hovering a button
-  // shows that reference on the canvas (UXI-SEL-018).
-  const alignStore = useScoped(ALIGN_SCOPE);
-  const align = (kind: AlignKind) => {
-    if (!model) return;
-    run(ALIGN_COMMAND, {
-      kind,
-      targets: ids.map((id) => model.addressOf(id)),
-      ...alignScopeArgs(alignStore.get(), ids, (id) => model.addressOf(id)),
-    });
-  };
-  const preview = (on: boolean) => previewAlignReference(alignStore, on);
-  const resizeHint = strings.t(M.resizeHint);
   return (
     <>
       <span
@@ -415,54 +505,14 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
         {(!multi && owned) || kindLabel(strings, ids)}
       </span>
       <Sep />
-      <NumField
-        label="X"
-        title={strings.t(M.leftEdge)}
-        value={box?.left ?? null}
-        unit="pt"
-        onCommit={box ? (x) => moveBy(x - box.left, 0) : null}
-        onStep={(d) => moveBy(d, 0)}
-        testId="x"
-        length
-      />
-      <NumField
-        label="Y"
-        title={strings.t(M.topEdge)}
-        value={box?.top ?? null}
-        unit="pt"
-        onCommit={box ? (y) => moveBy(0, y - box.top) : null}
-        onStep={(d) => moveBy(0, d)}
-        testId="y"
-        length
-      />
-      <NumField
-        label={strings.t(M.widthLabel)}
-        title={edgeLeaf ? strings.t(M.width) : resizeHint}
-        value={box ? box.right - box.left : null}
-        unit="pt"
-        min={0.1}
-        onCommit={
-          box && edgeLeaf
-            ? (w) => setEdges({ ...box, right: box.left + w })
-            : null
-        }
-        testId="w"
-        length
-      />
-      <NumField
-        label={strings.t(M.heightLabel)}
-        title={edgeLeaf ? strings.t(M.height) : resizeHint}
-        value={box ? box.bottom - box.top : null}
-        unit="pt"
-        min={0.1}
-        onCommit={
-          box && edgeLeaf
-            ? (h) => setEdges({ ...box, bottom: box.top + h })
-            : null
-        }
-        testId="h"
-        length
-      />
+      {/* Editor ADR 1254 — X / Y / W / H about the editor's one
+          reference point, the fields the Direct Layout bar draws too. */}
+      <OriginControl />
+      <GeometryField axis="x" />
+      <GeometryField axis="y" />
+      <GeometryField axis="w" />
+      <GeometryField axis="h" />
+      <LinkControl />
       <Sep />
       <PropertyNum
         label="∠"
@@ -495,32 +545,7 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
       <Sep />
       {multi && (
         <>
-          {(
-            [
-              ["left", "ui-obj-align-left", M.alignLeft],
-              ["centerH", "ui-obj-align-center-h", M.centerHorizontally],
-              ["right", "ui-obj-align-right", M.alignRight],
-              ["top", "ui-obj-align-top", M.alignTop],
-              ["centerV", "ui-obj-align-center-v", M.centerVertically],
-              ["bottom", "ui-obj-align-bottom", M.alignBottom],
-            ] as const
-          ).map(([kind, icon, title]) => (
-            <span
-              key={kind}
-              className="contents"
-              onPointerEnter={() => preview(true)}
-              onPointerLeave={() => preview(false)}
-              onFocus={() => preview(true)}
-              onBlur={() => preview(false)}
-            >
-              <ToolPill
-                icon={icon}
-                title={strings.t(title)}
-                onClick={() => align(kind)}
-                testId={`align-${kind}`}
-              />
-            </span>
-          ))}
+          <AlignButtons ids={ids} />
           <Sep />
         </>
       )}
@@ -599,13 +624,15 @@ function useFreeTransformSetting(key: string, fallback: string): string {
 /** While the Free Transform tool is in hand: the reference-point grid,
  *  the four modes and a numeric shear about the reference point. X, Y,
  *  W, H and the angle are the bar's own fields beside it. */
-function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
+export function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
   const strings = useStrings();
   const { effectiveTool } = useTool();
   const settings = useToolSettings();
   const client = useCanvasClient();
   const { placedGeometry } = useSelection();
-  const reference = useFreeTransformSetting("reference", "c") as ReferenceKey;
+  // Editor ADR 1254 — the grid is the editor's one reference point.
+  const shared = useReferencePoint();
+  const reference: ReferenceKey = REFERENCE_KEYS[shared.origin] ?? "nw";
   const mode = useFreeTransformSetting("mode", "freeTransform");
   if (effectiveTool !== FREE_TRANSFORM_TOOL_ID || ids.length === 0) return null;
   const box = freeTransformBoxOf(placedGeometry);
@@ -637,7 +664,7 @@ function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
               title={strings.t(M.referenceAt, {
                 point: strings.t(REF_LABEL[k]),
               })}
-              onClick={() => set("reference", k)}
+              onClick={() => shared.setOrigin(originOfReferenceKey(k))}
               style={{
                 width: 8,
                 height: 8,
@@ -675,7 +702,7 @@ function FreeTransformControls({ ids }: { ids: readonly ElementId[] }) {
                   void shearSelectionBy(
                     client,
                     box,
-                    referencePointOf(box.quad, reference),
+                    originPointOf(box, shared.origin),
                     deg,
                   ).catch(() => {})
               : null
@@ -696,19 +723,91 @@ const JUSTIFY: ReadonlyArray<readonly [string, string, string]> = [
   ["LeftJustified", "ui-align-justify", M.justify],
 ];
 
-function TextControls() {
+/** The paragraph style of the text selection, chosen from the document's
+ *  styles. Shared with the Direct Layout bar. */
+export function ParagraphStyleSelect() {
   const strings = useStrings();
-  const paraStyle = useObjectProperty({
+  const field = useObjectProperty({
     path: "appliedParagraphStyle",
     scope: "content",
   });
+  const rows = useStyleRows("paragraphStyles");
+  return (
+    <PropertySelect
+      title={strings.t(M.paragraphStyle)}
+      field={field}
+      width={150}
+      testId="paragraph-style"
+      options={rows.map((r) => [r.selfId, cleanStyleName(r.name)])}
+    />
+  );
+}
+
+export function CharacterStyleSelect() {
+  const strings = useStrings();
   // At a caret the style is held for the text typed there, the same
   // held style the Character styles panel shows (Direct Layout 16.02).
-  const charStyle = useCharacterStyleProperty();
-  const family = useObjectProperty({
+  const field = useCharacterStyleProperty();
+  const rows = useStyleRows("characterStyles");
+  return (
+    <PropertySelect
+      title={strings.t(M.characterStyle)}
+      field={field}
+      width={130}
+      testId="character-style"
+      options={rows.map((r) => [r.selfId, cleanStyleName(r.name)])}
+    />
+  );
+}
+
+export function FontFamilySelect() {
+  const strings = useStrings();
+  const field = useObjectProperty({
     path: "characterFontFamily",
     scope: "content",
   });
+  const fonts = useCollection<FontSummary>("fonts") ?? [];
+  return (
+    <PropertySelect
+      title={strings.t(M.fontFamily)}
+      field={field}
+      width={150}
+      testId="font-family"
+      options={fonts.map((f) => [f.family, f.family])}
+    />
+  );
+}
+
+/** Left, centre, right, justified. */
+export function JustificationButtons() {
+  const strings = useStrings();
+  const justify = useObjectProperty({
+    path: "paragraphJustification",
+    scope: "content",
+  });
+  const current =
+    typeof justify.state === "object" && justify.state.state === "value"
+      ? String(justify.state.value)
+      : null;
+  return (
+    <>
+      {JUSTIFY.map(([value, icon, title]) => (
+        <ToolPill
+          key={value}
+          icon={icon}
+          title={strings.t(title)}
+          on={current === value}
+          disabled={!justify.commit}
+          onClick={() => void justify.commit?.(value)}
+          testId={`justify-${value}`}
+        />
+      ))}
+    </>
+  );
+}
+
+function TextControls() {
+  const strings = useStrings();
   const size = useObjectProperty({
     path: "characterFontSize",
     scope: "content",
@@ -717,41 +816,12 @@ function TextControls() {
     path: "characterLeading",
     scope: "content",
   });
-  const justify = useObjectProperty({
-    path: "paragraphJustification",
-    scope: "content",
-  });
-  const paraStyles = useStyleRows("paragraphStyles");
-  const charStyles = useStyleRows("characterStyles");
-  const fonts = useCollection<FontSummary>("fonts") ?? [];
-  const current =
-    typeof justify.state === "object" && justify.state.state === "value"
-      ? String(justify.state.value)
-      : null;
   return (
     <>
-      <PropertySelect
-        title={strings.t(M.paragraphStyle)}
-        field={paraStyle}
-        width={150}
-        testId="paragraph-style"
-        options={paraStyles.map((r) => [r.selfId, cleanStyleName(r.name)])}
-      />
-      <PropertySelect
-        title={strings.t(M.characterStyle)}
-        field={charStyle}
-        width={130}
-        testId="character-style"
-        options={charStyles.map((r) => [r.selfId, cleanStyleName(r.name)])}
-      />
+      <ParagraphStyleSelect />
+      <CharacterStyleSelect />
       <Sep />
-      <PropertySelect
-        title={strings.t(M.fontFamily)}
-        field={family}
-        width={150}
-        testId="font-family"
-        options={fonts.map((f) => [f.family, f.family])}
-      />
+      <FontFamilySelect />
       <PropertyNum
         label={strings.t(M.sizeLabel)}
         title={strings.t(M.fontSize)}
@@ -772,243 +842,9 @@ function TextControls() {
         placeholder={strings.t(M.auto)}
       />
       <Sep />
-      {JUSTIFY.map(([value, icon, title]) => (
-        <ToolPill
-          key={value}
-          icon={icon}
-          title={strings.t(title)}
-          on={current === value}
-          disabled={!justify.commit}
-          onClick={() => void justify.commit?.(value)}
-          testId={`justify-${value}`}
-        />
-      ))}
+      <JustificationButtons />
       <Sep />
       <MoreChip target="text" />
     </>
   );
 }
-
-interface StyleRow {
-  selfId: string;
-  name: string;
-}
-
-/** A style collection, re-read whenever the document changes. */
-function useStyleRows(
-  collection: "paragraphStyles" | "characterStyles",
-): StyleRow[] {
-  const client = useCanvasClient();
-  const [rows, setRows] = useState<StyleRow[]>([]);
-  useEffect(() => {
-    let live = true;
-    const refresh = () =>
-      void client
-        .collection<StyleRow>(collection)
-        .then((r) => live && setRows([...r]))
-        .catch(() => live && setRows([]));
-    refresh();
-    const off = onDocumentChange(client, refresh);
-    return () => {
-      live = false;
-      off();
-    };
-  }, [client, collection]);
-  return rows;
-}
-
-/** `$ID/[No paragraph style]` → `[No paragraph style]`; `Body/Lead` keeps its group. */
-function cleanStyleName(name: string): string {
-  return name.replace(/^\$ID\//, "");
-}
-
-// ── fields ─────────────────────────────────────────────────────────
-
-type Prop = ReturnType<typeof useObjectProperty>;
-
-function readNumber(field: Prop): number | null | "mixed" {
-  const s = field.state;
-  if (s.state === "mixed") return "mixed";
-  // Unset on a writable target reads as the schema's default (an
-  // untouched frame's opacity is 100, not blank).
-  if (
-    s.state === "absent" &&
-    field.commit &&
-    typeof field.row?.default === "number"
-  ) {
-    return field.row.default;
-  }
-  if (s.state !== "value") return null;
-  const v = s.value as unknown;
-  // Inherited (the run sets nothing): the schema default when it has one.
-  if (v === null && typeof field.row?.default === "number")
-    return field.row.default;
-  if (typeof v === "number") return v;
-  if (
-    v &&
-    typeof v === "object" &&
-    typeof (v as { value?: unknown }).value === "number"
-  )
-    return (v as { value: number }).value;
-  return null;
-}
-
-function PropertyNum(p: {
-  label: string;
-  title: string;
-  field: Prop;
-  unit: string;
-  min?: number;
-  max?: number;
-  step?: number;
-  digits?: number;
-  testId: string;
-  /** Shown when the value is inherited and has no default ("Auto"). */
-  placeholder?: string;
-}) {
-  const commit = p.field.commit;
-  return (
-    <NumField
-      label={p.label}
-      title={p.field.error ? `${p.title} — ${p.field.error}` : p.title}
-      value={readNumber(p.field)}
-      unit={p.unit}
-      min={p.min}
-      max={p.max}
-      step={p.step}
-      digits={p.digits}
-      onCommit={commit ? (n) => void commit(n) : null}
-      testId={p.testId}
-      fieldState={p.field.state.state}
-      placeholder={p.placeholder}
-    />
-  );
-}
-
-/** A compact numeric field: label · value · unit on one line — the one
- *  numeric field's `bar` variant: expressions and units ("10mm + 2pt",
- *  "+=5"), Enter or blur commits, Escape reverts, ↑/↓ steps (⇧ ×10), the
- *  label scrubs (one commit on release), a mixed selection reads "Mixed".
- *  Read-only (no commit) renders muted. */
-function NumField(p: {
-  label: string;
-  title: string;
-  value: number | null | "mixed";
-  unit: string;
-  onCommit: ((n: number) => void) | null;
-  min?: number;
-  max?: number;
-  step?: number;
-  digits?: number;
-  testId: string;
-  /** The object-model read verdict, stamped for scripts and specs. */
-  fieldState?: string;
-  placeholder?: string;
-  /** Relative write for a step (a move by `delta`), where an absolute
-   *  commit would be computed against a position not yet re-read. */
-  onStep?: (delta: number) => void;
-  /** A geometry length: shown and stepped in the document unit (ADR 245);
-   *  `value`, `min` and the commits stay in points. */
-  length?: boolean;
-}) {
-  const docUnit = useDocumentUnit();
-  const title = p.length ? p.title.replace("(pt)", `(${docUnit})`) : p.title;
-  const commit = p.onCommit;
-  return (
-    <NumericField
-      variant="bar"
-      label={p.label}
-      title={title}
-      aria-label={title}
-      value={p.value === "mixed" ? null : p.value}
-      mixed={p.value === "mixed"}
-      length={p.length}
-      suffix={p.length ? undefined : p.unit}
-      precision={p.length ? undefined : (p.digits ?? 1)}
-      min={p.min}
-      max={p.max}
-      step={p.step ?? 1}
-      placeholder={p.placeholder}
-      readOnly={!commit || (p.value === null && !p.placeholder)}
-      onCommit={commit ? (n) => commit(n) : undefined}
-      onStep={p.onStep}
-      dataAttributes={{
-        "data-control-field": p.testId,
-        ...(p.fieldState ? { "data-field-state": p.fieldState } : {}),
-      }}
-    />
-  );
-}
-
-function PropertySelect(p: {
-  title: string;
-  field: Prop;
-  options: ReadonlyArray<readonly [string, string]>;
-  width: number;
-  testId: string;
-}) {
-  const strings = useStrings();
-  const s = p.field.state;
-  const value = s.state === "value" ? String(s.value ?? "") : "";
-  const known = p.options.some(([v]) => v === value);
-  return (
-    <select
-      title={p.field.error ? `${p.title} — ${p.field.error}` : p.title}
-      aria-label={p.title}
-      data-control-field={p.testId}
-      value={s.state === "value" ? value : "__none__"}
-      disabled={!p.field.commit}
-      onChange={(e) => {
-        if (e.target.value !== "__none__")
-          void p.field.commit?.(e.target.value);
-      }}
-      onKeyDown={(e) => e.stopPropagation()}
-      style={{ ...selectBox, width: p.width }}
-    >
-      {s.state !== "value" && (
-        <option value="__none__" disabled>
-          {s.state === "mixed" ? strings.t(M.mixed) : p.title}
-        </option>
-      )}
-      {p.options.map(([v, label]) => (
-        <option key={v} value={v}>
-          {label}
-        </option>
-      ))}
-      {s.state === "value" && !known && value !== "" && (
-        <option value={value}>{cleanStyleName(value)}</option>
-      )}
-    </select>
-  );
-}
-
-function Label({ children }: { children: ReactNode }) {
-  return (
-    <span
-      className="pg-ui-xs"
-      style={{ color: "var(--pg-muted-fg)", paddingLeft: 4 }}
-    >
-      {children}
-    </span>
-  );
-}
-
-const valueText: CSSProperties = {
-  fontFamily: "var(--font-mono)",
-  fontVariantNumeric: "tabular-nums",
-  fontSize: 12,
-  color: "var(--pg-fg)",
-  whiteSpace: "nowrap",
-};
-
-const selectBox: CSSProperties = {
-  height: 28,
-  padding: "0 6px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--chrome-divider)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-  flexShrink: 0,
-};

@@ -58,6 +58,7 @@ import {
   siblingsOf,
   type MoveProposal,
 } from "./list-keys";
+import { isComposingKey } from "../focus/key-ownership";
 import { LIST } from "./messages";
 import { useCollection } from "./use-collection";
 
@@ -697,6 +698,8 @@ export function ListLeaf({ props }: LeafProps) {
                     onChange={(e) => setDraft(e.target.value)}
                     onBlur={commitRename}
                     onKeyDown={(e) => {
+                      // An input method composing owns Enter and Escape.
+                      if (isComposingKey(e.nativeEvent)) return;
                       if (e.key === "Enter") {
                         (e.target as HTMLInputElement).blur();
                       } else if (e.key === "Escape") {

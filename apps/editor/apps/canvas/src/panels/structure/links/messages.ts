@@ -22,7 +22,9 @@ import { defineMessages } from "@paged-media/strings";
 /** The Links browser's words. */
 export const LINKS = defineMessages("app.linksPanel", {
   loading: "Loading links…",
-  empty: "No image links in this document.",
+  empty:
+    "No image links in this document. Pictures placed in it are listed here with their files.",
+  placePicture: "Place image…",
   loadFailed: "The links could not be read.",
   views: "Links views",
   placements: "Placements",

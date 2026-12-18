@@ -321,12 +321,47 @@ describe("[image.ml.generate-image] the Tier B commands (payload carries the pro
 
   it("without a prompt the prompted commands raise the panel and do nothing else", async () => {
     const { k } = await ingested();
+    const image = k.contexts.find((c) => c.type === "rasterImage")!;
+    image.onEnter?.({
+      type: "rasterImage",
+      id: { kind: "rectangle", id: "u1" },
+    } as never);
     const before = k.opened.length;
     for (const id of ["generateImage", "generativeFill", "generativeExpand"])
       await k.run(`${C}.${id}`);
     expect(k.opened.slice(before)).toEqual(
       Array(3).fill("media.paged.image.panel.adjustments"),
     );
+    expect(layers(k)).toHaveLength(1);
+    k.dispose();
+  });
+
+  it("Generate image… outside the image opens the page's generator, which names the frame it fills", async () => {
+    // Image ▸ Generate ▸ Generate image… was Object ▸ Generate image… (the
+    // brief's chapter 33): outside an entered image there is no image to
+    // make candidates for, so it opens the host's Generate image panel.
+    const { k } = await ingested();
+    const image = k.contexts.find((c) => c.type === "rasterImage")!;
+    let before = k.opened.length;
+    await k.run(`${C}.generateImage`);
+    expect(k.opened.slice(before)).toEqual(["paged.generate-image"]);
+    // Inside the image it is the image's own generator again, and after
+    // leaving it the page's.
+    const entered = {
+      type: "rasterImage",
+      id: { kind: "rectangle", id: "u1" },
+    } as never;
+    image.onEnter?.(entered);
+    before = k.opened.length;
+    await k.run(`${C}.generateImage`);
+    expect(k.opened.slice(before)).toEqual([
+      "media.paged.image.panel.adjustments",
+    ]);
+    image.onExit?.(entered);
+    before = k.opened.length;
+    await k.run(`${C}.generateImage`);
+    expect(k.opened.slice(before)).toEqual(["paged.generate-image"]);
+    // Opening a panel changes nothing in the image.
     expect(layers(k)).toHaveLength(1);
     k.dispose();
   });

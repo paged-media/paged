@@ -104,6 +104,8 @@ export interface TaskBarOverlay {
    *  closed: the context's `onEnter` and `onExit` say so. The bar draws
    *  only over that frame's image. */
   setEnteredFrame(elementId: string | null): void;
+  /** That frame, or null outside the image. */
+  enteredFrame(): string | null;
 }
 
 export function makeTaskBarOverlay(
@@ -229,6 +231,7 @@ export function makeTaskBarOverlay(
   }
   return {
     render: TaskBar,
+    enteredFrame,
     setEnteredFrame(elementId) {
       if (entered === elementId) return;
       entered = elementId;

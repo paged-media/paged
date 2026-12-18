@@ -304,9 +304,15 @@ describe("useFieldTargets", () => {
 });
 
 describe("PropertyField's text draft", () => {
-  test("a new value shown replaces an unsent draft", async () => {
+  test("a new value shown under an unsent draft keeps the draft until the person chooses (Direct Layout §32, Conflicting change)", async () => {
     const m = fakeModel([NOTE]);
     m.put("frame:a", "note", "first");
+    const writes: unknown[] = [];
+    const set = m.model.objects.set;
+    m.model.objects.set = (address, path, value) => {
+      writes.push(value);
+      return set(address, path, value);
+    };
     const { container } = render(
       <PropertyField path="note" targets={["frame:a"]} />,
       { wrapper: shell(m.model) },
@@ -317,7 +323,20 @@ describe("PropertyField's text draft", () => {
     fireEvent.change(input()!, { target: { value: "typed, not sent" } });
     expect(input()!.value).toBe("typed, not sent");
     await act(async () => m.put("frame:a", "note", "second"));
+    // The draft stays; the incoming value is offered beside it.
+    const take = await waitFor(() => {
+      const b = container.querySelector<HTMLButtonElement>(
+        "[data-conflict-take-incoming]",
+      );
+      expect(b).not.toBeNull();
+      return b!;
+    });
+    expect(input()!.value).toBe("typed, not sent");
+    expect(take.textContent).toBe("Keep second");
+    // Taking the incoming value drops the draft and writes nothing.
+    fireEvent.click(take);
     await waitFor(() => expect(input()!.value).toBe("second"));
+    expect(writes).toEqual([]);
   });
 });
 

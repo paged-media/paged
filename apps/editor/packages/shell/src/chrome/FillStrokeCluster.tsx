@@ -63,10 +63,13 @@ import { COLOR } from "../color/messages";
 //
 // Editor-ops (protocol v24) — the two formerly blocked-on-core seams
 // are live:
-//   - with NOTHING selected the wells read/write the DOCUMENT
-//     defaults (`setDocumentDefaults`, whole-triple, not undoable —
-//     InDesign's "no selection = future objects" semantics); new
-//     shapes pick the defaults up engine-side;
+//   - with NOTHING selected the wells show the DOCUMENT defaults
+//     (`setDocumentDefaults`, whole-triple, not undoable); new shapes
+//     pick them up engine-side. They are written only once New object
+//     default is chosen (Direct Layout ch32 "No target": creating
+//     defaults is an explicit scope, as in the Swatches' destination
+//     line); until then nothing is written and the cluster says why. The
+//     choice lapses as soon as something is selected again;
 //   - `[gradient]` applies the last-used (else the document's first)
 //     `Gradient/<id>` ref through the SAME colorRef path a swatch
 //     takes (IDML's FillColor accepts either).
@@ -160,6 +163,16 @@ export function FillStrokeCluster() {
 
   const fill = useBindings(fillBinding).value;
   const stroke = useBindings(strokeBinding).value;
+  // Nothing to colour: the defaults are written only when chosen, and the
+  // choice lapses with a new selection (set while rendering, React's
+  // "storing information from previous renders").
+  const noTarget = !fill.onCommit && !stroke.onCommit;
+  const [editDefaults, setEditDefaults] = useState(false);
+  const [sawNoTarget, setSawNoTarget] = useState(noTarget);
+  if (sawNoTarget !== noTarget) {
+    setSawNoTarget(noTarget);
+    if (!noTarget) setEditDefaults(false);
+  }
 
   // Editor-ops — document defaults (protocol v24). Loaded from
   // `documentMeta`, refreshed on every change of the document (the
@@ -189,6 +202,7 @@ export function FillStrokeCluster() {
   }, [client]);
 
   const writeDefault = (well: FillStrokeWell, ref: string | null) => {
+    if (!editDefaults) return;
     const d = docDefaults ?? { fill: null, stroke: null, weight: null };
     const next: DocDefaults = { ...d, [well]: ref };
     setDocDefaults(next); // optimistic; the subscriber re-loads
@@ -279,9 +293,10 @@ export function FillStrokeCluster() {
   }, [client, chipTarget, gradients]);
 
   const active = activeWell === "fill" ? fill : stroke;
-  // A well always has a write path now: the selection when one
-  // exists, the document defaults otherwise.
-  const canApply = active.onCommit != null || docDefaults != null;
+  // A well writes the selection when one exists; the document defaults
+  // only when New object default is chosen.
+  const defaultsOpen = noTarget && editDefaults && docDefaults != null;
+  const canApply = active.onCommit != null || defaultsOpen;
 
   const applyTo = (well: FillStrokeWell, id: string | null) => {
     const binding = well === "fill" ? fill : stroke;
@@ -316,8 +331,9 @@ export function FillStrokeCluster() {
       commitPair(sv, fv);
       return;
     }
-    // No selection — swap the document defaults (single write).
-    if (!fill.onCommit && !stroke.onCommit && docDefaults) {
+    // No selection — swap the document defaults (single write), once
+    // they are the chosen target.
+    if (noTarget && editDefaults && docDefaults) {
       const next: DocDefaults = {
         ...docDefaults,
         fill: docDefaults.stroke,
@@ -367,6 +383,7 @@ export function FillStrokeCluster() {
         );
         return;
       }
+      if (!editDefaults) return;
       // No selection — one whole-triple defaults write (two
       // sequential `writeDefault`s would clobber each other's
       // optimistic state).
@@ -484,6 +501,7 @@ export function FillStrokeCluster() {
           label={strings.t(FILL_STROKE.swap)}
           title={strings.t(FILL_STROKE.swapKey)}
           data-fs-swap
+          disabled={noTarget && !defaultsOpen}
           onClick={swap}
           style={miniBtn}
         >
@@ -493,7 +511,7 @@ export function FillStrokeCluster() {
           label={strings.t(FILL_STROKE.default)}
           title={strings.t(FILL_STROKE.defaultKey)}
           data-fs-default
-          disabled={!fill.onCommit && !stroke.onCommit && !docDefaults}
+          disabled={noTarget && !defaultsOpen}
           onClick={applyDefault}
           style={miniBtn}
         >
@@ -575,7 +593,44 @@ export function FillStrokeCluster() {
         {affects === "text" ? "T" : "□"}
       </IconButton>
 
-      {!canApply && (
+      {/* Nothing selected: what the wells need, and the explicit choice
+          of the defaults of the next object. */}
+      {noTarget && docDefaults != null && (
+        <>
+          <IconButton
+            label={strings.t(COLOR.newObjectDefault)}
+            title={strings.t(COLOR.newObjectDefault)}
+            aria-pressed={editDefaults}
+            data-fs-defaults={editDefaults ? "on" : "off"}
+            onClick={() => setEditDefaults(!editDefaults)}
+            style={{
+              ...miniBtn,
+              width: 30,
+              fontSize: 10,
+              background: editDefaults
+                ? "var(--pg-selected-ref)"
+                : "var(--elevated)",
+              color: editDefaults
+                ? "var(--pg-selected-ref-fg)"
+                : "var(--chrome-menu-text)",
+            }}
+          >
+            ✦
+          </IconButton>
+          {!editDefaults && (
+            <div
+              role="note"
+              data-fs-no-target=""
+              style={hintStyle}
+              title={strings.t(COLOR.defaultsHint)}
+            >
+              <span aria-hidden="true">—</span>
+              <span style={srOnly}>{strings.t(COLOR.defaultsHint)}</span>
+            </div>
+          )}
+        </>
+      )}
+      {!canApply && docDefaults == null && (
         <div style={hintStyle} title={strings.t(FILL_STROKE.waiting)}>
           —
         </div>
@@ -827,6 +882,16 @@ const miniBtn: CSSProperties = {
 const hintStyle: CSSProperties = {
   fontSize: 10,
   opacity: 0.5,
+};
+
+/** Words for assistive technology only (the hint's sentence). */
+const srOnly: CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
 };
 
 const pickerStyle: CSSProperties = {

@@ -79,11 +79,13 @@ export function useJournalWiring(
   useEffect(() => {
     return setJournalDrainer(() => client.drainJournal());
   }, [client]);
-  // Editor ADR 285 — the history-depth preference reaches the worker once;
-  // it keeps the depth across document loads.
-  useEffect(() => {
-    applyHistoryDepthPreference(instance.scope, client);
-  }, [instance.scope, client]);
+  // Editor ADR 285 — the history-depth preference reaches the worker, which
+  // keeps it across document loads; a depth kept for the next documents
+  // goes there when one loads.
+  useEffect(
+    () => applyHistoryDepthPreference(instance.scope, client),
+    [instance.scope, client],
+  );
   // ADR 025 — the opt-in `documentShape` export section. The engine's
   // `DocumentStats` is already pure counts, so this carries structure and no
   // content. A PROVIDER, not a snapshot: the dialog must show the document

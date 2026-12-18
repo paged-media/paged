@@ -55,14 +55,6 @@ const MATRIX = join(CANVAS, "tests/e2e/harness/capabilities.ts");
  *  -> { op } the wire capability it waits on, or
  *     { reason } when it waits on something that is not a wire op. */
 const SEAMS = [
-  { text: "Update link — awaiting engine support", op: "updateLink" },
-  { text: "Relink history — awaiting engine support", op: "relinkAsset" },
-  { text: "Go to link — awaiting engine support", op: "revealLink" },
-  {
-    text: "Lock aspect — awaiting engine support",
-    reason:
-      "waits on a constrain CONVENTION (which dimension leads, and how it interacts with the reference point), not on a wire op — there is nothing for the engine to ship that would resolve it",
-  },
   {
     text: "{hint} — awaiting engine support",
     reason:

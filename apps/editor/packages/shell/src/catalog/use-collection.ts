@@ -35,7 +35,7 @@
 // no entries" (the wire-shape-only collections also return this).
 // Same convention `useBindings` follows.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   changesTheDocument,
   type CollectionName,
@@ -76,13 +76,28 @@ export function useCollection<T>(name: CollectionName): T[] | null {
 
 /** A collection as last read: its items, or why the read failed. */
 export interface CollectionRead<T> {
-  /** The items of the last read that succeeded; `null` before one. */
+  /** The items of the last read that succeeded; `null` before one. While
+   *  a newer read runs they stay (the last verified data), never blanked. */
   items: T[] | null;
   /** Why the last read failed (the engine's words); `null` when it did
    *  not. A failure is never an empty collection. */
   error: string | null;
-  /** Read again. */
+  /** Read again: the same read. While one runs, it is that one (a second
+   *  Retry starts nothing more). */
   retry: () => void;
+  /** The document and revision `items` were read at (the client's
+   *  `documentRevision` when the read was asked); null before a read or
+   *  without a document. */
+  revision: { docId: string; revision: number } | null;
+  /** A read is running: `items` are the previous verified ones. */
+  loading: boolean;
+}
+
+interface ReadState<T> {
+  items: T[] | null;
+  error: string | null;
+  revision: { docId: string; revision: number } | null;
+  loading: boolean;
 }
 
 /**
@@ -90,30 +105,45 @@ export interface CollectionRead<T> {
  * (Direct Layout, PP): a panel that says "No fonts in use" for an empty
  * list must not say it when the list could not be read, and offers Retry
  * instead (`LoadFailed` of `@paged-media/panel-kit`).
+ *
+ * Reads are numbered: only the answer to the LAST read asked applies, so
+ * an older read whose answer comes late never overwrites a newer one
+ * (the brief's ch32 Loading: stale results never reach a row a user acts
+ * on). While a read runs, the previous items stay with the revision they
+ * were read at.
  */
 export function useCollectionRead<T>(name: CollectionName): CollectionRead<T> {
   const client = useCanvasClient();
-  const [read, setRead] = useState<{ items: T[] | null; error: string | null }>(
-    { items: null, error: null },
-  );
+  const [read, setRead] = useState<ReadState<T>>({
+    items: null,
+    error: null,
+    revision: null,
+    loading: true,
+  });
   const [attempt, setAttempt] = useState(0);
+  // A read is running (asked and not answered): Retry joins it.
+  const running = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    let asked = 0;
     const refetch = () => {
-      void client
-        .collection<T>(name)
-        .then((next) => {
-          if (cancelled) return;
-          setRead({ items: next as T[], error: null });
-        })
-        .catch((err: unknown) => {
-          if (cancelled) return;
-          setRead((prev) => ({
-            items: prev.items,
-            error: err instanceof Error ? err.message : String(err),
-          }));
-        });
+      asked += 1;
+      const seq = asked;
+      const at = client.documentRevision;
+      running.current = true;
+      setRead((prev) => (prev.loading ? prev : { ...prev, loading: true }));
+      const settle = (next: Partial<ReadState<T>>) => {
+        // An answer to a read asked before the last one is stale.
+        if (cancelled || seq !== asked) return;
+        running.current = false;
+        setRead((prev) => ({ ...prev, ...next, loading: false }));
+      };
+      void client.collection<T>(name).then(
+        (next) => settle({ items: next as T[], error: null, revision: at }),
+        (err: unknown) =>
+          settle({ error: err instanceof Error ? err.message : String(err) }),
+      );
     };
     refetch();
     const off = client.subscribe((msg) => {
@@ -128,7 +158,34 @@ export function useCollectionRead<T>(name: CollectionName): CollectionRead<T> {
   return {
     items: read.items,
     error: read.error,
-    retry: () => setAttempt((n) => n + 1),
+    revision: read.revision,
+    loading: read.loading,
+    retry: () => {
+      if (running.current) return;
+      running.current = true;
+      setAttempt((n) => n + 1);
+    },
+  };
+}
+
+/** A collection list's state for its container: `aria-busy` while a read
+ *  runs (the rows are the previous ones) and the revision they were read
+ *  at. */
+export function collectionListProps(read: {
+  loading: boolean;
+  revision: { revision: number } | null;
+}): {
+  "aria-busy"?: true;
+  "data-collection-revision"?: number;
+  "data-collection-loading"?: "";
+} {
+  return {
+    ...(read.loading
+      ? { "aria-busy": true, "data-collection-loading": "" }
+      : {}),
+    ...(read.revision
+      ? { "data-collection-revision": read.revision.revision }
+      : {}),
   };
 }
 

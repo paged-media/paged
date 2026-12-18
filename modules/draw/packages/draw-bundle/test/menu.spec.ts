@@ -99,7 +99,7 @@ function levelOf(depth: number, under = "Draw"): string[] {
 const formerOf = (path: string) => MENU_ENTRIES.find(([p]) => p === path)?.[3];
 
 describe("the Direct Layout routes (editor ADR 1248)", () => {
-  it("the Draw menu lists the brief's eighteen entries in its order, Re-trace beside Trace", () => {
+  it("the Draw menu lists the brief's eighteen entries in its order", () => {
     expect(levelOf(1)).toEqual([
       "Path",
       "Compound path",
@@ -116,7 +116,6 @@ describe("the Direct Layout routes (editor ADR 1248)", () => {
       "Perspective",
       "Expand appearance",
       "Trace image…",
-      "Re-trace image",
       "Rasterize…",
       "Text to vector…",
       "Update linked recipes",
@@ -165,12 +164,16 @@ describe("the Direct Layout routes (editor ADR 1248)", () => {
       "Object/Expand appearance",
     ]);
     expect(formerOf("Draw/Rasterize…")).toEqual(["Object/Rasterize…"]);
-    expect(formerOf("Draw/Trace image…")).toEqual(["Draw/Image trace…"]);
+    // Re-trace image keeps its own command (the panel's Re-trace, the
+    // palette, scripts); chapter 33 routes its row to Trace image….
+    expect(formerOf("Draw/Trace image…")).toEqual([
+      "Draw/Image trace…",
+      "Draw/Re-trace image",
+    ]);
     expect(formerOf("Draw/Path/Create outlines")).toEqual([
       "Draw/Type/Create outlines",
     ]);
-    // Re-trace image keeps its own command and its address.
-    expect(formerOf("Draw/Re-trace image")).toBeUndefined();
+    expect(MENU_ENTRIES.some(([p]) => p === "Draw/Re-trace image")).toBe(false);
   });
 
   it("Insert ▸ More shapes holds the five shape dialogs, in the host's shapes section", () => {

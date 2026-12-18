@@ -186,9 +186,10 @@ describe("Swatches browser: states", () => {
     await search(h, "bran");
     expect(hasRow(h, h.scene.red)).toBe(true);
     await search(h, "zzz");
-    expect(q(h, "[data-swatch-chooser-empty]")?.textContent).toBe(
-      "No swatch matches “zzz”.",
-    );
+    expect(
+      q(h, "[data-swatch-chooser-empty] [data-no-results-message]")
+        ?.textContent,
+    ).toBe("No swatch matches “zzz”.");
   });
 });
 

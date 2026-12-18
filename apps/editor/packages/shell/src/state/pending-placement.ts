@@ -80,11 +80,27 @@ const ARMED_ATTR = "data-paged-placement";
 /** The armed placement's cancel, per editor (null: none armed). */
 const ARMED = scoped("pendingPlacement", () => ({
   cancel: null as (() => void) | null,
+  listeners: new Set<() => void>(),
 }));
 
 /** True while a placement is waiting for its click in `scope`'s editor. */
 export function placementArmed(scope: EditorScope): boolean {
   return scope.get(ARMED).cancel !== null;
+}
+
+/** Hear a placement being armed or ending (the control bar's
+ *  `paged.layout.loaded` context, editor ADR 1254). */
+export function onPlacementArmedChange(
+  scope: EditorScope,
+  listener: () => void,
+): () => void {
+  const listeners = scope.get(ARMED).listeners;
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function armedChanged(armed: { listeners: Set<() => void> }): void {
+  for (const fn of [...armed.listeners]) fn();
 }
 
 /**
@@ -135,6 +151,7 @@ export function awaitPlacementPoint(
       if (session && !session.ended)
         interactions.end(session, value ? "commit" : "cancel");
       armed.cancel = null;
+      armedChanged(armed);
       root.removeAttribute(ARMED_ATTR);
       releaseCursor();
       window.removeEventListener("pointerdown", onDown, true);
@@ -212,6 +229,7 @@ export function awaitPlacementPoint(
     });
 
     armed.cancel = () => finish(null);
+    armedChanged(armed);
     root.setAttribute(ARMED_ATTR, "armed");
     releaseCursor = holdCursor(root, "copy");
     // Capture phase, so this wins the pointer before ViewportCanvas's

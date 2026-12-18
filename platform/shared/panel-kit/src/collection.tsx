@@ -181,6 +181,9 @@ export function CollectionFilter(props: {
       aria-controls={props.controls}
       onChange={(e) => props.onChange(e.target.value)}
       onKeyDown={(e) => {
+        // An input method composing owns Escape: it cancels the
+        // composition, not the query.
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
         if (e.key === "Escape" && props.value !== "") {
           e.preventDefault();
           e.stopPropagation();

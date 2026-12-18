@@ -42,7 +42,14 @@ import {
   type ListRowSpec,
 } from "@paged-media/shell";
 import type { FontSummary } from "@paged-media/client";
-import { LoadFailed, Segment, StatusLine } from "@paged-media/panel-kit";
+import {
+  EmptyCollection,
+  LoadFailed,
+  NoResults,
+  offersSearch,
+  Segment,
+  StatusLine,
+} from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 type FontFilter = "used" | "substituted";
@@ -52,7 +59,7 @@ const M = defineMessages("app.fontsPanel", {
   used: "Used",
   substituted: "Substituted",
   find: "Find a family or face",
-  empty: "No fonts in use.",
+  empty: "No fonts in use. The faces the text asks for are listed here.",
   noMatch: "No family or face matches “{query}”.",
   loadFailed: "The document's fonts could not be read.",
   noneSubstituted:
@@ -131,6 +138,7 @@ export function FontsPanel() {
     null,
   );
   const fileRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // A read that failed is no empty list: "No fonts in use" would be false.
   if (read.error !== null) {
@@ -140,6 +148,7 @@ export function FontsPanel() {
           message={strings.t(M.loadFailed)}
           detail={read.error}
           onRetry={read.retry}
+          busy={read.loading}
         />
       </div>
     );
@@ -164,6 +173,8 @@ export function FontsPanel() {
     : faces;
   const missing = found.filter((f) => f.substituted);
   const resolved = filter === "used" ? found.filter((f) => !f.substituted) : [];
+  // The query hides every face the filter keeps: no results, not "none".
+  const hidden = needle !== "" && missing.length === 0 && resolved.length === 0;
   const substitutedCount = faces.filter((f) => f.substituted).length;
   const count = (f: Face) =>
     f.runs !== null
@@ -290,9 +301,10 @@ export function FontsPanel() {
           </Segment>
         ))}
       </div>
-      {items.length > 0 && (
+      {offersSearch(items.length, query) && (
         <div className="px-3 pt-2">
           <input
+            ref={searchRef}
             type="search"
             className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
             placeholder={strings.t(M.find)}
@@ -304,13 +316,18 @@ export function FontsPanel() {
         </div>
       )}
       {items.length === 0 ? (
-        <div className="p-3 text-xs text-muted-foreground" data-empty-fonts>
-          {strings.t(M.empty)}
-        </div>
-      ) : found.length === 0 ? (
-        <div className="p-3 text-xs text-muted-foreground" data-font-no-match>
-          {strings.t(M.noMatch, { query })}
-        </div>
+        <EmptyCollection attr="data-empty-fonts" message={strings.t(M.empty)} />
+      ) : hidden ? (
+        <NoResults
+          attr="data-font-no-match"
+          message={strings.t(M.noMatch, { query: query.trim() })}
+          filters={filter === "used" ? [] : [strings.t(FILTER_LABEL[filter])]}
+          search={searchRef}
+          onClear={() => {
+            setQuery("");
+            setFilter("used");
+          }}
+        />
       ) : (
         <>
           {missing.length > 0 && (
@@ -362,7 +379,10 @@ export function FontsPanel() {
           {resolvedRows.length > 0 && (
             <CockpitSection title={strings.t(M.resolvedFaces)}>
               <div data-font-list>
-                <ListRows rows={resolvedRows} />
+                <ListRows
+                  rows={resolvedRows}
+                  label={strings.t(M.resolvedFaces)}
+                />
               </div>
             </CockpitSection>
           )}

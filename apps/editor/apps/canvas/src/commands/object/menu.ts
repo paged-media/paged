@@ -21,6 +21,8 @@
 
 import type { RouteContribution } from "@paged-media/shell";
 import { placed } from "@paged-media/shell";
+import { t } from "@paged-media/strings";
+
 import {
   PAGED_OBJECT_BRING_FORWARD,
   PAGED_OBJECT_BRING_TO_FRONT,
@@ -42,6 +44,7 @@ import {
   PAGED_OBJECT_UNGROUP,
   PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD,
 } from "./ids";
+import { M } from "./messages";
 import { notInsideAnEditContext, objectVerbApplies } from "./when";
 
 /** Menu projection. The Object menu already had its slot in the kit's
@@ -66,6 +69,15 @@ import { notInsideAnEditContext, objectVerbApplies } from "./when";
  *  standing. The second is exactly the fact a user inside a vector
  *  graphic needs told about Group and Send to back.
  */
+/** Object ▸ Delete's label: "Delete 3 objects" over several, the row's
+ *  own ("Delete") over one or none. */
+export function deleteLabel(state: unknown): string | null {
+  const count =
+    (state as { selection?: { elementSelection?: readonly unknown[] } } | null)
+      ?.selection?.elementSelection?.length ?? 0;
+  return count > 1 ? t(M.deleteCount, { count }) : null;
+}
+
 export const OBJECT_MENU_ITEMS: RouteContribution[] = [
   placed(PAGED_OBJECT_BRING_TO_FRONT, { when: notInsideAnEditContext }),
   placed(PAGED_OBJECT_BRING_FORWARD, { when: notInsideAnEditContext }),
@@ -81,7 +93,12 @@ export const OBJECT_MENU_ITEMS: RouteContribution[] = [
   placed(PAGED_OBJECT_NUDGE_RIGHT, { when: objectVerbApplies }),
   placed(PAGED_OBJECT_NUDGE_UP, { when: objectVerbApplies }),
   placed(PAGED_OBJECT_NUDGE_DOWN, { when: objectVerbApplies }),
-  placed(PAGED_OBJECT_DELETE, { when: objectVerbApplies }),
+  // Over more than one object the row names the count, as the object
+  // context menu's does (the brief's 08.04 and chapter 33).
+  placed(PAGED_OBJECT_DELETE, {
+    when: objectVerbApplies,
+    labelFor: deleteLabel,
+  }),
   // Illustrator's Object ▸ Clipping Mask submenu (engine ADR 1010).
   placed(PAGED_OBJECT_MAKE_CLIPPING_MASK, { when: notInsideAnEditContext }),
   placed(PAGED_OBJECT_RELEASE_CLIPPING_MASK, { when: notInsideAnEditContext }),

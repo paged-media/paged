@@ -123,6 +123,17 @@ export {
 } from "./context-bar";
 
 export {
+  appliesIn,
+  createControlGroupRegistry,
+  createControlRegistry,
+  type ControlContribution,
+  type ControlGroupContribution,
+  type ControlGroupRegistry,
+  type ControlRegistry,
+  type IdRegistry,
+} from "./controls";
+
+export {
   createFrameSurfaceRegistry,
   type FrameSurfaceContribution,
   type FrameSurfaceProps,
