@@ -84,6 +84,33 @@ A comment contradicts the code: `packages/plugin-api/src/panel-schema.ts:262-266
 schema is registered "through `contribute.panel` exactly like a React `PanelContribution`";
 the door is the separate `contribute.schemaPanel`.
 
+## Amendment 2026-12-18 — schema v1.3, the renderer v2
+
+Direct Layout's module panels (editor ADR 1248; studies 24.01–31.04 and 23.03–23.04) asked
+for more than a column of controls, and the schema grew by data only (plugin-sdk
+0.74.3-canary.168, API 0.2.612). The row union is unchanged: the new rows are widget rows
+and the new presentations are fields of the property row, so a renderer that predates them
+still discriminates every row.
+
+- Panel: `header` (a sticky identity — title, detail, scope — each text written or read off a
+  published binding, `SchemaText`), `arrange` (changed-first order, a Changed / All switch,
+  a panel search over titles, labels, paths and `terms`).
+- Section: `id`, `detail`, `defaultOpen`, and the `changed` / `active` gates the arrangement
+  reads. A collapsible section is a disclosure whose closed heading says its values and how
+  many are bound to data.
+- List: `search`, `filter` (one field, segments), an action's `primary` gate (Enter runs it).
+  Every list moves its highlight with the arrows, moves a row with Alt+Arrow and Enter (one
+  announcement, the focus kept on the moved row) and cancels with Escape.
+- Rows: `paged.command` (a button that runs a registered command; an optional whole-number
+  input refused outside `min`…`max`, the range said), `paged.label` / `paged.readout` with a
+  `text`; on a property row `readOnly`, `time` (stored and shown units, ms to s keeps every
+  millisecond), `never` (a nullable number whose null reads as a word and has its own switch,
+  not 0) and `style: "thumbnails"` over a published list of `SchemaChoice`.
+
+Conditions stay names the bundle publishes, never expressions: every new gate and every
+`{ bind }` is a lookup. `validatePanelSchema` checks the new fields against the kind's
+schema (a `time` or `never` row is a number, a `never` row is nullable).
+
 ## Related
 
 - [ADR 300](300-type-only-contract.md), [ADR 319](319-trust-line.md) — why data, not components, is the direction; the boundary this is meant to survive

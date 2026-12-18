@@ -67,6 +67,7 @@ export const DL = defineMessages("shell.directLayout", {
   movePanel: "Move {panel}…",
   movePanelCommand: "Move panel…",
   previousView: "Return to previous view",
+  overview: "Overview and zoom",
   allPanelsCommand: "Find panel…",
   // Named workspaces (07.04).
   modesHeading: "Workflow workspaces",

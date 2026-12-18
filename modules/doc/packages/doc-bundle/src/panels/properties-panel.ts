@@ -138,8 +138,21 @@ export function publishPropertyLists(host: BundleHost): Disposable {
     labelPath: "text",
     secondaryPath: "mergeField",
   });
+  // Direct Layout 26.02 — the run editor never outlives its paragraph:
+  // a run of another block is cleared the moment the block changes, not
+  // when the new block's runs have been read (a write in between would
+  // land in the paragraph the person left).
   const sub = host.bindings.onDidChange((name) => {
-    if (name === BIND.block) void runs.refresh();
+    if (name !== BIND.block) return;
+    const run = host.bindings.get(BIND.run);
+    if (
+      typeof run === "string" &&
+      !runOfBlock(run, host.bindings.get(BIND.block))
+    ) {
+      host.bindings.delete(BIND.run);
+      host.bindings.publish(BIND.runs, []);
+    }
+    void runs.refresh();
   });
   return {
     dispose: () => {
@@ -148,4 +161,13 @@ export function publishPropertyLists(host: BundleHost): Disposable {
       for (const l of lists) l.dispose();
     },
   };
+}
+
+/** Whether `run` (`…/run/<frame>/b<i>/r<j>`) sits in `block`
+ *  (`…/block/<frame>/b<i>`): its id is the block's id and more. */
+export function runOfBlock(run: string, block: unknown): boolean {
+  if (typeof block !== "string") return false;
+  const runId = run.slice(run.indexOf("/run/") + 5);
+  const blockId = block.slice(block.indexOf("/block/") + 7);
+  return block.includes("/block/") && runId.startsWith(`${blockId}/`);
 }

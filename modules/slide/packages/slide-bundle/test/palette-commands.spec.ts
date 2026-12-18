@@ -54,6 +54,7 @@ import { isDeckRow, OUTPUT_CMD, OUTPUT_MENU } from "../src/output/commands";
 import { CONTENT_CMD, CONTENT_MENU } from "../src/content-commands";
 import { DESIGN_CMD, DESIGN_MENU } from "../src/design";
 import { MASTER_CMD, MASTER_MENU } from "../src/masters-commands";
+import { MOVE_SLIDE_TO_COMMAND, SHOW_FONTS_COMMAND } from "../src/panels";
 import { SHAPES_PANEL_ID } from "../src/shapes";
 import {
   DUPLICATE_SLIDE_COMMAND,
@@ -259,6 +260,9 @@ describe("paged.slide palette commands", () => {
       ...Object.values(CONTENT_CMD),
       ...Object.values(DESIGN_CMD),
       ...Object.values(MASTER_CMD),
+      // The panels' commands are the panels' (test/panels.spec.ts).
+      MOVE_SLIDE_TO_COMMAND,
+      SHOW_FONTS_COMMAND,
     ]);
     const verbs = MANIFEST.contributes.commands.filter((c) => !show.has(c));
     expect([...s.commands.keys()].sort()).toEqual([...verbs].sort());
@@ -618,8 +622,9 @@ describe("paged.slide palette commands", () => {
       manifest: { capabilities: {} },
     } as unknown as BundleHost);
     // Every declared command but the Slide Master view, which needs the
-    // views door this host does not have.
-    expect(r.commands.size).toBe(MANIFEST.contributes.commands.length - 1);
+    // views door this host does not have, and the panels' two, which need
+    // the object model.
+    expect(r.commands.size).toBe(MANIFEST.contributes.commands.length - 3);
     expect(r.menus.length).toBe(
       MENU_ENTRIES.length +
         SHOW_MENU.length +

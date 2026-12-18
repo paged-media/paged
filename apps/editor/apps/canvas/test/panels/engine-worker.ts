@@ -166,6 +166,35 @@ export class EngineWorker {
           if (reply.kind === "mutationApplied") this.resolve();
           return;
         }
+        // A bundle's container part (host.parts), as the real worker writes
+        // and reads it.
+        const parts = this.engine as unknown as {
+          writePagedPartDirect?(
+            seq: number,
+            path: string,
+            caller: string | undefined,
+            bytes: Uint8Array,
+          ): string;
+          readPagedPartDirect?(path: string): Uint8Array | undefined;
+        };
+        if (data.op === "writePagedPart" && parts.writePagedPartDirect) {
+          this.emit(
+            JSON.parse(
+              parts.writePagedPartDirect(
+                data.seq,
+                data.path!,
+                data.caller ?? undefined,
+                data.bytes!,
+              ),
+            ),
+          );
+          return;
+        }
+        if (data.op === "readPagedPart" && parts.readPagedPartDirect) {
+          const bytes = parts.readPagedPartDirect(data.path!) ?? null;
+          this.emit({ kind: "directBytesReply", seq: data.seq, bytes });
+          return;
+        }
         // The same, applied into the undo step `appliedSeq` names.
         if (data.op === "amendWithBytes" && direct.amendWithBytesDirect) {
           const reply = JSON.parse(
@@ -298,6 +327,8 @@ type Incoming =
       appliedSeq?: number;
       mutationJson?: string;
       bytes?: Uint8Array;
+      path?: string;
+      caller?: string | null;
     }
   | {
       kind: "loadDocumentBinary";
