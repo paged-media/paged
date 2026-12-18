@@ -39,3 +39,11 @@ either is the one the other shows and the one the next insert carries. Choosing 
 writes nothing. The panel's "Next text" line names the held style ("Only characters typed from
 this point take Emphasis."), and over a range Clear style sets `[No character style]` on the
 selected characters alone. Evidence: `character-styles-browser.dom.test.tsx` (DL-16.02).
+
+Amended 2026-12-18 (Direct Layout 09.21): a caret in a table cell holds a style too. The held
+style records the cell (`TypingStyle.cell`; one comparison, `heldStyleAt`), the bar and the
+Character Styles panel hold at a cell's caret, and `insertAt` sets the style on the characters
+typed in the cell's own text (`typedTextAddress`, the address grammar's cell part), in the
+insert's one undo step. The cell's offsets are the story range converter's for a cell, exact for
+a cell's first paragraph of plain ASCII text: the story's content read carries no cell text.
+Evidence: `table-text.dom.test.tsx` (DL-09.21).

@@ -29,23 +29,22 @@
 
 import type { ShellObjectWriteResult } from "./object-model-types";
 import { useObjectProperty, type ObjectProperty } from "./object-model";
-import { useContentSelection } from "../state/content-selection-context";
+import type { ContentSelection } from "@paged-media/client";
+
+import {
+  heldStyleAt,
+  useContentSelection,
+  type TypingStyle,
+} from "../state/content-selection-context";
 
 const HELD: ShellObjectWriteResult = { applied: true, undoSteps: 0 };
 
 /** The held style at the caret `sel`, or null. */
 export function heldAt(
-  typingStyle: {
-    storyId: string;
-    offset: number;
-    characterStyle: string;
-  } | null,
-  sel: { storyId: string; start: number; end: number } | null,
+  typingStyle: TypingStyle | null,
+  sel: Pick<ContentSelection, "storyId" | "start" | "end" | "cell"> | null,
 ): string | null {
-  if (!typingStyle || !sel || sel.start !== sel.end) return null;
-  return typingStyle.storyId === sel.storyId && typingStyle.offset === sel.start
-    ? typingStyle.characterStyle
-    : null;
+  return heldStyleAt(typingStyle, sel);
 }
 
 /** `appliedCharacterStyle` of the text selection, held at a caret. */
@@ -59,7 +58,9 @@ export function useCharacterStyleProperty(): ObjectProperty {
     typingStyle,
     setTypingStyle,
   } = useContentSelection();
-  if (!sel || sel.start !== sel.end || sel.cell) return prop;
+  // A caret in a table cell holds one too (09.21): the insert carries it
+  // on the cell's own text (`insertAt`).
+  if (!sel || sel.start !== sel.end) return prop;
   const held = heldAt(typingStyle, sel);
   const hold = async (value: unknown): Promise<ShellObjectWriteResult> => {
     const id =
@@ -69,6 +70,7 @@ export function useCharacterStyleProperty(): ObjectProperty {
     setTypingStyle({
       storyId: sel.storyId,
       offset: sel.start,
+      ...(sel.cell ? { cell: sel.cell } : {}),
       characterStyle: id,
     });
     return HELD;

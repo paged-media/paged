@@ -200,3 +200,19 @@ export const storyRanges: StoryRangeResolver = {
 export function storyRangeAddress(range: StoryRangeId | null): string | null {
   return range && !range.id.cell ? fromElementId(range) : null;
 }
+
+/** The address of `count` characters typed at the caret `at` (a caret's
+ *  story range, `storyRangeOf`): in the story's body, or in the table cell
+ *  whose own text `at` is in (09.21: a held character style goes on what
+ *  is typed in a cell too). Null for none typed. */
+export function typedTextAddress(
+  at: StoryRangeId,
+  count: number,
+): string | null {
+  if (count <= 0) return null;
+  const { story_id, start, cell } = at.id;
+  return fromElementId({
+    kind: "storyRange",
+    id: { story_id, start, end: start + count, ...(cell ? { cell } : {}) },
+  });
+}

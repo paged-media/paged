@@ -120,7 +120,7 @@ import {
   useRegistries,
 } from "@paged-media/shell";
 
-import { storyRangeAddress, storyRangeOf } from "../document/story-range";
+import { storyRangeOf, typedTextAddress } from "../document/story-range";
 import { textInputSurface } from "./TextInputSurface";
 import {
   createTypingCoalescer,
@@ -795,8 +795,9 @@ export function insertAt(
   const moveCaret = () =>
     setSel({ ...sel, start: caret, end: caret, affinity: false });
   // Finding PN-152 (ADR 236): a character style chosen at this caret
-  // goes on the text typed there, in the insert's one undo step.
-  const style = sel.cell ? null : heldTypingStyle(rawClient(client), sel);
+  // goes on the text typed there, in the insert's one undo step; in a
+  // table cell on the cell's own text (09.21).
+  const style = heldTypingStyle(rawClient(client), sel);
   if (style)
     return insertStyled(client, sel, text, style, insert).then(moveCaret);
   if (sel.start === sel.end) {
@@ -843,17 +844,7 @@ async function insertStyled(
     { fresh: true },
   );
   const typed = [...text].filter((c) => c !== "\n").length;
-  const address =
-    at && typed > 0
-      ? storyRangeAddress({
-          kind: "storyRange",
-          id: {
-            story_id: sel.storyId,
-            start: at.id.start,
-            end: at.id.start + typed,
-          },
-        })
-      : null;
+  const address = at ? typedTextAddress(at, typed) : null;
   if (!address) {
     void mutateReported(client, insert);
     return;
