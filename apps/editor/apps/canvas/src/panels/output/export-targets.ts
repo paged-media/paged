@@ -58,6 +58,7 @@ import {
 
 import { defineMessages, t } from "@paged-media/strings";
 
+import { DEVELOPMENT_PANELS } from "../../app/build-flags";
 import { downloadBytes } from "../../document/shell-file-saver";
 
 const M = defineMessages("app.cockpitExportTargets", {
@@ -193,6 +194,13 @@ export const EXPORT_TARGETS: ExportTarget[] = [
     live: false,
   },
 ];
+
+/** The targets a surface lists: the future ones ("soon") only in a
+ *  development or test build, never in production (the brief's 21.03:
+ *  "Hide future targets from production"). */
+export const SHOWN_TARGETS: readonly ExportTarget[] = EXPORT_TARGETS.filter(
+  (target) => target.live || DEVELOPMENT_PANELS,
+);
 
 export function exportTargetById(id: string): ExportTarget {
   return EXPORT_TARGETS.find((t) => t.id === id) ?? EXPORT_TARGETS[0];
