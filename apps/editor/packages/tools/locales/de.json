@@ -48,5 +48,20 @@
   "tools.measure.edgeTop": "{object} oben",
   "tools.measure.edgeBottom": "{object} unten",
   "tools.measure.edgeLeft": "{object} links",
-  "tools.measure.edgeRight": "{object} rechts"
+  "tools.measure.edgeRight": "{object} rechts",
+  "tools.families.selection": "Kern · Auswahl",
+  "tools.families.typeAndPaths": "Kern · Text und Pfade",
+  "tools.families.framesAndShapes": "Kern · Rahmen und Formen",
+  "tools.families.transformAndCut": "Kern · Transformieren und Schneiden",
+  "tools.families.colorAndView": "Kern · Farbe und Ansicht",
+  "tools.families.pagesAndArtboards": "Seiten und Zeichenflächen",
+  "tools.families.drawOnThePage": "Auf der Seite zeichnen",
+  "tools.families.paintedShapes": "Gefüllte Formen",
+  "tools.families.cutAPath": "Pfad schneiden",
+  "tools.families.inspectAndNavigate": "Prüfen und navigieren",
+  "tools.families.selectionHint": "Alt-Klick auf eine Seite fügt danach eine Seite ein. Alt-Ziehen einer Zeichenfläche dupliziert sie.",
+  "tools.families.typeHint": "Text setzt beim Klicken eine Einfügemarke und zieht beim Ziehen einen Textrahmen auf.",
+  "tools.families.framesHint": "Rahmen nehmen platzierte Inhalte auf. Formen verwenden die aktuelle Fläche und Kontur.",
+  "tools.families.transformHint": "Der Bezugspunkt bleibt sichtbar, während Sie einen Rahmen drehen, skalieren oder verbiegen.",
+  "tools.families.colorHint": "Halten Sie die Leertaste, um vorübergehend zu verschieben. Alt-Klick mit dem Zoom verkleinert die Ansicht."
 }

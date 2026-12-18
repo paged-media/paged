@@ -282,6 +282,22 @@
       "sites": [["storedSetting", "LAST_USED_STORAGE_KEY"]]
     },
     {
+      "id": "paged.toolRail.v2",
+      "kind": "persisted-ui-state",
+      "storage": "localStorage",
+      "key": "paged.toolRail.v2",
+      "scope": "workspace",
+      "section": "stored",
+      "label": "Tool rail arrangement",
+      "resetGroup": "stored",
+      "protected": false,
+      "default": {},
+      "effect": "the tool rail's arrangement (editor ADR 1255): one column or Expanded, the slots the user pinned in their order (absent: every slot), and whether a family opens with its last used tool or its default; a malformed field reads as unset",
+      "source": "apps/editor/packages/shell/src/chrome/rail/arrangement.ts",
+      "marker": "\"paged.toolRail.v2\"",
+      "sites": [["storedSetting", "RAIL_PREFS_KEY"]]
+    },
+    {
       "id": "paged.palette.recents.v1",
       "kind": "persisted-ui-state",
       "storage": "localStorage",

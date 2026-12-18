@@ -7,7 +7,8 @@
   API_VERSION 0.2.612); `packages/shell/src/chrome/control-bar/tool-options.tsx`,
   `packages/shell/src/chrome/ToolOptionsPopover.tsx` (`ToolOptionControl`),
   `packages/shell/src/tools/tool-options.ts`; the Polygon, Pencil and Measure tools of
-  `packages/tools`. Brief: ch09 (09.30, 09.31, 09.34).
+  `packages/tools`; the rail, `packages/shell/src/chrome/rail/` (`arrangement.ts`,
+  `AllTools.tsx`). Brief: ch07 (07.07); ch09 (09.30, 09.31, 09.34); ch10 (10.01–10.06).
 
 ## Context
 
@@ -56,6 +57,33 @@ inset only while Star is on), offers presets beside a field and lets a tool show
    overlay draws the segment the release would add (dashed) and marks the start, by the rule the
    release applies (`PencilMachine.closesAt`), so what is shown is what is drawn.
 
+7. **The rail has a layout, pins and a priority** (`arrangement.ts`, pure). Direct Layout's rail
+   is one column, 54 px; the two columns it had are the **Expanded** preference, and the cockpit
+   keeps them by default. The user pins slots, in their order, from All tools; a pinned rail
+   draws the pins and, after them, the tool in hand's slot when it is not pinned (a specialist
+   picked from All tools), as a temporary slot that is never written into the pins and goes when
+   a pinned tool is picked. When the measured height holds fewer slots than there are, the
+   Selection slot and the tool in hand stay and the others fill the rest in their order; All
+   tools stays below the tools, never scrolled away, and says how many slots it holds that the
+   rail does not. The arrangement is kept under `paged.toolRail.v2` (layout, pins, what a family
+   opens with), a draft in All tools until Save pins; Reset rail forgets it.
+8. **A slot's face is a tool the user can use**: the last used member (or the default, if the
+   user chose so), never one the profile, the features or the build leave out; a slot whose
+   last-used tool left the profile shows its default again (`railFaceOf`).
+9. **A slot's flyout is its family's card** (ch10): the family's name and count, its tools
+   across its slots by sub-section, the tools of other families that share the slot under their
+   family's name, the family's note (`familyHint`) and Edit tools…, which opens All tools. A
+   family is named by `ToolContribution.family`, else by the first member of its group that names
+   one, else by the group's default tool. The core tools name the brief's five core families
+   (Selection; Type and paths; Frames and shapes; Transform and cut; Color and view), with their
+   sub-sections and notes. Draw's and Image's tools keep their slots and name no family yet: their
+   families (10.07–10.21) are a later track's, so a Draw tool in a core slot (Flare beside the
+   shapes, the Knife beside the Scissors) is listed with the core family until it names its own.
+10. **All tools** (loaded when first opened) lists every family by sub-section to pick a tool from
+    or pin its slot, finds a tool by name or key, sets the layout and what a family opens with,
+    orders the pins, and lists the planned tools, inert and without their reserved keys, under
+    "Unavailable in this build" (ADR 207, amendment of 2026-12-18): no slot shows a planned tool.
+
 ## Consequences
 
 - The cockpit's context toolbar keeps its inline strip of the same fields until the flip.
@@ -63,3 +91,7 @@ inset only while Star is on), offers presets beside a field and lets a tool show
   fields read the store through `useSyncExternalStore` and only the readouts re-render.
 - The Polygon's star needs Star on: a drag with only an inset set (and Star off) is a plain
   polygon. The e2e spec `gesture-polygon.spec.ts` switches Star on first.
+- The Direct Layout rail is narrower (54 px, one column); a user who wants the old toolbox picks
+  Expanded once. The rail's foot (fill and stroke, proof, screen mode) is unchanged.
+- A Draw or Image tool that should leave a core card names its family; until then the core
+  cards of 10.03–10.05 list it (the regrouping those studies ask for is not done here).

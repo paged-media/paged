@@ -41,6 +41,29 @@ export const POLYGON_TOOL = defineMessages("tools.polygon", {
   presetBurst: "Burst",
 });
 
+// Direct Layout ch10 — the core tool families the rail's cards name, their
+// sub-sections and the note each card ends with.
+export const TOOL_FAMILIES = defineMessages("tools.families", {
+  selection: "Core · Selection",
+  typeAndPaths: "Core · Type and paths",
+  framesAndShapes: "Core · Frames and shapes",
+  transformAndCut: "Core · Transform and cut",
+  colorAndView: "Core · Color and view",
+  pagesAndArtboards: "Pages and artboards",
+  drawOnThePage: "Draw on the page",
+  paintedShapes: "Painted shapes",
+  cutAPath: "Cut a path",
+  inspectAndNavigate: "Inspect and navigate",
+  selectionHint:
+    "Alt-click a page to insert after it. Alt-drag an artboard to duplicate it.",
+  typeHint: "Type places a caret on click and draws a text frame on drag.",
+  framesHint:
+    "Frames accept placed content. Shapes use the current fill and stroke.",
+  transformHint:
+    "The pivot stays visible as you rotate, scale or shear a frame.",
+  colorHint: "Hold Space to pan temporarily. Alt-click with Zoom to zoom out.",
+});
+
 // Direct Layout 09.34 — the Measure tool's readouts and the edges it names.
 export const MEASURE_TOOL = defineMessages("tools.measure", {
   from: "From",

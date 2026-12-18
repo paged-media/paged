@@ -26,7 +26,7 @@
 import { describe, expect, it } from "bun:test";
 
 import type { ElementId, Mutation } from "@paged-media/client";
-import { shownToolOptions } from "@paged-media/shell";
+import { shownToolOptions, type ToolSettings } from "@paged-media/shell";
 import { covers } from "@paged-media/test-kit";
 
 import { BUILT_IN_TOOLS } from "../src/built-in-tools";
@@ -44,6 +44,14 @@ import { harness, leaves, previews } from "./support";
 
 const POLYGON = "paged.tool.polygon";
 const polygonSpec = BUILT_IN_TOOLS.find((t) => t.id === POLYGON)!.options!;
+
+/** The fake editor's tool-options store, as the tools reach it. */
+const settingsOf = (fake: ReturnType<typeof harness>["fake"]) =>
+  (
+    fake.shell as unknown as {
+      toolSettings: { get(toolId: string): ToolSettings };
+    }
+  ).toolSettings;
 
 /** The batch's property writes, by path. */
 function written(fake: ReturnType<typeof harness>["fake"]) {
@@ -65,7 +73,7 @@ describe("DL-09.30 — Polygon: the inset is the star's, hidden while Star is of
     const { fake, g } = harness({
       toolSettings: { [POLYGON]: { sides: 8, star: true, starInset: 35 } },
     });
-    const values = () => fake.shell.toolSettings.get(POLYGON);
+    const values = () => settingsOf(fake).get(POLYGON);
     const shown = () =>
       shownToolOptions(polygonSpec, values()).map((f) => f.key);
     expect(shown()).toEqual(["sides", "star", "starInset"]);
@@ -217,7 +225,7 @@ describe("DL-09.34 — Measure: named edges, signed deltas beside the unsigned d
         .filter((s) => s.kind === "text")
         .map((s) => s.text);
       return {
-        readouts: fake.shell.toolSettings.get(MEASURE_TOOL_ID),
+        readouts: settingsOf(fake).get(MEASURE_TOOL_ID),
         labels,
         writes: fake.mutations().length,
       };
@@ -267,6 +275,6 @@ describe("DL-09.34 — Measure: named edges, signed deltas beside the unsigned d
       .drag({ from: [200, 346], to: [200, 358] })
       .key("Escape")
       .settle();
-    expect(fake.shell.toolSettings.get(MEASURE_TOOL_ID)).toEqual({});
+    expect(settingsOf(fake).get(MEASURE_TOOL_ID)).toEqual({});
   });
 });

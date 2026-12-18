@@ -1326,6 +1326,8 @@ export {
   type EscapeResolution,
   type EscapeTier,
 } from "./interaction/escape-arbiter";
+// The tool rail (editor ADR 1255): a host lays it out in its own body.
+export { ToolRail } from "./chrome/rail/ToolRail";
 export {
   ContributedControlBarGroups,
   StatusBar,

@@ -152,6 +152,16 @@
       "protected": false
     },
     {
+      "id": "paged.toolRail.v2",
+      "key": "paged.toolRail.v2",
+      "storage": "localStorage",
+      "scope": "workspace",
+      "section": "stored",
+      "label": "Tool rail arrangement",
+      "resetGroup": "stored",
+      "protected": false
+    },
+    {
       "id": "paged.palette.recents.v1",
       "key": "paged.palette.recents.v1",
       "storage": "localStorage",
