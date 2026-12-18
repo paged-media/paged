@@ -1421,6 +1421,10 @@ export interface ModelStyleProperties {
   cellLeftEdgeStrokeWeight: number | null;
   cellRightEdgeStrokeColor: string | null;
   cellRightEdgeStrokeWeight: number | null;
+  cellInsetTop: number | null;
+  cellInsetLeft: number | null;
+  cellInsetBottom: number | null;
+  cellInsetRight: number | null;
   tableStyleHeaderRegionCellStyle: ModelStyle | null;
   tableStyleBodyRegionCellStyle: ModelStyle | null;
   tableStyleFooterRegionCellStyle: ModelStyle | null;
@@ -1540,6 +1544,10 @@ export interface ModelStyleWrites {
   cellLeftEdgeStrokeWeight: number | string | null;
   cellRightEdgeStrokeColor: string | null;
   cellRightEdgeStrokeWeight: number | string | null;
+  cellInsetTop: number | string | null;
+  cellInsetLeft: number | string | null;
+  cellInsetBottom: number | string | null;
+  cellInsetRight: number | string | null;
   tableStyleHeaderRegionCellStyle: ModelObjectArgument | null;
   tableStyleBodyRegionCellStyle: ModelObjectArgument | null;
   tableStyleFooterRegionCellStyle: ModelObjectArgument | null;

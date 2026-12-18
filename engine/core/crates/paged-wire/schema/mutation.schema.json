@@ -344,6 +344,14 @@
                     }
                   ],
                   "default": null
+                },
+                "anchor": {
+                  "description": "v92 (engine ADR 1394) — a link to this text anchor (a\n`HyperlinkTextDestination` id; wins over `page` and `url`).",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
                 }
               },
               "required": [
@@ -541,6 +549,14 @@
                     {
                       "type": "null"
                     }
+                  ],
+                  "default": null
+                },
+                "anchor": {
+                  "description": "v92 (engine ADR 1394) — send the link to this text anchor (a\n`HyperlinkTextDestination` id; wins over `page` and `url`).",
+                  "type": [
+                    "string",
+                    "null"
                   ],
                   "default": null
                 }
@@ -7290,6 +7306,393 @@
                 "storyId",
                 "controlId",
                 "index"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — Replace Font: every use of `family` (of its\nface `style` only, when given) is set in `withFamily` (and\n`withStyle`, when given; else each use keeps its style): the\nparagraph and character styles that hold the face, then the runs\nwhose face is still the old one. Undoable in one step; refused when\nnothing asks for the face.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "replaceFont"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "family": {
+                  "type": "string"
+                },
+                "style": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "withFamily": {
+                  "type": "string"
+                },
+                "withStyle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "family",
+                "withFamily"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — re-aim bookmark `bookmark_id` at page\n`page` (through a page destination of its own, as a new bookmark\ngoes) or at the existing destination `destination` (a text anchor,\na page destination). Its name, place and the bookmarks under it\nstay, so a bookmark whose destination went missing is repaired\nwithout losing its children; a page destination nothing goes to any\nmore is dropped. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setBookmarkDestination"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "bookmarkId": {
+                  "type": "string"
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/PageId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                },
+                "destination": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "bookmarkId"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — a new article `name`: the page items\n`members` (each a `Self` id or a `kind:id` address, as every article\nmember) in reading order, at `index` among the articles (the end\nwhen absent). The model mints the article's id and reports it in the\nreply. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "createArticle"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "default": []
+                },
+                "index": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "uint32",
+                  "minimum": 0,
+                  "default": null
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — rename article `article_id`. Undoable in one\nstep.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "renameArticle"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "articleId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "articleId",
+                "name"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — delete article `article_id`; its members stay\non their pages. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "deleteArticle"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "articleId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "articleId"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — add page item `item` to article `article_id`\nat `index` in its reading order (the end when absent); refused when\nit is already a member. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "addArticleMember"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "articleId": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "index": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "uint32",
+                  "minimum": 0,
+                  "default": null
+                }
+              },
+              "required": [
+                "articleId",
+                "item"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — take page item `item` out of article\n`article_id`. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "removeArticleMember"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "articleId": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "articleId",
+                "item"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — move member `item` of article `article_id` to\n`index` in its reading order (clamped to its end). Undoable in one\nstep.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "moveArticleMember"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "articleId": {
+                  "type": "string"
+                },
+                "item": {
+                  "type": "string"
+                },
+                "index": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "articleId",
+                "item",
+                "index"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — anchor the existing frame `frame_id` (a text\nor graphic frame on a page) in story `story_id` at char `offset`\n(the `InsertAnchoredFrame` address space; `paragraph` says which\nparagraph an offset at a break stands in): it leaves the page and\nbecomes an anchored object, keeping its id, look, picture or story.\n`position` `\"custom\"` places it from the anchor by (`x_offset`,\n`y_offset`) pt; `\"inline\"` (the default) makes it a character of\nits line. Refused for a threaded text frame, a group's member and a\ntext frame in its own story. Undoable in one step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "anchorFrame"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "frameId": {
+                  "type": "string"
+                },
+                "storyId": {
+                  "type": "string"
+                },
+                "offset": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                "paragraph": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "uint32",
+                  "minimum": 0,
+                  "default": null
+                },
+                "position": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "xOffset": {
+                  "type": "number",
+                  "format": "float",
+                  "default": 0.0
+                },
+                "yOffset": {
+                  "type": "number",
+                  "format": "float",
+                  "default": 0.0
+                }
+              },
+              "required": [
+                "frameId",
+                "storyId",
+                "offset"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v92 (engine ADR 1394) — Export Tagging: style `style_id`'s tag for\nexport `export_type` (`PDF`, or `EPUB` for EPUB and HTML), `tag` and\nan EPUB/HTML `class`; neither removes the mapping (the exporter's\ndefault then). A paragraph style takes its PDF tag only (the\n`paragraphStylePdfExportTag` property); a character style takes\nboth types. Read with the `exportTags` lookup. Undoable in one\nstep.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setStyleExportTag"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "styleId": {
+                  "type": "string"
+                },
+                "exportType": {
+                  "type": "string"
+                },
+                "tag": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "class": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "styleId",
+                "exportType"
               ]
             }
           },

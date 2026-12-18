@@ -35,6 +35,7 @@ impl CanvasModel {
                 end,
                 url,
                 page,
+                anchor,
             } => {
                 // A native link needs three cross-referencing ids. One minted
                 // suffix keyed under three distinct designmap namespaces keeps
@@ -56,6 +57,7 @@ impl CanvasModel {
                     },
                     hyperlink_id: format!("Hyperlink/{base}"),
                     page: page.as_ref().map(|p| p.0.clone()),
+                    anchor: anchor.clone(),
                 })
             }
             // Engine ADR 1026 — a clickable item: the source, link and
@@ -244,6 +246,7 @@ impl CanvasModel {
                 name,
                 url,
                 page,
+                anchor,
             } => {
                 // Minted whether or not the edit needs a new destination:
                 // the apply decides, and redo must land on the same id.
@@ -257,6 +260,7 @@ impl CanvasModel {
                         Some(_) => format!("HyperlinkPageDestination/{base}"),
                         None => format!("HyperlinkURLDestination/{base}"),
                     },
+                    anchor: anchor.clone(),
                 })
             }
             Mutation::InsertField {

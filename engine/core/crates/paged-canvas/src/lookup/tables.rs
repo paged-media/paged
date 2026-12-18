@@ -60,6 +60,20 @@ pub struct TableCellFacts {
     /// The properties set on the cell itself, over its cell style: the
     /// model's field names in camelCase (`fillColor`, `topEdgeStrokeWeight`).
     pub overrides: Vec<String>,
+    /// v92 (engine ADR 1394) — the paragraph styles the cell's text holds,
+    /// as object-model addresses (`style:paragraph/ParagraphStyle/Body`),
+    /// each once, in text order: one is the cell's style, more are mixed,
+    /// none is a cell without text. What a table text bar shows and
+    /// `paged.get`/`set` address.
+    #[serde(default)]
+    pub paragraph_styles: Vec<String>,
+    /// v92 (engine ADR 1394) — the character styles its runs hold, alike.
+    #[serde(default)]
+    pub character_styles: Vec<String>,
+    /// v92 (engine ADR 1394) — the cell's plain text, its paragraphs
+    /// joined by `\n` as a story's text reads; empty for an empty cell.
+    #[serde(default)]
+    pub text: String,
 }
 
 /// Cell fields that are the cell's place, content or style, not a
@@ -121,6 +135,14 @@ impl CanvasModel {
                         .filter(|s| !is_none_cell_style(s)),
                     region_cell_style: region.map(str::to_string),
                     overrides,
+                    paragraph_styles: held_styles(&cell.paragraphs, Family::Paragraph),
+                    character_styles: held_styles(&cell.paragraphs, Family::Character),
+                    text: cell
+                        .paragraphs
+                        .iter()
+                        .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect::<String>())
+                        .collect::<Vec<_>>()
+                        .join("\n"),
                 })
             })
             .collect();
@@ -137,6 +159,33 @@ impl CanvasModel {
             cells,
         })
     }
+}
+
+use paged_wire::StyleFamily as Family;
+
+/// The styles of `family` the paragraphs (their runs, for character
+/// styles) hold, as addresses, each once, in text order.
+fn held_styles(paragraphs: &[paged_model::Paragraph], family: Family) -> Vec<String> {
+    let ids = paragraphs.iter().flat_map(|p| match family {
+        Family::Paragraph => vec![p.paragraph_style.as_deref()],
+        _ => p
+            .runs
+            .iter()
+            .map(|r| r.character_style.as_deref())
+            .collect(),
+    });
+    let mut out: Vec<String> = Vec::new();
+    for id in ids.flatten() {
+        let address = paged_wire::Address::Style {
+            family,
+            id: id.to_string(),
+        }
+        .to_string();
+        if !out.contains(&address) {
+            out.push(address);
+        }
+    }
+    out
 }
 
 /// `CellStyle/$ID/[None]` and the empty ref: no cell style.

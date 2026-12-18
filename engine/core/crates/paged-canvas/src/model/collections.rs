@@ -753,6 +753,7 @@ impl CanvasModel {
             mut styles,
             asked,
             asked_runs,
+            uses,
             ..
         } = self.text_fonts();
         // Union in the styles the worker registered face bytes for, so
@@ -805,7 +806,7 @@ impl CanvasModel {
                 .as_ref()
                 .is_some_and(|s| s.font(family, None).is_some())
         };
-        let mut faces = self.face_resolutions(asked_runs);
+        let mut faces = self.face_resolutions(asked_runs, &uses);
         counts
             .into_iter()
             .map(|(family, reference_count)| {
@@ -832,7 +833,8 @@ impl CanvasModel {
     /// that style and the fallback face is not one), with that face: what a
     /// load alerts about.
     pub fn font_alerts(&self) -> Vec<crate::channel::FontAlert> {
-        self.face_resolutions(self.text_fonts().asked_runs)
+        let fonts = self.text_fonts();
+        self.face_resolutions(fonts.asked_runs, &fonts.uses)
             .into_iter()
             .flat_map(|(family, faces)| {
                 faces.into_iter().filter(|f| f.substituted).map(move |f| {
@@ -849,13 +851,17 @@ impl CanvasModel {
     }
 
     /// Each face the text asks of each family, and the face the build's
-    /// resolver sets it in (the face's own family and style names).
+    /// resolver sets it in (the face's own family and style names), with
+    /// where the text asks for it: its pages and its first use (protocol
+    /// 92, engine ADR 1394).
     fn face_resolutions(
         &self,
         asked: std::collections::BTreeMap<(String, Option<String>), u32>,
+        uses: &std::collections::BTreeMap<(String, Option<String>), FaceUses>,
     ) -> std::collections::BTreeMap<String, Vec<crate::channel::FontFaceResolution>> {
         use paged_renderer::AssetResolver as _;
         let resolver = self.asset_resolver();
+        let paragraph_pages = self.built.paragraph_pages();
         let mut named: HashMap<(usize, usize), (Option<String>, Option<String>)> = HashMap::new();
         let mut out: std::collections::BTreeMap<String, Vec<crate::channel::FontFaceResolution>> =
             std::collections::BTreeMap::new();
@@ -882,6 +888,19 @@ impl CanvasModel {
                 }
                 None => (None, None, true),
             };
+            let used = uses.get(&(family.clone(), style.clone()));
+            let mut pages: Vec<usize> = used
+                .map(|u| {
+                    u.paragraphs
+                        .iter()
+                        .filter_map(|(story, pi)| {
+                            paragraph_pages.get(story.as_str())?.get(pi).copied()
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            pages.sort_unstable();
+            pages.dedup();
             out.entry(family)
                 .or_default()
                 .push(crate::channel::FontFaceResolution {
@@ -890,6 +909,12 @@ impl CanvasModel {
                     resolved_style,
                     substituted,
                     runs,
+                    pages: pages
+                        .into_iter()
+                        .filter_map(|i| self.built.pages.get(i))
+                        .map(|p| p.id.as_str().to_string())
+                        .collect(),
+                    first_use: used.and_then(|u| u.first.clone()),
                 });
         }
         out
@@ -926,8 +951,24 @@ impl CanvasModel {
     /// The fonts the text asks for, read off every run of every story (its
     /// tables' cells and footnotes included).
     fn text_fonts(&self) -> TextFonts {
-        fn walk(scene: &Document, para: &paged_model::Paragraph, out: &mut TextFonts) {
+        /// `at`: the story, the body paragraph that holds `para` (itself,
+        /// or the one whose table or footnote does) and where `para`'s
+        /// text starts in the story's characters; `inner` for a cell's or
+        /// a note's paragraph, whose runs have no offset of their own in
+        /// the story and stand at their host paragraph's start.
+        fn walk(
+            scene: &Document,
+            para: &paged_model::Paragraph,
+            at: (&str, usize, u32),
+            inner: bool,
+            out: &mut TextFonts,
+        ) {
+            let (story, host, mut offset) = at;
             for run in &para.runs {
+                let here = offset;
+                if !inner {
+                    offset += run.text.chars().count() as u32;
+                }
                 let resolved = scene.resolved_run_attrs(para, run);
                 let Some(family) = resolved.font else {
                     out.unnamed += 1;
@@ -938,6 +979,12 @@ impl CanvasModel {
                 *out.asked_runs
                     .entry((family.clone(), style.clone()))
                     .or_default() += 1;
+                let uses = out.uses.entry((family.clone(), style.clone())).or_default();
+                uses.paragraphs.insert((story.to_string(), host));
+                uses.first.get_or_insert(crate::channel::FontUse {
+                    story_id: story.to_string(),
+                    offset: here,
+                });
                 out.asked
                     .entry(family.clone())
                     .or_default()
@@ -953,13 +1000,25 @@ impl CanvasModel {
                 .flat_map(|c| c.paragraphs.iter());
             let notes = para.footnotes.iter().flat_map(|f| f.paragraphs.iter());
             for inner in cells.chain(notes) {
-                walk(scene, inner, out);
+                walk(scene, inner, (story, host, at.2), true, out);
             }
         }
         let mut out = TextFonts::default();
         for story in &self.scene.stories {
-            for para in &story.story.paragraphs {
-                walk(&self.scene, para, &mut out);
+            let mut start = 0u32;
+            for (pi, para) in story.story.paragraphs.iter().enumerate() {
+                walk(
+                    &self.scene,
+                    para,
+                    (&story.self_id, pi, start),
+                    false,
+                    &mut out,
+                );
+                start += para
+                    .runs
+                    .iter()
+                    .map(|r| r.text.chars().count() as u32)
+                    .sum::<u32>();
             }
         }
         out
@@ -981,4 +1040,15 @@ struct TextFonts {
     unnamed: u32,
     /// Engine ADR 1389 — runs per family and asked style.
     asked_runs: std::collections::BTreeMap<(String, Option<String>), u32>,
+    /// Engine ADR 1394 — where the text asks for each family and style.
+    uses: std::collections::BTreeMap<(String, Option<String>), FaceUses>,
+}
+
+/// Where the text asks for one face: the body paragraphs that hold a run
+/// set in it (a cell's or a note's run counts for its host paragraph) and
+/// the first such run, in story order.
+#[derive(Default)]
+struct FaceUses {
+    paragraphs: std::collections::BTreeSet<(String, usize)>,
+    first: Option<crate::channel::FontUse>,
 }
