@@ -39,6 +39,8 @@
       "media.paged.slide.command.deleteSlide",
       "media.paged.slide.command.moveSlideUp",
       "media.paged.slide.command.moveSlideDown",
+      "media.paged.slide.command.moveSlideTo",
+      "media.paged.slide.command.showFonts",
       "media.paged.slide.command.importPptx",
       "media.paged.slide.command.exportPptx",
       "media.paged.slide.command.previousSlide",

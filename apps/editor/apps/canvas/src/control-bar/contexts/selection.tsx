@@ -42,7 +42,12 @@ import { defineMessages, t, useStrings } from "@paged-media/strings";
 import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
 
 import { usePagePosition } from "../../panels/geometry/page-position";
-import { GeometryField, LinkControl, OriginControl } from "../geometry";
+import {
+  GeometryField,
+  LinkControl,
+  OriginControl,
+  RotationField,
+} from "../geometry";
 import { BarButton, BarReadout, PaintControl } from "./kit";
 import { OB } from "./messages";
 import { barContribution, type BarContribution } from "./types";
@@ -106,6 +111,11 @@ function LocalSize() {
       {r ? formatLengthPair(r.width, r.height, unit) : "—"}
     </BarReadout>
   );
+}
+
+/** The rotation turns one object about the reference point (18.16). */
+function Rotation() {
+  return <RotationField bareLabel testId="paged.layout.rotation" />;
 }
 
 /** The box it covers on the page: what a turn changes (09.07). */
@@ -227,6 +237,8 @@ export function selectionContribution(): BarContribution {
     c("rotation", "rotationOpacity", t(HC.rotation), OBJECT, {
       type: "angle",
       property: "frameRotationAngle",
+      minWidth: 72,
+      render: Rotation,
     }),
     c("stroke", "stroke", t(HC.stroke), OBJECT, {
       type: "number",

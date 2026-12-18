@@ -137,6 +137,26 @@ and survives a control that fails.
   recovery of an image session through Reload controls (09.77), Library and Import on the
   empty bar, and drag to reorder.
 
+## Amendment (2026-12-18): Rotation turns about the reference point; Customize quick controls
+
+Amended 2026-12-18: the bar's Rotation (`paged.layout.rotation`, and the cockpit bar's angle)
+is one field, `RotationField` (`apps/canvas/src/control-bar/geometry.tsx`), that turns one item
+about the shared reference point as the Transform panel does (ADR 256, amendment of the same
+date). The Control panel is titled Customize quick controls (Control stays a finder alias): its
+body under Direct Layout is this bar's Customize, the one arrangement the bar reads (22.05); see
+ADR 1248.
+
+## Amendment (2026-12-18): the Prepress and Export bars' check and targets (09.72–09.74)
+
+Amended 2026-12-18: the Prepress bar says Check failed and offers Retry when the job's check
+fails, and names a report that no longer holds as the last result (its revision, job, standard
+and pages), never as current (09.72). The Export bar exports what its target pills choose:
+for the PDF job its main action is the next step, Review issue while a finding of a current
+check stands, else Export PDF…, and switching targets writes nothing and keeps the job (09.73);
+for page images it states the files, their pixel size and whether their names are unique before
+the batch is enabled, with the Export inspector's settings, plan (`imageExportPlan`) and run, and
+a name two pages share refuses the batch, named (09.74). See ADR 1248.
+
 ## Evidence
 
 `packages/shell/test/chrome/control-bar/bar-layout.test.ts` (the four widths, German labels,
@@ -148,6 +168,9 @@ More and its draft, Customize with Fractions, the pin door, the boundary, the ta
 `apps/canvas/test/panels/reference-point-r04.dom.test.tsx`;
 `apps/canvas/test/control-bar/cross-surface.dom.test.tsx`;
 `apps/canvas/test/panels/control-panel.dom.test.tsx`;
+`apps/canvas/test/panels/transform-pivot.dom.test.tsx` (DL-18.16, DL-22.05);
+`apps/canvas/test/panels/check-results.dom.test.tsx` (DL-09.72);
+`apps/canvas/test/panels/export-bar.dom.test.tsx` (DL-09.73, DL-09.74);
 `packages/tools/test/free-transform-tool.test.ts`;
 `platform/extensions/packages/plugin-sdk/test/control-doors.spec.ts`.
 

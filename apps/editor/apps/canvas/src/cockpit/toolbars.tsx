@@ -64,6 +64,8 @@ import {
   printStandardReason,
   formatWords,
   pagesWords,
+  useCanvasClient,
+  useCollection,
   useContentSelection,
   useDocument,
   useDocumentMeta,
@@ -73,10 +75,18 @@ import {
   type ModeToolbarProps,
 } from "@paged-media/shell";
 
-import { setSelectedExportTarget } from "../panels/output/export-targets";
+import {
+  imageExportPlan,
+  reportImageExport,
+  runImageExport,
+  setSelectedExportTarget,
+  useImageSettings,
+  useSelectedExportTarget,
+} from "../panels/output/export-targets";
 import { useJobCheck, useRevealFinding } from "../panels/output/job-check";
 import { useObjectNames } from "../panels/output/object-names";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { artboardNameOf, type PageSummaryLike } from "@paged-media/tools";
 
 const M = defineMessages("app.cockpitToolbars", {
   soon: "soon",
@@ -116,7 +126,6 @@ const M = defineMessages("app.cockpitToolbars", {
   compareVersions: "Compare versions",
   exportPdfTitle: "Export a print PDF (PDF/X-4)",
   exportPdf: "Export PDF…",
-  pageImagesTitle: "Set up page-image (PNG) export in the Export Center",
   pageImages: "Page images",
   web: "Web",
   pdfJob: "PDF job",
@@ -125,6 +134,19 @@ const M = defineMessages("app.cockpitToolbars", {
   reviewFinding: "Open Preflight at the first finding: {finding} ({where})",
   checkFirst: "Check the job before reviewing its findings",
   exportBlocked: "Export blocked",
+  lastResultBasis: "Last result: {line}",
+  pdfTarget: "PDF",
+  pdfTargetTitle: "Export the PDF job",
+  imagesTargetTitle: "Export pages as images",
+  imagePlan: "{count, plural, one {# file} other {# files}} · {w} × {h} px",
+  imagePlanMixed:
+    "{count, plural, one {# file} other {# files}} · {sizes} sizes, {w} × {h} px first",
+  imageNamesUnique: "Names unique",
+  imageNamesCollide: "{name} would be written twice",
+  imageRangeNone: "The range names no page",
+  exportImages: "Export {count, plural, one {# image} other {# images}}",
+  exportImagesTitle:
+    "Write the planned files; nothing is written while two would share a name",
 });
 
 // ── tiny shared primitives (kit Pill/Chip styling) ─────────────
@@ -408,24 +430,46 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
   const { errors, warnings } = findingCounts(view.result?.findings ?? null);
   const hasRun = view.result !== null;
   const stale = view.status !== "current";
-  const issueLabel = !hasRun
-    ? strings.t(M.preflight)
-    : stale
-      ? strings.t(M.changedSinceCheck)
-      : errors > 0
-        ? strings.t(M.errors, { count: errors })
-        : warnings > 0
-          ? strings.t(M.warnings, { count: warnings })
-          : strings.t(M.noIssues);
-  const issueDot = !hasRun
-    ? "var(--status-draft)"
-    : stale
-      ? "var(--status-review)"
-      : errors > 0
-        ? "var(--status-error)"
-        : warnings > 0
-          ? "var(--status-review)"
-          : "var(--status-approved)";
+  // Direct Layout 09.72: a failed run says so (and offers Retry) whatever
+  // an earlier run found; it never falls back to that earlier pass.
+  const failed = view.status === "failed";
+  const issueLabel = failed
+    ? strings.t(CHECK.failedShort)
+    : !hasRun
+      ? strings.t(M.preflight)
+      : stale
+        ? strings.t(M.changedSinceCheck)
+        : errors > 0
+          ? strings.t(M.errors, { count: errors })
+          : warnings > 0
+            ? strings.t(M.warnings, { count: warnings })
+            : strings.t(M.noIssues);
+  const issueDot = failed
+    ? "var(--status-error)"
+    : !hasRun
+      ? "var(--status-draft)"
+      : stale
+        ? "var(--status-review)"
+        : errors > 0
+          ? "var(--status-error)"
+          : warnings > 0
+            ? "var(--status-review)"
+            : "var(--status-approved)";
+  // The report kept while it no longer holds: its revision, job, standard
+  // and pages, so it reads as the earlier result it is.
+  const basis =
+    view.result && stale && meta
+      ? strings.t(M.lastResultBasis, {
+          line: strings.t(CHECK.checkedLine, {
+            revision: view.result.revision,
+            job: [
+              ...(view.result.job.name ? [view.result.job.name] : []),
+              formatWords(view.result.job.format),
+            ].join(" · "),
+            pages: pagesWords(strings, view.result.job.range, meta.pageCount),
+          }),
+        })
+      : null;
 
   // Validate checks the output job through the REAL PDF pipeline; the
   // result lands in the check-result store the Preflight panel, Health
@@ -488,9 +532,11 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
       >
         {running
           ? strings.t(M.validating)
-          : hasRun
-            ? strings.t(CHECK.recheck)
-            : strings.t(M.validate)}
+          : failed
+            ? strings.t(CHECK.retry)
+            : hasRun
+              ? strings.t(CHECK.recheck)
+              : strings.t(M.validate)}
       </Chip>
       {/* The count opens the first finding's object (the brief's 09.71). */}
       <Chip
@@ -506,7 +552,7 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
         disabled={first === null}
         onClick={first !== null ? () => reveal(findings[first]!) : undefined}
       >
-        {issueLabel}
+        <span data-prepress-check={view.status}>{issueLabel}</span>
         <span
           data-prepress-issue-dot
           style={{
@@ -517,6 +563,19 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
           }}
         />
       </Chip>
+      {basis && (
+        <span
+          data-check-basis=""
+          className="pg-ui-xs pg-value"
+          style={{
+            marginLeft: 6,
+            whiteSpace: "nowrap",
+            color: "var(--pg-text-secondary)",
+          }}
+        >
+          {basis}
+        </span>
+      )}
       <Sep />
       <Chip
         icon="ui-eye"
@@ -587,6 +646,10 @@ export function ExportToolbar(_props: ModeToolbarProps) {
   const meta = useDocumentMeta();
   const { handle } = useDocument();
   const { spec, view, blockers } = useJobCheck();
+  // Direct Layout 09.73 / 09.74: the bar exports what the target pills
+  // choose. Switching writes nothing and keeps the PDF job as it is.
+  const selected = useSelectedExportTarget();
+  const images = selected === "image";
   const pdf = usePanelRaise("paged.preflight");
   const { errors, warnings } = findingCounts(view.result?.findings ?? null);
   const issues = errors + warnings;
@@ -611,74 +674,200 @@ export function ExportToolbar(_props: ModeToolbarProps) {
         : view.status === "failed"
           ? strings.t(CHECK.failedShort)
           : strings.t(CHECK.notChecked);
-  // The image/IDML run actions live in the Export Center; the pills
-  // select the target so the centre + inspector switch to it (the
-  // live cross-panel store), the canonical "pick what to export"
-  // gesture. PDF is one click further — the dialog owns its form.
+  // The next step is the main action: with an unresolved finding of a
+  // current check, Review issue; else Export PDF… (09.73).
+  const review = view.status === "current" && issues > 0;
   return (
     <>
       <Chip
         icon="ui-export"
-        primary
-        testId="export-pdf"
-        disabled={!meta}
-        title={strings.t(M.exportPdfTitle)}
-        onClick={() => notifyExportPdfDialog(scope, "open")}
+        testId="export-target-pdf"
+        on={!images}
+        title={strings.t(M.pdfTargetTitle)}
+        onClick={() => setSelectedExportTarget(scope, "pdf-x4")}
       >
-        {strings.t(M.exportPdf)}
+        {strings.t(M.pdfTarget)}
       </Chip>
-      {spec && meta && (
-        <span
-          data-export-pdf-job=""
-          data-check-status={view.status}
-          data-job-blocked={blockers.length > 0 ? "" : undefined}
-          className="pg-ui-xs pg-value"
-          title={strings.t(M.pdfJob)}
-          style={{ marginLeft: 8, whiteSpace: "nowrap" }}
-        >
-          {spec.name ? `${spec.name} · ` : ""}
-          {formatWords(spec.format)}
-          {" · "}
-          {pagesWords(strings, spec.range, meta.pageCount)}
-          {" · "}
-          {spec.profile ?? strings.t(CHECK.noProfile)}
-          {" · "}
-          {blockers.length > 0 ? strings.t(M.exportBlocked) : status}
-        </span>
-      )}
-      <Chip
-        icon="ui-warn"
-        testId="export-review-issue"
-        disabled={!pdf.raise || view.result === null || issues === 0}
-        title={
-          view.result === null
-            ? strings.t(M.checkFirst)
-            : firstFinding
-              ? strings.t(M.reviewFinding, {
-                  finding: firstFinding.message,
-                  where: firstWhere ?? "",
-                })
-              : strings.t(M.reviewIssueTitle)
-        }
-        onClick={pdf.raise}
-      >
-        {strings.t(M.reviewIssue)}
-      </Chip>
-      <Sep />
       <Chip
         icon="ui-page"
         testId="export-image"
+        on={images}
         disabled={!handle}
-        title={strings.t(M.pageImagesTitle)}
+        title={strings.t(M.imagesTargetTitle)}
         onClick={() => setSelectedExportTarget(scope, "image")}
       >
         {strings.t(M.pageImages)}
       </Chip>
+      <Sep />
+      {images ? (
+        <PageImagesBar />
+      ) : (
+        <span data-export-next={review ? "review-issue" : "export-pdf"}>
+          <Chip
+            icon="ui-export"
+            primary={!review}
+            testId="export-pdf"
+            disabled={!meta}
+            title={strings.t(M.exportPdfTitle)}
+            onClick={() => notifyExportPdfDialog(scope, "open")}
+          >
+            {strings.t(M.exportPdf)}
+          </Chip>
+          {spec && meta && (
+            <span
+              data-export-pdf-job=""
+              data-check-status={view.status}
+              data-job-blocked={blockers.length > 0 ? "" : undefined}
+              className="pg-ui-xs pg-value"
+              title={strings.t(M.pdfJob)}
+              style={{ marginLeft: 8, marginRight: 8, whiteSpace: "nowrap" }}
+            >
+              {spec.name ? `${spec.name} · ` : ""}
+              {formatWords(spec.format)}
+              {" · "}
+              {pagesWords(strings, spec.range, meta.pageCount)}
+              {" · "}
+              {spec.profile ?? strings.t(CHECK.noProfile)}
+              {" · "}
+              {blockers.length > 0 ? strings.t(M.exportBlocked) : status}
+            </span>
+          )}
+          <Chip
+            icon="ui-warn"
+            primary={review}
+            testId="export-review-issue"
+            disabled={!pdf.raise || view.result === null || issues === 0}
+            title={
+              view.result === null
+                ? strings.t(M.checkFirst)
+                : firstFinding
+                  ? strings.t(M.reviewFinding, {
+                      finding: firstFinding.message,
+                      where: firstWhere ?? "",
+                    })
+                  : strings.t(M.reviewIssueTitle)
+            }
+            onClick={pdf.raise}
+          >
+            {strings.t(M.reviewIssue)}
+          </Chip>
+        </span>
+      )}
       {/* IDML export moved to the paged.publish plugin exporter (ADR-022
           Phase 5) — it lives in the Export Center's plugin-exporters section,
           so there's no built-in IDML target chip here anymore. */}
       <Sep />
       <Soon icon="ui-web">{strings.t(M.web)}</Soon>
     </>
+  );
+}
+
+/** The page-image target on the Export bar (Direct Layout 09.74): what the
+ *  batch will write before it is enabled — the files, their pixel size,
+ *  whether their names are unique — and the export itself, refused while
+ *  two pages would share a name (the collision named). The settings are
+ *  the Export inspector's (`useImageSettings`), the plan and the run the
+ *  same functions. */
+function PageImagesBar() {
+  const scope = useEditorScope();
+  const strings = useStrings();
+  const client = useCanvasClient();
+  const meta = useDocumentMeta();
+  const { handle } = useDocument();
+  const image = useImageSettings();
+  const pages = useCollection<PageSummaryLike>("pages");
+  const [running, setRunning] = useState(false);
+  if (!handle) return null;
+  const pageNames = pages
+    ? handle.pageIds.map((id) => {
+        const p = pages.find((page) => page.selfId === id);
+        return p ? artboardNameOf(p) : null;
+      })
+    : null;
+  const activePageIndex = Math.max(
+    0,
+    meta?.activePage ? handle.pageIds.indexOf(meta.activePage) : 0,
+  );
+  const plan = imageExportPlan({
+    pageIds: handle.pageIds,
+    pageSizesPt: handle.pageSizesPt,
+    settings: image,
+    activePageIndex,
+    baseName: meta?.documentName,
+    pageNames,
+  });
+  const files = plan.files;
+  const sizes = new Set(files.map((f) => `${f.widthPx}x${f.heightPx}`));
+  const first = files[0];
+  const run = async () => {
+    setRunning(true);
+    const result = await runImageExport(client, {
+      pageIds: handle.pageIds,
+      pageSizesPt: handle.pageSizesPt,
+      settings: image,
+      activePageIndex,
+      baseName: meta?.documentName,
+      pageNames: pageNames ?? undefined,
+    }).catch((err: unknown) => ({
+      error: err instanceof Error ? err.message : String(err),
+    }));
+    reportImageExport(scope, image, result, handle.pageIds.length);
+    setRunning(false);
+  };
+  return (
+    <span data-export-next="export-images">
+      <Chip
+        icon="ui-export"
+        primary
+        testId="export-images-run"
+        disabled={running || plan.refused !== undefined || files.length === 0}
+        title={strings.t(M.exportImagesTitle)}
+        onClick={() => void run()}
+      >
+        {strings.t(M.exportImages, { count: files.length })}
+      </Chip>
+      <span
+        data-export-image-bar-plan=""
+        className="pg-ui-xs pg-value"
+        style={{ marginLeft: 8, whiteSpace: "nowrap" }}
+      >
+        {plan.refused === "range"
+          ? strings.t(M.imageRangeNone)
+          : first
+            ? sizes.size > 1
+              ? strings.t(M.imagePlanMixed, {
+                  count: files.length,
+                  sizes: sizes.size,
+                  w: first.widthPx,
+                  h: first.heightPx,
+                })
+              : strings.t(M.imagePlan, {
+                  count: files.length,
+                  w: first.widthPx,
+                  h: first.heightPx,
+                })
+            : null}
+      </span>
+      {files.length > 0 && (
+        <span
+          data-export-image-bar-names={
+            plan.refused === "names" ? "collide" : "unique"
+          }
+          className="pg-ui-xs"
+          style={{
+            marginLeft: 8,
+            whiteSpace: "nowrap",
+            color:
+              plan.refused === "names"
+                ? "var(--status-error)"
+                : "var(--pg-text-secondary)",
+          }}
+        >
+          {plan.refused === "names"
+            ? strings.t(M.imageNamesCollide, { name: plan.collisions[0]! })
+            : strings.t(M.imageNamesUnique)}
+        </span>
+      )}
+    </span>
   );
 }

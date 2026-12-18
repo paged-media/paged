@@ -134,8 +134,9 @@ export const FILES = defineMessages("sheet.files", {
 
 /** The Sheet properties panel's sections. */
 export const PROPERTIES = defineMessages("sheet.properties", {
-  cell: "Cell",
-  range: "Selected range",
+  cell: "Active cell",
+  range: "Selection",
+  rangeDetail: "{range} · {count, plural, one {# cell} other {# cells}" + "}",
   sheet: "Sheet",
   workbook: "Workbook",
   namedRange: "Named range",

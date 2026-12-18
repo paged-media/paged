@@ -65,7 +65,9 @@ async function target(c: StyleApplyCase, h: H): Promise<string> {
   if (c.scope === "content") {
     const [start, end] = c.range ?? [8, 8];
     await h.selectText(h.scene.storyId, start, end);
-    return `storyRange:${h.scene.storyId}@${start}..${end}`;
+    // A caret names its paragraph, the first (extensions ADR 1115).
+    const paragraph = start === end ? "#0" : "";
+    return `storyRange:${h.scene.storyId}@${start}..${end}${paragraph}`;
   }
   await h.select([h.scene.rect]);
   return addr(h.scene.rect);

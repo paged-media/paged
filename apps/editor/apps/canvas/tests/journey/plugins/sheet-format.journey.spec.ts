@@ -80,7 +80,7 @@ test.describe("journey · paged.sheet cell formatting", () => {
     // section points there.
     await section.locator("[data-sheet-open-properties]").click();
     const range = page.locator(
-      `[data-schema-panel="${PROPERTIES_PANEL}"] [data-schema-section="Selected range"]`,
+      `[data-schema-panel="${PROPERTIES_PANEL}"] [data-schema-section="Selection"]`,
     );
     await expect(range).toBeVisible({ timeout: 10_000 });
     const bold = range.locator(

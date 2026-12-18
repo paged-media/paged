@@ -46,5 +46,14 @@ export type {
   PanelSchemaWidgetRow as ShellPanelSchemaWidgetRow,
   PanelSchemaPropertyRow as ShellPanelSchemaPropertyRow,
   PropertyFieldAddress as ShellPropertyFieldAddress,
+  // Schema v1.3 (additive) — renderer v2.
+  SchemaText as ShellSchemaText,
+  SchemaNumber as ShellSchemaNumber,
+  SchemaListSearch as ShellSchemaListSearch,
+  SchemaListFilter as ShellSchemaListFilter,
+  SchemaCommandSpec as ShellSchemaCommandSpec,
+  SchemaChoice as ShellSchemaChoice,
+  PanelSchemaHeader as ShellPanelSchemaHeader,
+  PanelSchemaArrange as ShellPanelSchemaArrange,
 } from "./schema-panel-types";
 export { isPropertyRow as isShellPropertyRow } from "./schema-panel-types";

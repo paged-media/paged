@@ -286,15 +286,25 @@ describe("Object/Transform panel: every control writes the selection", () => {
     expect(byLabel(h, "opacity").value).toBe("40 %");
   });
 
-  test("Rotation: typing 30 into the dial writes frameRotationAngle", async () => {
+  test("Rotation: typing 30 into the dial writes frameRotationAngle and turns the frame about the reference point, in one batch", async () => {
     covers("panel:paged.object-transform");
     const h = await mount();
     await h.select([h.scene.rect]);
     const from = h.mark();
     await typeRotation(h, "30");
-    expect(h.mutations(from)).toEqual([
-      set(addr(h.scene.rect), "frameRotationAngle", len(30)),
-    ] as never);
+    // DL-18.16: the angle, and the transform that keeps the reference
+    // point (top-left by default) where it was.
+    const sent = h.mutations(from) as unknown as Array<{
+      op: string;
+      args: { ops: Array<{ op: string; args: Record<string, unknown> }> };
+    }>;
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.op).toBe("batch");
+    expect(sent[0]!.args.ops[0]).toEqual(
+      set(addr(h.scene.rect), "frameRotationAngle", len(30)) as never,
+    );
+    expect(sent[0]!.args.ops[1]!.op).toBe("moveFrame");
+    expect(sent[0]!.args.ops[1]!.args.frameId).toBe(h.scene.rect.id);
     const read = (await h.get(addr(h.scene.rect), "frameRotationAngle")) as {
       value: number;
     };

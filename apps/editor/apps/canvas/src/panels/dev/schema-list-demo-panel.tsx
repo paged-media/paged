@@ -40,8 +40,15 @@
 //     command lane does something real, never fake-interactive.
 //
 // Driven end-to-end by tests/e2e/schema-list-panel.spec.ts.
+//
+// DL-23.03 (ADR 1248): the panel names its target first — Stroke or Fill,
+// the production Swatches panel's words — and the list's search finds a
+// test swatch. The arrows move the row highlight and Enter applies the
+// highlighted swatch to the named target: the target's action is the
+// list's `primary` one (schema v1.3), so the keyboard runs the same write
+// the button does.
 
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import {
   CatalogRegistryProvider,
@@ -70,6 +77,8 @@ import { mutateReported } from "@paged-media/shell";
 export const SCHEMA_LIST_DEMO_PANEL_ID = "paged.schema-list-demo";
 export const DEMO_APPLY_STROKE_COMMAND = "paged.demo.applySwatchStroke";
 const SELECTED_BINDING = "demo.selectedSwatch";
+/** True while the target is Fill; Stroke otherwise (the default). */
+const TARGET_FILL_BINDING = "demo.targetFill";
 
 // In the editor's scope: the panel's published-bindings store survives dock
 // tab close/reopen (selection state is UI state, not document state).
@@ -85,6 +94,8 @@ const M = defineMessages("app.schemaListDemoPanel", {
   selected: "Selected",
   rowSelected: "swatch row selected",
   applyStroke: "Apply swatch to stroke (schema demo)",
+  target: "Target",
+  find: "Find a test swatch",
 });
 
 // The palette shows a command's category through `commandCategory.<cat>`;
@@ -109,6 +120,7 @@ const demoSchema = (strings: Strings): ShellPanelSchema => ({
             secondaryField: "kind",
             idField: "selfId",
             selectionBinding: SELECTED_BINDING,
+            search: { placeholder: strings.t(M.find) },
             actions: [
               {
                 label: strings.t(M.fill),
@@ -117,10 +129,13 @@ const demoSchema = (strings: Strings): ShellPanelSchema => ({
                   path: "frameFillColor",
                   valueType: "colorRef",
                 },
+                // Enter applies to the named target (v1.3).
+                primary: { bind: TARGET_FILL_BINDING },
               },
               {
                 label: strings.t(M.stroke),
                 action: { kind: "command", command: DEMO_APPLY_STROKE_COMMAND },
+                primary: { bind: TARGET_FILL_BINDING, negate: true },
               },
             ],
           },
@@ -177,8 +192,45 @@ export function SchemaListDemoPanel() {
     return () => handle.dispose();
   }, [registries, client]);
 
+  const targetFill = useSyncExternalStore(
+    (on) => {
+      const sub = demoBindings.onDidChange((name) => {
+        if (name === TARGET_FILL_BINDING) on();
+      });
+      return () => sub.dispose();
+    },
+    () => demoBindings.get(TARGET_FILL_BINDING) === true,
+  );
+  const setTarget = (fill: boolean) =>
+    demoBindings.publish(TARGET_FILL_BINDING, fill);
+
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
+      <div
+        role="group"
+        aria-label={strings.t(M.target)}
+        className="flex gap-[4px] px-3 pt-3"
+        data-demo-target={targetFill ? "fill" : "stroke"}
+      >
+        {[false, true].map((fill) => (
+          <button
+            key={fill ? "fill" : "stroke"}
+            type="button"
+            aria-pressed={targetFill === fill}
+            data-demo-target-option={fill ? "fill" : "stroke"}
+            className="cursor-pointer rounded-[6px] border px-[8px] text-[11px] leading-[22px]"
+            style={{
+              borderColor: "var(--pg-border)",
+              background:
+                targetFill === fill ? "var(--selected-bg)" : "var(--pg-bg)",
+              color: "var(--pg-fg)",
+            }}
+            onClick={() => setTarget(fill)}
+          >
+            {strings.t(fill ? M.fill : M.stroke)}
+          </button>
+        ))}
+      </div>
       <SchemaPanelRenderer
         schema={demoSchema(strings)}
         bindings={demoBindings}
