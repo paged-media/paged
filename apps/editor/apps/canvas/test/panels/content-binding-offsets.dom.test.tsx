@@ -28,10 +28,23 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Mutation, Value } from "@paged-media/client";
-import { useBindings, useObjectProperty } from "@paged-media/shell";
+import {
+  stepsFromObjectWrite,
+  toPagedScript,
+  useBindings,
+  useObjectProperty,
+  type PagedAction,
+} from "@paged-media/shell";
 
 import { ParagraphPanel } from "../../src/panels/type/paragraph-panel";
-import { apply, TEXT, textScene, type SceneBuilder } from "./fixtures";
+import {
+  apply,
+  TEXT,
+  tableScene,
+  textScene,
+  type SceneBuilder,
+  type TableScene,
+} from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);
@@ -190,6 +203,19 @@ describe("content-scope bindings count story characters", () => {
     expect(shown(h, "bindings")).toBe("CenterAlign");
   });
 
+  test("useObjectProperty: a caret at the end of the second paragraph writes the second, not the third", async () => {
+    const h = await mount(JUSTIFY);
+    await h.caret(h.scene.storyId, END_OF_SECOND);
+    await h.act(() => latest.object!.commit!("CenterAlign"));
+    expect(await engineValue(h, at(h, CHAR_IN.second), JUSTIFY)).toBe(
+      "CenterAlign",
+    );
+    expect(await engineValue(h, at(h, CHAR_IN.third), JUSTIFY)).not.toBe(
+      "CenterAlign",
+    );
+    expect(shown(h, "object")).toBe("CenterAlign");
+  });
+
   test("a range in the third paragraph sizes exactly its characters", async () => {
     const h = await mount("characterFontSize");
     await h.selectText(h.scene.storyId, THIRD[0], THIRD[1]);
@@ -206,6 +232,121 @@ describe("content-scope bindings count story characters", () => {
     expect(await size(26, 27)).not.toBe(30);
     expect(await size(32, 33)).not.toBe(30);
     expect(shown(h, "bindings")).toBe("30");
+  });
+});
+
+/** An action recorded over the text selection, as its `paged.*` script,
+ *  run in the engine's script runtime with the selection where it is. */
+async function runAsScript(h: H, path: string, value: unknown) {
+  const text = "storyRange:recorded@0..1";
+  const steps = stepsFromObjectWrite(
+    [{ address: text, path, value }],
+    () => "Set",
+    { selection: { elements: [], text }, context: null },
+  );
+  const action: PagedAction = {
+    id: "act_offsets",
+    name: "Offsets",
+    createdAt: 0,
+    steps,
+    uncaptured: { gestures: 0, directEdits: 0 },
+    includeDocumentBound: false,
+  };
+  const source = toPagedScript(action, (c) => c);
+  const reply = (await h.client.send({
+    kind: "executeScript",
+    payload: { source },
+  } as never)) as { kind: string; payload: { error: string | null } };
+  await h.settle();
+  expect(reply.payload.error).toBeNull();
+}
+
+describe("an action's paged.* script (editor ADR 1240)", () => {
+  test("its text selection is the caret's paragraph in story characters", async () => {
+    const h = await mount(JUSTIFY);
+    await h.caret(h.scene.storyId, IN_THIRD);
+    await runAsScript(h, JUSTIFY, "CenterAlign");
+    expect(await engineValue(h, at(h, CHAR_IN.third), JUSTIFY)).toBe(
+      "CenterAlign",
+    );
+    expect(await engineValue(h, at(h, CHAR_IN.fourth), JUSTIFY)).not.toBe(
+      "CenterAlign",
+    );
+  });
+
+  test("a caret at the end of the second paragraph names the second", async () => {
+    const h = await mount(JUSTIFY);
+    await h.caret(h.scene.storyId, END_OF_SECOND);
+    await runAsScript(h, JUSTIFY, "CenterAlign");
+    expect(await engineValue(h, at(h, CHAR_IN.second), JUSTIFY)).toBe(
+      "CenterAlign",
+    );
+    expect(await engineValue(h, at(h, CHAR_IN.third), JUSTIFY)).not.toBe(
+      "CenterAlign",
+    );
+  });
+
+  test("a range in the third paragraph sizes exactly its characters", async () => {
+    const h = await mount("characterFontSize");
+    await h.selectText(h.scene.storyId, THIRD[0], THIRD[1]);
+    await runAsScript(h, "characterFontSize", 30);
+    const size = (start: number, end: number) =>
+      engineValue(
+        h,
+        `storyRange:${h.scene.storyId}@${start}..${end}`,
+        "characterFontSize",
+      );
+    expect(await size(27, 32)).toBe(30);
+    expect(await size(26, 27)).not.toBe(30);
+    expect(await size(32, 33)).not.toBe(30);
+  });
+});
+
+/** A 2 × 2 table whose cell (0, 1) holds "Cell text". */
+const cellText: SceneBuilder<TableScene> = async (ctx) => {
+  const scene = await tableScene(ctx);
+  await apply(ctx.client, {
+    op: "insertText",
+    args: {
+      storyId: scene.tableStoryId,
+      offset: 0,
+      text: "Cell text",
+      cell: { tableId: scene.tableId, row: 0, col: 1 },
+    },
+  } as Mutation);
+  return scene;
+};
+
+describe("a selection inside a table cell", () => {
+  test("useObjectProperty sizes the cell's own selected characters", async () => {
+    const h = (await mountPanel(probe("characterFontSize"), {
+      id: "test.content-binding",
+      scene: cellText,
+    })) as unknown as PanelHarness<TableScene>;
+    const { tableStoryId: story, tableId } = h.scene;
+    const cell = { tableId, row: 0, col: 1 };
+    // "Cell" selected in the cell.
+    await h.act(() =>
+      h.paged.contentSelection.setContentSelection({
+        storyId: story,
+        start: 0,
+        end: 4,
+        affinity: false,
+        cell,
+      }),
+    );
+    await h.settle();
+    expect(latest.object!.commit).toBeDefined();
+    await h.act(() => latest.object!.commit!(30));
+    const size = (start: number, end: number) =>
+      engineValue(
+        h as never,
+        `storyRange:${story}@${tableId}/0,1@${start}..${end}`,
+        "characterFontSize",
+      );
+    expect(await size(0, 4)).toBe(30);
+    expect(await size(4, 9)).not.toBe(30);
+    expect(shown(h as never, "object")).toBe("30");
   });
 });
 

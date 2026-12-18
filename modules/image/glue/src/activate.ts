@@ -88,7 +88,7 @@ import {
   makeContentAwareMoveGesture,
   makeRemoveGesture,
 } from "./retouch-tools";
-import { makeCloneSourcePanel } from "./panels/sections/retouch-sections";
+import { makeCloneSourcePanel } from "./panels/sections/clone-source-panel";
 import {
   bindRetouchToolSettings,
   retouchToolOptionFields,
@@ -474,7 +474,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: PANEL_ID,
     title: t(CMD.image),
     icon: "panel-canvas",
-    component: makeImagePanel(session),
+    component: makeImagePanel(session, host),
     defaultDock: "right",
   });
   // WP5.8 — the Clone Source panel (five sources, transform, overlay).
@@ -482,7 +482,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: CLONE_SOURCE_PANEL_ID,
     title: t(CMD.cloneSource),
     icon: "panel-canvas",
-    component: makeCloneSourcePanel(session),
+    component: makeCloneSourcePanel(session, host),
     defaultDock: "right",
   });
 
@@ -1819,18 +1819,18 @@ export function activate(host: BundleHost): BundleHandle {
     },
   });
 
-  // BRUSH PRESETS — the `.abr` reader's only caller, and the reason it
-  // survives dead-code elimination in the shipped wasm at all. Reads
-  // through `shell.pickFile@1` (the same READ door the importer uses);
-  // `.abr` carries parameters, not pixels, so nothing is ingested and
-  // no handle is retained.
+  // BRUSH PRESETS — loading an `.abr` adds its presets to the one brush
+  // library the Brush Presets panel browses (Direct Layout 25.05), as
+  // Import there does. Reads through `shell.pickFile@1`; `.abr` carries
+  // parameters, not pixels, so nothing is ingested and no handle is
+  // retained.
   command({
     id: "media.paged.image.command.loadBrushLibrary",
     title: t(CMD.loadBrushLibraryAbr),
     category: "Image",
-    handler: () => {
-      host.shell.openPanel(PANEL_ID);
-      void session.pickBrushLibrary();
+    handler: async () => {
+      host.shell.openPanel(BRUSH_PRESETS_PANEL_ID);
+      await session.importBrushPresets();
     },
   });
 

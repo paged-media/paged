@@ -39,6 +39,7 @@
 
 import type {
   BundleHost,
+  ElementId,
   PanelProps,
   SwatchSummary,
 } from "@paged-media/plugin-api";
@@ -55,6 +56,10 @@ import {
   selectedLivePaintGroup,
   type LivePaintRecipe,
 } from "../commands/live-paint";
+import {
+  livePaintFillOutline,
+  livePaintRegenerateLoss,
+} from "../commands/live-paint-preview";
 import { getLivePaintFill, setLivePaintFill } from "../handlers/live-paint";
 import { linkIndex } from "../link-index";
 import { usePanelReload } from "./use-panel-reload";
@@ -64,6 +69,7 @@ import {
   font,
   Refusal,
   useActionFeedback,
+  useConfirm,
 } from "@paged-media/panel-kit";
 import { RecipeAutoUpdateToggle } from "./recipe-auto-update-toggle";
 import { PanelIntro } from "./panel-parts";
@@ -91,13 +97,29 @@ const M = defineMessages("draw.livePaintPanel", {
   releaseHint:
     "Stop tracking this group; the paths and the filled areas stay as ordinary artwork",
   release: "Release",
-  area: "Area {n}",
+  area: "Region {n}",
   noFill: "No fill",
-  selectAreaHint: "Select this area's fill",
+  selectAreaHint: "Select this region's fill",
   select: "Select",
-  deleteAreaHint: "Delete this area's fill",
-  delete: "Delete",
+  deleteAreaHint: "Remove this region's fill",
+  delete: "Remove fill",
   title: "Live paint",
+  focusHint:
+    "Focus or point at a region to outline it on the page; the selection stays as it is.",
+  removeQuestion: "Remove the fill of {region}?",
+  removeDetails:
+    "Undo puts the shape back, but not into the group's record, so the next Regenerate removes it.",
+  removeAction: "Remove fill",
+  releaseQuestion: "Release {name}?",
+  releaseDetails:
+    "The paths and fills stay as ordinary artwork. Undo cannot restore the group's record.",
+  releaseAction: "Release",
+  lossQuestion:
+    "{count, plural, one {Updating will remove # fill} other {Updating will remove # fills}}.",
+  lossDetails:
+    "An edited path changed these regions, so they no longer exist: {regions}. Undo restores the fills, but not the group's record.",
+  lossAction: "Update anyway",
+  regionFill: "{region} · {fill}",
 });
 
 export const LIVE_PAINT_PANEL_ID = "media.paged.draw.panel.livePaint";
@@ -157,6 +179,15 @@ export function makeLivePaintPanel(host: BundleHost): {
     const [fill, setFill] = React.useState<string | null>(getLivePaintFill());
     const [hasSelection, setHasSelection] = React.useState(false);
     const [painted, setPainted] = React.useState<Record<string, string[]>>({});
+    const [fillIds, setFillIds] = React.useState<
+      Record<string, Record<string, ElementId>>
+    >({});
+    // The region row with focus (or under the pointer): its fill is
+    // outlined on the canvas, the selection untouched.
+    const [focused, setFocused] = React.useState<{
+      group: string;
+      face: string;
+    } | null>(null);
 
     // WHAT A RELOAD COSTS (`test/panels/live-paint-panel.dom.test.tsx`, and
     // it may only go down): the recipe part once, and — once per document
@@ -180,21 +211,84 @@ export function makeLivePaintPanel(host: BundleHost): {
         const links = await livePaintLinks(host);
         if (!live()) return;
         const tally: Record<string, string[]> = {};
+        const elements: Record<string, Record<string, ElementId>> = {};
         for (const f of links.fills) {
           // Not `??=`: the React Compiler does not lower it (ADR 229).
           const faces = tally[f.ref.group] ?? [];
           tally[f.ref.group] = faces;
           faces.push(f.ref.face);
+          const byFace = elements[f.ref.group] ?? {};
+          elements[f.ref.group] = byFace;
+          byFace[f.ref.face] = f.id;
         }
         setGroups(library.groups);
         setHasSelection(selection.length > 0);
         setActive(group?.id ?? null);
         setSwatches(swatches);
         setPainted(tally);
+        setFillIds(elements);
       },
     );
 
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
+    const confirm = useConfirm();
+
+    const focusedFill = focused
+      ? (fillIds[focused.group]?.[focused.face] ?? null)
+      : null;
+    React.useEffect(() => {
+      if (!focusedFill) return;
+      const layer = host.overlay.layer();
+      let live = true;
+      void livePaintFillOutline(host, focusedFill).then((shapes) => {
+        if (live) layer.set(shapes);
+      });
+      return () => {
+        live = false;
+        layer.dispose();
+      };
+    }, [focusedFill]);
+
+    const fillName = (fill: string | null): string =>
+      fill === null
+        ? s.t(M.noFill)
+        : (swatches.find((sw) => sw.selfId === fill)?.name ?? fill);
+    const regionName = (group: LivePaintRecipe, face: string): string => {
+      const n = group.faces.findIndex((f) => f.face === face);
+      return s.t(M.area, { n: n + 1 });
+    };
+
+    // Regenerate, after saying what it costs: the regions an edit closed
+    // or merged lose their fills, and the count is read before anything
+    // is written.
+    const askRegenerate = async (group: LivePaintRecipe, from: HTMLElement) => {
+      const loss = await livePaintRegenerateLoss(host, group);
+      const regenerate = () =>
+        void run(() => applyRegenerateLivePaint(host, { groupId: group.id }));
+      if (!loss || loss.lost.length === 0) {
+        regenerate();
+        return;
+      }
+      confirm.confirm(
+        `regenerate:${group.id}`,
+        regenerate,
+        {
+          question: s.t(M.lossQuestion, { count: loss.lost.length }),
+          details: s.t(M.lossDetails, {
+            regions: loss.lost
+              .map((f) =>
+                s.t(M.regionFill, {
+                  region: regionName(group, f.face),
+                  fill: fillName(f.fill),
+                }),
+              )
+              .join(", "),
+          }),
+          action: s.t(M.lossAction),
+        },
+        from,
+      );
+    };
 
     return (
       <div
@@ -269,11 +363,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                   style={iconBtn}
                   title={s.t(M.regenerateHint)}
                   data-draw-live-paint-regenerate
-                  onClick={() =>
-                    void run(() =>
-                      applyRegenerateLivePaint(host, { groupId: group.id }),
-                    )
-                  }
+                  onClick={(e) => void askRegenerate(group, e.currentTarget)}
                 >
                   {s.t(M.regenerate)}
                 </button>
@@ -295,9 +385,19 @@ export function makeLivePaintPanel(host: BundleHost): {
                   style={iconBtn}
                   title={s.t(M.releaseHint)}
                   data-draw-live-paint-release
-                  onClick={() =>
-                    void run(() =>
-                      applyReleaseLivePaint(host, { groupId: group.id }),
+                  onClick={(e) =>
+                    confirm.confirm(
+                      `release:${group.id}`,
+                      () =>
+                        void run(() =>
+                          applyReleaseLivePaint(host, { groupId: group.id }),
+                        ),
+                      {
+                        question: s.t(M.releaseQuestion, { name: group.name }),
+                        details: s.t(M.releaseDetails),
+                        action: s.t(M.releaseAction),
+                      },
+                      e.currentTarget,
                     )
                   }
                 >
@@ -305,6 +405,13 @@ export function makeLivePaintPanel(host: BundleHost): {
                 </button>
               </div>
               <div style={mutedStyle}>{livePaintRowLabel(group)}</div>
+              {confirm.dialogFor(`regenerate:${group.id}`)}
+              {confirm.dialogFor(`release:${group.id}`)}
+              {group.faces.length > 0 ? (
+                <div style={mutedStyle} data-draw-live-paint-focus-hint>
+                  {s.t(M.focusHint)}
+                </div>
+              ) : null}
               {group.faces.map((face, faceIndex) => {
                 const materialised = (painted[group.id] ?? []).includes(
                   face.face,
@@ -313,20 +420,35 @@ export function makeLivePaintPanel(host: BundleHost): {
                   <div
                     key={face.face}
                     style={rowStyle}
+                    tabIndex={0}
                     data-draw-live-paint-face={face.face}
                     data-draw-live-paint-face-materialised={
                       materialised ? "true" : "false"
                     }
+                    data-draw-live-paint-face-focused={
+                      focused?.group === group.id && focused.face === face.face
+                        ? "true"
+                        : undefined
+                    }
+                    onFocus={() =>
+                      setFocused({ group: group.id, face: face.face })
+                    }
+                    onBlur={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node))
+                        setFocused(null);
+                    }}
+                    onPointerEnter={() =>
+                      setFocused({ group: group.id, face: face.face })
+                    }
+                    onPointerLeave={(e) => {
+                      if (!e.currentTarget.contains(document.activeElement))
+                        setFocused(null);
+                    }}
                   >
                     <span style={{ flex: 1 }} title={face.face}>
                       {s.t(M.area, { n: faceIndex + 1 })}
                     </span>
-                    <span style={mutedStyle}>
-                      {face.fill === null
-                        ? s.t(M.noFill)
-                        : (swatches.find((s) => s.selfId === face.fill)?.name ??
-                          face.fill)}
-                    </span>
+                    <span style={mutedStyle}>{fillName(face.fill)}</span>
                     <button
                       type="button"
                       style={iconBtn}
@@ -348,17 +470,31 @@ export function makeLivePaintPanel(host: BundleHost): {
                       style={iconBtn}
                       title={s.t(M.deleteAreaHint)}
                       data-draw-live-paint-face-delete
-                      onClick={() =>
-                        void run(() =>
-                          applyDeleteLivePaintFace(host, {
-                            groupId: group.id,
-                            face: face.face,
-                          }),
+                      aria-label={`${s.t(M.delete)} · ${s.t(M.area, { n: faceIndex + 1 })}`}
+                      onClick={(e) =>
+                        confirm.confirm(
+                          `remove:${group.id}:${face.face}`,
+                          () =>
+                            void run(() =>
+                              applyDeleteLivePaintFace(host, {
+                                groupId: group.id,
+                                face: face.face,
+                              }),
+                            ),
+                          {
+                            question: s.t(M.removeQuestion, {
+                              region: s.t(M.area, { n: faceIndex + 1 }),
+                            }),
+                            details: s.t(M.removeDetails),
+                            action: s.t(M.removeAction),
+                          },
+                          e.currentTarget,
                         )
                       }
                     >
                       {s.t(M.delete)}
                     </button>
+                    {confirm.dialogFor(`remove:${group.id}:${face.face}`)}
                   </div>
                 );
               })}

@@ -44,6 +44,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from "react";
 
@@ -62,6 +63,11 @@ import { Icon } from "../icons";
 import { FIELD } from "./messages";
 import { BindPopover, type BindTarget } from "./bind-popover";
 import { useDataService } from "../state/data-door";
+import {
+  useOptionalRegistries,
+  type ShellRegistries,
+} from "../state/registries-context";
+import { useRegistryView } from "../state/live";
 import { useEditorKeys } from "../state/editor-root";
 import { useCanvasClient } from "../state/canvas-client-context";
 import {
@@ -89,6 +95,7 @@ import {
   scopedBindTarget,
   type BindScope,
   type BindScopeOf,
+  type FieldBinding,
 } from "./property-field-model";
 
 export type { BindScope, BindScopeOf };
@@ -190,11 +197,15 @@ export function useObjectBinding(spec: ObjectBindingSpec): ObjectField {
 
 export function Badges({
   bound,
+  binding = null,
   inferred,
   standing = null,
   onReset = null,
 }: {
   bound: boolean;
+  /** The binding (Direct Layout ch32, Bound): its source, record and
+   *  value, said by the bound mark. */
+  binding?: FieldBinding | null;
   inferred: boolean;
   /** The value's standing (Direct Layout §3): inherited from a source, a
    *  local override, locked by an owner. Shown as a mark with its words
@@ -277,11 +288,14 @@ export function Badges({
       {bound && (
         <span
           data-badge="bound"
-          title={strings.t(FIELD.boundToData)}
+          title={boundWords(strings, binding)}
           className="inline-flex"
           style={{ color: "var(--pg-primary)" }}
         >
           <Icon name="ui-database" size={10} />
+          <span className="sr-only" data-field-bound-text="">
+            {boundWords(strings, binding)}
+          </span>
         </span>
       )}
       {inferred && (
@@ -295,6 +309,26 @@ export function Badges({
     </span>
   );
 }
+/** The Data workspace: where a binding is defined and revealed. */
+const DATA_WORKSPACE = "paged.panel.show.media.paged.data.panel.workspace";
+
+/** A bound field's words: its source and record, and the value the
+ *  binding gives there ("Bound to papers, record 3 · €5.00"). */
+export function boundWords(
+  strings: { t(key: string, params?: Record<string, unknown>): string },
+  binding: FieldBinding | null,
+): string {
+  if (!binding || binding.query === "") return strings.t(FIELD.boundToData);
+  const where =
+    binding.record === null
+      ? strings.t(FIELD_STATE.bound, { source: binding.query })
+      : strings.t(FIELD_STATE.boundRecord, {
+          source: binding.query,
+          record: binding.record + 1,
+        });
+  return binding.display === null ? where : `${where} · ${binding.display}`;
+}
+
 // ------------------------------------------------- Bind to data…
 
 interface BindRequest {
@@ -540,6 +574,7 @@ export function ObjectFieldFrame({
   children: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   const bind = useBindToData(field, field.path, bindScope);
+  const registries = useOptionalRegistries();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const canBind = canBindField(field, bindable);
   const s = field.state;
@@ -566,7 +601,11 @@ export function ObjectFieldFrame({
       {children}
       {badges && (field.bound || field.inferred) ? (
         <span className="pointer-events-auto absolute -top-[3px] right-0">
-          <Badges bound={field.bound} inferred={field.inferred} />
+          <Badges
+            bound={field.bound}
+            binding={field.binding}
+            inferred={field.inferred}
+          />
         </span>
       ) : null}
       {field.error ? (
@@ -586,15 +625,52 @@ export function ObjectFieldFrame({
         />
       )}
       <BindNoticeDialog notice={bind.notice} onClose={bind.close} />
-      {bind.service && (
-        <BindPopover
-          service={bind.service}
-          target={bind.popover}
-          onClose={bind.closePopover}
-          returnFocus={() => controlOf(frame.current)}
-        />
-      )}
+      {bind.service &&
+        (registries ? (
+          <RevealingBindPopover
+            commands={registries.commands}
+            service={bind.service}
+            target={bind.popover}
+            onClose={bind.closePopover}
+            returnFocus={() => controlOf(frame.current)}
+          />
+        ) : (
+          <BindPopover
+            service={bind.service}
+            target={bind.popover}
+            onClose={bind.closePopover}
+            returnFocus={() => controlOf(frame.current)}
+          />
+        ))}
     </div>
+  );
+}
+
+/** The bind popover whose Show the binding opens the Data workspace, where
+ *  bindings are defined, when this editor offers it. */
+function RevealingBindPopover({
+  commands: registry,
+  ...props
+}: { commands: ShellRegistries["commands"] } & Omit<
+  ComponentProps<typeof BindPopover>,
+  "onReveal"
+>) {
+  const commands = useRegistryView(registry);
+  const offered =
+    commands.get(DATA_WORKSPACE) !== undefined &&
+    (commands.offered?.(DATA_WORKSPACE) ?? true);
+  return (
+    <BindPopover
+      {...props}
+      onReveal={
+        offered
+          ? () => {
+              props.onClose();
+              void commands.invoke(DATA_WORKSPACE).catch(() => undefined);
+            }
+          : undefined
+      }
+    />
   );
 }
 

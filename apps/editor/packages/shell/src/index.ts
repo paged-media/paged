@@ -568,14 +568,8 @@ export {
 } from "./state/threading-context";
 
 // W3.A2 — table cell selection state (hit handler + Table panel +
-// cell overlay).
-export {
-  TableSelectionProvider,
-  useTableSelection,
-  useOptionalTableSelection,
-  tableCellElementId,
-  type TableCellSelection,
-} from "./state/table-selection-context";
+// cell overlay): one cell or a range (Direct Layout 09.22).
+export * from "./state/table-selection-context";
 
 // The gradient ramp, the swatch chooser and the colour destination line.
 export * from "./color/public";
@@ -954,6 +948,7 @@ export {
 // (ADR 234, ADR 1206) under a surface of the caller's own.
 export {
   ModalDialog,
+  ModalDialogPreview,
   ModalDialogTitle,
   type ModalDialogProps,
 } from "./components/ui/modal-dialog";
@@ -1436,6 +1431,7 @@ export {
 
 // ── SDK Phase 3 — declarative catalog renderer + primitive leaves
 export { CompositionRenderer, CatalogRegistryProvider } from "./catalog/render";
+export * from "./catalog/state-public";
 export {
   PropertySearchProvider,
   usePropertySearchQuery,
@@ -1888,10 +1884,15 @@ export {
 export {
   awaitPlacementPoint,
   cancelPendingPlacement,
+  onPlacementArmedChange,
   placementArmed,
+  placementLoad,
+  setPlacementNewFrame,
+  type PlacementLoad,
   type PlacementOptions,
   type PlacementPoint,
 } from "./state/pending-placement";
+export * from "./state/placement-destination";
 
 export {
   ALWAYS_IN_PALETTE,

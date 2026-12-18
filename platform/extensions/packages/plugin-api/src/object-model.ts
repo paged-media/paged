@@ -47,7 +47,10 @@ import type { Disposable, MutationOutcome } from "./host.js";
  *   `doc` · `textFrame:<id>` (and `rectangle:` `oval:` `polygon:`
  *   `graphicLine:` `group:`) · `page:<id>` · `page:#<n>` · `spread:<id>` ·
  *   `layer:<id>` · `master:<id>` · `story:<id>` ·
- *   `storyRange:<id>@<start>..<end>` · `field:<story>@<offset>` ·
+ *   `storyRange:<id>@<start>..<end>` (a caret's paragraph:
+ *   `…@<n>..<n>#<paragraph>`; a table cell's own text:
+ *   `storyRange:<id>@<table>/<row>,<col>@<start>..<end>`) ·
+ *   `field:<story>@<offset>` ·
  *   `table:<id>` · `cell:<table>/<row>,<col>` · `style:<family>/<rest>` ·
  *   `swatch:<rest>` · `gradient:<rest>` · `colorGroup:<rest>` ·
  *   `numberingList:<rest>` · `guide:<id>` · `condition:<rest>` ·
@@ -101,7 +104,19 @@ export type ParsedAddress =
   | { kind: "layer"; id: string }
   | { kind: "master"; id: string }
   | { kind: "story"; id: string }
-  | { kind: "storyRange"; story: string; start: number; end: number }
+  /** Story CHARACTERS `[start, end)`, paragraph breaks counting none
+   *  (engine ADR 1390). `paragraph` names the paragraph a caret stands in
+   *  (at a paragraph's end the offset is also the next one's start);
+   *  `cell` addresses a table cell's own text, its offsets the cell's
+   *  (engine ADR 1098; extensions ADR 1115). */
+  | {
+      kind: "storyRange";
+      story: string;
+      start: number;
+      end: number;
+      cell?: { table: string; row: number; col: number };
+      paragraph?: number;
+    }
   | { kind: "field"; story: string; offset: number }
   | { kind: "table"; id: string }
   | { kind: "cell"; table: string; row: number; col: number }

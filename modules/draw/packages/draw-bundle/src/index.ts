@@ -442,10 +442,17 @@ export {
 // costs); the handler is where they hold.
 export {
   makeRepeatPanel,
+  repeatCountLabel,
   repeatRowLabel,
   REPEAT_PANEL_ID,
   REPEAT_PANEL_NOTE,
 } from "./panels/repeat-panel";
+export {
+  cutOf as repeatCutOf,
+  repeatClipReport,
+  type RepeatClippedCopy,
+  type RepeatClipReport,
+} from "./commands/repeat-clip";
 export { createRepeatHandler } from "./handlers/repeat";
 // C-15 batch handles — `bindCreated` (what collapses a two-batch flow
 // into one undo step) — and the B-18 `pasteInto` / `releaseFrom` nesting
@@ -552,6 +559,10 @@ export {
   type LivePaintFillPlan,
   type LivePaintFaceBinding,
 } from "./commands/live-paint";
+export {
+  livePaintFillOutline,
+  livePaintRegenerateLoss,
+} from "./commands/live-paint-preview";
 // LIVE PAINT v0 — the two gesture tools (one handler factory, two
 // commits) and the module-level bucket swatch the panel drives.
 export {
@@ -811,6 +822,7 @@ export {
 // selection holds.
 export {
   makeSymbolsPanel,
+  symbolReplaceConsequence,
   symbolRowLabel,
   SYMBOLS_PANEL_ID,
   SYMBOLS_NOTE,

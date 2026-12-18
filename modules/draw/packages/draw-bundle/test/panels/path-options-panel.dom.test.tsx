@@ -145,7 +145,7 @@ const header = (section: string) => `[data-draw-pathopts-header="${section}"]`;
 const apply = (section: string) => `[data-draw-pathopts-apply="${section}"]`;
 
 const valueOf = (panel: MountedPanel, name: string): string =>
-  panel.get<HTMLInputElement>(field(name)).value;
+  panel.value(field(name));
 
 /** Check a checkbox (Testing Library's `change` sets `value`; a checkbox
  *  changes through a click). */
@@ -382,9 +382,7 @@ describe("Path options panel — rendered against the engine", () => {
       ]);
       // The miter limit means nothing to a round join, and the form says so.
       panel.change(select("offset.join"), "round");
-      expect(
-        panel.get<HTMLInputElement>(field("offset.miterLimit")).disabled,
-      ).toBe(true);
+      expect(panel.disabled(field("offset.miterLimit"))).toBe(true);
       expect(panel.count("[data-draw-pathopts-offset-join-note]")).toBe(0);
       expect(t(OFFSET_JOIN_NOTE)).toMatch(/0\.65/);
       expect(shapeOf(await tableOf(SQ))).toEqual(shapeOf(before));
@@ -553,9 +551,7 @@ describe("Path options panel — rendered against the engine", () => {
           miterLimit: 4,
         })}.`,
       );
-      expect(
-        panel.get<HTMLInputElement>(field("outlineStroke.width")).disabled,
-      ).toBe(true);
+      expect(panel.disabled(field("outlineStroke.width"))).toBe(true);
 
       await panel.click(apply("outlineStroke"));
       const own = boxOf(await tableOf(LN));
@@ -1076,5 +1072,106 @@ describe("Path options panel — rendered against the engine", () => {
         partReads: 0,
       });
     });
+  });
+});
+
+// DIRECT LAYOUT 24.09 — the acceptance, against the engine: Simplify a
+// 48-anchor path, Cancel, then switch to Create. The preview is gone, the
+// path still has its 48 anchors, and the undo log has no new entry.
+describe("DL-24.09 — Path options: four task groups, Cancel leaves no trace", () => {
+  let h: HeadlessHost;
+  const RING = poly("ring");
+
+  beforeAll(async () => {
+    h = await openHost();
+    // 48 anchors on a 3 pt wobble around a circle: Simplify keeps fewer.
+    const anchors: { a: [number, number] }[] = [];
+    for (let k = 0; k < 48; k++) {
+      const r = 80 + (k % 2 === 0 ? 0 : 3);
+      const angle = (k * 7.5 * Math.PI) / 180;
+      anchors.push({
+        a: [300 + r * Math.cos(angle), 220 + r * Math.sin(angle)],
+      });
+    }
+    await h.load(
+      panelDocument(
+        pathItem("Polygon", "ring", "137 217 303 383", false, anchors),
+      ),
+    );
+    h.loadBundle(drawBundle);
+  });
+  afterAll(() => h?.dispose());
+  afterEach(() => teardownPanels(h));
+
+  it("DL-24.09 — simplify a 48-anchor path, Cancel, switch to Create: the preview clears, 48 anchors stay, no undo entry", async () => {
+    expect((await h.host.document.pathAnchors(RING))!.anchors).toHaveLength(48);
+    const before = await h.host.document.undoLog();
+    const panel = await mountPanel(h, makePathOptionsPanel);
+    await drive(() => h.host.selection.set([RING]), panel.work);
+
+    // Four task groups; Modify holds the open operation.
+    expect(
+      panel
+        .all("[data-draw-pathopts-group]")
+        .map((el) => el.getAttribute("data-draw-pathopts-group")),
+    ).toEqual(["modify", "create", "select", "convert"]);
+    expect(
+      panel.attr('[data-draw-pathopts-group="modify"]', "aria-selected"),
+    ).toBe("true");
+
+    // Simplify, previewed.
+    await panel.click(header("simplify"));
+    panel.change(field("simplify.tolerance"), "4");
+    await drive(() => Promise.resolve(), panel.work);
+    await drive(() => Promise.resolve(), panel.work);
+    const preview = panel.get(
+      "[data-draw-pathopts-simplify-preview]",
+    ).textContent;
+    const counted = /(\d+) → (\d+) anchors/.exec(preview ?? "");
+    expect(counted?.[1]).toBe("48");
+    expect(Number(counted?.[2])).toBeLessThan(48);
+    expect(h.overlayLayers().some((l) => l.shapes.length > 0)).toBe(true);
+
+    // Cancel: the values go back, the preview goes away, nothing is written.
+    await panel.click('[data-draw-pathopts-cancel="simplify"]');
+    await drive(() => Promise.resolve(), panel.work);
+    expect(valueOf(panel, "simplify.tolerance")).toBe("1");
+    expect(panel.count("[data-draw-pathopts-simplify-preview]")).toBe(0);
+    expect(h.overlayLayers().every((l) => l.shapes.length === 0)).toBe(true);
+
+    // Switch to Create: its first operation opens, Simplify is out of view.
+    await panel.click('[data-draw-pathopts-group="create"]');
+    await drive(() => Promise.resolve(), panel.work);
+    expect(panel.attr(PANEL, "data-draw-pathopts-panel")).toBe("arc");
+    expect(panel.get('[data-draw-pathopts-section="simplify"]').hidden).toBe(
+      true,
+    );
+    expect(h.overlayLayers().every((l) => l.shapes.length === 0)).toBe(true);
+
+    // The original still has its 48 anchors, and undo has no new entry.
+    expect((await h.host.document.pathAnchors(RING))!.anchors).toHaveLength(48);
+    // (Opening Offset probes the engine with an op it refuses — not a write.)
+    expect(
+      panel.work.mutations.filter((m) => m.op !== "mediaPagedDrawOpProbe"),
+    ).toEqual([]);
+    const after = await h.host.document.undoLog();
+    expect(after.undoLen).toBe(before.undoLen);
+  });
+
+  it("DL-24.09 — Convert says rasterizing ends editing, and Keep original leaves the paths under the image", async () => {
+    const panel = await mountPanel(h, makePathOptionsPanel);
+    await drive(() => h.host.selection.set([RING]), panel.work);
+    await panel.click('[data-draw-pathopts-group="convert"]');
+    expect(panel.attr(PANEL, "data-draw-pathopts-panel")).toBe("rasterize");
+    expect(
+      panel.get("[data-draw-pathopts-rasterize-loss]").textContent,
+    ).toContain("Rasterizing ends editing");
+    await check(panel, "rasterize.keepOriginal");
+    panel.change(field("rasterize.ppi"), "36");
+    await panel.click(apply("rasterize"));
+    // The image is in, and the path is still there, still 48 anchors.
+    expect((await h.host.document.pathAnchors(RING))!.anchors).toHaveLength(48);
+    await drive(() => h.host.document.undo(), panel.work);
+    expect((await h.host.document.pathAnchors(RING))!.anchors).toHaveLength(48);
   });
 });

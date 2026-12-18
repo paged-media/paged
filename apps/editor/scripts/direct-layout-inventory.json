@@ -764,7 +764,7 @@
       "source": "apps/editor/apps/canvas/src/panels/table-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "`shell/state/table-selection-context.tsx`",
       "delta": "No bar branch. Add fill, borders, weight, vertical alignment, merge, edge preview."
     },
@@ -803,7 +803,7 @@
       "source": "apps/editor/apps/canvas/src/insert-commands.ts",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "`insert-commands.ts:886`",
       "delta": "Places immediately. Needs a loaded place cursor, a Replace verb over occupied frames, Esc that restores tool and selection."
     },
@@ -1867,7 +1867,7 @@
       "source": "platform/shared/panel-kit/src/controls.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "Segment (`aria-pressed`), ToggleGroupLeaf",
       "delta": "Keeping the typed range is app-level (ExportPdfDialog). Grayscale/high-contrast check."
     },
@@ -2062,7 +2062,7 @@
       "source": "apps/editor/packages/shell/src/catalog/property-search.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "property-search.tsx, `panels/properties-panel.tsx:740`",
       "delta": "The query is synchronous. Verify it resets on scope change."
     },
@@ -2088,7 +2088,7 @@
       "source": "apps/editor/packages/ui/src/inputs/ColorPicker.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "ColorPicker, ColorSwatchLeaf",
       "delta": "Active-property check versus focus ring. Keep None, Paper and Registration distinct."
     },
@@ -2114,7 +2114,7 @@
       "source": "apps/editor/packages/ui/src/color/ColorWheel.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "ColorWheel (has keyboard, \"add as swatches\")",
       "delta": "Named field per handle. Show palette count before adding. Undo is one step."
     },
@@ -2244,7 +2244,7 @@
       "source": "apps/editor/packages/shell/src/components/ui/dialog.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "dialog/modal-dialog",
       "delta": "Nested Escape: verify against ADR 1207. Scope and consequence copy."
     },
@@ -2789,7 +2789,7 @@
       "source": "apps/editor/apps/canvas/src/panels/import-report-panel.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "File ▸ Import ▸ PDF or AI as Vectors…, `import-report-panel.tsx` afterwards",
       "delta": "Page and box chooser with conversion exceptions before insertion; one undo step."
     },
@@ -4673,7 +4673,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/graphic-styles-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "graphic-styles-panel.tsx",
       "delta": "Linked counts and override badge exist. Redefine is a plain button; only Delete uses `ConfirmButton`. Add a confirmation naming N objects including overrides, Review overrides, Save as new and a miniature (`render.element@2`)."
     },
@@ -4686,7 +4686,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/symbols-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "symbols-panel.tsx",
       "delta": "Counts and \"lose edits\" text exist. Split Selected instances / Definition, add thumbnails, a 9-slice diagram (today only a toggle) and a replace preview."
     },
@@ -4712,7 +4712,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/pattern-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "pattern-panel.tsx",
       "delta": "Save swatch / Done / Release / Delete copies → one Save with remove-or-keep copies. Show tile bounds. The IDML warning is buried in the note text. \"Dim\" is saved as opacity (see E)."
     },
@@ -4725,7 +4725,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/repeat-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "repeat-panel.tsx",
       "delta": "A \"copies placed\" row exists. Add \"1 original + N copies\", an outline preview of clipped copies, and relabel Expand and Release."
     },
@@ -4738,7 +4738,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/blend-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "blend-panel.tsx",
       "delta": "Preview passes `spineLength: 0` and null colours (L260–271). Measure the spine and read the endpoint fills, then add the path strip and the two diagrams."
     },
@@ -4751,7 +4751,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/objects-on-path-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "objects-on-path-panel.tsx",
       "delta": "The path is implicitly the last selected item. Add a path outline overlay, Change path, \"Move 4 objects onto path\", numbered destinations and Release text."
     },
@@ -4764,7 +4764,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/path-options-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "path-options-panel.tsx",
       "delta": "11 flat sections → Create / Modify / Select / Convert. Keep the Simplify preview. Add Keep original for rasterize."
     },
@@ -4777,7 +4777,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/image-trace-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image-trace-panel.tsx",
       "delta": "Trace is not gated on trace state. Add source and existing-trace identity, a comparison, Trace as copy and the linked-source effect."
     },
@@ -4790,7 +4790,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/recolor-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "recolor-panel.tsx",
       "delta": "Mapping, counts and Reset exist. Add target name or value, spot/process label, tint, per-row lock and grouping in Reduce."
     },
@@ -4803,7 +4803,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/generative-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "generative-panel.tsx, ../commands/generative.ts",
       "delta": "A route select exists. Disclose route and data per action. Add Keep image / Retry trace / Remove image after a trace fails (L329–343)."
     },
@@ -4816,7 +4816,7 @@
       "source": "modules/draw/packages/draw-bundle/src/panels/brushes-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "brushes-panel.tsx",
       "delta": "A library row applies at once; options need a separate Apply. Add samples on a reference path, preview on focus, a dirty mark and the \"Vector brushes\" alias."
     },
@@ -4829,7 +4829,7 @@
       "source": "modules/image/glue/src/panels/image-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image-panel.tsx (4226 lines)",
       "delta": "Sticky bar and status exist (L2469–2545). Add an identity line, an Adjust / Layers / Select / Retouch / Output chooser with search, and split Apply / Commit to document / Save copy in the bar."
     },
@@ -4855,7 +4855,7 @@
       "source": "modules/image/glue/src/panels/sections/retouch-sections.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "sections/retouch-sections.tsx",
       "delta": "Add slot thumbnails or Empty, Set source plus the Alt hint, an arrow-key radio group, and drop the frame-offset row (L740–755)."
     },
@@ -4868,7 +4868,7 @@
       "source": "modules/image/glue/src/panels/brush-settings-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "brush-settings-panel.tsx",
       "delta": "16-pane list (L100–117) → four groups, a full-width chooser when narrow, view separate from enable, and a sample stroke."
     },
@@ -4881,7 +4881,7 @@
       "source": "modules/image/glue/src/panels/brush-presets-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "brush-presets-panel.tsx",
       "delta": "The size is the apply button and the name is an input → one selectable row, F2 rename and a row menu. Merge in `BrushPresetsSection` from image-panel.tsx (L3873–3889) and add an ABR-omits note."
     },
@@ -5387,7 +5387,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-keyboard-focus",
@@ -5477,7 +5477,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-read-only",

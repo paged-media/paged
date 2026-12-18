@@ -542,6 +542,10 @@ describe("brush commands", () => {
     expect(added.map((p) => [p.name, p.source, p.params.size])).toEqual([
       ["Hard Round 9", "abr", 9],
     ]);
+    // Everything arrived, so the status names no losses.
+    expect(k.session.state().status).toBe(
+      "1 brush preset imported from round.abr.",
+    );
     k.dispose();
   });
 

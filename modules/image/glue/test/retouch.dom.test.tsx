@@ -26,13 +26,24 @@ import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
 
+import type { BundleHost } from "@paged-media/plugin-api";
+import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+import { act, waitFor } from "@testing-library/react";
+
 import {
   CloneSourceBody,
-  ContentAwareFillWorkspace,
   makeCloneSourcePanel,
+} from "../src/panels/sections/clone-source-panel";
+import {
+  ContentAwareFillWorkspace,
   RetouchOptionsSection,
 } from "../src/panels/sections/retouch-sections";
-import { DEFAULT_CAF, initialRetouch, type CafWorkspace } from "../src/retouch";
+import {
+  DEFAULT_CAF,
+  initialRetouch,
+  makeRetouch,
+  type CafWorkspace,
+} from "../src/retouch";
 import type { ImageSession } from "../src/session";
 
 afterEach(() => cleanup());
@@ -133,6 +144,18 @@ describe("the Content-Aware Fill workspace", () => {
   });
 });
 
+const fakeHost = {
+  widgets: FALLBACK_WIDGETS,
+  supports: () => false,
+} as unknown as BundleHost;
+
+/** Type into a host NumericField (the fallback: commits on Enter). */
+const commit = (root: HTMLElement, sel: string, value: string) => {
+  const input = root.querySelector(`${sel} input`) as HTMLInputElement;
+  fireEvent.change(input, { target: { value } });
+  fireEvent.keyDown(input, { key: "Enter" });
+};
+
 describe("the Clone Source panel", () => {
   it("five sources, the active one's transform, the overlay and the sample", () => {
     const cs = initialRetouch().cloneSource;
@@ -143,8 +166,10 @@ describe("the Clone Source panel", () => {
     const onOverlay = mock((_p: unknown) => {});
     const onSample = mock((_s: string) => {});
     const onReset = mock((_i: number) => {});
+    const onArm = mock((_on: boolean) => {});
     const view = render(
       <CloneSourceBody
+        host={fakeHost}
         cs={cs}
         aligned
         busy={false}
@@ -154,25 +179,33 @@ describe("the Clone Source panel", () => {
         onOverlay={onOverlay}
         onSample={onSample}
         onAligned={() => {}}
+        onArm={onArm}
       />,
     );
     const root = view.container;
     expect(root.querySelectorAll("[data-image-clone-slot]")).toHaveLength(5);
-    expect(q(root, "[data-image-clone-slot-anchor]").textContent).toBe("12, 7");
+    const labels = [
+      ...root.querySelectorAll("[data-image-clone-slot-label]"),
+    ].map((e) => e.textContent);
+    expect(labels).toEqual([
+      "1 · Empty",
+      "2 · 12, 7 px",
+      "3 · Empty",
+      "4 · Empty",
+      "5 · Empty",
+    ]);
+    expect(
+      q(root, '[data-image-clone-slot="1"] [data-image-clone-slot-transform]')
+        .textContent,
+    ).toBe("Width 100% · Height 100% · Flipped horizontal");
     expect(q(root, "[data-image-clone-flip-h]").checked).toBe(true);
     fireEvent.click(q(root, '[data-image-clone-slot="3"]'));
     expect(onSelect).toHaveBeenLastCalledWith(3);
-    fireEvent.change(q(root, "[data-image-clone-angle]"), {
-      target: { value: "45" },
-    });
+    commit(root, "[data-image-clone-angle]", "45");
     expect(onSlot).toHaveBeenLastCalledWith(1, { angle: 45 });
-    fireEvent.change(q(root, "[data-image-clone-scale-h]"), {
-      target: { value: "50" },
-    });
+    commit(root, "[data-image-clone-scale-h]", "50");
     expect(onSlot).toHaveBeenLastCalledWith(1, { scaleH: 50 });
-    fireEvent.change(q(root, "[data-image-clone-offset-x]"), {
-      target: { value: "9" },
-    });
+    commit(root, "[data-image-clone-offset-x]", "9");
     expect(onSlot).toHaveBeenLastCalledWith(1, { offset: [9, 0] });
     fireEvent.click(q(root, "[data-image-clone-flip-v]"));
     expect(onSlot).toHaveBeenLastCalledWith(1, { scaleH: -100 });
@@ -184,9 +217,13 @@ describe("the Clone Source panel", () => {
     expect(onSample).toHaveBeenLastCalledWith("all");
     fireEvent.click(q(root, "[data-image-clone-reset]"));
     expect(onReset).toHaveBeenLastCalledWith(1);
-    expect(q(root, "[data-image-clone-frame-offset]").textContent).toMatch(
-      /not applicable/,
+    // Set source arms the next click; no video frame offset on an image.
+    expect(q(root, "[data-image-clone-hint]").textContent).toBe(
+      "Alt-click the image to sample into slot 2.",
     );
+    fireEvent.click(q(root, "[data-image-clone-set-source]"));
+    expect(onArm).toHaveBeenLastCalledWith(true);
+    expect(root.querySelector("[data-image-clone-frame-offset]")).toBeNull();
   });
 
   it("the panel factory reads the live session", () => {
@@ -203,16 +240,139 @@ describe("the Clone Source panel", () => {
       onDidChange: () => ({ dispose() {} }),
       selectCloneSource: (i: number) => selected.push(i),
     } as unknown as ImageSession;
-    const Panel = makeCloneSourcePanel(session);
+    const Panel = makeCloneSourcePanel(session, fakeHost);
     const view = render(<Panel />);
     expect(
-      q(view.container, "[data-image-clone-slot-anchor]").textContent,
-    ).toBe("3, 4");
+      q(
+        view.container,
+        '[data-image-clone-slot="0"] [data-image-clone-slot-label]',
+      ).textContent,
+    ).toBe("1 · 3, 4 px");
     expect(q(view.container, "[data-image-clone-panel-aligned]").checked).toBe(
       false,
     );
     fireEvent.click(q(view.container, '[data-image-clone-slot="4"]'));
     expect(selected).toEqual([4]);
+  });
+});
+
+// DIRECT LAYOUT 25.03 — the acceptance, over the real retouch controller:
+// sample two sources and flip the second; move back and forth with the
+// arrow keys; reset the second transform; both anchors and the first
+// transform stay.
+describe("DL-25.03 — Clone Source: saved sources, arrow keys, reset one transform", () => {
+  it("DL-25.03 — sample two sources, flip the second, arrow back and forth, reset the second: both anchors and the first transform stay", async () => {
+    const side = 64;
+    const rgba = new Uint8Array(side * side * 4).map((_, k) =>
+      k % 4 === 3 ? 255 : (k * 7) % 251,
+    );
+    const state = {
+      source: { handle: 1, width: side, height: side, elementId: null },
+      selection: null,
+      busy: false,
+      status: "",
+      dialog: null,
+      cloneSource: null as { x: number; y: number; aligned: boolean } | null,
+      retouch: initialRetouch(),
+    };
+    const listeners = new Set<() => void>();
+    const retouch = makeRetouch({
+      host: fakeHost,
+      state: () => state,
+      setDialog: () => {},
+      engine: () => null,
+      emit: () => listeners.forEach((f) => f()),
+      setStatus: () => {},
+      adopt: async () => false,
+      showPixels: async () => false,
+      restoreFrame: async () => {},
+      discardStroke: () => {},
+      composite: async () => rgba,
+    });
+    const session = {
+      ...retouch,
+      state: () => state,
+      onDidChange: (f: () => void) => {
+        listeners.add(f);
+        return { dispose: () => listeners.delete(f) };
+      },
+      setCloneAligned: () => {},
+      // What an Alt-click (or an armed click) does: the session's anchor,
+      // then the active source's (session.ts, setCloneSource).
+      setCloneSource: ([x, y]: [number, number]) => {
+        state.cloneSource = { x, y, aligned: true };
+        retouch.onAnchor(x, y);
+      },
+    } as unknown as ImageSession & {
+      setCloneSource(p: [number, number]): void;
+    };
+    const Panel = makeCloneSourcePanel(session, fakeHost);
+    const view = render(<Panel />);
+    const root = view.container;
+    const slots = () => state.retouch.cloneSource.slots;
+    const row = (k: number) => q(root, `[data-image-clone-slot="${k}"]`);
+
+    // Sample source 1 by Alt-click; source 2 by Set source and a click.
+    act(() => session.setCloneSource([20, 30]));
+    act(() => row(1).focus());
+    expect(state.retouch.cloneSource.active).toBe(1);
+    fireEvent.click(q(root, "[data-image-clone-set-source]"));
+    expect(q(root, "[data-image-clone-hint]").textContent).toContain(
+      "sample into slot 2",
+    );
+    expect(session.takeCloneSourceArm()).toBe(true);
+    act(() => session.setCloneSource([41, 12]));
+    expect(session.takeCloneSourceArm()).toBe(false);
+    // The miniatures are taken from the image.
+    await waitFor(() =>
+      expect(
+        root.querySelectorAll("[data-image-clone-sample-thumb]"),
+      ).toHaveLength(2),
+    );
+
+    // Flip the second; give the first a transform of its own.
+    fireEvent.click(q(root, "[data-image-clone-flip-h]"));
+    act(() => row(0).focus());
+    commit(root, "[data-image-clone-angle]", "15");
+    expect(slots()[0]!.angle).toBe(15);
+
+    // Back and forth with the arrow keys: the focused source is active,
+    // and the strokes sample from its anchor.
+    fireEvent.keyDown(row(0), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(row(1));
+    expect(state.retouch.cloneSource.active).toBe(1);
+    expect(state.cloneSource).toMatchObject({ x: 41, y: 12 });
+    fireEvent.keyDown(row(1), { key: "ArrowUp" });
+    expect(state.retouch.cloneSource.active).toBe(0);
+    expect(state.cloneSource).toMatchObject({ x: 20, y: 30 });
+    fireEvent.keyDown(row(0), { key: "ArrowDown" });
+    expect(state.retouch.cloneSource.active).toBe(1);
+    expect(
+      q(root, '[data-image-clone-slot="1"] [data-image-clone-slot-transform]')
+        .textContent,
+    ).toBe("Width 100% · Height 100% · Flipped horizontal");
+
+    // Reset the second's transform.
+    fireEvent.click(q(root, "[data-image-clone-reset]"));
+    expect(slots()[1]).toMatchObject({
+      anchor: [41, 12],
+      scaleW: 100,
+      scaleH: 100,
+      angle: 0,
+    });
+    // The first keeps its anchor and its transform.
+    expect(slots()[0]).toMatchObject({ anchor: [20, 30], angle: 15 });
+    expect(
+      [...root.querySelectorAll("[data-image-clone-slot-label]")].map(
+        (e) => e.textContent,
+      ),
+    ).toEqual([
+      "1 · 20, 30 px",
+      "2 · 41, 12 px",
+      "3 · Empty",
+      "4 · Empty",
+      "5 · Empty",
+    ]);
   });
 });
 

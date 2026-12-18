@@ -137,6 +137,28 @@ export function defaultPresets(): UserBrushPreset[] {
 }
 
 /** Append `p`; a duplicate id is refused. */
+/** SAVE PRESET: the brush as it is now (its parameters and every
+ *  Brush Settings pane, a sampled tip included) as a new user preset. */
+export function presetFromBrush(
+  list: readonly UserBrushPreset[],
+  brush: PresetParams,
+  dynamics: BrushDynamics,
+  name?: string,
+): UserBrushPreset {
+  const id = nextPresetId(list);
+  const n = list.filter((p) => p.source === "defined").length;
+  const d = cloneDynamics(dynamics);
+  if (d.bitmap) d.bitmap = { ...d.bitmap, id };
+  const { size, hardness, spacing, opacity, flow } = brush;
+  return {
+    id,
+    name: name?.trim() || untitledName(n + 1),
+    source: "defined",
+    params: { size, hardness, spacing, opacity, flow },
+    dynamics: d,
+  };
+}
+
 export function addPreset(
   list: readonly UserBrushPreset[],
   p: UserBrushPreset,

@@ -238,11 +238,22 @@ export interface MountedPanel {
   disabled(selector: string): boolean;
   /** Click the first element matching `selector`, then settle. */
   click(selector: string): Promise<void>;
-  /** Set a form control's value (an `<input>` or a `<select>`). */
+  /** Set a form control's value (an `<input>` or a `<select>`, or the
+   *  host's numeric field inside the element `selector` finds: typed and
+   *  committed with Enter). */
   change(selector: string, value: string): void;
+  /** The value of the control `selector` finds (or the one inside it). */
+  value(selector: string): string;
   /** The panel's text, whitespace collapsed. */
   text(): string;
   unmount(): void;
+}
+
+/** The form control an element is, or the first one inside it (a numeric
+ *  field sits in a span that carries the panel's data attribute). */
+function controlOf(el: HTMLElement): HTMLElement {
+  if (el.matches("input, select, textarea")) return el;
+  return el.querySelector<HTMLElement>("input, select, textarea") ?? el;
 }
 
 function mounted(
@@ -288,7 +299,11 @@ function mounted(
       Array.from(view.container.querySelectorAll<HTMLElement>(selector)),
     count: (selector) => view.container.querySelectorAll(selector).length,
     attr: (selector, name) => get(selector).getAttribute(name),
-    disabled: (selector) => get<HTMLButtonElement>(selector).disabled,
+    disabled: (selector) => {
+      const el = get(selector);
+      const control = el.matches("button") ? el : controlOf(el);
+      return (control as HTMLButtonElement).disabled;
+    },
     click: async (selector) => {
       const el = get<HTMLButtonElement>(selector);
       if (el.disabled) throw new Error(`panel ${id}: ${selector} is disabled`);
@@ -298,11 +313,17 @@ function mounted(
       await settle(work);
     },
     change: (selector, value) => {
-      const el = get(selector);
+      const el = controlOf(get(selector));
       act(() => {
         fireEvent.change(el, { target: { value } });
+        // The host's numeric field (its plain fallback headlessly) commits
+        // on Enter, as a user's typing does.
+        if (el.hasAttribute("data-numeric-field-fallback"))
+          fireEvent.keyDown(el, { key: "Enter" });
       });
     },
+    value: (selector) =>
+      (controlOf(get(selector)) as HTMLInputElement | HTMLSelectElement).value,
     text: () => (view.container.textContent ?? "").replace(/\s+/g, " ").trim(),
     unmount: () => view.unmount(),
   };
