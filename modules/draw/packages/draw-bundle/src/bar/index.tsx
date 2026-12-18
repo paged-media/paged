@@ -34,7 +34,7 @@ import type {
 import { t } from "@paged-media/strings";
 
 import { VECTOR_GRAPHIC_CONTEXT } from "../edit-context";
-import { DRAW_TOOL_IDS, REPEAT_TOOL_IDS } from "../tools";
+import { DRAW_TOOL_IDS, REPEAT_TOOL_IDS, SYMBOLISM_TOOL_IDS } from "../tools";
 import {
   ANCHOR_GROUP,
   anchorControls,
@@ -49,6 +49,12 @@ import {
   repeatControls,
   type RepeatBar,
 } from "./repeat-bar";
+import {
+  SYMBOL_GROUP,
+  createSymbolBar,
+  symbolControls,
+  type SymbolBar,
+} from "./symbol-bar";
 
 /** The host's context of a tool in hand. */
 export const toolContext = (toolId: string): string =>
@@ -58,10 +64,15 @@ export const toolContext = (toolId: string): string =>
 export interface DrawBar {
   anchor: AnchorBar;
   repeat: RepeatBar;
+  symbol: SymbolBar;
 }
 
 export function createDrawBar(host: BundleHost): DrawBar {
-  return { anchor: createAnchorBar(host), repeat: createRepeatBar(host) };
+  return {
+    anchor: createAnchorBar(host),
+    repeat: createRepeatBar(host),
+    symbol: createSymbolBar(host),
+  };
 }
 
 /** Every group and control of the draw bar, for the given bar state. */
@@ -107,11 +118,19 @@ export function drawBarContributions(
         order: 20,
         priority: 85,
       },
+      {
+        id: SYMBOL_GROUP,
+        label: t(BAR.symbolGroup),
+        contexts: SYMBOLISM_TOOL_IDS.map(toolContext),
+        order: 5,
+        priority: 90,
+      },
     ],
     controls: [
       ...anchorControls(host, bar.anchor, anchorContexts),
       ...brushControls(host),
       ...repeatControls(host, bar.repeat),
+      ...symbolControls(host, bar.symbol),
     ],
   };
 }

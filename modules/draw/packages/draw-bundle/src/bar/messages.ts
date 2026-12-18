@@ -124,4 +124,8 @@ export const BAR = defineMessages("draw.bar", {
   symbol: "Symbol",
   symbolNone: "No symbol",
   instances: "Instances",
+  definition: "Definition",
+  editDefinition: "Edit definition…",
+  editDefinitionTitle:
+    "Change the symbol itself, for every instance; the tools change only the instances they touch",
 });
