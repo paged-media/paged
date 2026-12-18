@@ -24,10 +24,12 @@
 //   RC1  the offered command and panel ids: every row of the bar names a
 //        command the editor has, every address a row had leads to a row
 //        that is there, nothing on the bar the inventory does not list,
-//        and the same ids in English and German and in every context;
+//        and the same ids in English and German and in every context but
+//        one: an open slide deck adds its two rows to File ▸ Other formats
+//        (`DECK_ROWS`), and nothing else;
 //   RC2  every old path, searched, reveals its command where it is now,
 //        and the reveal leaves the document, the toggles and the
-//        selection as they were;
+//        selection as they were (a deck's rows with the deck open);
 //   RC3  Shift+F10 builds the menu for the target it opens over (objects,
 //        text, a page, a picture, a cell), and says why a row does not
 //        apply;
@@ -160,6 +162,208 @@ const inFamily = (r: { address: string; command: string }) =>
   r.address.startsWith("Context/") ||
   r.command.startsWith("paged.workspace.choose.");
 
+/** The rows an open slide deck adds to the bar: File ▸ Other formats ▸
+ *  Export presentation… and Save as presentation template… are the deck's,
+ *  on the menu while a deck is open and absent from a publication's (the
+ *  brief's 08.01, slide's `output/commands.ts`). Every other row is there
+ *  in every context. */
+const DECK_ROWS: readonly string[] = [
+  "File/Other formats/Export presentation…",
+  "File/Other formats/Save as presentation template…",
+];
+const isDeckRow = (address: string) => DECK_ROWS.includes(address);
+const DECK = join(CANVAS, "tests", "e2e", "harness", "slide-deck.pptx");
+
+/** Open the harness's slide deck (the PowerPoint importer, as File ▸ Open
+ *  does) and wait until the bar holds the deck's rows. */
+async function openDeck(page: Page): Promise<void> {
+  const bytes = [...readFileSync(DECK)];
+  await page.evaluate(
+    async ({ bytes, name }) => {
+      const r = (
+        globalThis as unknown as {
+          __canvas: {
+            registries: {
+              importers: {
+                resolve(name: string): {
+                  import(f: {
+                    name: string;
+                    bytes: Uint8Array;
+                    mimeType: string;
+                  }): Promise<unknown>;
+                } | null;
+              };
+            };
+          };
+        }
+      ).__canvas.registries;
+      await r.importers
+        .resolve(name)!
+        .import({ name, bytes: new Uint8Array(bytes), mimeType: "" });
+    },
+    { bytes, name: "slide-deck.pptx" },
+  );
+  await expect
+    .poll(
+      async () =>
+        (await offered(page)).routes
+          .map((r) => r.address)
+          .filter(isDeckRow)
+          .sort(),
+      { timeout: 60_000 },
+    )
+    .toEqual([...DECK_ROWS].sort());
+}
+
+/**
+ * RC2's reveal over the editor as it stands: each old path searched, its
+ * command found where it is now and shown in the menu, the document, the
+ * toggles and the selection left as they were, and nothing run.
+ */
+async function revealMoved(page: Page, moved: typeof MOVED): Promise<void> {
+  const ids = await offered(page);
+  const at = new Map(ids.routes.map((r) => [r.address, r.command]));
+  // What a reveal must not change: the selection, the rows' checks (the
+  // toggles) and the commands run.
+  const state = () =>
+    page.evaluate(async () => {
+      const c = (
+        globalThis as unknown as {
+          __canvas: {
+            elementSelection?: Array<{ id: string }>;
+            registries: {
+              commands: {
+                register(c: unknown): { dispose(): void };
+                invoke(id: string): Promise<unknown>;
+              };
+              menus: {
+                list(): Array<{ path: string; checked?: unknown }>;
+              };
+            };
+          };
+        }
+      ).__canvas;
+      const probe = c.registries.commands.register({
+        id: "test.rc2.probeEditor",
+        title: "probe",
+        handler: (paged: unknown) => paged,
+      });
+      const editor = await c.registries.commands.invoke("test.rc2.probeEditor");
+      probe.dispose();
+      const checks = c.registries.menus
+        .list()
+        .filter((m) => typeof m.checked === "function")
+        .map((m) => {
+          try {
+            return [m.path, (m.checked as (s: unknown) => unknown)(editor)];
+          } catch {
+            return [m.path, null];
+          }
+        });
+      return JSON.stringify({
+        selection: (c.elementSelection ?? []).map((e) => String(e.id)),
+        checks,
+      });
+    });
+  await page.evaluate(() => {
+    const w = globalThis as unknown as {
+      __rc2Invoked: string[];
+      __canvas: {
+        registries: {
+          commands: {
+            observe(
+              fn: (e: { phase: string; invocation: { id: string } }) => void,
+            ): unknown;
+          };
+        };
+      };
+    };
+    w.__rc2Invoked = [];
+    w.__canvas.registries.commands.observe((e) => {
+      if (e.phase === "started") w.__rc2Invoked.push(e.invocation.id);
+    });
+  });
+  const before = await state();
+  const misses: string[] = [];
+  await expectHistoryUnchanged(page, async () => {
+    for (const d of moved) {
+      const old = d.id.slice("menu:".length);
+      const now = d.replacement!.slice("menu:".length);
+      const command = at.get(now);
+      if (!command) {
+        misses.push(`${old}: ${now} is not on the bar`);
+        continue;
+      }
+      await page.keyboard.press("ControlOrMeta+k");
+      await expect(page.locator("[data-palette-footer]")).toBeVisible();
+      await page.locator("[cmdk-input]").fill(old.split("/").join(" › "));
+      // Found as a row to run, or as one that says why it does not
+      // apply here (Go back with no view to go back to): both show it
+      // in the menu.
+      const row = page.locator(
+        `[cmdk-item][data-value="${command}"], [cmdk-item][data-value="why ${command}"]`,
+      );
+      const found = await row
+        .first()
+        .waitFor({ state: "visible", timeout: 4_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!found) {
+        misses.push(`${old}: search does not find ${command}`);
+        await page.keyboard.press("Escape");
+        continue;
+      }
+      // A "why" row's Show in menu is clicked as a pointer would; the
+      // keyboard reaches it too (Shift+Enter on the greyed row).
+      const clicked = await row
+        .first()
+        .locator("[data-palette-show-in-menu]")
+        .click({ force: true, timeout: 4_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!clicked) {
+        misses.push(`${old}: no Show in menu on ${command}`);
+        await page.keyboard.press("Escape");
+        continue;
+      }
+      const revealed = page.locator("[data-menu-revealed]");
+      const shown = await expect(revealed)
+        .toBeFocused({ timeout: 4_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!shown) {
+        misses.push(`${old}: Show in menu reveals no row for ${command}`);
+      } else {
+        // The row revealed runs the command (the bar marks only that
+        // row), in the menu its new address names: a module's own menu
+        // sits in Plugins; a narrow bar nests it under More or Menu.
+        const first = now.split("/")[0]!;
+        const top = CORE_MENUS.includes(first) ? first : "Plugins";
+        const open = await page
+          .locator('[data-menu-trigger][aria-expanded="true"]')
+          .first()
+          .getAttribute("data-menu-trigger", { timeout: 4_000 })
+          .catch(() => null);
+        if (open !== top && open !== "More" && open !== "Menu")
+          misses.push(`${old}: ${open} is the menu open, not ${top}`);
+      }
+      await menus.close(page);
+    }
+  });
+  expect(misses).toEqual([]);
+  expect(await state()).toBe(before);
+  // Nothing ran but the search's own door (Ctrl+K toggles the
+  // palette) and this test's probe.
+  const invoked = await page.evaluate(
+    () => (globalThis as unknown as { __rc2Invoked: string[] }).__rc2Invoked,
+  );
+  expect(
+    invoked.filter(
+      (id) => id !== "paged.palette.toggle" && id !== "test.rc2.probeEditor",
+    ),
+  ).toEqual([]);
+}
+
 test.describe("the menus' release checks (chapter 33)", () => {
   test("DL-RC1 — the offered command and panel ids: no row lost, none added, the same in English and German and in every context", async ({
     page,
@@ -210,6 +414,31 @@ test.describe("the menus' release checks (chapter 33)", () => {
       );
     }
 
+    // The deck's rows are not on a publication's bar, in any of its
+    // contexts.
+    for (const { cell, ids } of cells)
+      expect(
+        ids.routes.map((r) => r.address).filter(isDeckRow),
+        `the deck's rows: ${cell}`,
+      ).toEqual([]);
+    // An open deck adds them, and changes nothing else that is offered.
+    await openCanvas(page, { search: boot() });
+    await openDeck(page);
+    const deck = await offered(page);
+    expect(deck.commands, "commands: a slide deck").toEqual(
+      first!.ids.commands,
+    );
+    expect(deck.panels, "panels: a slide deck").toEqual(first!.ids.panels);
+    expect(
+      deck.routes
+        .filter((r) => !inFamily(r) && !isDeckRow(r.address))
+        .map((r) => r.address),
+      "rows: a slide deck",
+    ).toEqual(
+      first!.ids.routes.filter((r) => !inFamily(r)).map((r) => r.address),
+    );
+    const deckAt = new Map(deck.routes.map((r) => [r.address, r.command]));
+
     const { ids } = first!;
     const commands = new Set(ids.commands);
     const at = new Map(ids.routes.map((r) => [r.address, r.command]));
@@ -221,17 +450,21 @@ test.describe("the menus' release checks (chapter 33)", () => {
       "rows whose command is not there",
     ).toEqual([]);
     // No accidental addition: every row is in the inventory, one by one or
-    // as a family member.
+    // as a family member (the deck's rows too).
     expect(
-      ids.routes
+      [...ids.routes, ...deck.routes.filter((r) => isDeckRow(r.address))]
         .filter((r) => !inventory.has(`menu:${r.address}`) && !inFamily(r))
         .map((r) => r.address),
       "rows the inventory does not list",
     ).toEqual([]);
-    // No lost id: every address a row had leads to a row that is there.
+    // No lost id: every address a row had leads to a row that is there; a
+    // deck's row is there with the deck open.
     expect(
       moved
-        .filter((d) => !at.has(d.replacement!.slice("menu:".length)))
+        .filter((d) => {
+          const now = d.replacement!.slice("menu:".length);
+          return !(isDeckRow(now) ? deckAt : at).has(now);
+        })
         .map((d) => `${d.id} → ${d.replacement}`),
       "moved rows whose new address is not on the bar",
     ).toEqual([]);
@@ -269,157 +502,19 @@ test.describe("the menus' release checks (chapter 33)", () => {
         await openCanvas(page, { search: boot() });
         await loadShellFixture(page);
         await select(page, [SHELL.frame]);
-        const ids = await offered(page);
-        const at = new Map(ids.routes.map((r) => [r.address, r.command]));
-        // What a reveal must not change: the selection, the rows' checks (the
-        // toggles) and the commands run.
-        const state = () =>
-          page.evaluate(async () => {
-            const c = (
-              globalThis as unknown as {
-                __canvas: {
-                  elementSelection?: Array<{ id: string }>;
-                  registries: {
-                    commands: {
-                      register(c: unknown): { dispose(): void };
-                      invoke(id: string): Promise<unknown>;
-                    };
-                    menus: {
-                      list(): Array<{ path: string; checked?: unknown }>;
-                    };
-                  };
-                };
-              }
-            ).__canvas;
-            const probe = c.registries.commands.register({
-              id: "test.rc2.probeEditor",
-              title: "probe",
-              handler: (paged: unknown) => paged,
-            });
-            const editor = await c.registries.commands.invoke(
-              "test.rc2.probeEditor",
-            );
-            probe.dispose();
-            const checks = c.registries.menus
-              .list()
-              .filter((m) => typeof m.checked === "function")
-              .map((m) => {
-                try {
-                  return [
-                    m.path,
-                    (m.checked as (s: unknown) => unknown)(editor),
-                  ];
-                } catch {
-                  return [m.path, null];
-                }
-              });
-            return JSON.stringify({
-              selection: (c.elementSelection ?? []).map((e) => String(e.id)),
-              checks,
-            });
-          });
-        await page.evaluate(() => {
-          const w = globalThis as unknown as {
-            __rc2Invoked: string[];
-            __canvas: {
-              registries: {
-                commands: {
-                  observe(
-                    fn: (e: {
-                      phase: string;
-                      invocation: { id: string };
-                    }) => void,
-                  ): unknown;
-                };
-              };
-            };
-          };
-          w.__rc2Invoked = [];
-          w.__canvas.registries.commands.observe((e) => {
-            if (e.phase === "started") w.__rc2Invoked.push(e.invocation.id);
-          });
-        });
-        const before = await state();
-        const misses: string[] = [];
-        await expectHistoryUnchanged(page, async () => {
-          for (const d of moved) {
-            const old = d.id.slice("menu:".length);
-            const now = d.replacement!.slice("menu:".length);
-            const command = at.get(now);
-            if (!command) {
-              misses.push(`${old}: ${now} is not on the bar`);
-              continue;
-            }
-            await page.keyboard.press("ControlOrMeta+k");
-            await expect(page.locator("[data-palette-footer]")).toBeVisible();
-            await page.locator("[cmdk-input]").fill(old.split("/").join(" › "));
-            // Found as a row to run, or as one that says why it does not
-            // apply here (Go back with no view to go back to): both show it
-            // in the menu.
-            const row = page.locator(
-              `[cmdk-item][data-value="${command}"], [cmdk-item][data-value="why ${command}"]`,
-            );
-            const found = await row
-              .first()
-              .waitFor({ state: "visible", timeout: 4_000 })
-              .then(() => true)
-              .catch(() => false);
-            if (!found) {
-              misses.push(`${old}: search does not find ${command}`);
-              await page.keyboard.press("Escape");
-              continue;
-            }
-            // A "why" row's Show in menu is clicked as a pointer would; the
-            // keyboard reaches it too (Shift+Enter on the greyed row).
-            const clicked = await row
-              .first()
-              .locator("[data-palette-show-in-menu]")
-              .click({ force: true, timeout: 4_000 })
-              .then(() => true)
-              .catch(() => false);
-            if (!clicked) {
-              misses.push(`${old}: no Show in menu on ${command}`);
-              await page.keyboard.press("Escape");
-              continue;
-            }
-            const revealed = page.locator("[data-menu-revealed]");
-            const shown = await expect(revealed)
-              .toBeFocused({ timeout: 4_000 })
-              .then(() => true)
-              .catch(() => false);
-            if (!shown) {
-              misses.push(`${old}: Show in menu reveals no row for ${command}`);
-            } else {
-              // The row revealed runs the command (the bar marks only that
-              // row), in the menu its new address names: a module's own menu
-              // sits in Plugins; a narrow bar nests it under More or Menu.
-              const first = now.split("/")[0]!;
-              const top = CORE_MENUS.includes(first) ? first : "Plugins";
-              const open = await page
-                .locator('[data-menu-trigger][aria-expanded="true"]')
-                .first()
-                .getAttribute("data-menu-trigger", { timeout: 4_000 })
-                .catch(() => null);
-              if (open !== top && open !== "More" && open !== "Menu")
-                misses.push(`${old}: ${open} is the menu open, not ${top}`);
-            }
-            await menus.close(page);
-          }
-        });
-        expect(misses).toEqual([]);
-        expect(await state()).toBe(before);
-        // Nothing ran but the search's own door (Ctrl+K toggles the
-        // palette) and this test's probe.
-        const invoked = await page.evaluate(
-          () =>
-            (globalThis as unknown as { __rc2Invoked: string[] }).__rc2Invoked,
+        // The deck's rows are on the bar while a deck is open: the rest are
+        // revealed over the publication, then those with the deck open.
+        const deckMoved = moved.filter((d) =>
+          isDeckRow(d.replacement!.slice("menu:".length)),
         );
-        expect(
-          invoked.filter(
-            (id) =>
-              id !== "paged.palette.toggle" && id !== "test.rc2.probeEditor",
-          ),
-        ).toEqual([]);
+        await revealMoved(
+          page,
+          moved.filter((d) => !deckMoved.includes(d)),
+        );
+        if (deckMoved.length > 0) {
+          await openDeck(page);
+          await revealMoved(page, deckMoved);
+        }
       });
     }
   });
