@@ -38,7 +38,7 @@ import { notifyPalette } from "../../chrome/CommandPalette";
 import { FileDrop } from "../../chrome/FileDrop";
 import { Brand, ThemeToggle } from "../../chrome/Header";
 import { prettyKey } from "../../chrome/menu/accelerators";
-import { MenuBar } from "../../chrome/menu/MenuBar";
+import { MenuBarZone } from "../../chrome/menu/MenuBarZone";
 import { menuLabel } from "../../chrome/messages";
 import { RegionItems } from "../../chrome/RegionItems";
 import {
@@ -83,9 +83,7 @@ export function DirectHeader({
         {chrome.has("menubar") && (
           <>
             <span style={dividerStyle} aria-hidden />
-            <div data-menubar-scroll style={menuScrollStyle}>
-              <MenuBar />
-            </div>
+            <MenuBarZone />
           </>
         )}
       </div>
@@ -321,13 +319,6 @@ const dividerStyle: CSSProperties = {
   width: 1,
   height: 20,
   background: "var(--pg-group-perimeter)",
-};
-
-const menuScrollStyle: CSSProperties = {
-  minWidth: 0,
-  overflowX: "auto",
-  overflowY: "hidden",
-  scrollbarWidth: "none",
 };
 
 const extrasStyle: CSSProperties = {

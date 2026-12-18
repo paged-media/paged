@@ -51,7 +51,7 @@ import { useTheme } from "../state/theme-context";
 import { ShareButton } from "./CollabCluster";
 import { FileDrop } from "./FileDrop";
 import { prettyKey } from "./menu/accelerators";
-import { MenuBar } from "./menu/MenuBar";
+import { MenuBarZone } from "./menu/MenuBarZone";
 import { notifyPalette } from "./CommandPalette";
 import { useEditorScope } from "../state/editor-scope";
 import { useChromeRegions } from "../state/chrome-regions";
@@ -97,9 +97,7 @@ export function Header({ onFile, headerExtras, status }: HeaderProps) {
              *  and keep their place; its dot takes the room the chip's dot
              *  had. */}
             <span style={menusAndStatusStyle}>
-              <div data-menubar-scroll style={menuScrollStyle}>
-                <MenuBar />
-              </div>
+              <MenuBarZone />
               <SaveStatus />
               {/* Editor ADR 1236 — the publication contract's readiness. */}
               <ReadinessBadge />
@@ -430,13 +428,6 @@ export function ThemeToggle() {
 
 /** The menus scroll sideways inside their zone when the header is short
  *  of room (F-55), so nothing else is pushed off the edge. */
-const menuScrollStyle: React.CSSProperties = {
-  minWidth: 0,
-  overflowX: "auto",
-  overflowY: "hidden",
-  scrollbarWidth: "none",
-};
-
 const menusAndStatusStyle: React.CSSProperties = {
   display: "inline-flex",
   alignItems: "center",

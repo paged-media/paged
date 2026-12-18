@@ -27,10 +27,20 @@
 // active editor's; under Menu it follows the others. Measured, not set by
 // a width: German labels and enlarged text need the room they take.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 
 import { defineMessages } from "@paged-media/strings";
 
+import {
+  createValueStore,
+  scoped,
+  useEditorScope,
+} from "../../state/editor-scope";
 import type { MenuNode } from "./tree";
 
 defineMessages("menu", {
@@ -85,6 +95,12 @@ export function fitMenus(
 const clipped = (zone: Element | null | undefined): boolean =>
   !!zone && zone.scrollWidth > zone.clientWidth + 1;
 
+/** How much of each editor's bar fits: the bar measures it, the header's
+ *  zone around the bar reads it. */
+const BAR_FIT = scoped("menuBarFit", () =>
+  createValueStore<MenuBarFit>("full"),
+);
+
 /**
  * How much of the bar fits, measured as the editor, the bar or its zone
  * resize: a zone that clips the bar nests one more step; an editor grown
@@ -95,35 +111,37 @@ export function useMenuBarFit(
   bar: HTMLElement | null,
   root: Element | null,
 ): MenuBarFit {
-  const [fit, setFit] = useState<MenuBarFit>("full");
+  const store = useEditorScope().get(BAR_FIT);
+  const fit = useSyncExternalStore(store.subscribe, store.get, store.get);
   // The editor's width when the bar last nested a step.
   const nestedAtRef = useRef(Number.POSITIVE_INFINITY);
-  const latestRef = useRef(fit);
-  useLayoutEffect(() => {
-    latestRef.current = fit;
-  });
   useEffect(() => {
     if (!root || !bar || typeof ResizeObserver === "undefined") return;
-    const step = (next: MenuBarFit) => {
-      latestRef.current = next;
-      setFit(next);
-    };
     const observer = new ResizeObserver(() => {
-      const now = latestRef.current;
+      const now = store.get();
       const width = root.getBoundingClientRect().width;
       if (clipped(bar.parentElement)) {
         if (now === "menu") return;
         nestedAtRef.current = width;
-        step(narrower(now));
+        store.set(narrower(now));
       } else if (now !== "full" && width > nestedAtRef.current) {
         nestedAtRef.current = Number.POSITIVE_INFINITY;
-        step("full");
+        store.set("full");
       }
     });
     observer.observe(root);
     observer.observe(bar);
     if (bar.parentElement) observer.observe(bar.parentElement);
     return () => observer.disconnect();
-  }, [bar, root]);
+  }, [bar, root, store]);
   return fit;
+}
+
+/** The style of the header's zone around the bar: under Menu it keeps
+ *  the one trigger's width, so a crowded header gives its room to the
+ *  others first, never the whole menu away. */
+export function useMenuBarZoneStyle(base: CSSProperties): CSSProperties {
+  const store = useEditorScope().get(BAR_FIT);
+  const fit = useSyncExternalStore(store.subscribe, store.get, store.get);
+  return fit === "menu" ? { ...base, minWidth: "max-content" } : base;
 }
