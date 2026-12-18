@@ -61,6 +61,7 @@ import {
   boxReadout,
   leafReadout,
   lockRefusalOf,
+  decomposeTransform,
   moveDelta,
   refusedMutationReport,
   resizedBounds,
@@ -86,6 +87,7 @@ import {
 import {
   composedBox,
   resizableLeaf,
+  turnedAbout,
   unionBox,
   type PageBox,
   type PlacedLeaf,
@@ -96,8 +98,10 @@ import { defineMessages, t } from "@paged-media/strings";
 const M = defineMessages("app.pagePosition", {
   moveRefused: "Move refused: {reason}",
   resizeRefused: "Resize refused: {reason}",
+  rotateRefused: "Rotation refused: {reason}",
   moveAction: "move the selection",
   resizeAction: "resize the frame",
+  rotateAction: "rotate the frame",
 });
 
 /** The feedback keys of a refused move and resize: a retry that goes
@@ -105,6 +109,7 @@ const M = defineMessages("app.pagePosition", {
 const FEEDBACK_KEY = {
   [M.moveRefused]: "paged.object|move",
   [M.resizeRefused]: "paged.object|resize",
+  [M.rotateRefused]: "paged.object|rotate",
 } as Record<string, string>;
 
 /** A refused write as this editor's feedback says it (Direct Layout
@@ -117,7 +122,13 @@ async function refusalReport(
   refused: string,
   first: ElementId | undefined,
 ): Promise<OperationReport> {
-  const action = t(refused === M.resizeRefused ? M.resizeAction : M.moveAction);
+  const action = t(
+    refused === M.resizeRefused
+      ? M.resizeAction
+      : refused === M.rotateRefused
+        ? M.rotateAction
+        : M.moveAction,
+  );
   const base = refusedMutationReport(
     mutation,
     reply.payload.error,
@@ -171,6 +182,12 @@ export interface PagePosition {
     height: number,
     opts?: WriteOptions,
   ) => Promise<void>;
+  /** Turn the one leaf to `angleDeg` about the point at `origin`, which
+   *  stays where it is on the page (Direct Layout 18.16: the bar, the
+   *  Transform panel and Free Transform turn about the same point). One
+   *  undo step. False when there is no one leaf to turn this way (several
+   *  items, a group): the caller writes the angle as it is. */
+  rotateTo: (origin: ReferenceOrigin, angleDeg: number) => Promise<boolean>;
 }
 
 /** A write's options: the coalesce key of the scrub it belongs to, so a
@@ -443,6 +460,36 @@ export function usePagePosition(): PagePosition {
     );
   };
 
+  const rotateTo = async (origin: ReferenceOrigin, angleDeg: number) => {
+    problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
+    const r = footprintReadout(state, origin);
+    if (!leaf || leaf.id.kind === "group" || !r) return false;
+    const parts = decomposeTransform(leaf.transform);
+    const turned = turnedAbout(
+      leaf.transform,
+      r.x,
+      r.y,
+      angleDeg - parts.angleDeg,
+    );
+    // The angle through its own path (what a script, the journal and an
+    // action see), then the move that keeps the point: one batch.
+    await send(M.rotateRefused, [
+      {
+        op: "set",
+        args: {
+          address: model?.addressOf(leaf.id) ?? `${leaf.id.kind}:${leaf.id.id}`,
+          path: "frameRotationAngle",
+          value: { type: "length", value: angleDeg },
+        },
+      } as Mutation,
+      {
+        op: "moveFrame",
+        args: { frameId: leaf.id.id, transform: turned },
+      } as Mutation,
+    ]);
+    return true;
+  };
+
   return {
     box: state.box,
     leaf,
@@ -451,5 +498,6 @@ export function usePagePosition(): PagePosition {
     readout,
     moveTo,
     resizeTo,
+    rotateTo,
   };
 }

@@ -261,6 +261,7 @@ export {
   type Location,
   type LocationDoor,
   type LocationSelection,
+  type LocationText,
   type NavigationEntry,
   type NavigationHistory,
   type NavigationHistoryState,
@@ -301,6 +302,7 @@ export {
 export {
   bindLocationCamera,
   locationText,
+  LocationTrailController,
   type LocationCamera,
 } from "./state/location-trail";
 // The page selection: the pages picked in the Pages panel, apart from the

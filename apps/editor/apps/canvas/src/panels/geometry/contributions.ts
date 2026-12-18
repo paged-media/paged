@@ -60,10 +60,14 @@ export const GEOMETRY_PANELS = {
   },
   objectTransform: {
     // SDK Phase 3 — Object/Transform panel. Element-scope bindings
-    // over FrameBounds + FrameOpacity.
+    // over FrameBounds + FrameOpacity. Direct Layout 18.16: titled
+    // Transform; the finder still answers its former name, Object.
     id: "paged.object-transform",
     get title() {
       return t(M.objectTransform);
+    },
+    get aliases() {
+      return [...new Set(["Object", t(M.formerObjectTransform)])];
     },
     component: ObjectTransformPanel,
     defaultDock: "right",
