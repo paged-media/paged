@@ -1782,6 +1782,8 @@ export {
   type WriteBackResult,
   type WriteFailureCode,
 } from "./state/open-file-handle";
+// Direct Layout 13.22 — a folder the user picks (Package for handoff).
+export * from "./state/directory-handle";
 // Direct Layout 13.11 and 13.12 — Save a working copy and Couldn't update
 // file: the questions the save asks and the doors the app answers with.
 export {

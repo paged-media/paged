@@ -24,6 +24,7 @@
     SVG (page)…  (when)  {paged.file.exportSvgPage, order 59, group produce}
     SVG (selection)…  (when)  {paged.file.exportSvgSelection, order 60, group produce}
     Asset Export…  (when)  {paged.file.assetExport, order 61, group produce}
+  Package…  {paged.file.package, order 60, group produce}
   Print…  {paged.file.print, order 61, group produce}
   > Automate  {order 62, group produce}
     Batch…  {paged.actions.batch, order 62, group produce}
@@ -485,6 +486,7 @@
     SVG (Seite)…  (when)  {paged.file.exportSvgPage, order 59, group produce}
     SVG (Auswahl)…  (when)  {paged.file.exportSvgSelection, order 60, group produce}
     Export von Elementen…  (when)  {paged.file.assetExport, order 61, group produce}
+  Verpacken…  {paged.file.package, order 60, group produce}
   Drucken…  {paged.file.print, order 61, group produce}
   > Automatisieren  {order 62, group produce}
     Stapelverarbeitung…  {paged.actions.batch, order 62, group produce}

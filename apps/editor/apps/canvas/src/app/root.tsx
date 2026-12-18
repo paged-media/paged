@@ -82,6 +82,7 @@ import { GlobalLightDialog } from "../panels/appearance/global-light-dialog";
 import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
 import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
+import { PackageDialog } from "./package/package-dialog";
 import { ApplyStyleChangesDialog } from "../style-review/apply-style-changes";
 import { IdmlCopyDialog } from "./idml-copy";
 import { BatchDialog } from "../panels/automation/batch-dialog";
@@ -427,6 +428,7 @@ export function CanvasAppRoot() {
       <ScreenCalibrationDialog />
       <TransformEachDialog />
       <CreateGuidesDialog />
+      <PackageDialog />
       <ApplyStyleChangesDialog />
       <IdmlCopyDialog />
       <ReflectDialog />
