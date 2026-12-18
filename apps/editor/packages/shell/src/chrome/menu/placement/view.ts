@@ -122,7 +122,10 @@ export const VIEW_ROUTES: readonly RoutePlacement[] = [
     label: "Standard size",
     order: 23,
     group: "zoom",
-    formerPaths: ["View/Actual size"],
+    formerPaths: [
+      "View/Actual size",
+      "View/Physical size/Size at 96 CSS px per inch",
+    ],
   },
   {
     command: "paged.view.calibratedSize",
@@ -130,7 +133,7 @@ export const VIEW_ROUTES: readonly RoutePlacement[] = [
     label: "Print size",
     order: 23.1,
     group: "zoom",
-    formerPaths: ["View/Calibrated size"],
+    formerPaths: ["View/Calibrated size", "View/Physical size/Calibrated size"],
   },
   {
     command: "paged.view.calibrateScreen",
