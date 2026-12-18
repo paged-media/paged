@@ -77,7 +77,13 @@ import {
   parseLabel,
   type DeckLabel,
 } from "./object-model.js";
-import { slidePanels } from "./panels.js";
+import {
+  MOVE_SLIDE_TO_COMMAND,
+  SHOW_FONTS_COMMAND,
+  slidePanels,
+} from "./panels.js";
+import { publishSlidePanelBindings } from "./panel-bindings.js";
+import { PANEL_TEXT } from "./messages.js";
 import { makeNotesPanel } from "./panels/notes-panel.js";
 import { makeSlidesPanel } from "./panels/slides-panel.js";
 import { SlidesStore } from "./slides-model.js";
@@ -879,6 +885,41 @@ export function activate(host: BundleHost): BundleHandle {
   // notes panel id where it is contributed; the notes property row is the
   // fallback for hosts without the page doors.
   if (model) {
+    // DL-28.03–28.06: what the panels say beyond a value, and their two
+    // commands (Move to position; the deck's fonts in Fonts).
+    const published = publishSlidePanelBindings(host);
+    disposers.push(() => published.dispose());
+    const move = host.contribute.command({
+      id: MOVE_SLIDE_TO_COMMAND,
+      title: t(PANEL_TEXT.moveSlideTo),
+      category: "Slide",
+      handler: async (_paged, payload) => {
+        const p = payload as { slide?: unknown; position?: unknown } | null;
+        const slide = typeof p?.slide === "string" ? p.slide : null;
+        const position = p?.position;
+        if (!slide || typeof position !== "number") return;
+        const [deck] = await host.objects.query(
+          "plugin:media.paged.slide/deck",
+        );
+        const count = deck ? await host.objects.get(deck, "slideCount") : null;
+        const max = count?.kind === "value" ? Number(count.value) : 0;
+        // Outside the deck the slide stays where it is (the panel says
+        // the range before it runs).
+        if (!Number.isInteger(position) || position < 1 || position > max)
+          return;
+        await host.objects.set(slide, "index", position);
+      },
+    });
+    disposers.push(() => move.dispose());
+    if (host.supports("shell.openPanel@1")) {
+      const fonts = host.contribute.command({
+        id: SHOW_FONTS_COMMAND,
+        title: t(PANEL_TEXT.showFonts),
+        category: "Slide",
+        handler: () => host.shell.openPanel("paged.fonts"),
+      });
+      disposers.push(() => fonts.dispose());
+    }
     for (const schema of slidePanels()) {
       if (store && schema.id === NOTES_PANEL_ID) continue;
       const d = host.contribute.schemaPanel({

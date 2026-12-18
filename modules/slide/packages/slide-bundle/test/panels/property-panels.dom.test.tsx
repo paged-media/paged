@@ -158,7 +158,8 @@ describe("the slide property panels", () => {
   it("Placeholder shows PowerPoint's type and index of the selected placeholder frame", async () => {
     covers("panel:media.paged.slide.panel.placeholder");
     const view = mountSchema(d, "media.paged.slide.panel.placeholder");
-    expect(rowPaths(view.container)).toEqual(["type", "index", "content"]);
+    // DL-28.05: the text first, the type and index in Details.
+    expect(rowPaths(view.container)).toEqual(["content", "type", "index"]);
     // Nothing selected: no target.
     expect(
       view.container

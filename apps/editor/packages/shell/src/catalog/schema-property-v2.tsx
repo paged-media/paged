@@ -121,7 +121,12 @@ export function SchemaPropertyRowV2({
           : (options.find((o) => o.value === String(value))?.label ??
             (typeof value === "number" && row.time
               ? `${convert(value, row.time.stored, row.time.shown)} ${row.time.shown}`
-              : formatValue(type, value)));
+              : type.kind === "length" && typeof value === "number"
+                ? `${formatValue(type, value)} pt`
+                : Array.isArray(value) &&
+                    value.every((v) => typeof v === "string")
+                  ? value.join(", ")
+                  : formatValue(type, value)));
     control = (
       <LeafRow label={label}>
         <span

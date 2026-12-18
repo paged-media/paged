@@ -29,18 +29,42 @@
 //                   it is a placeholder (`<item> > placeholder`);
 //   · deck        — the selector `plugin:media.paged.slide/deck` (one per
 //                   document, doc-hosted).
+//
+// Direct Layout 28.03–28.06 (schema v1.3, editor ADR 1248): each panel is
+// arranged for its task. Slide: the position read-only, with Move to
+// position (a command, refused outside 1 to the slide count), the layout
+// as named pictures, the hide explained. Transition: Effect and Advance
+// apart, the direction as arrows, durations in seconds to the millisecond,
+// and an automatic advance that is off ("Never"), not 0 s. Placeholder:
+// its role and source layout first, the text editor only for a placeholder
+// that holds text, Crop and Replace image for a picture, the index in
+// Details. Deck: a read-only overview (exact size, aspect ratio) of the
+// entire presentation, the fonts one step from Fonts. The words beyond a
+// value come from `panel-bindings.ts`.
 
 import type {
   PanelSchema,
+  PanelSchemaPropertyRow,
+  PanelSchemaRow,
   PropertyFieldAddress,
 } from "@paged-media/plugin-api";
-import { propertyRows } from "@paged-media/plugin-sdk";
+import { commandRow, propertyRows, textRow } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
-import { PANELS } from "./messages.js";
+import { PANELS, PANEL_TEXT } from "./messages.js";
+import { SLIDE_BIND } from "./panel-bindings.js";
 import { SLIDE_PANEL_FIELDS, type PanelFieldList } from "./panel-fields.js";
 
 const DECK = "plugin:media.paged.slide/deck";
+
+/** Move the selected slide to a 1-based position (payload `{ slide,
+ *  position }`). */
+export const MOVE_SLIDE_TO_COMMAND = "media.paged.slide.command.moveSlideTo";
+/** Open the editor's Fonts panel (the deck's fonts). */
+export const SHOW_FONTS_COMMAND = "media.paged.slide.command.showFonts";
+/** The host's picture commands, on the selected picture. */
+const CROP_COMMAND = "paged.picture.crop";
+const REPLACE_IMAGE_COMMAND = "paged.picture.replace";
 
 /** Each panel's title, a message key. */
 const TITLES: Record<string, string> = {
@@ -56,15 +80,221 @@ export function addressFor(kind: string): PropertyFieldAddress {
   return kind === DECK ? DECK : "selection";
 }
 
+/** The list's property rows by path. */
+function rowsOf(list: PanelFieldList): Map<string, PanelSchemaPropertyRow> {
+  const rows = propertyRows(list.kind, list.fields, addressFor(list.kind));
+  return new Map(rows.map((r) => [r.path, r]));
+}
+
+function row(
+  rows: Map<string, PanelSchemaPropertyRow>,
+  path: string,
+  extra: Partial<PanelSchemaPropertyRow> = {},
+): PanelSchemaPropertyRow {
+  const r = rows.get(path);
+  if (!r) throw new Error(`slide panels: no field ${path}`);
+  return { ...r, ...extra };
+}
+
+const DIRECTIONS = [
+  ["l", "←"],
+  ["r", "→"],
+  ["u", "↑"],
+  ["d", "↓"],
+] as const;
+
+function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
+  const rows = rowsOf(list);
+  return [
+    {
+      id: "position",
+      title: t(PANEL_TEXT.position),
+      rows: [
+        textRow({ bind: SLIDE_BIND.positionText }),
+        row(rows, "index", { readOnly: true, label: t(PANEL_TEXT.position) }),
+        commandRow({
+          command: MOVE_SLIDE_TO_COMMAND,
+          label: t(PANEL_TEXT.move),
+          payloadBind: SLIDE_BIND.move,
+          input: {
+            label: t(PANEL_TEXT.moveTo),
+            field: "position",
+            min: 1,
+            max: { bind: SLIDE_BIND.count },
+            initial: { bind: SLIDE_BIND.position },
+            rangeMessage: t(PANEL_TEXT.moveRange),
+          },
+        }),
+      ],
+    },
+    {
+      id: "layout",
+      title: t(PANEL_TEXT.layout),
+      rows: [
+        row(rows, "layout", {
+          style: "thumbnails",
+          choices: { bind: SLIDE_BIND.layouts },
+        }),
+      ],
+    },
+    {
+      id: "visibility",
+      title: t(PANEL_TEXT.visibility),
+      rows: [row(rows, "hidden"), textRow(t(PANEL_TEXT.hiddenExplained))],
+    },
+  ];
+}
+
+function transitionPanel(list: PanelFieldList): PanelSchema["sections"] {
+  const rows = rowsOf(list);
+  const seconds = { stored: "ms", shown: "s" } as const;
+  return [
+    {
+      id: "effect",
+      title: t(PANEL_TEXT.effect),
+      rows: [
+        row(rows, "transitionKind", { label: t(PANEL_TEXT.effect) }),
+        row(rows, "transitionDirection", {
+          style: "segments",
+          options: DIRECTIONS.map(([value, label]) => ({ value, label })),
+          label: t(PANEL_TEXT.direction),
+        }),
+        row(rows, "transitionSpeed", { label: t(PANEL_TEXT.speed) }),
+        row(rows, "transitionDuration", {
+          time: seconds,
+          label: t(PANEL_TEXT.duration),
+        }),
+        textRow(t(PANEL_TEXT.speedApproximates)),
+      ],
+    },
+    {
+      id: "advance",
+      title: t(PANEL_TEXT.advance),
+      rows: [
+        row(rows, "advanceOnClick", { label: t(PANEL_TEXT.onClick) }),
+        row(rows, "advanceAfter", {
+          time: seconds,
+          label: t(PANEL_TEXT.after),
+          never: {
+            label: t(PANEL_TEXT.never),
+            toggle: t(PANEL_TEXT.automatically),
+            onValue: 0,
+          },
+        }),
+      ],
+    },
+  ];
+}
+
+function placeholderPanel(list: PanelFieldList): PanelSchema["sections"] {
+  const rows = rowsOf(list);
+  const picture = { bind: SLIDE_BIND.placeholderPicture };
+  return [
+    {
+      id: "placeholder",
+      rows: [
+        textRow(
+          { bind: SLIDE_BIND.placeholderRole },
+          {
+            label: t(PANEL_TEXT.role),
+          },
+        ),
+        textRow({ bind: SLIDE_BIND.placeholderLayout }),
+        // Only a placeholder that holds text has text to edit.
+        row(rows, "content", { visible: { bind: SLIDE_BIND.placeholderText } }),
+        textRow(
+          { bind: SLIDE_BIND.placeholderName },
+          {
+            label: t(PANEL_TEXT.picture),
+            visible: picture,
+          },
+        ),
+        commandRow(
+          { command: CROP_COMMAND, label: t(PANEL_TEXT.crop) },
+          { visible: picture },
+        ),
+        commandRow(
+          { command: REPLACE_IMAGE_COMMAND, label: t(PANEL_TEXT.replaceImage) },
+          { visible: picture },
+        ),
+      ],
+    },
+    {
+      id: "details",
+      title: t(PANEL_TEXT.details),
+      collapsible: true,
+      defaultOpen: false,
+      rows: [
+        row(rows, "type", { readOnly: true }),
+        row(rows, "index", { readOnly: true }),
+      ],
+    },
+  ];
+}
+
+function deckPanel(list: PanelFieldList): PanelSchema["sections"] {
+  const rows = rowsOf(list);
+  const readOnly = { readOnly: true };
+  return [
+    {
+      id: "overview",
+      rows: [
+        textRow({ bind: SLIDE_BIND.deckSize }, { label: t(PANEL_TEXT.size) }),
+        textRow(
+          { bind: SLIDE_BIND.deckRatio },
+          {
+            label: t(PANEL_TEXT.ratio),
+          },
+        ),
+        row(rows, "name", readOnly),
+        row(rows, "slideWidth", readOnly),
+        row(rows, "slideHeight", readOnly),
+        row(rows, "slideCount", readOnly),
+        row(rows, "fonts", readOnly),
+        commandRow({ command: SHOW_FONTS_COMMAND, label: t(PANEL_TEXT.fonts) }),
+      ],
+    },
+  ];
+}
+
+const ARRANGED: Record<
+  string,
+  (list: PanelFieldList) => PanelSchema["sections"]
+> = {
+  "media.paged.slide.panel.slide": slidePanel,
+  "media.paged.slide.panel.transition": transitionPanel,
+  "media.paged.slide.panel.placeholder": placeholderPanel,
+  "media.paged.slide.panel.deck": deckPanel,
+};
+
 function panelOf(list: PanelFieldList): PanelSchema {
+  const arranged = ARRANGED[list.panel];
+  const sections: PanelSchema["sections"] = arranged
+    ? arranged(list)
+    : [
+        {
+          rows: propertyRows(
+            list.kind,
+            list.fields,
+            addressFor(list.kind),
+          ) as PanelSchemaRow[],
+        },
+      ];
   return {
     id: list.panel,
     title: t(TITLES[list.panel] ?? list.panel),
     icon: "panel-pages",
     defaultDock: "right",
-    sections: [
-      { rows: propertyRows(list.kind, list.fields, addressFor(list.kind)) },
-    ],
+    ...(list.panel === "media.paged.slide.panel.deck"
+      ? {
+          header: {
+            title: { bind: SLIDE_BIND.deckName },
+            detail: { bind: SLIDE_BIND.deckSize },
+            scope: t(PANEL_TEXT.entirePresentation),
+          },
+        }
+      : {}),
+    sections,
   };
 }
 

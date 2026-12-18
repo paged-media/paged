@@ -84,6 +84,49 @@ export const PANELS = defineMessages("slide.panels", {
   deck: "Deck",
 });
 
+// Direct Layout 28.03–28.06: the words of the arranged slide panels.
+export const PANEL_TEXT = defineMessages("slide.panelText", {
+  position: "Position",
+  positionOf: "Slide {position} of {count}",
+  move: "Move",
+  moveTo: "Move to position",
+  moveRange:
+    "Enter a position from {min} to {max}; the slide stays where it is.",
+  layout: "Layout",
+  visibility: "Slideshow",
+  hiddenExplained:
+    "A hidden slide is skipped in the slideshow. It is still printed and exported.",
+  effect: "Effect",
+  direction: "Direction",
+  speed: "Speed",
+  duration: "Duration",
+  speedApproximates:
+    "PowerPoint 2007 and earlier play the speed, an approximation of the duration.",
+  advance: "Advance",
+  onClick: "On click",
+  after: "After",
+  never: "Never",
+  automatically: "Advance automatically",
+  role: "Role",
+  fromLayout: "From the layout {layout}",
+  picture: "Picture",
+  crop: "Crop",
+  replaceImage: "Replace image…",
+  details: "Details",
+  size: "Size",
+  ratio: "Aspect ratio",
+  fonts: "Fonts…",
+  entirePresentation: "Entire presentation",
+  roleTitle: "Title",
+  roleSubtitle: "Subtitle",
+  roleBody: "Body text",
+  rolePicture: "Picture",
+  roleChart: "Chart",
+  roleTable: "Table",
+  moveSlideTo: "Move slide to position",
+  showFonts: "Show the deck's fonts",
+});
+
 export const MODEL = defineMessages("slide.model", {
   kindSlide: "Slide",
   kindLayout: "Slide layout",
