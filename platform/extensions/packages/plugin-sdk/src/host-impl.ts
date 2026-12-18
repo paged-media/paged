@@ -148,7 +148,6 @@ import type {
   SceneLayerSurface,
   SceneImage,
   SceneImageTile,
-  ToolSettingValue,
   ToolsSurface,
   WillSaveEvent,
   SchemaPanelContribution,
@@ -201,6 +200,10 @@ import {
 import { documentReads } from "./document-reads.js";
 import { HOST_FEATURES } from "./host-features.js";
 import { controlBarFeatures, createControlDoors } from "./control-doors.js";
+import {
+  createToolDoors,
+  type ToolSettingsBackend,
+} from "./tool-option-doors.js";
 import {
   createHandleSets,
   createTransformBoxes,
@@ -1334,12 +1337,7 @@ export interface WillSaveBackend {
   ): Disposable;
 }
 
-/** The host's tool-options store, read side: the values its tool-options
- *  UI holds per tool id, plus a change subscription. */
-export interface ToolSettingsBackend {
-  get(toolId: string): Record<string, ToolSettingValue>;
-  subscribe(toolId: string, listener: () => void): () => void;
-}
+export type { ToolSettingsBackend } from "./tool-option-doors.js";
 
 export interface CreateBundleHostOptions {
   /**
@@ -2077,18 +2075,22 @@ export function createBundleHost(
         "contribute.tool",
         `contributes.tools[] must include "${c.id}"`,
       );
+      toolDoors.check(c);
       // ADR 339 — the bundle's own tools hear the handle sets and the
       // transform box: the router wraps each handler the factory makes.
       const gesture = c.gesture;
       return store.add(
-        getEditor().registries.tools.register(
-          gesture
-            ? {
-                ...c,
-                gesture: () =>
-                  wrapToolGesture(gesture(), handleSets, transformBoxes),
-              }
-            : c,
+        toolDoors.track(
+          c,
+          getEditor().registries.tools.register(
+            gesture
+              ? {
+                  ...c,
+                  gesture: () =>
+                    wrapToolGesture(gesture(), handleSets, transformBoxes),
+                }
+              : c,
+          ),
         ),
       );
     },
@@ -5024,24 +5026,9 @@ export function createBundleHost(
   };
 
   // --------------------------------------------------------- tools
-  // The tool-settings READ door: the values the host's tool-options UI
-  // holds for this bundle's own tools. Namespaced like every tool id —
-  // a bundle cannot read another plugin's tool state.
-  const toolSettingsBackend = options?.toolSettings;
-  const tools: ToolsSurface = {
-    settings(toolId) {
-      assertNamespaced(toolId, "tools.settings tool");
-      return { ...(toolSettingsBackend?.get(toolId) ?? {}) };
-    },
-    onDidChangeSettings(toolId, listener) {
-      assertNamespaced(toolId, "tools.onDidChangeSettings tool");
-      if (!toolSettingsBackend) return store.add(toDisposable(() => {}));
-      const off = toolSettingsBackend.subscribe(toolId, () =>
-        listener({ ...toolSettingsBackend.get(toolId) }),
-      );
-      return store.add(toDisposable(off));
-    },
-  };
+  // The tool-settings door and the readout door (tool-option-doors.ts).
+  const toolDoors = createToolDoors(options?.toolSettings, store);
+  const tools: ToolsSurface = toolDoors.surface(assertNamespaced);
 
   // --------------------------------------------------------- widgets
   // The host app owns the widget catalog (W-04). When it injects one,
@@ -6248,6 +6235,7 @@ export function createBundleHost(
   }
   if (options?.toolSettings) {
     featureSet.add("tools.settings@1");
+    if (options.toolSettings.set) featureSet.add("tools.readouts@1");
   }
   {
     // Protocol 66 — the binary scene-image lane. Both members, or the SDK

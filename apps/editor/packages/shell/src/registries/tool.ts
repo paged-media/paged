@@ -118,10 +118,9 @@ export const BUILT_IN_TOOL_CLUSTERS: ReadonlyArray<{
  * picked: it either carries a `gesture` or an app-level consumer
  * routes its id.
  *
- * `"planned"` — the capability does not exist yet. The rail still
- * renders the slot (so the toolbox reads complete and the eventual
- * home of the tool is visible) but dims it, marks it
- * `data-tool-status="planned"`, refuses activation, and the shell
+ * `"planned"` — the capability does not exist yet. The rail gives it
+ * no slot; its All tools lists it, inert, under "Unavailable in this
+ * build" (ADR 207, amendment of 2026-12-18; ADR 1255), and the shell
  * registers NEITHER an activation command NOR a keybinding for it.
  * A `shortcut` on a planned tool is a RESERVATION only — it keeps the
  * key off-limits for other bundles under INV-REG-1 without binding a

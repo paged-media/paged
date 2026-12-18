@@ -147,6 +147,9 @@ const SITES: Record<string, number> = {
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": 1,
   "apps/canvas/src/panels/dev/schema-tree-demo-panel.tsx": 2,
   "apps/canvas/src/panels/structure/layers-panel.tsx": 1,
+  // Direct Layout 09.22 — the cell range's Shift+arrows, while the canvas
+  // is mounted.
+  "apps/canvas/src/panels/canvas/cell-range-keys.ts": 1,
 };
 
 /** What the sites register, beyond the tables. `loader.ts` registers a
@@ -239,6 +242,12 @@ const INLINE_IDS: Record<string, string[]> = {
   "apps/canvas/src/app/register-commands.ts": [AI_ASK_COMMAND],
   "apps/canvas/src/panels/dev/schema-list-demo-panel.tsx": [
     "paged.demo.applySwatchStroke",
+  ],
+  "apps/canvas/src/panels/canvas/cell-range-keys.ts": [
+    "paged.table.extendLeft",
+    "paged.table.extendRight",
+    "paged.table.extendUp",
+    "paged.table.extendDown",
   ],
   "apps/canvas/src/panels/dev/schema-tree-demo-panel.tsx": [
     "paged.demo.renameLayer",

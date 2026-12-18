@@ -128,6 +128,24 @@ export class PencilMachine {
     }
   }
 
+  /** Whether lifting the pen at `point` now would close the contour: the
+   *  rule `up` applies (within `closeTolerance` of the start, the stroke
+   *  long enough to leave a contour), asked while drawing so the host can
+   *  show the closing segment before the release (Direct Layout 09.31). */
+  closesAt(point: Vec2): boolean {
+    const closeTol = this.options.closeTolerance ?? 0;
+    if (!this.drawing || closeTol <= 0 || this.samples.length === 0)
+      return false;
+    const last = this.samples[this.samples.length - 1];
+    const count = this.samples.length + (dist(point, last) > 0 ? 1 : 0);
+    return count >= 4 && dist(point, this.samples[0]) <= closeTol;
+  }
+
+  /** Where the stroke started, while drawing. */
+  get start(): Vec2 | null {
+    return this.drawing && this.samples.length > 0 ? this.samples[0] : null;
+  }
+
   private onUp(point: Vec2, pressure?: number): PencilSnapshot {
     if (!this.drawing) return this.snapshot(null);
     this.drawing = false;

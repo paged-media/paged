@@ -85,7 +85,9 @@ import {
   sampleWindow,
   type SampleSize,
   applySampledStyle,
+  isEffectPath,
   sampledStyleFrom,
+  sampledStyleKeeping,
   type SampledStyle,
   type SampledTarget,
 } from "@paged-media/helpers";
@@ -99,7 +101,29 @@ export const EYEDROPPER_TOOL_ID = "paged.tool.eyedropper";
 
 export type EyedropperMode = "pixel" | "object";
 
-/** The tool's options: what a click samples. */
+const PIXEL = { key: "mode", is: "pixel" } as const;
+const OBJECT = { key: "mode", is: "object" } as const;
+
+/** A Copy / Keep choice for what Object appearance takes from the source. */
+const copyOrKeep = (key: "opacity" | "effects"): ToolOptionField => ({
+  kind: "select",
+  key,
+  get label() {
+    return t(EYEDROPPER_TOOL[key]);
+  },
+  options: (["copy", "keep"] as const).map((value) => ({
+    value,
+    get label() {
+      return t(EYEDROPPER_TOOL[value]);
+    },
+  })),
+  when: OBJECT,
+});
+
+/** The tool's options: what a click samples, what it applies, and the last
+ *  sample (Direct Layout 09.33). A pixel sample sets one paint, the fill or
+ *  the stroke; Object appearance copies the look, less what the target
+ *  keeps. */
 export const EYEDROPPER_OPTION_FIELDS: ToolOptionField[] = [
   {
     kind: "select",
@@ -136,8 +160,122 @@ export const EYEDROPPER_OPTION_FIELDS: ToolOptionField[] = [
           : t(EYEDROPPER_TOOL.average, { n });
       },
     })),
+    when: PIXEL,
+  },
+  {
+    kind: "select",
+    key: "applyTo",
+    get label() {
+      return t(EYEDROPPER_TOOL.applyTo);
+    },
+    options: (["fill", "stroke"] as const).map((value) => ({
+      value,
+      get label() {
+        return t(EYEDROPPER_TOOL[value]);
+      },
+    })),
+    when: PIXEL,
+  },
+  copyOrKeep("opacity"),
+  copyOrKeep("effects"),
+  {
+    kind: "select",
+    key: "preview",
+    get label() {
+      return t(EYEDROPPER_TOOL.preview);
+    },
+    options: [],
+    readout: true,
   },
 ];
+
+/** What the tool's options hold while the user has not set them. */
+export const EYEDROPPER_DEFAULTS = {
+  mode: "pixel",
+  applyTo: "fill",
+  opacity: "copy",
+  effects: "copy",
+} as const;
+
+/** The paint a pixel sample sets (the fill when unset). */
+export function eyedropperApplyToOf(paged: PagedEditor): "fill" | "stroke" {
+  return paged.toolSettings?.getValue(EYEDROPPER_TOOL_ID, "applyTo") ===
+    "stroke"
+    ? "stroke"
+    : "fill";
+}
+
+/** What Object appearance leaves on the target. */
+function keptOf(paged: PagedEditor): { opacity: boolean; effects: boolean } {
+  const get = (key: string) =>
+    paged.toolSettings?.getValue(EYEDROPPER_TOOL_ID, key) === "keep";
+  return { opacity: get("opacity"), effects: get("effects") };
+}
+
+/** The sample as the bar's preview: a pixel's color, or what an object's
+ *  look would apply ("Fill, Stroke, Effects"). */
+export function eyedropperPreview(
+  sample: SampledRgb | SampledStyle | null,
+): string {
+  if (!sample) return t(EYEDROPPER_TOOL.nothing);
+  if ("r" in sample)
+    return `#${[sample.r, sample.g, sample.b]
+      .map((v) => v.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase()}`;
+  const look = sample.look ?? [];
+  const parts = [
+    (sample.fillColor !== undefined ||
+      look.some((e) => e.path.startsWith("frameFill"))) &&
+      t(EYEDROPPER_TOOL.fill),
+    (sample.strokeColor !== undefined ||
+      sample.strokeWeight !== undefined ||
+      look.some((e) => e.path.startsWith("frameStroke"))) &&
+      t(EYEDROPPER_TOOL.stroke),
+    (sample.opacity !== undefined ||
+      look.some((e) => /^frame(Content)?(Opacity|BlendMode)$/.test(e.path))) &&
+      t(EYEDROPPER_TOOL.opacity),
+    look.some((e) => isEffectPath(e.path)) && t(EYEDROPPER_TOOL.effects),
+  ].filter((p): p is string => typeof p === "string");
+  return parts.length > 0 ? parts.join(", ") : t(EYEDROPPER_TOOL.nothing);
+}
+
+/**
+ * The one batch a pixel sample writes: the document default and each
+ * selected item's paint (`applyTo`), nothing else. The other half of the
+ * default triple is read back and written unchanged: `setDocumentDefaults`
+ * sets all three, so a null would clear it.
+ */
+export function pixelSampleOps(
+  swatchId: string,
+  applyTo: "fill" | "stroke",
+  meta: {
+    defaultFillColor?: string | null;
+    defaultStrokeColor?: string | null;
+    defaultStrokeWeight?: number | null;
+  } | null,
+  targets: readonly ElementId[],
+): unknown[] {
+  const fill = applyTo === "fill";
+  return [
+    {
+      op: "setDocumentDefaults",
+      args: {
+        fillColor: fill ? swatchId : (meta?.defaultFillColor ?? null),
+        strokeColor: fill ? (meta?.defaultStrokeColor ?? null) : swatchId,
+        strokeWeight: meta?.defaultStrokeWeight ?? null,
+      },
+    },
+    ...targets.map((elementId) => ({
+      op: "setElementProperty",
+      args: {
+        elementId,
+        path: fill ? "frameFillColor" : "frameStrokeColor",
+        value: { type: "colorRef", value: swatchId },
+      },
+    })),
+  ];
+}
 
 /** The sample size the tool's settings hold (a point when unset). */
 export function eyedropperSampleSizeOf(paged: PagedEditor): SampleSize {
@@ -225,10 +363,18 @@ export function createEyedropperHandler(): GestureHandler {
       source = null;
     }
     if (!source) return; // nothing under the click: the documented no-op
-    const style = sampledStyleFrom(await client.elementProperties(source));
-    if (!style) return;
-    lastSamples.set(client, style);
-    if (e.modifiers.alt) return; // Alt+click samples only
+    const sampled = sampledStyleFrom(await client.elementProperties(source));
+    if (!sampled) return;
+    lastSamples.set(client, sampled);
+    // What the click applies, less what the target keeps: the bar shows it
+    // before the click that applies it (Alt+click samples only).
+    const style = sampledStyleKeeping(sampled, keptOf(paged));
+    paged.toolSettings?.set(
+      EYEDROPPER_TOOL_ID,
+      "preview",
+      eyedropperPreview(style),
+    );
+    if (!style || e.modifiers.alt) return;
     // The selection, minus the source itself (rewriting it with its own
     // values would only pad the undo).
     const ids = paged.selection.elementSelection.filter(
@@ -295,6 +441,11 @@ export function createEyedropperHandler(): GestureHandler {
         eyedropperSampleSizeOf(editor),
       ).catch(() => null);
       if (!rgb) return;
+      editor.toolSettings?.set(
+        EYEDROPPER_TOOL_ID,
+        "preview",
+        eyedropperPreview(rgb),
+      );
 
       const swatches = await client
         .collection<SwatchLike>("swatches")
@@ -322,30 +473,13 @@ export function createEyedropperHandler(): GestureHandler {
       // One batch → one undo step for the visible change. The swatch
       // creation above is its own step by necessity; that matches how
       // every other swatch-minting flow in the editor behaves.
-      //
-      // The stroke half of the triple is READ BACK and written
-      // unchanged: `setDocumentDefaults` sets all three, so passing
-      // null would silently clear the user's default stroke as a side
-      // effect of sampling a fill.
       const meta = await client.documentMeta().catch(() => null);
-      const ops: unknown[] = [
-        {
-          op: "setDocumentDefaults",
-          args: {
-            fillColor: swatchId,
-            strokeColor: meta?.defaultStrokeColor ?? null,
-            strokeWeight: meta?.defaultStrokeWeight ?? null,
-          },
-        },
-        ...plan.targets.map((elementId) => ({
-          op: "setElementProperty",
-          args: {
-            elementId,
-            path: "frameFillColor",
-            value: { type: "colorRef", value: swatchId },
-          },
-        })),
-      ];
+      const ops = pixelSampleOps(
+        swatchId,
+        eyedropperApplyToOf(editor),
+        meta,
+        plan.targets,
+      );
       await client.mutate(
         ops.length === 1
           ? (ops[0] as never)

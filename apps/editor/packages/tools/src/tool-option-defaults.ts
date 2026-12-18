@@ -26,6 +26,10 @@
 
 import type { ToolSettings } from "@paged-media/shell";
 
+import {
+  EYEDROPPER_DEFAULTS,
+  EYEDROPPER_TOOL_ID,
+} from "./handlers/eyedropper-tool";
 import { GRADIENT_SWATCH_TOOL_ID } from "./handlers/gradient-tool";
 import { PENCIL_DEFAULTS, PENCIL_TOOL_ID } from "./handlers/pencil-tool";
 import { POLYGON_OPTION_DEFAULTS } from "./handlers/polygon-tool";
@@ -36,4 +40,5 @@ export const TOOL_OPTION_DEFAULTS: Readonly<Record<string, ToolSettings>> = {
   [PENCIL_TOOL_ID]: { ...PENCIL_DEFAULTS },
   "paged.tool.smooth": { tolerance: DEFAULT_TOLERANCE_PT },
   [GRADIENT_SWATCH_TOOL_ID]: { spread: 0 },
+  [EYEDROPPER_TOOL_ID]: { ...EYEDROPPER_DEFAULTS },
 };
