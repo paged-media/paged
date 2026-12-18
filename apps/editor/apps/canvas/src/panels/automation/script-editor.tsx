@@ -64,6 +64,7 @@ import {
   useEditorScope,
   type ClaudeRequest,
 } from "@paged-media/shell";
+import type { CanvasClient } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.scriptEditor", {
@@ -135,6 +136,22 @@ console.log(pages.length);
 const DRAFT = scoped("scriptDraft", () =>
   createValueStore<ScriptDraft>({ source: SCRIPT_STARTER, log: [] }),
 );
+
+/** What a run did to the undo history, read from the newest step before
+ *  and after it: no new step (null) or the new step's label; undefined
+ *  when the history could not be read. */
+function historyStep(
+  before: UndoLogView | null,
+  after: UndoLogView | null,
+): { step: string | null } | undefined {
+  if (!before || !after) return undefined;
+  const was = before.undo[before.undo.length - 1];
+  const now = after.undo[after.undo.length - 1];
+  if (!now || (was && was.appliedSeq === now.appliedSeq)) return { step: null };
+  return { step: now.label };
+}
+
+type UndoLogView = Awaited<ReturnType<CanvasClient["undoLog"]>>;
 
 export function ScriptEditorPanel(_: PanelProps) {
   const strings = useStrings();
@@ -263,16 +280,7 @@ export function ScriptEditorPanel(_: PanelProps) {
       .executeScript(source)
       .then(async (result) => {
         const after = await client.undoLog(1).catch(() => null);
-        const top = (l: typeof after) => l?.undo[l.undo.length - 1] ?? null;
-        const history =
-          before && after
-            ? {
-                step:
-                  top(after)?.appliedSeq === top(before)?.appliedSeq
-                    ? null
-                    : (top(after)?.label ?? null),
-              }
-            : undefined;
+        const history = historyStep(before, after);
         setLog((prev) => [
           ...prev,
           {
