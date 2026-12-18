@@ -18,17 +18,23 @@
  */
 
 // The document map's navigation lenses (editor ADR "Page lenses and
-// semantic zoom"; the redesign strategy's §4.3): one panel, five ways to
+// semantic zoom"; the redesign strategy's §4.3): one panel, six ways to
 // find a place in the same document, one search over all of them.
 //
 //   Pages      the spreads and their pages (the map's own list)
 //   Structure  sections, headings, bookmarks and stories. The headings
 //              (Direct Layout 22.14) show their level, title and folio,
-//              keep their section in a search ("Printmaking › In the
-//              studio"), and go by their anchor: a click finds the
+//              open and close under their top level, keep their section
+//              in a search, and go by their anchor: a click finds the
 //              heading's paragraph where it is now, so a page inserted
-//              before it moves the destination with it.
-//   Layers     the layers and the page items on each, by name
+//              before it moves the destination with it. An overset story
+//              sits under its heading with its overset words and last
+//              frame; a click reveals it (15.04).
+//   Stories    the Stories view (panels/structure/stories-panel.tsx),
+//              hosted: a story revealed from Structure opens on its
+//              detail, and Back returns to Structure as it was (15.04)
+//   Layers     the Layers view (panels/structure/layers-panel.tsx), the
+//              one tree of the layers and their objects (15.06, 22.13)
 //   Issues     the pages with problems: missing and low-resolution links,
 //              overset stories, the last preflight's findings; problems
 //              that belong to no page (missing fonts) as one document row
@@ -59,7 +65,6 @@ import {
 } from "@paged-media/shell";
 import type {
   ElementId,
-  LayerSummary,
   LinkSummary,
   PageSummary,
   PreflightFinding,
@@ -68,13 +73,9 @@ import type {
 } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
-import {
-  buildLayerTree,
-  elementKey,
-  useObjectTree,
-  type ObjectNode,
-} from "../structure/layer-objects";
+import { elementKey } from "../structure/layer-objects";
 import { paragraphStart, readStoryText } from "../../ui/story-text";
+import type { StoryFacts } from "../structure/story-facts";
 
 export const M = defineMessages("app.pageLenses", {
   lenses: "Navigation lens",
@@ -86,6 +87,13 @@ export const M = defineMessages("app.pageLenses", {
   search: "Search pages, sections, headings, objects",
   sections: "Sections",
   headings: "Headings",
+  openBranch: "Show what is under {title}",
+  closeBranch: "Hide what is under {title}",
+  /** An overset story's row under its heading. */
+  issueName: "{story}, {state}, under {heading}",
+  oversetWords: "{count, plural, one {# word overset} other {# words overset}}",
+  oversetStory: "overset",
+  lastFrame: "Last frame p. {page}",
   /** A heading row's folio. */
   headingPage: "p. {page}",
   /** A heading's place in its section, in a search result. */
@@ -124,11 +132,12 @@ export const M = defineMessages("app.pageLenses", {
   noPlacements: "The binding places nothing yet.",
 });
 
-export type LensId = "pages" | "structure" | "layers" | "issues" | "data";
+export type LensId =
+  "pages" | "structure" | "stories" | "layers" | "issues" | "data";
 
 /** The lenses in their order; Data only with a binding. */
 export function lensesFor(hasData: boolean): LensId[] {
-  const all: LensId[] = ["pages", "structure", "layers", "issues"];
+  const all: LensId[] = ["pages", "structure", "stories", "layers", "issues"];
   return hasData ? [...all, "data"] : all;
 }
 
@@ -219,11 +228,21 @@ export function LensTabs({
             textOverflow: "ellipsis",
           }}
         >
-          {id === "pages" && noun ? capitalise(noun.other) : strings.t(M[id])}
+          {lensLabel(id, strings, noun)}
         </button>
       ))}
     </div>
   );
+}
+
+/** A view's name: Pages under the noun the document declares for its
+ *  pages ("Slides", extensions ADR 1111). */
+export function lensLabel(
+  id: LensId,
+  strings: Strings,
+  noun: PageNoun | null,
+): string {
+  return id === "pages" && noun ? capitalise(noun.other) : strings.t(M[id]);
 }
 
 // ───────────────────────────────────────────────────── shared rows
@@ -404,13 +423,120 @@ export function withSections<T extends { text: string; level: number }>(
   });
 }
 
-export function StructureLens({ query, actions }: LensProps) {
+/** What the Structure lens keeps while another view shows (the document
+ *  map holds it, so Back finds it as it was): the top-level headings the
+ *  reader closed, and the heading last gone to. */
+export interface StructureState {
+  readonly closed: readonly string[];
+  readonly current: string | null;
+}
+
+export const NO_STRUCTURE_STATE: StructureState = { closed: [], current: null };
+
+/** The heading each overset story falls under: the last heading (in
+ *  reading order) on or before the story's first page; none (`null`) for
+ *  a story before every heading or on no page. */
+export function storiesUnderHeadings(
+  headings: ReadonlyArray<{ id: string; pageIndex: number }>,
+  stories: ReadonlyArray<{ storyId: string; pageIndex: number | null }>,
+): Map<string | null, string[]> {
+  const out = new Map<string | null, string[]>();
+  for (const s of stories) {
+    let under: string | null = null;
+    if (s.pageIndex !== null)
+      for (const h of headings) if (h.pageIndex <= s.pageIndex) under = h.id;
+    const list = out.get(under) ?? [];
+    list.push(s.storyId);
+    out.set(under, list);
+  }
+  return out;
+}
+
+/** One row of the headings tree. */
+export interface HeadingTreeRow<H> {
+  heading: H;
+  /** A top-level heading with something under it: it opens and closes. */
+  branch: boolean;
+  /** The top-level heading it sits under (itself for one; null before
+   *  the first). */
+  top: string | null;
+  /** The overset stories drawn under it. */
+  issues: string[];
+}
+
+/**
+ * The headings as a tree of their top level (Direct Layout 15.04, 22.14):
+ * each top-level heading a branch over the headings and overset stories
+ * after it, up to the next one. A closed branch hides what is under it, in
+ * a search too, so what the reader closed stays closed. In a search
+ * (`hit` given) a heading shows when it matches or a story under it does
+ * (`issueHit`), and a branch when anything under it shows.
+ */
+export function headingTree<H extends { id: string; level: number }>(
+  headings: readonly H[],
+  issuesUnder: ReadonlyMap<string | null, readonly string[]>,
+  closed: ReadonlySet<string>,
+  hit: ((h: H) => boolean) | null,
+  issueHit: ((h: H, storyId: string) => boolean) | null,
+): Array<HeadingTreeRow<H>> {
+  if (headings.length === 0) return [];
+  const topLevel = Math.min(...headings.map((h) => h.level));
+  const groups: Array<{ top: H | null; members: H[] }> = [];
+  for (const h of headings) {
+    if (h.level === topLevel) groups.push({ top: h, members: [] });
+    else if (groups.length === 0) groups.push({ top: null, members: [h] });
+    else groups[groups.length - 1]!.members.push(h);
+  }
+  const issuesOf = (h: H) =>
+    (issuesUnder.get(h.id) ?? []).filter((s) => !issueHit || issueHit(h, s));
+  const out: Array<HeadingTreeRow<H>> = [];
+  for (const { top, members } of groups) {
+    const shown = members
+      .map((m) => ({ m, issues: issuesOf(m) }))
+      .filter(({ m, issues }) => !hit || hit(m) || issues.length > 0);
+    if (top) {
+      const issues = issuesOf(top);
+      if (hit && !hit(top) && issues.length === 0 && shown.length === 0)
+        continue;
+      const open = !closed.has(top.id);
+      out.push({
+        heading: top,
+        branch:
+          members.length > 0 || (issuesUnder.get(top.id) ?? []).length > 0,
+        top: top.id,
+        issues: open ? issues : [],
+      });
+      if (!open) continue;
+    }
+    for (const { m, issues } of shown)
+      out.push({ heading: m, branch: false, top: top?.id ?? null, issues });
+  }
+  return out;
+}
+
+export function StructureLens({
+  query,
+  actions,
+  facts,
+  state,
+  onState,
+  onRevealStory,
+}: LensProps & {
+  /** The stories' facts (`useStoryFacts`), read by the map so they are
+   *  there when the view comes back. */
+  facts: ReadonlyMap<string, StoryFacts> | null;
+  state: StructureState;
+  onState: (next: StructureState) => void;
+  /** Show an overset story where it can be fixed (the map's Stories
+   *  view, on its detail). */
+  onRevealStory: (storyId: string) => void;
+}) {
   const strings = useStrings();
   const noun = useDeclaredPageNoun();
   const client = useCanvasClient();
   const { handle, resolution } = useDocument();
   const sections = useCollection<SectionSummary>("sections") ?? [];
-  const stories = useCollection<StorySummary>("stories") ?? [];
+  const stories = useCollection<StorySummary>("stories");
   const bookmarks =
     useCollection<{
       selfId: string;
@@ -423,19 +549,19 @@ export function StructureLens({ query, actions }: LensProps) {
   const headings = withSections(
     resolution ? headingsOf(resolution.numbering, pageIds) : [],
   );
-  // The heading last gone to (its anchor), marked in the list.
-  const [current, setCurrent] = useState<string | null>(null);
+  const closed = new Set(state.closed);
   const folio = (index: number) =>
     pageLabel(
       index,
       pages.find((p) => p.index === index + 1),
     );
+  const q = query.trim();
 
   // By the anchor: where the heading is in this render's resolution (a
   // page inserted before it has moved it), and the caret at the start of
   // its paragraph.
   const goToHeading = (id: string) => {
-    setCurrent(id);
+    onState({ ...state, current: id });
     const pos = resolution?.numbering[id];
     const index = pos?.pageId ? pageIds.indexOf(String(pos.pageId)) : -1;
     if (index >= 0) actions.goToPage(index);
@@ -449,6 +575,13 @@ export function StructureLens({ query, actions }: LensProps) {
       })
       .catch(() => {});
   };
+  const toggle = (id: string) =>
+    onState({
+      ...state,
+      closed: closed.has(id)
+        ? state.closed.filter((c) => c !== id)
+        : [...state.closed, id],
+    });
 
   const revealStory = (storyId: string) => {
     void client
@@ -462,22 +595,75 @@ export function StructureLens({ query, actions }: LensProps) {
       })
       .catch(() => {});
   };
+  // An overset story: its last frame, where the text runs out, selected
+  // and shown, and the story opened where it can be fixed.
+  const revealIssue = (storyId: string) => {
+    const f = facts?.get(storyId);
+    const last = f?.frames[f.frames.length - 1]?.frameId ?? null;
+    if (last)
+      actions.selectAndShow([{ kind: "textFrame", id: last } as ElementId]);
+    onRevealStory(storyId);
+  };
+
+  // The overset stories go under their heading; the rest stay in the
+  // list of stories below.
+  const storyById = new Map((stories ?? []).map((s, i) => [s.selfId, i]));
+  const under = storiesUnderHeadings(
+    headings,
+    (stories ?? [])
+      .filter((s) => s.overset)
+      .map((s) => {
+        const first = facts?.get(s.selfId)?.pages[0];
+        return {
+          storyId: s.selfId,
+          pageIndex: first === undefined ? null : first - 1,
+        };
+      }),
+  );
+  const placed = new Set(
+    [...under.entries()].filter(([h]) => h !== null).flatMap(([, ids]) => ids),
+  );
+  const storyName = (storyId: string) =>
+    facts?.get(storyId)?.excerpt ||
+    strings.t(M.story, { n: (storyById.get(storyId) ?? 0) + 1 });
+  const issueMeta = (storyId: string) => {
+    const f = facts?.get(storyId);
+    const last = f?.frames[f.frames.length - 1];
+    return [
+      f && f.oversetWords !== null
+        ? strings.t(M.oversetWords, { count: f.oversetWords })
+        : strings.t(M.oversetStory),
+      last?.page
+        ? strings.t(M.lastFrame, { page: last.folio ?? last.page })
+        : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
 
   const sectionRows = sections.filter((s) =>
     matches(query, s.prefix, String((s.startPageIndex ?? -1) + 1)),
   );
-  const headingRows = headings.filter((h) =>
-    matches(query, h.text, folio(h.pageIndex)),
+  const tree = headingTree(
+    headings,
+    under,
+    closed,
+    q ? (h) => matches(query, h.text, folio(h.pageIndex)) : null,
+    q
+      ? (h, storyId) =>
+          matches(query, h.text) || matches(query, facts?.get(storyId)?.text)
+      : null,
   );
+  const topLevel = Math.min(...headings.map((h) => h.level));
   const bookmarkRows = bookmarks.filter((b) => matches(query, b.name));
-  const storyRows = stories
-    .map((s, i) => ({ s, label: strings.t(M.story, { n: i + 1 }) }))
-    .filter(({ label }) => matches(query, label));
+  const storyRows = (stories ?? [])
+    .filter((s) => !placed.has(s.selfId))
+    .map((s) => ({ s, label: storyName(s.selfId) }))
+    .filter(({ s, label }) =>
+      matches(query, label, facts?.get(s.selfId)?.text),
+    );
   const total =
-    sectionRows.length +
-    headingRows.length +
-    bookmarkRows.length +
-    storyRows.length;
+    sectionRows.length + tree.length + bookmarkRows.length + storyRows.length;
 
   return (
     <div data-lens-body="structure">
@@ -499,30 +685,76 @@ export function StructureLens({ query, actions }: LensProps) {
           }
         />
       ))}
-      {headingRows.length > 0 && <Heading>{strings.t(M.headings)}</Heading>}
-      {headingRows.map((h) => {
-        const trail = h.trail.join(" › ");
-        // In a search a repeated title keeps its section.
-        const inSearch = query.trim() !== "" && trail !== "";
+      {tree.length > 0 && <Heading>{strings.t(M.headings)}</Heading>}
+      {tree.map(({ heading: h, branch, top, issues }) => {
+        const isTop = top === h.id;
+        // Under its top-level heading, a row's section is that branch; in
+        // a search the headings between may be hidden, so it says the
+        // rest of its trail ("Printmaking › In the studio" under Part 2).
+        const trail = h.trail.slice(isTop || top === null ? 0 : 1);
+        const label =
+          q && trail.length > 0
+            ? strings.t(M.trail, { trail: trail.join(" › "), title: h.text })
+            : h.text;
+        const indent = isTop ? 0 : q ? 1 : h.level - topLevel;
         return (
-          <Row
-            key={h.id}
-            testId={`heading:${h.id}`}
-            label={
-              inSearch ? strings.t(M.trail, { trail, title: h.text }) : h.text
-            }
-            name={strings.t(trail ? M.headingNameIn : M.headingName, {
-              level: h.level,
-              title: h.text,
-              trail,
-              page: folio(h.pageIndex),
-            })}
-            indent={inSearch ? 0 : h.level - 1}
-            level={h.level}
-            current={current === h.id}
-            meta={strings.t(M.headingPage, { page: folio(h.pageIndex) })}
-            onClick={() => goToHeading(h.id)}
-          />
+          <div key={h.id} data-lens-heading-group={h.id}>
+            <div style={{ display: "flex", alignItems: "center" }}>
+              {branch ? (
+                <button
+                  type="button"
+                  data-lens-branch={h.id}
+                  aria-expanded={!closed.has(h.id)}
+                  aria-label={strings.t(
+                    closed.has(h.id) ? M.openBranch : M.closeBranch,
+                    { title: h.text },
+                  )}
+                  onClick={() => toggle(h.id)}
+                  style={toggleStyle}
+                >
+                  {closed.has(h.id) ? "▸" : "▾"}
+                </button>
+              ) : (
+                <span aria-hidden style={toggleStyle} />
+              )}
+              <Row
+                testId={`heading:${h.id}`}
+                label={label}
+                name={strings.t(
+                  h.trail.length > 0 ? M.headingNameIn : M.headingName,
+                  {
+                    level: h.level,
+                    title: h.text,
+                    trail: h.trail.join(" › "),
+                    page: folio(h.pageIndex),
+                  },
+                )}
+                indent={indent}
+                level={h.level}
+                current={state.current === h.id}
+                meta={strings.t(M.headingPage, { page: folio(h.pageIndex) })}
+                onClick={() => goToHeading(h.id)}
+              />
+            </div>
+            {issues.map((storyId) => (
+              <div key={storyId} style={{ display: "flex" }}>
+                <span aria-hidden style={toggleStyle} />
+                <Row
+                  testId={`story:${storyId}`}
+                  label={storyName(storyId)}
+                  name={strings.t(M.issueName, {
+                    story: storyName(storyId),
+                    state: issueMeta(storyId),
+                    heading: h.text,
+                  })}
+                  indent={indent + 1}
+                  tone="error"
+                  meta={issueMeta(storyId)}
+                  onClick={() => revealIssue(storyId)}
+                />
+              </div>
+            ))}
+          </div>
         );
       })}
       {bookmarkRows.length > 0 && <Heading>{strings.t(M.bookmarks)}</Heading>}
@@ -547,17 +779,21 @@ export function StructureLens({ query, actions }: LensProps) {
           testId={`story:${s.selfId}`}
           label={label}
           tone={s.overset ? "error" : undefined}
-          meta={strings.t(M.storyMeta, {
-            chars: s.characterCount,
-            overset: s.overset ? "true" : "false",
-          })}
-          onClick={() => revealStory(s.selfId)}
+          meta={
+            s.overset
+              ? issueMeta(s.selfId)
+              : strings.t(M.storyMeta, {
+                  chars: s.characterCount,
+                  overset: "false",
+                })
+          }
+          onClick={() =>
+            s.overset ? revealIssue(s.selfId) : revealStory(s.selfId)
+          }
         />
       ))}
-      {total === 0 && (
-        <Note>{strings.t(query.trim() ? M.nothing : M.empty)}</Note>
-      )}
-      {headings.length === 0 && !query.trim() && (
+      {total === 0 && <Note>{strings.t(q ? M.nothing : M.empty)}</Note>}
+      {headings.length === 0 && !q && (
         <div data-lens-no-headings="">
           <Note>{strings.t(M.noHeadings)}</Note>
         </div>
@@ -566,87 +802,17 @@ export function StructureLens({ query, actions }: LensProps) {
   );
 }
 
-// ───────────────────────────────────────────────────────── Layers
-
-/** The items of a branch, depth first, with their depth (for the
- *  search, which also finds a group's members). */
-function flatten(
-  items: ReadonlyArray<ObjectNode>,
-  depth = 0,
-): Array<{ node: ObjectNode; depth: number }> {
-  const out: Array<{ node: ObjectNode; depth: number }> = [];
-  for (const n of items) {
-    out.push({ node: n, depth });
-    out.push(...flatten(n.children, depth + 1));
-  }
-  return out;
-}
-
-export function LayersLens({ query, actions }: LensProps) {
-  const strings = useStrings();
-  const layers = useCollection<LayerSummary>("layers") ?? [];
-  const tree = useObjectTree(true);
-  const branches = tree ? buildLayerTree(tree.roots, layers, tree.facts) : [];
-  // Each layer with the items the search keeps (a layer whose name
-  // matches keeps its row even with none).
-  const views = branches
-    .map((b, i) => {
-      const name = b.layer.name || strings.t(M.untitledLayer, { n: i + 1 });
-      const rows = flatten(b.items).filter(({ node }) =>
-        matches(query, node.name, node.label, name),
-      );
-      const state = [
-        b.layer.visible ? null : strings.t(M.hidden),
-        b.layer.locked ? strings.t(M.locked) : null,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-      return { branch: b, name, rows, state };
-    })
-    .filter((v) => v.rows.length > 0 || matches(query, v.name));
-  const shown = views.reduce((n, v) => n + v.rows.length + 1, 0);
-  return (
-    <div data-lens-body="layers">
-      {views.map(({ branch: b, name, rows, state }) => (
-        <div key={b.layer.selfId || "none"} data-lens-layer={b.layer.selfId}>
-          <div
-            className="pg-label"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "8px 8px 4px",
-            }}
-          >
-            <span
-              aria-hidden
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: 2,
-                background: b.colour,
-              }}
-            />
-            <span style={ellipsis}>{name}</span>
-            {state && <span className="pg-mono-meta">{state}</span>}
-          </div>
-          {rows.map(({ node, depth }) => (
-            <Row
-              key={node.key}
-              testId={`object:${elementKey(node.id)}`}
-              label={node.name || node.label}
-              indent={depth}
-              onClick={() => actions.selectAndShow([node.id])}
-            />
-          ))}
-        </div>
-      ))}
-      {tree && shown === 0 && (
-        <Note>{strings.t(query.trim() ? M.nothing : M.empty)}</Note>
-      )}
-    </div>
-  );
-}
+const toggleStyle: CSSProperties = {
+  width: 18,
+  flexShrink: 0,
+  alignSelf: "stretch",
+  border: "none",
+  background: "transparent",
+  color: "var(--pg-muted-fg)",
+  cursor: "pointer",
+  fontSize: 10,
+  padding: 0,
+};
 
 // ───────────────────────────────────────────────────────── Issues
 

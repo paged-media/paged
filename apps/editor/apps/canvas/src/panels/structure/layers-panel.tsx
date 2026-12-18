@@ -82,8 +82,10 @@ import {
   useProvidedCollection,
   useObjectModel,
   useProviderFirstMutate,
+  useEditorScope,
   useRegistries,
   useSelection,
+  scoped,
 } from "@paged-media/shell";
 
 import type { ElementId, LayerSummary, Mutation } from "@paged-media/client";
@@ -202,8 +204,31 @@ function objectsOnLayer(
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PanelProps = any;
 
+/** One Layers view's own handling of the layer commands. */
+interface LayersViewHandlers {
+  readonly run: ReadonlyMap<string, (payload?: unknown) => unknown>;
+}
+
+/**
+ * The Layers views mounted in this editor, the one last used last: the
+ * dock's panel and the document map's Layers view (15.04) can show at
+ * once. The layer commands are registered while any is mounted and act
+ * through the last used, so a delete that asks asks where it was chosen.
+ */
+const LAYERS_VIEWS = scoped("layersViews", () => ({
+  views: [] as LayersViewHandlers[],
+  registered: null as Array<{ dispose(): void }> | null,
+}));
+
 export function LayersPanel(_: PanelProps) {
+  return <LayersView />;
+}
+
+/** The Layers view. Hosted (the document map's Layers view, 15.04) the
+ *  host's search filters it and it has no filter field of its own. */
+export function LayersView(props: { query?: string }) {
   const strings = useStrings();
+  const scope = useEditorScope();
   const registries = useRegistries();
   const mutate = useProviderFirstMutate();
   // The rows THE PANEL IS SHOWING, whoever answered. The commands read
@@ -230,7 +255,12 @@ export function LayersPanel(_: PanelProps) {
   const selectedElements = selection.elementSelection;
   // The current layer: the layer row selected (Layer Options follow it).
   const [current, setCurrent] = useState<string | null>(null);
-  const [filter, setFilter] = useState("");
+  const [ownFilter, setFilter] = useState("");
+  const hosted = props.query !== undefined;
+  const filter = props.query ?? ownFilter;
+  // This view's command handlers, once registered with the editor's
+  // Layers views.
+  const handlersRef = useRef<LayersViewHandlers | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
 
   // Held in a ref for the same reason `rowsRef` is: the command objects
@@ -491,20 +521,45 @@ export function LayersPanel(_: PanelProps) {
           ),
       },
     ];
-    // dockview can briefly hold two instances across a layout swap and
-    // the registry throws on a duplicate id — register idempotently.
-    const handles = defs
-      .filter((d) => !registries.commands.get(d.id))
-      .map((d) =>
-        registries.commands.register({
-          id: d.id,
-          title: d.title,
-          category: "Layers",
-          handler: (_paged: unknown, payload?: unknown) => d.run(payload),
-        }),
-      );
-    return () => handles.forEach((h) => h.dispose());
-  }, [registries, run, rowById, objectModel]);
+    // Two views can be mounted at once (dockview holds two across a
+    // layout swap; the document map shows Layers beside the dock's), and
+    // the registry throws on a duplicate id: the commands are registered
+    // once, while any view is mounted, and act through the last used.
+    const host = scope.get(LAYERS_VIEWS);
+    const me: LayersViewHandlers = {
+      run: new Map(defs.map((d) => [d.id, d.run])),
+    };
+    handlersRef.current = me;
+    host.views.push(me);
+    if (!host.registered)
+      host.registered = defs
+        .filter((d) => !registries.commands.get(d.id))
+        .map((d) =>
+          registries.commands.register({
+            id: d.id,
+            title: d.title,
+            category: "Layers",
+            handler: (_paged: unknown, payload?: unknown) =>
+              host.views[host.views.length - 1]?.run.get(d.id)?.(payload),
+          }),
+        );
+    return () => {
+      host.views.splice(host.views.indexOf(me), 1);
+      if (host.views.length > 0) return;
+      host.registered?.forEach((h) => h.dispose());
+      host.registered = null;
+    };
+  }, [registries, run, rowById, objectModel, scope]);
+
+  // The view used last takes the commands (its delete asks in it).
+  const used = () => {
+    const me = handlersRef.current;
+    const views = scope.get(LAYERS_VIEWS).views;
+    const at = me ? views.indexOf(me) : -1;
+    if (at < 0 || at === views.length - 1) return;
+    views.splice(at, 1);
+    views.push(me!);
+  };
 
   const onAdd = () => {
     void registries.commands.invoke(LAYERS_ADD_COMMAND);
@@ -541,6 +596,9 @@ export function LayersPanel(_: PanelProps) {
       className="flex h-full min-h-0 flex-col text-sm"
       data-layers="ready"
       data-layers-source={provider ?? "core"}
+      data-layers-hosted={hosted || undefined}
+      onPointerDownCapture={used}
+      onFocusCapture={used}
     >
       <div className="flex items-center justify-between gap-2 border-b border-input p-1">
         {/* "Provided by" — the ADR's own affordance. It is DISPLAY: the
@@ -558,15 +616,17 @@ export function LayersPanel(_: PanelProps) {
           {strings.t(M.newLayer)}
         </button>
       </div>
-      <input
-        type="search"
-        aria-label={strings.t(M.filter)}
-        placeholder={strings.t(M.filter)}
-        data-layers-filter=""
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        className="mx-1 my-1 h-6 rounded border border-input bg-background px-2 text-xs"
-      />
+      {hosted ? null : (
+        <input
+          type="search"
+          aria-label={strings.t(M.filter)}
+          placeholder={strings.t(M.filter)}
+          data-layers-filter=""
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className="mx-1 my-1 h-6 rounded border border-input bg-background px-2 text-xs"
+        />
+      )}
       {/* The inline question the variants and checkpoint panels ask
           before an edit that takes more than it names. */}
       {pendingRemoval && (

@@ -158,6 +158,23 @@ export function inFilter(
 }
 
 export function StoriesPanel() {
+  return <StoriesView />;
+}
+
+/** The Stories view. Hosted (the document map's Stories view, 15.04) the
+ *  host's search applies, it can open on a story, and its detail's Back
+ *  can return to the host. */
+export function StoriesView(props: {
+  /** The host's search: given, the view has no title or search field of
+   *  its own. */
+  query?: string;
+  /** Open this story's detail first. */
+  initialStory?: string;
+  /** Back from the detail, when the host takes it ... */
+  onBack?: () => void;
+  /** ... and the view it returns to, named on the Back button. */
+  backTo?: string;
+}) {
   const strings = useStrings();
   const client = useCanvasClient();
   const { handle } = useDocument();
@@ -172,10 +189,12 @@ export function StoriesPanel() {
   const facts = useStoryFacts(stories, pages);
 
   const [filter, setFilter] = useState<StoriesFilter>("all");
-  const [query, setQuery] = useState("");
+  const [ownQuery, setQuery] = useState("");
+  const hosted = props.query !== undefined;
+  const query = props.query ?? ownQuery;
   // The story whose detail shows in place of the list, and where the
   // list was scrolled when it opened (Back returns there).
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(props.initialStory ?? null);
   const [scrollTop, setScrollTop] = useState(0);
   // The story Back returns from: its row takes the focus again.
   const [returnTo, setReturnTo] = useState<string | null>(null);
@@ -240,7 +259,9 @@ export function StoriesPanel() {
             title={titleOf(opened, facts?.get(opened.selfId), stories, strings)}
             line={storyLine(opened, facts?.get(opened.selfId), strings)}
             reveal={deps}
+            backTo={props.onBack ? props.backTo : undefined}
             onBack={() => {
+              if (props.onBack) return props.onBack();
               setReturnTo(opened.selfId);
               setOpen(null);
             }}
@@ -302,10 +323,12 @@ export function StoriesPanel() {
         height: "100%",
       }}
     >
-      <CockpitPanelHeader
-        title={strings.t(M.stories)}
-        action={<span className="pg-mono-meta">{stories.length}</span>}
-      />
+      {hosted ? null : (
+        <CockpitPanelHeader
+          title={strings.t(M.stories)}
+          action={<span className="pg-mono-meta">{stories.length}</span>}
+        />
+      )}
       {stories.length === 0 ? (
         <ComingSoon icon="panel-character" title={strings.t(M.noStories)}>
           {strings.t(M.noStoriesBody)}
@@ -330,15 +353,17 @@ export function StoriesPanel() {
               </Segment>
             ))}
           </div>
-          <input
-            type="search"
-            aria-label={strings.t(M.find)}
-            placeholder={strings.t(M.find)}
-            data-stories-search=""
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="mx-3 mt-2 h-6 rounded border border-input bg-background px-2 text-xs"
-          />
+          {hosted ? null : (
+            <input
+              type="search"
+              aria-label={strings.t(M.find)}
+              placeholder={strings.t(M.find)}
+              data-stories-search=""
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="mx-3 mt-2 h-6 rounded border border-input bg-background px-2 text-xs"
+            />
+          )}
           {needSpace > 0 && (
             <button
               type="button"

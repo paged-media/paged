@@ -214,9 +214,52 @@ describe("Document map: headings (Direct Layout 22.14)", () => {
       h.root.querySelector<HTMLInputElement>("[data-document-map-search]")!,
       "studio",
     );
+    // Each “In the studio” under its own section's row, and named with it.
+    const found = headingRows(h);
+    expect(found.map((r) => [r.level, r.text?.replace(/p\. .*$/, "")])).toEqual(
+      [
+        ["1", "Material studies"],
+        ["2", "In the studio"],
+        ["1", "Printmaking"],
+        ["2", "In the studio"],
+      ],
+    );
+    expect(found[1]!.name).toMatch(
+      /^Level 2 heading In the studio, in Material studies,/,
+    );
+    expect(found[3]!.name).toMatch(
+      /^Level 2 heading In the studio, in Printmaking,/,
+    );
+  });
+
+  test("a top-level heading opens and closes what is under it, in a search too", async () => {
+    covers("panel:paged.document-map");
+    const h = await mount();
+    await until(h, () => headingRows(h).length === 6, "the headings");
+    const material = headingRows(h)[0]!;
+    const branch = () =>
+      h.root.querySelector<HTMLButtonElement>(
+        `[data-lens-branch="${material.id}"]`,
+      )!;
+    expect(branch().getAttribute("aria-expanded")).toBe("true");
+    await h.click(branch());
+    expect(branch().getAttribute("aria-expanded")).toBe("false");
     expect(headingRows(h).map((r) => r.text?.replace(/p\. .*$/, ""))).toEqual([
-      "Material studies › In the studio",
-      "Printmaking › In the studio",
+      "Material studies",
+      "Printmaking",
+      "Ink and pressure",
+      "In the studio",
+    ]);
+    // What the reader closed stays closed in a search; its row stays as
+    // the place the match is under.
+    await h.typeInto(
+      h.root.querySelector<HTMLInputElement>("[data-document-map-search]")!,
+      "studio",
+    );
+    expect(headingRows(h).map((r) => r.text?.replace(/p\. .*$/, ""))).toEqual([
+      "Material studies",
+      "Printmaking",
+      "In the studio",
     ]);
   });
 

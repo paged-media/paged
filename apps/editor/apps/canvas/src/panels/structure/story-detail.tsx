@@ -34,7 +34,8 @@
 //   · The story's status (17.12): fit, language and reflow, with the
 //     stored page allowance (`StoryStatus`, compact: the chain is above).
 //   · Back: the list as it was (the panel keeps its filter, search and
-//     scroll), the focus on this story's row.
+//     scroll), the focus on this story's row; or, for a story revealed
+//     from the document map's Structure, that view as it was (15.04).
 
 import { useEffect, useRef, useState } from "react";
 
@@ -57,6 +58,9 @@ import { revealFrame, type RevealDeps } from "./story-reveal";
 const M = defineMessages("app.storyDetail", {
   back: "Stories",
   backTitle: "Back to the list of stories",
+  /** Back to the view a story was revealed from (the document map's
+   *  Structure). */
+  backTo: "Back to {view}",
   readingOrder: "Reading order",
   frame: "Frame",
   page: "Page",
@@ -141,6 +145,8 @@ export function StoryDetail(props: {
   line: string;
   reveal: RevealDeps;
   onBack: () => void;
+  /** The view Back returns to, when it is not the list of stories. */
+  backTo?: string;
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
@@ -191,11 +197,15 @@ export function StoryDetail(props: {
           ref={backRef}
           type="button"
           data-story-back=""
-          title={strings.t(M.backTitle)}
+          title={
+            props.backTo
+              ? strings.t(M.backTo, { view: props.backTo })
+              : strings.t(M.backTitle)
+          }
           className="pg-ui-xs rounded border border-input px-2 py-0.5"
           onClick={props.onBack}
         >
-          ‹ {strings.t(M.back)}
+          ‹ {props.backTo ?? strings.t(M.back)}
         </button>
       </div>
       <div>
