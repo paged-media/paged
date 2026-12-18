@@ -102,6 +102,8 @@ export const LIST = defineMessages("shell.list", {
   remove: "Remove",
   item: "Item",
   noEntries: "No entries",
+  /** The rows' name when the list has no label of its own. */
+  entries: "Entries",
   collapse: "Collapse: {label}",
   expand: "Expand: {label}",
   showMore: "Show {count} more ({shown} of {total}" + ")",
@@ -112,6 +114,17 @@ export const LIST = defineMessages("shell.list", {
   boundsBottom: "B",
   boundsRight: "R",
   targetUnnamed: "Object {index}",
+  // Renderer v2 (schema v1.3): search, and the keyboard move.
+  noMatch: "No entry matches",
+  proposedPosition: "Proposed position",
+  moveBefore: "Before {target}",
+  moveAfter: "After {target}",
+  moveWhereItIs: "Where it is",
+  moveFromTo: "Move {label} from {from} to {to} of {count}",
+  moveHint: "Enter confirms the move. Escape restores the original order.",
+  moveCancel: "Cancel",
+  moveConfirm: "Move",
+  moved: "{label} moved to position {to} of {count}",
 });
 
 // The strings guard reads double-quoted messages only, so these keep
@@ -134,4 +147,14 @@ export const PARSE = defineMessages("shell.parse", {
   notJson: "\"{text}\" is not JSON",
   below: "{value} is below {min}",
   above: "{value} is above {max}",
+});
+
+// The schema renderer v2 (plugin-api schema v1.3): a closed section's
+// bound values, the Changed / All switch, a command row's range.
+export const SCHEMA = defineMessages("shell.schema", {
+  boundValues:
+    "{count, plural, one {# bound value} other {# bound values}" + "}",
+  views: "Show",
+  range: "Enter a whole number from {min} to {max}.",
+  noChoices: "Nothing to choose from",
 });

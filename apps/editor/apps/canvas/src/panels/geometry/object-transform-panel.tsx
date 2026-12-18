@@ -58,6 +58,14 @@
 // Transform tool: X / Y read where the point is, W / H the size in the
 // object's own axes, and typing either keeps the point where it is,
 // turned or mirrored, with W and H linked when the link is on.
+//
+// Direct Layout 18.16 (ADR 1248) — the panel is Transform. Its W / H are
+// the OBJECT SIZE, in the object's own axes, labelled apart from the PAGE
+// BOUNDS, the read-only box the object covers on the page (a 40 × 20 mm
+// frame turned 90° keeps its size and covers 20 × 40 mm). A rotation turns
+// the one object about the reference point the bar turns it about
+// (`rotateTo`): the point stays where it is on the page. Reset rotation
+// and Reset scale undo the turn and the scale in one step each.
 
 // ADR 323 — CUSTOM WIDGETS KEPT (the schema cannot express a derived
 // projection or a reference-point resize), but every model read/write
@@ -73,10 +81,17 @@ import {
   PropertyField,
   SharedReferencePointGrid,
   useObjectBinding,
+  useObjectModel,
   useReferencePoint,
   useSelection,
 } from "@paged-media/shell";
-import { LengthInput, NumberInput, SmartDialMicro } from "@paged-media/ui";
+import {
+  formatLengthPair,
+  LengthInput,
+  NumberInput,
+  SmartDialMicro,
+  useDocumentUnit,
+} from "@paged-media/ui";
 import { useState } from "react";
 import type { Value } from "@paged-media/client";
 
@@ -88,6 +103,12 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.objectTransformPanel", {
   referencePoint: "Reference point",
+  objectSize: "Object size",
+  objectSizeHint: "The object's own width and height, turned with it",
+  pageBounds: "Page bounds",
+  pageBoundsHint: "The box the object covers on the page, square to it",
+  resetRotation: "Reset rotation",
+  resetScale: "Reset scale",
   width: "width",
   height: "height",
   widthPrefix: "W",
@@ -173,6 +194,36 @@ export function ObjectTransformPanel() {
   const canResize = position.resizable;
   const commit = (axis: "x" | "y" | "w" | "h", value: number) =>
     void commitAxis(position, axis, value, reference.origin, reference.linked);
+  // A turn of the one object goes about the reference point (the bar's,
+  // `rotateTo`); several objects or a group take the angle as written.
+  const rotate = async (angle: number) => {
+    if (await position.rotateTo(reference.origin, angle)) return;
+    resolved.rotation.onCommit?.({ type: "length", value: angle } as Value);
+  };
+  const unit = useDocumentUnit();
+  const box = position.box;
+  const model = useObjectModel();
+  const { elementSelection } = useSelection();
+  const resetScale = () => {
+    if (!model || elementSelection.length === 0) return;
+    void model.objects.batch(
+      elementSelection.flatMap((id) => [
+        {
+          op: "set" as const,
+          address: model.addressOf(id),
+          path: "frameScaleX",
+          value: 1,
+        },
+        {
+          op: "set" as const,
+          address: model.addressOf(id),
+          path: "frameScaleY",
+          value: 1,
+        },
+      ]),
+      { label: strings.t(M.resetScale) },
+    );
+  };
 
   return (
     <div
@@ -212,6 +263,14 @@ export function ObjectTransformPanel() {
             aria-label="y"
           />
         </div>
+        <div
+          className="text-[10.5px]"
+          style={{ color: "var(--pg-muted-fg)" }}
+          title={strings.t(M.objectSizeHint)}
+          data-object-size-label=""
+        >
+          {strings.t(M.objectSize)}
+        </div>
         <ObjectFieldFrame
           field={resolved.bounds}
           className="relative flex items-center gap-2"
@@ -239,6 +298,26 @@ export function ObjectTransformPanel() {
           </div>
           <LinkControl />
         </ObjectFieldFrame>
+        {/* The page-aligned box, a readout apart from the object's own
+            size (18.16). */}
+        <div
+          className="flex items-center justify-between text-[11.5px]"
+          title={strings.t(M.pageBoundsHint)}
+          data-page-bounds-readout=""
+        >
+          <span style={{ color: "var(--pg-muted-fg)" }}>
+            {strings.t(M.pageBounds)}
+          </span>
+          <span className="pg-value" data-page-bounds-value="">
+            {box
+              ? formatLengthPair(
+                  box.right - box.left,
+                  box.bottom - box.top,
+                  unit,
+                )
+              : "—"}
+          </span>
+        </div>
         <ObjectFieldFrame
           field={resolved.opacity}
           className="relative grid grid-cols-[84px_1fr] items-center gap-2"
@@ -303,12 +382,7 @@ export function ObjectTransformPanel() {
                   onChange={() => {
                     /* live updates ignored; commit on drag-end / wheel */
                   }}
-                  onCommit={(next) => {
-                    resolved.rotation.onCommit?.({
-                      type: "length",
-                      value: next,
-                    } as Value);
-                  }}
+                  onCommit={(next) => void rotate(next)}
                 />
               </ObjectFieldFrame>
               <div className="grid grid-cols-2 gap-2">
@@ -406,6 +480,31 @@ export function ObjectTransformPanel() {
                     {strings.t(M.flipV)}
                   </button>
                 </ObjectFieldFrame>
+              </div>
+              <div className="flex gap-[6px]">
+                <button
+                  type="button"
+                  data-reset-rotation=""
+                  disabled={!canRotate || rotation === 0}
+                  className="h-[26px] flex-1 rounded-[6px] border border-input bg-transparent text-xs disabled:opacity-50"
+                  onClick={() => void rotate(0)}
+                >
+                  {strings.t(M.resetRotation)}
+                </button>
+                <button
+                  type="button"
+                  data-reset-scale=""
+                  disabled={
+                    !canScaleX ||
+                    !canScaleY ||
+                    !model ||
+                    (scaleX === 1 && scaleY === 1)
+                  }
+                  className="h-[26px] flex-1 rounded-[6px] border border-input bg-transparent text-xs disabled:opacity-50"
+                  onClick={resetScale}
+                >
+                  {strings.t(M.resetScale)}
+                </button>
               </div>
             </div>
           )}

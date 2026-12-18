@@ -74,6 +74,7 @@ import {
   withProvenance,
 } from "./property-provenance";
 import { LIST, SECTION } from "./messages";
+import { useReportBound } from "./bound-count";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
   BoundsLeaf,
@@ -859,6 +860,8 @@ export function PropertyField(props: PropertyFieldProps) {
     schemaKind: props.schemaKind,
     targetRows: true,
   });
+  // Renderer v2: a closed schema section counts its bound values.
+  useReportBound(field.bound);
   const provenance = usePropertyProvenance(path, {
     addresses: field.addresses,
     scope,

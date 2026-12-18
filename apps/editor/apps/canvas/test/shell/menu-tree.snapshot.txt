@@ -432,12 +432,12 @@
     Effects  (when)  {paged.panel.show.paged.effects, order 50, group Panels}
     Frame fitting  (when)  {paged.panel.show.paged.frame-fitting, order 50, group Panels}
     Generate image  (when)  {paged.panel.show.paged.generate-image, order 50, group Panels}
-    Object  (when)  {paged.panel.show.paged.object-transform, order 50, group Panels}
     Object options  (when)  {paged.panel.show.paged.object-options, order 50, group Panels}
     Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 50, group Panels}
     Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 50, group Panels}
     Stroke  (when)  {paged.panel.show.paged.stroke, order 50, group Panels}
     Text wrap  (when)  {paged.panel.show.paged.text-wrap, order 50, group Panels}
+    Transform  (when)  {paged.panel.show.paged.object-transform, order 50, group Panels}
     Transparency  (when)  {paged.panel.show.paged.transparency, order 50, group Panels}
   > Interactive  {order 60, group Panels}
     Bookmarks  (when)  {paged.panel.show.paged.bookmarks, order 60, group Panels}
@@ -920,12 +920,12 @@
     Effekte  (when)  {paged.panel.show.paged.effects, order 50, group Panels}
     Rahmeneinpassung  (when)  {paged.panel.show.paged.frame-fitting, order 50, group Panels}
     Generate image  (when)  {paged.panel.show.paged.generate-image, order 50, group Panels}
-    Objekt  (when)  {paged.panel.show.paged.object-transform, order 50, group Panels}
     Object options  (when)  {paged.panel.show.paged.object-options, order 50, group Panels}
     Pathfinder  (when)  {paged.panel.show.paged.pathfinder, order 50, group Panels}
     Picture adjustments  (when)  {paged.panel.show.paged.picture-adjustments, order 50, group Panels}
     Stroke  (when)  {paged.panel.show.paged.stroke, order 50, group Panels}
     Textumfluss  (when)  {paged.panel.show.paged.text-wrap, order 50, group Panels}
+    Transformieren  (when)  {paged.panel.show.paged.object-transform, order 50, group Panels}
     Transparency  (when)  {paged.panel.show.paged.transparency, order 50, group Panels}
   > Interaktiv  {order 60, group Panels}
     Bookmarks  (when)  {paged.panel.show.paged.bookmarks, order 60, group Panels}

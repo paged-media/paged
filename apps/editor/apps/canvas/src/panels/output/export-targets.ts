@@ -199,9 +199,12 @@ export const EXPORT_TARGETS: ExportTarget[] = [
 /** The targets a surface lists: the future ones ("soon") only in a
  *  development or test build, never in production (the brief's 21.03:
  *  "Hide future targets from production"). */
-export const SHOWN_TARGETS: readonly ExportTarget[] = EXPORT_TARGETS.filter(
-  (target) => target.live || DEVELOPMENT_PANELS,
-);
+export function shownTargets(development: boolean): readonly ExportTarget[] {
+  return EXPORT_TARGETS.filter((target) => target.live || development);
+}
+
+export const SHOWN_TARGETS: readonly ExportTarget[] =
+  shownTargets(DEVELOPMENT_PANELS);
 
 export function exportTargetById(id: string): ExportTarget {
   return EXPORT_TARGETS.find((t) => t.id === id) ?? EXPORT_TARGETS[0];

@@ -122,6 +122,72 @@ describe("Settings pages", () => {
     expect(getViewToggle(scope, "smartGuides")).toBe(true);
   });
 
+  test("DL-22.11 — Alt+Shift+O recorded on a non-US keyboard finds Go to object tree without moving the focus or running it; a key two commands share names the other, and the tool holds stand apart", async () => {
+    const scope = mount();
+    const ran: string[] = [];
+    act(() => {
+      H.commands!.register({
+        id: "paged.view.objectTree",
+        title: "Go to object tree",
+        category: "View",
+        handler: () => {
+          ran.push("paged.view.objectTree");
+        },
+      });
+      H.commands!.register({
+        id: "paged.object.createOutlines",
+        title: "Create outlines",
+        category: "Object",
+        handler: () => {
+          ran.push("paged.object.createOutlines");
+        },
+        when: () => false,
+      });
+      const keys = H.registries!.keybindings;
+      keys.register({ key: "alt+shift+o", command: "paged.view.objectTree" });
+      keys.register({
+        key: "alt+shift+o",
+        command: "paged.object.createOutlines",
+        when: () => false,
+      });
+    });
+    await open(scope, { page: "shortcuts" });
+    const recorder = need("[data-shortcut-recorder]");
+    act(() => recorder.focus());
+    act(() => recorder.click());
+    // A German Mac layout: Option+Shift+O types "Ø"; the key is still O.
+    key(recorder, "Ø", { altKey: true, shiftKey: true, code: "KeyO" });
+    expect(
+      need("[data-shortcut-pressed]").getAttribute("data-shortcut-pressed"),
+    ).toBe("alt+shift+o");
+    const hits = all("[data-shortcut-result]").map((r) =>
+      r.getAttribute("data-shortcut-result"),
+    );
+    expect(hits).toContain("paged.view.objectTree");
+    // Looked up, never run, and the focus stays on the recorder.
+    expect(ran).toEqual([]);
+    expect(H.ran.filter((id) => id !== "paged.settings.open")).toEqual([]);
+    expect(document.activeElement).toBe(recorder);
+    // The shared key: each row names the other command.
+    const shared = need(
+      '[data-shortcut-result="paged.view.objectTree"] [data-shortcut-shared]',
+    );
+    expect(shared.getAttribute("data-shortcut-shared")).toBe(
+      "paged.object.createOutlines",
+    );
+    expect(shared.textContent).toContain("Create outlines");
+    // A held key is a tool hold, not a command: Space finds Pan alone.
+    act(() => recorder.click());
+    key(recorder, " ", { code: "Space" });
+    expect(all("[data-shortcut-result]")).toHaveLength(0);
+    expect(
+      all("[data-shortcut-hold]").map((r) =>
+        r.getAttribute("data-shortcut-hold"),
+      ),
+    ).toEqual(["pan"]);
+    expect(ran).toEqual([]);
+  });
+
   test("DL-12.11 — Polygon's hints recede after five uses, apart from Rectangle's, and resetting Polygon leaves Rectangle's count @dl:DL-C-paged.modifierHints.uses @dl:DL-C-paged.modifierHints.always", async () => {
     const scope = createEditorScope();
     setEditorStorage(scope, localStorage);
