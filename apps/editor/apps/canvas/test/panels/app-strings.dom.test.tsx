@@ -58,7 +58,7 @@ describe("the editor app in German", () => {
       document: "none",
     });
     expect(h.root.querySelector("[data-empty-links]")?.textContent).toBe(
-      "Dieses Dokument enthält keine Bildverknüpfungen.",
+      "Dieses Dokument enthält keine Bildverknüpfungen. Hier stehen die darin platzierten Bilder mit ihren Dateien.",
     );
     expect(h.root.textContent).not.toContain("No image links");
   });

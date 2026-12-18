@@ -45,12 +45,14 @@
 import {
   lazy,
   Suspense,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
 
 import {
+  collectionListProps,
   ListRows,
   operationFeedbackOf,
   outputJobName,
@@ -61,12 +63,23 @@ import {
   useOutputJob,
   useProvidedCollection,
   useRegistries,
+  useRegistryView,
+  useSessionRole,
   type ListRowBadge,
   type ListRowSpec,
 } from "@paged-media/shell";
 import type { LinkSummary, PageSummary } from "@paged-media/client";
 import type { ProvidedLinkRow } from "@paged-media/plugin-api";
-import { Checkbox, LoadFailed, Tab, TabList } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  EmptyCollection,
+  isBrowseOnly,
+  LoadFailed,
+  NoResults,
+  offersSearch,
+  Tab,
+  TabList,
+} from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 
 import { pickFiles, type PickedFile } from "../../document/shell-file-picker";
@@ -89,6 +102,9 @@ import { buttonStyle, primaryStyle } from "./links/button-styles";
 import type { RelinkReviewState } from "./links/relink-review";
 import { placementElement, usePlacementPages } from "./links/use-link-places";
 import { pickLink, pickedLink, subscribePickedLink } from "./link-focus";
+
+/** The route an empty Links panel offers: placing a picture. */
+const PLACE_PICTURE = "paged.insert.placeImage";
 
 // The relink review shows only after a relink is previewed: it loads then.
 const RelinkReview = lazy(() =>
@@ -174,6 +190,9 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
   const target = usePrintTarget(strings);
   const [view, setView] = useState<View>("placements");
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const commands = useRegistryView(registries.commands);
+  const browseOnly = isBrowseOnly(useSessionRole());
   // The picked link lives in the editor's scope: "Show in Links" on a
   // picture picks its frame's link (Direct Layout MN-3).
   const selected = useSyncExternalStore(
@@ -310,6 +329,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
           message={strings.t(M.loadFailed)}
           detail={read.error}
           onRetry={read.retry}
+          busy={read.loading}
         />
       </div>
     );
@@ -431,39 +451,67 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
           </Tab>
         ))}
       </TabList>
-      <div className="px-3 pt-2">
-        <input
-          type="search"
-          data-links-search=""
-          value={query}
-          placeholder={strings.t(M.search)}
-          aria-label={strings.t(M.search)}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && query !== "") {
-              e.stopPropagation();
-              setQuery("");
-            }
-          }}
-          className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
-        />
-      </div>
+      {offersSearch(nothing ? 0 : list.length + extra.length, query) && (
+        <div className="px-3 pt-2">
+          <input
+            ref={searchRef}
+            type="search"
+            data-links-search=""
+            value={query}
+            placeholder={strings.t(M.search)}
+            aria-label={strings.t(M.search)}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === "Escape" && query !== "") {
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
+            className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+          />
+        </div>
+      )}
       <p data-links-target={target.ppi} style={noteStyle}>
         {target.label}
       </p>
 
       {nothing ? (
-        <div className="p-3 text-xs text-muted-foreground" data-empty-links>
-          {strings.t(M.empty)}
-        </div>
+        <EmptyCollection
+          attr="data-empty-links"
+          message={strings.t(M.empty)}
+          browseOnly={browseOnly}
+          route={
+            commands.offered?.(PLACE_PICTURE) !== false &&
+            commands.get(PLACE_PICTURE)
+              ? {
+                  label: strings.t(M.placePicture),
+                  run: () => {
+                    void Promise.resolve(
+                      registries.commands.invoke(PLACE_PICTURE),
+                    ).catch(() => {});
+                  },
+                }
+              : null
+          }
+        />
+      ) : rows.length === 0 && query.trim() !== "" ? (
+        <NoResults
+          attr="data-links-none"
+          message={strings.t(M.noMatch, { query: query.trim() })}
+          filters={view === "placements" ? [] : [strings.t(VIEW_WORDS[view])]}
+          search={searchRef}
+          onClear={() => {
+            setQuery("");
+            setView("placements");
+          }}
+        />
       ) : rows.length === 0 ? (
         <div className="p-3 text-xs text-muted-foreground" data-links-none="">
-          {query.trim() !== ""
-            ? strings.t(M.noMatch, { query: query.trim() })
-            : strings.t(M.noIssues)}
+          {strings.t(M.noIssues)}
         </div>
       ) : (
-        <div data-link-list>
+        <div data-link-list {...collectionListProps(read)}>
           <ListRows rows={rows} />
         </div>
       )}

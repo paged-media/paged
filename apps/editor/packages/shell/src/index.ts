@@ -1513,6 +1513,7 @@ export {
   type BindingState,
 } from "./catalog/binding-hook";
 export {
+  collectionListProps,
   useCollection,
   useCollectionNames,
   useCollectionRead,
