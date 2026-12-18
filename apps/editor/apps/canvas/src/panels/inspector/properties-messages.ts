@@ -64,7 +64,7 @@ export const M = defineMessages("app.propertiesPanel", {
   groupText: "Text",
   sectionTransform: "Transform",
   sectionStroke: "Stroke",
-  sectionFitting: "Fitting",
+  sectionFitting: "Picture",
   sectionCharacter: "Character",
   sectionParagraph: "Paragraph",
   sectionOutput: "Output",

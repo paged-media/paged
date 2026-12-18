@@ -58,7 +58,6 @@ import {
 } from "@paged-media/shell";
 import { appCatalogRegistry } from "../catalog-registry";
 import { CharacterSection } from "../type/character-panel";
-import { frameFittingComposition } from "../geometry/frame-fitting.composition";
 import { objectTransformComposition } from "../geometry/object-transform.composition";
 import { ParagraphSection } from "../type/paragraph-panel";
 import { StrokeBody } from "../appearance/stroke-body";
@@ -85,6 +84,7 @@ import {
 import { InspectorSections, type SectionDef } from "./properties-sections";
 import { SelectionScope } from "./properties-scope";
 import { PageSummary } from "./properties-page-summary";
+import { PictureSection } from "./picture-section";
 
 export function PropertiesPanel() {
   const scope = useEditorScope();
@@ -302,6 +302,22 @@ export function PropertiesPanel() {
       body: <AnchorPointsSection session={pathEditSession} />,
     });
   }
+  // Direct Layout 15.07: a placed picture leads with its own section
+  // (Adjust crop, then fitting), before the frame's.
+  if (kind === "image" && hasImage) {
+    sections.push({
+      id: "fitting",
+      group: "content",
+      level: "common",
+      title: strings.t(M.sectionFitting),
+      body: <PictureSection />,
+      keywords: strings.t(M.kwFitting),
+      // Fitting is about the picture: it applies to the frames holding
+      // one, and beside others it says so and edits those (D-16).
+      applies: (g) =>
+        (g as { hasImage?: boolean } | undefined)?.hasImage === true,
+    });
+  }
   if (hasElement && kind !== "points") {
     const transform = objectTransformComposition(strings);
     sections.push({
@@ -315,20 +331,6 @@ export function PropertiesPanel() {
         props: { ...transform.props, heading: false },
       },
       keywords: strings.t(M.kwTransform),
-    });
-  }
-  if (kind === "image" && hasImage) {
-    sections.push({
-      id: "fitting",
-      group: "content",
-      level: "common",
-      title: strings.t(M.sectionFitting),
-      composition: frameFittingComposition(strings),
-      keywords: strings.t(M.kwFitting),
-      // Fitting is about the picture: it applies to the frames holding
-      // one, and beside others it says so and edits those (D-16).
-      applies: (g) =>
-        (g as { hasImage?: boolean } | undefined)?.hasImage === true,
     });
   }
   if (hasElement && kind !== "points") {

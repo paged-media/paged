@@ -2457,7 +2457,7 @@
   "app.propertiesPanel.relativeHint": "Geben Sie in ein Feld +=5 mm oder *110% ein, um jedes Objekt um seinen eigenen Wert zu ändern.",
   "app.propertiesPanel.search": "Eigenschaften suchen",
   "app.propertiesPanel.sectionCharacter": "Zeichen",
-  "app.propertiesPanel.sectionFitting": "Einpassen",
+  "app.propertiesPanel.sectionFitting": "Bild",
   "app.propertiesPanel.sectionParagraph": "Absatz",
   "app.propertiesPanel.sectionStroke": "Kontur",
   "app.propertiesPanel.sectionTransform": "Transformieren",
@@ -4671,5 +4671,7 @@
   "app.strokeBody.closed": "Geschlossener Pfad",
   "app.strokeBody.none": "Keine Kontur",
   "app.strokeBody.open": "Offener Pfad",
-  "app.strokeBody.sample": "Konturmuster"
+  "app.strokeBody.sample": "Konturmuster",
+  "app.pictureSection.adjustCrop": "Ausschnitt anpassen",
+  "app.pictureSection.adjustCropHint": "Bild im Rahmen verschieben und skalieren"
 }
