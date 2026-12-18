@@ -36,6 +36,7 @@ import type {
   LabelHTMLAttributes,
   ReactNode,
 } from "react";
+import { twMerge } from "tailwind-merge";
 import { Icon } from "../icons";
 
 /** The label's own attributes, its data attributes included. */
@@ -49,7 +50,8 @@ export interface KitCheckboxProps extends Omit<
 > {
   /** The words beside the box (its accessible name). */
   children?: ReactNode;
-  /** Extra classes on the label. */
+  /** Extra classes on the label: where they say the same as the kit's
+   *  (`flex`, `text-xs`), theirs win. */
   className?: string;
   /** Attributes of the label: its style joins the kit's (and wins). */
   labelProps?: KitCheckboxLabelProps;
@@ -113,7 +115,10 @@ export function KitCheckbox({
   return (
     <label
       {...labelProps}
-      className={`inline-flex items-center gap-1.5 text-[12.5px] ${className}`}
+      className={twMerge(
+        "inline-flex items-center gap-1.5 text-[12.5px]",
+        className,
+      )}
       style={labelStyle}
     >
       {boxAfter ? children : box}

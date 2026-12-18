@@ -63,6 +63,22 @@ describe("KitCheckbox", () => {
     expect((box as HTMLInputElement).checked).toBe(true);
   });
 
+  test("the row's classes win where they say what the kit's do", () => {
+    const { getByRole } = render(
+      <KitCheckbox className="flex gap-2 text-xs" checked readOnly>
+        Relink
+      </KitCheckbox>,
+    );
+    const label = getByRole("checkbox", { name: "Relink" }).closest("label")!;
+    const classes = label.className.split(/\s+/);
+    expect(classes).toEqual(
+      expect.arrayContaining(["flex", "gap-2", "text-xs", "items-center"]),
+    );
+    expect(classes).not.toContain("inline-flex");
+    expect(classes).not.toContain("gap-1.5");
+    expect(classes).not.toContain("text-[12.5px]");
+  });
+
   test("boxAfter puts the words first; a switch keeps its role", () => {
     const { getByRole } = render(
       <KitCheckbox boxAfter role="switch" checked readOnly>
