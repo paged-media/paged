@@ -38,13 +38,30 @@
 // The rows are SECTIONS (`APPEARANCE_SECTIONS`), each one component over
 // the selection's object-model fields; the paint layers are one section
 // whose rows are the layers.
+//
+// Direct Layout 18.03 (ADR 1248): the panel leads with the editor's one
+// transparency target (transparency-target.tsx, shared with Effects and
+// Transparency) and that target's blend and opacity, with a door to the
+// Transparency panel. A paint row is selected by a click or by focus; the
+// arrow keys walk the rows and Alt+Up / Alt+Down move the selected layer
+// one place, each move one write, and focus follows the layer, whether
+// the key or a row's own Move up / Move down moved it.
 
-import { useState, type ComponentType, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 
 import {
   Icon,
   ObjectFieldFrame,
   useObjectBinding,
+  useRegistries,
+  useRegistryView,
   useSelection,
   type ObjectField,
 } from "@paged-media/shell";
@@ -54,6 +71,7 @@ import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 import { EffectStackSection, type BlendOption } from "./effect-stack-section";
 import { schemaBlendModes } from "./effects-panel";
 import { entriesOf } from "./effect-stack";
+import { TargetSelect, useTransparencyTargets } from "./transparency-target";
 import {
   addFill,
   addStroke,
@@ -74,6 +92,9 @@ import {
 } from "./appearance-layers";
 
 const M = defineMessages("app.appearancePanel", {
+  paintOrder: "Paint order · Front to back",
+  transparency: "Transparency",
+  openTransparency: "Transparency…",
   stroke: "Stroke",
   fill: "Fill",
   effects: "Effects",
@@ -238,14 +259,19 @@ function LayerControls({
   count,
   appearance: a,
   strings,
+  onMove,
 }: {
   layer: PaintLayer;
   index: number;
   count: number;
   appearance: Appearance;
   strings: Strings;
+  /** Moves the layer and keeps focus on the control that moved it. */
+  onMove?: (index: number, delta: 1 | -1, hook: string) => void;
 }) {
   const on = isEnabled(layer);
+  const shift = (delta: 1 | -1, hook: string) =>
+    onMove ? onMove(index, delta, hook) : a.write((l) => move(l, index, delta));
   return (
     <div className="flex items-center gap-[2px]">
       <LayerButton
@@ -261,7 +287,7 @@ function LayerControls({
         label={strings.t(M.moveUp)}
         hook="up"
         disabled={a.disabled || index === count - 1}
-        onClick={() => a.write((l) => move(l, index, 1))}
+        onClick={() => shift(1, "up")}
       >
         ↑
       </LayerButton>
@@ -269,7 +295,7 @@ function LayerControls({
         label={strings.t(M.moveDown)}
         hook="down"
         disabled={a.disabled || index === 0}
-        onClick={() => a.write((l) => move(l, index, -1))}
+        onClick={() => shift(-1, "down")}
       >
         ↓
       </LayerButton>
@@ -435,12 +461,14 @@ function LayerSection({
   count,
   appearance: a,
   blendModes,
+  onMove,
 }: {
   layer: PaintLayer;
   index: number;
   count: number;
   appearance: Appearance;
   blendModes: readonly BlendOption[];
+  onMove: (index: number, delta: 1 | -1, hook: string) => void;
 }) {
   const strings = useStrings();
   const fill = isFillKind(layer);
@@ -458,6 +486,7 @@ function LayerSection({
           count={count}
           appearance={a}
           strings={strings}
+          onMove={onMove}
         />
       }
     >
@@ -519,6 +548,59 @@ function LayerSection({
 function PaintLayersSection({ fields }: { fields: Fields }) {
   const strings = useStrings();
   const a = appearanceOf(fields);
+  // The selected row, by its place in the bottom-to-top list.
+  const [selected, setSelected] = useState<number | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  // Where focus goes once a move has re-drawn the rows: the moved layer's
+  // row, or the control on it that moved it. It waits for the list the
+  // move wrote (`before` is the list it moved), so a row re-drawn for the
+  // new list does not take the focus away again.
+  const refocus = useRef<{
+    index: number;
+    hook: string | null;
+    before: PaintLayer[] | null;
+  } | null>(null);
+  useEffect(() => {
+    const want = refocus.current;
+    if (!want || !list.current || a.layers === want.before) return;
+    const row = list.current.querySelector<HTMLElement>(
+      `[data-appearance-row="${want.index}"]`,
+    );
+    if (!row) return;
+    const control = want.hook
+      ? row.querySelector<HTMLButtonElement>(
+          `[data-appearance-action="${want.hook}"]:not(:disabled)`,
+        )
+      : null;
+    (control ?? row).focus();
+    refocus.current = null;
+  });
+  // The rows, the item's own paint included where the list implies it.
+  const count = viewOrder(a.layers ?? []).length;
+  const moveLayer = (index: number, delta: 1 | -1, hook: string | null) => {
+    const to = index + delta;
+    if (a.disabled || to < 0 || to >= count) return;
+    refocus.current = { index: to, hook, before: a.layers };
+    a.write((l) => move(l, index, delta));
+    setSelected(to);
+  };
+  const onRowKey = (e: KeyboardEvent<HTMLDivElement>, index: number) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    // The list reads front-most first: up is towards the front, +1.
+    const delta = e.key === "ArrowUp" ? 1 : -1;
+    if (e.altKey) {
+      moveLayer(index, delta, null);
+      return;
+    }
+    const to = index + delta;
+    if (to < 0 || to >= count) return;
+    setSelected(to);
+    list.current
+      ?.querySelector<HTMLElement>(`[data-appearance-row="${to}"]`)
+      ?.focus();
+  };
   if (!a.present)
     return (
       <>
@@ -530,7 +612,13 @@ function PaintLayersSection({ fields }: { fields: Fields }) {
   const blendModes = schemaBlendModes(strings, fields.blend.row);
   return (
     <ObjectFieldFrame field={fields.appearance} className="relative">
-      <div className="flex flex-col" data-appearance-layers={rows.length}>
+      <div
+        ref={list}
+        className="flex flex-col"
+        role="listbox"
+        aria-label={strings.t(M.paintOrder)}
+        data-appearance-layers={rows.length}
+      >
         {a.mixed && (
           <span
             className="py-1 text-xs"
@@ -552,37 +640,50 @@ function PaintLayersSection({ fields }: { fields: Fields }) {
               count={rows.length}
               appearance={a}
               strings={strings}
+              onMove={moveLayer}
             />
           );
           // The list has no ids; a layer is its kind at its place.
           const key = `${index}:${layer.kind}`;
-          if (layer.kind === "frameStroke")
-            return (
+          const row =
+            layer.kind === "frameStroke" ? (
               <StrokeSection
-                key={key}
                 fields={fields}
                 controls={controls}
                 layer={place}
               />
-            );
-          if (layer.kind === "frameFill")
-            return (
-              <FillSection
-                key={key}
-                fields={fields}
-                controls={controls}
-                layer={place}
+            ) : layer.kind === "frameFill" ? (
+              <FillSection fields={fields} controls={controls} layer={place} />
+            ) : (
+              <LayerSection
+                layer={layer}
+                index={index}
+                count={rows.length}
+                appearance={a}
+                blendModes={blendModes}
+                onMove={moveLayer}
               />
             );
+          const picked = selected === index;
           return (
-            <LayerSection
+            <div
               key={key}
-              layer={layer}
-              index={index}
-              count={rows.length}
-              appearance={a}
-              blendModes={blendModes}
-            />
+              role="option"
+              tabIndex={0}
+              aria-selected={picked}
+              data-appearance-row={index}
+              onFocus={() => setSelected(index)}
+              onPointerDown={() => setSelected(index)}
+              onKeyDown={(e) => onRowKey(e, index)}
+              className="outline-none"
+              style={
+                picked
+                  ? { boxShadow: "inset 2px 0 0 var(--pg-primary)" }
+                  : undefined
+              }
+            >
+              {row}
+            </div>
           );
         })}
       </div>
@@ -702,10 +803,48 @@ export function AppearancePanel() {
   }
   return (
     <div className="flex flex-col px-3 pb-3" data-appearance-panel="ready">
+      <TargetHead />
       {APPEARANCE_SECTIONS.map(({ id, component: S }) => (
         <S key={id} fields={fields} />
       ))}
       <AppearanceActions fields={fields} />
+    </div>
+  );
+}
+
+const SHOW_TRANSPARENCY = "paged.panel.show.paged.transparency";
+
+/** The editor's transparency target and its blend and opacity
+ *  ("Object · Multiply 85%"), with the door to the Transparency panel. */
+function TargetHead() {
+  const strings = useStrings();
+  const targets = useTransparencyTargets();
+  const registries = useRegistries();
+  const commands = useRegistryView(registries.commands);
+  const { target } = targets;
+  return (
+    <div className="flex flex-col gap-[6px] pb-2" data-appearance-target="">
+      <TargetSelect targets={targets} />
+      <div className="grid grid-cols-[84px_1fr] items-center gap-2">
+        <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+          {strings.t(M.transparency)}
+        </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="pg-mono-meta" data-appearance-transparency={target}>
+            {targets.summary(target)}
+          </span>
+          {commands.get(SHOW_TRANSPARENCY) !== undefined && (
+            <button
+              type="button"
+              className="text-xs underline"
+              data-appearance-open-transparency=""
+              onClick={() => void registries.commands.invoke(SHOW_TRANSPARENCY)}
+            >
+              {strings.t(M.openTransparency)}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

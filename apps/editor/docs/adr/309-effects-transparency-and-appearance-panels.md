@@ -110,3 +110,19 @@ each picture keeps what it had; Replace all stacks… first lists exactly which
 corrections it would discard. Either write is one batch over the selection, so
 one undo takes it back (`picture-adjust-each.tsx`). A stack that could not be
 read is never overwritten blind.
+
+## Amendment (2026-12-18): one transparency target, the mask edited in place
+
+Direct Layout 18.24 (ADR 1248). Appearance, Effects and Transparency share
+one target, Object, Stroke, Fill or Text/Graphic (`transparency-target.tsx`,
+editor-scoped): picked in one, it is picked in the others, and each reads and
+writes that target's own opacity and blend mode, so the three report the same
+setting. An opacity mask belongs to the object; on any other target the
+Transparency panel says so instead of offering Make. A disabled Make says
+why (fewer than two items, or an item that cannot take part), and an
+enabled one says which item becomes the mask. While a mask is edited, Clip,
+Invert mask and Mode stay in the panel and write the masked item; the panel
+names that item and says the picture stays in place. Stop editing selects
+the masked item again. The three panels open on demand (`lazy-panels.tsx`):
+no default dock shows them. Not in this decision: per-target effect
+parameters, which the engine keeps on the object only.
