@@ -110,12 +110,32 @@ chapter 34), see [ADR 1248](1248-direct-layout-decisions.md).
   as in the field (12.19). Pixel preview's Show at 600 % keeps the view and offers the way back
   (12.20). The soft-proof switch turns the proof back on with its paper white and intent (12.23,
   12.26). Export PDF names the choices kept from the last export.
-- **Still open.** 12.05 waits for the Playwright lane (browser zoom). 12.12 (tool options of a
-  drawn polygon), 12.14 (numeric entry in an Austrian German session), 12.15 (the three
-  view-scale names in View and the zoom menu, which moves menu ids and ADR 1201 D-12's names)
-  and 12.25 (a pinned page deleted from a second view) have no claim yet. History depth (12.27,
-  12.28, `paged.history.depth`) and the Models page (12.29) belong to the history panel's and
-  the models' owners.
+- **Second round (same day).** Density and contrast previews an inspector dock 280 px wide
+  (a selected title, a field pair, a read-only field, a section to restore) whose labels wrap
+  rather than clip, and says that the document's zoom stays (12.05, a Playwright spec at 200 %
+  browser zoom in German). View scale lists 100%, Standard size and Print size under the names
+  View and the zoom menu now share (ADR 1201 D-12, amendment of 2026-12-18), opens the ruler
+  first where Print size has no measurement, and Cancel returns to the previous view (12.15).
+  Undo history compares the chosen depth with the steps the open document keeps: a shallower
+  depth is kept for the documents opened next, or also shortens this one after a confirmation
+  with Cancel first that reads the history again before it removes a step; the preference
+  moves only to a depth the engine applied, and the reset of `paged.history.depth` gives the
+  worker the deepest history and removes no step (12.27, 12.28). Models and processing leads
+  each model with its task and where it runs, names the files the local image model needs,
+  and says the storage the browser's models take before one is installed; a variant downloads
+  nothing and no reset acknowledges a licence (12.29).
+- **Third round (same day).** Tool options (12.12) is a page of the workspace group: one set of
+  options per settings key, the set the rail's popover and the contextual bar edit, read as the
+  defaults its tools declare while unset (the tools package's `TOOL_OPTION_DEFAULTS`, handed to
+  the shell's store by the app). It names the tools that share a set (Polygon frame uses
+  Polygon's), the range of each number, that existing objects stay unchanged, and Reset this
+  tool forgets what the user set. Numeric entry (12.14) is a practice field over the one numeric
+  field, which now writes the UI locale's decimal separator and offers both readings of an
+  ambiguous paste (ADR 1216, amendment of 2026-12-18). Publication settings (12.25) says which
+  scope each row's editor will edit ("Page 7 of 8" for Margins and columns, opened on the page in
+  view); a page deleted from another view while a value is staged leaves Apply disabled with an
+  alert until another page is chosen, the staged value moves to it, and the page that took the
+  deleted one's number is not edited.
 
 ## Related
 

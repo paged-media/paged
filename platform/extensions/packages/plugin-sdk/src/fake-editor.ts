@@ -79,6 +79,8 @@ export type FakeRegistryName =
   | "exporters"
   | "frameSurfaces"
   | "controlBarGroups"
+  | "controls"
+  | "controlGroups"
   | "statusItems"
   | "marginBands";
 
@@ -767,6 +769,8 @@ export function createFakeEditor(options: FakeEditorOptions = {}): FakeEditor {
         String(c.contextType ?? ""),
       ),
       controlBarGroups: registry("controlBarGroups", byId),
+      controls: registry("controls", byId),
+      controlGroups: registry("controlGroups", byId),
       statusItems: registry("statusItems", byId),
       marginBands: registry("marginBands", byId),
     } as unknown as PagedEditor["registries"],

@@ -1,6 +1,6 @@
 # ADR 313 — Generate Image fills any image frame, from the host
 
-- **Status:** Accepted 2026-11-01. Amended 2026-12-18 (ADR 1248, Direct Layout 18.08): a preview first, then an explicit Replace or Place, at the destination fixed when the preview started; see "Amendment (2026-12-18)".
+- **Status:** Accepted 2026-11-01. Amended 2026-12-18 (ADR 1248, Direct Layout 18.08): a preview first, then an explicit Replace or Place, at the destination fixed when the preview started; see "Amendment (2026-12-18): preview first, then Replace or Place". Amended again 2026-12-18 (ADR 1248, the brief's 08.04): the menu row is Image ▸ Generate ▸ Generate image…, see "Amendment (2026-12-18, second)".
 - **Scope:** `apps/canvas/src/ml/generate-image.ts` (`generateImage`, `generateImageHandler`,
   `generationSize`), `ml/service.ts` (`MlService.generateImage`), `ml/scope.ts` (`mlServiceOf`),
   `panels/generate-image-panel.tsx` (panel `paged.generate-image`, Object ▸ Generate image…),
@@ -88,3 +88,15 @@ whatever the selection was by then.
 
 `tests/e2e/ml-models.spec.ts` was changed to click Place after the preview. It was not run in this
 change.
+
+## Amendment (2026-12-18, second): the row is Image ▸ Generate ▸ Generate image…
+
+Amended 2026-12-18 (Direct Layout MN-5; the brief's 08.04 and chapter 33), see
+[ADR 1248](1248-direct-layout-decisions.md). Object ▸ Generate image… moved to Image ▸ Generate ▸
+Generate image…, the image module's row (`media.paged.image.command.generateImage`, its permanent
+home Plugins ▸ Image). Outside the image that row opens this panel, which says which frame the
+picture fills or that a new frame is made (the brief: "keep the frame destination explicit");
+inside an entered image it makes candidates for that image, as before. The row names its old
+address (`formerPaths`), so a profile or a search that knows `menu:Object/Generate image…` finds it.
+An editor without the image module keeps the panel under Window ▸ Objects and images and in
+search; no host row stands in a module's menu. The e2e opens it through Plugins ▸ Image.

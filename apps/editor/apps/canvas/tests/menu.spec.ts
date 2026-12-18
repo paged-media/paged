@@ -82,7 +82,7 @@ test.describe("Phase 4 — menu via commands", () => {
       page.getByRole("menuitem", { name: "Zoom out" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("menuitem", { name: "Zoom to 100%" }),
+      page.getByRole("menuitem", { name: "100%", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("menuitem", { name: "Fit document" }),

@@ -81,6 +81,8 @@ import {
   useCollectionPathOffered,
   useProvidedCollection,
   useObjectModel,
+  useOperationFeedback,
+  useOptionalCanvasClient,
   useProviderFirstMutate,
   useEditorScope,
   useRegistries,
@@ -96,6 +98,8 @@ import type {
 } from "@paged-media/shell";
 
 import { defineMessages, t, useStrings } from "@paged-media/strings";
+
+import { useConfirm } from "@paged-media/panel-kit";
 
 import { LayerTree } from "./layer-tree";
 import { layerAddress } from "../../document/object-model";
@@ -138,7 +142,15 @@ const M = defineMessages("app.layersPanel", {
     "Delete “{name}” and any objects on it? Their number could not be read. Undo brings them back.",
   deleteAnyway: "Delete anyway",
   retry: "Retry",
-  cancel: "Cancel",
+  deleteGone: "“{name}” is no longer in the document. Nothing was deleted.",
+  deleteCountChanged:
+    "“{name}” now holds {count, plural, one {# object} other {# objects}}. Nothing was deleted: ask again to delete them.",
+  deleteCountUnread:
+    "The objects on “{name}” could not be counted again. Nothing was deleted.",
+  deleteAction: "delete the layer {name}",
+  deleted:
+    "Deleted the layer “{name}” and {count, plural, =0 {no objects} one {# object} other {# objects}} on it",
+  deletedUncounted: "Deleted the layer “{name}” and the objects on it",
   newLayer: "New layer",
   defaultName: "Layer",
   document: "Document",
@@ -160,24 +172,21 @@ defineMessages("commandCategory", { Layers: "Layers" });
  *  is exactly what lets one renderer draw both. */
 type LayerRow = LayerSummary;
 
-/** A delete that waits for the user: the layer and its objects (`null`:
- *  how many could not be read). */
-interface PendingRemoval {
-  id: string;
-  name: string;
-  count: number | null;
-}
-
-/** The writes a panel command goes through (`run` below). */
+/** The writes a panel command goes through (`run` below); true when the
+ *  write landed. */
 type RunWrite = (
   mutation: Mutation,
   what: string,
   objectOps?: readonly ShellObjectOp[],
-) => Promise<void>;
+) => Promise<boolean>;
+
+/** The key of a delete's confirmation: `retry:` when how many objects the
+ *  layer holds could not be read (it offers Retry), else `remove:`. */
+const REMOVAL_KEY = /^(?:remove|retry):/u;
 
 /** Delete layer `id`; the engine deletes the page items on it with it,
  *  in one undo step. */
-function removeLayer(run: RunWrite, id: string): Promise<void> {
+function removeLayer(run: RunWrite, id: string): Promise<boolean> {
   return run(
     { op: "layerRemove", args: { layerId: id } } as Mutation,
     "layerRemove",
@@ -277,11 +286,19 @@ export function LayersView(props: { query?: string }) {
   useLayoutEffect(() => {
     providerRef.current = provider ?? null;
   });
-  // A delete waiting for its answer: the layer holds objects, or how many
-  // could not be read.
-  const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(
-    null,
-  );
+  // A delete waiting for its answer (the layer holds objects, or how many
+  // could not be read): the kit's confirmation (Direct Layout 11.34, §32
+  // Destructive), named by the layer and its count, Cancel first, both
+  // read again before it runs.
+  const confirmRemoval = useConfirm();
+  const confirmRef = useRef(confirmRemoval);
+  useLayoutEffect(() => {
+    confirmRef.current = confirmRemoval;
+  });
+  const feedback = useOperationFeedback();
+  const client = useOptionalCanvasClient();
+  const addRef = useRef<HTMLButtonElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const rowById = useCallback(
@@ -320,6 +337,7 @@ export function LayersView(props: { query?: string }) {
           out.error,
         );
       }
+      return out.applied;
     },
     [mutate],
   );
@@ -485,6 +503,10 @@ export function LayersView(props: { query?: string }) {
         title: t(M.deleteLayer),
         run: async (payload?: unknown) => {
           if (typeof payload !== "string") return;
+          // Where the focus goes back to: the control that asked, or, when
+          // that was a row menu's item (gone with the menu), the row's menu
+          // button in this view.
+          const opener = document.activeElement;
           // The engine deletes a layer's objects with it, so a layer that
           // holds any asks first, as InDesign does, and so does one whose
           // count could not be read. A provider's rows are its own realm:
@@ -492,15 +514,73 @@ export function LayersView(props: { query?: string }) {
           const count = providerRef.current
             ? 0
             : await objectsOnLayer(objectModel, payload);
-          if (count === null || count > 0) {
-            setPendingRemoval({
-              id: payload,
-              name: rowById(payload)?.name || payload,
-              count,
+          const name = rowById(payload)?.name || payload;
+          // Done: say what went, offer Undo, and keep the focus in the
+          // panel when it was on the row that went.
+          const removed = async () => {
+            if (!(await removeLayer(run, payload))) return;
+            // The revision the delete left the document at: Undo is offered
+            // while the document is still there (an engine write; a
+            // provider's rows keep their own history).
+            const revision = providerRef.current
+              ? null
+              : (client?.documentRevision ?? null);
+            feedback.report({
+              ...(revision ? { revision } : {}),
+              action: t(M.deleteAction, { name }),
+              outcome: "success",
+              prominent: true,
+              title:
+                count === null
+                  ? t(M.deletedUncounted, { name })
+                  : t(M.deleted, { name, count }),
+              document: "changed",
+              undo: true,
+              source: "paged.layers",
+              key: `paged.layers|remove|${payload}`,
             });
+            // The focus on the row that goes (its Delete) would fall to the
+            // page with it: the panel's next control takes it.
+            const at = document.activeElement;
+            const onRow =
+              at?.closest(`[data-list-row="${CSS.escape(payload)}"]`) != null;
+            if (!at || at === document.body || !at.isConnected || onRow)
+              addRef.current?.focus();
+          };
+          if (count === null || count > 0) {
+            const from =
+              opener instanceof HTMLElement && opener.isConnected
+                ? opener
+                : (viewRef.current?.querySelector<HTMLElement>(
+                    `[data-row-menu-button="layer:${CSS.escape(payload)}"]`,
+                  ) ?? undefined);
+            confirmRef.current.confirm(
+              `${count === null ? "retry" : "remove"}:${payload}`,
+              () => void removed(),
+              {
+                question:
+                  count === null
+                    ? t(M.deleteConfirmUnknown, { name })
+                    : t(M.deleteConfirm, { name, count }),
+                action: t(count === null ? M.deleteAnyway : M.deleteLayer),
+                // The same layer, holding the same objects, when the
+                // delete is confirmed.
+                recheck: async () => {
+                  if (!rowById(payload)) return t(M.deleteGone, { name });
+                  const now = providerRef.current
+                    ? 0
+                    : await objectsOnLayer(objectModel, payload);
+                  if (now === count) return null;
+                  return now === null
+                    ? t(M.deleteCountUnread, { name })
+                    : t(M.deleteCountChanged, { name, count: now });
+                },
+              },
+              from,
+            );
             return;
           }
-          return removeLayer(run, payload);
+          return removed();
         },
       },
       {
@@ -549,7 +629,7 @@ export function LayersView(props: { query?: string }) {
       host.registered?.forEach((h) => h.dispose());
       host.registered = null;
     };
-  }, [registries, run, rowById, objectModel, scope]);
+  }, [registries, run, rowById, objectModel, scope, feedback, client]);
 
   // The view used last takes the commands (its delete asks in it).
   const used = () => {
@@ -567,15 +647,17 @@ export function LayersView(props: { query?: string }) {
   const invoke = (command: string, payload?: unknown) => {
     void registries.commands.invoke(command, payload);
   };
-  /** Count the layer's objects again (the Retry of an unknown count). */
-  const recount = (removal: PendingRemoval) => {
-    void objectsOnLayer(objectModel, removal.id).then((count) => {
-      if (count === 0) {
-        setPendingRemoval(null);
-        void removeLayer(run, removal.id);
-      } else setPendingRemoval({ ...removal, count });
-    });
+  /** Count the layer's objects again (the Retry of an unknown count): the
+   *  delete asks anew, with the count, or deletes an empty layer. */
+  const recount = (id: string) => {
+    confirmRemoval.disarm();
+    invoke(LAYERS_REMOVE_COMMAND, id);
   };
+  // The page items' writes go through the same door; they need no answer.
+  const runObjects = async (mutation: Mutation, what: string) => {
+    await run(mutation, what);
+  };
+  const armed = confirmRemoval.armed;
 
   // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
   const ownerNote = useMemo(() => {
@@ -596,6 +678,7 @@ export function LayersView(props: { query?: string }) {
       className="flex h-full min-h-0 flex-col text-sm"
       data-layers="ready"
       data-layers-source={provider ?? "core"}
+      ref={viewRef}
       data-layers-hosted={hosted || undefined}
       onPointerDownCapture={used}
       onFocusCapture={used}
@@ -608,6 +691,7 @@ export function LayersView(props: { query?: string }) {
           {ownerNote ?? strings.t(M.document)}
         </span>
         <button
+          ref={addRef}
           type="button"
           className="rounded px-2 py-0.5 hover:bg-muted/60"
           data-action="add-layer"
@@ -629,54 +713,22 @@ export function LayersView(props: { query?: string }) {
       )}
       {/* The inline question the variants and checkpoint panels ask
           before an edit that takes more than it names. */}
-      {pendingRemoval && (
+      {armed !== null && (
         <div
-          data-layer-remove-confirm={pendingRemoval.id}
-          role="group"
-          aria-label={strings.t(M.deleteLayer)}
-          className="flex flex-col gap-1.5 border-b border-input p-2"
+          data-layer-remove-confirm={armed.replace(REMOVAL_KEY, "")}
+          className="border-b border-input p-2"
         >
-          <span>
-            {pendingRemoval.count === null
-              ? strings.t(M.deleteConfirmUnknown, { name: pendingRemoval.name })
-              : strings.t(M.deleteConfirm, {
-                  name: pendingRemoval.name,
-                  count: pendingRemoval.count,
-                })}
-          </span>
-          <div className="flex gap-1.5">
-            {pendingRemoval.count === null && (
-              <button
-                type="button"
-                data-layer-remove-retry=""
-                className="rounded px-2 py-0.5 hover:bg-muted/60"
-                onClick={() => recount(pendingRemoval)}
-              >
-                {strings.t(M.retry)}
-              </button>
-            )}
+          {confirmRemoval.dialogFor(armed)}
+          {armed.startsWith("retry:") && (
             <button
               type="button"
-              data-layer-remove-go=""
-              className="rounded px-2 py-0.5 hover:bg-muted/60"
-              onClick={() => {
-                setPendingRemoval(null);
-                void removeLayer(run, pendingRemoval.id);
-              }}
+              data-layer-remove-retry=""
+              className="mt-1 rounded px-2 py-0.5 hover:bg-muted/60"
+              onClick={() => recount(armed.replace(REMOVAL_KEY, ""))}
             >
-              {strings.t(
-                pendingRemoval.count === null ? M.deleteAnyway : M.deleteLayer,
-              )}
+              {strings.t(M.retry)}
             </button>
-            <button
-              type="button"
-              data-layer-remove-cancel=""
-              className="rounded px-2 py-0.5 hover:bg-muted/60"
-              onClick={() => setPendingRemoval(null)}
-            >
-              {strings.t(M.cancel)}
-            </button>
-          </div>
+          )}
         </div>
       )}
       <LayerTree
@@ -696,7 +748,7 @@ export function LayersView(props: { query?: string }) {
           setCurrent(id);
           setOptionsOpen(true);
         }}
-        run={run}
+        run={runObjects}
       />
       {!provider && currentRow && (
         <LayerOptions

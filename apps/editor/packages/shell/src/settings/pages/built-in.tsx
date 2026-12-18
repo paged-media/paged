@@ -35,6 +35,10 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { formatLength, formatLengthPair } from "@paged-media/ui";
 
 import { useEffectiveTheme } from "../../state/theme-context";
+import { useOptionalCamera } from "../../state/camera-context";
+import { useOptionalDocument } from "../../state/document-context";
+import { currentPageIndex } from "../../state/current-page";
+import { layoutPageRects } from "../../cockpit/canvas-frame/page-layout";
 import { SCREEN_MODES, type ScreenMode } from "../../state/screen-mode-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistries } from "../../state/registries-context";
@@ -70,14 +74,26 @@ import { useBindingValue, useSetting } from "../use-bindings";
 import { ShortcutLookup } from "./shortcuts";
 import { GridPage, SmartGuidesPage, SnappingPage } from "./guides";
 import { PixelInspection } from "./pixel";
+import { NumericEntryPage } from "./numeric-entry";
+import { ToolOptionsPage } from "./tool-options";
+import { UNITS } from "./units-messages";
+import { ViewScalePage } from "./view-scale";
 
 export const PAGE = defineMessages("settings.pages", {
   effectiveTheme: "System is {theme} now",
   headerSwitch: "The theme switch in the header changes this same preference.",
-  sample: "Example",
-  sampleSelected: "Selected row",
-  sampleField: "Field",
+  sample: "Inspector preview",
+  sampleSelected: "Feature title",
+  sampleSelectedState: "Selected",
+  sampleIndent: "Left indent",
+  sampleSpaceAfter: "Space after",
+  sampleLinked: "Linked style",
+  sampleReadOnly: "Read only",
+  sampleRestore: "Restore this section",
+  sampleChanges: "{count, plural, one {# change} other {# changes}}",
   sampleUnavailable: "Unavailable",
+  sampleNote: "Text and row heights grow together.",
+  sampleZoom: "Document zoom stays at {zoom}%.",
   textSize: "{size} px",
   widthNow: "At this width ({width} px)",
   classWide: "Every dock shows beside the canvas.",
@@ -127,6 +143,8 @@ export const PAGE = defineMessages("settings.pages", {
   documentNote:
     "These belong to the publication. A row opens the editor that owns it, for the active document.",
   openRow: "Open {name}",
+  scopeDocument: "The active document",
+  scopePage: "Page {current} of {total}",
 });
 
 /** A setting's name, translated. */
@@ -223,6 +241,9 @@ function DensityPage() {
   const [density, setDensity] = useSetting<string>("paged.density");
   const [contrast, setContrast] = useSetting<string>("paged.contrast");
   const [size, setSize] = useSetting<number>("paged.textSize");
+  // The document's zoom, which none of these choices changes.
+  const cam = useOptionalCamera();
+  const zoom = cam ? Math.round(cam.camera.scale * 100) : null;
   return (
     <>
       <SettingRow id="paged.density">
@@ -265,20 +286,72 @@ function DensityPage() {
         />
       </SettingRow>
       <PageSection title={t(PAGE.sample)} />
+      {/* An inspector dock's width: what the choices do to a panel. */}
       <div data-density-sample="" style={sampleStyle}>
-        <div style={sampleSelectedStyle}>{t(PAGE.sampleSelected)}</div>
-        <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <span>{t(PAGE.sampleField)}</span>
+        <div
+          data-density-sample-field=""
+          tabIndex={0}
+          aria-selected="true"
+          role="option"
+          style={sampleSelectedStyle}
+        >
+          <span data-density-label="">{t(PAGE.sampleSelected)}</span>
+          <span data-density-label="">{t(PAGE.sampleSelectedState)}</span>
+        </div>
+        <div style={samplePairStyle}>
+          <label style={sampleLabelStyle}>
+            <span data-density-label="">{t(PAGE.sampleIndent)}</span>
+            <input
+              data-density-sample-field=""
+              defaultValue="0 mm"
+              style={sampleFieldStyle}
+            />
+          </label>
+          <label style={sampleLabelStyle}>
+            <span data-density-label="">{t(PAGE.sampleSpaceAfter)}</span>
+            <input
+              data-density-sample-field=""
+              defaultValue="12 pt"
+              style={sampleFieldStyle}
+            />
+          </label>
+        </div>
+        <label style={sampleLabelStyle}>
+          <span data-density-label="">{t(PAGE.sampleLinked)}</span>
           <input
             data-density-sample-field=""
-            defaultValue="12 pt"
+            readOnly
+            aria-readonly="true"
+            value={t(PAGE.sampleReadOnly)}
             style={sampleFieldStyle}
           />
         </label>
-        <button type="button" disabled style={buttonStyle}>
-          {t(PAGE.sampleUnavailable)}
+        <button
+          type="button"
+          data-density-sample-field=""
+          aria-expanded="false"
+          style={sampleFoldStyle}
+        >
+          <span data-density-label="">{t(PAGE.sampleRestore)}</span>
+          <span data-density-label="">
+            {t(PAGE.sampleChanges, { count: 2 })}
+          </span>
+        </button>
+        <button
+          type="button"
+          data-density-sample-field=""
+          aria-disabled="true"
+          style={buttonStyle}
+        >
+          <span data-density-label="">{t(PAGE.sampleUnavailable)}</span>
         </button>
       </div>
+      <PageNote>
+        <span data-density-note="">
+          {t(PAGE.sampleNote)}
+          {zoom !== null ? ` ${t(PAGE.sampleZoom, { zoom })}` : ""}
+        </span>
+      </PageNote>
     </>
   );
 }
@@ -514,20 +587,6 @@ function HintsPage() {
     </>
   );
 }
-
-export const UNITS = defineMessages("settings.units", {
-  pt: "Points (pt)",
-  pc: "Picas (pc)",
-  in: "Inches (in)",
-  mm: "Millimeters (mm)",
-  cm: "Centimeters (cm)",
-  px: "Pixels (px)",
-  note: "Lengths are shown in this unit. A length typed with its own unit is read in that unit, and no length of a document changes with this choice.",
-  example: "A4 reads {size}",
-  conversion: "{mm} · {in} · {pt}",
-  keptInPoints:
-    "Kept in points: type sizes and leading ({type}), stroke weights ({stroke}).",
-});
 
 const UNIT_IDS = ["pt", "pc", "in", "mm", "cm", "px"] as const;
 
@@ -813,17 +872,40 @@ function CollaborationPage() {
 
 /** Publication and proof settings (the brief's 12.25, 12.26): a
  *  directory of the document's own settings; a row opens their editor. */
+/** The page in view (1-based) and the document's page count: what a
+ *  page-scoped row's editor pins when it opens. Null without a document. */
+function useViewedPage(): { current: number; total: number } | null {
+  const doc = useOptionalDocument();
+  const cam = useOptionalCamera();
+  const handle = doc?.handle;
+  if (!handle || !cam) return null;
+  const rects = layoutPageRects(handle.pageSizesPt, handle.pageOriginsPt);
+  const index = currentPageIndex(rects, cam.camera, cam.viewportSize);
+  return index >= 0 ? { current: index + 1, total: rects.length } : null;
+}
+
 function DocumentPage({ page }: { page: "publication" | "proof" }) {
   const strings = useStrings();
   const t = strings.t;
   const scope = useEditorScope();
   const registries = useRegistries();
+  const viewed = useViewedPage();
   return (
     <>
       <PageNote>{t(PAGE.documentNote)}</PageNote>
       {DOCUMENT_ROWS.filter((r) => r.page === page).map((r) => (
         <div key={r.id} style={documentRowStyle}>
-          <span>{t(r.title)}</span>
+          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span>{t(r.title)}</span>
+            <span
+              data-document-row-scope={r.id}
+              style={{ fontSize: 11, color: "var(--pg-text-secondary)" }}
+            >
+              {r.pageScoped && viewed
+                ? t(PAGE.scopePage, viewed)
+                : t(PAGE.scopeDocument)}
+            </span>
+          </span>
           <button
             type="button"
             data-setting-control={r.id}
@@ -855,6 +937,7 @@ registerSettingsPage("appearance", AppearancePage);
 registerSettingsPage("density", DensityPage);
 registerSettingsPage("workspace-behavior", WorkspaceBehaviorPage);
 registerSettingsPage("units", UnitsPage);
+registerSettingsPage("numeric", NumericEntryPage);
 registerSettingsPage("keyboard", KeyboardPage);
 registerSettingsPage("shortcuts", ShortcutLookup);
 registerSettingsPage("hints", HintsPage);
@@ -862,6 +945,8 @@ registerSettingsPage("grid", GridPage);
 registerSettingsPage("smart-guides", SmartGuidesPage);
 registerSettingsPage("snapping", SnappingPage);
 registerSettingsPage("pixel-preview", PixelPreviewPage);
+registerSettingsPage("view-scale", ViewScalePage);
+registerSettingsPage("tool-options", ToolOptionsPage);
 registerSettingsPage("editing-aids", EditingAidsPage);
 registerSettingsPage("text-aids", TextAidsPage);
 registerSettingsPage("page-display", PageDisplayPage);
@@ -876,6 +961,10 @@ const sampleStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 8,
+  // An inspector dock's width (the brief's 12.05: a 280 px dock).
+  width: 280,
+  maxWidth: "100%",
+  boxSizing: "border-box",
   padding: 12,
   borderRadius: "var(--radius-md)",
   border: "1px solid var(--pg-border)",
@@ -886,13 +975,47 @@ const sampleSelectedStyle: CSSProperties = {
   minHeight: "var(--density-row-h)",
   display: "flex",
   alignItems: "center",
+  justifyContent: "space-between",
+  flexWrap: "wrap",
+  gap: 8,
   borderRadius: "var(--radius-md)",
   background: "var(--pg-selected-ref)",
   color: "var(--pg-selected-ref-fg)",
 };
 
+const samplePairStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "1fr 1fr",
+  gap: 8,
+};
+
+const sampleLabelStyle: CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 2,
+  minWidth: 0,
+};
+
+const sampleFoldStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: 8,
+  minHeight: "var(--density-row-h)",
+  padding: "0 8px",
+  border: "1px solid var(--pg-border)",
+  borderRadius: "var(--radius-md)",
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
+  textAlign: "left",
+};
+
 const sampleFieldStyle: CSSProperties = {
   minHeight: "var(--density-row-h)",
+  minWidth: 0,
+  boxSizing: "border-box",
   padding: "0 6px",
   border: "1px solid var(--pg-field-outline)",
   background: "var(--pg-field)",

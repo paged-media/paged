@@ -42,7 +42,7 @@ import {
   HISTORY_ROW_PX,
   HistoryPanel,
 } from "../../src/panels/review/history-panel";
-import { HistoryDepthControl } from "../../src/panels/review/history-depth";
+import { UndoHistorySettings } from "../../src/panels/review/undo-history-settings";
 import { historyStoreOf } from "../../src/panels/review/history-store";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
@@ -53,7 +53,7 @@ const mount = (document: "none" | "blank" = "blank") =>
 
 /** The depth's control, as Settings ▸ History and storage shows it. */
 const mountDepth = () =>
-  mountPanel(HistoryDepthControl, { id: "paged.history", document: "blank" });
+  mountPanel(UndoHistorySettings, { id: "paged.history", document: "blank" });
 
 async function pageId(h: PanelHarness<unknown>): Promise<string> {
   return h.handle!.pageIds[0]!;

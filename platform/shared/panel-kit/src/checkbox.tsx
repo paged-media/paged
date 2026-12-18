@@ -17,7 +17,8 @@
  */
 
 // A checkbox over one target or several (Direct Layout 11.07). Where the
-// targets differ it shows the indeterminate mark and says "Mixed"; one
+// targets differ it shows the indeterminate mark and says "Mixed", with
+// the count when it knows each target's value ("Mixed: 2 of 3 on"); one
 // Space press (or click) sets the one predictable value, on, for all of
 // them; "Show differences" lists which target has which. The whole label
 // is the hit target. A real `<input type="checkbox">` underneath, so the
@@ -31,6 +32,7 @@ import { color, font, space } from "./tokens";
 
 export const CHECKBOX = defineMessages("panelCheckbox", {
   mixed: "Mixed",
+  mixedCount: "Mixed: {on} of {count} on",
   showDifferences: "Show differences",
   hideDifferences: "Hide differences",
   on: "On",
@@ -74,6 +76,13 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
   const [showing, setShowing] = React.useState(false);
   const id = React.useId();
   const differences = mixed ? (props.differences ?? []) : [];
+  const mixedWords =
+    differences.length > 1
+      ? strings.t(CHECKBOX.mixedCount, {
+          on: differences.filter((d) => d.checked).length,
+          count: differences.length,
+        })
+      : strings.t(CHECKBOX.mixed);
   return (
     <div data-kit-checkbox-row="" style={{ fontFamily: font.sans }}>
       <label
@@ -107,7 +116,7 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           id={`${id}-d`}
           style={{ color: color.mutedFg, fontSize: 11, marginLeft: 22 }}
         >
-          {mixed ? strings.t(CHECKBOX.mixed) : null}
+          {mixed ? mixedWords : null}
           {mixed && description ? " · " : null}
           {description}
         </div>
