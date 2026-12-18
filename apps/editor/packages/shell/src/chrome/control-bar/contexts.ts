@@ -30,7 +30,15 @@
 //   paged.layout.text      a caret or a text range (09.13 …)
 //   paged.layout.cell      a table cell (09.32 …)
 //   paged.layout.loaded    a story or picture held for placing (09.15)
+//   paged.layout.thread    a story's out-port loaded to thread on (09.15)
 //   paged.layout.tool:<id> a tool in hand other than the selection tools
+//
+// Qualifiers follow the context they qualify, never first (that context's
+// pins and order serve them all; CB-2b):
+//
+//   paged.layout.caret     after text: a caret, no range (09.16)
+//   paged.layout.textFrame after object: one text frame (09.13)
+//   paged.layout.overset   after textFrame: its story runs past it (09.14)
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
@@ -46,6 +54,7 @@ import {
 } from "../../state/pending-placement";
 import { useOptionalSelection } from "../../state/selection-context";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
+import { useOptionalThreading } from "../../state/threading-context";
 import { useOptionalTool } from "../../state/tool-context";
 
 export const LAYOUT_CONTEXT = "paged.layout.";
@@ -59,6 +68,10 @@ export const BAR_CONTEXT = {
   text: "paged.layout.text",
   cell: "paged.layout.cell",
   loaded: "paged.layout.loaded",
+  thread: "paged.layout.thread",
+  caret: "paged.layout.caret",
+  textFrame: "paged.layout.textFrame",
+  overset: "paged.layout.overset",
 } as const;
 
 /** The context of a tool in hand. */
@@ -84,6 +97,13 @@ export interface BarContextInput {
   loaded: boolean;
   tool: string | null;
   editContext: string | null;
+  /** The text selection is a caret (no range). */
+  caret?: boolean;
+  /** One text frame selected; `overset` when its story runs past it. */
+  textFrame?: boolean;
+  overset?: boolean;
+  /** A story's out-port is loaded to thread on. */
+  thread?: boolean;
 }
 
 export interface BarContexts {
@@ -101,13 +121,22 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
   if (input.editContext) out.push(input.editContext);
   if (input.loading) out.push(BAR_CONTEXT.opening);
   else if (!input.documentOpen) out.push(BAR_CONTEXT.empty);
-  else {
+  else if (input.thread) {
+    // A loaded thread is the bar's whole business; Pages stays, so the
+    // user can go to the page the story continues on (09.15).
+    out.push(BAR_CONTEXT.thread, BAR_CONTEXT.document);
+  } else {
     if (input.loaded) out.push(BAR_CONTEXT.loaded);
     if (input.cell) out.push(BAR_CONTEXT.cell);
     if (input.text) out.push(BAR_CONTEXT.text);
+    if (input.text && input.caret) out.push(BAR_CONTEXT.caret);
     if (!input.text && !input.cell && input.elements > 0) {
       if (input.lockedElements === input.elements) out.push(BAR_CONTEXT.locked);
       out.push(BAR_CONTEXT.object);
+      if (input.textFrame && input.elements === 1) {
+        out.push(BAR_CONTEXT.textFrame);
+        if (input.overset) out.push(BAR_CONTEXT.overset);
+      }
     }
     if (input.tool && !SELECTION_TOOLS.has(input.tool))
       out.push(toolContext(input.tool));
@@ -183,7 +212,18 @@ export function useBarContexts(): BarContexts {
   const tool = useOptionalTool();
   const loaded = usePlacementArmed();
   const locked = useLockedCount();
+  const threading = useOptionalThreading();
+  const ids = selection?.elementSelection ?? [];
+  const frame =
+    ids.length === 1 && (ids[0] as { kind?: string }).kind === "textFrame"
+      ? String((ids[0] as { id?: unknown }).id)
+      : null;
+  const sel = content?.contentSelection ?? null;
   return resolveBarContexts({
+    caret: !!sel && sel.start === sel.end,
+    textFrame: frame !== null,
+    overset: frame !== null && !!threading?.isOverset(frame),
+    thread: !!threading?.loaded,
     documentOpen: !!doc?.handle,
     loading: !!doc?.loading,
     elements: selection?.elementSelection.length ?? 0,

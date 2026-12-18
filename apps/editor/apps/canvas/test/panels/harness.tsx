@@ -140,6 +140,9 @@ export type DocumentState =
 export interface MountOptions<S> {
   /** Default `"blank"`. */
   document?: DocumentState;
+  /** The face a blank document sets text in that no registered face
+   *  serves (File ▸ New's default font). Default none. */
+  defaultFont?: Uint8Array;
   /** Builds content into the open document BEFORE the panel mounts
    *  (`fixtures.ts`); what it returns is `h.scene`. */
   scene?: SceneBuilder<S>;
@@ -529,7 +532,8 @@ export async function mountPanel<S = undefined>(
 
   const doc = options.document ?? "blank";
   let handle: DocumentHandle | null = null;
-  if (doc === "blank") handle = await client.newBlankDocument(612, 792);
+  if (doc === "blank")
+    handle = await client.newBlankDocument(612, 792, options.defaultFont);
   else if (doc instanceof Uint8Array) handle = await client.loadDocument(doc);
   let scene = undefined as S;
   if (options.scene) {

@@ -32,12 +32,10 @@
 //                           ↗ the Stroke panel: dash, gap colour,
 //                           arrowheads); Align (two or more); Arrange
 //   paged.layout.locked     Locked: Unlock all on spread (09.12)
-//   paged.layout.text, .cell  Paragraph style (with the open "Edit
-//                           style…" review's shared style preview, 09.20);
-//                           Character style; Font; Size and leading;
-//                           Tracking and kerning; Alignment; Text fill;
-//                           OpenType (Ligatures; Fractions and Ordinals
-//                           offered in More, search and Customize)
+//   paged.layout.text …     text: each context's controls in a module
+//                           of its own (./text/, CB-2b); the open "Edit
+//                           style…" review's shared style preview (09.20)
+//                           joins the paragraph style group here
 //   paged.layout.loaded     Placing: the hint and Cancel
 //   paged.layout.tool:paged.tool.freeTransform   Free Transform
 //
@@ -49,7 +47,6 @@ import {
   loadingWords,
   useDocument,
   useEditorScope,
-  useObjectProperty,
   useRegistries,
   useSelection,
   type ControlContribution,
@@ -69,23 +66,16 @@ import { useState } from "react";
 import {
   AlignButtons,
   BleedChip,
-  CharacterStyleSelect,
-  FontFamilySelect,
   FreeTransformControls,
-  JustificationButtons,
   PageNavigator,
   PageSizeReadout,
-  ParagraphStyleSelect,
   PreviewChip,
 } from "../cockpit/control-bar";
 import { PAGED_VIEW_GO_TO_PAGE } from "../commands/app/ids";
 import { PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD } from "../commands/object/ids";
-import {
-  featureTags,
-  OPENTYPE_FEATURES,
-  withFeature,
-} from "../panels/type/opentype-features";
 import { GeometryField, LinkControl, OriginControl } from "./geometry";
+import { TEXT_CONTEXTS } from "./text/kit";
+import { textContextContributions } from "./text";
 
 const M = defineMessages("app.hostControls", {
   start: "Start",
@@ -119,24 +109,6 @@ const M = defineMessages("app.hostControls", {
   ungroup: "Ungroup",
   locked: "Locked",
   unlock: "Unlock all on spread",
-  paragraphStyle: "Paragraph style",
-  characterStyle: "Character style",
-  font: "Font family",
-  sizeLeading: "Size and leading",
-  fontSize: "Size",
-  leading: "Leading",
-  trackingKerning: "Tracking and kerning",
-  tracking: "Tracking",
-  kerning: "Kerning",
-  alignment: "Alignment",
-  textFill: "Text fill",
-  openType: "OpenType",
-  ligatures: "Ligatures",
-  fractions: "Fractions",
-  ordinals: "Ordinals",
-  featureOn: "On",
-  featureOff: "Off",
-  featureMixed: "Mixed",
   placing: "Placing",
   placingHint: "Click or drag to place",
   cancel: "Cancel",
@@ -144,7 +116,6 @@ const M = defineMessages("app.hostControls", {
   sharedStyle: "Shared style",
 });
 
-const TEXT_CONTEXTS = [BAR_CONTEXT.text, BAR_CONTEXT.cell] as const;
 const OBJECT = [BAR_CONTEXT.object] as const;
 
 // ── custom renders ────────────────────────────────────────────────────
@@ -246,49 +217,6 @@ function CancelPlacing() {
   );
 }
 
-/** One OpenType feature of the selected text, on or off (07.05, 07.06):
- *  its tag in the runs' `characterOtfFeatures`, the other tags kept, as
- *  the Character panel's chips write it. One commit, one undo step. */
-function OpenTypeFeature({ tag }: { tag: "frac" | "ordn" }) {
-  const strings = useStrings();
-  const field = useObjectProperty({
-    path: "characterOtfFeatures",
-    scope: "content",
-  });
-  const feature = OPENTYPE_FEATURES.find((f) => f.tag === tag)!;
-  const s = field.state;
-  const mixed = s.state === "mixed";
-  const tags = featureTags(s.state === "value" ? s.value : null);
-  const on = !mixed && tags.has(tag);
-  const commit = field.commit;
-  return (
-    <button
-      type="button"
-      data-control-field={`otf-${tag}`}
-      aria-pressed={mixed ? "mixed" : on}
-      title={feature.example}
-      disabled={!commit}
-      onClick={() => void commit?.(withFeature(tags, tag, !on))}
-      style={{
-        ...buttonStyle,
-        background: on ? "var(--pg-selected-ref)" : "transparent",
-        color: on ? "var(--pg-link)" : "var(--pg-fg)",
-      }}
-    >
-      <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)" }}>
-        {tag === "frac" ? "½" : "1ˢᵗ"}
-      </span>{" "}
-      {strings.t(mixed ? M.featureMixed : on ? M.featureOn : M.featureOff)}
-    </button>
-  );
-}
-function Fractions() {
-  return <OpenTypeFeature tag="frac" />;
-}
-function Ordinals() {
-  return <OpenTypeFeature tag="ordn" />;
-}
-
 function Align() {
   const { elementSelection } = useSelection();
   return <AlignButtons ids={elementSelection} />;
@@ -345,33 +273,6 @@ function groups(): ControlGroupContribution[] {
     g("align", t(M.align), OBJECT, 30, { priority: 50 }),
     g("arrange", t(M.arrange), OBJECT, 40, { priority: 45 }),
     g("locked", t(M.locked), [BAR_CONTEXT.locked], 5, { collapse: "never" }),
-    g("paragraphStyle", t(M.paragraphStyle), TEXT_CONTEXTS, 10, {
-      priority: 90,
-      collapse: "never",
-    }),
-    g("font", t(M.font), TEXT_CONTEXTS, 20, { priority: 80 }),
-    g("sizeLeading", t(M.sizeLeading), TEXT_CONTEXTS, 30, {
-      priority: 85,
-      collapse: "label",
-      detail: { panel: "paged.character" },
-    }),
-    g("trackingKerning", t(M.trackingKerning), TEXT_CONTEXTS, 40, {
-      priority: 60,
-      compact: { hides: ["paged.layout.kerning"] },
-      detail: { panel: "paged.character" },
-    }),
-    g("alignment", t(M.alignment), TEXT_CONTEXTS, 50, {
-      priority: 70,
-      collapse: "label",
-    }),
-    g("characterStyle", t(M.characterStyle), TEXT_CONTEXTS, 60, {
-      priority: 45,
-    }),
-    g("textFill", t(M.textFill), TEXT_CONTEXTS, 70, { priority: 40 }),
-    g("openType", t(M.openType), TEXT_CONTEXTS, 80, {
-      priority: 30,
-      detail: { panel: "paged.character", section: "OpenType" },
-    }),
     g("placing", t(M.placing), [BAR_CONTEXT.loaded], 5, { collapse: "never" }),
     g(
       "freeTransform",
@@ -524,77 +425,6 @@ function controls(): ControlContribution[] {
       type: "action",
       command: PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD,
     }),
-    // Text.
-    c("paragraphStyle", "paragraphStyle", t(M.paragraphStyle), TEXT_CONTEXTS, {
-      type: "select",
-      property: "appliedParagraphStyle",
-      minWidth: 150,
-      render: ParagraphStyleSelect,
-    }),
-    c("characterStyle", "characterStyle", t(M.characterStyle), TEXT_CONTEXTS, {
-      type: "select",
-      property: "appliedCharacterStyle",
-      minWidth: 130,
-      render: CharacterStyleSelect,
-    }),
-    c("fontFamily", "font", t(M.font), TEXT_CONTEXTS, {
-      type: "select",
-      property: "characterFontFamily",
-      minWidth: 150,
-      render: FontFamilySelect,
-    }),
-    c("fontSize", "sizeLeading", t(M.fontSize), TEXT_CONTEXTS, {
-      type: "number",
-      unitPolicy: "points",
-      property: "characterFontSize",
-    }),
-    c("leading", "sizeLeading", t(M.leading), TEXT_CONTEXTS, {
-      type: "number",
-      unitPolicy: "points",
-      property: "characterLeading",
-    }),
-    c("tracking", "trackingKerning", t(M.tracking), TEXT_CONTEXTS, {
-      type: "number",
-      property: "characterTracking",
-    }),
-    c("kerning", "trackingKerning", t(M.kerning), TEXT_CONTEXTS, {
-      type: "select",
-      property: "characterKerningMethod",
-      minWidth: 96,
-    }),
-    c("justification", "alignment", t(M.alignment), TEXT_CONTEXTS, {
-      type: "select",
-      property: "paragraphJustification",
-      minWidth: 116,
-      render: JustificationButtons,
-    }),
-    c("textFill", "textFill", t(M.textFill), TEXT_CONTEXTS, {
-      type: "swatch",
-      property: "characterFillColor",
-      minWidth: 80,
-    }),
-    c("ligatures", "openType", t(M.ligatures), TEXT_CONTEXTS, {
-      type: "toggle",
-      property: "characterLigatures",
-      aliases: ["fi", "fl", "OpenType"],
-    }),
-    // Offered in More, search and Customize, placed once pinned (07.06).
-    c("fractions", "openType", t(M.fractions), TEXT_CONTEXTS, {
-      type: "custom",
-      property: "characterOtfFeatures",
-      priority: 0,
-      minWidth: 72,
-      aliases: ["½", "1/2", "frac", "OpenType"],
-      render: Fractions,
-    }),
-    c("ordinals", "openType", t(M.ordinals), TEXT_CONTEXTS, {
-      type: "custom",
-      property: "characterOtfFeatures",
-      priority: 0,
-      minWidth: 72,
-      aliases: ["1st", "ordn", "OpenType"],
-      render: Ordinals,
-    }),
     // 09.15 — something held for placing.
     c("placingHint", "placing", t(M.placing), [BAR_CONTEXT.loaded], {
       type: "readout",
@@ -643,9 +473,12 @@ export function registerHostControls(registries: {
   controls: ControlRegistry;
   controlGroups: ControlGroupRegistry;
 }): () => void {
+  const text = textContextContributions();
   const disposables = [
     ...groups().map((g) => registries.controlGroups.register(g)),
     ...controls().map((c) => registries.controls.register(c)),
+    ...text.groups.map((g) => registries.controlGroups.register(g)),
+    ...text.controls.map((c) => registries.controls.register(c)),
   ];
   return () => {
     for (const d of disposables) d.dispose();
