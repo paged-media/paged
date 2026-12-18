@@ -34,7 +34,7 @@ import {
 import { defineMessages } from "@paged-media/strings";
 
 import { PAGED_FILE_PRINT } from "../app/print-pdf";
-import { PACKAGE_COMMAND } from "../app/package/package-dialog";
+import { PACKAGE_COMMAND } from "../app/package/package-command";
 import { CREATE_GUIDES_COMMAND } from "../panels/pages/create-guides-dialog";
 
 // The words of this file's menu rows; the shell's menu bar shows each

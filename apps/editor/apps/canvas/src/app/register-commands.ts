@@ -62,7 +62,7 @@ import { openViewPreferences } from "../panels/view/view-preferences-dialog";
 import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
 import { buildCreateGuidesCommands } from "../panels/pages/create-guides-dialog";
 import { buildPrintCommands } from "./print-pdf";
-import { buildPackageCommands } from "./package/package-dialog";
+import { buildPackageCommands } from "./package/package-command";
 import { exportIdmlCopy, workingFileOf } from "./idml-copy";
 import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";

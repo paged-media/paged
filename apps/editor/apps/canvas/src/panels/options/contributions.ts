@@ -31,8 +31,10 @@ import {
   TextVariablesPanel,
 } from "./object-options-panels";
 import { ObjectOptionsPanel } from "./object-options-panel";
-import { ConditionOptionsPanel } from "../type/condition-details";
-import { NumberingListOptionsPanel } from "../type/named-lists";
+import {
+  ConditionOptionsPanel,
+  NumberingListOptionsPanel,
+} from "../lazy-panels";
 import {
   MasterDefinitionPanel,
   PagesSectionsPanel,

@@ -42,23 +42,19 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 
 import { color, font, radius } from "@paged-media/panel-kit";
-import { onDocumentChange, type CanvasClient } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import {
-  createValueStore,
   ModalDialog,
   ModalDialogTitle,
-  scoped,
   useCanvasClient,
-  useEditorScope,
   useEscapeHandler,
-  useScoped,
   type StyleEditReview,
   type StyleEditReviewState,
   type StyleImpact,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { useOpenStyleReview, type OpenedStyleReview } from "./edit-style";
+import type { OpenRedefinition } from "./redefine-style";
 
 const M = defineMessages("app.applyStyleChanges", {
   title: "Apply style changes?",
@@ -91,107 +87,11 @@ const M = defineMessages("app.applyStyleChanges", {
   leading: "leading",
 });
 
-/** The properties a redefinition takes from the selection, by
- *  object-model path; the last is the one the dry run lays out. */
-const PROPERTIES = [
-  { path: "characterFontSize", word: M.size },
-  { path: "characterLeading", word: M.leading },
-] as const;
-
-/** A change of the style the selection proposes. */
-export interface StyleChangeProposal {
-  readonly path: string;
-  /** The style's value now, in points (null: the style sets none). */
-  readonly old: number | null;
-  /** The selection's local value, in points. */
-  readonly proposed: number;
-}
-
-/** What redefining the selection's paragraph style would change. */
-export interface StyleRedefinition {
-  /** The style's ADR 131 address (`style:paragraph/<id>`). */
-  readonly style: string;
-  readonly name: string;
-  readonly changes: readonly StyleChangeProposal[];
-}
-
-const points = (v: unknown): number | null =>
-  typeof v === "number" && Number.isFinite(v) ? v : null;
-
-/** The redefinition the text at `range` (a `storyRange:` address)
- *  proposes for its paragraph style, from the engine's provenance read:
- *  each of {@link PROPERTIES} set locally on the text, to a value its
- *  style does not have. Null when the range names no text or no style. */
-export async function redefinitionFrom(
-  client: Pick<CanvasClient, "provenance">,
-  range: string,
-): Promise<StyleRedefinition | null> {
-  const report = await client.provenance({
-    items: [{ address: range, paths: PROPERTIES.map((p) => p.path) }],
-  });
-  const item = report.items[0];
-  if (!item?.found) return null;
-  const style = item.styles
-    .map((s) => s.chain[0])
-    .find((s) => s?.collection === "paragraph");
-  if (!style) return null;
-  const changes: StyleChangeProposal[] = [];
-  for (const p of PROPERTIES) {
-    const fact = item.facts.find((f) => f.path === p.path);
-    const kind = fact?.source.kind;
-    if (!fact || (kind !== "character" && kind !== "paragraph")) continue;
-    const proposed = points(fact.value);
-    if (proposed === null) continue;
-    const inherited = fact.shadowed.find(
-      (s) => s.source.kind === "style" || s.source.kind === "default",
-    );
-    const old = inherited ? points(inherited.value) : null;
-    if (old === proposed) continue;
-    changes.push({ path: p.path, old, proposed });
-  }
-  return { style: `style:paragraph/${style.id}`, name: style.name, changes };
-}
-
-interface Open {
-  readonly redefinition: StyleRedefinition;
-  /** The review of the style's definition; null when there is nothing to
-   *  redefine. */
-  readonly opened: OpenedStyleReview | null;
-}
-
-const OPEN = scoped("applyStyleChanges", () =>
-  createValueStore<Open | null>(null),
-);
-
-/** Redefine the paragraph style of the text at `range` from it: opens
- *  "Apply style changes?". False when the range names no styled text. */
-export function useRedefineStyle(): (range: string) => Promise<boolean> {
-  const scope = useEditorScope();
-  const client = useCanvasClient();
-  const openReview = useOpenStyleReview();
-  return async (range) => {
-    const redefinition = await redefinitionFrom(client, range).catch(
-      () => null,
-    );
-    if (!redefinition) return false;
-    let opened: OpenedStyleReview | null = null;
-    if (redefinition.changes.length > 0) {
-      opened = openReview(redefinition.style);
-      for (const c of redefinition.changes)
-        void opened.review.change(c.path, c.proposed);
-    }
-    scope.get(OPEN).set({ redefinition, opened });
-    return true;
-  };
-}
-
-/** The dialog, while one is open. */
-export function ApplyStyleChangesDialog() {
-  const store = useScoped(OPEN);
-  const open = useSyncExternalStore(store.subscribe, store.get, store.get);
-  if (!open) return null;
-  return <ApplyStyleChanges open={open} onClose={() => store.set(null)} />;
-}
+/** The word a changed property reads as. */
+const WORDS: Record<string, (typeof M)[keyof typeof M]> = {
+  characterFontSize: M.size,
+  characterLeading: M.leading,
+};
 
 const noSubscribe = () => () => {};
 const noState = () => null;
@@ -216,11 +116,13 @@ function impactOf(state: StyleEditReviewState | null): StyleImpact | null {
 
 const pt = (v: number) => String(Math.round(v * 100) / 100);
 
-function ApplyStyleChanges({
+/** The dialog body, loaded the first time a redefinition opens it
+ *  (`redefine-style.tsx` holds the opener and the open state). */
+export function ApplyStyleChanges({
   open,
   onClose,
 }: {
-  open: Open;
+  open: OpenRedefinition;
   onClose: () => void;
 }) {
   const strings = useStrings();
@@ -233,8 +135,7 @@ function ApplyStyleChanges({
   // The review's own Update changes the document: not a reason to cancel.
   const updating = useRef(false);
 
-  const word = (path: string) =>
-    strings.t(PROPERTIES.find((p) => p.path === path)?.word ?? M.leading);
+  const word = (path: string) => strings.t(WORDS[path] ?? M.leading);
 
   // The dialog holds for the document as it was opened: a change of it
   // from anywhere else cancels the review (the dry runs ran on copies),

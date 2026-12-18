@@ -29,22 +29,37 @@
 // ("6–9"), a section by its prefix and a heading by its words, and goes
 // to the physical page it names.
 
-import { useState, useLayoutEffect } from "react";
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useState,
+  useLayoutEffect,
+} from "react";
 
 import { LoadFailed } from "@paged-media/panel-kit";
 import { useDocument, useEditorScope } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
 import { ArtboardsPanel, VariantsPanel } from "../../lazy-panels";
-import { ListView } from "./ListView";
 import { M } from "./messages";
 import { rememberFolios } from "./page-folios";
 import { pagesNamed, usePageMap, type PageMap } from "./page-map";
 import { sectionTitle } from "./sections";
-import { SpreadsView } from "./SpreadsView";
 import * as s from "./styles";
 import { ThumbnailsView } from "./ThumbnailsView";
 import { usePagesModuleState, type PagesModuleState } from "./use-pages-module";
+
+// Thumbnails is the view the Pages tab opens at; the List (with its section
+// form) and the Spreads map load the first time someone switches to them.
+// The views sit in one boundary that is there from the first paint, and a
+// switch is a transition: the current view stays until the next has loaded.
+const ListView = lazy(() =>
+  import("./ListView").then((m) => ({ default: m.ListView })),
+);
+const SpreadsView = lazy(() =>
+  import("./SpreadsView").then((m) => ({ default: m.SpreadsView })),
+);
 
 export type PagesView =
   "thumbnails" | "list" | "spreads" | "artboards" | "variants";
@@ -88,7 +103,7 @@ export function PagesModule({
             aria-selected={view === v}
             tabIndex={view === v ? 0 : -1}
             data-pages-view={v}
-            onClick={() => setView(v)}
+            onClick={() => startTransition(() => setView(v))}
             onKeyDown={(e) => {
               const at = VIEWS.indexOf(view);
               const step =
@@ -96,7 +111,7 @@ export function PagesModule({
               if (step === 0) return;
               e.preventDefault();
               const next = VIEWS[(at + step + VIEWS.length) % VIEWS.length]!;
-              setView(next);
+              startTransition(() => setView(next));
               (
                 e.currentTarget.parentElement?.querySelector(
                   `[data-pages-view="${next}"]`,
@@ -140,11 +155,13 @@ function MapViews({ map, view }: { map: PageMap; view: PagesView }) {
       {view === "thumbnails" || view === "list" || view === "spreads" ? (
         <PageSearch state={state} />
       ) : null}
-      {view === "thumbnails" ? <ThumbnailsView state={state} /> : null}
-      {view === "list" ? <ListView state={state} /> : null}
-      {view === "spreads" ? <SpreadsView state={state} /> : null}
-      {view === "artboards" ? <ArtboardsPanel /> : null}
-      {view === "variants" ? <VariantsPanel /> : null}
+      <Suspense fallback={null}>
+        {view === "thumbnails" ? <ThumbnailsView state={state} /> : null}
+        {view === "list" ? <ListView state={state} /> : null}
+        {view === "spreads" ? <SpreadsView state={state} /> : null}
+        {view === "artboards" ? <ArtboardsPanel /> : null}
+        {view === "variants" ? <VariantsPanel /> : null}
+      </Suspense>
     </div>
   );
 }

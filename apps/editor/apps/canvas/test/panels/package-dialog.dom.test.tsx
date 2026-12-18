@@ -34,7 +34,7 @@ import {
   buildPackageCommands,
   PACKAGE_COMMAND,
   PackageDialog,
-} from "../../src/app/package/package-dialog";
+} from "../../src/app/package/package-command";
 import { linkFilesIn } from "../../src/app/package/package-files";
 import { relinkToFile } from "../../src/document/relink";
 import { mountPanel, unmountAll } from "./harness";

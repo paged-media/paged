@@ -26,6 +26,9 @@
 // dialog's search too.
 
 import {
+  lazy,
+  startTransition,
+  Suspense,
   useEffect,
   useEffectEvent,
   useRef,
@@ -74,7 +77,14 @@ import {
   type FindState,
   type FindStatus,
 } from "./find-state";
-import { ReplaceAllReview } from "./replace-all-review";
+
+// The Replace all review (Direct Layout 13.08) loads the first time
+// Replace all opens it (the dialog's boundary, FindReplaceDialog).
+const ReplaceAllReview = lazy(() =>
+  import("./replace-all-review").then((m) => ({
+    default: m.ReplaceAllReview,
+  })),
+);
 
 export const M = defineMessages("app.find", {
   dialogTitle: "Find and replace",
@@ -265,7 +275,13 @@ function fieldKeys(
 /** The Find & Replace dialog, while the store says it is open. */
 export function FindReplaceDialog() {
   const { state } = useFind();
-  return state.dialog ? <FindReplaceForm /> : null;
+  // The boundary is there from the first paint, so opening the review (a
+  // transition) keeps the form on screen until the review has loaded.
+  return state.dialog ? (
+    <Suspense fallback={null}>
+      <FindReplaceForm />
+    </Suspense>
+  ) : null;
 }
 
 type StyleRow = { selfId: string; name: string };
@@ -488,7 +504,7 @@ function FindReplaceForm() {
             label={strings.t(M.replaceAll)}
             disabled={empty || busy}
             run={() => {
-              if (deps && !busy) setReview(true);
+              if (deps && !busy) startTransition(() => setReview(true));
             }}
           />
           <Action id="close" label={strings.t(M.close)} run={close} />

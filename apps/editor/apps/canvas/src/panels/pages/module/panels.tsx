@@ -23,8 +23,15 @@
 // (a section starts from its page's row), `paged.master-pages` at the
 // Masters and `paged.master-options` at a master's Definition.
 
-import { MastersModule } from "./MastersModule";
+import { lazy, Suspense } from "react";
+
 import { PagesModule } from "./PagesModule";
+
+// The Masters tab sits behind the Pages tab in the default dock: it loads
+// the first time it is shown.
+const MastersModule = lazy(() =>
+  import("./MastersModule").then((m) => ({ default: m.MastersModule })),
+);
 
 export function PagesPanel() {
   return <PagesModule initialView="thumbnails" />;
@@ -43,9 +50,17 @@ export function PagesSectionsPanel() {
 }
 
 export function MastersPanel() {
-  return <MastersModule />;
+  return (
+    <Suspense fallback={<div data-panel-loading="" aria-busy="true" />}>
+      <MastersModule />
+    </Suspense>
+  );
 }
 
 export function MasterDefinitionPanel() {
-  return <MastersModule details />;
+  return (
+    <Suspense fallback={<div data-panel-loading="" aria-busy="true" />}>
+      <MastersModule details />
+    </Suspense>
+  );
 }

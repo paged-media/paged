@@ -23,7 +23,7 @@
 // carries it, visible seams elsewhere. The story inspector is the Story
 // status of Direct Layout 17.12 (panels/type/story-status.tsx).
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   CockpitPanelHeader,
   CockpitSection,
@@ -51,7 +51,12 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { hostElement } from "../../issues/publication-issues";
 import { revealItems } from "../../issues/reveal-targets";
 import { useJobFacts } from "../output/job-check";
-import { StoryStatus } from "../type/story-status";
+
+// The story's status (Direct Layout 17.12) loads the first time the Story
+// inspector shows it.
+const StoryStatus = lazy(() =>
+  import("../type/story-status").then((m) => ({ default: m.StoryStatus })),
+);
 
 const M = defineMessages("app.cockpitModeInspectors", {
   story: "Story",
@@ -124,7 +129,9 @@ export function StoryInspectorPanel(_props: PanelProps) {
           ) : undefined
         }
       />
-      <StoryStatus />
+      <Suspense fallback={null}>
+        <StoryStatus />
+      </Suspense>
     </div>
   );
 }

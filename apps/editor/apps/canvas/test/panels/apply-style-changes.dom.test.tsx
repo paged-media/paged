@@ -31,7 +31,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { ParagraphStylesPanel } from "../../src/panels/styles/paragraph-styles-panel";
 import { pageDoorsOf } from "../../src/plugins/plugin-pages";
-import { ApplyStyleChangesDialog } from "../../src/style-review/apply-style-changes";
+import { ApplyStyleChangesDialog } from "../../src/style-review/redefine-style";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { withInter } from "./support/checks";
 import { FEATURE, featureTitleDocument } from "./support/feature-title";

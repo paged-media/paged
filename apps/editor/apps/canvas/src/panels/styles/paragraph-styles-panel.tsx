@@ -38,7 +38,7 @@ import {
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { useRedefineStyle } from "../../style-review/apply-style-changes";
+import { useRedefineStyle } from "../../style-review/redefine-style";
 import { EditStyleSection } from "../../style-review/edit-style";
 import { LocalDifferences, useLocalDifferences } from "./local-differences";
 import { StyleApplyPanel } from "./style-apply";

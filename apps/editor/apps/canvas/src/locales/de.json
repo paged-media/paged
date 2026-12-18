@@ -4053,7 +4053,7 @@
   "app.signOff.releaseFailed": "die Version „{name}“ veröffentlichen",
   "app.signOff.checkpoint": "Freigegeben",
   "app.signOff.document": "Dokument",
-  "app.packageDialog.command": "Verpacken…",
+  "app.packageCommand.command": "Verpacken…",
   "app.packageDialog.title": "Für die Übergabe verpacken",
   "app.packageDialog.intro": "Sammelt das Dokument, die Dateien, mit denen seine Bilder verknüpft sind, und seine Schriften in einem Ordner Ihrer Wahl.",
   "app.packageDialog.contents": "Inhalt",

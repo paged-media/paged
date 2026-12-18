@@ -28,7 +28,7 @@
 // cannot read a file the user has not given it. Create package… asks for a
 // new or empty folder and writes the files there (`package-files.ts`).
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
 import type {
@@ -38,36 +38,27 @@ import type {
 } from "@paged-media/client";
 import {
   canChooseFolder,
-  commandNeeds,
-  createValueStore,
   folderIsEmpty,
   ModalDialog,
   ModalDialogTitle,
   operationFeedbackOf,
   pickFolder,
   readFolderFile,
-  scoped,
-  scopeOf,
   useCanvasClient,
   useCollection,
   useDocument,
   useEditorScope,
   useEscapeHandler,
   useOptionalPaged,
-  useScoped,
-  whenNeeds,
-  type CommandContribution,
-  type EditorScope,
 } from "@paged-media/shell";
 import { color, radius } from "@paged-media/panel-kit";
-import { defineMessages, t, useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { RELINK_ACCEPT, relinkToFile } from "../../document/relink";
 import { pickFiles } from "../../document/shell-file-picker";
 import { collectPackage, linkFilesIn, writePackage } from "./package-files";
 
 const M = defineMessages("app.packageDialog", {
-  command: "Package…",
   title: "Package for handoff",
   intro:
     "Collects the document, the files its pictures link to and its fonts into a folder you choose.",
@@ -101,37 +92,6 @@ const M = defineMessages("app.packageDialog", {
     "{count, plural, one {# file} other {# files}} written to the folder {folder}.",
 });
 
-/** Opens the dialog (File ▸ Package…). */
-export const PACKAGE_COMMAND = "paged.file.package";
-
-const OPEN = scoped("packageDialog", () => createValueStore(false));
-
-/** Show `scope`'s Package dialog. */
-export function openPackage(scope: EditorScope): void {
-  scope.get(OPEN).set(true);
-}
-
-export function buildPackageCommands(): CommandContribution[] {
-  return [
-    {
-      id: PACKAGE_COMMAND,
-      get title() {
-        return t(M.command);
-      },
-      category: "File",
-      when: whenNeeds("document"),
-      applicability: commandNeeds("document"),
-      handler: (paged) => openPackage(scopeOf(paged)),
-    },
-  ];
-}
-
-export function PackageDialog() {
-  const store = useScoped(OPEN);
-  const open = useSyncExternalStore(store.subscribe, store.get, store.get);
-  return open ? <Package onClose={() => store.set(false)} /> : null;
-}
-
 type Phase =
   | { kind: "collecting" }
   | { kind: "ready" }
@@ -143,7 +103,9 @@ function baseName(source: string | null): string {
   return (source ?? "document").replace(/\.[a-z0-9]+$/i, "") || "document";
 }
 
-function Package({ onClose }: { onClose: () => void }) {
+/** The dialog body, loaded the first time File ▸ Package… opens it
+ *  (`package-command.tsx` holds the command and the open state). */
+export function Package({ onClose }: { onClose: () => void }) {
   const strings = useStrings();
   const scope = useEditorScope();
   const client = useCanvasClient();
