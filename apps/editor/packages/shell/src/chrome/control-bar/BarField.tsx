@@ -26,13 +26,18 @@
 // can clear it. A `command` control is a button that runs the command.
 
 import type { ControlContribution } from "@paged-media/plugin-api";
+import { enumMemberLabel, FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { NumericField } from "@paged-media/ui";
 
 import { fieldDraftKey, useFieldDraft } from "../../catalog/field-draft";
 import { useObjectField } from "../../catalog/object-field";
 import type { ShellValueType } from "../../catalog/object-model-types";
-import { fieldValueStateOf } from "../../catalog/property-field-model";
+import { FIELD } from "../../catalog/messages";
+import {
+  fieldValueStateOf,
+  optionsFor,
+} from "../../catalog/property-field-model";
 import {
   usePropertyProvenance,
   useResetProperty,
@@ -198,30 +203,38 @@ export function BarPropertyField({
   }
 
   if (control.type === "select") {
-    const members =
-      field.row?.type.kind === "enum" ? field.row.type.members : [];
+    // The inspector's options: an enum's members in words, never the
+    // engine's identifiers, and Mixed over targets that differ (11.05).
+    const type = field.row?.type;
+    const options = type?.kind === "enum" ? optionsFor(type) : [];
     const current = typeof value === "string" ? value : "";
     return (
-      <select
+      <FieldSelect
         {...testId}
         aria-label={control.label}
         title={control.label}
         value={s.state === "value" ? current : ""}
         disabled={!commit}
-        onChange={(e) => void commit?.(e.target.value)}
+        onChange={(e) => {
+          if (e.target.value !== "") void commit?.(e.target.value);
+        }}
         onKeyDown={(e) => e.stopPropagation()}
         style={selectStyle}
       >
-        {s.state !== "value" ? <option value="">—</option> : null}
-        {members.map((m) => (
-          <option key={m} value={m}>
-            {m}
+        {s.state !== "value" ? (
+          <option value="" disabled>
+            {s.state === "mixed" ? strings.t(FIELD.mixed) : "—"}
+          </option>
+        ) : null}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
           </option>
         ))}
-        {current && !members.includes(current) ? (
-          <option value={current}>{current}</option>
+        {current && !options.some((o) => o.value === current) ? (
+          <option value={current}>{enumMemberLabel(current)}</option>
         ) : null}
-      </select>
+      </FieldSelect>
     );
   }
 

@@ -422,7 +422,6 @@
       "extensions": [".tsx"],
       "patterns": ["<select(\\s|>|$)"],
       "baseline": [
-        "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
         "apps/editor/apps/canvas/src/commands/core-command-dialog.tsx",
         "apps/editor/apps/canvas/src/find/find-ui.tsx",
         "apps/editor/apps/canvas/src/panels/appearance/picture-adjustments-panel.tsx",

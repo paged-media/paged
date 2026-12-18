@@ -24,6 +24,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { onDocumentChange } from "@paged-media/client";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useCanvasClient, useObjectProperty } from "@paged-media/shell";
 import {
   NumericField,
@@ -190,7 +191,7 @@ export function PropertySelect(p: {
   const value = s.state === "value" ? String(s.value ?? "") : "";
   const known = p.options.some(([v]) => v === value);
   return (
-    <select
+    <FieldSelect
       title={p.field.error ? `${p.title} — ${p.field.error}` : p.title}
       aria-label={p.title}
       data-control-field={p.testId}
@@ -216,7 +217,7 @@ export function PropertySelect(p: {
       {s.state === "value" && !known && value !== "" && (
         <option value={value}>{cleanStyleName(value)}</option>
       )}
-    </select>
+    </FieldSelect>
   );
 }
 
