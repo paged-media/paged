@@ -49,6 +49,7 @@ import {
 } from "@paged-media/shell";
 import type { Camera } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { Slider } from "@paged-media/ui";
 
 import { layoutPages, type PageRect } from "../../ui/layout";
 
@@ -296,15 +297,15 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
         >
           −
         </button>
-        <input
-          type="range"
+        <Slider
           className="min-w-0 flex-1"
           min={0}
           max={SLIDER_STEPS}
           value={toSlider(camera.scale)}
+          valueText={`${percent}%`}
           aria-label={strings.t(M.zoom)}
           data-navigator-slider=""
-          onChange={(e) => zoomTo(fromSlider(Number(e.target.value)))}
+          onChange={(v) => zoomTo(fromSlider(v))}
         />
         <button
           type="button"

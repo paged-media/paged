@@ -40,6 +40,7 @@ import {
   type WorkflowMode,
 } from "../state/workflow-mode-context";
 import { Segment } from "@paged-media/panel-kit";
+import { Slider } from "@paged-media/ui";
 import { useStrings } from "@paged-media/strings";
 
 import { MODE_SWITCHER } from "./messages";
@@ -162,14 +163,13 @@ function ZoomCluster({ slider }: { slider: boolean }) {
       <ZoomControl side="top" />
       {slider && (
         <>
-          <input
-            type="range"
+          <Slider
             aria-label={strings.t(MODE_SWITCHER.zoom)}
             min={0}
             max={1000}
             value={Math.round(pos * 1000)}
-            onChange={(e) => onInput(Number(e.target.value) / 1000)}
-            style={{ width: 84, accentColor: "var(--pg-primary)" }}
+            onChange={(v) => onInput(v / 1000)}
+            style={{ width: 84 }}
           />
           <Icon
             name="ui-displays"

@@ -503,9 +503,6 @@
       "extensions": [".tsx"],
       "patterns": ["type=\\{?\"range\"\\}?"],
       "baseline": [
-        "apps/editor/apps/canvas/src/panels/view/screen-calibration-dialog.tsx",
-        "apps/editor/apps/canvas/src/panels/view/zoom-navigator-panel.tsx",
-        "apps/editor/packages/shell/src/chrome/ModeSwitcher.tsx",
         "modules/data/packages/data-bundle/src/panels/data-workflow.tsx",
         "modules/image/glue/src/panels/brush-settings-panel.tsx",
         "modules/image/glue/src/panels/image-panel.tsx",
