@@ -110,6 +110,7 @@ import {
   EditorScopeProvider,
   type EditorScope,
   SessionPolicyProvider,
+  StoryRangeProvider,
 } from "@paged-media/shell";
 import { createBindingProviderRegistry } from "@paged-media/plugin-sdk";
 
@@ -117,6 +118,7 @@ import {
   editorObjectsOf,
   type EditorObjects,
 } from "../../src/document/object-model";
+import { storyRangeOf } from "../../src/document/story-range";
 import {
   EngineWorker,
   headlessEngine,
@@ -434,39 +436,41 @@ export function ShellProviders({
                               <FormattingAffectsProvider>
                                 <SelectionProvider>
                                   <ContentSelectionProvider>
-                                    <OverlaySignalsProvider>
-                                      <GuideDragProvider>
-                                        <ThreadingProvider>
-                                          <TableSelectionProvider>
-                                            <InstrumentationProvider>
-                                              <EditContextStackProvider>
-                                                <BindingProviderProvider
-                                                  host={
-                                                    (bindingProviders ??
-                                                      createBindingProviderRegistry()) as never
-                                                  }
-                                                >
-                                                  <ObjectModelProvider
+                                    <StoryRangeProvider resolver={storyRangeOf}>
+                                      <OverlaySignalsProvider>
+                                        <GuideDragProvider>
+                                          <ThreadingProvider>
+                                            <TableSelectionProvider>
+                                              <InstrumentationProvider>
+                                                <EditContextStackProvider>
+                                                  <BindingProviderProvider
                                                     host={
-                                                      editorObjectsOf(scope)
-                                                        .model
+                                                      (bindingProviders ??
+                                                        createBindingProviderRegistry()) as never
                                                     }
                                                   >
-                                                    <PagedEditorProvider>
-                                                      <ActionsProvider>
-                                                        <CockpitStateProvider>
-                                                          {children}
-                                                        </CockpitStateProvider>
-                                                      </ActionsProvider>
-                                                    </PagedEditorProvider>
-                                                  </ObjectModelProvider>
-                                                </BindingProviderProvider>
-                                              </EditContextStackProvider>
-                                            </InstrumentationProvider>
-                                          </TableSelectionProvider>
-                                        </ThreadingProvider>
-                                      </GuideDragProvider>
-                                    </OverlaySignalsProvider>
+                                                    <ObjectModelProvider
+                                                      host={
+                                                        editorObjectsOf(scope)
+                                                          .model
+                                                      }
+                                                    >
+                                                      <PagedEditorProvider>
+                                                        <ActionsProvider>
+                                                          <CockpitStateProvider>
+                                                            {children}
+                                                          </CockpitStateProvider>
+                                                        </ActionsProvider>
+                                                      </PagedEditorProvider>
+                                                    </ObjectModelProvider>
+                                                  </BindingProviderProvider>
+                                                </EditContextStackProvider>
+                                              </InstrumentationProvider>
+                                            </TableSelectionProvider>
+                                          </ThreadingProvider>
+                                        </GuideDragProvider>
+                                      </OverlaySignalsProvider>
+                                    </StoryRangeProvider>
                                   </ContentSelectionProvider>
                                 </SelectionProvider>
                               </FormattingAffectsProvider>
