@@ -21,21 +21,15 @@
 // engine: a value the field cannot take (Invalid) and text an input method
 // is still composing (Composition). The surfaces are the ones a user types
 // in: the bar's and the inspector's numeric field, the typed text field of
-// a property no catalogue leaf draws (a frame's transform), a multi-line
-// draft field, the command palette, and the editor's own keys (a document
-// command's shortcut and a listener on the editor's keyboard).
+// a property no catalogue leaf draws (a frame's transform) and a multi-line
+// draft field. The command palette and the editor's own keys wait for a
+// composition too: field-composition-keys.dom.test.tsx.
 
 import { act, fireEvent } from "@testing-library/react";
-import { useEffect } from "react";
 import { afterEach, describe, expect, test } from "bun:test";
 import type { ElementId, Mutation } from "@paged-media/client";
 import { DraftTextarea } from "@paged-media/panel-kit";
-import {
-  CommandPalette,
-  notifyPalette,
-  PropertyField,
-  useEditorKeys,
-} from "@paged-media/shell";
+import { PropertyField } from "@paged-media/shell";
 
 import {
   apply,
@@ -314,39 +308,14 @@ describe("Composition (ch32)", () => {
     expect(saved).toEqual(["First draft"]);
   });
 
-  test("DL-S-composition — the typed text field leaves Enter and Escape to the composition; the palette runs nothing and a document command's shortcut and the editor's key listeners wait until it ends", async () => {
-    const ran: string[] = [];
-    const heard: string[] = [];
-    function Surfaces() {
-      const keys = useEditorKeys();
-      useEffect(
-        () => keys.listen("keydown", (e) => void heard.push(e.key)),
-        [keys],
-      );
-      return (
-        <div>
-          <Transform />
-          <CommandPalette />
-        </div>
-      );
-    }
-    const h = await mountPanel(Surfaces, {
-      id: "test.composition-keys",
+  test("DL-S-composition — the typed text field leaves Enter and Escape to the composition: nothing is written or restored until it ends, then Escape restores", async () => {
+    const h = await mountPanel(Transform, {
+      id: "test.composition-typed",
       scene,
-      registries: (r) => {
-        r.commands.register({
-          id: "test.hyphenate",
-          title: "Hyphenate story",
-          category: "Type",
-          handler: () => void ran.push("test.hyphenate"),
-        });
-        r.keybindings.register({ key: "h", command: "test.hyphenate" });
-      },
     });
     await h.select([h.scene.textFrame as ElementId]);
     const start = await undoLen(h);
 
-    // The typed text field.
     const transform = h
       .field("frameTransform")
       .querySelector<HTMLInputElement>("input")!;
@@ -367,55 +336,5 @@ describe("Composition (ch32)", () => {
     await h.settle();
     expect(transform.value).toBe(before);
     expect(await undoLen(h)).toBe(start);
-    act(() => transform.blur());
-
-    // A document command's shortcut, typed on the page: a composing "h"
-    // is the input method's; the same key after it ends runs the command.
-    heard.length = 0;
-    act(() => {
-      fireEvent.keyDown(document.body, { key: "h", isComposing: true });
-      fireEvent.keyDown(document.body, { key: "h", keyCode: 229 });
-      fireEvent.keyDown(document.body, { key: "Process" });
-    });
-    await h.settle();
-    expect(ran).toEqual([]);
-    expect(heard).toEqual([]);
-    act(() => {
-      fireEvent.keyDown(document.body, { key: "h" });
-    });
-    await h.settle();
-    expect(ran).toEqual(["test.hyphenate"]);
-    expect(heard).toEqual(["h"]);
-
-    // The palette: Enter inside a composition completes it and runs
-    // nothing; once it has ended, Enter runs the chosen command.
-    await act(async () => {
-      notifyPalette(h.scope, "open");
-    });
-    await h.settle();
-    const query =
-      document.body.querySelector<HTMLInputElement>("[cmdk-input]")!;
-    act(() => {
-      fireEvent.change(query, { target: { value: "Hyphenate story" } });
-    });
-    await h.settle();
-    act(() => {
-      fireEvent.compositionStart(query);
-    });
-    composingKey(query, { key: "Enter" });
-    act(() => {
-      fireEvent.compositionEnd(query);
-    });
-    expect(ran).toEqual(["test.hyphenate"]);
-    expect(document.body.querySelector("[cmdk-input]")).not.toBe(null);
-    // The palette's settle window after a composition ends.
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 80));
-    });
-    act(() => {
-      fireEvent.keyDown(query, { key: "Enter" });
-    });
-    await h.settle();
-    expect(ran).toEqual(["test.hyphenate", "test.hyphenate"]);
   });
 });
