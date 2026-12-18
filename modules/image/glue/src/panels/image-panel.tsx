@@ -52,6 +52,7 @@ import {
   FieldSelect,
   font,
   IconButton,
+  Slider as KitSlider,
   space,
 } from "@paged-media/panel-kit";
 
@@ -201,14 +202,13 @@ function Slider({
           alignItems: "center",
         }}
       >
-        <input
-          type="range"
+        <KitSlider
           min={min}
           max={max}
           step={step}
           value={value}
           disabled={disabled}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={onChange}
         />
         <span style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}>
           {value.toFixed(2)}
@@ -1599,8 +1599,7 @@ export function LayersSection({
                   </option>
                 ))}
               </FieldSelect>
-              <input
-                type="range"
+              <KitSlider
                 min={0}
                 max={1}
                 step={0.05}
@@ -1608,7 +1607,7 @@ export function LayersSection({
                 data-image-layer-opacity={l.index}
                 value={l.opacity}
                 disabled={disabled}
-                onChange={(e) => onOpacity(l.index, Number(e.target.value))}
+                onChange={(v) => onOpacity(l.index, v)}
                 style={{ width: 56 }}
               />
               <Checkbox
@@ -3278,16 +3277,15 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             <div style={row}>
               <label htmlFor="pg-image-noise">{t(P.noise)}</label>
               <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
-                <input
+                <KitSlider
                   id="pg-image-noise"
                   data-image-noise-amount
-                  type="range"
                   min={0}
                   max={1}
                   step={0.05}
                   value={noiseAmount}
                   disabled={disabled}
-                  onChange={(e) => setNoiseAmount(Number(e.target.value))}
+                  onChange={setNoiseAmount}
                 />
                 <span
                   style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}

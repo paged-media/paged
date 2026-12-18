@@ -24,7 +24,7 @@
 // Every component here is PURE over the state it is handed.
 
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, FieldSelect } from "@paged-media/panel-kit";
+import { Checkbox, FieldSelect, Slider } from "@paged-media/panel-kit";
 
 import type {
   CafWorkspace,
@@ -186,16 +186,13 @@ export function ContentAwareFillWorkspace({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-caf-opacity">{t(M.opacity)}</label>
-        <input
+        <Slider
           id="pg-image-caf-opacity"
-          type="range"
           min={0}
           max={100}
           data-image-caf-opacity
           value={Math.round(caf.overlayOpacity * 100)}
-          onChange={(e) =>
-            onChange({ overlayOpacity: Number(e.target.value) / 100 })
-          }
+          onChange={(v) => onChange({ overlayOpacity: v / 100 })}
         />
       </div>
       <div style={note} data-image-caf-sampled>
@@ -513,15 +510,14 @@ export function RetouchOptionsSection({
       <div style={sectionTitle}>{t(HL.title)}</div>
       <div style={row}>
         <label htmlFor="pg-image-heal-diffusion">{t(HL.diffusion)}</label>
-        <input
+        <Slider
           id="pg-image-heal-diffusion"
-          type="range"
           min={1}
           max={7}
           step={1}
           data-image-heal-diffusion
           value={heal.diffusion}
-          onChange={(e) => onHeal({ diffusion: Number(e.target.value) })}
+          onChange={(v) => onHeal({ diffusion: v })}
         />
         <span style={mono}>{heal.diffusion}</span>
       </div>

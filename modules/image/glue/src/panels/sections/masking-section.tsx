@@ -19,6 +19,7 @@ import {
   color,
   FieldSelect,
   font,
+  Slider as KitSlider,
   space,
 } from "@paged-media/panel-kit";
 
@@ -248,14 +249,13 @@ function Slider({
     <div style={row}>
       <label>
         {label}{" "}
-        <input
-          type="range"
+        <KitSlider
           min={min}
           max={max}
           step={step}
           value={value}
           data-masking-slider={attr}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={onChange}
         />
       </label>
       <span style={mono}>

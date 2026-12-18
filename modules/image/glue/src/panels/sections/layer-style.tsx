@@ -34,6 +34,7 @@ import {
   color,
   FieldSelect,
   font,
+  Slider,
   space,
 } from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
@@ -243,15 +244,14 @@ function Num({
   return (
     <div style={{ ...row, gap: 4 }} data-image-style-field={field}>
       <label style={{ ...small, flex: 1 }}>{label}</label>
-      <input
-        type="range"
+      <Slider
         min={min}
         max={max}
         step={step}
         value={value}
         disabled={disabled}
         aria-label={label}
-        onChange={(e) => set(Number(e.target.value))}
+        onChange={set}
       />
       <input
         type="number"

@@ -4,7 +4,7 @@
 // apply to these tools too (the sponge's strength IS the flow).
 
 import { defineMessages, t } from "@paged-media/strings";
-import { FieldSelect } from "@paged-media/panel-kit";
+import { FieldSelect, Slider } from "@paged-media/panel-kit";
 
 import { TONE_RANGES, type ToneOptions, type ToneRange } from "../../engine";
 import { toneRangeLabel } from "../../words";
@@ -55,16 +55,15 @@ export function ToneSection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-tone-exposure">{t(M.exposure)}</label>
-        <input
+        <Slider
           id="pg-image-tone-exposure"
           data-image-tone-exposure
-          type="range"
           min={0}
           max={1}
           step={0.01}
           value={tone.exposure}
           disabled={disabled}
-          onChange={(e) => onChange({ exposure: Number(e.target.value) })}
+          onChange={(v) => onChange({ exposure: v })}
         />
         <span>{Math.round(tone.exposure * 100)}%</span>
       </div>

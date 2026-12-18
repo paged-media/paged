@@ -11,7 +11,7 @@ import type { ImageSession } from "../../session";
 import type { SmartInfo, TransformFields } from "../../smart-engine";
 import { IDENTITY_FIELDS } from "../../smart-engine";
 import { defineMessages, t } from "@paged-media/strings";
-import { Checkbox, color, font, space } from "@paged-media/panel-kit";
+import { Checkbox, color, font, Slider, space } from "@paged-media/panel-kit";
 
 import { mono, note, row, sectionTitle } from "./styles";
 
@@ -205,15 +205,14 @@ export function SmartObjectSection({
       ) : null}
       <div style={row}>
         <label htmlFor="pg-image-smart-scale">{t(M.scale)}</label>
-        <input
+        <Slider
           id="pg-image-smart-scale"
-          type="range"
           min={0.1}
           max={2}
           step={0.05}
           value={scale}
           disabled={!isSmart}
-          onChange={(e) => onScale(Number(e.target.value))}
+          onChange={onScale}
         />
         <span style={mono}>{Math.round(scale * 100)}%</span>
         <button

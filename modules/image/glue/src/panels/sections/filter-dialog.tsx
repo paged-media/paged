@@ -21,6 +21,7 @@ import {
   color,
   FieldSelect,
   font,
+  Slider,
   space,
 } from "@paged-media/panel-kit";
 
@@ -218,16 +219,15 @@ function Param({
               onChange={onChange}
             />
           )}
-          <input
+          <Slider
             id={id}
-            type="range"
             data-filter-param={p.key}
             min={min}
             max={max}
             step={step}
             value={v}
             disabled={disabled}
-            onChange={(e) => onChange(Number(e.target.value))}
+            onChange={onChange}
           />
           <span style={{ ...mono, minWidth: "4.5em", textAlign: "right" }}>
             {readout(p, v)}
@@ -345,17 +345,16 @@ function PointsParam({
           return (
             <div key={i} style={row}>
               <label htmlFor={`${id}-${i}`}>{t(M.pinBlur, { n: i + 1 })}</label>
-              <input
+              <Slider
                 id={`${id}-${i}`}
-                type="range"
                 data-filter-point={`${p.key}:${i}`}
                 min={p.min}
                 max={p.max}
                 step={1}
                 value={value[at] ?? 0}
-                onChange={(e) => {
+                onChange={(v) => {
                   const next = [...value];
-                  next[at] = Number(e.target.value);
+                  next[at] = v;
                   onChange(next);
                 }}
               />
@@ -643,15 +642,14 @@ export function FilterDialog({
           <span style={{ font: `11px ${font.sans}` }}>
             {t(FILTER_SPLIT.before)}
           </span>
-          <input
-            type="range"
+          <Slider
             min={0}
             max={1}
             step={0.01}
             value={dialog.split}
             aria-label={t(FILTER_SPLIT.splitPosition)}
             data-filter-split={dialog.split}
-            onChange={(e) => onSplit(Number(e.target.value))}
+            onChange={onSplit}
             style={{ flex: 1 }}
           />
           <span style={{ font: `11px ${font.sans}` }}>

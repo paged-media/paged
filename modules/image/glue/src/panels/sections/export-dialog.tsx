@@ -16,6 +16,7 @@ import {
   color,
   FieldSelect,
   font,
+  Slider,
   space,
 } from "@paged-media/panel-kit";
 
@@ -252,14 +253,13 @@ export function ExportAsDialog({
       {format === "jpeg" && (
         <div style={row}>
           <label htmlFor="pg-export-quality">{t(M.quality)}</label>
-          <input
+          <Slider
             id="pg-export-quality"
-            type="range"
             min={1}
             max={100}
             data-export-quality
             value={quality}
-            onChange={(e) => setQuality(Number(e.target.value))}
+            onChange={setQuality}
           />
           <span style={mono}>{quality}</span>
         </div>

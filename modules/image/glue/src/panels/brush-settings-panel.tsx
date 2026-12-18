@@ -44,6 +44,7 @@ import {
   Checkbox,
   FieldInput,
   FieldSelect,
+  Slider,
   space,
   useContainerWidth,
 } from "@paged-media/panel-kit";
@@ -427,16 +428,15 @@ function Range({
     <div style={row}>
       <label htmlFor={id}>{label}</label>
       <span style={{ display: "flex", gap: space[1], alignItems: "center" }}>
-        <input
+        <Slider
           id={id}
-          type="range"
           min={min}
           max={max}
           step={step}
           value={value}
           disabled={disabled}
           data-brush-field={field}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={onChange}
         />
         <span style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}>
           {percent

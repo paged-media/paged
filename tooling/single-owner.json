@@ -354,23 +354,7 @@
       ],
       "extensions": [".tsx"],
       "patterns": ["type=\\{?\"range\"\\}?"],
-      "baseline": [
-        "modules/image/glue/src/panels/brush-settings-panel.tsx",
-        "modules/image/glue/src/panels/image-panel.tsx",
-        "modules/image/glue/src/panels/sections/distort-section.tsx",
-        "modules/image/glue/src/panels/sections/export-dialog.tsx",
-        "modules/image/glue/src/panels/sections/filter-dialog.tsx",
-        "modules/image/glue/src/panels/sections/hue-sat-section.tsx",
-        "modules/image/glue/src/panels/sections/layer-parity.tsx",
-        "modules/image/glue/src/panels/sections/layer-style.tsx",
-        "modules/image/glue/src/panels/sections/masking-section.tsx",
-        "modules/image/glue/src/panels/sections/pattern-section.tsx",
-        "modules/image/glue/src/panels/sections/retouch-sections.tsx",
-        "modules/image/glue/src/panels/sections/select-modify-section.tsx",
-        "modules/image/glue/src/panels/sections/smart-object-section.tsx",
-        "modules/image/glue/src/panels/sections/tone-section.tsx",
-        "modules/image/glue/test/warp-text-section.dom.test.tsx"
-      ]
+      "baseline": []
     },
     {
       "name": "raw-textarea",

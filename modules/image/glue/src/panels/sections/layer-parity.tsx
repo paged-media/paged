@@ -18,6 +18,7 @@ import {
   color,
   FieldSelect,
   font,
+  Slider,
   space,
 } from "@paged-media/panel-kit";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
@@ -451,9 +452,8 @@ export function ActiveLayerStrip({
         <label style={small} htmlFor="pg-image-fill-opacity">
           {t(M.fill)}
         </label>
-        <input
+        <Slider
           id="pg-image-fill-opacity"
-          type="range"
           min={0}
           max={1}
           step={0.01}
@@ -461,7 +461,7 @@ export function ActiveLayerStrip({
           data-image-layer-fill-opacity
           value={layer.fillOpacity}
           disabled={disabled || layer.locks.all}
-          onChange={(e) => onFill(Number(e.target.value))}
+          onChange={onFill}
           style={{ flex: 1 }}
         />
         <span style={{ ...mono, ...small }}>
@@ -728,15 +728,14 @@ function Field({
   return (
     <div style={{ ...row, gap: 4 }} data-image-prop-field={at}>
       <label style={{ ...small, flex: 1 }}>{label}</label>
-      <input
-        type="range"
+      <Slider
         min={min}
         max={max}
         step={step}
         value={v}
         disabled={disabled}
         aria-label={label}
-        onChange={(e) => set(Number(e.target.value))}
+        onChange={set}
       />
       <input
         type="number"
@@ -1782,16 +1781,15 @@ export function BlendingOptionsDialog({
         <label style={small} htmlFor="pg-image-bo-fill">
           {t(M.fill)}
         </label>
-        <input
+        <Slider
           id="pg-image-bo-fill"
-          type="range"
           min={0}
           max={1}
           step={0.01}
           value={layer.fillOpacity}
           disabled={disabled}
           data-image-blending-fill
-          onChange={(e) => onFill(Number(e.target.value))}
+          onChange={onFill}
         />
         <span style={{ ...mono, ...small }}>
           {Math.round(layer.fillOpacity * 100)}%

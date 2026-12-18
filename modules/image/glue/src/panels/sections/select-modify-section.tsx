@@ -1,7 +1,7 @@
 // SELECT ▸ Modify, and the magic wand / paint bucket options.
 
 import type { SelectionModifyOp } from "../../engine";
-import { Checkbox } from "@paged-media/panel-kit";
+import { Checkbox, Slider } from "@paged-media/panel-kit";
 import type { ImageSession } from "../../session";
 import type { WandOptions } from "../../selection-machine";
 import { defineMessages, t } from "@paged-media/strings";
@@ -48,14 +48,13 @@ export function SelectModifySection({
       <div style={sectionTitle}>{t(M.title)}</div>
       <div style={row}>
         <label htmlFor="pg-image-modify-radius">{t(M.modifyBy)}</label>
-        <input
+        <Slider
           id="pg-image-modify-radius"
-          type="range"
           min={1}
           max={50}
           step={1}
           value={radius}
-          onChange={(e) => onRadius(Number(e.target.value))}
+          onChange={onRadius}
         />
         <span style={mono}>{radius} px</span>
       </div>
@@ -74,16 +73,13 @@ export function SelectModifySection({
       </div>
       <div style={row}>
         <label htmlFor="pg-image-wand-tolerance">{t(M.tolerance)}</label>
-        <input
+        <Slider
           id="pg-image-wand-tolerance"
-          type="range"
           min={0}
           max={255}
           step={1}
           value={wand.tolerance}
-          onChange={(e) =>
-            session.setWandOptions({ tolerance: Number(e.target.value) })
-          }
+          onChange={(v) => session.setWandOptions({ tolerance: v })}
         />
         <span style={mono}>{wand.tolerance}</span>
       </div>
