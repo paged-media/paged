@@ -214,7 +214,7 @@ describe("Records table", () => {
     expect(cell.style.position).toBe("sticky");
     expect(cell.style.left).toBe("0px");
     expect(q<HTMLInputElement>("[data-data-freeze]")!.checked).toBe(true);
-    expect(q("[data-data-freeze]")!.parentElement!.textContent).toBe(
+    expect(q("[data-data-freeze]")!.closest("label")!.textContent).toBe(
       "Freeze id",
     );
 
