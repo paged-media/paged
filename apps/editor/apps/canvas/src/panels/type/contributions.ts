@@ -24,7 +24,6 @@
 import type { PanelContribution } from "@paged-media/shell";
 import { CharacterPanel } from "./character-panel";
 import { ParagraphPanel } from "./paragraph-panel";
-import { TextWrapPanel } from "./text-wrap-panel";
 import {
   BulletsPanel,
   ConditionSetsPanel,
@@ -34,6 +33,7 @@ import {
   IndexPanel,
   TabsPanel,
   TextFrameOptionsPanel,
+  TextWrapPanel,
   TypographyPanel,
 } from "../lazy-panels";
 import { t } from "@paged-media/strings";
@@ -119,10 +119,8 @@ export const TYPE_PANELS = {
     defaultGroup: "properties",
   },
   textWrap: {
-    // SDK Phase 5 (v1 sweep) — Text Wrap. Element-scope bindings
-    // to frameTextWrapMode (toggle-group) + frameTextWrapOffsets
-    // (bounds). Both share the same Option<TextWrap> backing
-    // field — the apply layer preserves the unset half.
+    // Text Wrap (Direct Layout 18.23): the wrap fields, the contour on
+    // the canvas and what a change reflowed. Loads when first shown.
     id: "paged.text-wrap",
     get title() {
       return t(M.textWrap);

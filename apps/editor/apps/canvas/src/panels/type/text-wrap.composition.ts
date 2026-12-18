@@ -17,28 +17,17 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// SDK Phase 5 / gallery pixel-parity — Text Wrap, composed to the
-// deep1 card (gallery-deep1.jsx `TextWrap`):
-//
-//   Wrap (stacked label + glyph segments)        LIVE
-//   OFFSET kicker → 4-up T/L/B/R                 LIVE
-//   Wrap to (label-left select)                  seam
-//   Contour (label-left soft select)             seam
-//   Invert (check row)                           LIVE  (W2.3)
-//
-// All three LIVE rows share one `Option<TextWrap>`; the apply layer
-// preserves the unset members (mode/offsets/invert). W2.3 (2026-06-06)
-// — protocol v28 lands `textWrapInvert` (Bool) on every wrap-capable
-// kind (TextFrame / Rectangle / Oval / Polygon / GraphicLine). Wrap-to
-// (side) + contour source still seam — no PropertyPath on the v28 wire.
-//
-// NOTE the wire name is `textWrapInvert` (NOT `frameTextWrapInvert`)
-// — it matches the PropertyPath union verbatim.
+// Text Wrap's schema-driven fields (ADR 323): the wrap mode and the four
+// offsets (linked or each its own: the bounds field's link), and the two
+// switches. Every field is a `PropertyField`: the type comes from the
+// target's schema row, reads and writes go through `host.objects` (one
+// batch is one undo step over a multi-selection). The panel
+// (text-wrap-panel.tsx) puts between them what the engine reads but no
+// path writes ("Wrap to") and the contour types the engine draws.
 
 import type { CompositionNode } from "@paged-media/catalog";
 import {
   PAGED_INPUT_BOUNDS,
-  PAGED_INPUT_SELECT,
   PAGED_INPUT_TOGGLE_GROUP,
   PAGED_INPUT_TOGGLE_SWITCH,
   PAGED_LAYOUT_SECTION,
@@ -50,23 +39,11 @@ const M = defineMessages("app.textWrapComposition", {
   textWrap: "Text Wrap",
   wrap: "Wrap",
   offset: "Offset",
-  wrapTo: "Wrap to",
-  bothEdges: "Both edges",
-  contour: "Contour",
-  sameAsClip: "Same as clip",
-  default: "Default",
-  graphicFrame: "Graphic frame",
-  detectEdges: "Detect edges",
-  alphaChannel: "Alpha channel",
-  photoshopPath: "Photoshop path",
   includeInsideEdges: "Include inside edges",
   invert: "Invert",
 });
 
-// ADR 323 — every live field is a schema-driven `PropertyField`: the
-// type comes from the target's schema row, reads/writes go through
-// `host.objects` (one batch = one undo step over a multi-selection), and
-// each field offers "Bind to data…" with a binding badge. Seams stay seams.
+/** The mode and the offsets. */
 export function textWrapComposition(strings: Strings): CompositionNode {
   return asPropertyFields({
     catalogId: PAGED_LAYOUT_SECTION,
@@ -99,6 +76,7 @@ export function textWrapComposition(strings: Strings): CompositionNode {
         bindings: {},
         children: [
           {
+            // row4 carries the link: on, one value writes all four sides.
             catalogId: PAGED_INPUT_BOUNDS,
             props: { layout: "row4" },
             bindings: {
@@ -111,75 +89,31 @@ export function textWrapComposition(strings: Strings): CompositionNode {
           },
         ],
       },
-      {
-        // DEFER (2026-06-07) — InDesign's "Wrap to" SIDE knob
-        // (left / right / both / largest-area / toward-or-away-spine) is a
-        // distinct `TextWrapSide`-style property that core does NOT model
-        // (the wrap MODE above — bounding-box / contour / jump — is the
-        // "wrap-to" the W2.4 seam list conflated). Routing it needs a NEW
-        // PropertyPath (not a path over an existing field), which would be
-        // additive but the parse/render side carries no side field yet.
-        // Kept as a visible seam, not a new op, per protocol governance.
-        catalogId: PAGED_INPUT_SELECT,
-        props: {
-          label: strings.t(M.wrapTo),
-          seam: true,
-          placeholder: strings.t(M.bothEdges),
-        },
-        bindings: {},
-      },
-      {
-        // LIVE (W2.4) — contour source for Contour wrap. Bound to the
-        // new `frameTextWrapContourType` path (Value::Text enum string).
-        // Empty value clears the override. Meaningful only when Wrap =
-        // Contour; the apply arm preserves mode/offsets/invert.
-        catalogId: PAGED_INPUT_SELECT,
-        props: {
-          label: strings.t(M.contour),
-          placeholder: strings.t(M.sameAsClip),
-          options: [
-            { value: "", label: strings.t(M.default) },
-            { value: "SameAsClipping", label: strings.t(M.sameAsClip) },
-            { value: "GraphicFrame", label: strings.t(M.graphicFrame) },
-            { value: "DetectEdges", label: strings.t(M.detectEdges) },
-            { value: "AlphaChannel", label: strings.t(M.alphaChannel) },
-            { value: "PhotoshopPath", label: strings.t(M.photoshopPath) },
-          ],
-        },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "element",
-            path: "frameTextWrapContourType",
-          },
-        },
-      },
-      {
-        // LIVE (W2.4) — `IncludeInsideEdges` lets text flow into a
-        // contour's interior holes. Bool path sharing the TextWrap field.
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.includeInsideEdges) },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "element",
-            path: "frameTextWrapContourIncludeInside",
-          },
-        },
-      },
-      {
-        // LIVE invert flag (W2.3). Shares the `Option<TextWrap>` field
-        // with mode/offsets; the apply arm preserves the other members.
-        catalogId: PAGED_INPUT_TOGGLE_SWITCH,
-        props: { label: strings.t(M.invert) },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "element",
-            path: "textWrapInvert",
-          },
-        },
-      },
     ],
+  });
+}
+
+/** One of the two switches: Invert, or Include inside edges (a contour's
+ *  holes). Both are kept with the document; the panel says what this
+ *  build draws of them. */
+export function textWrapSwitch(
+  strings: Strings,
+  which: "invert" | "inside",
+): CompositionNode {
+  return asPropertyFields({
+    catalogId: PAGED_INPUT_TOGGLE_SWITCH,
+    props: {
+      label: strings.t(which === "invert" ? M.invert : M.includeInsideEdges),
+    },
+    bindings: {
+      value: {
+        kind: "selectionProperty",
+        scope: "element",
+        path:
+          which === "invert"
+            ? "textWrapInvert"
+            : "frameTextWrapContourIncludeInside",
+      },
+    },
   });
 }
