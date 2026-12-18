@@ -320,9 +320,11 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "Insert/Links and references/Cross-reference…",
   ),
   // Object: work on frames and objects. Draw's rows move to Draw.
+  // The image module's row: outside the image it opens the host's
+  // Generate image panel (paged.generate-image), inside it the image's own.
   row(
     "Object/Generate image…",
-    "paged.panel.show.paged.generate-image",
+    "media.paged.image.command.generateImage",
     "Image/Generate/Generate image…",
   ),
   row(
