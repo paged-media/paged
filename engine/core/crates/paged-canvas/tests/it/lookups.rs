@@ -101,6 +101,10 @@ fn deleting_a_page_names_the_threads_it_breaks() {
     ))
     .expect("a second page");
     let pages = page_ids(&m);
+    // The sample's own frames on the first page.
+    let own = m
+        .page_delete_consequences(std::slice::from_ref(&pages[0]))
+        .text_frames;
     let (a, story) = frame_on(&mut m, &pages[0], "Runs on to the next page");
     let (b, _) = frame_on(&mut m, &pages[1], "");
     // A story in one frame is a text frame, not a thread.
@@ -122,7 +126,7 @@ fn deleting_a_page_names_the_threads_it_breaks() {
     let doomed = pages[0].clone();
     let report = m.page_delete_consequences(std::slice::from_ref(&doomed));
     assert_eq!(report.pages_left as usize, pages.len() - 1);
-    assert_eq!(report.text_frames, 2);
+    assert_eq!(report.text_frames, own + 2);
     assert!(report.threads.iter().all(|t| t.story_id != single));
     let thread = report
         .threads
