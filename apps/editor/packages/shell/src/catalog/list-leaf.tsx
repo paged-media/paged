@@ -712,8 +712,24 @@ export function ListLeaf({ props }: LeafProps) {
                   }}
                   onBlur={(e) => {
                     const next = e.relatedTarget as Node | null;
-                    if (!next || !rootRef.current?.contains(next))
-                      focusedRef.current = null;
+                    if (next) {
+                      if (!rootRef.current?.contains(next))
+                        focusedRef.current = null;
+                      return;
+                    }
+                    // Focus went nowhere: the user left (it stays gone),
+                    // or the DOM moved this row (a reorder, its undo) and
+                    // the layout effect gives it back in this same task.
+                    const was = focusedRef.current;
+                    setTimeout(() => {
+                      const root = rootRef.current;
+                      const active = root?.ownerDocument.activeElement ?? null;
+                      if (
+                        focusedRef.current === was &&
+                        !(active && root?.contains(active))
+                      )
+                        focusedRef.current = null;
+                    }, 0);
                   }}
                   onClick={() => select(id)}
                   onDoubleClick={
