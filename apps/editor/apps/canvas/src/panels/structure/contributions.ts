@@ -26,20 +26,22 @@ import {
   ArticlesPanel,
   BookmarksPanel,
   CrossReferencesPanel,
+  FindResultsPanel,
   HyperlinksPanel,
+  LinksPanel,
   StoriesPanel,
+  TreePanel,
 } from "../lazy-panels";
-import { FIND_RESULTS_PANEL, FindResultsPanel } from "../../find/find-ui";
+import { FIND_RESULTS_PANEL } from "../../find/find-ui";
 import { LayersPanel } from "./layers-panel";
-import { LinksPanel } from "./links-panel";
-import { TreePanel } from "./tree-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
 export const STRUCTURE_PANELS = {
   findResults: {
     // ADR 303 — the Navigation pane's Results tab: search the document's
-    // text, every hit with its context; a click goes to the hit.
+    // text, every hit with its context; a click goes to the hit. Direct
+    // Layout 17.06: by page, with what a change takes and passes by.
     id: FIND_RESULTS_PANEL,
     get title() {
       return t(M.findResults);

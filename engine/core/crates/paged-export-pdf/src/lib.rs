@@ -503,10 +503,11 @@ pub struct ExportProfiles<'a> {
 /// never modified the swatches; export is where they take effect).
 #[derive(Debug, Clone, Default)]
 pub struct ExportInkSettings {
-    /// Spot swatch ids to output as process (their alternate).
-    pub convert_to_process: Vec<String>,
-    /// Spot swatch id → alias-target spot swatch id.
-    pub aliases: Vec<(String, String)>,
+    /// Spot swatch ids to output as process (their alternate) and spot
+    /// swatch id → alias-target spot swatch id: the one routing rule the
+    /// separations plate view and the ink coverage read too (engine ADR
+    /// 1391).
+    pub routing: paged_compose::InkRouting,
     pub use_standard_lab_for_spots: bool,
 }
 

@@ -111,7 +111,10 @@ export {
   type DirectoryEntry,
   type SettingsPageId,
 } from "./settings/directory";
-export { SETTINGS_COMMAND } from "./settings/settings-command";
+export {
+  DeferredSettingsDirectory,
+  SETTINGS_COMMAND,
+} from "./settings/settings-command";
 export { useSetting } from "./settings/use-bindings";
 export {
   DEFAULT_TEXT_SIZE,
@@ -280,6 +283,7 @@ export {
 // 13.15): the one impact model of every shared-definition edit.
 // "Edit style…" as a review and its faces (16.05, 16.06, 09.20).
 export * from "./style-review";
+export * from "./control-bar";
 export {
   createStyleImpactCheck,
   describesNow,
@@ -379,6 +383,7 @@ export {
   type ActiveTool,
 } from "./state/selection-context";
 export { CANVAS_POINTER, type CanvasPointer } from "./state/canvas-pointer";
+export { PLATE_VIEW, type PlateView } from "./state/plate-view";
 // Editor ADRs 291, 292 — the document's data (data@1) for the editor's own
 // surfaces; the app points it at the shared backend.
 export {
@@ -777,6 +782,7 @@ export {
   type FrameLevelId,
 } from "./state/frame-content";
 export { FrameLevelControl } from "./chrome/FrameLevelControl";
+export { FillStrokeCluster } from "./chrome/FillStrokeCluster";
 // Extensions ADR 1111 — what the document's pages are called.
 export {
   capitalise,
@@ -894,6 +900,7 @@ export { ReadinessBadge } from "./chrome/ReadinessBadge";
 // UXI-ASY-009/010/011).
 export {
   createOperationFeedback,
+  FEEDBACK_UNDO_COMMAND,
   isFailure,
   notifySinkOf,
   operationFeedbackOf,
@@ -915,6 +922,7 @@ export {
   type OperationFeedback,
   type OperationOutcome,
   type OperationReport,
+  type RetryRequest,
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";
@@ -1126,6 +1134,7 @@ export {
   DIRECT_LAYOUT_FEATURE,
   DIRECT_LAYOUT_PARAM,
   DIRECT_LAYOUT_VALUE,
+  chooseDirectLayout,
   directLayoutChosen,
   directLayoutRequest,
   directLayoutSetting,
@@ -1513,6 +1522,7 @@ export {
   type BindingState,
 } from "./catalog/binding-hook";
 export {
+  collectionListProps,
   useCollection,
   useCollectionNames,
   useCollectionRead,
@@ -1680,10 +1690,12 @@ export {
   clearPropertyMutation,
   lockOwnerOf,
   provenanceOf,
+  setSourceReveal,
   usePropertyProvenance,
   useResetProperty,
   withProvenance,
   type PropertyProvenance,
+  type SourceRevealDoor,
 } from "./catalog/property-provenance";
 export type {
   ShellObjectModelHost,
@@ -1946,6 +1958,7 @@ export {
 } from "./state/chrome-regions";
 export {
   COMPACT_MAX_WIDTH_PX,
+  EditorWidthOverride,
   TOUCH_TARGET_PX,
   WIDTH_BAND_MIN_PX,
   isCompactWidth,

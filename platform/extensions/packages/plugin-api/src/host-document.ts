@@ -70,8 +70,9 @@ import type {
   WillSaveEvent,
 } from "./host.js";
 import type { MutationInput } from "./mutations.js";
+import type { DocumentPlateReads } from "./plates.js";
 
-export interface DocumentSurface {
+export interface DocumentSurface extends DocumentPlateReads {
   /** The single write door. Accepts `MutationInput` — the vendored
    *  `Mutation` union PLUS the protocol-ahead ops the vendored wire
    *  hasn't absorbed yet (see mutations.ts). Widening an accepted

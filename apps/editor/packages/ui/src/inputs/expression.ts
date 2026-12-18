@@ -141,18 +141,48 @@ export function isLengthUnitName(unit: unknown): unit is LengthUnit {
   return typeof unit === "string" && Object.hasOwn(POINTS_PER_UNIT, unit);
 }
 
+/** The separator each locale writes, asked of the runtime once. */
+const SEPARATORS = new Map<string, "." | ",">();
+
 /** The decimal separator `locale` writes ("," for German, "." for
  *  English); "." when the runtime cannot say. Reading does not depend on
  *  it: either separator is a decimal one in every locale. */
 export function decimalSeparator(locale: string | undefined): "." | "," {
+  const known = SEPARATORS.get(locale ?? "");
+  if (known) return known;
+  let sep: "." | "," = ".";
   try {
     const part = new Intl.NumberFormat(locale)
       .formatToParts(1.5)
       .find((p) => p.type === "decimal");
-    return part?.value === "," ? "," : ".";
+    sep = part?.value === "," ? "," : ".";
   } catch {
-    return ".";
+    // The runtime cannot say: a point.
   }
+  SEPARATORS.set(locale ?? "", sep);
+  return sep;
+}
+
+/** The two readings of a pasted number that a reader of this locale could
+ *  take either way (Direct Layout 12.14): one separator, the one the
+ *  locale groups thousands with, before exactly three digits ("1.250" in
+ *  German, "1,250" in English). The field reads it as a decimal (ADR 1216,
+ *  amendment of 2026-12-17) and offers the other reading before it
+ *  applies. `decimal` is the text written with the locale's decimal
+ *  separator, `grouped` without a separator. Null for any other text. */
+export function ambiguousReadings(
+  raw: string,
+  decimal: "." | ",",
+): { decimal: string; grouped: string } | null {
+  const m = /^([\u2212-]?)([1-9]\d{0,2})([.,])(\d{3})(\s*[a-z"]*)$/i.exec(
+    raw.trim(),
+  );
+  if (!m || m[3] === decimal) return null;
+  const [, sign = "", whole = "", , part = "", unit = ""] = m;
+  return {
+    decimal: `${sign}${whole}${decimal}${part}${unit}`,
+    grouped: `${sign}${whole}${part}${unit}`,
+  };
 }
 
 // ---------------------------------------------------------------- lexer

@@ -70,6 +70,7 @@ import type { ModeContribution } from "./registries/mode";
 import type { OverlayContribution } from "./registries/overlay";
 import type { PanelContribution, PanelProps } from "./registries/panel";
 import type { ToolContribution } from "./registries/tool";
+import type { ToolSettings } from "./tools/tool-options";
 import type {
   CanvasFurniture,
   CompactLayout,
@@ -151,6 +152,11 @@ export interface PagedShellProps {
    *  ToolRail renders the ToolRegistry; same data-driven pattern as
    *  `panels` / `overlays`. */
   tools?: ToolContribution[];
+  /** The value each tool option reads as while the user has not set it,
+   *  per settings key (Direct Layout 12.12): the rail's popover, the
+   *  contextual bar, Settings ▸ Tool options and the gesture read them
+   *  alike, and resetting a tool returns to them. */
+  toolOptionDefaults?: Readonly<Record<string, ToolSettings>>;
   /** Optional extra chrome inserted into the header between the
    * menu bar and the file picker. Apps use this for shell-host-
    * specific controls (zoom indicator, color profile selector,
@@ -258,6 +264,7 @@ export function PagedShell({
   panels,
   overlays,
   tools,
+  toolOptionDefaults,
   headerExtras,
   notices,
   modes,
@@ -316,7 +323,9 @@ export function PagedShell({
                           <ToolProvider>
                             <WorkflowModeProvider initialMode={initialMode}>
                               <ScreenModeProvider>
-                                <ToolSettingsProvider>
+                                <ToolSettingsProvider
+                                  defaults={toolOptionDefaults}
+                                >
                                   <FormattingAffectsProvider>
                                     <SelectionProvider>
                                       <ContentSelectionProvider>

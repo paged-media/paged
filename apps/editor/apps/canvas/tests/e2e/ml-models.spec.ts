@@ -277,11 +277,11 @@ test.describe("ML service — Settings ▸ Models and the ML doors", () => {
       { kind: "generate", prompt: "a green card", width: 64, height: 64 },
     ]);
   });
-  test("Object ▸ Generate image…: a prompt fills a new image frame through the local host @feat:editor-shell.generate-image @level:happy", async ({
+  test("Image ▸ Generate ▸ Generate image… (outside the image): a prompt fills a new image frame through the local host @feat:editor-shell.generate-image @level:happy", async ({
     page,
   }) => {
     covers(
-      "menu:Object/Generate image…",
+      "menu:Image/Generate/Generate image…",
       "panel:paged.generate-image",
       "command:paged.insert.generateImage",
     );
@@ -293,11 +293,15 @@ test.describe("ML service — Settings ▸ Models and the ML doors", () => {
       "data-ml-host",
       "ready",
     );
-    await clickMenuRow(page, "Object/Generate image…");
+    // Plugins ▸ Image is its permanent home; the Image menu itself is on
+    // the bar only inside an image.
+    await clickMenuRow(page, "Plugins/Image/Generate/Generate image…");
     const gen = page.locator('[data-generate-panel="ready"]');
     await expect(gen).toBeVisible();
     await gen.locator("[data-generate-prompt]").fill("a green card");
     await gen.locator('[data-action="generate-image"]').click();
+    // A preview first (Direct Layout 18.08); Place writes it.
+    await gen.locator('[data-action="generate-place"]').click();
     await expect(gen.locator("[data-generate-status]")).toHaveAttribute(
       "data-generate-status",
       "done",

@@ -121,7 +121,7 @@ describe("DL-11.07 — Checkbox states", () => {
     expect(
       document.getElementById(box.getAttribute("aria-describedby")!)!
         .textContent,
-    ).toBe("Mixed");
+    ).toBe("Mixed: 2 of 3 on");
     // The whole label is the hit target: it holds the box.
     expect(box.closest("label")!.textContent).toBe("Hyphenate");
 

@@ -88,6 +88,10 @@ mod metrics;
 mod nested_styles;
 mod numbering;
 mod pattern_paint;
+#[cfg(feature = "cpu")]
+mod separate;
+#[cfg(feature = "cpu")]
+pub use separate::{render_list_region, separate_built_page, separate_built_page_routed};
 mod shapes;
 mod span_columns;
 mod stroke_geom;
@@ -2099,40 +2103,11 @@ pub fn render_built_page(page: &BuiltPage, dpi: f32, background: Color) -> image
 pub fn render_built_page_region(
     page: &BuiltPage,
     origin_pt: (f32, f32),
-    (width_px, height_px): (u32, u32),
+    size_px: (u32, u32),
     dpi: f32,
     background: Color,
 ) -> image::RgbaImage {
-    let scale = dpi / 72.0;
-    let list = page.list.translated_for_raster(-origin_pt.0, -origin_pt.1);
-    // A hair under the pixel count, so `pixel_size`'s ceil lands on it.
-    let side = |px: u32| (px.max(1) as f32 - 0.01) / scale;
-    let mut raster_opts = paged_gpu::RasterOptions::new(side(width_px), side(height_px));
-    raster_opts.dpi = dpi;
-    raster_opts.background = background;
-    paged_gpu::rasterize(&list, &raster_opts)
-}
-
-/// Separate an already-built page into its ink plates at `dpi`.
-///
-/// The raster is thrown away — only the plate state is wanted. Cost is
-/// one full CPU rasterisation of the page, so callers should treat this
-/// as an on-demand analysis, not something to run per keystroke.
-///
-/// `dpi` sets the sampling resolution of an *area* measurement: a solid
-/// tint reads correctly at any dpi, but an anti-aliased edge dilutes
-/// its ink with the paper it partially covers, so sub-pixel hairlines
-/// under-report at low dpi. 72 (1 px per pt) is the sane default for a
-/// coverage reading; raise it when hairline rules matter. Ink limits on
-/// *swatches* are better checked against the palette directly — that is
-/// exact and resolution-free.
-#[cfg(feature = "cpu")]
-pub fn separate_built_page(page: &BuiltPage, dpi: f32) -> paged_gpu::separations::Separation {
-    let mut raster_opts = paged_gpu::RasterOptions::new(page.width_pt, page.height_pt);
-    raster_opts.dpi = dpi;
-    // The plates as printed: `[Black]` overprints where the document says so (ADR 1357).
-    let list = paged_compose::overprint_black(&page.list);
-    paged_gpu::rasterize_with_separation(&list, &raster_opts).1
+    render_list_region(&page.list, origin_pt, size_px, dpi, background)
 }
 
 /// Build + rasterise every page. Returns one `RgbaImage` per page in

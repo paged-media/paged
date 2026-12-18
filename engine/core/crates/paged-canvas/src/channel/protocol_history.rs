@@ -955,6 +955,11 @@
 //     reportText }`: every file of the document's package by its path, the report as JSON
 //     and as text. `paged package` writes it to disk, the editor into a folder.
 //   A new message kind an older worker cannot answer, hence the bump.
+//   Also in v92, the separations plate view (engine ADR 1391; Direct Layout EN-sep):
+//   - `ViewSettings.plates` draws chosen plates as the press prints them,
+//     `RequestSnapshot.plates` exports them (both additive);
+//   - `RequestInkAt { pageId, point }` answers `InkAt`, the inks at a point: a new message
+//     kind.
 //   Riding v92 (Direct Layout FC-3, engine ADR 1393): the property path
 //   `imageContentRotationAngle` (a graphic frame's picture turned about the centre of its
 //   box), X-Ray's `LinkFacts.pixelSize` and the lock reason `master` (an item inherited

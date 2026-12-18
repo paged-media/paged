@@ -45,6 +45,7 @@
 import {
   lazy,
   Suspense,
+  useRef,
   useState,
   useTransition,
   type CSSProperties,
@@ -254,6 +255,7 @@ function SwatchBrowser({
   const { activeWell } = useFormattingAffects();
   const { swatches, groups, write } = ctx;
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const [layout, setLayout] = useState<"list" | "grid">("list");
   const [picked, setPicked] = useState<{
     ids: ReadonlySet<string>;
@@ -411,6 +413,7 @@ function SwatchBrowser({
       )}
       <div className="flex items-center gap-2">
         <input
+          ref={searchRef}
           type="search"
           value={query}
           placeholder={strings.t(M.find)}
@@ -453,6 +456,8 @@ function SwatchBrowser({
           gradients={gradients}
           groups={groups}
           query={query}
+          onClearQuery={() => setQuery("")}
+          searchRef={searchRef}
           current={destination.value}
           none={
             destination.target !== null &&

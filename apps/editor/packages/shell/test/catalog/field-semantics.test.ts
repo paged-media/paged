@@ -152,7 +152,17 @@ describe("provenance", () => {
       strings,
     );
     expect(p).toEqual({
-      standing: { kind: "inherited", source: "Feature title" },
+      // The style it comes from, by identity: what "Show Feature title"
+      // opens without applying anything (Direct Layout §32, Inherited).
+      standing: {
+        kind: "inherited",
+        source: "Feature title",
+        style: {
+          collection: "paragraph",
+          id: "ParagraphStyle/Feature title",
+          name: "Feature title",
+        },
+      },
       lockedBy: null,
       revision: 18,
       docId: "d1",

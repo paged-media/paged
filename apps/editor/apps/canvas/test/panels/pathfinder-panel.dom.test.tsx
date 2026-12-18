@@ -17,11 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Pathfinder (paged.pathfinder): the four shape modes (one
-// pathfinderBoolean over the selection), the six region verbs (one
-// mutation each, operands ordered front to back by the real stacking
-// order), the path verbs (each opens the typed command form, prefilled
-// from the selection), and the Convert shape / Corner seams.
+// Pathfinder (paged.pathfinder): three tabs. Combine: the four shape
+// modes (chosen, previewed, then one pathfinderBoolean that keeps the
+// front path) and the six region verbs (one mutation each, operands front
+// to back by the real stacking order). Edit path: the path verbs (each
+// opens the typed command form, prefilled from the selection). Convert:
+// the Convert shape / Corner seams.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -36,6 +37,7 @@ import {
   type SceneBuilder,
 } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { addr, bool, len, set, text } from "./support/frames";
 
 afterEach(unmountAll);
 
@@ -76,6 +78,11 @@ const kindButton = (h: H, kind: string) =>
   h.root.querySelector<HTMLButtonElement>(`[data-pathfinder-kind="${kind}"]`)!;
 const verbButton = (h: H, verb: string) =>
   h.root.querySelector<HTMLButtonElement>(`[data-pathfinder-verb="${verb}"]`)!;
+/** Open one of the panel's tabs: combine, edit or convert. */
+const tab = (h: H, section: "combine" | "edit" | "convert") =>
+  h.click(h.root.querySelector(`[data-pathfinder-section="${section}"]`)!);
+const applyButton = (h: H) =>
+  h.root.querySelector<HTMLButtonElement>("[data-pathfinder-apply]")!;
 const status = (h: H) =>
   h.root.querySelector("[data-pathfinder-error]")?.textContent ?? null;
 const dialog = () =>
@@ -142,6 +149,10 @@ describe("Pathfinder panel: states", () => {
     const h = await mount();
     for (const k of KINDS) expect(kindButton(h, k).disabled).toBe(true);
     for (const v of VERBS) expect(verbButton(h, v).disabled).toBe(true);
+    expect(h.root.querySelector("[data-pathfinder-hint]")?.textContent).toBe(
+      "Select 2 or more frames to combine.",
+    );
+    await tab(h, "edit");
     for (const op of PATH_OPS) {
       expect(
         h.root.querySelector<HTMLButtonElement>(
@@ -149,9 +160,6 @@ describe("Pathfinder panel: states", () => {
         )!.disabled,
       ).toBe(true);
     }
-    expect(h.root.querySelector("[data-pathfinder-hint]")?.textContent).toBe(
-      "Select 2 or more frames to combine.",
-    );
   });
 
   test("one frame: the path verbs are on, the combining verbs are not", async () => {
@@ -159,6 +167,7 @@ describe("Pathfinder panel: states", () => {
     const h = await mount();
     await h.select([h.scene.rect]);
     expect(kindButton(h, "union").disabled).toBe(true);
+    await tab(h, "edit");
     expect(
       h.root.querySelector<HTMLButtonElement>(
         '[data-core-command-button="closePath"]',
@@ -179,6 +188,7 @@ describe("Pathfinder panel: states", () => {
     covers("panel:paged.pathfinder");
     const h = await mount();
     await h.select([h.scene.back, h.scene.front]);
+    await tab(h, "convert");
     const seams = [
       ...h.root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(
         "[data-convert-shape-seam] button, select[data-seam]",
@@ -194,22 +204,26 @@ describe("Pathfinder panel: states", () => {
 
 describe("Pathfinder panel: the shape modes", () => {
   for (const kind of KINDS) {
-    test(`${kind}: one pathfinderBoolean keeping the first selected, one undo restores both`, async () => {
+    test(`${kind}: chosen, then one pathfinderBoolean keeping the front path, one undo restores both`, async () => {
       covers("panel:paged.pathfinder");
       const h = await mount();
       const before = await sceneIds(h);
+      // Selected back first: the front path is kept whatever the click order.
       await h.select([h.scene.back, h.scene.front]);
       const from = h.mark();
       await h.click(kindButton(h, kind));
+      // Choosing previews; nothing is written before Apply.
+      expect(h.mutations(from)).toEqual([]);
+      await h.click(applyButton(h));
       expect(h.mutations(from)).toEqual([
         {
           op: "pathfinderBoolean",
-          args: { kept: h.scene.back, others: [h.scene.front], kind },
+          args: { kept: h.scene.front, others: [h.scene.back], kind },
         },
       ] as never);
       expect(status(h)).toBeNull();
       // The operand that was not kept is gone from the document.
-      expect(await sceneIds(h)).not.toContain(key(h.scene.front));
+      expect(await sceneIds(h)).not.toContain(key(h.scene.back));
       await h.act(() => h.client.undo());
       expect(await sceneIds(h)).toEqual(before);
     });
@@ -243,6 +257,7 @@ describe("Pathfinder panel: the path verbs open the typed form", () => {
       covers("panel:paged.pathfinder");
       const h = await mount();
       await h.select([h.scene.rect]);
+      await tab(h, "edit");
       const from = h.mark();
       await h.click(
         h.root.querySelector(`[data-core-command-button="${op}"]`)!,
@@ -263,6 +278,7 @@ describe("Pathfinder panel: the path verbs open the typed form", () => {
     covers("panel:paged.pathfinder");
     const h = await mount();
     await h.select([h.scene.rect]);
+    await tab(h, "edit");
     await h.click(
       h.root.querySelector('[data-core-command-button="outlineStroke"]')!,
     );
@@ -302,8 +318,119 @@ describe("Pathfinder panel: findings", () => {
     const h = await mount();
     await h.select([h.scene.rect, h.scene.oval]);
     await h.click(kindButton(h, "intersect"));
+    await h.click(applyButton(h));
     expect(status(h)).not.toBeNull();
     expect(status(h)).not.toContain("Mutation::");
     expect(status(h)).toBe("Intersect is not available for these objects yet.");
+  });
+});
+
+describe("Pathfinder panel: Combine (Direct Layout 18.19)", () => {
+  /** The panel's reading of the chosen result's preview. */
+  const shown = (h: H) => {
+    const el = h.root.querySelector<HTMLElement>("[data-pathfinder-preview]");
+    return el
+      ? {
+          kept: el.dataset.pathfinderKept ?? null,
+          removed: el.dataset.pathfinderRemoved ?? null,
+          shape: el.dataset.pathfinderShape ?? null,
+        }
+      : null;
+  };
+  const operands = (h: H) =>
+    [...h.root.querySelectorAll<HTMLElement>("[data-pathfinder-operand]")].map(
+      (li) => li.textContent,
+    );
+  const survivor = (h: H) =>
+    h.root.querySelector("[data-pathfinder-survivor]")?.textContent ?? null;
+  /** Settle until `check` holds (the panel reads and previews async). */
+  const until = async (h: H, check: () => boolean) => {
+    for (let i = 0; i < 60 && !check(); i++) await h.settle();
+    expect(check()).toBe(true);
+  };
+
+  test("DL-18.19 — Reverse the stacking order before subtraction. The preview changes shape and fill. Cancel preserves both original paths and their live effects", async () => {
+    covers("panel:paged.pathfinder");
+    const h = await mount();
+    const { back, front, red, spot } = h.scene;
+    // The two paths, named and filled; the front one with a live drop
+    // shadow, the back one at 70 % opacity.
+    for (const [id, name, fill] of [
+      [back, "Fold base", spot],
+      [front, "Fold tip", red],
+    ] as const) {
+      await h.mutate(set(addr(id), "itemName", text(name)) as never);
+      await h.mutate(
+        set(addr(id), "frameFillColor", {
+          type: "colorRef",
+          value: fill,
+        }) as never,
+      );
+    }
+    await h.mutate(set(addr(front), "frameDropShadow", bool(true)) as never);
+    await h.mutate(set(addr(back), "frameOpacity", len(70)) as never);
+    const effects = async () => [
+      await h.get(addr(front), "frameDropShadow"),
+      await h.get(addr(back), "frameOpacity"),
+      await h.get(addr(front), "frameFillColor"),
+      await h.get(addr(back), "frameFillColor"),
+    ];
+    const effectsBefore = await effects();
+    expect(effectsBefore[0]).toEqual(bool(true));
+
+    await h.select([back, front]);
+    // Front first, by the real stacking order, with name and fill.
+    await until(
+      h,
+      () => operands(h).length === 2 && operands(h)[0]!.includes("Fold tip"),
+    );
+    expect(operands(h)).toEqual(["FrontFold tipRed", "BackFold baseSpot"]);
+
+    // Subtract: front − back, previewed from the engine's dry run.
+    const from = h.mark();
+    await h.click(kindButton(h, "subtract"));
+    await until(h, () => shown(h)?.kept === key(front));
+    const first = shown(h)!;
+    expect(first.removed).toBe(key(back));
+    expect(survivor(h)).toBe("Keeps the front path’s Red fill.");
+    expect(applyButton(h).textContent).toBe("Subtract");
+
+    // Reverse the stacking order: the back path comes to the front.
+    await h.mutate({
+      op: "reorderElement",
+      args: { elementId: back, to: "front" },
+    } as never);
+    const afterReorder = h.mark();
+    await until(h, () => shown(h)?.kept === key(back));
+    const second = shown(h)!;
+    expect(second.removed).toBe(key(front));
+    // A different shape and a different surviving fill.
+    expect(second.shape).not.toBe(first.shape);
+    expect(survivor(h)).toBe("Keeps the front path’s Spot fill.");
+    expect(operands(h)).toEqual(["FrontFold baseSpot", "BackFold tipRed"]);
+    // Choosing and previewing wrote nothing but the reorder.
+    expect(
+      h
+        .mutations(from)
+        .filter((m) => (m as { op: string }).op !== "reorderElement"),
+    ).toEqual([]);
+
+    // Cancel: no write, both paths and their effects as they were.
+    const anchorsBefore = [
+      await h.client.pathAnchors(back),
+      await h.client.pathAnchors(front),
+    ];
+    await h.click(h.root.querySelector("[data-pathfinder-cancel]")!);
+    expect(h.mutations(afterReorder)).toEqual([]);
+    expect(h.root.querySelector("[data-pathfinder-preview]")).toBeNull();
+    expect(applyButton(h).disabled).toBe(true);
+    const ids = await sceneIds(h);
+    expect(ids).toContain(key(back));
+    expect(ids).toContain(key(front));
+    expect([
+      await h.client.pathAnchors(back),
+      await h.client.pathAnchors(front),
+    ]).toEqual(anchorsBefore);
+    expect(await effects()).toEqual(effectsBefore);
   });
 });

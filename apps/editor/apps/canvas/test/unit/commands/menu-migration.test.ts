@@ -132,21 +132,17 @@ describe("proposedAddress", () => {
     expect(proposedAddress("Nowhere/At all")).toBeNull();
   });
 
-  test("the moves the editor has not made are the ones it cannot make yet", () => {
-    // MN-3 made the rest (Package for handoff… once its command came, DG-2),
-    // MN-4 Delete pages… (the highlighted pages, behind a confirmation).
-    // Generate image… waits for the image module's own Generate route (a
-    // host row in Image would open Plugins ▸ Image without the module).
-    expect(hostMenuMoves()).toEqual([
-      {
-        command: "paged.panel.show.paged.generate-image",
-        from: "Object/Generate image…",
-        to: "Image/Generate/Generate image…",
-      },
-    ]);
-    for (const m of hostMenuMoves()) expect(m.to).not.toBe(m.from);
+  test("the editor has made every move the brief asks of its own rows", () => {
+    // MN-3 made most (Package for handoff… once its command came, DG-2),
+    // MN-4 Delete pages… (the highlighted pages, behind a confirmation),
+    // MN-5 Generate image…: the image module's Image ▸ Generate row names
+    // its old address and opens the host's panel outside the image.
+    expect(hostMenuMoves()).toEqual([]);
     // A row that moved is where the table sends it.
     expect(proposedAddress("Layout/Go to page…")).toBe("Layout/Go to page…");
+    expect(proposedAddress("Object/Generate image…")).toBe(
+      "Image/Generate/Generate image…",
+    );
   });
 });
 

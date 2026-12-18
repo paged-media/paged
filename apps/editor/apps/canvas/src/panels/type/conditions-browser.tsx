@@ -33,7 +33,7 @@
 // empty state says where they come from instead of offering a New button,
 // and the filter shows only over a list.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   CockpitBtn,
@@ -42,7 +42,14 @@ import {
   PropertyField,
   useCollectionRead,
 } from "@paged-media/shell";
-import { LoadFailed, StatusLine, Tab, TabList } from "@paged-media/panel-kit";
+import {
+  EmptyCollection,
+  LoadFailed,
+  NoResults,
+  StatusLine,
+  Tab,
+  TabList,
+} from "@paged-media/panel-kit";
 import type {
   ConditionSetSummary,
   ConditionSummary,
@@ -202,6 +209,7 @@ function ConditionsView(props: { onEditions: () => void }) {
   const edition = useActiveEdition();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   if (read.error !== null)
     return (
       <div data-conditions-panel="failed">
@@ -209,6 +217,7 @@ function ConditionsView(props: { onEditions: () => void }) {
           message={strings.t(M.loadFailed)}
           detail={read.error}
           onRetry={read.retry}
+          busy={read.loading}
         />
       </div>
     );
@@ -225,12 +234,10 @@ function ConditionsView(props: { onEditions: () => void }) {
   if (conditions.length === 0)
     return (
       <div data-conditions-panel="ready">
-        <div
-          className="p-3 text-xs text-muted-foreground"
-          data-empty-conditions=""
-        >
-          {strings.t(M.empty)}
-        </div>
+        <EmptyCollection
+          attr="data-empty-conditions"
+          message={strings.t(M.empty)}
+        />
       </div>
     );
   const label = editionLabel(edition, sets.items, strings.t(M.customEdition));
@@ -242,6 +249,7 @@ function ConditionsView(props: { onEditions: () => void }) {
     <div data-conditions-panel="ready">
       <div className="px-3 pt-2">
         <input
+          ref={searchRef}
           type="search"
           className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
           placeholder={strings.t(M.find)}
@@ -261,9 +269,11 @@ function ConditionsView(props: { onEditions: () => void }) {
       >
         <div className="flex flex-col" data-condition-list="">
           {shown.length === 0 && (
-            <div className="py-1 text-xs text-muted-foreground">
-              {strings.t(M.noMatch, { query })}
-            </div>
+            <NoResults
+              message={strings.t(M.noMatch, { query: query.trim() })}
+              search={searchRef}
+              onClear={() => setQuery("")}
+            />
           )}
           {shown.map((c) => (
             <div key={c.selfId} data-condition-row={c.selfId}>

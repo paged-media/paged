@@ -29,6 +29,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react";
 import type { ElementId, Mutation, SceneTreeNode } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
+import { computeAccessibleName } from "dom-accessibility-api";
 
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
 import { richScene } from "./fixtures";
@@ -61,13 +62,30 @@ const rows = (h: AnyH) =>
   );
 const row = (h: AnyH, id: string) =>
   h.root.querySelector<HTMLElement>(`[data-list-row="${CSS.escape(id)}"]`)!;
-/** A row's action, found by its current label ("Hide" / "Show", …): its
- *  accessible name reads "<label>: <layer name>" (an icon button's label
- *  is its name and tooltip, not its text). */
-const labelled = (h: AnyH, id: string, label: string) =>
-  [
+/** A row's action, found by its current label ("Hide" / "Show", …): the
+ *  eye and the lock sit on the row, their accessible name "<label>: <layer
+ *  name>" (an icon button's label is its name and tooltip, not its text);
+ *  the rest are in the row's one menu, opened from its "…" button. */
+async function labelled(
+  h: AnyH,
+  id: string,
+  label: string,
+): Promise<HTMLButtonElement | undefined> {
+  const onRow = [
     ...row(h, id).querySelectorAll<HTMLButtonElement>("[data-list-action]"),
   ].find((b) => b.getAttribute("aria-label")?.startsWith(`${label}: `));
+  if (onRow) return onRow;
+  await h.click(
+    h.root.querySelector(`[data-row-menu-button="layer:${CSS.escape(id)}"]`)!,
+  );
+  return [
+    ...h.root.querySelectorAll<HTMLButtonElement>("[data-row-menu-item]"),
+  ].find((b) => b.textContent?.startsWith(label));
+}
+
+/** Whether a control is off (a disabled button, an aria-disabled item). */
+const off = (b: HTMLButtonElement) =>
+  b.disabled || b.getAttribute("aria-disabled") === "true";
 
 const LAYER_COMMANDS = [
   "paged.layers.reorder",
@@ -141,9 +159,9 @@ describe("Layers panel: states", () => {
     const h = await mount();
     expect(rows(h)).toEqual([h.scene.layer]);
     expect(row(h, h.scene.layer).textContent).toContain("Artwork");
-    expect(labelled(h, h.scene.layer, "Hide")).toBeDefined();
-    expect(labelled(h, h.scene.layer, "Lock")).toBeDefined();
-    expect(labelled(h, h.scene.layer, "Printable")).toBeDefined();
+    expect(await labelled(h, h.scene.layer, "Hide")).toBeDefined();
+    expect(await labelled(h, h.scene.layer, "Lock")).toBeDefined();
+    expect(await labelled(h, h.scene.layer, "Printable")).toBeDefined();
   });
 
   test("while mounted the panel's eight commands are registered", async () => {
@@ -157,13 +175,13 @@ describe("Layers panel: states", () => {
   test("Move selection here is disabled with nothing selected", async () => {
     covers("panel:paged.layers");
     const h = await mount();
-    expect(labelled(h, h.scene.layer, "Move selection here")!.disabled).toBe(
-      true,
-    );
+    expect(
+      off((await labelled(h, h.scene.layer, "Move selection here"))!),
+    ).toBe(true);
     await h.select([h.scene.rect]);
-    expect(labelled(h, h.scene.layer, "Move selection here")!.disabled).toBe(
-      false,
-    );
+    expect(
+      off((await labelled(h, h.scene.layer, "Move selection here"))!),
+    ).toBe(false);
   });
 });
 
@@ -187,14 +205,14 @@ describe("Layers panel: every action, through its control", () => {
     const h = await mount();
     const id = h.scene.layer;
     let from = h.mark();
-    await h.click(labelled(h, id, "Hide")!);
+    await h.click((await labelled(h, id, "Hide"))!);
     expect(h.mutations(from)).toEqual([
       set(`layer:${id}`, "layerVisible", { type: "bool", value: false }),
     ] as never);
     expect((await layer(h, id))?.visible).toBe(false);
-    expect(labelled(h, id, "Show")).toBeDefined();
+    expect(await labelled(h, id, "Show")).toBeDefined();
     from = h.mark();
-    await h.click(labelled(h, id, "Show")!);
+    await h.click((await labelled(h, id, "Show"))!);
     expect((await layer(h, id))?.visible).toBe(true);
     expect(h.mutations(from)).toHaveLength(1);
   });
@@ -204,12 +222,12 @@ describe("Layers panel: every action, through its control", () => {
     const h = await mount();
     const id = h.scene.layer;
     const from = h.mark();
-    await h.click(labelled(h, id, "Lock")!);
+    await h.click((await labelled(h, id, "Lock"))!);
     expect(h.mutations(from)).toEqual([
       set(`layer:${id}`, "layerLocked", { type: "bool", value: true }),
     ] as never);
     expect((await layer(h, id))?.locked).toBe(true);
-    expect(labelled(h, id, "Unlock")).toBeDefined();
+    expect(await labelled(h, id, "Unlock")).toBeDefined();
   });
 
   test("Printable / Not printable: toggles layerPrintable", async () => {
@@ -217,12 +235,14 @@ describe("Layers panel: every action, through its control", () => {
     const h = await mount();
     const id = h.scene.layer;
     const from = h.mark();
-    await h.click(labelled(h, id, "Printable")!);
+    await h.click((await labelled(h, id, "Printable"))!);
     expect(h.mutations(from)).toEqual([
       set(`layer:${id}`, "layerPrintable", { type: "bool", value: false }),
     ] as never);
     expect((await layer(h, id))?.printable).toBe(false);
-    expect(labelled(h, id, "Not printable")).toBeDefined();
+    expect(
+      (await labelled(h, id, "Printable"))?.getAttribute("aria-checked"),
+    ).toBe("false");
   });
 
   test("Delete: layerRemove, and the row goes", async () => {
@@ -230,7 +250,7 @@ describe("Layers panel: every action, through its control", () => {
     const h = await mount();
     const id = h.scene.layer;
     const from = h.mark();
-    await h.click(labelled(h, id, "Delete")!);
+    await h.click((await labelled(h, id, "Delete"))!);
     expect(h.mutations(from)).toEqual([
       { op: "layerRemove", args: { layerId: id } },
     ] as never);
@@ -244,14 +264,14 @@ describe("Layers panel: every action, through its control", () => {
     const id = h.scene.layer;
     await putOn(h, h.scene.rect, id);
     const from = h.mark();
-    await h.click(labelled(h, id, "Delete")!);
+    await h.click((await labelled(h, id, "Delete"))!);
     expect(h.mutations(from)).toEqual([]);
     const ask = h.root.querySelector(`[data-layer-remove-confirm]`);
     expect(ask?.getAttribute("data-layer-remove-confirm")).toBe(id);
     expect(ask?.textContent).toContain(
       "Delete “Artwork” and the 1 object on it?",
     );
-    await h.click(ask!.querySelector("[data-layer-remove-cancel]")!);
+    await h.click(ask!.querySelector("[data-confirm-cancel]")!);
     expect(h.root.querySelector("[data-layer-remove-confirm]")).toBeNull();
     expect(h.mutations(from)).toEqual([]);
     expect((await layer(h, id))?.name).toBe("Artwork");
@@ -264,12 +284,12 @@ describe("Layers panel: every action, through its control", () => {
     const id = h.scene.layer;
     await putOn(h, h.scene.rect, id);
     await putOn(h, h.scene.oval, id);
-    await h.click(labelled(h, id, "Delete")!);
+    await h.click((await labelled(h, id, "Delete"))!);
     expect(
       h.root.querySelector("[data-layer-remove-confirm]")?.textContent,
     ).toContain("the 2 objects on it");
     const from = h.mark();
-    await h.click(h.root.querySelector("[data-layer-remove-go]")!);
+    await h.click(h.root.querySelector("[data-confirm-action]")!);
     expect(h.mutations(from)).toEqual([
       { op: "layerRemove", args: { layerId: id } },
     ] as never);
@@ -298,20 +318,20 @@ describe("Layers panel: every action, through its control", () => {
     objects.query = () =>
       Promise.reject(new Error("the engine is not answering"));
     const from = h.mark();
-    await h.click(labelled(h, id, "Delete")!);
+    await h.click((await labelled(h, id, "Delete"))!);
     expect(h.mutations(from)).toEqual([]);
     const ask = h.root.querySelector("[data-layer-remove-confirm]");
     expect(ask?.getAttribute("data-layer-remove-confirm")).toBe(id);
     expect(ask?.textContent).toContain(
       "Delete “Artwork” and any objects on it? Their number could not be read.",
     );
-    await h.click(ask!.querySelector("[data-layer-remove-cancel]")!);
+    await h.click(ask!.querySelector("[data-confirm-cancel]")!);
     expect(h.mutations(from)).toEqual([]);
     expect((await layer(h, id))?.name).toBe("Artwork");
     expect(await sceneIds(h)).toContain(addr(h.scene.rect));
     // Confirmed, it goes with its objects.
-    await h.click(labelled(h, id, "Delete")!);
-    await h.click(h.root.querySelector("[data-layer-remove-go]")!);
+    await h.click((await labelled(h, id, "Delete"))!);
+    await h.click(h.root.querySelector("[data-confirm-action]")!);
     expect(h.mutations(from)).toEqual([
       { op: "layerRemove", args: { layerId: id } },
     ] as never);
@@ -322,7 +342,7 @@ describe("Layers panel: every action, through its control", () => {
     const h = await mount();
     await h.select([h.scene.rect]);
     const from = h.mark();
-    await h.click(labelled(h, h.scene.layer, "Move selection here")!);
+    await h.click((await labelled(h, h.scene.layer, "Move selection here"))!);
     expect(h.mutations(from)).toEqual([
       set(addr(h.scene.rect), "itemLayer", text(h.scene.layer)),
     ] as never);
@@ -336,7 +356,7 @@ describe("Layers panel: every action, through its control", () => {
     const h = await mount();
     await h.select([h.scene.rect, h.scene.textFrame]);
     const from = h.mark();
-    await h.click(labelled(h, h.scene.layer, "Move selection here")!);
+    await h.click((await labelled(h, h.scene.layer, "Move selection here"))!);
     expect(h.mutations(from)).toEqual([
       {
         op: "batch",
@@ -511,7 +531,7 @@ describe("Layers panel: Layer Options", () => {
   test("the section edits the layer's name and flags, and shows the selection's layer", async () => {
     covers("panel:paged.layers");
     const h = await mount();
-    await h.click(h.view.getByRole("button", { name: "Layer Options" }));
+    await h.click(h.view.getByRole("button", { name: /^Layer Options/ }));
     const opts = h.root.querySelector("[data-layer-options]")!;
     expect(opts.getAttribute("data-layer-options")).toBe(
       `layer:${h.scene.layer}`,
@@ -531,5 +551,226 @@ describe("Layers panel: Layer Options", () => {
       }),
     ] as never);
     expect((await layer(h, h.scene.layer))?.locked).toBe(true);
+  });
+});
+
+describe("Layers panel: one tree (Direct Layout 15.06)", () => {
+  const tree = (h: AnyH) => h.root.querySelector<HTMLElement>('[role="tree"]')!;
+  const treeRows = (h: AnyH) =>
+    [...h.root.querySelectorAll<HTMLElement>("[data-layer-tree-row]")].map(
+      (r) => r.dataset.layerTreeRow!,
+    );
+  const treeItem = (h: AnyH, key: string) =>
+    h.root.querySelector<HTMLElement>(
+      `[role="treeitem"][data-layer-tree-row="${CSS.escape(key)}"]`,
+    )!;
+  const activeRow = (h: AnyH) => {
+    const id = tree(h).getAttribute("aria-activedescendant");
+    return id
+      ? h.root
+          .querySelector(`#${CSS.escape(id)}`)
+          ?.getAttribute("data-layer-tree-row")
+      : null;
+  };
+  const press = (h: AnyH, key: string, init: KeyboardEventInit = {}) =>
+    h.act(async () => {
+      const target =
+        (h.root.ownerDocument.activeElement as HTMLElement | null) ?? tree(h);
+      fireEvent.keyDown(target, { key, ...init });
+    });
+  /** Wait until `ok` holds (the tree reads after each edit, debounced). */
+  async function until(h: AnyH, ok: () => boolean, what: string) {
+    for (let i = 0; i < 100; i++) {
+      await h.settle();
+      if (ok()) return;
+      await h.act(() => new Promise((r) => setTimeout(r, 20)));
+    }
+    throw new Error(`never: ${what}`);
+  }
+  /** Wait until the tree holds `key`'s row with its page read. */
+  const rowRead = (h: AnyH, key: string, says = "page") =>
+    until(
+      h,
+      () => {
+        const el = h.root.querySelector(
+          `[role="treeitem"][data-layer-tree-row="${CSS.escape(key)}"]`,
+        );
+        return el !== null && computeAccessibleName(el).includes(says);
+      },
+      `${key} says ${says}`,
+    );
+
+  test("DL-15.06 — Move Headline to Artwork with the keyboard and undo; a failed count never deletes Type unconfirmed", async () => {
+    covers(
+      "panel:paged.layers",
+      "command:paged.layers.remove",
+      "command:paged.layers.toggleVisible",
+    );
+    const h = await mount();
+    const artwork = h.scene.layer;
+    await h.mutate({
+      op: "layerInsert",
+      args: { position: 1, name: "Type" },
+    } as Mutation);
+    const type = (await layers(h)).find((l) => l.name === "Type")!.selfId;
+    await putOn(h, h.scene.textFrame, type);
+    await h.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: h.scene.textFrame,
+        path: "itemName",
+        value: text("Headline"),
+      },
+    } as Mutation);
+    const headline = `${h.scene.textFrame.kind}:${String(
+      (h.scene.textFrame as { id?: unknown }).id,
+    )}`;
+    await rowRead(h, headline, "Headline");
+    await until(h, () => treeRows(h)[1] === headline, "Headline under Type");
+
+    // One tree: the layers front first, each with its items, and the
+    // items on no layer in a group of their own (never "No entries" over
+    // a second list).
+    expect(treeRows(h).slice(0, 3)).toEqual([
+      `layer:${type}`,
+      headline,
+      `layer:${artwork}`,
+    ]);
+    expect(h.root.querySelector("[data-tree-orphans]")?.textContent).toContain(
+      "Not on a layer",
+    );
+    // Treeitem semantics and words, no raw ids: what it is, its name, what
+    // it holds, its page.
+    const named = computeAccessibleName(treeItem(h, headline));
+    expect(named).toMatch(/^Text frame Headline Hello world/);
+    expect(named).toContain("page 1");
+    expect(named).not.toContain(
+      String((h.scene.textFrame as { id?: unknown }).id),
+    );
+    expect(treeItem(h, headline).getAttribute("aria-level")).toBe("2");
+
+    // The keyboard reaches Headline and moves it through its row menu.
+    tree(h).focus();
+    await press(h, "Home");
+    await press(h, "ArrowDown");
+    expect(activeRow(h)).toBe(headline);
+    await press(h, "F10", { shiftKey: true });
+    const menu = h.root.querySelector<HTMLElement>("[data-row-menu]")!;
+    expect(menu.getAttribute("role")).toBe("menu");
+    const items = [
+      ...menu.querySelectorAll<HTMLElement>("[data-row-menu-item]"),
+    ];
+    const moveAt = items.findIndex((i) => i.textContent === "Move to Artwork");
+    expect(moveAt).toBeGreaterThan(-1);
+    for (let i = 0; i < moveAt; i++) await press(h, "ArrowDown");
+    expect(h.root.ownerDocument.activeElement?.textContent).toBe(
+      "Move to Artwork",
+    );
+    const from = h.mark();
+    await press(h, "Enter");
+    await h.settle();
+    // One write: the item's layer.
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: h.scene.textFrame,
+          path: "itemLayer",
+          value: text(artwork),
+        },
+      },
+    ] as never);
+    expect(await h.get(addr(h.scene.textFrame), "itemLayer")).toEqual(
+      text(artwork),
+    );
+    // The menu closed and the focus is back on the tree.
+    expect(h.root.querySelector("[data-row-menu]")).toBeNull();
+    expect(h.root.ownerDocument.activeElement).toBe(tree(h));
+    // One undo puts it back on Type.
+    await h.act(() => h.client.undo());
+    expect(await h.get(addr(h.scene.textFrame), "itemLayer")).toEqual(
+      text(type),
+    );
+
+    // Deleting Type while its objects cannot be counted: it asks, Retry
+    // counts again, and only the explicit confirmation deletes.
+    const objects = h.objects.model.objects as {
+      query(selector: string): Promise<string[]>;
+    };
+    objects.query = () =>
+      Promise.reject(new Error("the engine is not answering"));
+    const before = h.mark();
+    await h.click(treeItem(h, `layer:${type}`));
+    await press(h, "Delete");
+    await h.settle();
+    const ask = h.root.querySelector<HTMLElement>(
+      "[data-layer-remove-confirm]",
+    )!;
+    expect(ask.getAttribute("data-layer-remove-confirm")).toBe(type);
+    expect(ask.textContent).toContain("Their number could not be read.");
+    expect(h.mutations(before)).toEqual([]);
+    await h.click(ask.querySelector("[data-layer-remove-retry]")!);
+    await h.settle();
+    expect(h.root.querySelector("[data-layer-remove-confirm]")).not.toBeNull();
+    expect(h.mutations(before)).toEqual([]);
+    expect((await layer(h, type))?.name).toBe("Type");
+    await h.click(h.root.querySelector("[data-confirm-action]")!);
+    expect(h.mutations(before)).toEqual([
+      { op: "layerRemove", args: { layerId: type } },
+    ] as never);
+  });
+
+  test("an item's lock and visibility name their owner: its own, or its layer's", async () => {
+    covers("panel:paged.layers", "command:paged.layers.toggleLocked");
+    const h = await mount();
+    const artwork = h.scene.layer;
+    await putOn(h, h.scene.rect, artwork);
+    const rect = `${h.scene.rect.kind}:${String(
+      (h.scene.rect as { id?: unknown }).id,
+    )}`;
+    const locked = `${h.scene.locked.kind}:${String(
+      (h.scene.locked as { id?: unknown }).id,
+    )}`;
+    await until(h, () => treeRows(h)[1] === rect, "the rect under Artwork");
+    await rowRead(h, locked);
+    expect(computeAccessibleName(treeItem(h, locked))).toContain(
+      "page 1, locked",
+    );
+    expect(treeItem(h, locked).hasAttribute("data-locked")).toBe(true);
+    expect(treeItem(h, rect).hasAttribute("data-locked")).toBe(false);
+    await h.click((await labelled(h, artwork, "Lock"))!);
+    await rowRead(h, rect, "locked by the Artwork layer");
+    expect(
+      treeItem(h, rect)
+        .querySelector("[data-lock-owner]")
+        ?.getAttribute("data-lock-owner"),
+    ).toBe("layer");
+    expect(computeAccessibleName(treeItem(h, `layer:${artwork}`))).toBe(
+      "Artwork, 1 object, locked",
+    );
+  });
+
+  test("the selected item's row is revealed under a closed layer (what Show in Layers relies on after a refused edit)", async () => {
+    covers("panel:paged.layers");
+    const h = await mount();
+    const artwork = h.scene.layer;
+    await putOn(h, h.scene.oval, artwork);
+    const oval = `${h.scene.oval.kind}:${String(
+      (h.scene.oval as { id?: unknown }).id,
+    )}`;
+    await until(h, () => treeRows(h)[1] === oval, "the oval under Artwork");
+    // Collapse Artwork, then select the oval: a refusal on a locked layer
+    // leaves it selected, and its remedy shows this panel.
+    await h.click(
+      treeItem(h, `layer:${artwork}`).querySelector<HTMLElement>(
+        "[data-tree-toggle]",
+      )!,
+    );
+    expect(
+      h.root.querySelector(`[data-layer-tree-row="${CSS.escape(oval)}"]`),
+    ).toBeNull();
+    await h.select([h.scene.oval]);
+    expect(treeItem(h, oval)).not.toBeNull();
+    expect(activeRow(h)).toBe(oval);
   });
 });

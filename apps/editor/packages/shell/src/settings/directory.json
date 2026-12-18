@@ -102,6 +102,16 @@
       "protected": false
     },
     {
+      "id": "paged.barPins.v1",
+      "key": "paged.barPins.v1",
+      "storage": "localStorage",
+      "scope": "workspace",
+      "section": "reset-workspace",
+      "label": "Control bar arrangement",
+      "resetGroup": "workspace",
+      "protected": false
+    },
+    {
       "id": "paged.workspace.directLayout",
       "key": "paged.workspace.directLayout",
       "storage": "localStorage",
@@ -218,6 +228,16 @@
       "scope": "app",
       "section": "stored",
       "label": "Image export choices",
+      "resetGroup": "stored",
+      "protected": false
+    },
+    {
+      "id": "paged.storyReflow.allowance",
+      "key": "paged.storyReflow.allowance",
+      "storage": "localStorage",
+      "scope": "app",
+      "section": "stored",
+      "label": "Reflow page allowance",
       "resetGroup": "stored",
       "protected": false
     },

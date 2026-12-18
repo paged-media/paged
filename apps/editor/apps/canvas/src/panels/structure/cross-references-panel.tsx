@@ -51,6 +51,7 @@ import type {
 } from "@paged-media/client";
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { M as PANEL_TITLES } from "../panel-titles";
 
 import { pageDoorsOf } from "../../plugins/plugin-pages";
 import { FamilyTabs } from "../panel-family";
@@ -468,6 +469,7 @@ export function CrossReferencesPanel() {
               <>
                 <div data-cross-reference-list>
                   <ListRows
+                    label={strings.t(PANEL_TITLES.crossReferences)}
                     rows={items.map((x) => ({
                       key: x.selfId,
                       icon: "panel-cross-references",

@@ -24,27 +24,34 @@
 //                           `paged.fitFrame`): the picture fitted whole /
 //                           filling the frame at the frame's reference
 //                           point, one undo step per frame.
-//   Crop                    the frame's Content level, as a double-click
+//   Crop picture…           the frame's Content level, as a double-click
 //                           enters it: the picture moves and scales inside
 //                           the frame.
-//   Replace image…          a new file for the frame's picture, the frame
+//   Replace picture…        a new file for the frame's picture, the frame
 //                           and its fitting kept (engine ADR 1308).
-//   Explain image / Explain selection   X-Ray on the selection.
+//   Edit image              the frame's Edit level, the image module's
+//                           pixels: what Enter on the picture and the
+//                           context toolbar's Frame · Content · Edit control
+//                           enter (editor ADR 1215, D-05).
+//   Explain this picture / Explain selection   X-Ray on the selection.
 //   Edit frame path         the frame's points, as Enter on it.
 //   Show in Links           the Links panel with the picture's link picked.
 //
 // NOT BUILT. Remove picture (empty the frame, keep it): no wire op takes a
 // frame's picture away (`placeImage` needs a source, `replaceImageBytes`
 // with none clears only the embedded bytes and keeps the link, the image
-// element and its transform; `releaseFrom` takes page items, and the
-// picture is none). The command is registered so its row stands where the
-// brief puts it and says why, greyed, on a picture (ADR 1218; ADR 249 as
-// amended 2026-12-18): it never runs.
+// element and its transform; `relinkImage` keeps the image element;
+// `deleteFrame` resolves page items only, and the picture is none). The
+// command is not registered, so no menu offers it (ADR 249 as amended
+// 2026-12-18, second note): it comes with an engine operation that empties
+// a frame, with an undo that restores the picture.
 
 import {
   DIRECT_SELECT_TOOL_ID,
+  lockRefusalOf,
   elementSupportsPathEdit,
   imageContentLevelOf,
+  imageEditorOf,
   type CommandApplicability,
   type CommandContribution,
   type PagedEditor,
@@ -71,11 +78,11 @@ export const PICTURE_COMMAND_IDS = {
   fillFrame: "paged.picture.fillFrame",
   crop: "paged.picture.crop",
   replace: "paged.picture.replace",
+  editImage: "paged.picture.editImage",
   explain: "paged.picture.explain",
   editFramePath: "paged.object.editFramePath",
   showInLinks: "paged.links.showInLinks",
   explainSelection: "paged.object.explainSelection",
-  removePicture: "paged.picture.remove",
 } as const;
 
 const XRAY_PANEL = "paged.xray";
@@ -85,20 +92,32 @@ const LINKS_PANEL = "paged.links";
 export type PictureFit = "Proportionally" | "FillProportionally";
 
 /** Fit each frame's picture by `mode` with the engine's fitting (one
- *  undo step per frame). The refusals in words, empty when all fitted. */
+ *  undo step per frame). The frames the engine did not fit, with its
+ *  words; empty when all fitted. `paged.fitFrame` answers false for a
+ *  write the document refused (a locked layer, say), which the script
+ *  turns into an error so a refusal is never a silent success. */
 export async function fitPictures(
   client: Pick<CanvasClient, "executeScript">,
-  addresses: readonly string[],
+  frames: readonly { id: ElementId; address: string }[],
   mode: PictureFit,
-): Promise<string[]> {
-  const refusals: string[] = [];
-  for (const address of addresses) {
+): Promise<{ id: ElementId; error: string }[]> {
+  const refusals: { id: ElementId; error: string }[] = [];
+  for (const frame of frames) {
     const reply = await client.executeScript(
-      `paged.fitFrame(${JSON.stringify(address)}, ${JSON.stringify(mode)})`,
+      `if (!paged.fitFrame(${JSON.stringify(frame.address)}, ${JSON.stringify(mode)})) throw new Error("the document refused the fit");`,
     );
-    if (reply.error) refusals.push(reply.error);
+    if (reply.error) refusals.push({ id: frame.id, error: reply.error });
   }
   return refusals;
+}
+
+/** The frames a fit acts on: the ones a Retry names (`{ targets }`), else
+ *  the selected frames that show a picture. */
+function fitTargets(paged: PagedEditor, payload: unknown): ElementId[] {
+  const targets = (payload as { targets?: unknown } | undefined)?.targets;
+  return Array.isArray(targets)
+    ? (targets as ElementId[])
+    : pictureFrames(paged);
 }
 
 /** The one selected frame, when it shows a picture. */
@@ -106,6 +125,21 @@ function onePicture(state: unknown): ElementId | null {
   const ids = live(state).selection?.elementSelection ?? [];
   const frames = pictureFrames(state);
   return ids.length === 1 && frames.length === 1 ? frames[0]! : null;
+}
+
+/** Whether a module edits placed pictures here (the Image module's
+ *  context, `editsPlacedImages`): the Edit level of a picture frame. */
+function hasImageEditor(state: unknown): boolean {
+  const contexts = (
+    state as {
+      registries?: {
+        editContexts?: {
+          list(): Parameters<typeof imageEditorOf>[0];
+        };
+      };
+    } | null
+  )?.registries?.editContexts;
+  return contexts ? imageEditorOf(contexts.list()) !== null : false;
 }
 
 export function buildPictureCommands(
@@ -125,26 +159,54 @@ export function buildPictureCommands(
         ? v
         : (panelApplicability(state, panelId) ?? HERE);
     };
-  const fit = (mode: PictureFit) => async (paged: PagedEditor) => {
-    deps.clear();
-    const addresses = pictureFrames(paged).map((id) => deps.addressOf(id));
-    for (const refusal of await fitPictures(paged.client, addresses, mode))
-      deps.report("error", refusal);
-  };
+  // A refused fit (Direct Layout 22.15) is said as an operation's
+  // refusal: what, why (a lock names whose and its remedy), that nothing
+  // changed, and Retry on the same frames once they are free.
+  const fit =
+    (mode: PictureFit, command: string) =>
+    async (paged: PagedEditor, payload?: unknown) => {
+      deps.clear();
+      const frames = fitTargets(paged, payload).map((id) => ({
+        id,
+        address: deps.addressOf(id),
+      }));
+      const refused = await fitPictures(paged.client, frames, mode);
+      if (refused.length === 0) return;
+      const lock = deps.refuse
+        ? await lockRefusalOf(paged.client, refused[0]!.id)
+        : null;
+      if (!lock || !deps.refuse) {
+        for (const r of refused) deps.report("error", r.error);
+        return;
+      }
+      const action = t(mode === "Proportionally" ? M.fitAction : M.fillAction);
+      const targets = refused.map((r) => r.id);
+      deps.refuse({
+        action,
+        outcome: "blocked",
+        reason: lock.reason,
+        document: "unchanged",
+        ...(lock.remedy ? { remedy: lock.remedy } : {}),
+        detail: refused.map((r) => r.error).join("\n"),
+        source: "paged.picture",
+        key: `paged.picture|${command}`,
+        retry: { command, args: { targets }, targets },
+      });
+    };
   return asContributions([
     {
       id: PICTURE_COMMAND_IDS.fitImage,
       title: t(M.fitImage),
       category: "Object",
       applicability: anyPicture,
-      handler: fit("Proportionally"),
+      handler: fit("Proportionally", PICTURE_COMMAND_IDS.fitImage),
     },
     {
       id: PICTURE_COMMAND_IDS.fillFrame,
       title: t(M.fillFrame),
       category: "Object",
       applicability: anyPicture,
-      handler: fit("FillProportionally"),
+      handler: fit("FillProportionally", PICTURE_COMMAND_IDS.fillFrame),
     },
     {
       id: PICTURE_COMMAND_IDS.crop,
@@ -166,6 +228,23 @@ export function buildPictureCommands(
         const frame = onePicture(paged);
         if (frame && deps.replacePicture)
           await deps.replacePicture(paged, String(frame.id));
+      },
+    },
+    {
+      // The frame's Edit level: the same descent as Enter on the picture
+      // and the context toolbar's Edit (`enterPicture(frame, "edit")`).
+      id: PICTURE_COMMAND_IDS.editImage,
+      title: t(M.editImage),
+      category: "Object",
+      // From the Content level too: Edit is the level below it.
+      applicability: (state: unknown): CommandApplicability => {
+        const v = onePictureHere(state);
+        if (v.state !== "here") return v;
+        return hasImageEditor(state) ? HERE : disabled(t(M.needsImageEditor));
+      },
+      handler: (paged: PagedEditor) => {
+        const frame = onePicture(paged);
+        if (frame) imageContentLevelOf(paged.scope).descend(frame);
       },
     },
     {
@@ -213,19 +292,6 @@ export function buildPictureCommands(
         if (!frame) return;
         pickLink(paged.scope, String(frame.id));
         await showPanel(paged, LINKS_PANEL);
-      },
-    },
-    {
-      // On a picture it says why it waits; elsewhere what to select.
-      id: PICTURE_COMMAND_IDS.removePicture,
-      title: t(M.removePicture),
-      category: "Object",
-      applicability: (state: unknown): CommandApplicability => {
-        const v = onePictureHere(state);
-        return v.state !== "here" ? v : disabled(t(M.removeWaits));
-      },
-      handler: () => {
-        deps.report("info", t(M.removeWaits));
       },
     },
     {

@@ -604,20 +604,29 @@ describe("the picture target", () => {
     expect(verdict(explain, state()).state).toBe("disabled");
   });
 
-  test("Remove picture never runs: on one picture it says why it waits, elsewhere what to select (ADR 249, amendment of 2026-12-18)", () => {
-    covers("command:paged.picture.remove");
-    const remove = cmds.get(PICTURE_COMMAND_IDS.removePicture);
-    expect(verdict(remove, picture(["a"]))).toEqual({
-      state: "disabled",
-      reason:
-        "Taking the picture out while keeping its frame is not possible yet: Replace image… changes it, Delete frame removes both.",
+  test("Edit image wants one picture and the module that edits pictures; Remove picture is not offered while no operation empties a frame", () => {
+    covers("command:paged.picture.editImage");
+    const edit = cmds.get(PICTURE_COMMAND_IDS.editImage);
+    const editors = (list: unknown[]) => ({
+      commands: { applicability: () => ({ state: "here" as const }) },
+      editContexts: { list: () => list },
     });
-    expect(verdict(remove, picture(["a", "b"])).reason).toBe(
+    const imageEditor = { type: "rasterImage", editsPlacedImages: true };
+    expect(
+      verdict(
+        edit,
+        picture(["a"], ["a"], { registries: editors([imageEditor]) }),
+      ).state,
+    ).toBe("here");
+    expect(
+      verdict(edit, picture(["a"], ["a"], { registries: editors([]) })).reason,
+    ).toBe("Edit image needs the Image module.");
+    expect(verdict(edit, picture(["a", "b"])).reason).toBe(
       "Select one frame with a picture.",
     );
-    expect(verdict(remove, picture(["a"], [])).reason).toBe(
-      "Select one frame with a picture.",
-    );
+    // No command empties a frame and keeps it (ADR 249, amended
+    // 2026-12-18): nothing registers Remove picture.
+    expect(cmds.get("paged.picture.remove")).toBeUndefined();
   });
 });
 

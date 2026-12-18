@@ -201,11 +201,9 @@ test.describe("itemLayer — protocol 62 layer assignment", () => {
   test("AC-ITEMLAYER-4 — the Layers panel moves the selection to a layer @feat:layers.item-assignment @feat:editor-shell.panels.layers @level:happy", async ({
     page,
   }) => {
-    // C-35's affordance. The panel is a schema list bound to the
-    // `layers` collection through the provider seam, so item ROWS under
-    // each layer would mean synthesising a row set in this panel and
-    // taking the read back out of that seam. A per-layer "move the
-    // selection here" is the verb a designer reaches for anyway.
+    // C-35's affordance: a layer row's "Move selection here", in its row
+    // menu since Layers became one tree of the layers and their objects
+    // (Direct Layout 15.06).
     const before = await layerIds(page);
     await mutate(page, {
       op: "layerInsert",
@@ -228,12 +226,9 @@ test.describe("itemLayer — protocol 62 layer assignment", () => {
     await openPanel(page, "paged.layers");
     const row = page.locator(`[data-list-row="${target}"]`);
     await expect(row).toBeVisible();
-    // The action's DOM key is the command id — `schema-panel-renderer`
-    // uses `a.action.command` as the key, not the label.
-    const move = row.locator(
-      '[data-list-action="paged.layers.assignSelection"]',
-    );
-    await expect(move).toBeEnabled();
+    await row.locator("[data-row-menu-button]").click();
+    const move = page.locator('[data-row-menu] [data-row-menu-item="assign"]');
+    await expect(move).not.toHaveAttribute("aria-disabled", "true");
     await move.click();
 
     await expect
@@ -265,14 +260,15 @@ test.describe("itemLayer — protocol 62 layer assignment", () => {
       '[data-list-action="paged.layers.toggleVisible"]',
     );
     // A visible layer offers to Hide it, and says its state in the DOM
-    // so this asserts the decision rather than the label text.
-    await expect(visToggle).toHaveAttribute("data-row-state", "on");
+    // (pressed: hidden) so this asserts the decision rather than the
+    // label text.
+    await expect(visToggle).toHaveAttribute("aria-pressed", "false");
     // A glyph button (PN-358): its label is its tooltip and its name.
     await expect(visToggle).toHaveAttribute("title", "Hide");
 
     await visToggle.click();
     // Hidden now: the SAME control offers to Show it.
-    await expect(visToggle).toHaveAttribute("data-row-state", "off", {
+    await expect(visToggle).toHaveAttribute("aria-pressed", "true", {
       timeout: 8_000,
     });
     await expect(visToggle).toHaveAttribute("title", "Show");

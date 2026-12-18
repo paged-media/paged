@@ -528,7 +528,10 @@ export function pageAddress(selfId: string): string {
  *  of every page; or of a range, with the count it affects. Values are
  *  staged and the target holds while any are; Apply writes them all as
  *  one batch over every target page. A pinned page that is gone takes the
- *  fields away, disables Apply and says why. A facing document's margins
+ *  fields away, disables Apply and asks for a new target (Direct Layout
+ *  12.25): the page list opens again, and the staged values move to the
+ *  page or pages chosen, so no edit reaches the page that took the gone
+ *  one's place unless the user chooses it. A facing document's margins
  *  are inside and outside, a single-sided one's left and right. */
 export function MarginsColumns() {
   const strings = useStrings();
@@ -550,16 +553,27 @@ export function MarginsColumns() {
   const count = pages?.length ?? 0;
   const lo = Math.max(1, Math.min(range[0], range[1]));
   const hi = Math.min(count, Math.max(range[0], range[1]));
-  const targetPages =
-    !pages || gone
+  const pagesFor = (choice: string): PageSummary[] =>
+    !pages
       ? []
-      : chosen === ALL
+      : choice === ALL
         ? pages
-        : chosen === RANGE
+        : choice === RANGE
           ? pages.filter((p) => p.index >= lo && p.index <= hi)
-          : pages.filter((p) => p.selfId === chosen);
+          : pages.filter((p) => p.selfId === choice);
+  const targetPages = gone ? [] : pagesFor(chosen);
   const targets = targetPages.map((p) => pageAddress(p.selfId));
   const held = staged.length > 0;
+  // A new target for values staged for a page that has left: they move
+  // there, and the edit waits for Apply as before.
+  const choose = (next: string) => {
+    if (gone && held && draft)
+      draft.retarget(
+        [pageAddress(chosen)],
+        pagesFor(next).map((p) => pageAddress(p.selfId)),
+      );
+    setPick(next);
+  };
   const one = targetPages.length === 1 ? targetPages[0]! : null;
   const apply = async () => {
     if (!draft || gone || targets.length === 0) return;
@@ -584,9 +598,9 @@ export function MarginsColumns() {
             data-page-select=""
             className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
             value={gone ? "" : chosen}
-            disabled={held}
-            title={held ? strings.t(M.held) : undefined}
-            onChange={(e) => setPick(e.target.value)}
+            disabled={held && !gone}
+            title={held && !gone ? strings.t(M.held) : undefined}
+            onChange={(e) => choose(e.target.value)}
           >
             {gone && <option value="" disabled />}
             {(pages ?? []).map((p) => (
@@ -638,7 +652,7 @@ export function MarginsColumns() {
         )}
         {gone && (
           <p
-            role="note"
+            role="alert"
             data-margins-target-gone=""
             className="text-[12px] text-muted-foreground"
           >

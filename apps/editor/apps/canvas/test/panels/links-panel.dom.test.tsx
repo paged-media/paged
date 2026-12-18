@@ -46,7 +46,7 @@ describe("Links panel: states", () => {
     covers("panel:paged.links");
     const h = await mount("none");
     expect(h.root.querySelector("[data-empty-links]")?.textContent).toBe(
-      "No image links in this document.",
+      "No image links in this document. Pictures placed in it are listed here with their files.",
     );
     expect(seamButtons(h.root)).toEqual([]);
   });

@@ -45,7 +45,6 @@ import type {
 import type {
   CanvasPointerEvent,
   CommandContribution,
-  ControlBarGroupContribution,
   StatusItemContribution,
   MarginBandContribution,
   CursorSpec,
@@ -111,6 +110,7 @@ import type {
 } from "./workbooks.js";
 
 import type { DocumentSurface } from "./host-document.js";
+import type { ControlBarDoors } from "./host-control-bar.js";
 import type { PluginManifest, WasmArtifact } from "./manifest.js";
 import type { SchemaPanelContribution } from "./panel-schema.js";
 import type { WidgetSurface } from "./widgets.js";
@@ -641,7 +641,7 @@ export interface MenuContribution {
   formerPaths?: readonly string[];
 }
 
-export interface ContributionSurface {
+export interface ContributionSurface extends ControlBarDoors {
   tool(contribution: ToolContribution): Disposable;
   panel(contribution: PanelContribution): Disposable;
   /**
@@ -720,17 +720,6 @@ export interface ContributionSurface {
    * warns and registers nothing).
    */
   subContextProvider(contribution: SubContextProviderContribution): Disposable;
-  /**
-   * Register a CONTROL-BAR GROUP (extensions ADR 348, C1): a segment of
-   * the host's control bar shown while the edit context `scope` names is
-   * active. See {@link ControlBarGroupContribution}. The id is
-   * namespaced; the scope borrows the context's declaration
-   * (`contributes.editContexts[]`) and the context must be registered by
-   * this bundle. Probe `supports("contribute.controlBarGroup@1")` for the
-   * door and `supports("controlBar.groups@1")` for a host that renders
-   * it (without one the door warns and registers nothing).
-   */
-  controlBarGroup(contribution: ControlBarGroupContribution): Disposable;
   /**
    * Register a STATUS-BAR ITEM (extensions ADR 348, C3), shown while the
    * edit context `scope` names is active. Same gates as
@@ -1591,6 +1580,7 @@ export interface SvgExportResult {
 }
 
 export type { DocumentSurface } from "./host-document.js";
+export type { ControlBarDoors } from "./host-control-bar.js";
 
 /**
  * The schema'd value of one `x-paged:*` Label entry (facility design

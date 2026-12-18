@@ -46,6 +46,8 @@ const mount = () =>
 async function editing(): Promise<H> {
   const h = await mount();
   await h.caret(h.scene.storyId, CARET);
+  // The paragraph's list, as the engine numbers it, seeds the draft.
+  await until(h, () => q(h, '[data-current-list="read"]') !== null);
   return h;
 }
 
@@ -77,6 +79,26 @@ const btn = (h: H, id: string) =>
 const num = (h: H, id: string) =>
   q<HTMLInputElement>(h, `[data-num-input="${id}"]`)!;
 
+async function until(h: H, ok: () => boolean): Promise<void> {
+  for (let i = 0; i < 60; i++) {
+    if (ok()) return;
+    await h.settle();
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error("waited too long");
+}
+
+/** The labels the engine numbers the story's paragraphs with. */
+async function labels(h: H): Promise<string[]> {
+  const reply = await h.client.lookup({
+    kind: "numbering",
+    storyId: h.scene.storyId,
+  });
+  return (reply.answer as Array<{ label: string | null }>).map((n) =>
+    (n.label ?? "").trim(),
+  );
+}
+
 /** Type into an uncontrolled text field and leave it (Enter blurs). */
 async function typeText(h: H, el: HTMLInputElement, text: string) {
   await h.user.clear(el);
@@ -95,11 +117,11 @@ describe("Bullets and numbering: the current list", () => {
     expect(h.mutations()).toEqual([]);
   });
 
-  test("a caret: an assignment the panel cannot read says so; opening writes nothing", async () => {
+  test("a caret: the paragraph's list is read from the engine; opening writes nothing", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await editing();
-    expect(q(h, '[data-current-list="unknown"]')!.textContent).toBe(
-      "Current list unknown. This file's assignment cannot be read.",
+    expect(q(h, '[data-current-list="read"]')!.textContent).toBe(
+      "Not in a list",
     );
     // The paragraph's list type is read: no list.
     expect(kind(h, "none").getAttribute("aria-selected")).toBe("true");
@@ -119,6 +141,8 @@ describe("Bullets and numbering: the proposed assignment", () => {
     // Nothing is written while the draft is made.
     expect(h.mutations(from)).toEqual([]);
     await h.click(btn(h, "bullets-apply"));
+    // The list type, then Restart Numbering at 7 on the caret's paragraph
+    // (the engine's op, with its exact undo).
     expect(h.mutations(from)).toEqual([
       {
         op: "batch",
@@ -128,14 +152,10 @@ describe("Bullets and numbering: the proposed assignment", () => {
               type: "text",
               value: "NumberedList",
             }),
-            setElement(h, "paragraphNumberingContinue", {
-              type: "bool",
-              value: false,
-            }),
-            setElement(h, "paragraphNumberingStartAt", {
-              type: "length",
-              value: 7,
-            }),
+            {
+              op: "restartNumbering",
+              args: { storyId: h.scene.storyId, start: 0, end: 0, startAt: 7 },
+            },
           ],
         },
       },
@@ -144,10 +164,7 @@ describe("Bullets and numbering: the proposed assignment", () => {
       type: "text",
       value: "NumberedList",
     });
-    expect(await h.get(range(h), "paragraphNumberingStartAt")).toEqual({
-      type: "length",
-      value: 7,
-    });
+    expect(await labels(h)).toEqual(["7.", ""]);
     // The draft is now what the paragraph carries: nothing left to apply.
     expect(kind(h, "numbers").getAttribute("aria-selected")).toBe("true");
     expect(btn(h, "bullets-apply").disabled).toBe(true);
@@ -204,17 +221,22 @@ describe("Bullets and numbering: the proposed assignment", () => {
       type: "text",
       value: "I, II, III, IV...",
     });
-    expect(q(h, '[data-current-list="named"]')!.textContent).toBe(
-      "Named list · Steps",
+    await until(
+      h,
+      () =>
+        q(h, "[data-current-list]")?.getAttribute("data-current-named-list") ===
+        h.scene.list,
     );
+    expect(q(h, "[data-current-list]")!.textContent).toContain("Steps");
   });
 
-  test("no number preview: the panel says why", async () => {
+  test("no second engine for the draft's numbers: the panel says why", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await editing();
     await h.click(kind(h, "numbers"));
+    await until(h, () => q(h, '[data-bullets-preview="unavailable"]') !== null);
     expect(q(h, '[data-bullets-preview="unavailable"]')!.textContent).toContain(
-      "cannot read the numbers",
+      "cannot open a second copy of the document",
     );
   });
 });
@@ -364,7 +386,7 @@ describe("Bullets and numbering: named lists", () => {
     expect((await lists(h))[0]!.continueAcrossStories).toBe(false);
   });
 
-  test("across book documents is unavailable outside a book, and says why; the story break and the use count wait for the engine", async () => {
+  test("across book documents is unavailable outside a book, and says why; the use count and the story break are read", async () => {
     covers("panel:paged.bullets-numbering");
     const h = await mount();
     await open(h);
@@ -373,10 +395,12 @@ describe("Bullets and numbering: named lists", () => {
     expect(q(h, "[data-named-list-editor]")!.textContent).toContain(
       "Book continuation applies only to documents in the same ordered book.",
     );
-    expect(q(h, '[data-named-list-used-by="unknown"]')!.textContent).toBe(
-      "Unknown",
+    // No paragraph counts in the new list.
+    await until(h, () => q(h, '[data-named-list-story-break="none"]') !== null);
+    expect(q(h, "[data-named-list-used-by]")!.textContent).toBe("0 stories");
+    expect(q(h, '[data-named-list-story-break="none"]')!.textContent).toBe(
+      "No paragraph counts in this list.",
     );
-    expect(q(h, '[data-named-list-story-break="unavailable"]')).not.toBeNull();
   });
 
   test("Delete removes the list", async () => {

@@ -26,6 +26,11 @@
 // until it is closed, and a toast's time stands still while the pointer is
 // over it or focus is inside it (WCAG 2.2.1).
 //
+// A completed reversible change offers Undo (Direct Layout §32, Completed):
+// one step back, while the change is still the document's last; after
+// another edit it would undo that one, and it is withdrawn. A toast that
+// closes while it holds the focus hands it back to where it came from.
+//
 // ANNOUNCED THROUGH TWO STANDING LIVE REGIONS. A screen reader announces
 // what is ADDED to a live region it already knows, so the region and its
 // two announcers (a polite `status`, an assertive `alert`) are in the DOM
@@ -33,7 +38,7 @@
 // the one its outcome calls for. The visible toast carries no live role of
 // its own (it would be announced twice).
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { onDocumentChange, type CanvasClient } from "@paged-media/client";
 import { useStrings } from "@paged-media/strings";
 
@@ -41,6 +46,7 @@ import { Icon } from "../icons";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
   FEEDBACK_STRINGS as M,
+  FEEDBACK_UNDO_COMMAND,
   isFailure,
   severityOf,
   useFeedbackSnapshot,
@@ -148,6 +154,13 @@ function Toast({ toast }: { toast: FeedbackToast }) {
   const [details, setDetails] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  // The revision the change left the document at, read when the toast
+  // first showed: Undo takes this change back only while it is current.
+  const [changedAt] = useState(now);
+  // Where the focus came from when it entered the toast, to go back to
+  // when the toast closes under it.
+  const cameFrom = useRef<HTMLElement | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const { report, text } = toast;
   // Its time stands still while it is pointed at or holds focus, and runs
   // again with what was left when both are gone.
@@ -159,10 +172,22 @@ function Toast({ toast }: { toast: FeedbackToast }) {
     return () => feedback.releaseToast(id);
   }, [feedback, held, id]);
   const severity = severityOf(report.outcome);
+  const close = () => {
+    const back = cameFrom.current;
+    const had = boxRef.current?.contains(document.activeElement) ?? false;
+    feedback.dismissToast(toast.id);
+    if (had && back?.isConnected) back.focus();
+  };
   const run = (action: FeedbackAction) => {
     feedback.runAction(action);
-    feedback.dismissToast(toast.id);
+    close();
   };
+  const undoable =
+    report.undo === true &&
+    now !== null &&
+    (report.revision
+      ? now === `${report.revision.docId}@${report.revision.revision}`
+      : now === changedAt);
   const actions = [
     ...(report.remedy ? [report.remedy] : []),
     ...(report.actions ?? []),
@@ -184,7 +209,13 @@ function Toast({ toast }: { toast: FeedbackToast }) {
       style={toastStyle}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
+      ref={boxRef}
+      onFocus={(e) => {
+        const from = e.relatedTarget;
+        if (from instanceof HTMLElement && !e.currentTarget.contains(from))
+          cameFrom.current = from;
+        setFocused(true);
+      }}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
       }}
@@ -229,8 +260,23 @@ function Toast({ toast }: { toast: FeedbackToast }) {
               )}
             </div>
           )}
-          {(actions.length > 0 || report.detail) && (
+          {(actions.length > 0 || report.detail || undoable) && (
             <div style={actionsStyle}>
+              {undoable && (
+                <button
+                  type="button"
+                  data-feedback-undo
+                  onClick={() =>
+                    run({
+                      label: strings.t(M.undo),
+                      command: FEEDBACK_UNDO_COMMAND,
+                    })
+                  }
+                  style={actionStyle}
+                >
+                  {strings.t(M.undo)}
+                </button>
+              )}
               {actions.map((a, i) => (
                 <button
                   key={i}
@@ -266,7 +312,7 @@ function Toast({ toast }: { toast: FeedbackToast }) {
           type="button"
           aria-label={strings.t(M.close)}
           data-feedback-close
-          onClick={() => feedback.dismissToast(toast.id)}
+          onClick={close}
           style={closeStyle}
         >
           <Icon name="ui-x" size={12} />

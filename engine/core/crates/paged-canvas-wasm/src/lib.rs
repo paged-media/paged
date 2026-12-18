@@ -697,6 +697,8 @@ mod wasm {
             let mode = model.view_settings().mode;
             // A proof draws the pages without their edge (engine ADR 1306).
             let border = !model.view_settings().proof;
+            // Engine ADR 1391 — the separations plates the screen shows.
+            let plate_key = model.plate_view_key();
 
             // Document space (pt) → surface (device px). Each page sits at
             // its place on the canvas (engine ADR 1011:
@@ -751,9 +753,12 @@ mod wasm {
                     let overprints = mode == paged_canvas::ViewMode::OverprintPreview
                         && paged_compose::draws_overprint(&built_page.list);
                     let pictures = !built_page.list.images.is_empty();
-                    let view = SceneView::for_page(mode, overprints, pictures, k);
+                    let view = match plate_key {
+                        Some(key) => SceneView::plates(key, pictures, k),
+                        None => SceneView::for_page(mode, overprints, pictures, k),
+                    };
                     if self.scene_cache.get((idx, view)).is_none() {
-                        let scene = build_view_scene(built_page, view, border);
+                        let scene = build_view_scene(model, built_page, view, border);
                         self.scene_cache.insert((idx, view), scene);
                     }
                     visible.push((idx, view, x_pt, y_pt));
@@ -1063,40 +1068,10 @@ mod wasm {
         #[cfg(feature = "gpu")]
         fn submit_snapshot(&self, message_json: &str) -> Option<SnapshotJob> {
             let msg: paged_canvas::MainToWorker = serde_json::from_str(message_json).ok()?;
-            let paged_canvas::MainToWorkerKind::RequestSnapshot {
-                page_id,
-                target_width_px,
-                dpi,
-                hide_items,
-                markers,
-                only,
-                clip,
-                format,
-                background,
-                trim,
-                quality,
-                story,
-            } = msg.kind
-            else {
-                return None;
-            };
             // Extensions ADR 338 — `only`, `clip`, `rgba` and a transparent
             // ground are drawn on the CPU rasterizer (the reply then
             // carries straight alpha and the region exactly).
-            let v2 = paged_canvas::SnapshotRequest {
-                page_id: &page_id,
-                target_width_px,
-                dpi,
-                hide: &hide_items,
-                only: &only,
-                clip,
-                format,
-                background,
-                markers,
-                trim,
-                quality,
-                story: story.as_ref(),
-            };
+            let v2 = paged_canvas::SnapshotRequest::of_message(&msg.kind)?;
             if !v2.is_v1() {
                 return None;
             }
@@ -1106,12 +1081,12 @@ mod wasm {
             let seq = msg.seq;
             let (page, dpi) = match paged_canvas::snapshot_page(
                 model,
-                &page_id,
-                target_width_px,
-                dpi,
-                &hide_items,
+                v2.page_id,
+                v2.target_width_px,
+                v2.dpi,
+                v2.hide,
                 &[],
-                markers,
+                v2.markers,
             ) {
                 Ok(found) => found,
                 Err(error) => return Some(SnapshotJob::Failed { seq, error }),
@@ -1140,7 +1115,7 @@ mod wasm {
             Some(SnapshotJob::Pending {
                 seq,
                 pending,
-                page_id,
+                page_id: v2.page_id.clone(),
                 width_px,
                 height_px,
                 layout_generation: page.layout_generation,
@@ -1179,12 +1154,27 @@ mod wasm {
     /// Build page `page`'s screen scene for `view` (editor ADR 287).
     #[cfg(feature = "gpu")]
     fn build_view_scene(
+        model: &paged_canvas::CanvasModel,
         page: &paged_canvas::BuiltPage,
         view: crate::scene_cache::SceneView,
         border: bool,
     ) -> paged_gpu::VelloScene {
         use crate::scene_cache::SceneView;
         match view {
+            // Engine ADR 1391 — the plate view of the page's screen extent.
+            SceneView::Plates(..) => {
+                let extent =
+                    paged_gpu::screen::screen_extent(&page.list, page.width_pt, page.height_pt)
+                        .rect;
+                let list = model.screen_list(&page.list, extent);
+                paged_gpu::SurfacePresenter::build_page_scene_framed(
+                    &list,
+                    page.width_pt,
+                    page.height_pt,
+                    border,
+                    view.scale(),
+                )
+            }
             SceneView::Knockout | SceneView::Pictures(_) => {
                 paged_gpu::SurfacePresenter::build_page_scene_framed(
                     &page.list,

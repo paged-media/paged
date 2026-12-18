@@ -486,6 +486,14 @@ export type {
   TextFieldOccurrence,
   WrapContour,
 } from "./wire.js";
+// `host.document.inkAt` and the plate view's settings (engine ADR 1391).
+export type { DocumentPlateReads } from "./plates.js";
+export type {
+  InkAtPlate,
+  InkAtReading,
+  PlateViewMode,
+  PlateViewSettings,
+} from "./wire.js";
 
 // Engine ADR 1037 — one step of an image frame's filter stack, the item of
 // the `imageAdjustments` value `frameImageAdjustments` carries.

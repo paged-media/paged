@@ -36,13 +36,17 @@
 //   · `locked`: the value shows but cannot be changed here; `owner` names
 //     what holds it (a locked layer, a parent page, the host's profile).
 //   · `mixed`: the targets disagree; `count` of them, when known.
+//
+// An inherited or bound value can carry `reveal`: what shows its definition
+// (the style, the binding) WITHOUT applying anything. A field offers it as
+// "Show {source}" beside the value; the owner decides where it leads.
 
 import { defineMessages, type Strings } from "@paged-media/strings";
 
 export type FieldValueState =
-  | { state: "inherited"; source: string }
+  | { state: "inherited"; source: string; reveal?: () => void }
   | { state: "local"; inherited?: string; source?: string }
-  | { state: "bound"; source: string; record?: string }
+  | { state: "bound"; source: string; record?: string; reveal?: () => void }
   | { state: "unavailable"; reason: string }
   | { state: "locked"; owner: string }
   | { state: "mixed"; count?: number };
@@ -59,6 +63,7 @@ export const FIELD_STATE = defineMessages("fieldState", {
   mixedCount: "Mixed: {count} different values",
   reset: "Reset",
   resetTo: "Reset to {value}",
+  reveal: "Show {source}",
 });
 
 /** The state in words: what a field's description (and its tooltip) says
@@ -93,6 +98,18 @@ export function fieldStateText(
         ? strings.t(FIELD_STATE.mixedCount, { count: s.count })
         : strings.t(FIELD_STATE.mixed);
   }
+}
+
+/** The definition a field's value comes from, shown without applying it:
+ *  the words ("Show Feature title") and the door; null where there is none. */
+export function fieldStateReveal(
+  strings: Pick<Strings, "t">,
+  s: FieldValueState | null | undefined,
+): { label: string; run: () => void } | null {
+  if (!s || (s.state !== "inherited" && s.state !== "bound") || !s.reveal)
+    return null;
+  const run = s.reveal;
+  return { label: strings.t(FIELD_STATE.reveal, { source: s.source }), run };
 }
 
 /** A field in this state takes no edit (it shows, it may be selected and

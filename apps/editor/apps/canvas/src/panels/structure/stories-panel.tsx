@@ -17,174 +17,164 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — Stories (Content mode's left panel). REAL story list +
-// per-story field inspector.
+// Stories (Direct Layout 15.02, with 17.12 Story status folded in, and the
+// host side of the doc module's Story map, 26.06): every story by its
+// opening words, the pages it crosses, its frames and whether it fits —
+// "A single sheet of paper… · pp. 6–9 · 4 frames · 23 words overset" —
+// never "Story 3" and a character count.
 //
-// W3.A2 — `"stories"` is a real document collection on the wire (it
-// joined `CollectionName`), so the panel reads it through
-// `useCollection<StorySummary>("stories")` — the same snapshot
-// discipline (refetch on every Operation push) every other collection
-// panel follows. Each row shows the story's character + paragraph
-// counts and an OVERSET badge (`StorySummary.overset`); clicking sets a
-// content selection at the story's head so the canvas scrolls the caret
-// into view AND opens the per-story FIELD INSPECTOR below the list.
+//   · Show: On spread (the stories with a frame on the spread in view),
+//     All, Overset, Unplaced (in no frame); and a search over the
+//     stories' text. A summary line counts the stories that need space.
+//   · A row puts the caret at the story's head, selects its first frame
+//     and brings it into view, and opens the story's DETAIL in place of
+//     the list (`story-detail.tsx`, loaded on demand): its reading order
+//     frame by frame, its last frame, the words that run past it with
+//     Show overflow and Continue here, Read story (the Story view), and
+//     the story's status (fit, language, reflow; 17.12). Back returns to
+//     the list as it was: the same filter, search and scroll.
 //
-// W2.7 — the field inspector (matrix gaps 9/10). The inspector reads
-// from the SAME `StorySummary` the row binds to — so it stays live on
-// every document change (the collection refetches on
-// mutation/undo/redo/load). The honest read surface for a story on the
-// current wire is four `StorySummary` fields (`selfId`,
-// `characterCount`, `paragraphCount`, `overset`) plus the
-// `requestFrameChain` story→frame read (v38 door, consumed by the
-// row-click select/reveal below). What's still richer than the wire —
-// word count and first-paragraph preview — stays rendered as an HONEST
-// SEAM that names the missing read (these become the W2.7 core
-// follow-ups). Renaming a story has no Operation either (`RenameStory`
-// is absent from the Mutation set), so the inspector is read-only by
-// design.
-//
-// U6 — clicking a row now ALSO element-selects the story's first frame
-// (via `client.frameChain`) and fit-navigates the camera to it, so the
-// panel actually takes you to the story on canvas — in addition to the
-// caret-at-head content selection the text tool drives.
+// The rows' words come from `story-facts.ts`, read per document revision
+// from what the engine answers today; when the engine's StorySummary
+// carries them (EN-2) the reads go and the rows stay.
 
-import { useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 
 import {
   CockpitPanelHeader,
   ComingSoon,
   ListRows,
-  StatusPill,
-  TogglePill,
+  groupSpreads,
   useCamera,
   useCanvasClient,
   useCollection,
   useContentSelection,
+  useCurrentPage,
   useDocument,
   useSelection,
   type ListRowSpec,
 } from "@paged-media/shell";
-import type { ElementId, StorySummary } from "@paged-media/client";
-import { NumberInput } from "@paged-media/ui";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import type {
+  PageSummary,
+  SpreadSummary,
+  StorySummary,
+} from "@paged-media/client";
+import { Segment } from "@paged-media/panel-kit";
+import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
-import { layoutPages, fitCamera } from "../../ui/layout";
 import { useAnimatedCamera } from "../../ui/useAnimatedCamera";
+import {
+  pageRange,
+  summaryKey,
+  useStoryFacts,
+  type StoryFacts,
+} from "./story-facts";
+import { revealStoryStart, type RevealDeps } from "./story-reveal";
 
-const M = defineMessages("app.cockpitStoriesPanel", {
+const StoryDetail = lazy(() =>
+  import("./story-detail").then((m) => ({ default: m.StoryDetail })),
+);
+
+export const STORIES_WORDS = defineMessages("app.cockpitStoriesPanel", {
   stories: "Stories",
   loading: "Loading stories…",
   story: "Story {n}",
-  counts: "{count, plural, one {# char} other {# chars}} · {paragraphs} ¶",
+  empty: "Empty story",
   oversetBadge: "overset",
   noStories: "No stories yet",
   noStoriesBody:
     "This document carries no text stories. Place a text frame and type " +
     "to start one.",
-  oversetSummary:
-    "{count, plural, one {# overset story} other {# overset stories}}",
-  overset: "Overset",
+  needSpace:
+    "{count, plural, one {# story needs space} other {# stories need space}}",
+  show: "Show",
+  onSpread: "On spread",
+  all: "All",
+  oversetFilter: "Overset",
+  unplacedFilter: "Unplaced",
+  find: "Find text in the stories",
+  none: "No story here",
+  page: "p. {page}",
+  pages: "pp. {range}",
+  frames: "{count, plural, one {# frame} other {# frames}}",
   fits: "Fits",
-  storyId: "Story id",
-  characters: "Characters",
-  paragraphs: "Paragraphs",
-  yes: "yes",
-  no: "no",
-  words: "Words",
-  wordsNote:
-    "Word count is not available yet: the editor only knows the character " +
-    "count of a story.",
-  firstParagraph: "First paragraph",
-  firstParagraphNote: "A preview of the story text is not available yet.",
-  footer:
-    "Renaming, approval, and comments land with the collaboration backend " +
-    "— stories cannot be renamed yet.",
-  notAvailable: "not available yet",
-  smartReflow: "Smart text reflow",
-  addPages: "Add pages while overset",
-  maxPages: "Max added pages",
-  default: "Default",
+  oversetWords: "{count, plural, one {# word overset} other {# words overset}}",
+  overset: "Overset",
+  unplaced: "Unplaced",
+  reading: "Reading…",
 });
+const M = STORIES_WORDS;
 
-/** What `revealStoryFrame` acts through: the panel's hooks, handed over. */
-interface RevealDeps {
-  client: ReturnType<typeof useCanvasClient>;
-  handle: ReturnType<typeof useDocument>["handle"];
-  viewportSize: ReturnType<typeof useCamera>["viewportSize"];
-  setElementSelection: ReturnType<typeof useSelection>["setElementSelection"];
-  setElementGeometry: ReturnType<typeof useSelection>["setElementGeometry"];
-  animateCamera: ReturnType<typeof useAnimatedCamera>;
+/** Which stories the list shows. */
+export type StoriesFilter = "spread" | "all" | "overset" | "unplaced";
+
+/** "pp. 6–9 · 4 frames · 23 words overset", or what is known so far. */
+export function storyLine(
+  story: StorySummary,
+  facts: StoryFacts | undefined,
+  strings: Pick<Strings, "t">,
+): string {
+  if (!facts) return strings.t(M.reading);
+  if (facts.frames.length === 0) return strings.t(M.unplaced);
+  const folio = (page: number) =>
+    facts.frames.find((f) => f.page === page)?.folio ?? String(page);
+  const range = pageRange(facts.pages, folio);
+  const parts = [
+    range === null
+      ? null
+      : facts.pages.length > 1
+        ? strings.t(M.pages, { range })
+        : strings.t(M.page, { page: range }),
+    strings.t(M.frames, { count: facts.frames.length }),
+    story.overset
+      ? facts.oversetWords !== null && facts.readFor === summaryKey(story)
+        ? strings.t(M.oversetWords, { count: facts.oversetWords })
+        : strings.t(M.overset)
+      : strings.t(M.fits),
+  ];
+  return parts.filter(Boolean).join(" · ");
 }
 
-/** U6's reveal, outside the component: the React Compiler does not compile
- *  a component with a conditional inside a `try` (ADR 229). */
-async function revealStoryFrame(
-  {
-    client,
-    handle,
-    viewportSize,
-    setElementSelection,
-    setElementGeometry,
-    animateCamera,
-  }: RevealDeps,
-  storyId: string,
-): Promise<void> {
-  try {
-    const links = await client.frameChain(storyId);
-    const first = links[0];
-    if (!first) return;
-    const id: ElementId = { kind: "textFrame", id: first.frameId };
-    const applied = await client.setElementSelection([id], "replace");
-    setElementSelection(applied);
-    const geoms = await client.elementGeometry(applied);
-    setElementGeometry(geoms);
-    // The frame's box on its page: its bounds through its transform.
-    const g = geoms[0];
-    if (!g || !g.pageId || !handle) return;
-    const pageIndex = handle.pageIds.indexOf(g.pageId);
-    if (pageIndex < 0) return;
-    const pageRect = layoutPages(handle.pageSizesPt, handle.pageOriginsPt)[
-      pageIndex
-    ];
-    if (!pageRect) return;
-    const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
-    const corners = [
-      [g.bounds[1], g.bounds[0]],
-      [g.bounds[3], g.bounds[0]],
-      [g.bounds[1], g.bounds[2]],
-      [g.bounds[3], g.bounds[2]],
-    ].map(([x, y]) => [a * x + c * y + tx, b * x + d * y + ty]);
-    const top = Math.min(...corners.map((p) => p[1]));
-    const left = Math.min(...corners.map((p) => p[0]));
-    const bottom = Math.max(...corners.map((p) => p[1]));
-    const right = Math.max(...corners.map((p) => p[0]));
-    const frameRect = {
-      x: pageRect.x + left,
-      y: pageRect.y + top,
-      w: Math.max(right - left, 1),
-      h: Math.max(bottom - top, 1),
-    };
-    const [vw, vh] = viewportSize;
-    if (vw <= 0 || vh <= 0) return;
-    const fit = fitCamera(vw, vh, frameRect);
-    // A small frame would fit at an absurd zoom — cap at 200% and
-    // keep the frame centred (same centring arithmetic as fitCamera).
-    const scale = Math.min(fit.scale, 2);
-    animateCamera(
-      scale === fit.scale
-        ? fit
-        : {
-            scale,
-            tx: (vw - frameRect.w * scale) / 2 - frameRect.x * scale,
-            ty: (vh - frameRect.h * scale) / 2 - frameRect.y * scale,
-          },
-    );
-  } catch {
-    // Select/reveal is additive — swallow and keep the caret click.
+/** Whether `story` belongs under `filter`; `spreadPages` are the 1-based
+ *  pages of the spread in view. */
+export function inFilter(
+  filter: StoriesFilter,
+  story: StorySummary,
+  facts: StoryFacts | undefined,
+  spreadPages: readonly number[],
+): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "overset":
+      return story.overset === true;
+    case "unplaced":
+      return facts !== undefined && facts.frames.length === 0;
+    case "spread":
+      return (
+        facts !== undefined && facts.pages.some((p) => spreadPages.includes(p))
+      );
   }
 }
 
 export function StoriesPanel() {
+  return <StoriesView />;
+}
+
+/** The Stories view. Hosted (the document map's Stories view, 15.04) the
+ *  host's search applies, it can open on a story, and its detail's Back
+ *  can return to the host. */
+export function StoriesView(props: {
+  /** The host's search: given, the view has no title or search field of
+   *  its own. */
+  query?: string;
+  /** Open this story's detail first. */
+  initialStory?: string;
+  /** Back from the detail, when the host takes it ... */
+  onBack?: () => void;
+  /** ... and the view it returns to, named on the Back button. */
+  backTo?: string;
+}) {
   const strings = useStrings();
   const client = useCanvasClient();
   const { handle } = useDocument();
@@ -193,41 +183,40 @@ export function StoriesPanel() {
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
   const stories = useCollection<StorySummary>("stories");
+  const pages = useCollection<PageSummary>("pages");
+  const spreads = useCollection<SpreadSummary>("spreads");
+  const current = useCurrentPage();
+  const facts = useStoryFacts(stories, pages);
 
-  // U6 — resolve the story's frame chain (v38 `requestFrameChain`),
-  // element-select its FIRST frame (the tree-panel selection idiom:
-  // worker-first, then mirror + geometry so overlays key on it), and
-  // reveal the frame by fitting the camera onto its doc-space rect
-  // (page rect from the same vertical-stack layout math the canvas
-  // uses + the frame's page-local bounds). Best-effort: a wire
-  // failure must not break the caret-at-head row click.
-  const revealFirstFrame = (storyId: string) =>
-    revealStoryFrame(
-      {
-        client,
-        handle,
-        viewportSize,
-        setElementSelection,
-        setElementGeometry,
-        animateCamera,
-      },
-      storyId,
-    );
+  const [filter, setFilter] = useState<StoriesFilter>("all");
+  const [ownQuery, setQuery] = useState("");
+  const hosted = props.query !== undefined;
+  const query = props.query ?? ownQuery;
+  // The story whose detail shows in place of the list, and where the
+  // list was scrolled when it opened (Back returns there).
+  const [open, setOpen] = useState<string | null>(props.initialStory ?? null);
+  const [scrollTop, setScrollTop] = useState(0);
+  // The story Back returns from: its row takes the focus again.
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (open !== null || !list) return;
+    list.scrollTop = scrollTop;
+    if (returnTo)
+      list
+        .querySelector<HTMLElement>(`[data-list-row="${CSS.escape(returnTo)}"]`)
+        ?.focus();
+  }, [open, scrollTop, returnTo]);
 
-  // The inspector targets a story by id. Seed from / follow the content
-  // selection so the canvas caret and the inspector agree, but keep a
-  // local mirror so a click selects even when no caret has landed yet.
-  const [inspectedId, setInspectedId] = useState<string | null>(null);
-  // A caret landing in another story inspects it (set while rendering,
-  // when the caret's story changes).
-  const caretStoryId = contentSelection?.storyId;
-  const [followedStoryId, setFollowedStoryId] = useState<
-    string | null | undefined
-  >(null);
-  if (followedStoryId !== caretStoryId) {
-    setFollowedStoryId(caretStoryId);
-    if (caretStoryId) setInspectedId(caretStoryId);
-  }
+  const deps: RevealDeps = {
+    client,
+    handle,
+    viewportSize,
+    setElementSelection,
+    setElementGeometry,
+    animateCamera,
+  };
 
   if (stories === null) {
     return (
@@ -243,43 +232,89 @@ export function StoriesPanel() {
     );
   }
 
-  const activeStoryId = inspectedId ?? contentSelection?.storyId ?? null;
-  const oversetCount = stories.filter((s) => s.overset).length;
-  // The inspected story — looked up by id on EVERY render off the live
-  // collection, so its counts/overset track document edits without a
-  // local copy going stale.
-  const inspected = stories.find((s) => s.selfId === activeStoryId) ?? null;
-  const inspectedIndex = inspected
-    ? stories.findIndex((s) => s.selfId === inspected.selfId)
-    : -1;
+  const openStory = (storyId: string) => {
+    setScrollTop(listRef.current?.scrollTop ?? 0);
+    setOpen(storyId);
+    setContentSelection({ storyId, start: 0, end: 0 });
+    void revealStoryStart(deps, storyId);
+  };
 
-  const rows: ListRowSpec[] = stories.map((s, i) => ({
-    key: s.selfId,
-    icon: "panel-character",
-    primary: strings.t(M.story, { n: i + 1 }),
-    secondary: strings.t(M.counts, {
-      count: s.characterCount,
-      paragraphs: s.paragraphCount,
-    }),
-    // The id stays out of sight (R13): searchable, never printed.
-    searchText: `${strings.t(M.story, { n: i + 1 })} ${s.selfId}`,
-    badge: s.overset
-      ? { label: strings.t(M.oversetBadge), tone: "error" }
-      : undefined,
-    selected: s.selfId === activeStoryId,
-    // Selecting a story = a caret at its head (the same
-    // content-selection the text tool drives) + opens the inspector.
-    // U6: ALSO element-select the chain's first frame and fit the
-    // camera onto it so the click lands you at the story on canvas.
-    onClick: () => {
-      setInspectedId(s.selfId);
-      setContentSelection({ storyId: s.selfId, start: 0, end: 0 });
-      void revealFirstFrame(s.selfId);
-    },
-  }));
+  const opened = open ? stories.find((s) => s.selfId === open) : undefined;
+  if (opened) {
+    return (
+      <div
+        data-stories-panel="detail"
+        style={{ overflowY: "auto", height: "100%" }}
+      >
+        <Suspense
+          fallback={
+            <div className="pg-ui-xs" style={{ padding: "10px 14px" }}>
+              {strings.t(M.reading)}
+            </div>
+          }
+        >
+          <StoryDetail
+            story={opened}
+            facts={facts?.get(opened.selfId)}
+            title={titleOf(opened, facts?.get(opened.selfId), stories, strings)}
+            line={storyLine(opened, facts?.get(opened.selfId), strings)}
+            reveal={deps}
+            backTo={props.onBack ? props.backTo : undefined}
+            onBack={() => {
+              if (props.onBack) return props.onBack();
+              setReturnTo(opened.selfId);
+              setOpen(null);
+            }}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
+  // The 1-based pages of the spread in view.
+  const entry = handle
+    ? groupSpreads(handle.pageIds, spreads).find((e) =>
+        e.pageIndices.includes(current.index),
+      )
+    : undefined;
+  const spreadPages = (entry?.pageIndices ?? []).map((i) => i + 1);
+  const needSpace = stories.filter((s) => s.overset).length;
+  const q = query.trim().toLocaleLowerCase();
+  const caretStory = contentSelection?.storyId ?? null;
+
+  const rows: ListRowSpec[] = stories
+    .filter((s) => inFilter(filter, s, facts?.get(s.selfId), spreadPages))
+    .filter(
+      (s) =>
+        q === "" ||
+        (facts?.get(s.selfId)?.text ?? "").toLocaleLowerCase().includes(q),
+    )
+    .map((s) => {
+      const f = facts?.get(s.selfId);
+      return {
+        key: s.selfId,
+        icon: "panel-character",
+        primary: titleOf(s, f, stories, strings),
+        secondary: storyLine(s, f, strings),
+        badge: s.overset
+          ? { label: strings.t(M.oversetBadge), tone: "error" as const }
+          : undefined,
+        selected: s.selfId === caretStory,
+        chevron: true,
+        onClick: () => openStory(s.selfId),
+      };
+    });
+
+  const filters: Array<[StoriesFilter, string]> = [
+    ["spread", strings.t(M.onSpread)],
+    ["all", strings.t(M.all)],
+    ["overset", strings.t(M.oversetFilter)],
+    ["unplaced", strings.t(M.unplacedFilter)],
+  ];
 
   return (
     <div
+      ref={listRef}
       data-stories-panel="ready"
       style={{
         display: "flex",
@@ -288,319 +323,82 @@ export function StoriesPanel() {
         height: "100%",
       }}
     >
-      <CockpitPanelHeader
-        title={strings.t(M.stories)}
-        action={<span className="pg-mono-meta">{stories.length}</span>}
-      />
+      {hosted ? null : (
+        <CockpitPanelHeader
+          title={strings.t(M.stories)}
+          action={<span className="pg-mono-meta">{stories.length}</span>}
+        />
+      )}
       {stories.length === 0 ? (
         <ComingSoon icon="panel-character" title={strings.t(M.noStories)}>
           {strings.t(M.noStoriesBody)}
         </ComingSoon>
       ) : (
         <>
-          {oversetCount > 0 && (
-            <div
-              data-stories-overset-summary
-              className="pg-ui-xs"
-              style={{
-                margin: "2px 14px 0",
-                color: "var(--status-error)",
-              }}
-            >
-              {strings.t(M.oversetSummary, { count: oversetCount })}
-            </div>
-          )}
-          <div data-story-list>
-            <ListRows rows={rows} />
+          <div
+            role="group"
+            aria-label={strings.t(M.show)}
+            className="flex gap-1 px-3 pt-1"
+            data-stories-filter={filter}
+          >
+            {filters.map(([id, label]) => (
+              <Segment
+                key={id}
+                pressed={filter === id}
+                data-stories-filter-choice={id}
+                className="pg-ui-xs rounded px-2 py-0.5 data-[active=true]:bg-muted"
+                onClick={() => setFilter(id)}
+              >
+                {label}
+              </Segment>
+            ))}
           </div>
-          {inspected && (
-            <StoryInspector
-              story={inspected}
-              index={inspectedIndex >= 0 ? inspectedIndex : 0}
+          {hosted ? null : (
+            <input
+              type="search"
+              aria-label={strings.t(M.find)}
+              placeholder={strings.t(M.find)}
+              data-stories-search=""
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="mx-3 mt-2 h-6 rounded border border-input bg-background px-2 text-xs"
             />
           )}
+          {needSpace > 0 && (
+            <button
+              type="button"
+              data-stories-overset-summary
+              className="pg-ui-xs mx-3 mt-2 border-0 bg-transparent p-0 text-left"
+              style={{ color: "var(--status-error)" }}
+              onClick={() => setFilter("overset")}
+            >
+              {strings.t(M.needSpace, { count: needSpace })}
+            </button>
+          )}
+          <div data-story-list>
+            <ListRows
+              rows={rows}
+              label={strings.t(M.stories)}
+              emptyText={strings.t(M.none)}
+            />
+          </div>
         </>
       )}
     </div>
   );
 }
 
-/** Per-story field inspector (W2.7, gaps 9/10). REAL reads off
- *  `StorySummary`; the richer kit fields are honest seams that name the
- *  missing wire read. */
-function StoryInspector({
-  story,
-  index,
-}: {
-  story: StorySummary;
-  index: number;
-}) {
-  const strings = useStrings();
-  return (
-    <div
-      data-story-inspector={story.selfId}
-      style={{
-        borderTop: "1px solid var(--pg-border)",
-        margin: "4px 0 0",
-        padding: "12px 14px 16px",
-        background: "var(--chrome-panel-bg)",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 9,
-        }}
-      >
-        <span className="pg-label">{strings.t(M.story, { n: index + 1 })}</span>
-        <StatusPill
-          tone={story.overset ? "error" : "ready"}
-          testId="story-overset-status"
-        >
-          {story.overset ? strings.t(M.overset) : strings.t(M.fits)}
-        </StatusPill>
-      </div>
-
-      {/* REAL — the four honest StorySummary fields. */}
-      <Field
-        label={strings.t(M.storyId)}
-        value={story.selfId}
-        mono
-        testId="story-self-id"
-      />
-      <Field
-        label={strings.t(M.characters)}
-        value={String(story.characterCount)}
-        mono
-        testId="story-char-count"
-      />
-      <Field
-        label={strings.t(M.paragraphs)}
-        value={String(story.paragraphCount)}
-        mono
-        testId="story-para-count"
-      />
-      <Field
-        label={strings.t(M.overset)}
-        value={story.overset ? strings.t(M.yes) : strings.t(M.no)}
-        mono
-        testId="story-overset"
-      />
-
-      {/* LIVE (v64) — the story's grow rule (setFlowGrowRule). */}
-      <StoryReflow
-        key={story.selfId}
-        storyId={story.selfId}
-        rule={story.growRule ?? null}
-      />
-
-      {/* HONEST SEAMS — no story-keyed read on the current wire. Each
-          names the read a core follow-up must add. (The frame chain is
-          no longer a seam: `requestFrameChain` is a real story→frame
-          read, consumed by the row-click select/reveal.) */}
-      <div
-        style={{
-          height: 1,
-          background: "var(--pg-border)",
-          margin: "10px 0 9px",
-        }}
-      />
-      <Seam
-        label={strings.t(M.words)}
-        testId="story-seam-words"
-        note={strings.t(M.wordsNote)}
-      />
-      <Seam
-        label={strings.t(M.firstParagraph)}
-        testId="story-seam-preview"
-        note={strings.t(M.firstParagraphNote)}
-      />
-
-      <div
-        className="pg-ui-xs"
-        style={{ marginTop: 11, lineHeight: 1.45 }}
-        data-story-inspector-footer
-      >
-        {strings.t(M.footer)}
-      </div>
-    </div>
-  );
-}
-
-/** One real key/value row in the inspector. */
-function Field({
-  label,
-  value,
-  mono,
-  testId,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-  testId: string;
-}) {
-  return (
-    <div
-      data-story-field={testId}
-      style={{
-        display: "flex",
-        alignItems: "baseline",
-        justifyContent: "space-between",
-        gap: 12,
-        padding: "2px 0",
-      }}
-    >
-      <span className="pg-ui-xs" style={{ whiteSpace: "nowrap" }}>
-        {label}
-      </span>
-      <span
-        className={mono ? "pg-value" : undefined}
-        data-story-field-value={testId}
-        style={{
-          fontSize: 11.5,
-          fontFamily: mono ? "var(--font-mono)" : "var(--font-sans)",
-          color: "var(--pg-fg)",
-          textAlign: "right",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          minWidth: 0,
-        }}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-/** An honest seam row — the field the kit's inspector wants, marked as
- *  awaiting a named wire read rather than guessed. `title` carries the
- *  missing-read note for the hover + screen readers. */
-function Seam({
-  label,
-  note,
-  testId,
-}: {
-  label: string;
-  note: string;
-  testId: string;
-}) {
-  const strings = useStrings();
-  return (
-    <div
-      data-story-seam={testId}
-      title={note}
-      style={{
-        display: "flex",
-        alignItems: "baseline",
-        justifyContent: "space-between",
-        gap: 12,
-        padding: "2px 0",
-      }}
-    >
-      <span className="pg-ui-xs" style={{ whiteSpace: "nowrap" }}>
-        {label}
-      </span>
-      <span
-        className="pg-ui-xs"
-        style={{ fontStyle: "italic", color: "var(--pg-muted-fg)" }}
-      >
-        {strings.t(M.notAvailable)}
-      </span>
-    </div>
-  );
-}
-
-/** The story's grow rule as the controls edit it. */
-interface GrowRuleState {
-  grow: boolean;
-  maxPages: number | null;
-}
-
-/**
- * Protocol 64 — Smart Text Reflow for ONE story (`setFlowGrowRule`,
- * ADR 026). With the rule on, the renderer adds generated
- * pages after the chain's last frame while the story oversets and drops
- * them when they empty — derived at layout, so the op carries only the
- * rule. InDesign keeps this as a document preference; the engine scopes
- * it per story, which is why it lives in the story inspector.
- *
- * Committing a max turns the rule on with that cap (InDesign has no
- * separate "on" step for a limit either).
- *
- * The controls show the rule as the model holds it: `StorySummary.growRule`
- * of the stories collection, which follows every edit, undo and redo
- * (PN-111: they showed only what this session last wrote, an "unknown"
- * seam that outlived its gap). No rule is off.
- */
-function StoryReflow({
-  storyId,
-  rule: held,
-}: {
-  storyId: string;
-  rule: { grow: boolean; maxPages?: number | null } | null;
-}) {
-  const strings = useStrings();
-  const client = useCanvasClient();
-  const rule: GrowRuleState = {
-    grow: held?.grow ?? false,
-    maxPages: held?.maxPages ?? null,
-  };
-
-  const write = (next: GrowRuleState) => {
-    void client
-      .mutate({
-        op: "setFlowGrowRule",
-        args: { storyId, grow: next.grow, maxPages: next.maxPages },
-      })
-      .catch(() => {});
-  };
-
-  return (
-    <div data-story-reflow={storyId} style={{ marginTop: 10 }}>
-      <div className="pg-label" style={{ marginBottom: 4 }}>
-        {strings.t(M.smartReflow)}
-      </div>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          padding: "4px 0",
-        }}
-      >
-        <span className="pg-ui-xs">{strings.t(M.addPages)}</span>
-        <TogglePill
-          testId="story-reflow-grow"
-          checked={rule.grow}
-          onToggle={(grow) => write({ grow, maxPages: rule.maxPages })}
-        />
-      </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 96px",
-          alignItems: "center",
-          gap: 12,
-          padding: "2px 0",
-        }}
-      >
-        <span className="pg-ui-xs">{strings.t(M.maxPages)}</span>
-        <NumberInput
-          value={rule.maxPages}
-          unsetText={strings.t(M.default)}
-          min={1}
-          precision={0}
-          onChange={() => {}}
-          onCommit={(n) =>
-            write({ grow: true, maxPages: Math.max(1, Math.round(n)) })
-          }
-          aria-label="story-reflow-max-pages"
-        />
-      </div>
-    </div>
-  );
+/** A story's name in the list: its opening words; "Story n" until they
+ *  are read; "Empty story" for none. */
+function titleOf(
+  story: StorySummary,
+  facts: StoryFacts | undefined,
+  all: readonly StorySummary[],
+  strings: Pick<Strings, "t">,
+): string {
+  if (facts?.excerpt) return facts.excerpt;
+  if (facts?.excerpt === "") return strings.t(M.empty);
+  return strings.t(M.story, {
+    n: all.findIndex((s) => s.selfId === story.selfId) + 1,
+  });
 }

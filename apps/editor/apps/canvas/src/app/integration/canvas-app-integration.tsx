@@ -55,13 +55,14 @@ import { useTextReveal } from "./use-text-reveal";
 import { usePageGoTo } from "./use-page-go-to";
 import { usePageNavigator } from "./use-page-navigator";
 import { registerCanvasCommands } from "../register-commands";
+import { HostControls } from "../../control-bar/host-controls";
 import { registerSearchProviders } from "../../search/register";
 
 /**
  * Canvas-app integration: legacy keyboard + camera + text-editing
  * hooks that read from the shell contexts but key off canvas
- * specifics (page rect math, IDML mutation API). Renders nothing —
- * mounted inside PagedShell as a side-effect-only child.
+ * specifics (page rect math, IDML mutation API). Mounted inside
+ * PagedShell as a side-effect-only child: it draws nothing of its own.
  */
 export function CanvasAppIntegration() {
   const instance = useEditorInstance();
@@ -99,7 +100,7 @@ export function CanvasAppIntegration() {
   useRememberLastDocument();
   useReopenLastDocument();
 
-  useHostWiring(instance, registries);
+  useHostWiring(instance, registries, client);
   useJournalWiring(instance, registries, client, handle);
   // ADR-012 Tier 1 — the MENU path of the undo routing (the controller
   // owns the keyboard chords): while a modal context declares undo
@@ -252,5 +253,7 @@ export function CanvasAppIntegration() {
     return () => registration.dispose();
   }, [registries, client]);
 
-  return null;
+  // Editor ADR 1254 — the host's controls of the Direct Layout bar, and
+  // its shared style preview while a review is open (09.20).
+  return <HostControls registries={registries} />;
 }

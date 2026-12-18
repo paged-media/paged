@@ -103,10 +103,11 @@ test.describe("W2.12 — Document Map", () => {
   });
 });
 
-// W2.7 — per-page STATUS CHIPS (matrix gaps 2–4). The missing-links
-// chip is REAL per-page (host frame → elementGeometry → page); overset /
-// missing-fonts are honest doc-level seam chips where the wire can't
-// attribute per page.
+// W2.7 — per-page STATUS CHIPS (matrix gaps 2–4), each on the page it is
+// about: a missing link on its host frame's page (host frame →
+// elementGeometry → page), an overset story on the page its text runs out
+// on (the publication issues). What belongs to no page (a missing font)
+// is on no row: the publication summary holds it (Direct Layout 15.04).
 
 /** Read the live `links` collection straight off the wire. */
 async function wireMissingLinks(page: Page): Promise<number> {
@@ -153,7 +154,7 @@ test.describe("W2.7 — Document Map per-page chips", () => {
     ).toHaveAttribute("data-selected", "true");
   });
 
-  test("AC-DOCMAP-CHIP-2 — overset fixture shows an honest doc-level seam chip, not a per-page claim @feat:editor-shell.panels.document-map @level:edge", async ({
+  test("AC-DOCMAP-CHIP-2 — overset fixture: the overset story on the row of the page its text runs out on, never a doc-level seam @feat:editor-shell.panels.document-map @level:edge", async ({
     page,
   }) => {
     await openCanvas(page);
@@ -161,26 +162,23 @@ test.describe("W2.7 — Document Map per-page chips", () => {
     const panel = page.locator("[data-document-map-panel]");
     await expect(panel).toBeVisible();
 
-    // The seam chip is dashed + doc-level (it carries the missing-read
-    // note in its title), and it must NOT masquerade as a real link
-    // chip — overset can't be attributed per page over the wire.
-    const seam = panel.locator('[data-page-chip="overset-seam"]');
-    await expect(seam).toHaveCount(1);
-    await expect(seam).toContainText("doc-level");
-    await expect(seam).toHaveAttribute(
-      "title",
-      /cannot be traced to a page yet/,
+    // The chip is on a page's row and says what it is; a click selects
+    // the frame where the text runs out.
+    const chip = panel.locator('[data-page-chip="overset"]').first();
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText("overset");
+    await expect(panel.locator('[data-page-chip="overset-seam"]')).toHaveCount(
+      0,
     );
+    await expect(panel).not.toContainText("doc-level");
   });
 
-  test("AC-DOCMAP-CHIP-3 — no missing LINKS ⇒ no real missing-links chip (only honest seams remain) @feat:editor-shell.panels.document-map @level:edge", async ({
+  test("AC-DOCMAP-CHIP-3 — no missing LINKS ⇒ no missing-links chip @feat:editor-shell.panels.document-map @level:edge", async ({
     page,
   }) => {
-    // geometry-groups carries NO missing links on the wire, so the REAL
-    // per-page missing-links chip must be absent. (Its fonts resolve via
-    // a fallback in the headless test env, so the honest doc-level
-    // fonts-seam may still appear — that's correct reporting, not a
-    // per-page claim; the assertion below is scoped to the real chip.)
+    // geometry-groups carries NO missing links on the wire, so the
+    // per-page missing-links chip must be absent. (A missing font is on
+    // no row: the publication summary counts it.)
     await openCanvas(page);
     await loadFixtureReact(page, FIXTURE);
     const panel = page.locator("[data-document-map-panel]");

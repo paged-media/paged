@@ -40,6 +40,12 @@
 //     expanding it again shows the same rows once (rows are keyed by id).
 //   · A filter shows the matching rows and their ancestors; the selection
 //     is kept while the filter hides it, and shows again when it clears.
+//   · When the active row goes away (its node was deleted), the row that
+//     takes its place becomes active, not the first one: a reader goes on
+//     where the deleted row was.
+//   · A host adds its own keys (a row menu, Delete, an edit) through
+//     `onRowKeyDown`, and moves the active row (`activate`): the tree keeps
+//     the focus and the arrows.
 
 import * as React from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -81,7 +87,8 @@ export interface TreeRow<N extends TreeNode = TreeNode> {
  * Flatten parent-id nodes depth-first, in source order. Orphans (an
  * unknown parent) and nodes in a cycle go under one group at the end,
  * `ORPHAN_GROUP_ID`, named `orphanLabel`; it is absent when there are
- * none.
+ * none. An orphan keeps its own members under it (a group of objects on no
+ * layer is still a group); the nodes of a cycle sit in it flat.
  */
 export function buildTreeRows<N extends TreeNode>(
   nodes: readonly N[],
@@ -99,9 +106,9 @@ export function buildTreeRows<N extends TreeNode>(
     if (bucket) bucket.push(n);
     else children.set(n.parentId, [n]);
   }
-  const out: TreeRow<N>[] = [];
   const placed = new Set<string>();
   const walk = (
+    into: TreeRow<N>[],
     siblings: readonly N[],
     depth: number,
     parentId: string | null,
@@ -110,7 +117,7 @@ export function buildTreeRows<N extends TreeNode>(
       if (placed.has(n.id)) return;
       placed.add(n.id);
       const kids = (children.get(n.id) ?? []).filter((k) => !placed.has(k.id));
-      out.push({
+      into.push({
         id: n.id,
         node: n,
         label: n.label,
@@ -120,15 +127,31 @@ export function buildTreeRows<N extends TreeNode>(
         posInSet: i + 1,
         setSize: siblings.length,
       });
-      if (kids.length > 0) walk(kids, depth + 1, n.id);
+      if (kids.length > 0) walk(into, kids, depth + 1, n.id);
     });
   };
+  const out: TreeRow<N>[] = [];
   const roots = children.get(null) ?? [];
-  walk(roots, 0, null);
-  // What the walk could not reach sits in a cycle: unattached as well.
-  for (const n of nodes)
-    if (!placed.has(n.id) && !orphans.includes(n)) orphans.push(n);
-  if (orphans.length > 0) {
+  walk(out, roots, 0, null);
+  // The orphans, each with what hangs under it.
+  const group: TreeRow<N>[] = [];
+  walk(group, orphans, 1, ORPHAN_GROUP_ID);
+  // What no walk could reach sits in a cycle: unattached as well, flat.
+  const cyclic = nodes.filter((n) => !placed.has(n.id));
+  for (const n of cyclic) {
+    placed.add(n.id);
+    group.push({
+      id: n.id,
+      node: n,
+      label: n.label,
+      depth: 1,
+      parentId: ORPHAN_GROUP_ID,
+      hasChildren: false,
+      posInSet: 0,
+      setSize: 0,
+    });
+  }
+  if (group.length > 0) {
     // The group is one more root.
     for (const r of out) if (r.depth === 0) r.setSize = roots.length + 1;
     out.push({
@@ -141,19 +164,12 @@ export function buildTreeRows<N extends TreeNode>(
       posInSet: roots.length + 1,
       setSize: roots.length + 1,
     });
-    orphans.forEach((n, i) => {
-      placed.add(n.id);
-      out.push({
-        id: n.id,
-        node: n,
-        label: n.label,
-        depth: 1,
-        parentId: ORPHAN_GROUP_ID,
-        hasChildren: false,
-        posInSet: i + 1,
-        setSize: orphans.length,
-      });
+    const top = group.filter((r) => r.parentId === ORPHAN_GROUP_ID);
+    top.forEach((r, i) => {
+      r.posInSet = i + 1;
+      r.setSize = top.length;
     });
+    out.push(...group);
   }
   return out;
 }
@@ -282,6 +298,15 @@ export interface VirtualTreeProps<N extends TreeNode> {
   attr?: string;
   /** Classes on the tree (its place in a `fill` layout). */
   className?: string;
+  /** The orphan group's name (default "Unattached items"). */
+  orphanLabel?: string;
+  /** A key the tree does not handle itself, on the active row: the host's
+   *  own keys (a row menu, Delete, an edit). The host calls
+   *  `preventDefault` on what it takes. */
+  onRowKeyDown?: (e: React.KeyboardEvent<HTMLElement>, row: TreeRow<N>) => void;
+  /** Make this row active (its ancestors opened, scrolled into view): a
+   *  new object each time, so the same row can be asked for again. */
+  activate?: { readonly id: string } | null;
 }
 
 const domId = (base: string, id: string) =>
@@ -306,7 +331,10 @@ export function VirtualTree<N extends TreeNode>(
   const [expanded, setExpandedMap] = React.useState<
     ReadonlyMap<string, boolean>
   >(() => new Map());
-  const [activeId, setActiveId] = React.useState<string | null>(null);
+  const [activeId, setActiveIdState] = React.useState<string | null>(null);
+  // Where the active row was last seen: the row that takes its place when
+  // it goes away.
+  const [activeAt, setActiveAt] = React.useState(0);
   const height =
     typeof props.height === "number"
       ? props.height
@@ -316,7 +344,10 @@ export function VirtualTree<N extends TreeNode>(
           ? FALLBACK_ROWS * rowHeight
           : 320;
 
-  const rows = buildTreeRows(props.nodes, strings.t(M.unattached));
+  const rows = buildTreeRows(
+    props.nodes,
+    props.orphanLabel ?? strings.t(M.unattached),
+  );
   const byId = new Map(rows.map((r) => [r.id, r]));
   const opensByDefault = (id: string): boolean => {
     const node = byId.get(id)?.node;
@@ -359,19 +390,50 @@ export function VirtualTree<N extends TreeNode>(
       isExpanded(id),
     );
     if (open !== expanded) setExpandedMap(open);
-    setActiveId(firstSelected);
+    setActiveIdState(firstSelected);
     const index = visibleTreeRows(
       rows,
       (id) => isExpanded(id, open),
       matches,
     ).findIndex((r) => r.id === firstSelected);
-    if (index >= 0)
+    if (index >= 0) {
+      setActiveAt(index);
       setScrollTop(scrollToShowRow(index, scrollTop, height, rowHeight));
+    }
   }
 
-  // The active row: the one set, else the selection, else the first.
+  // A row the host asks for: the same reveal.
+  const [seenActivate, setSeenActivate] = React.useState<{
+    readonly id: string;
+  } | null>(null);
+  if (
+    props.activate != null &&
+    props.activate !== seenActivate &&
+    byId.has(props.activate.id)
+  ) {
+    const id = props.activate.id;
+    setSeenActivate(props.activate);
+    const open = revealPath(expanded, parentOf, id, (p) => isExpanded(p));
+    if (open !== expanded) setExpandedMap(open);
+    setActiveIdState(id);
+    const index = visibleTreeRows(
+      rows,
+      (r) => isExpanded(r, open),
+      matches,
+    ).findIndex((r) => r.id === id);
+    if (index >= 0) {
+      setActiveAt(index);
+      setScrollTop(scrollToShowRow(index, scrollTop, height, rowHeight));
+    }
+  }
+
+  // The active row: the one set; when that one went away, the row that
+  // took its place; else the selection, else the first.
   const active =
     (activeId !== null && indexOf.has(activeId) ? activeId : null) ??
+    (activeId !== null && !byId.has(activeId) && visible.length > 0
+      ? visible[Math.min(activeAt, visible.length - 1)]!.id
+      : null) ??
     (firstSelected !== null && indexOf.has(firstSelected)
       ? firstSelected
       : null) ??
@@ -416,9 +478,10 @@ export function VirtualTree<N extends TreeNode>(
 
   /** Make `id` the active row and scroll it into the viewport. */
   const activate = (id: string) => {
-    setActiveId(id);
+    setActiveIdState(id);
     const i = indexOf.get(id);
     if (i === undefined) return;
+    setActiveAt(i);
     setScrollTop((top) => scrollToShowRow(i, top, height, rowHeight));
   };
   const setExpanded = (id: string, open: boolean) => {
@@ -432,7 +495,7 @@ export function VirtualTree<N extends TreeNode>(
       active !== null &&
       ancestorsOf(active).some((a) => a.id === id)
     )
-      setActiveId(id);
+      activate(id);
   };
   const modeOf = (e: {
     shiftKey: boolean;
@@ -492,7 +555,9 @@ export function VirtualTree<N extends TreeNode>(
     if (handled) {
       e.preventDefault();
       e.stopPropagation();
+      return;
     }
+    props.onRowKeyDown?.(e, row);
   };
 
   const first = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
@@ -567,7 +632,8 @@ export function VirtualTree<N extends TreeNode>(
               data-active={row.id === active ? "true" : undefined}
               onClick={(e) => {
                 ref.current?.focus();
-                setActiveId(row.id);
+                setActiveIdState(row.id);
+                setActiveAt(index);
                 if (selectable) select(row, modeOf(e));
               }}
               style={{

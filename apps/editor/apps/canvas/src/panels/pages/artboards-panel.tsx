@@ -72,6 +72,7 @@ import {
   useDocumentUnit,
 } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { M as PANEL_TITLES } from "../panel-titles";
 
 import { downloadBytes } from "../../document/shell-file-saver";
 import { fitCamera, layoutPages } from "../../ui/layout";
@@ -310,6 +311,7 @@ export function ArtboardsPanel() {
             onSelect={select}
           />
           <ListRows
+            label={strings.t(PANEL_TITLES.artboards)}
             rows={boards.map((b) => ({
               key: b.pageId,
               icon: "tool-artboard",

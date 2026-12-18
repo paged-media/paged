@@ -17,10 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Generate Image (paged.generate-image, editor ADR 313): a prompt fills an
-// image frame of ANY page, or a new frame made for it, through the ML doors
-// (the SDK's fake provider here: no model runs), as ONE undo step. A refusal
-// is the registry's own sentence and changes nothing.
+// Generate Image (paged.generate-image, editor ADR 313; Direct Layout
+// 18.08): a prompt makes a preview through the ML doors (the SDK's fake
+// provider here: no model runs) and writes nothing; Replace picture fills
+// the frame, Place in new frame makes one, each as ONE undo step. The
+// destination is fixed when the preview starts, and a selection that moves
+// on is asked about before anything is placed. A refusal is the registry's
+// own sentence and changes nothing.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { deflateSync } from "node:zlib";
@@ -47,7 +50,12 @@ import { setMlService } from "../../src/ml/scope";
 import { MlService } from "../../src/ml/service";
 import { GenerateImagePanel } from "../../src/panels/ml/generate-image-panel";
 import { ORIGIN, fixtureFetch } from "../unit/ml/kit";
-import { richScene } from "./fixtures";
+import {
+  apply,
+  richScene,
+  type RichScene,
+  type SceneBuilder,
+} from "./fixtures";
 import { mountPanel, unmountAll } from "./harness";
 import { crc32 } from "@paged-media/helpers";
 
@@ -142,6 +150,37 @@ async function mount(opts: { provider?: boolean } = {}) {
   return { h, svc, provider };
 }
 
+/** Eight pages, a picture frame on page 7 and one on page 8. */
+type Spread = RichScene & {
+  pages: string[];
+  on7: { kind: "rectangle"; id: string };
+  on8: { kind: "rectangle"; id: string };
+};
+const eightPages: SceneBuilder<Spread> = async (ctx) => {
+  const s = await richScene(ctx);
+  const pages = [...ctx.handle.pageIds];
+  while (pages.length < 8) {
+    const r = await apply(ctx.client, {
+      op: "insertPage",
+      args: { afterPageId: pages[pages.length - 1]!, masterId: null },
+    } as never);
+    pages.push(r.createdPages![0]!);
+  }
+  const frame = async (pageId: string) =>
+    (
+      await apply(ctx.client, {
+        op: "insertFrame",
+        args: { pageId, bounds: [72, 72, 327, 412] },
+      } as never)
+    ).createdId as unknown as { kind: "rectangle"; id: string };
+  return {
+    ...s,
+    pages,
+    on7: await frame(pages[6]!),
+    on8: await frame(pages[7]!),
+  };
+};
+
 const q = (root: Element, sel: string) =>
   root.querySelector(sel) as HTMLElement | null;
 
@@ -171,13 +210,21 @@ describe("Generate image panel [editor-shell.generate-image]", () => {
     covers("panel:paged.generate-image");
     const { h, provider } = await mount();
     await h.select([h.scene.rect]);
+    await settle();
     expect(await hasImage(h, h.scene.rect)).toBe(false);
-    expect(q(h.root, "[data-generate-target]")!.dataset["generateTarget"]).toBe(
-      "frame",
-    );
+    expect(
+      q(h.root, "[data-generate-destination]")!.dataset["generateDestination"],
+    ).toBe(`rectangle:${String(h.scene.rect.id)}`);
     await typePrompt(h.root, "a lighthouse");
     const from = h.mark();
     await act(async () => q(h.root, '[data-action="generate-image"]')!.click());
+    await settle();
+    // A preview, and nothing written yet.
+    expect(q(h.root, "[data-generate-preview]")).not.toBeNull();
+    expect(h.mutations(from)).toEqual([]);
+    await act(async () =>
+      q(h.root, '[data-action="generate-replace"]')!.click(),
+    );
     await settle();
     const mutations = h.mutations(from);
     expect(mutations.map((m) => m.op)).toEqual(["replaceImageBytes"]);
@@ -201,12 +248,18 @@ describe("Generate image panel [editor-shell.generate-image]", () => {
     covers("panel:paged.generate-image");
     const { h } = await mount();
     await h.select([]);
-    expect(q(h.root, "[data-generate-target]")!.dataset["generateTarget"]).toBe(
-      "new",
-    );
+    await settle();
+    expect(
+      q(h.root, "[data-generate-destination]")!.dataset["generateDestination"],
+    ).toMatch(/^page:/);
     await typePrompt(h.root, "a red door");
     const from = h.mark();
     await act(async () => q(h.root, '[data-action="generate-image"]')!.click());
+    await settle();
+    expect(h.mutations(from)).toEqual([]);
+    // No frame to replace: only Place.
+    expect(q(h.root, '[data-action="generate-replace"]')).toBeNull();
+    await act(async () => q(h.root, '[data-action="generate-place"]')!.click());
     await settle();
     expect(h.mutations(from).map((m) => m.op)).toEqual(["batch"]);
     const created = h.paged.selection.elementSelection;
@@ -229,6 +282,13 @@ describe("Generate image panel [editor-shell.generate-image]", () => {
     const alert = q(h.root, '[role="alert"]')!;
     expect(alert.textContent).toContain(mlUnavailable("generate"));
     expect(await hasImage(h, h.scene.rect)).toBe(false);
+    // The model was said to be missing before, and the prompt is kept.
+    expect(q(h.root, "[data-generate-model]")!.dataset["generateModel"]).toBe(
+      "missing",
+    );
+    expect(
+      (q(h.root, "[data-generate-prompt]") as HTMLTextAreaElement).value,
+    ).toBe("anything");
   });
 
   test("an empty prompt cannot be sent", async () => {
@@ -261,5 +321,91 @@ describe("Generate image panel [editor-shell.generate-image]", () => {
     });
     expect(h.mutations(from).map((m) => m.op)).toEqual(["replaceImageBytes"]);
     expect(await hasImage(h, h.scene.rect)).toBe(true);
+  });
+});
+
+describe("Generate image: the destination (Direct Layout 18.08)", () => {
+  test("DL-18.08 — Start a preview on page 7 and select a frame on page 8 before it finishes. Neither frame changes until the designer confirms the destination and places the result", async () => {
+    covers("panel:paged.generate-image");
+    const { svc } = service({ provider: true });
+    // The model answers when the test lets it.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const generate = svc.generateImage.bind(svc);
+    svc.generateImage = async (r, o) => {
+      await gate;
+      return generate(r, o);
+    };
+    const scope = createEditorScope();
+    setMlService(scope, svc);
+    const h = await mountPanel(GenerateImagePanel, {
+      id: "paged.generate-image",
+      scene: eightPages,
+      scope,
+    });
+    const { on7, on8 } = h.scene;
+    const key = (id: { kind: string; id: string }) => `${id.kind}:${id.id}`;
+    const destination = () =>
+      q(h.root, "[data-generate-destination]")!.dataset["generateDestination"];
+
+    await h.select([on7 as never]);
+    await settle();
+    expect(destination()).toBe(key(on7));
+    expect(q(h.root, "[data-generate-model]")!.dataset["generateModel"]).toBe(
+      "ready",
+    );
+    expect(q(h.root, "[data-generate-destination]")!.textContent).toContain(
+      "page 7",
+    );
+    await typePrompt(h.root, "red accordion-folded paper");
+    const from = h.mark();
+    await act(async () => q(h.root, '[data-action="generate-image"]')!.click());
+    await settle();
+    // Still generating: the designer selects the frame on page 8.
+    expect(q(h.root, '[data-action="generate-cancel"]')).not.toBeNull();
+    await h.select([on8 as never]);
+    await settle();
+    // The preview keeps the destination it started with.
+    expect(destination()).toBe(key(on7));
+    expect(q(h.root, "[data-generate-moved]")).not.toBeNull();
+    release();
+    await settle();
+    await settle();
+    expect(q(h.root, "[data-generate-preview]")).not.toBeNull();
+    expect(q(h.root, "[data-generate-preview]")!.textContent).toContain(
+      "page 7",
+    );
+    // Neither destination is confirmed: nothing can be placed.
+    const replace = () =>
+      q(h.root, '[data-action="generate-replace"]') as HTMLButtonElement | null;
+    const place = () =>
+      q(h.root, '[data-action="generate-place"]') as HTMLButtonElement;
+    expect(place().disabled).toBe(true);
+    expect(replace()).toBeNull();
+    expect(h.mutations(from)).toEqual([]);
+    expect(await hasImage(h, on7 as never)).toBe(false);
+    expect(await hasImage(h, on8 as never)).toBe(false);
+
+    // The designer confirms the frame on page 8: still nothing written.
+    await act(async () =>
+      q(h.root, '[data-generate-confirm="current"]')!.click(),
+    );
+    await settle();
+    expect(h.mutations(from)).toEqual([]);
+    expect(replace()!.disabled).toBe(false);
+
+    // And places the result: one write, into page 8's frame only.
+    await act(async () => replace()!.click());
+    await settle();
+    const writes = h.mutations(from);
+    expect(writes.map((m) => m.op)).toEqual(["replaceImageBytes"]);
+    expect((writes[0] as { args: { elementId: string } }).args.elementId).toBe(
+      on8.id,
+    );
+    expect(await hasImage(h, on8 as never)).toBe(true);
+    expect(await hasImage(h, on7 as never)).toBe(false);
+    expect(q(h.root, "[data-generate-status]")!.dataset["generateStatus"]).toBe(
+      "done",
+    );
   });
 });

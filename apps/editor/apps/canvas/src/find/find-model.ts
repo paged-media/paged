@@ -24,7 +24,12 @@
 // for the results list. No React, no client: the dialog, the results
 // panel and the commands share it, and the unit tests read it directly.
 
-import type { FindHit, FindMode, FindSpec } from "@paged-media/client";
+import type {
+  FindHit,
+  FindMode,
+  FindSpec,
+  Mutation,
+} from "@paged-media/client";
 
 /** What the user set in the dialog or the results panel. */
 export interface FindOptions {
@@ -256,6 +261,162 @@ export function contextParts(
  *  `\n` is one offset, as a paragraph break is). */
 export function byteLength(s: string): number {
   return utf8.encode(s).length;
+}
+
+// ------------------------------------------------- eligibility (17.06)
+
+/** Why a change passes a hit by (engine ADR 1390): its frame or layer is
+ *  locked or hidden, its frame is on a master page, or it is past the
+ *  laid-out end of an overset story. */
+export type SkipReason = NonNullable<FindHit["skip"]>;
+
+export const SKIP_REASONS: readonly SkipReason[] = [
+  "locked",
+  "hidden",
+  "parent",
+  "overset",
+];
+
+/** A change takes this hit. */
+export function isEligible(hit: Pick<FindHit, "skip">): boolean {
+  return !hit.skip;
+}
+
+/** How many hits a change takes, and how many it passes by, per reason. */
+export function eligibility(
+  hits: readonly Pick<FindHit, "skip">[],
+): { editable: number } & Record<SkipReason, number> {
+  const out = { editable: 0, locked: 0, hidden: 0, parent: 0, overset: 0 };
+  for (const h of hits) {
+    if (h.skip) out[h.skip] += 1;
+    else out.editable += 1;
+  }
+  return out;
+}
+
+/** The ops that replace ONE hit: delete it, put the replacement in, and the
+ *  replace-with styles over it. `text` is the replacement as it resolves
+ *  (`replacementFor`). */
+export function replaceOps(
+  hit: FindHit,
+  text: string,
+  options: Pick<FindOptions, "replaceParagraphStyle" | "replaceCharacterStyle">,
+): Mutation[] {
+  const ops: Mutation[] = [
+    {
+      op: "deleteRange",
+      args: { storyId: hit.storyId, start: hit.start, end: hit.end },
+    },
+  ];
+  if (text) {
+    ops.push({
+      op: "insertText",
+      args: { storyId: hit.storyId, offset: hit.start, text },
+    });
+  }
+  for (const [style, scope] of [
+    [options.replaceParagraphStyle, "paragraph"],
+    [options.replaceCharacterStyle, "character"],
+  ] as const) {
+    if (style && text) {
+      ops.push({
+        op: "applyStyle",
+        args: {
+          storyId: hit.storyId,
+          start: hit.charStart,
+          end: hit.charStart + [...text].length,
+          style,
+          scope,
+        },
+      });
+    }
+  }
+  return ops;
+}
+
+/**
+ * Replace every eligible hit and none other, as one batch (one undo step):
+ * each story's hits from its end backwards, so a replacement never moves
+ * the offsets of a hit still to come. Null when a replacement cannot be
+ * put into text (`^m`) or nothing is eligible.
+ */
+export function replaceEligibleOps(
+  hits: readonly FindHit[],
+  options: Pick<
+    FindOptions,
+    "replace" | "mode" | "replaceParagraphStyle" | "replaceCharacterStyle"
+  >,
+): Mutation[] | null {
+  const take = hits
+    .filter(isEligible)
+    .slice()
+    .sort((a, b) =>
+      a.storyId === b.storyId
+        ? b.start - a.start
+        : a.storyId.localeCompare(b.storyId),
+    );
+  if (take.length === 0) return null;
+  const ops: Mutation[] = [];
+  for (const hit of take) {
+    const text = replacementFor(options.replace, hit, options.mode);
+    if (text === null) return null;
+    ops.push(...replaceOps(hit, text, options));
+  }
+  return ops;
+}
+
+/** One page's hits, for the results list. */
+export interface HitGroup {
+  /** The page; null for hits on no page (overset, or a story with no
+   *  frame on a page). */
+  pageId: string | null;
+  /** 1-based position of the page in the document; null without one. */
+  position: number | null;
+  /** The hits' indices in the store's list (story order). */
+  hits: number[];
+}
+
+/** The hits by page, in page order; hits on no page last. */
+export function groupByPage(
+  hits: readonly Pick<FindHit, "pageId">[],
+  pageIds: readonly string[],
+): HitGroup[] {
+  const groups = new Map<string | null, HitGroup>();
+  hits.forEach((h, i) => {
+    const pageId = h.pageId ?? null;
+    const at = pageId === null ? -1 : pageIds.indexOf(pageId);
+    const key = at < 0 ? null : pageId;
+    let g = groups.get(key);
+    if (!g) {
+      g = { pageId: key, position: at < 0 ? null : at + 1, hits: [] };
+      groups.set(key, g);
+    }
+    g.hits.push(i);
+  });
+  return [...groups.values()].sort(
+    (a, b) => (a.position ?? Infinity) - (b.position ?? Infinity),
+  );
+}
+
+/**
+ * The hit that stands for `anchor` after the hits were read again: the
+ * same range, else the same text in the same paragraph of the same story,
+ * else -1. Keeps the current match through edits elsewhere and an undo.
+ */
+export function anchoredIndex(
+  hits: readonly FindHit[],
+  anchor: (CaretRange & { paragraph?: number; text?: string }) | null,
+): number {
+  if (!anchor) return -1;
+  const exact = hits.findIndex((h) => isHit(anchor, h));
+  if (exact >= 0) return exact;
+  if (anchor.paragraph === undefined) return -1;
+  return hits.findIndex(
+    (h) =>
+      h.storyId === anchor.storyId &&
+      h.paragraph === anchor.paragraph &&
+      h.text === anchor.text,
+  );
 }
 
 /** A page number the Go To field accepts: 1-based, within `pageCount`. */

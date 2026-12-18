@@ -57,6 +57,11 @@ export const HOST_FEATURES: readonly string[] = [
   // when the host's registry reads it).
   "contribute.controlBarGroup@1",
   "contribute.statusItem@1",
+  // Extensions ADR 348 amendment 2 (Direct Layout C1) — the control and
+  // control-group DOORS (static); a host that allocates them is the
+  // dynamic `controlBar.controls@1`.
+  "contribute.control@1",
+  "contribute.controlGroup@1",
   // Extensions ADR 349 amendment 1 (C5) — the margin-band DOOR (static);
   // a host that shows bands is the dynamic `shell.marginBand@1`. The
   // character-to-content conversion is the SDK's own.
@@ -104,15 +109,16 @@ export const HOST_FEATURES: readonly string[] = [
   "comments@1",
   "document.frameChain@1",
   "document.dryRun@1",
-  // Engine ADR 1389 (protocol 91) — provenance by path and a style's
-  // impact. STATIC: the worker handshake refuses an engine older than the
-  // pinned protocol, which answers them.
+  // Engine ADRs 1389 (protocol 91) and 1391 (92) — provenance by path, a
+  // style's impact, the inks at a point. STATIC: the worker handshake
+  // refuses an engine older than the pinned protocol, which answers them.
   "document.provenance@1",
   "document.styleImpact@1",
   // Engine ADR 1390 (protocol 92) — the lookups and a page removal's
   // consequences. STATIC, as above.
   "document.lookup@1",
   "document.pageDeleteConsequences@1",
+  "document.inkAt@1",
   "document.meta@1",
   "document.pathAnchors@1",
   "document.hitTest@1",

@@ -103,7 +103,6 @@ import type {
   ViewContribution,
   SubContextProviderContribution,
   SubContextState,
-  ControlBarGroupContribution,
   StatusItemContribution,
   MarginBandContribution,
   ElementId,
@@ -201,6 +200,7 @@ import {
 } from "./doors-data-actions.js";
 import { documentReads } from "./document-reads.js";
 import { HOST_FEATURES } from "./host-features.js";
+import { controlBarFeatures, createControlDoors } from "./control-doors.js";
 import {
   createHandleSets,
   createTransformBoxes,
@@ -344,6 +344,7 @@ export function contextScopeActive(state: unknown, type: string): boolean {
 }
 
 export { HOST_FEATURES } from "./host-features.js";
+export { controlShapeProblem, HOST_LAYOUT_CONTEXT } from "./control-doors.js";
 
 /** Thrown by reserved surface members — a visible seam, never
  *  fake-interactive. */
@@ -2061,6 +2062,13 @@ export function createBundleHost(
   // The namespace rule fires FIRST (always loud), then the capability
   // gate: a contributed id must be listed in the matching
   // `contributes.*` category (the manifest is the declaration).
+  const controlDoors = createControlDoors({
+    assertNamespaced,
+    requireOwnContext,
+    registries: () => getEditor()?.registries,
+    add: (d) => store.add(d),
+    warn: (m) => log.warn(m),
+  });
   const contribute: ContributionSurface = {
     tool(c) {
       assertNamespaced(c.id, "tool");
@@ -2463,22 +2471,8 @@ export function createBundleHost(
       }
       return store.add(reg.register(manifest.id, c));
     },
-    // Extensions ADR 348 (C1, C3) — both borrow their context's
-    // declaration, like a frame surface: a group for a context that can
-    // never be active is a silently dead group.
-    controlBarGroup(c: ControlBarGroupContribution) {
-      assertNamespaced(c.id, "controlBarGroup");
-      requireOwnContext(c.scope?.editContext, "contribute.controlBarGroup");
-      const reg = getEditor()?.registries?.controlBarGroups;
-      if (!reg) {
-        log.warn(
-          `contribute.controlBarGroup("${c.id}") registered nothing — the host ` +
-            `wired no control-bar registry (probe supports("controlBar.groups@1"))`,
-        );
-        return store.add(toDisposable(() => {}));
-      }
-      return store.add(reg.register(c));
-    },
+    // Extensions ADR 348 (C1, C3; amendment 2, Direct Layout C1).
+    ...controlDoors,
     statusItem(c: StatusItemContribution) {
       assertNamespaced(c.id, "statusItem");
       requireOwnContext(c.scope?.editContext, "contribute.statusItem");
@@ -6226,9 +6220,8 @@ export function createBundleHost(
   if (options?.documentContext) {
     featureSet.add("shell.documentContext@1");
   }
-  if (getEditor()?.registries?.controlBarGroups) {
-    featureSet.add("controlBar.groups@1");
-  }
+  for (const f of controlBarFeatures(getEditor()?.registries))
+    featureSet.add(f);
   if (getEditor()?.registries?.statusItems) {
     featureSet.add("statusBar.items@1");
   }

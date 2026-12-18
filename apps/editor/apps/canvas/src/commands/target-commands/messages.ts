@@ -33,12 +33,14 @@ export const M = defineMessages("app.targetCommands", {
   // ── picture ─────────────────────────────────────────────────────
   fitImage: "Fit image",
   fillFrame: "Fill frame",
-  crop: "Crop",
-  replaceImage: "Replace image…",
-  explainImage: "Explain image",
+  fitAction: "fit the picture",
+  fillAction: "fill the frame with the picture",
+  crop: "Crop picture…",
+  replaceImage: "Replace picture…",
+  editImage: "Edit image",
+  explainImage: "Explain this picture",
   editFramePath: "Edit frame path",
   showInLinks: "Show in Links",
-  removePicture: "Remove picture",
   // ── objects ─────────────────────────────────────────────────────
   explainSelection: "Explain selection",
   // ── table cell ──────────────────────────────────────────────────
@@ -69,8 +71,7 @@ export const M = defineMessages("app.targetCommands", {
   needsPicture: "Select a frame with a picture first.",
   needsOnePicture: "Select one frame with a picture.",
   needsPathFrame: "Select one frame, shape or line to edit its path.",
-  removeWaits:
-    "Taking the picture out while keeping its frame is not possible yet: Replace image… changes it, Delete frame removes both.",
+  needsImageEditor: "Edit image needs the Image module.",
   needsCell: "Put the caret in a table cell first.",
   needsPage: "No page here: open a document with pages.",
   needsAuthor: "Only an author of the template makes text editable.",

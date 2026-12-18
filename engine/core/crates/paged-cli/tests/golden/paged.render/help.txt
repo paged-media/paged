@@ -48,6 +48,12 @@ Options:
       --transparent
           A PNG's uncovered pixels transparent instead of paper white
 
+      --plates <LIST>
+          Separations plates instead of the composite, as the press prints them: `cyan,magenta,yellow,black` or spot swatch ids (`Color/<id>`)
+
+      --plate-mode <MODE>
+          How the plates show: `color` (each in its ink, the default) or `gray`
+
   -o, --out <OUT>
           Output PNG or JPEG (or directory, with `--all`)
 

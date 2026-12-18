@@ -40,8 +40,14 @@
 // is local, as ONE write (one undo step): the override goes, and later
 // changes of the style reach the text again. It never writes a copy of the
 // inherited value.
+//
+// THE REVEAL shows where an inherited value is defined (the style's
+// definition, Direct Layout ch32 "Inherited") without applying it: the
+// field offers "Show Feature title", and the editor's source door
+// (`setSourceReveal`, the app's: the style options panel) decides where it
+// leads. Without a door the field offers nothing.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type {
   CanvasClient,
@@ -52,12 +58,20 @@ import type {
   Mutation,
   PropertyFact,
   PropertyProvenance as ProvenanceAnswer,
+  StyleRef,
   ValueSource,
 } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useContentSelection } from "../state/content-selection-context";
+import {
+  createValueStore,
+  scoped,
+  useScoped,
+  type EditorScope,
+  type ValueStore,
+} from "../state/editor-scope";
 import { mutateReported } from "../state/mutate-reported";
 import { useSelection } from "../state/selection-context";
 import { useObjectModel } from "./object-model";
@@ -78,7 +92,7 @@ export interface PropertyProvenance {
   /** Null: the standing is not known (no fact for the path, or the
    *  targets disagree about it). */
   standing:
-    | { kind: "inherited"; source: string }
+    | { kind: "inherited"; source: string; style?: StyleRef }
     | { kind: "local"; inherited: unknown; source?: string }
     | null;
   /** Who holds the object locked (said as the owner); null: not locked. */
@@ -92,6 +106,53 @@ export interface PropertyProvenance {
   clearPath?: string;
   /** The addresses whose value is local: what a reset clears. */
   localAt?: readonly string[];
+  /** Shows the definition an inherited value comes from (its style),
+   *  applying nothing; absent where the editor has no door to it. */
+  reveal?: () => void;
+}
+
+// ------------------------------------------------------------ the reveal
+
+/** What shows a source's definition: true when it did. */
+export type SourceRevealDoor = (source: StyleRef) => boolean;
+
+const SOURCE_REVEAL = scoped(
+  "sourceReveal",
+  (): ValueStore<SourceRevealDoor | null> =>
+    createValueStore<SourceRevealDoor | null>(null),
+);
+
+/** Give `scope`'s fields a door to the definitions their values come from
+ *  (the app's: a style's options); returns the removal. */
+export function setSourceReveal(
+  scope: EditorScope,
+  door: SourceRevealDoor,
+): () => void {
+  const store = scope.get(SOURCE_REVEAL);
+  store.set(door);
+  return () => {
+    if (store.get() === door) store.set(null);
+  };
+}
+
+/** The editor's source door, read as a view (null: none). */
+function useSourceReveal(): SourceRevealDoor | null {
+  const store = useScoped(SOURCE_REVEAL);
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+/** `provenance` with the reveal of its inherited style, when the editor
+ *  has a door. */
+function withReveal(
+  provenance: PropertyProvenance | null,
+  door: SourceRevealDoor | null,
+): PropertyProvenance | null {
+  const style =
+    provenance?.standing?.kind === "inherited"
+      ? provenance.standing.style
+      : undefined;
+  if (!provenance || !door || !style) return provenance;
+  return { ...provenance, reveal: () => void door(style) };
 }
 
 /** A source's name as the user reads it. */
@@ -139,7 +200,10 @@ type Standing = PropertyProvenance["standing"];
  *  on the run, the paragraph or the item is local, over what it shadows. */
 function standingOf(fact: PropertyFact, strings: Strings): Standing {
   const own = sourceName(fact.source, strings);
-  if (own !== null) return { kind: "inherited", source: own };
+  if (own !== null)
+    return fact.source.kind === "style"
+      ? { kind: "inherited", source: own, style: fact.source.style }
+      : { kind: "inherited", source: own };
   const under = fact.shadowed[0];
   if (!under) return { kind: "local", inherited: undefined };
   const from = sourceName(under.source, strings);
@@ -265,7 +329,12 @@ export function withProvenance(
   const s = provenance.standing;
   if (s === null) return state;
   return s.kind === "inherited"
-    ? { state: "inherited", value: state.value, source: s.source }
+    ? {
+        state: "inherited",
+        value: state.value,
+        source: s.source,
+        ...(provenance.reveal ? { reveal: provenance.reveal } : {}),
+      }
     : {
         state: "local",
         value: state.value,
@@ -467,6 +536,7 @@ export function usePropertyProvenance(
   const client = useOptionalCanvasClient();
   const model = useObjectModel();
   const strings = useStrings();
+  const door = useSourceReveal();
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
   const addressesJson = enabled ? JSON.stringify(options.addresses) : "[]";
@@ -545,7 +615,9 @@ export function usePropertyProvenance(
       cancelled = true;
     };
   }, [client, readKey, addressesJson, lockJson, path, tick, strings, model]);
-  return answer !== null && answer.key === readKey ? answer.provenance : null;
+  return answer !== null && answer.key === readKey
+    ? withReveal(answer.provenance, door)
+    : null;
 }
 
 /**

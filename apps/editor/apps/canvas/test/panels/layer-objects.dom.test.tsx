@@ -17,12 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Layers (paged.layers), WP4.6 — the objects under each layer: groups
-// nested with expand / collapse, a row click selects, Locate object opens
-// the tree down to the selection, the target circle (filled for a
-// non-default appearance) targets the item for the Effects panel, and a
-// drag reorders within a container or moves to another layer, as one
-// undo step.
+// Layers (paged.layers), WP4.6 and Direct Layout 15.06 — the objects in
+// the one Layers tree: under each layer, or in the group of the items on
+// no layer; groups nested with expand / collapse, a row click selects, a
+// canvas selection opens the tree down to its row, the target circle
+// (filled for a non-default appearance) targets the item for the Effects
+// panel, and a drag reorders within a container or moves to another
+// layer, as one undo step.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react";
@@ -60,6 +61,20 @@ const objRow = (h: H, id: ElementId) =>
 const objRows = (h: H) =>
   [...h.root.querySelectorAll<HTMLElement>("[data-object-row]")].map(
     (r) => r.dataset.objectRow!,
+  );
+
+/** A row's treeitem (the tree's own element around its content). */
+const treeItem = (h: H, key: string) =>
+  h.root.querySelector<HTMLElement>(
+    `[role="treeitem"][data-layer-tree-row="${CSS.escape(key)}"]`,
+  )!;
+/** A row's expand toggle. */
+const toggle = (h: H, key: string) =>
+  treeItem(h, key).querySelector<HTMLElement>("[data-tree-toggle]")!;
+/** The rows in the order the tree draws them. */
+const treeOrder = (h: H) =>
+  [...h.root.querySelectorAll<HTMLElement>("[data-layer-tree-row]")].map(
+    (r) => r.dataset.layerTreeRow!,
   );
 
 async function ready(h: H) {
@@ -244,33 +259,26 @@ describe("Layers objects: the tree's arithmetic", () => {
 });
 
 describe("Layers objects: the panel", () => {
-  test("each item sits under its layer; a group expands to its members", async () => {
+  test("one tree: items on no layer in their own group; a group expands to its members", async () => {
     covers("panel:paged.layers");
     const h = await mount();
     await ready(h);
-    // A blank document has no <Layer>: its items sit under the stand-in.
+    // A blank document has no <Layer>: its items are in the group of
+    // the items on no layer, never under a stand-in layer.
     expect(await h.client.collection("layers")).toEqual([]);
-    const layer = { selfId: "" };
-    expect(
-      h.root.querySelector('[data-object-layer=""]')?.textContent,
-    ).toContain("No layer");
+    expect(h.root.querySelectorAll("[data-object-layer]")).toHaveLength(0);
+    const orphans = h.root.querySelector<HTMLElement>("[data-tree-orphans]")!;
+    expect(orphans.textContent).toContain("Not on a layer");
+    expect(orphans.getAttribute("role")).toBe("treeitem");
     expect(objRow(h, h.scene.group)).not.toBeNull();
     expect(objRow(h, h.scene.groupA)).toBeNull();
-    await h.click(
-      h.root.querySelector(
-        `[data-object-twisty="${CSS.escape(elementKey(h.scene.group))}"]`,
-      )!,
-    );
+    await h.click(toggle(h, elementKey(h.scene.group)));
     expect(objRow(h, h.scene.groupA)).not.toBeNull();
     expect(objRow(h, h.scene.groupB)).not.toBeNull();
     // Front first: the last item made (the hidden rect) is on top.
     expect(objRows(h)[0]).toBe(elementKey(h.scene.hidden));
-    // The layer collapses and opens again.
-    await h.click(
-      h.root.querySelector(
-        `[data-layer-twisty="${CSS.escape(layer.selfId)}"]`,
-      )!,
-    );
+    // The group collapses and opens again.
+    await h.click(orphans.querySelector<HTMLElement>("[data-tree-toggle]")!);
     expect(objRows(h)).toEqual([]);
   });
 
@@ -286,21 +294,16 @@ describe("Layers objects: the panel", () => {
     expect(JSON.stringify(sent)).toContain(String(h.scene.oval.id));
   });
 
-  test("Locate object opens the tree down to the selection", async () => {
+  test("a selection made on the canvas opens the tree down to its row", async () => {
     covers("panel:paged.layers");
     const h = await mount();
     await ready(h);
-    const locate = h.root.querySelector<HTMLButtonElement>(
-      '[data-action="locate-object"]',
-    )!;
-    expect(locate.disabled).toBe(true);
-    await h.select([h.scene.groupB]);
     expect(objRow(h, h.scene.groupB)).toBeNull();
-    await h.click(locate);
+    await h.select([h.scene.groupB]);
     const row = objRow(h, h.scene.groupB)!;
     expect(row).not.toBeNull();
-    expect(row.hasAttribute("data-located")).toBe(true);
     expect(row.hasAttribute("data-selected")).toBe(true);
+    expect(treeItem(h, elementKey(h.scene.groupB)).dataset.active).toBe("true");
   });
 
   test("the target circle fills for an appearance and targets the Effects panel", async () => {
@@ -367,6 +370,7 @@ describe("Layers objects: the panel", () => {
       name: string;
     }>;
     const front = layers.find((l) => l.name === "Front")!;
+    const back = layers.find((l) => l.name === "Back")!;
     const to = h.root.querySelector<HTMLElement>(
       `[data-object-layer="${CSS.escape(front.selfId)}"]`,
     )!;
@@ -376,13 +380,16 @@ describe("Layers objects: the panel", () => {
       value: front.selfId,
     });
     await reread(h);
-    // Its row is now under the front layer, which is drawn first.
-    const frontBlock = to.parentElement!;
+    // Its row is now under the front layer, which is drawn first: one
+    // level in, before the back layer's row.
+    const order = treeOrder(h);
+    const oval = order.indexOf(elementKey(h.scene.oval));
+    expect(order.indexOf(`layer:${front.selfId}`)).toBe(0);
+    expect(oval).toBe(1);
+    expect(order.indexOf(`layer:${back.selfId}`)).toBe(2);
     expect(
-      frontBlock.querySelector(
-        `[data-object-row="${CSS.escape(elementKey(h.scene.oval))}"]`,
-      ),
-    ).not.toBeNull();
+      treeItem(h, elementKey(h.scene.oval)).getAttribute("aria-level"),
+    ).toBe("2");
     // Front at top, with the second colour of the sequence (it is the
     // second layer from the back).
     expect(
@@ -394,7 +401,7 @@ describe("Layers objects: the panel", () => {
       [...h.root.querySelectorAll("[data-object-layer]")].map((e) =>
         e.getAttribute("data-object-layer"),
       ),
-    ).toEqual([front.selfId, layers.find((l) => l.name === "Back")!.selfId]);
+    ).toEqual([front.selfId, back.selfId]);
   });
 });
 

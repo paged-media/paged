@@ -456,15 +456,15 @@ test.describe("UXI navigation — D. camera", () => {
     expect(start.pageIds.length).toBe(20);
   });
 
-  test("UXI-T48 — Actual size and Calibrated size are named views beside 100 %, which keeps its meaning; Go back and Go forward are in Layout @feat:editor-tools.nav.zoom @level:edge", async ({
+  test("UXI-T48 — Standard size and Print size are named views beside 100 %, which keeps its meaning; Go back and Go forward are in Layout @feat:editor-tools.nav.zoom @level:edge", async ({
     page,
   }) => {
     covers(
       "command:paged.view.actualSize",
       "command:paged.view.calibratedSize",
       "command:paged.view.calibrateScreen",
-      "menu:View/Physical size/Size at 96 CSS px per inch",
-      "menu:View/Physical size/Calibrated size",
+      "menu:View/Physical size/Standard size",
+      "menu:View/Physical size/Print size",
       "menu:View/Physical size/Calibrate screen…",
       "menu:Layout/Back to previous view",
       "menu:Layout/Forward to next view",
@@ -478,15 +478,15 @@ test.describe("UXI navigation — D. camera", () => {
       await expect.poll(async () => (await view(page)).cam.scale).toBe(1);
       await expect(field).toHaveValue("100%");
 
-      await clickMenuRow(page, "View/Actual size");
+      await clickMenuRow(page, "View/Physical size/Standard size");
       await expect
         .poll(async () => (await view(page)).cam.scale)
         .toBeCloseTo(96 / 72, 5);
       await expect(field).toHaveValue("133%");
 
-      // Not calibrated: Calibrated size asks for the calibration first,
-      // and applies the view once it is saved.
-      await clickMenuRow(page, "View/Calibrated size");
+      // Not calibrated: Print size asks for the calibration first, and
+      // applies the view once it is saved.
+      await clickMenuRow(page, "View/Physical size/Print size");
       const dialog = page.locator("[data-screen-calibration-dialog]");
       await expect(dialog).toBeVisible();
       await page.locator('[data-calibration-length="in"]').click();
@@ -514,11 +514,11 @@ test.describe("UXI navigation — D. camera", () => {
         await page.evaluate(() =>
           JSON.parse(localStorage.getItem("paged.view.calibration") ?? "null"),
         ),
-      ).toEqual({ devicePxPerInch: 120 * dpr });
+      ).toMatchObject({ devicePxPerInch: 120 * dpr });
 
       // Once calibrated, the command zooms straight to it.
       await run(page, "paged.view.zoom100");
-      await clickMenuRow(page, "View/Calibrated size");
+      await clickMenuRow(page, "View/Physical size/Print size");
       await expect
         .poll(async () => (await view(page)).cam.scale)
         .toBeCloseTo(120 / 72, 5);

@@ -210,6 +210,13 @@ test("Layers: dragging a layer row onto another reorders the layers", async ({
 const layerAction = (page: Page, id: string, command: string) =>
   layerRow(page, id).locator(`[data-list-action="${command}"]`);
 
+/** A layer row's menu item (Printable, Move selection here, Delete
+ *  layer…): the row menu opened from the row's ⋯ button. */
+const layerMenuItem = async (page: Page, id: string, item: string) => {
+  await layerRow(page, id).locator("[data-row-menu-button]").click();
+  return page.locator(`[data-row-menu] [data-row-menu-item="${item}"]`);
+};
+
 interface LayerRow {
   selfId: string;
   name: string | null;
@@ -256,14 +263,17 @@ test("Layers: New layer, then each row action changes the model, and one undo ta
   expect((await layerById(page, id))?.name).toBe("Layer");
   await expect(layerRow(page, id)).toBeVisible();
 
-  // The three toggles: one click flips the flag, one undo restores it.
+  // The three toggles (Printable in the row menu): one click flips the
+  // flag, one undo restores it.
   for (const [command, flag] of [
     ["paged.layers.toggleVisible", "visible"],
     ["paged.layers.toggleLocked", "locked"],
-    ["paged.layers.togglePrintable", "printable"],
+    ["printable", "printable"],
   ] as const) {
     const was = (await layerById(page, id))![flag];
-    await layerAction(page, id, command).click();
+    if (command === "printable")
+      await (await layerMenuItem(page, id, "printable")).click();
+    else await layerAction(page, id, command).click();
     await expect
       .poll(async () => (await layerById(page, id))?.[flag])
       .toBe(!was);
@@ -288,8 +298,9 @@ test("Layers: New layer, then each row action changes the model, and one undo ta
     .poll(async () => (await layerById(page, id))?.name)
     .toBe("Layer");
 
-  // Delete: the layer and its row go; one undo brings both back.
-  await layerAction(page, id, "paged.layers.remove").click();
+  // Delete (an empty layer: nothing to ask): the layer and its row go;
+  // one undo brings both back.
+  await (await layerMenuItem(page, id, "delete")).click();
   await expect.poll(() => layerById(page, id)).toBeNull();
   await expect(layerRow(page, id)).toHaveCount(0);
   await undo(page);
@@ -309,13 +320,15 @@ test("Layers: Move selection here puts the frame clicked on the canvas on the la
     ((await read(page, frame, "itemLayer")) as { value?: unknown } | null)
       ?.value ?? null;
   const was = await itemLayer();
-  const move = layerAction(page, destination, "paged.layers.assignSelection");
   // Nothing selected: nothing to move.
-  await expect(move).toBeDisabled();
+  const idle = await layerMenuItem(page, destination, "assign");
+  await expect(idle).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
   const g = browserGestures(page as unknown as BrowserPage);
   const [x, y] = GESTURE_TARGETS.frame.at;
   await g.tool("paged.tool.select").click([x, y]);
-  await expect(move).toBeEnabled();
+  const move = await layerMenuItem(page, destination, "assign");
+  await expect(move).not.toHaveAttribute("aria-disabled", "true");
   await move.click();
   await expect.poll(itemLayer).toBe(destination);
   await undo(page);

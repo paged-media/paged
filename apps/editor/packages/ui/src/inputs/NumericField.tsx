@@ -30,7 +30,12 @@
 //   · Typing reads ONE grammar (`./expression`): units, + − × ÷, brackets,
 //     relative "+=5 mm" / "*110%", mixed units resolved to the field's
 //     unit, a decimal comma or point in every locale, no thousands
-//     grouping (editor ADR 1248). The Unicode minus is read and shown.
+//     grouping (editor ADR 1248). The Unicode minus is read and shown,
+//     and a number is written with the UI locale's decimal separator
+//     ("1,125 in" in German). A pasted number a reader of the locale could
+//     take as thousands ("1.250" in German) reads as a decimal and the
+//     field offers the other reading before it applies (Direct Layout
+//     12.14).
 //   · A value keeps its full precision until it is shown (editor ADR 1216,
 //     amended by ADR 1248): a typed "1 in + 12 mm" commits exactly
 //     37.4 mm; the shown digits are the field's precision, and more while
@@ -60,6 +65,16 @@
 //   · Its state beside the value (`state`: inherited, local, bound,
 //     unavailable, locked, mixed; panel-kit's `FieldValueState`) is shown
 //     and said; a local override offers its reset (`onReset`).
+//   · Typed text not yet committed is a draft (the Direct Layout brief's
+//     ch32 states): the saved value shows beside it until Enter applies
+//     it or Escape cancels it. When the value changes elsewhere while a
+//     draft is typed (another view, a script, an undo), the field shows
+//     the original, the incoming value and the draft, and Enter does not
+//     overwrite the incoming one: the user keeps theirs or takes the
+//     incoming one, and leaving the field keeps both until then.
+//   · A scrub names its change beside the handle ("112 pt → 106 pt") in a
+//     layer of its own, so the row does not move; it holds the pointer
+//     until it ends, and a lost capture cancels it like Escape.
 
 import {
   useEffect,
@@ -85,7 +100,9 @@ import { useStrings, type Strings } from "@paged-media/strings";
 import { INPUT } from "../messages";
 import { unitDigits, useDocumentUnit } from "./document-unit";
 import {
+  ambiguousReadings,
   applyRelative,
+  decimalSeparator,
   parseNumericExpression,
   type NumericParseError,
   type RelativeEdit,
@@ -200,8 +217,9 @@ export interface NumericFieldProps {
    *  edited; focusing the field takes it up, so Enter here commits it. */
   draft?: string | null;
   /** The field's typed text, as the shared draft (null: none, after a
-   *  commit, Escape or Restore). */
-  onDraft?: (text: string | null) => void;
+   *  commit, Escape or Restore), and the saved value's text it began
+   *  from. */
+  onDraft?: (text: string | null, saved?: string) => void;
   /** The shown number's text, when not editing (a signed "+15"). */
   format?: (shown: number) => string;
   /** A committed value (Enter, blur, a scrub's release, an arrow step). */
@@ -249,11 +267,16 @@ const MINUS = "\u2212";
 export const STEP_BURST_MS = 1000;
 
 /** `v` rounded to `digits` places, as the field writes it: no "-0", the
- *  Unicode minus. */
-export function formatNumber(v: number, digits: number): string {
+ *  Unicode minus, `decimal` as the decimal separator (the UI locale's). */
+export function formatNumber(
+  v: number,
+  digits: number,
+  decimal: "." | "," = ".",
+): string {
   const factor = Math.pow(10, digits);
   const n = Math.round(v * factor) / factor;
-  const text = String(Object.is(n, -0) ? 0 : n);
+  let text = String(Object.is(n, -0) ? 0 : n);
+  if (decimal !== ".") text = text.replace(".", decimal);
   return text.startsWith("-") ? MINUS + text.slice(1) : text;
 }
 
@@ -389,6 +412,11 @@ export function asRelativeEntry(raw: string): string {
   return `+=${t}`;
 }
 
+/** Two shown values are the same value (null only matches null). */
+function sameShown(a: number | null, b: number | null): boolean {
+  return a === null || b === null ? a === b : Math.abs(a - b) < 1e-9;
+}
+
 /** The outcome of reading the typed text. */
 type Read =
   | { ok: true; shown: number | null; relative: RelativeEdit | null }
@@ -440,9 +468,11 @@ export function NumericField(props: NumericFieldProps) {
     !readOnly &&
     (props.relativeToggle ?? (targets !== undefined && targets.length > 1));
 
-  /** A shown number as text, at the places it needs. */
+  /** A shown number as text, at the places it needs, with the locale's
+   *  decimal separator. */
+  const decimal = decimalSeparator(strings.locale);
   const fmt = (v: number) =>
-    formatNumber(v, adaptiveDigits(v, precision, step));
+    formatNumber(v, adaptiveDigits(v, precision, step), decimal);
   const display = (v: number | null): string => {
     if (displayText != null) return displayText;
     if (v === null) {
@@ -454,22 +484,50 @@ export function NumericField(props: NumericFieldProps) {
   };
   /** A shown number with its unit, for messages and the preview. */
   const withUnit = (n: number) => (unitText ? `${fmt(n)} ${unitText}` : fmt(n));
+  /** A change with its sign and unit ("+6 pt", "−6 pt"). */
+  const signedWithUnit = (n: number) =>
+    n > 0 ? `+${withUnit(n)}` : withUnit(n);
 
   const [text, setText] = useState<string>(() => display(shownValue));
   const [error, setError] = useState<NumericParseError | null>(null);
   // Edited since focus: only typed text commits on blur (a step already
   // wrote itself, and the same value twice is a junk undo step).
   const [dirty, setDirty] = useState(false);
+  // The value the draft began from (shown units; null: none): the saved
+  // value shown beside the draft, and the original of a conflict.
+  const [draftFrom, setDraftFrom] = useState<number | null>(null);
+  // The values this field handed its owner live while the draft was typed
+  // (`onChange`): an owner that follows them changed nothing elsewhere.
+  const [echoes, setEchoes] = useState<readonly number[]>([]);
+  // The value a scrub began from, for its readout.
+  const [scrubFrom, setScrubFrom] = useState<number | null>(null);
   // The explicit relative-entry mode (a bare number is a change).
   const [relativeMode, setRelativeMode] = useState(false);
+  // A pasted number with two readings, offered until the text is settled
+  // or typed in (Direct Layout 12.14); the input's next change is the
+  // paste's when `pastedRef` is set.
+  const [ambiguous, setAmbiguous] = useState<{
+    decimal: string;
+    grouped: string;
+  } | null>(null);
+  const pastedRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const rootRef = useRef<HTMLElement | null>(null);
   const errorId = useId();
   const stateId = useId();
   const previewId = useId();
+  const draftId = useId();
   const fieldId = useId();
   // The scrub in progress: its coalesce key and whether it previewed.
-  const scrubRef = useRef<{ key: string; previewed: boolean } | null>(null);
+  const scrubRef = useRef<{
+    key: string;
+    previewed: boolean;
+    from: number;
+    moved: boolean;
+  } | null>(null);
+  // The last press of the handle dragged the value: its click is the
+  // drag's end, not a click on the label.
+  const scrubMovedRef = useRef(false);
   const scrubCount = useRef(0);
   // The burst of arrow steps in progress: one coalesce key until the field
   // is left, typed in, settled, or idle for STEP_BURST_MS.
@@ -490,6 +548,9 @@ export function NumericField(props: NumericFieldProps) {
   // value it stepped to, at full precision. A second press that lands
   // before the owner's re-read steps on from it.
   const stepRef = useRef<{ from: number | null; to: number } | null>(null);
+  // The last value this field wrote (a typed commit, a step, a scrub's
+  // release): its re-read is no change from elsewhere for the next draft.
+  const lastWriteRef = useRef<number | null>(null);
 
   const endBurst = () => {
     const burst = burstRef.current;
@@ -524,7 +585,8 @@ export function NumericField(props: NumericFieldProps) {
   // committed or restored.
   const sharedDraft = props.draft ?? null;
   const syncText = useEffectEvent(() => {
-    if (document.activeElement !== inputRef.current) {
+    // A draft held through a conflict stays until the user resolves it.
+    if (document.activeElement !== inputRef.current && !dirty) {
       setText(sharedDraft ?? display(shownValue));
       setError(null);
     }
@@ -545,6 +607,22 @@ export function NumericField(props: NumericFieldProps) {
   const dropDraft = () => {
     if (sharedDraft !== null || dirty) props.onDraft?.(null);
   };
+  /** A draft begins: the value it began from, and no echoes yet. */
+  const beginDraft = () => {
+    setDraftFrom(shownValue);
+    const last = lastWriteRef.current;
+    setEchoes(last === null ? [] : [last]);
+  };
+  // The value changed elsewhere while a draft was typed: neither the value
+  // the draft began from nor one this field handed its owner itself.
+  const conflict =
+    dirty &&
+    !mixed &&
+    !readOnly &&
+    !sameShown(shownValue, draftFrom) &&
+    !echoes.some((v) => sameShown(v, shownValue))
+      ? { original: draftFrom, incoming: shownValue }
+      : null;
 
   const canonical = (shown: number) => shown * per;
   /** A relative entry in the value's unit: an added length in points. */
@@ -586,11 +664,16 @@ export function NumericField(props: NumericFieldProps) {
         scrubRef.current = {
           key: `numeric:${fieldId}:${scrubCount.current}`,
           previewed: false,
+          from: next,
+          moved: false,
         };
+        setScrubFrom(shownValue);
       }
       setText(display(next));
       if (phase === "revert") return;
       const session = scrubRef.current;
+      if (phase === "update" && session && next !== session.from)
+        session.moved = true;
       if (phase === "update" && props.onPreview && session) {
         session.previewed = true;
         props.onPreview(canonical(next), meta("scrub"));
@@ -600,12 +683,14 @@ export function NumericField(props: NumericFieldProps) {
     onEnd: (outcome, next, initial) => {
       const session = scrubRef.current;
       if (outcome === "commit" && next !== initial) {
+        lastWriteRef.current = next;
         props.onCommit?.(canonical(next), meta("scrub"));
         props.onChange?.(canonical(next));
       } else if (session?.previewed) {
         props.onCancelPreview?.(meta("scrub"));
       }
       if (outcome === "cancel") setText(display(shownValue));
+      scrubMovedRef.current = session?.moved ?? false;
       scrubRef.current = null;
     },
   });
@@ -663,24 +748,27 @@ export function NumericField(props: NumericFieldProps) {
   };
 
   /** Commit the typed text; false when it is refused (the field keeps it
-   *  and says why). */
-  const commitText = (): boolean => {
+   *  and says why). A draft whose value changed elsewhere is not committed
+   *  over the incoming value unless the user chose to keep it (`force`). */
+  const commitText = (raw: string = text, force = false): boolean => {
     if (readOnly) return true;
-    if (text.trim() === "" && dirty && props.onClear) {
+    if (conflict && !force) return false;
+    setAmbiguous(null);
+    if (raw.trim() === "" && dirty && props.onClear) {
       setError(null);
       setDirty(false);
       dropDraft();
       if (shownValue !== null) props.onClear();
       return true;
     }
-    if (text.trim() === "" || !dirty) {
+    if (raw.trim() === "" || !dirty) {
       setText(display(shownValue));
       setError(null);
       setDirty(false);
       dropDraft();
       return true;
     }
-    const r = read(text);
+    const r = read(raw);
     if (!r.ok) {
       setError(r.error);
       return false;
@@ -721,6 +809,7 @@ export function NumericField(props: NumericFieldProps) {
     if (base !== null && Math.abs(v - base) < 1e-9) return true;
     baseRef.current = v;
     props.onChange?.(canonical(v));
+    lastWriteRef.current = v;
     props.onCommit?.(canonical(v), meta("type", r.relative));
     return true;
   };
@@ -730,6 +819,7 @@ export function NumericField(props: NumericFieldProps) {
   const restore = () => {
     const raw = shownValue === null ? "" : fmt(shownValue);
     setText(raw);
+    setAmbiguous(null);
     setError(null);
     setDirty(false);
     dropDraft();
@@ -739,6 +829,13 @@ export function NumericField(props: NumericFieldProps) {
       el.focus();
       el.select();
     }
+  };
+
+  /** Resolve a conflict with the draft: write it over the incoming value
+   *  (one commit), and keep the focus in the field. */
+  const keepDraft = () => {
+    if (!commitText(text, true)) return;
+    inputRef.current?.focus();
   };
 
   const stepBy = (e: KeyboardEvent<HTMLInputElement>, dir: 1 | -1) => {
@@ -775,6 +872,7 @@ export function NumericField(props: NumericFieldProps) {
     // the addition and keep far more than any field shows.
     next = Number(next.toPrecision(12));
     stepRef.current = { from: value, to: next };
+    lastWriteRef.current = next;
     setText(fmt(next));
     setDirty(false);
     setError(null);
@@ -806,6 +904,7 @@ export function NumericField(props: NumericFieldProps) {
       e.preventDefault();
       endBurst();
       setText(display(shownValue));
+      setAmbiguous(null);
       setError(null);
       setDirty(false);
       dropDraft();
@@ -839,6 +938,12 @@ export function NumericField(props: NumericFieldProps) {
       return;
     }
     if (readOnly) return;
+    // Leaving a conflict keeps the draft and the incoming value both,
+    // until the user keeps one.
+    if (conflict) {
+      props.onEditEnd?.();
+      return;
+    }
     if (!commitText()) {
       // Leaving with a refused value puts back what was there.
       setText(display(shownValue));
@@ -909,6 +1014,19 @@ export function NumericField(props: NumericFieldProps) {
   if (error) describers.push(errorId);
   if (stateText) describers.push(stateId);
   if (preview || signedHint) describers.push(previewId);
+  // The saved value beside a draft (typed here, or held for this target
+  // in another view), or the conflict: one of the two.
+  // An ambiguous paste's two readings take the draft note's place; a
+  // conflict outranks both.
+  const offerReadings =
+    ambiguous !== null && dirty && !errorText && conflict === null;
+  const draftNote =
+    !readOnly &&
+    (dirty || sharedDraft !== null) &&
+    !errorText &&
+    !(preview || signedHint) &&
+    !offerReadings;
+  if (draftNote) describers.push(draftId);
   const describedBy = describers.length > 0 ? describers.join(" ") : undefined;
 
   const input = (
@@ -933,7 +1051,7 @@ export function NumericField(props: NumericFieldProps) {
       aria-describedby={describedBy}
       className={
         variant === "panel"
-          ? `flex-1 min-w-0 ${prefix ? "pl-1" : "pl-2"} pr-2 bg-transparent outline-none text-[11.5px] focus:ring-1 focus:ring-ring focus:ring-inset disabled:text-muted-foreground`
+          ? `flex-1 min-w-0 ${prefix ? "pl-1" : "pl-2"} pr-2 bg-transparent outline-none text-[11.5px] disabled:text-muted-foreground`
           : undefined
       }
       autoFocus={props.autoFocus}
@@ -965,13 +1083,30 @@ export function NumericField(props: NumericFieldProps) {
         const text = sharedDraft ?? raw;
         setText(text);
         setDirty(sharedDraft !== null);
+        if (sharedDraft !== null) beginDraft();
         e.currentTarget.value = text;
         e.currentTarget.select();
       }}
+      onPaste={() => {
+        pastedRef.current = true;
+      }}
       onChange={(e) => {
         setText(e.target.value);
+        if (!dirty) beginDraft();
         setDirty(true);
-        props.onDraft?.(e.target.value);
+        // A paste whose number reads two ways offers both; typing on
+        // takes the offer away.
+        const pasted = pastedRef.current;
+        pastedRef.current = false;
+        setAmbiguous(
+          pasted && !relativeMode
+            ? ambiguousReadings(e.target.value, decimal)
+            : null,
+        );
+        props.onDraft?.(
+          e.target.value,
+          display(dirty ? draftFrom : shownValue),
+        );
         endBurst();
         // Typed text is the next step's base, not the last step.
         stepRef.current = null;
@@ -980,7 +1115,11 @@ export function NumericField(props: NumericFieldProps) {
         if (e.target.value.trim() === "" && props.onClear) props.onClear();
         else if (props.onChange) {
           const r = read(e.target.value);
-          if (r.ok && r.shown !== null) props.onChange(canonical(r.shown));
+          if (r.ok && r.shown !== null) {
+            const shown = r.shown;
+            props.onChange(canonical(shown));
+            setEchoes((was) => [...was, shown]);
+          }
         }
       }}
       onKeyDown={onKeyDown}
@@ -997,11 +1136,26 @@ export function NumericField(props: NumericFieldProps) {
           : undefined
       }
       aria-hidden="true"
+      data-pressed={scrub.isScrubbing ? "" : undefined}
+      // The handle is the field's label: a click that did not drag puts
+      // the focus in the field, its value selected for typing.
+      onClick={() => {
+        if (scrubMovedRef.current) {
+          scrubMovedRef.current = false;
+          return;
+        }
+        const el = inputRef.current;
+        if (!el || disabled) return;
+        el.focus();
+        el.select();
+      }}
       title={scrubbable ? strings.t(INPUT.dragToAdjust) : undefined}
       style={{
         ...(variant === "bar" ? barLabel : {}),
         touchAction: "none",
         cursor: scrubbable ? "ew-resize" : "default",
+        // Pressed while it scrubs: a solid target.
+        ...(scrub.isScrubbing ? pressedHandle : {}),
       }}
     >
       {icon ? <Icon name={icon} size={13} /> : label}
@@ -1054,10 +1208,44 @@ export function NumericField(props: NumericFieldProps) {
           >
             <Icon name="ui-database" size={10} />
           </span>
+        ) : fieldState.state === "mixed" && (fieldState.count ?? 0) > 1 ? (
+          // Mixed, and over how many values (Direct Layout ch32 "Mixed").
+          <span
+            data-badge="mixed"
+            title={stateText}
+            className="inline-flex items-center px-[4px] text-[10px]"
+            style={{
+              color: "var(--pg-muted-fg)",
+              fontVariantNumeric: "tabular-nums",
+            }}
+            aria-hidden="true"
+          >
+            {fieldState.count}
+          </span>
         ) : null}
         <span id={stateId} className="sr-only" data-field-state-text="">
           {stateText}
         </span>
+        {(fieldState.state === "inherited" || fieldState.state === "bound") &&
+        fieldState.reveal ? (
+          // The definition the value comes from, shown without applying it.
+          <button
+            type="button"
+            data-field-reveal=""
+            aria-label={strings.t(FIELD_STATE.reveal, {
+              source: fieldState.source,
+            })}
+            title={strings.t(FIELD_STATE.reveal, {
+              source: fieldState.source,
+            })}
+            className="inline-flex items-center px-[4px] bg-transparent"
+            style={{ color: "var(--pg-link)", border: "none" }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={fieldState.reveal}
+          >
+            <Icon name="ui-detail" size={11} />
+          </button>
+        ) : null}
       </>
     ) : null;
   const reset =
@@ -1151,8 +1339,136 @@ export function NumericField(props: NumericFieldProps) {
     </span>
   ) : null;
 
+  /** Commit one reading of an ambiguous paste; the field keeps focus. */
+  const choose = (reading: string) => {
+    setText(reading);
+    commitText(reading);
+  };
+  const readingText = (reading: string) => {
+    const r = read(reading);
+    return r.ok && r.shown !== null ? withUnit(r.shown) : reading;
+  };
+  const readings =
+    ambiguous && offerReadings ? (
+      <span
+        data-numeric-paste-readings=""
+        role="group"
+        aria-label={strings.t(INPUT.pasteReading)}
+        className="text-[10.5px] inline-flex items-center gap-2"
+        style={{
+          ...floating,
+          whiteSpace: "nowrap",
+          border: "1px solid var(--pg-border)",
+          color: "var(--pg-fg)",
+        }}
+      >
+        <span>{strings.t(INPUT.pasteReading)}</span>
+        {(["decimal", "grouped"] as const).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            data-numeric-paste-reading={kind}
+            // Enter takes the decimal reading.
+            aria-pressed={kind === "decimal"}
+            className="underline bg-transparent"
+            style={{
+              border: "none",
+              padding: 0,
+              color: "var(--pg-fg)",
+              fontWeight: kind === "decimal" ? 600 : undefined,
+            }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => choose(ambiguous[kind])}
+          >
+            {readingText(ambiguous[kind])}
+          </button>
+        ))}
+      </span>
+    ) : null;
+
+  // A draft's note: the saved value it began from, with Enter and Escape;
+  // or, when the value changed elsewhere meanwhile, the original, the
+  // incoming value and the draft, with the two ways out.
+  const typedShown = typedRead?.ok ? typedRead.shown : null;
+  const shownOrNone = (v: number | null) =>
+    v === null ? (mixed ? strings.t(INPUT.mixed) : "—") : withUnit(v);
+  const draftBox = !draftNote ? null : conflict ? (
+    <span
+      id={draftId}
+      data-numeric-conflict=""
+      className="text-[10.5px]"
+      style={{
+        ...floating,
+        display: "block",
+        minWidth: "100%",
+        whiteSpace: "nowrap",
+        border: "1px solid var(--status-warning, var(--pg-border))",
+        color: "var(--pg-fg)",
+      }}
+    >
+      <span role="alert" style={{ display: "block", fontWeight: 600 }}>
+        {strings.t(INPUT.conflict)}
+      </span>
+      <span data-numeric-conflict-original="" style={{ display: "block" }}>
+        {strings.t(INPUT.conflictOriginal, {
+          value: shownOrNone(conflict.original),
+        })}
+      </span>
+      <span data-numeric-conflict-incoming="" style={{ display: "block" }}>
+        {strings.t(INPUT.conflictIncoming, {
+          value: shownOrNone(conflict.incoming),
+        })}
+      </span>
+      <span data-numeric-conflict-draft="" style={{ display: "block" }}>
+        {strings.t(INPUT.conflictDraft, { value: text.trim() })}
+      </span>
+      <span style={{ display: "flex", gap: 10, marginTop: 2 }}>
+        <button
+          type="button"
+          data-numeric-keep-draft=""
+          className="underline bg-transparent"
+          style={{ border: "none", color: "var(--pg-fg)", padding: 0 }}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={keepDraft}
+        >
+          {strings.t(INPUT.keepDraft, {
+            value: typedShown === null ? text.trim() : withUnit(typedShown),
+          })}
+        </button>
+        <button
+          type="button"
+          data-numeric-take-incoming=""
+          className="underline bg-transparent"
+          style={{ border: "none", color: "var(--pg-fg)", padding: 0 }}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={restore}
+        >
+          {strings.t(INPUT.takeIncoming, {
+            value: shownOrNone(conflict.incoming),
+          })}
+        </button>
+      </span>
+    </span>
+  ) : (
+    <span
+      id={draftId}
+      data-numeric-saved=""
+      className="text-[10.5px]"
+      style={{
+        ...floating,
+        whiteSpace: "nowrap",
+        border: "1px solid var(--pg-border)",
+        color: "var(--pg-muted-fg)",
+      }}
+    >
+      {strings.t(INPUT.savedDraft, {
+        value: shownOrNone(dirty ? draftFrom : shownValue),
+      })}
+    </span>
+  );
+
   const previewBox =
-    !errorText && (preview || signedHint) ? (
+    !errorText && !readings && (preview || signedHint) ? (
       <span
         id={previewId}
         data-numeric-preview=""
@@ -1224,6 +1540,9 @@ export function NumericField(props: NumericFieldProps) {
     // field's: the first Escape restores it, and the popover or dialog
     // around the field stays open (the editor's Escape guard reads this).
     "data-field-draft": dirty || error ? "" : undefined,
+    // The value changed elsewhere under the draft (original, incoming and
+    // draft are shown; the user keeps one).
+    "data-field-conflict": conflict ? "" : undefined,
     // Showing the draft another view of this property holds.
     "data-draft-elsewhere": sharedDraft !== null && !dirty ? "" : undefined,
     "data-bound": bound || fieldState?.state === "bound" ? "" : undefined,
@@ -1235,9 +1554,27 @@ export function NumericField(props: NumericFieldProps) {
   const rootTitle = props.title ?? stateText ?? undefined;
 
   const live = scrub.isScrubbing ? (
-    <span className="sr-only" aria-live="polite">
-      {strings.t(INPUT.scrubbing, { value: fmt(scrub.value) })}
-    </span>
+    <>
+      <span className="sr-only" aria-live="polite">
+        {strings.t(INPUT.scrubbing, { value: fmt(scrub.value) })}
+      </span>
+      {scrubFrom !== null ? (
+        // The change beside the handle, in a layer of its own: the row
+        // keeps its layout while the scrub runs.
+        <span
+          data-scrub-readout=""
+          aria-hidden="true"
+          className="text-[10.5px]"
+          style={scrubReadout}
+        >
+          {strings.t(INPUT.scrubChange, {
+            from: withUnit(scrubFrom),
+            to: withUnit(scrub.value),
+            delta: signedWithUnit(scrub.value - scrubFrom),
+          })}
+        </span>
+      ) : null}
+    </>
   ) : null;
 
   if (variant === "inline") {
@@ -1266,7 +1603,9 @@ export function NumericField(props: NumericFieldProps) {
         ) : null}
         {reset}
         {message}
+        {readings}
         {previewBox}
+        {draftBox}
         {live}
       </span>
     );
@@ -1301,7 +1640,9 @@ export function NumericField(props: NumericFieldProps) {
         {toggle}
         {reset}
         {message}
+        {readings}
         {previewBox}
+        {draftBox}
         {live}
       </label>
     );
@@ -1334,11 +1675,34 @@ export function NumericField(props: NumericFieldProps) {
       {toggle}
       {reset}
       {message}
+      {readings}
       {previewBox}
+      {draftBox}
       {live}
     </div>
   );
 }
+
+// A scrub's handle while it is pressed.
+const pressedHandle: CSSProperties = {
+  background: "var(--pg-tool-active)",
+  color: "var(--pg-tool-active-fg)",
+};
+
+// The scrub's change, above the field and out of its layout.
+const scrubReadout: CSSProperties = {
+  position: "absolute",
+  bottom: "100%",
+  left: 0,
+  zIndex: 21,
+  marginBottom: 2,
+  padding: "1px 6px",
+  borderRadius: "var(--radius-sm)",
+  whiteSpace: "nowrap",
+  pointerEvents: "none",
+  background: "var(--pg-fg)",
+  color: "var(--pg-bg)",
+};
 
 // The control bar's compact field (`variant="bar"`).
 const barBox: CSSProperties = {

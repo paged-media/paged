@@ -35,15 +35,8 @@ export const ASSISTANT = defineMessages("shell.aiAssistant", {
   stoppedEarly: " (It stopped before finishing.)",
   undo: "Undo",
   suggestions: "Suggestions",
-  noIssues: "No overset text, image or font issues found.",
-  issues: "This document has {issues}.",
-  oversetStories:
-    "{count, plural, one {# overset story} other {# overset stories}}",
-  lowResImages:
-    "{count, plural, one {# low-resolution image} other {# low-resolution images}}",
-  missingImages:
-    "{count, plural, one {# missing image} other {# missing images}}",
-  missingFonts: "{count, plural, one {# missing font} other {# missing fonts}}",
+  reviewWithdrawn:
+    "The selection changed, so the review no longer holds and nothing was sent. Ask again to review the new selection.",
   askPlaceholder: "Ask for a change — “make this spread more premium”…",
   askLabel: "Ask the AI Assistant",
   askClaude: "Ask Claude",
@@ -86,6 +79,7 @@ export const APPLY_LIST = defineMessages("shell.applyList", {
 
 export const LIST_ROWS = defineMessages("shell.listRows", {
   filter: "Filter",
+  onCanvas: "On canvas",
 });
 
 export const REFERENCE_POINT = defineMessages("shell.referencePoint", {

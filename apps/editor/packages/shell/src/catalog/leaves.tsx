@@ -81,6 +81,7 @@ import {
   matchesQuery,
   usePropertySearchQuery,
 } from "./property-search";
+import { isComposingKey } from "../focus/key-ownership";
 import { useFieldDraft } from "./field-draft";
 import { usePreviewCommitter } from "./scrub-preview";
 import { useCollection } from "./use-collection";
@@ -1715,6 +1716,8 @@ export function ListLeaf({ props }: LeafProps) {
                   onChange={(e) => setDraft(e.target.value)}
                   onBlur={commitRename}
                   onKeyDown={(e) => {
+                    // An input method composing owns Enter and Escape.
+                    if (isComposingKey(e.nativeEvent)) return;
                     if (e.key === "Enter") {
                       (e.target as HTMLInputElement).blur();
                     } else if (e.key === "Escape") {

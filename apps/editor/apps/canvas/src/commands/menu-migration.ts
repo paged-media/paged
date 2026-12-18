@@ -320,9 +320,11 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "Insert/Links and references/Cross-reference…",
   ),
   // Object: work on frames and objects. Draw's rows move to Draw.
+  // The image module's row: outside the image it opens the host's
+  // Generate image panel (paged.generate-image), inside it the image's own.
   row(
     "Object/Generate image…",
-    "paged.panel.show.paged.generate-image",
+    "media.paged.image.command.generateImage",
     "Image/Generate/Generate image…",
   ),
   row(
@@ -552,16 +554,16 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
   ),
   row("View/Zoom in", "paged.view.zoomIn", "View/Zoom in"),
   row("View/Zoom out", "paged.view.zoomOut", "View/Zoom out"),
-  row("View/Zoom to 100%", "paged.view.zoom100", "View/Zoom to 100%"),
+  row("View/Zoom to 100%", "paged.view.zoom100", "View/100%"),
   row(
     "View/Actual size",
     "paged.view.actualSize",
-    "View/Physical size/Size at 96 CSS px per inch",
+    "View/Physical size/Standard size",
   ),
   row(
     "View/Calibrated size",
     "paged.view.calibratedSize",
-    "View/Physical size/Calibrated size",
+    "View/Physical size/Print size",
   ),
   row("View/Fit page in window", "paged.view.fitPage", "View/Fit page"),
   row("View/Fit spread in window", "paged.view.fitSpread", "View/Fit spread"),
@@ -1140,10 +1142,11 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
     "View/Go to object tree",
     { also: ["Window/Document map/Objects"] },
   ),
-  // The Outline is the Document map's Headings (Direct Layout PN-2).
+  // The Outline is the Document map's Headings (Direct Layout PN-2): its
+  // old name finds the deep link that opens the map on them (15.04).
   row(
     "Window/Utilities/Outline",
-    "paged.panel.show.paged.document-map",
+    "paged.documentMap.headings",
     "Window/Document map/Headings",
     { terms: ["Outline", "structure", "headings"] },
   ),
@@ -1353,6 +1356,18 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
     "Type/Clear local overrides",
     "paged.text.clearLocalOverrides",
     "Type/Clear local overrides",
+  ),
+  // Direct Layout 12.15 — the view-scale rows under their names before
+  // ADR 1201 D-12's amendment of 2026-12-18.
+  row(
+    "View/Physical size/Size at 96 CSS px per inch",
+    "paged.view.actualSize",
+    "View/Physical size/Standard size",
+  ),
+  row(
+    "View/Physical size/Calibrated size",
+    "paged.view.calibratedSize",
+    "View/Physical size/Print size",
   ),
 ];
 

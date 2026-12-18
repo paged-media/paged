@@ -189,6 +189,8 @@ export class WorkerRenderer {
   private viewMode: string = "preview";
   /** v81 (engine ADR 1306) — a proof draws the pages without their edge. */
   private proof = false;
+  /** v92 (engine ADR 1391) — the separations plates shown, as a key. */
+  private plates = "null";
 
   private lastCameraGeneration = -1n;
   /** Set when something changed and the next tick must redraw even if camera is steady. */
@@ -309,18 +311,27 @@ export class WorkerRenderer {
 
   /**
    * v81 (engine ADR 1306) — the view settings now in force: the mode (as
-   * {@link setViewMode}), whether the screen is a proof (no page edge), and
-   * whether the change rebuilt the pages (every tile goes).
+   * {@link setViewMode}), whether the screen is a proof (no page edge), the
+   * separations plates it shows (v92), and whether the change rebuilt the
+   * pages (every tile goes).
    */
   setViewSettings(
-    settings: { mode?: string | null; proof?: boolean | null },
+    settings: {
+      mode?: string | null;
+      proof?: boolean | null;
+      plates?: unknown;
+    },
     rebuilt: boolean,
   ): void {
     const mode = settings.mode ?? "preview";
     const proof = settings.proof === true;
-    if (mode === this.viewMode && proof === this.proof && !rebuilt) return;
+    const plates = JSON.stringify(settings.plates ?? null);
+    const same =
+      mode === this.viewMode && proof === this.proof && plates === this.plates;
+    if (same && !rebuilt) return;
     this.viewMode = mode;
     this.proof = proof;
+    this.plates = plates;
     this.markDirty([]);
   }
 

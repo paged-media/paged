@@ -106,9 +106,10 @@ describe("the screen calibration (paged.view.calibration)", () => {
     expect(getScreenCalibration(scope)).toBeNull();
     setScreenCalibration(scope, 254);
     expect(getScreenCalibration(scope)).toBe(254);
-    expect(JSON.parse(storage.getItem("paged.view.calibration")!)).toEqual({
-      devicePxPerInch: 254,
-    });
+    // With the display it was measured on, where the page can tell.
+    expect(
+      JSON.parse(storage.getItem("paged.view.calibration")!),
+    ).toMatchObject({ devicePxPerInch: 254 });
     // A new editor reads it.
     const again = createEditorScope();
     setEditorStorage(again, storage);

@@ -186,19 +186,27 @@ test.describe("§21 — Separations & Ink Limit panel", () => {
     await expect(caveat).toContainText("72 dpi");
   });
 
-  test("AC-SEP-5 — the plate-preview seam names what the canvas cannot do and what ships instead @feat:editor-shell.panels.separations @level:edge", async ({
+  test("AC-SEP-5 — the plate view shows the plates checked on the canvas, and the composite again @feat:editor-shell.panels.separations @level:edge", async ({
     page,
   }) => {
     await openCanvas(page);
     await loadIdml(page, FIXTURE);
     await openSeparations(page);
 
-    // Isolating a plate on the canvas is NOT wired (Vello keeps no
-    // page-level ink-plane state). The panel must not imply otherwise,
-    // and must point at the lane that does work.
-    const seam = page.locator("[data-separations-preview-seam]");
-    await expect(seam).toBeVisible();
-    await expect(seam).toContainText("not wired");
-    await expect(seam).toContainText("paged-inspect --separations");
+    // Engine ADR 1391: the canvas draws the plates checked here as the
+    // press prints them; Composite puts the canvas back.
+    const view = page.locator("[data-plate-view]");
+    await expect(view).toBeVisible();
+    const composite = view.locator("[data-plate-view-composite]");
+    await expect(composite).toHaveAttribute("aria-pressed", "true");
+    const magenta = view.locator('[data-plate-toggle="magenta"]');
+    await magenta.click();
+    await expect(magenta).toHaveAttribute("aria-pressed", "true");
+    await expect(composite).toHaveAttribute("aria-pressed", "false");
+    await composite.click();
+    await expect(magenta).toHaveAttribute("aria-pressed", "false");
+    await expect(view.locator("[data-plate-view-note]")).toContainText(
+      "hatched",
+    );
   });
 });

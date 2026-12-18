@@ -243,6 +243,7 @@ export function EditionsView() {
       <CockpitSection title={strings.t(M.editions)}>
         <div data-condition-set-list="">
           <ListRows
+            label={strings.t(M.editions)}
             rows={sets.map((set) => ({
               key: set.selfId,
               icon: "panel-condition-sets",
