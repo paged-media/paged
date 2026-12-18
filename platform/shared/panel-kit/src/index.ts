@@ -114,6 +114,7 @@ export {
   useContainerWidth,
   type FieldGridProps,
 } from "./field-grid";
+export { Slider, type SliderProps } from "./slider";
 export {
   DraftTextarea,
   type DraftCommitResult,

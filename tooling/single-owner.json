@@ -413,8 +413,11 @@
     },
     {
       "name": "raw-range",
-      "description": "drag a value with the ui package's SliderField (a slider with its numeric field beside it, the keyboard alternative), not a raw <input type=\"range\">. The baseline shrinks as call sites move (track CL)",
-      "owner": ["apps/editor/packages/ui/src/inputs/SliderField.tsx"],
+      "description": "drag a value with the ui package's SliderField (a slider with its numeric field beside it, the keyboard alternative; host.widgets.Slider in a module or plugin), or with panel-kit's Slider where the number is shown elsewhere, not a raw <input type=\"range\">. The baseline shrinks as call sites move (track CL)",
+      "owner": [
+        "apps/editor/packages/ui/src/inputs/SliderField.tsx",
+        "platform/shared/panel-kit/src/slider.tsx"
+      ],
       "extensions": [".tsx"],
       "patterns": ["type=\\{?\"range\"\\}?"],
       "baseline": [
