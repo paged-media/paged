@@ -94,6 +94,7 @@ import {
 } from "./data-record-status";
 import { DataPipeline, offersPipeline, PipelineToggle } from "./data-pipeline";
 import { SaveView, ViewOf } from "./data-view";
+import { useRecordReveal, type RecordReveal } from "./record-reveal";
 import {
   AssetColumnEditor,
   AssetColumnMarker,
@@ -390,12 +391,15 @@ function Grid({
   table,
   statuses,
   onOpen,
+  revealed,
 }: {
   service: DataService;
   table: DataTableInfo;
   statuses: readonly DataBindingStatus[];
   /** Show another table's tab (a saved view, a view's base). */
   onOpen: (name: string) => void;
+  /** The record a generated page's Reveal record asked for (23.02). */
+  revealed: RecordKey | null;
 }) {
   const { t } = useStrings();
   const revision = useDataRevision();
@@ -548,7 +552,7 @@ function Grid({
   // Direct Layout 22.06: over a keyed query the chosen record is held by
   // its key, so a filter, a sort or a refresh in another order keeps it,
   // and the table says when the key is gone.
-  const [selected, setSelected] = useState<RecordKey | null>(null);
+  const [selected, setSelected] = useState<RecordKey | null>(revealed);
   const keyed = keyFields.length > 0 && selected !== null;
   const place = useRecordPlace(
     service,
@@ -1299,6 +1303,16 @@ export function DataPanel() {
   const [updating, setUpdating] = useState(false);
   const [active, setActive] = useState("");
   const [pipeline, setPipeline] = useState(false);
+  // Direct Layout 23.02: a record asked for by key shows on its query's tab.
+  const reveal = useRecordReveal();
+  const [revealed, setRevealed] = useState<RecordReveal | null>(null);
+  if (reveal.pending && reveal.pending !== revealed) {
+    setRevealed(reveal.pending);
+    setActive(reveal.pending.table);
+  }
+  useEffect(() => {
+    if (revealed) reveal.store.take(revealed);
+  }, [reveal.store, revealed]);
 
   useEffect(() => {
     if (!service) return;
@@ -1401,11 +1415,12 @@ export function DataPanel() {
       {service && <DataIssuesLine service={service} />}
       {service && (
         <Grid
-          key={table.name}
+          key={`${table.name}#${revealed?.table === table.name ? revealed.seq : 0}`}
           service={service}
           table={table}
           statuses={statuses}
           onOpen={setActive}
+          revealed={revealed?.table === table.name ? revealed.key : null}
         />
       )}
     </div>
