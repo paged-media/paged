@@ -84,12 +84,7 @@ import {
   OPENTYPE_FEATURES,
   withFeature,
 } from "../panels/type/opentype-features";
-import {
-  GeometryField,
-  LinkControl,
-  OriginControl,
-  type GeometryAxis,
-} from "./geometry";
+import { GeometryField, LinkControl, OriginControl } from "./geometry";
 
 const M = defineMessages("app.hostControls", {
   start: "Start",
@@ -153,10 +148,18 @@ const OBJECT = [BAR_CONTEXT.object] as const;
 
 // ── custom renders ────────────────────────────────────────────────────
 
-const axis = (a: GeometryAxis) =>
-  function Axis() {
-    return <GeometryField axis={a} bareLabel />;
-  };
+function AxisX() {
+  return <GeometryField axis="x" bareLabel />;
+}
+function AxisY() {
+  return <GeometryField axis="y" bareLabel />;
+}
+function AxisW() {
+  return <GeometryField axis="w" bareLabel />;
+}
+function AxisH() {
+  return <GeometryField axis="h" bareLabel />;
+}
 
 function Origin() {
   return <OriginControl />;
@@ -245,40 +248,45 @@ function CancelPlacing() {
 /** One OpenType feature of the selected text, on or off (07.05, 07.06):
  *  its tag in the runs' `characterOtfFeatures`, the other tags kept, as
  *  the Character panel's chips write it. One commit, one undo step. */
-const openTypeFeature = (tag: "frac" | "ordn") =>
-  function OpenTypeFeature() {
-    const strings = useStrings();
-    const field = useObjectProperty({
-      path: "characterOtfFeatures",
-      scope: "content",
-    });
-    const feature = OPENTYPE_FEATURES.find((f) => f.tag === tag)!;
-    const s = field.state;
-    const mixed = s.state === "mixed";
-    const tags = featureTags(s.state === "value" ? s.value : null);
-    const on = !mixed && tags.has(tag);
-    const commit = field.commit;
-    return (
-      <button
-        type="button"
-        data-control-field={`otf-${tag}`}
-        aria-pressed={mixed ? "mixed" : on}
-        title={feature.example}
-        disabled={!commit}
-        onClick={() => void commit?.(withFeature(tags, tag, !on))}
-        style={{
-          ...buttonStyle,
-          background: on ? "var(--pg-selected-ref)" : "transparent",
-          color: on ? "var(--pg-link)" : "var(--pg-fg)",
-        }}
-      >
-        <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)" }}>
-          {tag === "frac" ? "½" : "1ˢᵗ"}
-        </span>{" "}
-        {strings.t(mixed ? M.featureMixed : on ? M.featureOn : M.featureOff)}
-      </button>
-    );
-  };
+function OpenTypeFeature({ tag }: { tag: "frac" | "ordn" }) {
+  const strings = useStrings();
+  const field = useObjectProperty({
+    path: "characterOtfFeatures",
+    scope: "content",
+  });
+  const feature = OPENTYPE_FEATURES.find((f) => f.tag === tag)!;
+  const s = field.state;
+  const mixed = s.state === "mixed";
+  const tags = featureTags(s.state === "value" ? s.value : null);
+  const on = !mixed && tags.has(tag);
+  const commit = field.commit;
+  return (
+    <button
+      type="button"
+      data-control-field={`otf-${tag}`}
+      aria-pressed={mixed ? "mixed" : on}
+      title={feature.example}
+      disabled={!commit}
+      onClick={() => void commit?.(withFeature(tags, tag, !on))}
+      style={{
+        ...buttonStyle,
+        background: on ? "var(--pg-selected-ref)" : "transparent",
+        color: on ? "var(--pg-link)" : "var(--pg-fg)",
+      }}
+    >
+      <span aria-hidden="true" style={{ fontFamily: "var(--font-mono)" }}>
+        {tag === "frac" ? "½" : "1ˢᵗ"}
+      </span>{" "}
+      {strings.t(mixed ? M.featureMixed : on ? M.featureOn : M.featureOff)}
+    </button>
+  );
+}
+function Fractions() {
+  return <OpenTypeFeature tag="frac" />;
+}
+function Ordinals() {
+  return <OpenTypeFeature tag="ordn" />;
+}
 
 function Align() {
   const { elementSelection } = useSelection();
@@ -452,22 +460,22 @@ function controls(): ControlContribution[] {
     c("x", "transform", "X", OBJECT, {
       type: "length",
       minWidth: 72,
-      render: axis("x"),
+      render: AxisX,
     }),
     c("y", "transform", "Y", OBJECT, {
       type: "length",
       minWidth: 72,
-      render: axis("y"),
+      render: AxisY,
     }),
     c("w", "transform", "W", OBJECT, {
       type: "length",
       minWidth: 72,
-      render: axis("w"),
+      render: AxisW,
     }),
     c("h", "transform", "H", OBJECT, {
       type: "length",
       minWidth: 72,
-      render: axis("h"),
+      render: AxisH,
     }),
     c("link", "transform", t(M.link), OBJECT, {
       type: "toggle",
@@ -576,7 +584,7 @@ function controls(): ControlContribution[] {
       priority: 0,
       minWidth: 72,
       aliases: ["½", "1/2", "frac", "OpenType"],
-      render: openTypeFeature("frac"),
+      render: Fractions,
     }),
     c("ordinals", "openType", t(M.ordinals), TEXT_CONTEXTS, {
       type: "custom",
@@ -584,7 +592,7 @@ function controls(): ControlContribution[] {
       priority: 0,
       minWidth: 72,
       aliases: ["1st", "ordn", "OpenType"],
-      render: openTypeFeature("ordn"),
+      render: Ordinals,
     }),
     // 09.15 — something held for placing.
     c("placingHint", "placing", t(M.placing), [BAR_CONTEXT.loaded], {
