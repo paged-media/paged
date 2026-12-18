@@ -27,6 +27,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { CanvasClient, ElementId } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
+import { bytesToBase64 } from "@paged-media/helpers";
 import { regionAround } from "@paged-media/plugin-sdk";
 import {
   createValueStore,
@@ -168,10 +169,8 @@ export function useSourcePreview(
       drawSource(client, src, page ?? "", 160, 72).then(
         (png) => {
           if (cancelled) return;
-          let binary = "";
-          for (const b of png) binary += String.fromCharCode(b);
           setRead({
-            url: `data:image/png;base64,${btoa(binary)}`,
+            url: `data:image/png;base64,${bytesToBase64(png)}`,
             error: null,
           });
         },
