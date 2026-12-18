@@ -2542,6 +2542,22 @@ export interface OverlayLayer extends Disposable {
 export interface OpenPanelOptions {
   /** The object the panel should edit (an ADR 131 address). */
   target?: string;
+  /** Amendment 4 — the list row the focus returns to when the user comes
+   *  back to the panel from a step it opened. A panel with no such row
+   *  ignores it. */
+  focus?: PanelFocus;
+}
+
+/** Extensions ADR 348 amendment 4 — a list row to give the focus to as a
+ *  panel opens: the host shows the row (in its list's search, below),
+ *  scrolls it into view, highlights it and focuses it. The selection is
+ *  the bundle's own (its list's `selectionBinding`); the host leaves it. */
+export interface PanelFocus {
+  /** The row's id, as its list reads it (a schema list's `idField`). */
+  id: string;
+  /** The words the row's list searches by. Absent, the list keeps the
+   *  search it has, unless that hides the row: then it is cleared. */
+  query?: string;
 }
 
 /**
@@ -2562,7 +2578,9 @@ export interface ShellSurface {
    *  `options.target` first points a panel that edits one object at it —
    *  an ADR 131 address, e.g. `style:paragraph/ParagraphStyle/Heading 1`
    *  for the host's Style Options (`paged.style-options`); a panel that
-   *  takes no target ignores it. */
+   *  takes no target ignores it. Amendment 4: `options.focus` names the
+   *  list row the focus goes back to (the user returning from a step the
+   *  panel opened); a host that does not move the focus opens the panel. */
   openPanel(panelId: string, options?: OpenPanelOptions): void;
   closePanel(panelId: string): void;
   /** Open the host's file picker and resolve to the chosen files' bytes

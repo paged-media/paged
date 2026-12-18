@@ -47,7 +47,14 @@
 // own no-write-path disable still applies on top (so a row with no
 // selection stays disabled regardless).
 
-import { lazy, Suspense, useMemo, useState } from "react";
+import {
+  createContext,
+  lazy,
+  Suspense,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 
 import type { Binding, CompositionNode } from "@paged-media/catalog";
 import type {
@@ -103,9 +110,14 @@ import {
   type SchemaTreeRow,
 } from "./schema-tree";
 import { mutateReported } from "../state/mutate-reported";
+import { useListFocus } from "../state/list-focus";
 
 // Schema v1.3's command and presentation rows: only module panels use them
 // and none is on the first paint, so they load with the first such row.
+/** The schema panel a row is in: a list takes the focus requests made for
+ *  it (`openPanel(id, { focus })`, extensions ADR 348 amendment 4). */
+const SchemaPanelId = createContext<string | null>(null);
+
 const SchemaCommandRow = lazy(() => import("./schema-command-row"));
 const SchemaPropertyRowV2 = lazy(() => import("./schema-property-v2"));
 
@@ -322,6 +334,22 @@ function SchemaListRow({
   items.forEach((r, i) =>
     rawById.set(rowKeyOf(r, idField, i), rawIdOf(r, idField, i)),
   );
+
+  // Amendment 4 — a focus request for a row of this list: the leaf shows
+  // it, scrolls it into view and focuses it, then marks it done.
+  const listFocus = useListFocus(useContext(SchemaPanelId));
+  const wanted = listFocus.request;
+  const wantedAt = wanted
+    ? items.findIndex((r, i) => rawIdOf(r, idField, i) === wanted.id)
+    : -1;
+  const focusRequest =
+    wanted && wantedAt >= 0
+      ? {
+          id: rowKeyOf(items[wantedAt], idField, wantedAt),
+          seq: wanted.seq,
+          ...(wanted.query !== undefined ? { query: wanted.query } : {}),
+        }
+      : null;
 
   const selBind = spec.selectionBinding;
   const selectedRaw = selBind ? bindings.get(selBind) : undefined;
@@ -557,6 +585,9 @@ function SchemaListRow({
       ...(spec.secondaryField ? { secondaryField: spec.secondaryField } : {}),
       ...(spec.idField ? { idField: spec.idField } : {}),
       ...(onSelect ? { selectedId, onSelect } : {}),
+      ...(focusRequest
+        ? { focusRequest, onFocusDone: (seq: number) => listFocus.done(seq) }
+        : {}),
       actions,
     },
     bindings: {},
@@ -680,26 +711,31 @@ export function SchemaPanelRenderer({
     live.get(n),
   );
   return (
-    <div className="flex flex-col gap-[9px] p-3" data-schema-panel={schema.id}>
-      {hasSchemaTop(schema) && (
-        <SchemaPanelTop
-          schema={schema}
-          bindings={live}
-          view={view}
-          onView={setView}
-          query={query}
-          onQuery={setQuery}
-        />
-      )}
-      {arranged.map(({ section, index }) => (
-        <SchemaSection
-          key={sectionKey(section, index)}
-          section={section}
-          bindings={live}
-          query={query}
-          view={schema.arrange?.views ? view : "all"}
-        />
-      ))}
-    </div>
+    <SchemaPanelId value={schema.id}>
+      <div
+        className="flex flex-col gap-[9px] p-3"
+        data-schema-panel={schema.id}
+      >
+        {hasSchemaTop(schema) && (
+          <SchemaPanelTop
+            schema={schema}
+            bindings={live}
+            view={view}
+            onView={setView}
+            query={query}
+            onQuery={setQuery}
+          />
+        )}
+        {arranged.map(({ section, index }) => (
+          <SchemaSection
+            key={sectionKey(section, index)}
+            section={section}
+            bindings={live}
+            query={query}
+            view={schema.arrange?.views ? view : "all"}
+          />
+        ))}
+      </div>
+    </SchemaPanelId>
   );
 }
