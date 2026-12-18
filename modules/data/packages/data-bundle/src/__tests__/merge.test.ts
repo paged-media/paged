@@ -167,6 +167,52 @@ describe("Data Merge glue [data.lower.merge-writer]", () => {
     ).toEqual(["merge: no document to merge into"]);
   });
 
+  it("frames are labelled with their records' keys and revision; an engine without them merges unkeyed and says so (data ADR 572)", async () => {
+    const opts = {
+      template: "keep" as const,
+      recordsPerPage: { mode: "single" as const },
+      mergeId: "m",
+      dataQuery: "q",
+      keys: ["B", "C"],
+      revision: 3,
+    };
+    const { h, calls } = host(REPORT);
+    expect((await mergeRecords(h, {}, opts)).ok).toBe(true);
+    expect(calls[0]!.options.label).toEqual({
+      merge: "m",
+      query: "q",
+      keys: ["B", "C"],
+      revision: 3,
+    });
+
+    // An older engine refuses the new fields: merged once more without them.
+    const asked: Record<string, unknown>[] = [];
+    const old = {
+      model: {
+        activeDocument: async () => ({
+          async dataMerge(_input: unknown, options: Record<string, unknown>) {
+            asked.push(options);
+            const label = options.label as Record<string, unknown>;
+            if ("keys" in label)
+              throw new Error(
+                "unknown field `keys`, expected one of `merge`, `query`",
+              );
+            return REPORT;
+          },
+        }),
+      },
+    } as unknown as BundleHost;
+    const r = await mergeRecords(old, {}, opts);
+    expect(r.ok).toBe(true);
+    expect(asked.map((o) => o.label)).toEqual([
+      { merge: "m", query: "q", keys: ["B", "C"], revision: 3 },
+      { merge: "m", query: "q" },
+    ]);
+    expect(r.diagnostics).toContain(
+      "merge: this engine labels merged frames without their records' keys",
+    );
+  });
+
   it("a template probe is a merge of no record", async () => {
     const { h, calls } = host({
       ...REPORT,
