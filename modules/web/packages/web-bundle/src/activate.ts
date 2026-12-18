@@ -54,6 +54,8 @@ import { makeWebFrameEditContext, webFrameObjectType } from "./edit-context";
 import { sourceFromHtmlFile } from "../../web-model/src";
 import { createInFrameEditSession } from "./in-frame-edit";
 import { createDraftSession } from "./panels/draft-store";
+import { sourceRequests } from "./panels/source-requests";
+import { SOURCE_TABS } from "./panels/source-tabs";
 import {
   makeWebSourcePanel,
   SOURCE_PANEL_ID,
@@ -84,6 +86,7 @@ const M = defineMessages("web.commands", {
   unthreadWebFlow: "Unthread web flow from frames",
   threadWebFlowNamed: "Thread web flow into the named flow",
   bakeWebFrame: "Bake web frame to document",
+  openWebSource: "Open web source",
   htmlFile: "HTML file",
 });
 
@@ -91,11 +94,14 @@ export function activate(host: BundleHost): BundleHandle {
   // The panel's drafts and their undo history, shared with the edit context
   // so the host's Cmd+Z reaches source edits (ADR 012).
   const drafts = createDraftSession();
+  // The tab (and a draft review) the Properties panel asks the source
+  // panel for (Direct Layout 27.02).
+  const requests = sourceRequests();
   contributePanel(host, {
     id: PANEL_ID,
     title: t(SOURCE_TEXT.title),
     icon: "panel-script-editor",
-    component: makeWebSourcePanel(host, drafts),
+    component: makeWebSourcePanel(host, drafts, requests),
     defaultDock: "right",
   });
   host.contribute.command({
@@ -165,6 +171,23 @@ export function activate(host: BundleHost): BundleHandle {
     category: "Web",
     handler: () => bakeSelectedWebFrame(host),
   });
+  // Open Web source, at a tab (payload `{ tab }`: code, inputs, layout or
+  // check), reviewing the selected frame's draft with `{ review: true }`.
+  host.contribute.command({
+    id: "media.paged.web.command.openWebSource",
+    title: t(M.openWebSource),
+    category: "Web",
+    handler: (_paged, payload) => {
+      const p = (payload ?? {}) as { tab?: unknown; review?: unknown };
+      const tab = SOURCE_TABS.find((x) => x === p.tab) ?? "code";
+      requests.request(tab, p.review === true);
+      try {
+        host.shell.openPanel(PANEL_ID);
+      } catch {
+        // a headless host has no panels; the request waits for one
+      }
+    },
+  });
   // W3.2 — register the webFrame OBJECT TYPE + its source EDIT CONTEXT
   // (closes W-03): a webFrame is a rectangle with attached source
   // metadata; double-clicking one now enters the source context (and
@@ -211,7 +234,7 @@ export function activate(host: BundleHost): BundleHandle {
     defaultDock: "right",
     schema: propertiesPanel,
   });
-  const propertyLists = publishPropertyLists(host);
+  const propertyLists = publishPropertyLists(host, drafts.drafts);
   host.log.info(`activated (apiVersion ${manifest.apiVersion})`);
 
   // F1 — the menu bar. Before plugin-api 0.2.33 there was no menu door,

@@ -22,6 +22,7 @@
 
 import type {
   BundleHost,
+  CommandContribution,
   PanelContribution,
   SchemaPanelContribution,
 } from "@paged-media/plugin-api";
@@ -68,7 +69,16 @@ export function mount(panel: PanelContribution) {
 }
 
 export function mountSchema(w: WebHarness, id: string) {
-  const Component = schemaPanelComponent(w.host, w.schemaPanel(id));
+  // A command row runs the bundle's own command (its handler, as the
+  // editor's command registry would).
+  const run = (command: string, payload: unknown) => {
+    const c = w.h.contributions.find(
+      (x) => x.kind === "command" && x.id === command,
+    );
+    if (!c) throw new Error(`no command ${command}`);
+    return (c.value as CommandContribution).handler(undefined, payload);
+  };
+  const Component = schemaPanelComponent(w.host, w.schemaPanel(id), run);
   return render(
     <Component paged={undefined as never} api={undefined as never} />,
   );

@@ -7,3 +7,4 @@ mod oracle_charts;
 mod oracle_diagrams;
 mod oracle_geometry;
 mod oracle_tables;
+mod picture_placeholders;

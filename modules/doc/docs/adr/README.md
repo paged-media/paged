@@ -14,7 +14,7 @@ on 2026-10-02 from the code as it stood, for decisions made earlier; their statu
 |---|---|---|
 | [600](600-docx-lowered-onto-native-model.md) | DOCX is lowered onto the engine's native text and style model; there is no Word layout engine | Accepted, recorded retroactively 2026-10-02; amended 2026-10-24 (ADR 617) |
 | [601](601-own-package-container.md) | The package container is the plugin's own; the OOXML library is used for typed reads only | Accepted, recorded retroactively 2026-10-02 |
-| [602](602-save-back-is-a-byte-splice.md) | Save-back is a byte-level splice into the original file, never a regeneration | Accepted, recorded retroactively 2026-10-02; amended 2026-10-24 (W0, ADR 610) |
+| [602](602-save-back-is-a-byte-splice.md) | Save-back is a byte-level splice into the original file, never a regeneration | Accepted, recorded retroactively 2026-10-02; amended 2026-10-24 (W0, ADR 610) and 2026-12-18 (Direct Layout 26.01: the export line, headings across sections) |
 | [603](603-two-entry-points.md) | Two entry points: Open opens the file as the document, Insert places it in a frame | Accepted, recorded retroactively 2026-10-02; amended 2026-10-19 (ADR 606) |
 | [604](604-word-is-the-oracle.md) | Microsoft Word is the test oracle | Accepted, recorded retroactively 2026-10-02 |
 | [605](605-object-model-and-merge-fields.md) | A placed Word document is an object model; merge fields bind through it | Accepted 2026-10-06 |
