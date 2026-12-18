@@ -77,6 +77,7 @@ import {
   withFeature,
 } from "../panels/type/opentype-features";
 import { objectContextContributions } from "./contexts";
+import { modeContributions } from "./modes";
 
 const M = defineMessages("app.hostControls", {
   start: "Start",
@@ -481,11 +482,14 @@ export function registerHostControls(registries: {
   controlGroups: ControlGroupRegistry;
 }): () => void {
   const contexts = objectContextContributions();
+  const modes = modeContributions();
   const disposables = [
     ...groups().map((g) => registries.controlGroups.register(g)),
     ...controls().map((c) => registries.controls.register(c)),
     ...contexts.groups.map((g) => registries.controlGroups.register(g)),
     ...contexts.controls.map((c) => registries.controls.register(c)),
+    ...modes.groups.map((g) => registries.controlGroups.register(g)),
+    ...modes.controls.map((c) => registries.controls.register(c)),
   ];
   return () => {
     for (const d of disposables) d.dispose();
