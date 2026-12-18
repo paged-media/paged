@@ -47,7 +47,6 @@
 import {
   cancelPendingPlacement,
   loadingWords,
-  SharedStylePreview,
   useDocument,
   useEditorScope,
   useObjectProperty,
@@ -58,7 +57,11 @@ import {
   type ControlGroupRegistry,
   type ControlRegistry,
 } from "@paged-media/shell";
-import { BAR_CONTEXT, toolContext } from "@paged-media/shell/control-bar-ui";
+import {
+  BAR_CONTEXT,
+  SharedStylePreview,
+  toolContext,
+} from "@paged-media/shell/control-bar-ui";
 import { FREE_TRANSFORM_TOOL_ID } from "@paged-media/tools";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 import { useState } from "react";

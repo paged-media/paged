@@ -22,6 +22,7 @@
 // contexts, entries and stored arrangement), a subpath of its own: the
 // barrel (`@paged-media/shell`) is in the editor's first load, and a module
 // it re-exports is loaded with it whether or not the first paint draws it.
+// The bar's shared style preview (09.20) is here for the same reason.
 // Only modules that load on demand import it: the Control panel's Customize
 // and the host's controls (the editor app's lazy-panels.tsx and
 // control-bar/host-controls.tsx). The Direct Layout body, itself loaded on
@@ -33,6 +34,7 @@ export {
   type ControlBarProps,
 } from "./chrome/control-bar/ControlBar";
 export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
+export { SharedStylePreview } from "./chrome/style-review/SharedStylePreview";
 export {
   publishWorkspaceBar,
   workspaceBarOf,
