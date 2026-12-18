@@ -55,7 +55,9 @@
 // Object, its Stroke, its Fill and its content (Text in a text frame,
 // Graphic in a graphic frame). The target list below the Opacity / Blend
 // row picks which one those two controls edit, and shows each target's
-// current setting. A group has only the Object target, plus the two
+// current setting. The pick is the editor's one target, shared with
+// Appearance and Transparency (transparency-target.tsx, Direct Layout
+// 18.24). A group has only the Object target, plus the two
 // group options at the foot of the panel: Isolate blending and Knockout
 // group. The effect families' parameters stay on the object target (the
 // engine has no per-target per-field paths).
@@ -67,7 +69,7 @@
 // edge, noise, colour adjustment). The blend lists come from the
 // engine's schema row (`frameBlendMode`'s members).
 
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 
 import {
   CatalogRegistryProvider,
@@ -76,7 +78,6 @@ import {
   ObjectFieldFrame,
   TogglePill,
   useObjectBinding,
-  useSelection,
   type ObjectField,
 } from "@paged-media/shell";
 import { KitSelect, NumberInput } from "@paged-media/ui";
@@ -84,6 +85,7 @@ import type { CompositionNode } from "@paged-media/catalog";
 import type { PropertyPath, Value } from "@paged-media/client";
 
 import { appCatalogRegistry } from "../catalog-registry";
+import { TARGET_IDS, useTransparencyTargets } from "./transparency-target";
 import { effectKinds } from "./effect-stack";
 import { EffectStackSection, effectName } from "./effect-stack-section";
 import {
@@ -102,11 +104,6 @@ import {
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 const M = defineMessages("app.effectsPanel", {
-  object: "Object",
-  stroke: "Stroke",
-  fill: "Fill",
-  text: "Text",
-  graphic: "Graphic",
   isolateBlending: "Isolate blending",
   knockoutGroup: "Knockout group",
   opacity: "Opacity",
@@ -153,29 +150,6 @@ const EFFECT_FAMILIES: {
     enable: { enabled: { path: k.enablePath!, scope: "element" as const } },
     fields: COMPOSITIONS[k.kind],
   }));
-
-type TargetId = "object" | "stroke" | "fill" | "content";
-
-/** InDesign's transparency targets, in its panel order. */
-const TARGETS: readonly { id: TargetId; label: string }[] = [
-  { id: "object", label: M.object },
-  { id: "stroke", label: M.stroke },
-  { id: "fill", label: M.fill },
-  { id: "content", label: M.text },
-];
-
-// One opacity + blend pair per target (a module-level map: one hook per
-// key, in key order).
-const TARGET_BINDINGS = {
-  objectOpacity: elementProp("frameOpacity"),
-  objectBlend: elementProp("frameBlendMode"),
-  strokeOpacity: elementProp("frameStrokeOpacity"),
-  strokeBlend: elementProp("frameStrokeBlendMode"),
-  fillOpacity: elementProp("frameFillOpacity"),
-  fillBlend: elementProp("frameFillBlendMode"),
-  contentOpacity: elementProp("frameContentOpacity"),
-  contentBlend: elementProp("frameContentBlendMode"),
-};
 
 // A group's own transparency options (InDesign: the two checkboxes at
 // the foot of the Effects panel). Only a group carries them.
@@ -297,23 +271,6 @@ export function schemaBlendModes(
   );
 }
 
-/** A target's current setting as InDesign lists it ("Multiply 60%"):
- *  an unset blend reads Normal, an unset opacity 100 %; mixed reads —. */
-function targetSummary(
-  strings: Strings,
-  blend: ObjectField,
-  opacity: ObjectField,
-): string {
-  if (blend.state.state !== "value" || opacity.state.state !== "value")
-    return "—";
-  const modes = allBlendModes(strings);
-  const mode =
-    modes.find((m) => m.value === unwrapText(blend.value))?.label ??
-    modes[0]!.label;
-  const pct = unwrapLength(opacity.value);
-  return `${mode} ${Math.round(pct ?? 100)}%`;
-}
-
 /** Isolate blending / Knockout group: a check row, live on a group. */
 function GroupOption({
   field,
@@ -353,44 +310,23 @@ function GroupOption({
 
 export function EffectsPanel() {
   const strings = useStrings();
-  const fields = {
-    objectOpacity: useObjectBinding(TARGET_BINDINGS.objectOpacity),
-    objectBlend: useObjectBinding(TARGET_BINDINGS.objectBlend),
-    strokeOpacity: useObjectBinding(TARGET_BINDINGS.strokeOpacity),
-    strokeBlend: useObjectBinding(TARGET_BINDINGS.strokeBlend),
-    fillOpacity: useObjectBinding(TARGET_BINDINGS.fillOpacity),
-    fillBlend: useObjectBinding(TARGET_BINDINGS.fillBlend),
-    contentOpacity: useObjectBinding(TARGET_BINDINGS.contentOpacity),
-    contentBlend: useObjectBinding(TARGET_BINDINGS.contentBlend),
-  };
+  const targets = useTransparencyTargets();
+
   const group = {
     isolate: useObjectBinding(GROUP_BINDINGS.isolate),
     knockout: useObjectBinding(GROUP_BINDINGS.knockout),
   };
-  const { elementSelection } = useSelection();
-  const [picked, setPicked] = useState<TargetId>("object");
-
-  // A target the selection does not carry (a group has no stroke, fill
-  // or content target) is not listed; the Object target always is.
-  const opacityOf = (id: TargetId) => fields[`${id}Opacity` as const];
-  const blendOf = (id: TargetId) => fields[`${id}Blend` as const];
-  const carried = (id: TargetId) =>
-    id === "object" || opacityOf(id).state.state !== "absent";
-  const target: TargetId = carried(picked) ? picked : "object";
-  const opacityField = opacityOf(target);
-  const blendField = blendOf(target);
-  // InDesign names the content target by what the frame holds.
-  const contentLabel =
-    elementSelection.length > 0 &&
-    elementSelection.every((id) => id.kind !== "textFrame")
-      ? strings.t(M.graphic)
-      : strings.t(M.text);
+  // The target is the editor's one (transparency-target.tsx): picked
+  // here, in Appearance or in Transparency, it is picked in all three.
+  const { target } = targets;
+  const opacityField = targets.opacityOf(target);
+  const blendField = targets.blendOf(target);
 
   const opacity = unwrapLength(opacityField.value);
   const blendId = unwrapText(blendField.value) || "Normal";
   const blendDisabled = blendField.onCommit == null;
   const blendMixed = blendField.value == null;
-  const modes = schemaBlendModes(strings, fields.objectBlend.row);
+  const modes = schemaBlendModes(strings, targets.blendRow);
   // A Photoshop mode (engine ADR 1034): say what an IDML save keeps.
   const blendOpt = modes.find((m) => m.value === blendId);
   const blendNote =
@@ -490,30 +426,25 @@ export function EffectsPanel() {
           aria-label={strings.t(M.transparencyTarget)}
           data-effects-targets=""
         >
-          {TARGETS.filter((t) => carried(t.id)).map((t) => {
-            const active = t.id === target;
+          {TARGET_IDS.filter(targets.carried).map((id) => {
+            const active = id === target;
             return (
               <button
-                key={t.id}
+                key={id}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                data-effects-target={t.id}
-                onClick={() => setPicked(t.id)}
+                data-effects-target={id}
+                onClick={() => targets.setTarget(id)}
                 className="flex items-center justify-between rounded-[5px] px-2 py-[3px] text-left text-xs"
                 style={{
                   background: active ? "var(--pg-primary-soft)" : "transparent",
                   color: active ? "var(--pg-fg)" : "var(--pg-muted-fg)",
                 }}
               >
-                <span>
-                  {t.id === "content" ? contentLabel : strings.t(t.label)}
-                </span>
-                <span
-                  className="pg-mono-meta"
-                  data-effects-target-summary={t.id}
-                >
-                  {targetSummary(strings, blendOf(t.id), opacityOf(t.id))}
+                <span>{targets.label(id)}</span>
+                <span className="pg-mono-meta" data-effects-target-summary={id}>
+                  {targets.summary(id)}
                 </span>
               </button>
             );

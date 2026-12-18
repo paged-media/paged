@@ -559,8 +559,21 @@ export class Library {
     }
   }
 
-  /** Writes what the last operation changed: pack, then index, then refs. */
+  /** Writes what the last operation changed: pack, then index, then refs.
+   *  A write that fails drops this instance's copy, so the next read takes
+   *  the document as the disk has it: a version the library did not store
+   *  never lists as one (Direct Layout 15.08). */
   private async persist(o: Open): Promise<void> {
+    try {
+      await this.write(o);
+    } catch (err) {
+      if (this.open.get(o.meta.id) === o) this.open.delete(o.meta.id);
+      (o.repo as { free?(): void }).free?.();
+      throw err;
+    }
+  }
+
+  private async write(o: Open): Promise<void> {
     const dir = `repos/${o.meta.id}`;
     const f = o.repo.flush();
     if (f.packId !== undefined) {

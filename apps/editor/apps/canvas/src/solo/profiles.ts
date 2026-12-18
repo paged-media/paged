@@ -60,19 +60,19 @@ const M = defineMessages("app.soloProfiles", {
 
 /** Editor ADR 311 (plan WP10.7) — the host panels and tools that work on
  *  any page item, so every solo application keeps them whatever else it
- *  drops: Gradients, Picture adjustments and History; the context-shared
- *  tools (Free Transform, Pen, Direct Selection, the shape tools). */
+ *  drops: the Fill and stroke picker (its Gradients tab, amended
+ *  2026-12-18), Picture adjustments and History; the context-shared tools
+ *  (Free Transform, Pen, Direct Selection, the shape tools). */
 const SHARED_HOST_PANELS: readonly string[] = [
-  "paged.gradients",
+  "paged.color",
   "paged.picture-adjustments",
   "paged.history",
 ];
-/** Engine ADR 1057 — the Theme panel works in every application but slide,
- *  which has its own Design panel. */
-const SHARED_HOST_PANELS_WITH_THEME: readonly string[] = [
-  ...SHARED_HOST_PANELS,
-  "paged.theme",
-];
+/** Engine ADR 1057 — the document theme works in every application but
+ *  slide, which has its own Design panel. Since Direct Layout 19.11 it is
+ *  a section of File ▸ Publication setup…, not a panel, so these profiles
+ *  list the shared panels alone. */
+const SHARED_HOST_PANELS_WITH_THEME: readonly string[] = SHARED_HOST_PANELS;
 const SHARED_HOST_TOOLS: readonly string[] = CONTEXT_SHARED_TOOL_IDS;
 
 /** A profile's own list, then each shared id it does not name already. */
@@ -146,8 +146,6 @@ const DRAW_PROFILE: SoloProfile = {
     "paged.layers",
     "paged.swatches",
     "paged.color",
-    "paged.gradients",
-    "paged.color-wheel",
     "paged.stroke",
     "paged.effects",
     "paged.transparency",
@@ -252,7 +250,6 @@ const IMAGE_PROFILE: SoloProfile = {
     "paged.layers",
     "paged.swatches",
     "paged.color",
-    "paged.color-wheel",
     "paged.effects",
     "paged.transparency",
     "paged.appearance",

@@ -31,6 +31,12 @@
 // builds the menu for its own target: the rows and the objects under the
 // point never carry over from the last one, and an opening overtaken by a
 // newer one shows nothing.
+//
+// While a menu is open the document can change under it (another view, a
+// script, a collaborator's edit): the chooser's objects are read again, an
+// answer the document has moved past since is dropped (the brief's 07.09),
+// and a menu whose selected objects are not all there any more closes
+// before any of its actions runs (08.15).
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -40,7 +46,9 @@ import {
   reservedContextTarget,
   CanvasContextMenu,
   FRAME_SURFACE_ATTR,
+  closeCanvasContextMenu,
   editorRootOf,
+  isCanvasContextMenuOpen,
   isEnabled,
   openCanvasContextMenu,
   ownsEvent,
@@ -64,7 +72,9 @@ import {
 import { transformBounds, type Affine } from "@paged-media/helpers";
 import {
   docToViewport,
+  onDocumentChange,
   viewportToDoc,
+  type CanvasClient,
   type ElementId,
 } from "@paged-media/client";
 
@@ -78,6 +88,7 @@ import {
 } from "./context-menus";
 import { cellStyleChoices, styleChoices } from "./target-commands";
 import { currentPageTarget } from "./insert/geometry";
+import { pageFolioOf } from "../panels/pages/module/page-folios";
 // The A1 letters alone: the package's index would bring the whole sheet
 // host model into the first load.
 import { columnLetters } from "@paged-media/sheet-host-model/a1";
@@ -237,23 +248,14 @@ export function selectionTarget(
   }
   if (ids.length > 0) return { kind: "objects", count: ids.length };
   const page = currentPageTarget(paged);
-  const handle = paged.document.handle;
-  if (!page || !handle) return null;
-  return {
-    kind: "page",
-    pageId: page.pageId,
-    page: handle.pageIds.map(String).indexOf(page.pageId) + 1,
-  };
+  if (!page || !paged.document.handle) return null;
+  return pageTarget(paged, page.pageId);
 }
 
-/** The menu for a page spot: the page's own (the selection is ignored). */
+/** The menu for a page spot: the page's own (the selection is ignored),
+ *  named by its folio as the document labels it (08.17). */
 function pageTarget(paged: PagedEditor, pageId: string): MenuTarget {
-  const handle = paged.document.handle;
-  return {
-    kind: "page",
-    pageId,
-    page: (handle?.pageIds.map(String).indexOf(pageId) ?? -1) + 1,
-  };
+  return { kind: "page", pageId, page: pageFolioOf(paged, pageId) };
 }
 
 /** Where Shift+F10 opens a text menu: below the start of the range (or
@@ -587,6 +589,49 @@ interface Opening {
   objects: readonly PickableObject[];
   /** The page point the objects are under (re-resolved on a pick). */
   at: { pageId: string; point: [number, number] } | null;
+  /** The selected objects the rows act on, for an objects' or a
+   *  picture's menu (null for text, a cell, a page, the pasteboard): the
+   *  menu's target identity (08.15). */
+  target?: readonly ElementId[] | null;
+}
+
+const idKey = (id: ElementId) => JSON.stringify(id);
+
+/** Whether `now` is the selection `target` names, in any order. */
+export function sameObjects(
+  target: readonly ElementId[],
+  now: readonly ElementId[],
+): boolean {
+  if (target.length !== now.length) return false;
+  const keys = new Set(now.map(idKey));
+  return target.every((id) => keys.has(idKey(id)));
+}
+
+/** Whether every object of `target` is still in the document. */
+async function allThere(
+  client: Pick<CanvasClient, "elementGeometry">,
+  target: readonly ElementId[],
+): Promise<boolean> {
+  try {
+    const found = new Set(
+      (await client.elementGeometry([...target])).map((g) => idKey(g.id)),
+    );
+    return target.every((id) => found.has(idKey(id)));
+  } catch {
+    // An unreadable object is not one an action may run on.
+    return false;
+  }
+}
+
+/** The selected objects a target's rows act on: the objects' and the
+ *  picture's menus; null for the others. */
+function objectsOf(
+  target: MenuTarget,
+  selection: readonly ElementId[],
+): readonly ElementId[] | null {
+  return target.kind === "objects" || target.kind === "picture"
+    ? [...selection]
+    : null;
 }
 
 /** The document's styles a target's menu offers (Apply style ›, Apply
@@ -618,11 +663,15 @@ export function CanvasContextMenuHost() {
     at: null,
   });
   // The live editor for the document listener (ADR 229: written in a
-  // layout effect, read in the event).
+  // layout effect, read in the event), and what the open menu shows.
   const pagedRef = useRef(paged);
+  const shownRef = useRef(shown);
   useLayoutEffect(() => {
     pagedRef.current = paged;
+    shownRef.current = shown;
   });
+  // The open menu's objects went while it was open (08.15).
+  const gone = useRef(false);
   // The openings begun so far: one still resolving its target (a hit test,
   // the objects under the pointer) shows nothing once a newer one began.
   const openings = useRef(0);
@@ -632,6 +681,7 @@ export function CanvasContextMenuHost() {
     // under an earlier pointer, offered again over another target.
     const show = (opening: number, next: Opening, x: number, y: number) => {
       if (opening !== openings.current) return;
+      gone.current = false;
       setShown(next);
       openCanvasContextMenu(scope, x, y);
     };
@@ -705,7 +755,17 @@ export function CanvasContextMenuHost() {
         const choices = await choicesFor(editor, menuTarget);
         show(
           opening,
-          { entries: contextMenuFor(editor, menuTarget, choices), objects, at },
+          {
+            entries: contextMenuFor(editor, menuTarget, choices),
+            objects,
+            at,
+            target: objectsOf(
+              menuTarget,
+              landing.kind === "item" && landing.selected
+                ? (landing.selected.ids as ElementId[])
+                : editor.selection.elementSelection,
+            ),
+          },
           clientX,
           clientY,
         );
@@ -744,6 +804,7 @@ export function CanvasContextMenuHost() {
             entries: contextMenuFor(editor, menuTarget, choices),
             objects: [],
             at: null,
+            target: objectsOf(menuTarget, editor.selection.elementSelection),
           },
           x,
           y,
@@ -753,10 +814,44 @@ export function CanvasContextMenuHost() {
         void choicesFor(editor, menuTarget).then(open, () => open({}));
       else open({});
     };
+    // The document changed while a menu is open: read the chooser's
+    // objects again (07.09), and close a menu whose objects went (08.15).
+    // An answer is dropped when a newer opening began or the document moved
+    // on again before it came (that change reads again itself).
+    const onChange = () => {
+      if (!isCanvasContextMenuOpen(scope)) return;
+      const opening = openings.current;
+      const editor = pagedRef.current;
+      const now = shownRef.current;
+      const at = editor.client.documentRevision;
+      const current = () =>
+        opening === openings.current &&
+        isCanvasContextMenuOpen(scope) &&
+        editor.client.isCurrent(at);
+      if (now.target && now.target.length > 0) {
+        const target = now.target;
+        void allThere(editor.client, target).then((there) => {
+          if (there || opening !== openings.current) return;
+          gone.current = true;
+          closeCanvasContextMenu(scope);
+        });
+      }
+      if (now.at && now.objects.length > 0) {
+        const point = now.at;
+        void pickablesAt(editor, point)
+          .catch(() => null)
+          .then((objects) => {
+            if (objects === null || !current()) return;
+            setShown((s) => (s === now ? { ...s, objects } : s));
+          });
+      }
+    };
+    const offChange = onDocumentChange(pagedRef.current.client, onChange);
     const keyboard = scope.get(KEYBOARD_OPENER);
     keyboard.open = fromKeyboard;
     document.addEventListener("contextmenu", onContextMenu, true);
     return () => {
+      offChange();
       document.removeEventListener("contextmenu", onContextMenu, true);
       if (keyboard.open === fromKeyboard) keyboard.open = null;
     };
@@ -766,6 +861,14 @@ export function CanvasContextMenuHost() {
     <CanvasContextMenu
       entries={shown.entries}
       objects={shown.objects}
+      isStale={() => {
+        const target = shownRef.current.target;
+        if (!target) return false;
+        return (
+          gone.current ||
+          !sameObjects(target, pagedRef.current.selection.elementSelection)
+        );
+      }}
       onPreview={(id) => preview.set(id)}
       onPick={(id) =>
         void pickAgain(pagedRef.current, shown.at, id).catch(() => {})

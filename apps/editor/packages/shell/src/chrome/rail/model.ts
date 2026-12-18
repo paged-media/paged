@@ -32,7 +32,7 @@ import {
 } from "../../registries/tool";
 import type { EditContextContribution } from "../../registries/edit-context";
 import type { EditorScope } from "../../state/editor-scope";
-import { storedSetting } from "../../state/stored-setting";
+import { bindStoredSetting, storedSetting } from "../../state/stored-setting";
 import { TOOL_RAIL } from "../messages";
 
 export const SECTION_ORDER: ToolSectionId[] = [
@@ -211,6 +211,10 @@ export function deriveSections(
 export const TOOL_RAIL_LAST_USED_SETTING = storedSetting<
   Record<string, unknown>
 >(LAST_USED_STORAGE_KEY, {}, isRecord);
+
+// Settings ▸ Stored choices lists the faces and resets them; a mounted
+// rail follows (ToolRail).
+bindStoredSetting(TOOL_RAIL_LAST_USED_SETTING);
 
 /** The persisted "last used" faces of `scope`'s editor (a module function:
  *  the React Compiler does not compile a component with a conditional

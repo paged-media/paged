@@ -63,3 +63,15 @@ engine first (`setHistoryDepth`) and stores and shows the depth the engine appli
 failure leaves the stored value and the field on the old depth and says why under the field
 (`data-history-depth-error`). Where the depth setting lives is unchanged here (ADR 1248 moves it to
 Settings in track PN). Test: `apps/canvas/test/panels/history-panel.dom.test.tsx`.
+
+## Amendment 2026-12-18: the depth is set in Settings
+
+Amended by Direct Layout track PN (PN-2, the brief's 22.07), see
+[ADR 1248](1248-direct-layout-decisions.md) (its row for ADR 285: undo depth no longer lives in
+the History panel). The depth's control moved to Settings ▸ History and storage ▸ Undo history
+(`apps/canvas/src/panels/review/history-depth.tsx`, registered as that page's body), with the
+same choices, the same engine-first rule and the same refusal message. The timeline shows the
+engine's depth ("History depth: 10,000 steps") and "Change in Settings…", which opens Settings
+on that row. Grouping typing by story waits for undo entries that carry their story and page.
+
+Evidence: `apps/canvas/test/panels/history-panel.dom.test.tsx`.

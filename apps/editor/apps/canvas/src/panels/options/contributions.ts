@@ -24,7 +24,6 @@
 import type { PanelContribution } from "@paged-media/shell";
 import {
   FieldOptionsPanel,
-  GradientOptionsPanel,
   GuidesPanel,
   TextVariablesPanel,
 } from "./object-options-panels";
@@ -51,15 +50,6 @@ export const OPTIONS_PANELS = {
     defaultGroup: "properties",
   },
 
-  gradientOptions: {
-    id: "paged.gradient-options",
-    get title() {
-      return t(M.gradientOptions);
-    },
-    component: GradientOptionsPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
   textVariables: {
     id: "paged.text-variables",
     get title() {

@@ -204,6 +204,12 @@ export function CameraProvider({ children }: PropsWithChildren) {
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
+/** The camera, or null outside a CameraProvider (a surface that may
+ *  render without a canvas, such as a Settings page in a test). */
+export function useOptionalCamera(): CameraContextValue | null {
+  return useContext(Context);
+}
+
 export function useCamera(): CameraContextValue {
   const ctx = useContext(Context);
   if (!ctx) {

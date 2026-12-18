@@ -155,3 +155,29 @@ parameters); `apps/canvas/test/unit/commands/transform-selection.test.ts` (the p
 transform and its one batch); `tests/e2e/actions-automation.spec.ts` (a drag and a handle resize
 recorded on the canvas replay on another selection as the same move and size, previewed without
 a change, one undo step, one Undo restoring the model).
+
+## Amendment 2 (2026-12-18): a canvas drag and typed text are skipped edits
+
+Amended by Direct Layout track PN (PN-2, the brief's 22.01), see
+[ADR 1248](1248-direct-layout-decisions.md) (its conflict table). The brief is normative (ADR
+1247): a run replays what the user meant to repeat, and a drag made while recording is rarely
+that.
+
+- **Recording keeps what amendment 1 captures.** A committed gesture is still measured and kept
+  as its `paged.object.transformSelection` step, now marked `gesture` and recorded `disabled`
+  (`ActionStep.gesture`, `packages/shell/src/actions/model.ts`).
+- **Skipped edits.** The Actions panel lists those steps, and the typed text the recorder
+  counted (`uncaptured.directEdits`), under "Skipped edits (N)" rather than among the steps.
+  Preview and Play leave them out: a skipped step is a disabled one, so the plan, the preview
+  and the run are unchanged.
+- **Included on purpose.** "Include in replay" on a drag's row clears `disabled`: the step
+  joins the run in its recorded place, with its title, parameters and refusals. Typing has no
+  such choice: it is never replayed.
+- The scope texts say so: "Nothing recorded" no longer calls a panel field or a drag
+  unrecordable, and the uncaptured line names only what is still not captured (a content
+  move, a shear, a path edit, drawing).
+
+Tests: `apps/canvas/test/panels/actions-skipped-edits.dom.test.tsx` (DL-22.01: a width edit in
+the Object panel's W field, a fit command, a drag and typing recorded on one frame, previewed
+and run on a second: only the width and the fit run; a drag included on purpose is the next
+run's third step).

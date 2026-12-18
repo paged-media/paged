@@ -189,7 +189,10 @@ describe("command search: the inspector's fields", () => {
     const row = document.body.querySelector<HTMLElement>(
       `[cmdk-item][data-value="${LEADING}"]`,
     )!;
-    expect(row.getAttribute("aria-disabled")).toBe("true");
+    // Greyed, yet reachable by the arrows (ADR 1218, amendment of
+    // 2026-12-18): cmdk skips an aria-disabled row.
+    expect(row.hasAttribute("data-palette-greyed")).toBe(true);
+    expect(row.getAttribute("aria-disabled")).not.toBe("true");
     expect(row.querySelector("[data-palette-why]")?.textContent).toBe(
       "Place a text caret or select text first.",
     );

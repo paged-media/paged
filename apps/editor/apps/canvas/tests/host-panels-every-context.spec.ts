@@ -23,11 +23,12 @@
 // For each context (doc, slide, sheet, draw, image, web, data) and for a
 // publish (IDML) document with no context, on a frame placing a picture:
 //
-//   Gradient            Window ▸ Color ▸ Gradients opens; the
-//                       panel's select fills the frame with a document
-//                       gradient — one engine undo step (inside an
-//                       image's pixels the row is the foreground colour
-//                       well and says it takes no gradient);
+//   Gradient            Window ▸ Color ▸ Color opens the Fill and stroke
+//                       picker; a press in its Gradients tab fills the
+//                       frame with a document gradient — one engine undo
+//                       step (inside an image's pixels the fill is the
+//                       foreground colour well: the tab says it takes no
+//                       gradient and a press writes nothing);
 //   Picture adjustments Object ▸ Effects ▸ Picture adjustments… opens;
 //                       Add ▸ Invert writes the frame's filter stack — one
 //                       undo step;
@@ -321,13 +322,13 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
   });
 
   for (const ctx of CONTEXTS) {
-    test(`HPX-${ctx.module} — Gradient, Picture adjustments, Free Transform, the path and shape tools and History ${
+    test(`HPX-${ctx.module} — the picker's Gradients tab, Picture adjustments, Free Transform, the path and shape tools and History ${
       ctx.type ? `inside ${ctx.type}` : "in a publish (IDML) document"
     } @feat:editor-shell.shared-panels-every-context @level:happy`, async ({
       page,
     }) => {
       covers(
-        "panel:paged.gradients",
+        "panel:paged.color",
         "panel:paged.picture-adjustments",
         "panel:paged.history",
         "tool:paged.tool.freeTransform",
@@ -342,29 +343,40 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
         "tool:paged.tool.measure",
         "menu:Edit/History",
         "menu:Object/Effects/Picture adjustments…",
-        "menu:Window/Color/Gradients",
+        "menu:Window/Color/Color",
       );
       const ref = await setUp(page);
       if (ctx.type) await enter(page, ctx.type, ref);
       const stillHere = async () =>
         expect(await contextType(page), "still in the context").toBe(ctx.type);
 
-      // GRADIENT — through the Window menu, which offers it here.
-      await clickMenuRow(page, "Window/Color/Gradients");
-      const gradients = page.locator('[data-gradients-panel="ready"]');
+      // GRADIENT — the Fill and stroke picker's Gradients tab, through the
+      // Window menu, which offers the picker here (ADR 311, amended
+      // 2026-12-18).
+      await clickMenuRow(page, "Window/Color/Color");
+      await page.locator('[data-color-picker-tab-button="gradients"]').click();
+      const gradients = page.locator('[data-gradients-list="ready"]');
       await expect(gradients).toBeVisible();
-      const select = gradients.locator('select[data-collection="gradients"]');
+      const row = gradients.locator(`[data-chooser-option="${GRADIENT}"]`);
+      await expect(row).toBeVisible();
       if (ctx.type === "rasterImage") {
         // Inside the pixels the selection's fill is the image's foreground
         // colour well (paged.image's colour provider, ADR 023), which takes
-        // a colour, not a gradient: the row says so instead of writing the
-        // frame behind the user's back. On the page the gradient applies
-        // to the placement (the publish row).
-        await expect(select).toBeDisabled();
+        // a colour, not a gradient: the tab says so, and a press writes
+        // nothing rather than the frame behind the user's back. On the page
+        // the gradient applies to the placement (the publish row).
+        await expect(
+          gradients.locator("[data-gradients-blocked]"),
+        ).toBeVisible();
+        const before = await undoLen(page);
+        await row.click();
+        await page.waitForTimeout(250);
+        expect(await undoLen(page), "a blocked press writes nothing").toBe(
+          before,
+        );
       } else {
-        await expect(select).toBeEnabled();
         await oneStep(page, "gradient", async () => {
-          await select.selectOption(GRADIENT);
+          await row.click();
         });
         await expect
           .poll(() => property(page, ref, "frameFillColor"))

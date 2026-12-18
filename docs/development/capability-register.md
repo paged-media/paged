@@ -426,7 +426,13 @@ Status (draw items, one line each; updated as they land):
   batch), Alt-click its stroke. The maths is `@paged-media/vector-geometry`'s, shared with Recolor
   Artwork. Draw's panel and its `applyGuideColor` command are gone (ids left through the
   deprecation window; draw ADR 362 amended). Not verified locally: the section's DOM behaviour
-  (no DOM test could run without wasm); the reads and the write are unit-tested.
+  (no DOM test could run without wasm); the reads and the write are unit-tested. 2026-12-18
+  (Direct Layout 19.05): the Color wheel panel is retired into the Fill and stroke picker
+  (`paged.color`); the guide is its Harmony tab, its base the colour destination's colour or a typed
+  hex, the points one radio group the arrow keys move in, with Copy, Apply and Save harmony as
+  separate actions (`harmony-tab.tsx`, `harmony-model.ts`; a save under a group's name reuses the
+  group and the swatches of the same colours). Tested over the engine in
+  `test/panels/color-harmony.dom.test.tsx`.
 - Measure: DONE 2026-11-02. The host has a Measure tool again (`paged.tool.measure`,
   `handlers/measure-tool.ts`, `shift+m`): drag to read a distance and an angle, the segment and its
   label as one preview that stays after the release, Esc clears, Shift snaps to 45 degrees, and the

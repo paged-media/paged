@@ -33,8 +33,11 @@ import { defineMessages, t } from "@paged-media/strings";
 import {
   contractMutation,
   contractOfMeta,
+  groupRules,
   type ApprovalStatus,
+  type ContractException,
   type PublicationContract,
+  type RuleGroup,
 } from "./model";
 
 const M = defineMessages("app.contractActions", {
@@ -60,11 +63,14 @@ export async function writeContract(
   return ok;
 }
 
-/** A contract for the document as it is: its standard, the first page's
- *  size, its bleed, its output intent, every font available, 300 ppi,
- *  complete data, a draft approval. */
+/** A contract proposed from the document (the brief's 21.10): its
+ *  standard, the first page's size, its bleed, its output intent, and the
+ *  policy where the document cannot be the rule — every font available, 300
+ *  ppi, complete data — so a defect is never made a requirement. A draft,
+ *  every group still to review. */
 export async function contractFromDocument(
   paged: Pick<PagedEditor, "client">,
+  derivedFrom = "",
 ): Promise<PublicationContract> {
   const meta = await paged.client.documentMeta();
   const pages = await paged.client.collection<PageSummary>("pages");
@@ -96,7 +102,64 @@ export async function contractFromDocument(
     minImagePpi: 300,
     dataComplete: true,
     approval: { status: "draft", reviewers: [] },
+    review: {
+      derivedFrom: derivedFrom || meta.documentName || "",
+      at: Date.now(),
+      confirmed: {},
+    },
   };
+}
+
+/** Confirm `group` as it stands: its rules are kept as confirmed (the
+ *  draft Compare reads). One undo step. */
+export async function confirmGroup(
+  paged: Pick<PagedEditor, "client" | "scope">,
+  group: RuleGroup,
+): Promise<boolean> {
+  const current = contractOfMeta(await paged.client.documentMeta());
+  if (!current?.review) return false;
+  return writeContract(paged, {
+    ...current,
+    review: {
+      ...current.review,
+      confirmed: {
+        ...current.review.confirmed,
+        [group]: groupRules(current, group),
+      },
+    },
+  });
+}
+
+/** Let the finding `check` says now pass, explicitly: who, why. An
+ *  approval is no longer for this state. One undo step. */
+export async function recordException(
+  paged: Pick<PagedEditor, "client" | "scope">,
+  exception: Omit<ContractException, "at">,
+): Promise<boolean> {
+  const current = contractOfMeta(await paged.client.documentMeta());
+  if (!current || !exception.reason.trim() || !exception.by.trim())
+    return false;
+  const rest = (current.exceptions ?? []).filter(
+    (e) => e.check !== exception.check,
+  );
+  return writeContract(paged, {
+    ...current,
+    exceptions: [...rest, { ...exception, at: Date.now() }],
+  });
+}
+
+/** Withdraw the exception for `check`. One undo step. */
+export async function removeException(
+  paged: Pick<PagedEditor, "client" | "scope">,
+  check: string,
+): Promise<boolean> {
+  const current = contractOfMeta(await paged.client.documentMeta());
+  if (!current?.exceptions) return false;
+  const next = { ...current };
+  const rest = current.exceptions.filter((e) => e.check !== check);
+  if (rest.length) next.exceptions = rest;
+  else delete next.exceptions;
+  return writeContract(paged, next);
 }
 
 /** Change the approval status to one that is no approval: an explicit

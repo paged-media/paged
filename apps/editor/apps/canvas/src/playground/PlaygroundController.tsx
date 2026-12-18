@@ -83,6 +83,17 @@ interface ScriptMeta {
   description?: string;
 }
 
+/** A script's id as the examples folder names one: lower-case words with
+ *  hyphens. Anything else (a path, a query, a URL) is refused, so the link
+ *  can only reach the example scripts under /scripts/ (url.script in the
+ *  settings inventory). */
+const SCRIPT_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function scriptIdOf(search: string): string | null {
+  const id = new URLSearchParams(search).get("script");
+  return id !== null && id.length <= 64 && SCRIPT_ID.test(id) ? id : null;
+}
+
 function getParams(): {
   scriptId: string | null;
   embed: boolean;
@@ -90,7 +101,7 @@ function getParams(): {
 } {
   const p = new URLSearchParams(window.location.search);
   return {
-    scriptId: p.get("script"),
+    scriptId: scriptIdOf(window.location.search),
     embed: p.has("embed"),
     autoplay: p.has("autoplay"),
   };

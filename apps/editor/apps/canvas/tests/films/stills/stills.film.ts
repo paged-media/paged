@@ -265,10 +265,7 @@ test("stills · on a sample publication", async ({ page }) => {
   // ── prepress: Prepress mode, the real output check run on the publication. ──
   await goTo(page, n);
   await fitPage();
-  await page
-    .getByRole("button", { name: "Prepress", exact: true })
-    .last()
-    .click();
+  await page.getByRole("button", { name: "Check", exact: true }).last().click();
   await page.getByRole("button", { name: "Validate output" }).first().click();
   // A clean publication reports "No findings".
   const findings = page.getByText(/\d+ findings?\b|No findings/).first();

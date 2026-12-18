@@ -52,11 +52,10 @@ import {
   ToolbarBtn,
   currentLibraryDocument,
   getLibrary,
-  NUMBER_CODEC,
-  storedSetting,
+  SETTINGS_COMMAND,
   useOptionalEditContextStack,
   usePaged,
-  type EditorScope,
+  useRegistries,
   type PanelProps,
 } from "@paged-media/shell";
 import type { EditContextHistory } from "@paged-media/plugin-api";
@@ -65,14 +64,15 @@ import { color, font, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { OBJECT_TREE_ROW_PX, scrollToShow } from "../../ui/A11yObjectTree";
-import {
-  HISTORY_DEPTHS,
-  historyStoreOf,
-  type HistorySnapshot,
-} from "./history-store";
+import { historyStoreOf, type HistorySnapshot } from "./history-store";
 
-/** Where the depth preference is kept (the editor's storage adapter). */
-export const HISTORY_DEPTH_KEY = "paged.history.depth";
+// The depth setting and its control live in ./history-depth, shared with
+// Settings ▸ History and storage (Direct Layout PN-2, the brief's 22.07).
+export {
+  applyHistoryDepthPreference,
+  HISTORY_DEPTH_KEY,
+  HISTORY_DEPTH_SETTING,
+} from "./history-depth";
 
 const M = defineMessages("app.historyPanel", {
   noDocument: "No document loaded.",
@@ -91,10 +91,8 @@ const M = defineMessages("app.historyPanel", {
   goTo: "Go back to the state after {label}",
   goForward: "Redo up to {label}",
   empty: "No steps yet. Every change appears here.",
-  depth: "History depth",
-  depthValue: "{count, plural, one {# step} other {# steps}}",
-  depthRefused:
-    "The history depth was not changed: the engine did not take it ({reason}).",
+  depthShown: "History depth: {count, plural, one {# step} other {# steps}}",
+  depthSettings: "Change in Settings…",
   shown: "Showing the newest {shown} of {total} steps",
   steps: "History steps",
 });
@@ -249,13 +247,9 @@ export function HistoryPanel(_props: PanelProps) {
     () => readContextHistory(owner),
     () => readContextHistory(owner),
   );
-  // The preference as stored; the editor applied it at boot
-  // (`applyHistoryDepthPreference`), and the worker keeps it across loads.
-  const [depthPref, setDepthPref] = useState<number | null>(() =>
-    readDepthPref(editor.scope),
-  );
-  // A depth the engine did not take: why, until the next choice.
-  const [depthError, setDepthError] = useState<string | null>(null);
+  // The depth is set in Settings ▸ History and storage (the brief's
+  // 22.07): the timeline shows it and links there.
+  const registries = useRegistries();
 
   const log = state.log;
   if (!editor.document.handle && !context) {
@@ -270,17 +264,6 @@ export function HistoryPanel(_props: PanelProps) {
     const name = strings.t(M.snapshotName, { n: state.snapshots.length + 1 });
     store.takeSnapshot(name);
     void keepInLibrary(editor, name);
-  };
-
-  // The depth is the engine's to take: the preference and the field move
-  // only once it did, to the depth it applied. A refusal leaves both where
-  // they were and says why.
-  const onDepth = (depth: number) => {
-    setDepthError(null);
-    void applyDepth(editor.scope, store, depth).then((outcome) => {
-      if (outcome.applied !== null) setDepthPref(outcome.applied);
-      else setDepthError(outcome.reason);
-    });
   };
 
   return (
@@ -305,7 +288,8 @@ export function HistoryPanel(_props: PanelProps) {
             <SnapshotList snapshots={state.snapshots} />
           ) : null}
           <DocumentSteps />
-          <label
+          <div
+            data-history-depth-row
             style={{
               display: "flex",
               gap: 8,
@@ -315,31 +299,35 @@ export function HistoryPanel(_props: PanelProps) {
               color: color.mutedFg,
             }}
           >
-            {strings.t(M.depth)}
-            <select
-              data-history-depth
-              aria-label={strings.t(M.depth)}
-              value={String(depthPref ?? log?.depth ?? 10000)}
-              onChange={(e) => onDepth(Number(e.currentTarget.value))}
+            <span data-history-depth-value>
+              {strings.t(M.depthShown, {
+                count: log?.depth ?? 10000,
+              })}
+            </span>
+            <button
+              type="button"
+              data-history-depth-settings
+              onClick={() =>
+                void registries.commands.invoke(SETTINGS_COMMAND, {
+                  page: "history",
+                  focus: "paged.history.depth",
+                })
+              }
+              style={{
+                border: "none",
+                background: "transparent",
+                padding: 0,
+                color: "var(--pg-link)",
+                textDecoration: "underline",
+                cursor: "pointer",
+                font: "inherit",
+              }}
             >
-              {HISTORY_DEPTHS.map((d) => (
-                <option key={d} value={String(d)}>
-                  {strings.t(M.depthValue, { count: d })}
-                </option>
-              ))}
-            </select>
-          </label>
+              {strings.t(M.depthSettings)}
+            </button>
+          </div>
         </>
       )}
-      {depthError !== null ? (
-        <div
-          data-history-depth-error
-          role="status"
-          style={{ padding: "4px 12px", color: status.error, fontSize: 11 }}
-        >
-          {strings.t(M.depthRefused, { reason: depthError })}
-        </div>
-      ) : null}
       {state.error ? (
         <div
           data-history-error
@@ -740,60 +728,6 @@ function ContextSteps({ history }: { history: EditContextHistory }) {
       }
     />
   );
-}
-
-/** The undo depth the engine applied last, as its decimal text; unset
- *  (nothing sent to the worker) until the user picks one. */
-export const HISTORY_DEPTH_SETTING = storedSetting<number>(
-  HISTORY_DEPTH_KEY,
-  10000,
-  (depth) =>
-    typeof depth === "number" &&
-    Number.isInteger(depth) &&
-    depth >= 1 &&
-    depth <= 10000,
-  { codec: NUMBER_CODEC },
-);
-
-function readDepthPref(scope: EditorScope): number | null {
-  return HISTORY_DEPTH_SETTING.peek(scope) ?? null;
-}
-
-/** Keep `depth` (storage refused: the depth still applies for this
- *  session). */
-function writeDepthPref(scope: EditorScope, depth: number): void {
-  HISTORY_DEPTH_SETTING.write(scope, depth);
-}
-
-/** Ask the engine for history depth `depth`, and keep the depth it applied
- *  as the preference. A refusal or a failure stores nothing: `applied` is
- *  null and `reason` says why. */
-async function applyDepth(
-  scope: EditorScope,
-  store: { setDepth(depth: number): Promise<number> },
-  depth: number,
-): Promise<{ applied: number | null; reason: string }> {
-  try {
-    const applied = await store.setDepth(depth);
-    writeDepthPref(scope, applied);
-    return { applied, reason: "" };
-  } catch (err) {
-    return {
-      applied: null,
-      reason: err instanceof Error ? err.message : String(err),
-    };
-  }
-}
-
-/** Editor ADR 285 — hand the stored history depth to the worker, which
- *  keeps it across document loads. The app calls it once when its client
- *  is up; nothing is sent while the preference is unset. */
-export function applyHistoryDepthPreference(
-  scope: EditorScope,
-  client: { setHistoryDepth(depth: number): Promise<number> },
-): void {
-  const depth = readDepthPref(scope);
-  if (depth !== null) void client.setHistoryDepth(depth).catch(() => {});
 }
 
 /** ADR 180 — a snapshot is also a version in the local library, when the

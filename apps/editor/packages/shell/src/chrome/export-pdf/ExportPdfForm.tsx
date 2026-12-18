@@ -17,16 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Export PDF dialog's form: the options, the live check and preview,
-// and the export loop (`client.exportPdf` page by page with an
-// AbortController). It mounts while the dialog is open (`ExportPdfDialog`).
+// The Export PDF dialog's form: the output job's options, check and preview
+// (`PdfJobSettings`, shared with the Export settings panel), and the export
+// loop (`client.exportPdf` page by page with an AbortController). It mounts
+// while the dialog is open (`ExportPdfDialog`).
 
-import { useEffect, useRef, useState } from "react";
-import type {
-  FontSummary,
-  LinkSummary,
-  PageSummary,
-} from "@paged-media/client";
+import { useRef, useState } from "react";
 import { useStrings } from "@paged-media/strings";
 import {
   Dialog,
@@ -38,21 +34,14 @@ import {
 } from "../../components/ui/dialog";
 import { Button } from "../../components/ui/button";
 import { useCanvasClient } from "../../state/canvas-client-context";
-import { useDocument } from "../../state/document-context";
-import { printOutputFacts } from "../../lib/print-output";
 import {
   exportAllowed,
+  fixCommandOf,
   pageSpan,
-  pdfPreviewFacts,
-  pdfReadiness,
   type ReadinessCheck,
 } from "../../lib/export-readiness";
-import {
-  useCollection,
-  useDocumentMeta,
-  useDocumentStats,
-} from "../../catalog/use-collection";
 import { EXPORT_PDF } from "../messages";
+import { formatWords } from "../checks/check-words";
 import { useEditorScope } from "../../state/editor-scope";
 import { operationFeedbackOf } from "../../state/operation-feedback";
 import { PDF_EXPORT_FEEDBACK_KEY } from "./dialog-events";
@@ -63,21 +52,9 @@ import {
   recordCheckRun,
   wireCheckJob,
 } from "../../state/check-results";
-import {
-  outputCheckJob,
-  readOutputJob,
-  setOutputJob,
-} from "../../state/output-job";
+import { outputCheckJob, readOutputJob } from "../../state/output-job";
 import { checkedLine } from "./checked-line";
-import { pdfDocumentFacts } from "./facts";
-import { loadPdfForm, type PdfFormState, type SetPdfField } from "./options";
-import {
-  loadPdfPresets,
-  presetChoices,
-  storePdfPresets,
-  withPreset,
-  withSavedPreset,
-} from "./presets";
+import { PDF_OPTIONS_SETTING, retainedPages } from "./options";
 import {
   exportStatus,
   findingLines,
@@ -86,148 +63,75 @@ import {
   stageText as stageTextOf,
   type Phase,
 } from "./run";
-import { OutputSection } from "./OutputSection";
-import { PresetRows } from "./PresetRows";
-import { PreviewSection } from "./PreviewSection";
-import { ReadinessSection } from "./ReadinessSection";
+import { PdfJobSettings } from "./PdfJobSettings";
+import { ReviewSection, type PdfDestination } from "./ReviewSection";
 import { RunStatus } from "./RunStatus";
+import { SectionNav } from "./SectionNav";
+import { usePdfJobForm } from "./use-pdf-job-form";
+import {
+  canChooseSaveLocation,
+  pickFileDestination,
+  writeToChosenFile,
+} from "../../state/open-file-handle";
 
 export function ExportPdfForm({ onClose }: { onClose: () => void }) {
   const strings = useStrings();
   const scope = useEditorScope();
   const client = useCanvasClient();
-  const { handle } = useDocument();
-  const meta = useDocumentMeta();
-  const stats = useDocumentStats();
-  const fonts = useCollection<FontSummary>("fonts");
-  const links = useCollection<LinkSummary>("links");
-  const pages = useCollection<PageSummary>("pages");
-  // The form is the output job's (state/output-job.ts): Prepress, the
-  // Export bar and Preflight check the job the dialog exports. Every change
-  // of the job stores its form, so the stored options are the job's.
-  const [form, setForm] = useState<PdfFormState>(() => loadPdfForm(scope));
-  const [presets, setPresets] = useState(() => loadPdfPresets(scope));
-  // The job's preset, while the stored options are still its form.
-  const [presetId, setPresetId] = useState(() => {
-    const job = readOutputJob(scope);
-    return job.preset !== "custom" &&
-      JSON.stringify(job.form) === JSON.stringify(loadPdfForm(scope))
-      ? job.preset
-      : "";
-  });
-  const [naming, setNaming] = useState<string | null>(null);
-  // The profiles the engine holds already (a host's, or one loaded in
-  // Color settings before the dialog opened), and those registered while
-  // it is open.
-  const [profiles, setProfiles] = useState<string[]>(() => [
-    ...client.colorProfileNames(),
-  ]);
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  const abortRef = useRef<AbortController | null>(null);
-  const [standardSeeded, setStandardSeeded] = useState(false);
-
-  // The print-output facts (ADR 266): the Export Center's pill and this
-  // dialog's default standard come from the one derivation.
-  const docFacts = pdfDocumentFacts({
-    handle,
-    meta,
-    pages,
-    fonts,
-    links,
-    stats,
-  });
+  // The job's form, shared with the Export settings panel (the brief's
+  // 21.04: the dialog and the wide workspace edit one job).
+  const job = usePdfJobForm();
+  const { form, presetId, checks, blockers, warnings, doc: docFacts } = job;
   const { print, pageCount, currentPage, documentName: docName } = docFacts;
+  // The options this browser kept from an earlier export: the summary says
+  // so (the configuration inventory, ch34), so a surprise is never silent.
+  const [retained] = useState(() => PDF_OPTIONS_SETTING.stored(scope));
+  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  // Where the PDF goes (Direct Layout 13.19): the browser's downloads, or
+  // a file the user chooses when Export is pressed.
+  const [destination, setDestination] = useState<PdfDestination>("downloads");
+  const canChoose = canChooseSaveLocation();
+  const abortRef = useRef<AbortController | null>(null);
 
-  // Finding PN-305 (UX audit F-11): the dialog opens on the strictest
-  // standard the document can meet — PDF/X-4 when its working space has
-  // an output intent (or a profile was picked), PDF 1.7 otherwise — so the
-  // default always exports. X-4 stays an informed choice. Not persisted:
-  // the next document decides again.
-  // Seeded in render, the moment the meta arrives, so the standard and
-  // the working space's label change together (React's "adjust state
-  // when a prop changes"). A job chosen by name keeps its standard: a
-  // Press job without a profile is blocked with its reason, never moved to
-  // PDF 1.7 behind the user's back (the brief's 21.07).
-  if (!standardSeeded && meta) {
-    setStandardSeeded(true);
-    const canMeetX4 = printOutputFacts(meta).standard === "pdfx4";
-    const named = presetId !== "";
-    setForm((f) => ({
-      ...f,
-      pageTo: f.pageScope === "range" ? f.pageTo : String(meta.pageCount),
-      standard:
-        named || canMeetX4 || f.outputIntentProfile !== ""
-          ? f.standard
-          : "pdf17",
-    }));
-  }
-
-  // Registered profile names — the X-4 output-intent choices.
-  useEffect(() => {
-    const off = client.subscribe((msg) => {
-      if (msg.kind === "colorProfileRegistered") {
-        const name = (msg.payload as { name: string }).name;
-        setProfiles((prev) => (prev.includes(name) ? prev : [...prev, name]));
-      }
-    });
-    return off;
-  }, [client]);
-
-  const set: SetPdfField = (key, value) => {
-    setPresetId("");
-    setForm((f) => {
-      const next = { ...f, [key]: value };
-      setOutputJob(scope, { preset: "custom", name: null, form: next });
-      return next;
-    });
-  };
-
-  const allPresets = presetChoices((k) => strings.t(k), presets);
-  const applyPreset = (id: string) => {
-    setPresetId(id);
-    const preset = allPresets.find((p) => p.id === id);
-    if (!preset) return;
-    setForm((f) => {
-      const next = withPreset(f, preset.fields, print, profiles);
-      setOutputJob(scope, { preset: id, name: preset.name, form: next });
-      return next;
-    });
-  };
-  const savePreset = (name: string) => {
-    const clean = name.trim();
-    if (!clean) return;
-    const next = withSavedPreset(presets, clean, form);
-    setPresets(next);
-    storePdfPresets(scope, next);
-    setPresetId(`user:${clean}`);
-    setNaming(null);
-  };
-
-  const checks = pdfReadiness(form, docFacts);
-  const facts = pdfPreviewFacts(form, docFacts);
   const exporting = phase.kind === "exporting";
   const canExport = exportAllowed(checks) && !exporting;
-  const blockers = checks.filter((c) => c.level === "blocker").length;
-  const warnings = checks.filter((c) => c.level === "warning").length;
 
   // A fix opens the panel that makes it: the dialog closes first, so the
   // panel is not under a modal.
   const openFix = (check: ReadinessCheck) => {
     if (!check.fix) return;
     onClose();
+    const { command, args } = fixCommandOf(check.fix);
     operationFeedbackOf(scope).runAction({
       label: check.fix.label,
-      command: `paged.panel.show.${check.fix.panel}`,
+      command,
+      args,
     });
   };
 
+  const span = pageSpan(form, pageCount, currentPage, docFacts.pages);
+  const fileName = `${docName}.pdf`;
+  const jobName =
+    job.presets.find((p) => p.id === presetId)?.name ??
+    strings.t(EXPORT_PDF.presetCustom);
+
   const onExport = async () => {
-    const span = pageSpan(form, pageCount, currentPage, docFacts.pages);
     if (!canExport || !span) return;
     const options = pdfWireOptions(form, span, pageCount, print, docName);
-    const fileName = `${docName}.pdf`;
     const feedback = operationFeedbackOf(scope);
     const action = strings.t(EXPORT_PDF.action, { file: fileName });
+    // A file the user chooses is asked for first, while the press still
+    // counts as theirs. Cancelled: nothing starts.
+    const chosen =
+      destination === "file" && canChoose
+        ? await pickFileDestination(fileName, {
+            description: strings.t(EXPORT_PDF.pdfFiles),
+            mimeType: "application/pdf",
+            extension: ".pdf",
+          })
+        : null;
+    if (chosen?.kind === "cancelled") return;
+    const handle = chosen?.kind === "picked" ? chosen.handle : null;
     // What this export checks, stamped before it starts (the check-result
     // store): its job and the revision it exports. A page range is a
     // partial check, kept apart from the job's full one; a late reply is
@@ -254,7 +158,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
             total,
           }),
       })
-      .then((result) => {
+      .then(async (result) => {
         const { bytes, revision } = result;
         const diagnostics = result.diagnostics ?? [];
         const findings = result.findings ?? [];
@@ -273,13 +177,30 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
           if (run) failCheckRun(scope, run, worded.sentence);
           return;
         }
-        const blob = new Blob([bytes.slice()], { type: "application/pdf" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        a.click();
-        URL.revokeObjectURL(url);
+        // Delivered: written to the file the user chose, or handed to the
+        // browser as a download (a request, never a file written).
+        const delivered = handle
+          ? await writeToChosenFile(scope, handle, bytes, "application/pdf", {
+              commit: false,
+            })
+          : downloadPdf(bytes, fileName);
+        if (delivered.kind === "failed") {
+          const worded = feedback.report({
+            action,
+            outcome: "recoverable-failure",
+            reason: strings.t(EXPORT_PDF.writeFailed, {
+              reason: delivered.detail ?? delivered.code,
+            }),
+            document: "unchanged",
+            channel: "inline",
+            source: "paged.export",
+          });
+          setPhase({ kind: "error", message: worded.sentence });
+          if (run) failCheckRun(scope, run, worded.sentence);
+          return;
+        }
+        const written = delivered.kind === "written";
+        const shownName = written ? delivered.name : fileName;
         // The export's findings are a PDF check of its job; the download
         // is a file claim of its own, never inferred from the check.
         if (run && job) {
@@ -312,12 +233,19 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
           prominent: true,
           title:
             found > 0
-              ? strings.t(EXPORT_PDF.exportedFindings, {
-                  file: fileName,
-                  count,
-                  findings: found,
-                })
-              : strings.t(EXPORT_PDF.exportedTo, { file: fileName, count }),
+              ? strings.t(
+                  written
+                    ? EXPORT_PDF.writtenFindings
+                    : EXPORT_PDF.exportedFindings,
+                  { file: shownName, count, findings: found },
+                )
+              : strings.t(
+                  written ? EXPORT_PDF.writtenTo : EXPORT_PDF.exportedTo,
+                  {
+                    file: shownName,
+                    count,
+                  },
+                ),
           ...(list.length > 0 ? { detail: list.join("\n") } : {}),
           ...(found > 0
             ? {
@@ -404,35 +332,26 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
           </DialogDescription>
         </DialogHeader>
 
-        <OutputSection
+        <SectionNav strings={strings} />
+        <ReviewSection
           strings={strings}
           form={form}
-          set={set}
-          exporting={exporting}
-          pageCount={pageCount}
-          print={print}
-          profiles={profiles}
-          presetRows={
-            <PresetRows
-              strings={strings}
-              presets={allPresets}
-              presetId={presetId}
-              naming={naming}
-              exporting={exporting}
-              onApply={applyPreset}
-              onName={setNaming}
-              onSave={savePreset}
-            />
-          }
-        />
-        <ReadinessSection
-          strings={strings}
-          checks={checks}
+          job={jobName}
+          span={span}
+          fileName={fileName}
+          destination={destination}
+          canChoose={canChoose}
+          onDestination={setDestination}
           blockers={blockers}
           warnings={warnings}
+          exporting={exporting}
+        />
+        <PdfJobSettings
+          strings={strings}
+          job={job}
+          exporting={exporting}
           onFix={openFix}
         />
-        <PreviewSection strings={strings} facts={facts} />
         <RunStatus phase={phase} stageText={stageText} />
 
         <DialogFooter>
@@ -446,6 +365,14 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
               : warnings > 0
                 ? strings.t(EXPORT_PDF.summaryWarnings, { count: warnings })
                 : strings.t(EXPORT_PDF.summaryReady)}
+            {retained && (
+              <span data-export-retained style={{ display: "block" }}>
+                {strings.t(EXPORT_PDF.retained, {
+                  standard: formatWords(form.standard),
+                  pages: retainedPages(strings, form),
+                })}
+              </span>
+            )}
           </span>
           <Button variant="outline" data-export-cancel onClick={onCancel}>
             {strings.t(EXPORT_PDF.cancel)}
@@ -461,4 +388,20 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Hand `bytes` to the browser as a download named `fileName`: a request
+ *  the browser carries out, so the result says the download started. */
+function downloadPdf(
+  bytes: Uint8Array,
+  fileName: string,
+): { kind: "downloaded" } {
+  const blob = new Blob([bytes.slice()], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+  return { kind: "downloaded" };
 }

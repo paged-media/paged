@@ -32,9 +32,12 @@ import {
 import { pickerTypes } from "../../state/picker-types";
 import type { ShellRegistries } from "../../state/registries-context";
 
-/** The file the user picked to open, or null when they cancelled. */
+/** The file the user picked to open, or null when they cancelled.
+ *  `startIn`: a file handle whose folder the picker opens in (Open
+ *  recent's Locate file, Direct Layout 13.02), where the platform can. */
 export function pickDocumentFile(
   registries: ShellRegistries,
+  options: { startIn?: unknown } = {},
 ): Promise<File | null> {
   return new Promise<File | null>((resolve) => {
     void (async () => {
@@ -79,6 +82,7 @@ export function pickDocumentFile(
         try {
           const [picked] = await fsPicker({
             multiple: false,
+            ...(options.startIn ? { startIn: options.startIn } : {}),
             // F-10 (editor ADR 1205) — every format an importer
             // opens, not `.paged` and `.idml` alone; resolved at
             // click time so late-registered importers are listed.

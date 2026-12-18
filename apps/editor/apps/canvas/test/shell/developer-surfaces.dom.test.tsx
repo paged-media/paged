@@ -151,6 +151,18 @@ describe("Developer surfaces", () => {
     ).toBe(false);
   });
 
+  test("23.01–23.05: a standard profile in a production build registers none of the developer surfaces; a development profile registers each, marked for the Development only label", () => {
+    covers("panel:paged.repl");
+    const full = resolveProfile({ extends: "full" }, PRESETS).profile;
+    const production = registeredSurfaces(full, false).panels.map((p) => p.id);
+    for (const id of DEVELOPER) expect(production).not.toContain(id);
+    const development = registeredSurfaces(full, true).panels;
+    for (const id of DEVELOPER) {
+      const panel = development.find((p) => p.id === id);
+      expect(panel?.devOnly).toBe(true);
+    }
+  });
+
   test("DL-23.05 — Restore a development layout containing the console in a restricted template profile: the console is absent from that layout, menus, search and direct command execution", async () => {
     covers("panel:paged.repl");
     const values = new Map<string, string>();

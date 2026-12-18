@@ -30,6 +30,7 @@
 // round-trip risk of the format. The code itself stays available, on
 // demand, for whoever needs the technical detail.
 
+import type { MissingLinkGroup } from "./import-record";
 import type { LossEntry, LossSeverity } from "@paged-media/plugin-api";
 import { defineMessages, t as translate } from "@paged-media/strings";
 
@@ -54,6 +55,13 @@ export interface CompatReport {
   source: string;
   /** What the operation made (an import's items), to show them. */
   made?: readonly string[];
+  /** A document import: the files it pointed at and did not find, with
+   *  their placements (`import-record.ts`). */
+  missingLinks?: readonly MissingLinkGroup[];
+  /** A document import: the families drawn in a substitute. */
+  missingFonts?: readonly string[];
+  /** A document import whose links and fonts could not be read. */
+  linksUnread?: boolean;
 }
 
 /** The areas a loss code belongs to, in the order the report lists them. */
@@ -143,7 +151,12 @@ const M = defineMessages("app.compatibilityReport", {
   importedName: "Imported {name}",
   exported: "Exported",
   exportedName: "Exported {name}",
-  exactly: "nothing was lost",
+  exactly: "nothing was left out",
+  missingLinks: "{count, plural, one {# missing link} other {# missing links}}",
+  missingFonts: "{count, plural, one {# missing font} other {# missing fonts}}",
+  titleDropped: "{area}: left out",
+  titleApproximated: "{area}: converted",
+  titleInfo: "{area}: a note",
   fontSubstitutions:
     "{count, plural, one {# font substitution} other {# font substitutions}}",
   unsupportedEffects:
@@ -216,6 +229,22 @@ export function explainLoss(entry: LossEntry, t: T = translate): string {
   );
 }
 
+/** A loss's title in the editor's words: its area and what happened to
+ *  it ("Effects: left out"). The producer's own sentence, often in
+ *  English, is the original diagnostic, shown on demand. */
+export function lossTitle(entry: LossEntry, t: T = translate): string {
+  const area = areaLabel(areaOf(entry), t);
+  const severity = severityOfLoss(entry);
+  return t(
+    severity === "info"
+      ? M.titleInfo
+      : severity === "approximated"
+        ? M.titleApproximated
+        : M.titleDropped,
+    { area },
+  );
+}
+
 /** The counts the summary line names. An entry counts `count` times. */
 export interface LossSummary {
   fontSubstitutions: number;
@@ -263,6 +292,10 @@ export function summaryLine(report: CompatReport, t: T = translate): string {
         : t(M.exported);
   const s = summarizeLosses(report.losses);
   const parts: string[] = [];
+  if (report.missingLinks?.length)
+    parts.push(t(M.missingLinks, { count: report.missingLinks.length }));
+  if (report.missingFonts?.length)
+    parts.push(t(M.missingFonts, { count: report.missingFonts.length }));
   if (s.fontSubstitutions)
     parts.push(t(M.fontSubstitutions, { count: s.fontSubstitutions }));
   if (s.unsupportedEffects)

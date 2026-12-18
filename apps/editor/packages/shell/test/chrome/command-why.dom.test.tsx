@@ -128,7 +128,9 @@ describe("UXI-CMD-002 — the palette lists what does not apply, with why @uxi:U
       if (!el) throw new Error("no row");
       return el;
     });
-    expect(row.getAttribute("aria-disabled")).toBe("true");
+    // Greyed, never cmdk's disabled: the keyboard still reaches it.
+    expect(row.getAttribute("aria-disabled")).not.toBe("true");
+    expect(row.hasAttribute("data-palette-greyed")).toBe(true);
     expect(row.querySelector("[data-palette-why]")?.textContent).toBe(
       "Select an object first.",
     );

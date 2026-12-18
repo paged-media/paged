@@ -197,16 +197,22 @@ test.describe("pattern editing mode", () => {
 
     // The Swatches panel lists it with a tile chip and applies it.
     await designer.openPanel("paged.swatches");
-    const swatchRow = page.locator('[data-swatch-id="Pattern/pattern-1"]');
+    const swatchRow = page.locator(
+      '[data-swatches-panel="ready"] [role="option"][data-swatch-id="Pattern/pattern-1"]',
+    );
     await expect(swatchRow).toBeVisible({ timeout: 10_000 });
     await expect(
       swatchRow.locator('[data-swatch-preview="pattern"]'),
     ).toBeVisible();
     await selectElements(page, [target]);
-    // The panel's Fill picker applies any swatch, a pattern among them.
-    await page
-      .getByRole("combobox", { name: "Fill", exact: true })
-      .selectOption({ label: "Pattern 1" });
+    // A press applies any swatch, a pattern among them, to the
+    // destination the panel names: the selected frame's fill.
+    await expect(
+      page.locator(
+        '[data-swatches-panel="ready"] [data-color-destination-bar]',
+      ),
+    ).toHaveAttribute("data-color-destination-bar", "frameFill");
+    await swatchRow.click();
     await expect
       .poll(() => fillOf(page, target), { timeout: 10_000 })
       .toBe("Pattern/pattern-1");

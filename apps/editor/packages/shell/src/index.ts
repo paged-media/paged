@@ -60,6 +60,7 @@ export {
   JSON_CODEC,
   liveSetting,
   NUMBER_CODEC,
+  bindStoredSetting,
   storedSetting,
   TEXT_CODEC,
   type LiveSetting,
@@ -824,6 +825,8 @@ export {
   PAGED_FILE_NEW,
   PAGED_FILE_OPEN_IDML,
 } from "./state/commands/file-commands";
+// File ▸ Open's picker (Open recent's Locate file, Direct Layout 13.02).
+export { pickDocumentFile } from "./shell/registration/pick-document-file";
 // Editor ADR 1220 — File ▸ New document…: the dialog, its presets and the
 // setup a document is created from.
 export {
@@ -996,6 +999,7 @@ export {
 // Editor ADR 1204 — the recovery journal, as an editor uses it.
 export {
   attachRecovery,
+  recoveryCloseFor,
   discardCheckpoint,
   postponeCheckpoint,
   purgeCheckpoints,
@@ -1022,6 +1026,7 @@ export { RecoveryPrompt } from "./chrome/RecoveryPrompt";
 export {
   CanvasContextMenu,
   closeCanvasContextMenu,
+  isCanvasContextMenuOpen,
   openCanvasContextMenu,
   type ContextMenuEntry,
   type PickableObject,
@@ -1044,6 +1049,7 @@ export { ContextToolbar } from "./chrome/ContextToolbar";
 export { ModeSwitcher } from "./chrome/ModeSwitcher";
 export { PanelRail, type PanelRailItem } from "./chrome/PanelRail";
 export { ThemeToggle } from "./chrome/Header";
+export { SoftProofToggle } from "./chrome/SoftProofToggle";
 export {
   DEFAULT_THEME,
   THEME_COMMANDS,
@@ -1063,17 +1069,15 @@ export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
-export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
-export {
-  notifyExportPdfDialog,
-  PDF_EXPORT_FEEDBACK_KEY,
-} from "./chrome/export-pdf/dialog-events";
+// The Export PDF dialog and the job's PDF form (export-pdf.ts).
+export * from "./export-pdf";
 // The check results (Direct Layout plan §3): layout, PDF and file claims,
 // each with its job, revision, run time and findings (checks.ts).
 export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
+  fixCommandOf,
   pageSpan,
   pdfPreviewFacts,
   pdfReadiness,
@@ -1081,6 +1085,7 @@ export {
   type PdfExportPlan,
   type PreviewFact,
   type ReadinessCheck,
+  type ReadinessFix,
   type ReadinessLevel,
 } from "./lib/export-readiness";
 
@@ -1430,33 +1435,7 @@ export {
 //    gates rows/sections on the bundle's published bindings.
 export { SchemaPanelRenderer } from "./catalog/schema-panel-renderer";
 export { resolveGate as resolveSchemaGate } from "./catalog/schema-gate";
-export type {
-  PanelSchema as ShellPanelSchema,
-  PanelSchemaSection as ShellPanelSchemaSection,
-  PanelSchemaRow as ShellPanelSchemaRow,
-  SchemaGate as ShellSchemaGate,
-  BindingsSurface as ShellBindingsSurface,
-  SchemaPanelRendererProps as ShellSchemaPanelRendererProps,
-  // B-01/G3 (schema v1.1, additive) — the list widget + applyEntity
-  // vocabulary.
-  WidgetCollectionBinding as ShellWidgetCollectionBinding,
-  SchemaRowAction as ShellSchemaRowAction,
-  SchemaListAction as ShellSchemaListAction,
-  SchemaListSpec as ShellSchemaListSpec,
-  // Schema v1.2 (additive) — tree rows / drag-reorder / inline rename.
-  SchemaTreeSpec as ShellSchemaTreeSpec,
-  SchemaListReorder as ShellSchemaListReorder,
-  SchemaReorderAction as ShellSchemaReorderAction,
-  SchemaReorderPayload as ShellSchemaReorderPayload,
-  SchemaListRename as ShellSchemaListRename,
-  SchemaRenameAction as ShellSchemaRenameAction,
-  SchemaRenamePayload as ShellSchemaRenamePayload,
-  // ADR 323 — the object-model property row (plugin-api panel schema).
-  PanelSchemaWidgetRow as ShellPanelSchemaWidgetRow,
-  PanelSchemaPropertyRow as ShellPanelSchemaPropertyRow,
-  PropertyFieldAddress as ShellPropertyFieldAddress,
-} from "./catalog/schema-panel-types";
-export { isPropertyRow as isShellPropertyRow } from "./catalog/schema-panel-types";
+export * from "./catalog/schema-panel-public";
 // ── ADR 023 phase C — the HOST side of the binding-provider seam: the
 //    hooks a host-owned panel uses to read/write through the shared
 //    registry, with fall-through to core. The app builds the ONE

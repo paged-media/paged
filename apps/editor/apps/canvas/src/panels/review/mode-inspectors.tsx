@@ -24,11 +24,12 @@
 // status of Direct Layout 17.12 (panels/type/story-status.tsx).
 
 import { lazy, Suspense, useState } from "react";
+import { CommentsPanel } from "../lazy-panels";
 import {
   CockpitPanelHeader,
   CockpitSection,
-  ComingSoon,
   Icon,
+  PAGED_FILE_PUBLICATION_SETUP,
   StatusPill,
   chooseOutputJob,
   formatWords,
@@ -94,10 +95,13 @@ const M = defineMessages("app.cockpitModeInspectors", {
     "Profile, rendering intent and ink limits read from the document's " +
     "color settings — see the Color settings panel.",
   review: "Review",
-  approvalsSoon: "Approvals coming soon",
-  approvalsBody:
-    "Approve, request changes and version compare land with the " +
-    "collaboration backend.",
+  reviewSections: "Review",
+  reviewComments: "Comments",
+  reviewCompare: "Compare",
+  compareBody:
+    "Compare the document with a checkpoint: its items, pictures, text " +
+    "and formatting, side by side, without changing either.",
+  compareOpen: "Choose a checkpoint…",
 });
 
 /** Low-res convention shared with Preflight/Health — placements below
@@ -173,7 +177,6 @@ export function OutputReadinessPanel(_props: PanelProps) {
   const chosen = useOutputJob();
   const { job, facts, blockers } = useJobFacts();
   const screenMode = useScreenMode();
-  const actions = useCockpitActions();
   // The presets as stored when the panel opened (the dialog saves new ones).
   const [choices] = useState(() => outputJobChoices(scope, strings.t));
   const loaded = meta != null && meta.pageCount > 0;
@@ -240,7 +243,11 @@ export function OutputReadinessPanel(_props: PanelProps) {
           ? {
               label: strings.t(M.choose),
               title: strings.t(M.x4Blocked),
-              run: () => actions.openPanel?.("paged.color-settings"),
+              run: () =>
+                void paged.registries.commands.invoke(
+                  PAGED_FILE_PUBLICATION_SETUP,
+                  { section: "color" },
+                ),
             }
           : undefined,
     },
@@ -522,19 +529,79 @@ function ReadinessRow({ check }: { check: ReadinessCheck }) {
   );
 }
 
-/** Review mode — approval inspector. Approvals + version history
- *  await the collaboration backend. */
+/** Review mode's inspector (Direct Layout PN-2, the brief's 22.16): the
+ *  document's comment threads and the compare with a checkpoint (editor
+ *  ADR 1234), the two review surfaces the editor has. There is no
+ *  approval control: approving waits for a collaboration backend, and a
+ *  control that cannot approve would be a fake. A reply typed in a thread
+ *  is kept while the other section or thread is open. */
 export function ReviewInspectorPanel(_props: PanelProps) {
   const strings = useStrings();
+  const actions = useCockpitActions();
+  const [section, setSection] = useState<"comments" | "compare">("comments");
+  const tabs = [
+    ["comments", M.reviewComments],
+    ["compare", M.reviewCompare],
+  ] as const;
   return (
     <div
       data-review-inspector-panel
-      style={{ overflowY: "auto", height: "100%" }}
+      data-review-section={section}
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        minHeight: 0,
+      }}
     >
       <CockpitPanelHeader title={strings.t(M.review)} />
-      <ComingSoon icon="ui-pin" title={strings.t(M.approvalsSoon)}>
-        {strings.t(M.approvalsBody)}
-      </ComingSoon>
+      <div
+        role="tablist"
+        aria-label={strings.t(M.reviewSections)}
+        style={{ display: "flex", gap: 4, padding: "4px 12px" }}
+      >
+        {tabs.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={section === id}
+            data-review-tab={id}
+            onClick={() => setSection(id)}
+            style={{
+              border: "1px solid var(--pg-border)",
+              borderRadius: "var(--radius-sm)",
+              padding: "2px 10px",
+              fontSize: 12,
+              background: section === id ? "var(--pg-accent)" : "transparent",
+              color: "var(--pg-fg)",
+              cursor: "pointer",
+            }}
+          >
+            {strings.t(label)}
+          </button>
+        ))}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+        {section === "comments" ? (
+          <CommentsPanel />
+        ) : (
+          <div
+            data-review-compare
+            style={{ display: "grid", gap: 8, padding: 12, fontSize: 12 }}
+          >
+            <span>{strings.t(M.compareBody)}</span>
+            <button
+              type="button"
+              data-review-compare-open
+              onClick={() => actions.openPanel?.("paged.library")}
+              style={{ justifySelf: "start" }}
+            >
+              {strings.t(M.compareOpen)}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

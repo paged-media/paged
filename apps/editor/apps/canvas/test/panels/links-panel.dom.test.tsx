@@ -17,10 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Links (paged.links): the placed-image links with their status (a dot,
-// a "missing" badge), colour space and resolution; Relink… for a picked
-// link (engine ADR 1308) and three seams (update, relink history, go to
-// link).
+// Links (paged.links): the placed-image links with their page, status (a
+// dot, a "missing" badge) and resolution; Relink… and Locate for a picked
+// placement (engine ADR 1308). The Links browser's views, its relink review
+// and its one-step undo: links-browser.dom.test.tsx.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -42,39 +42,38 @@ const mount = (document: "none" | "blank" | Uint8Array = structureIdml()) =>
   mountPanel(LinksPanel, { id: "paged.links", document });
 
 describe("Links panel: states", () => {
-  test("no document: the empty state and the three seams", async () => {
+  test("no document: the empty state, and no button that waits on the engine", async () => {
     covers("panel:paged.links");
     const h = await mount("none");
     expect(h.root.querySelector("[data-empty-links]")?.textContent).toBe(
       "No image links in this document.",
     );
-    expect(
-      seamButtons(h.root).map((b) => b.getAttribute("aria-label")),
-    ).toEqual([
-      "Update link — awaiting engine support",
-      "Relink history — awaiting engine support",
-      "Go to link — awaiting engine support",
-    ]);
+    expect(seamButtons(h.root)).toEqual([]);
   });
 
-  test("a missing link: the file name, the host kind, the missing badge", async () => {
+  test("a missing link: the file name, its page, its state and resolution, the missing badge", async () => {
     covers("panel:paged.links");
     const h = await mount();
     expect(rows(h.root)).toEqual([
       {
         key: STRUCTURE.imageFrame.id,
         primary: "photo.jpg",
-        secondary: "Rectangle",
+        // The fixture names its pages by their ids.
+        secondary: "p. sp1 · File missing · 72 ppi",
         badge: "missing",
         selected: false,
       },
     ]);
   });
 
-  test("no filter box for a short list", async () => {
+  test("one search box, the browser's: file or page", async () => {
     covers("panel:paged.links");
     const h = await mount();
     expect(h.root.querySelector("[data-list-search]")).toBeNull();
+    expect(
+      h.root.querySelector<HTMLInputElement>("[data-links-search]")
+        ?.placeholder,
+    ).toBe("Search file or page");
   });
 
   test("follows the model: a frame given an image is listed", async () => {
@@ -164,11 +163,14 @@ describe("Links panel: an embedded picture", () => {
 });
 
 describe("Links panel: controls", () => {
-  test("the three toolbar buttons are disabled and send nothing", async () => {
+  test("Locate and Relink… wait for a picked placement and send nothing before", async () => {
     covers("panel:paged.links");
     const h = await mount();
     const from = h.mark();
-    for (const b of seamButtons(h.root)) {
+    for (const action of ["locate", "relink-document"]) {
+      const b = h.root.querySelector<HTMLButtonElement>(
+        `[data-link-action="${action}"]`,
+      )!;
       expect(b.disabled).toBe(true);
       await h.click(b);
     }
@@ -213,9 +215,11 @@ describe("Links panel: relink", () => {
       {
         key: STRUCTURE.imageFrame.id,
         primary: "photo-v2.png",
-        secondary: "Rectangle",
-        // The picked file's bytes live in the document now (engine ADR 1313).
-        badge: "embedded",
+        // The picked file's bytes live in the document now (engine ADR
+        // 1313); one pixel at a point is 72 ppi, below the export check's
+        // 150.
+        secondary: "p. sp1 · Embedded · 72 ppi",
+        badge: "lo-res",
         selected: true,
       },
     ]);

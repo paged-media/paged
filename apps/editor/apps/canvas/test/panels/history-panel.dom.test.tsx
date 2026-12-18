@@ -31,6 +31,7 @@ import { covers } from "@paged-media/test-kit";
 
 import {
   editorStorage,
+  SETTINGS_COMMAND,
   useEditContextStack,
   type EditContextStackValue,
 } from "@paged-media/shell";
@@ -41,6 +42,7 @@ import {
   HISTORY_ROW_PX,
   HistoryPanel,
 } from "../../src/panels/review/history-panel";
+import { HistoryDepthControl } from "../../src/panels/review/history-depth";
 import { historyStoreOf } from "../../src/panels/review/history-store";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
@@ -48,6 +50,10 @@ afterEach(unmountAll);
 
 const mount = (document: "none" | "blank" = "blank") =>
   mountPanel(HistoryPanel, { id: "paged.history", document });
+
+/** The depth's control, as Settings ▸ History and storage shows it. */
+const mountDepth = () =>
+  mountPanel(HistoryDepthControl, { id: "paged.history", document: "blank" });
 
 async function pageId(h: PanelHarness<unknown>): Promise<string> {
   return h.handle!.pageIds[0]!;
@@ -183,9 +189,35 @@ describe("History panel", () => {
     expect(await undoLen(h)).toBe(2);
   });
 
+  test("the timeline shows the depth and sets it in Settings, not in place", async () => {
+    covers("panel:paged.history", "setting:paged.history.depth");
+    const opened: unknown[] = [];
+    const h = await mountPanel(HistoryPanel, {
+      id: "paged.history",
+      document: "blank",
+      registries: (r) => {
+        r.commands.register({
+          id: SETTINGS_COMMAND,
+          title: "Settings…",
+          handler: (_p: unknown, target?: unknown) => {
+            opened.push(target);
+          },
+        });
+      },
+    });
+    expect(h.root.querySelector("[data-history-depth]")).toBeNull();
+    expect(
+      h.root.querySelector("[data-history-depth-value]")?.textContent,
+    ).toMatch(/^History depth: 10[,.\u202f]?000 steps$/);
+    await h.click(
+      h.root.querySelector<HTMLElement>("[data-history-depth-settings]")!,
+    );
+    expect(opened).toEqual([{ page: "history", focus: "paged.history.depth" }]);
+  });
+
   test("the depth preference reaches the engine", async () => {
     covers("panel:paged.history", "setting:paged.history.depth");
-    const h = await mount();
+    const h = await mountDepth();
     await threeEdits(h);
     const depth = h.root.querySelector<HTMLSelectElement>(
       "[data-history-depth]",
@@ -196,9 +228,9 @@ describe("History panel", () => {
     expect(editorStorage(h.scope).getItem("paged.history.depth")).toBe("50");
   });
 
-  test("a depth the engine does not take is not stored, the field stays, and the panel says why", async () => {
+  test("a depth the engine does not take is not stored, the field stays, and Settings says why", async () => {
     covers("panel:paged.history", "setting:paged.history.depth");
-    const h = await mount();
+    const h = await mountDepth();
     const depth = h.root.querySelector<HTMLSelectElement>(
       "[data-history-depth]",
     )!;

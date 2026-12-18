@@ -17,10 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The compatibility report panel (editor ADR 1222, UXI-FIL-002): a report
-// says its summary and round-trip risk; each loss its meaning, its pages
-// and items (a click goes there and selects), and its code on demand. A
-// recorded report announces itself once, with View report.
+// The compatibility report panel (editor ADR 1222, UXI-FIL-002; the
+// brief's 22.04): a report says its summary and round-trip risk; each loss
+// its title in the editor's words, its pages and items (a click goes there
+// and selects), and the original diagnostic on demand. A recorded report
+// announces itself once, with View report.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -34,16 +35,18 @@ import { mountPanel, unmountAll } from "./harness";
 afterEach(unmountAll);
 
 describe("Compatibility report", () => {
-  test("empty: says nothing was lost", async () => {
+  test("empty: says there is no report, never that nothing was lost", async () => {
     covers("panel:paged.import-report");
     const h = await mountPanel(ImportReportPanel, {
       id: "paged.import-report",
     });
-    expect(h.root.querySelector("[data-import-report-empty]")).not.toBeNull();
+    const empty = h.root.querySelector("[data-import-report-empty]")!;
+    expect(empty.textContent).toStartWith("No report.");
+    expect(h.root.textContent).not.toMatch(/nothing was lost/i);
     expect(operationOfKey("paged.svg", "svg").format).toBe("svg");
   });
 
-  test("a report: summary, risk, entries; code on demand; a page click goes there", async () => {
+  test("a report: summary, risk, entries; the original diagnostic on demand; a page click goes there", async () => {
     covers("panel:paged.import-report");
     const h = await mountPanel(ImportReportPanel, {
       id: "paged.import-report",
@@ -83,12 +86,19 @@ describe("Compatibility report", () => {
       "dropped",
       "approximated",
     ]);
+    // Titles in the editor's words; the producer's sentence and the
+    // technical code only on demand (UXI-ASY-011).
+    expect(
+      rows.map((r) => r.querySelector("[data-loss-title]")!.textContent),
+    ).toEqual(["Effects: left out", "Color and paint: converted"]);
+    expect(card.textContent).not.toContain("idml.gradient.conic");
+    expect(card.textContent).not.toContain("A conic gradient");
+    const toggle = rows[1]!.querySelector("[data-loss-code-toggle]")!;
+    expect(toggle.textContent).toBe("Original diagnostic · SVG");
+    await h.user.click(toggle);
     expect(rows[1]!.querySelector("[data-loss-explanation]")!.textContent).toBe(
       "A conic gradient drawn as a linear one",
     );
-    // The technical code only on demand (UXI-ASY-011).
-    expect(card.textContent).not.toContain("idml.gradient.conic");
-    await h.user.click(rows[1]!.querySelector("[data-loss-code-toggle]")!);
     expect(rows[1]!.querySelector("[data-loss-code-text]")!.textContent).toBe(
       "idml.gradient.conic",
     );

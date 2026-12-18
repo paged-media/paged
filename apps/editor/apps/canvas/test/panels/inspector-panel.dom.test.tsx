@@ -22,11 +22,20 @@
 // schema row would fall back to a raw editor marked data-schema="none").
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { act } from "@testing-library/react";
 import { covers } from "@paged-media/test-kit";
+import type {
+  DataBindingInfo,
+  DataService,
+  DataTableInfo,
+} from "@paged-media/plugin-api";
+import { createDataRegistry } from "@paged-media/plugin-sdk";
+import { createEditorScope, setDataDoorSource } from "@paged-media/shell";
 
 import { InspectorPanel } from "../../src/panels/inspector/inspector-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
+import { FEATURE, featureTitleDocument } from "./support/feature-title";
 
 afterEach(unmountAll);
 
@@ -48,7 +57,7 @@ describe("Inspector panel: states", () => {
     covers("panel:paged.inspector");
     const h = await mount();
     expect(state(h)).toBe("empty");
-    expect(h.root.textContent).toBe("Select an element to inspect.");
+    expect(h.root.textContent).toBe("Select an element or text to inspect.");
   });
 
   test("no document: the same", async () => {
@@ -98,7 +107,7 @@ describe("Inspector panel: states", () => {
     const h = await mount();
     await h.select([h.scene.rect]);
     const all = rows(h);
-    const filter = h.view.getByPlaceholderText("Filter properties");
+    const filter = h.view.getByPlaceholderText("Find a field or property path");
     await h.user.type(filter, "miter");
     await h.settle();
     expect(rows(h)).toEqual(["frameStrokeMiterLimit"]);
@@ -195,5 +204,206 @@ describe("Inspector panel: rows write the element", () => {
       type: "text",
       value: "InsideAlignment",
     });
+  });
+});
+
+// Direct Layout 22.09: values, their source and inheritance first.
+describe("All properties and bindings: the source beside the value", () => {
+  const HEADLINE = `storyRange:${FEATURE.headlineStory}@${FEATURE.headlineStart}..${FEATURE.headlineStart + FEATURE.headline.length}`;
+
+  test("a tightened headline: Leading leads with 106 pt, a local override of the style's 112 pt, and its path copies", async () => {
+    covers("panel:paged.inspector");
+    const h = await mountPanel(InspectorPanel, {
+      id: "paged.inspector",
+      document: featureTitleDocument(),
+    });
+    await h.mutate({
+      op: "set",
+      args: {
+        address: HEADLINE,
+        path: "characterLeading",
+        value: { type: "length", value: 106 },
+      },
+    } as never);
+    await h.selectText(
+      FEATURE.headlineStory,
+      FEATURE.headlineStart,
+      FEATURE.headlineStart + FEATURE.headline.length,
+    );
+    await h.settle();
+    expect(state(h)).toBe("ready");
+    const leading = h.root.querySelector<HTMLElement>(
+      '[data-inspector-text] [data-property="characterLeading"]',
+    )!;
+    expect(leading.querySelector("input")!.value).toBe("106 pt");
+    // The row's detail opens on focus.
+    await h.act(() => leading.querySelector("input")!.focus());
+    await h.settle();
+    expect(
+      h.root.querySelector('[data-inspector-standing="characterLeading"]')!
+        .textContent,
+    ).toBe("Local override of 112 pt from Feature title");
+    expect(
+      h.root.querySelector('[data-inspector-source="characterLeading"]')!
+        .textContent,
+    ).toBe("Local override");
+    const written: string[] = [];
+    const clipboard = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async (t: string) => void written.push(t) },
+    });
+    try {
+      await h.click(
+        h.root.querySelector<HTMLButtonElement>(
+          '[data-inspector-copy="characterLeading"]',
+        )!,
+      );
+    } finally {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: clipboard,
+      });
+    }
+    expect(written).toEqual(["characterLeading"]);
+  });
+
+  test("bind a frame's stroke weight from its menu: after the record picker focus is on Stroke weight, whose source names the column and whose resolved value is the record's", async () => {
+    covers("panel:paged.inspector");
+    const PAPERS: DataTableInfo = {
+      name: "papers",
+      kind: "query",
+      schema: {
+        fields: [
+          { name: "sku", ty: "text" },
+          { name: "weight", ty: "float" },
+        ],
+      },
+      rowCount: 2,
+      revision: "1",
+      writable: true,
+    };
+    const ROWS = [
+      { sku: "A-1", weight: 2.5 },
+      { sku: "B-2", weight: 4 },
+    ];
+    const bound: DataBindingInfo[] = [];
+    const backend = createDataRegistry();
+    const scope = createEditorScope();
+    setDataDoorSource(scope, backend);
+    // The data door as the contract states it (data@1): its tables, an
+    // expression's value at a record, and the bindings it defines.
+    const service: DataService = {
+      tables: () => [PAPERS],
+      records: async () => ({
+        schema: PAPERS.schema,
+        columns: [],
+        rowCount: 0,
+      }),
+      async evaluate(_query, expr, record) {
+        const m = /^\[?(\w+)\]?$/.exec(expr);
+        const row = ROWS[record] as Record<string, unknown> | undefined;
+        if (!m || !row || !(m[1]! in row))
+          return { display: "", value: null, error: "not understood" };
+        return { display: String(row[m[1]!]), value: row[m[1]!] };
+      },
+      async bind(spec) {
+        const b = { ...spec, id: `b${bound.length + 1}` };
+        bound.push(b);
+        // A serving bundle says its data changed (the real one also
+        // labels the frame, a document change).
+        door?.changed({ table: "papers", revision: String(bound.length + 1) });
+        return b;
+      },
+      bindings: async () => bound,
+    };
+    let door: ReturnType<typeof backend.serve> | null = null;
+    act(() => {
+      door = backend.serve("media.paged.data", service);
+    });
+    const h = await mountPanel(InspectorPanel, {
+      id: "paged.inspector",
+      scene: richScene,
+      scope,
+    });
+    await h.select([h.scene.rect]);
+    await h.settle();
+    expect(
+      h.root.querySelector('[data-property="frameStrokeWeight"]'),
+    ).not.toBeNull();
+    // Right-click the value: Bind to data…, the record picker.
+    const frame = h.root.querySelector<HTMLElement>(
+      '[data-property="frameStrokeWeight"] [data-property-field="frameStrokeWeight"]',
+    )!;
+    await h.act(() => {
+      frame.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 10,
+          clientY: 10,
+        }),
+      );
+    });
+    await h.click(
+      document.querySelector<HTMLElement>('[data-menu-item="bind-to-data"]')!,
+    );
+    await h.settle();
+    const popover = document.querySelector<HTMLElement>("[data-bind-popover]")!;
+    expect(popover.getAttribute("data-bind-path")).toBe("frameStrokeWeight");
+    await h.click(
+      document.querySelector<HTMLElement>("[data-bind-field='weight']")!,
+    );
+    await h.click(document.querySelector<HTMLElement>("[data-bind-confirm]")!);
+    await h.settle();
+    await h.act(() => new Promise((r) => setTimeout(r, 0)));
+    await h.settle();
+    expect(document.querySelector("[data-bind-popover]")).toBeNull();
+    expect(bound).toHaveLength(1);
+    expect(bound[0]!.path).toBe("frameStrokeWeight");
+    expect(bound[0]!.expr).toBe("weight");
+    // Focus is back on Stroke weight.
+    expect(
+      document.activeElement
+        ?.closest("[data-property]")
+        ?.getAttribute("data-property"),
+    ).toBe("frameStrokeWeight");
+    // Its source names the record column, says what a local edit does, and
+    // the resolved value is the first record's weight.
+    expect(
+      h.root.querySelector('[data-inspector-source="frameStrokeWeight"]')!
+        .textContent,
+    ).toBe("Bound to papers · weight");
+    expect(
+      h.root.querySelector("[data-inspector-source-note]")!.textContent,
+    ).toBe(
+      "A local edit stays as an override: the next refresh asks before replacing it.",
+    );
+    expect(
+      h.root.querySelector('[data-inspector-resolved="frameStrokeWeight"]')!
+        .textContent,
+    ).toBe("2.5 at record 1");
+    // The Bindings tab lists it.
+    await h.click(
+      h.root.querySelector<HTMLElement>('[data-inspector-tab="bindings"]')!,
+    );
+    expect(
+      h.root.querySelector('[data-inspector-binding="frameStrokeWeight"]')!
+        .textContent,
+    ).toBe("frameStrokeWeight ← papers · weight");
+  });
+
+  test("no data door: the Bindings tab says no data is connected", async () => {
+    covers("panel:paged.inspector");
+    const h = await mount();
+    await h.select([h.scene.rect]);
+    await h.click(
+      h.root.querySelector<HTMLElement>('[data-inspector-tab="bindings"]')!,
+    );
+    expect(
+      h.root
+        .querySelector("[data-inspector-bindings]")!
+        .getAttribute("data-inspector-bindings"),
+    ).toBe("none");
   });
 });

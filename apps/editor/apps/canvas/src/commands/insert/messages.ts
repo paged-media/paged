@@ -38,6 +38,7 @@ export const M = defineMessages("app.insertCommands", {
   insertAfter: "Insert page after {page}",
   facingPages: "Facing pages",
   placeImageVerb: "Place image",
+  thisFrame: "this frame",
   needsDocument: "{verb} needs an open document. Open or create one first.",
   editContextBlocked:
     "{verb} inserts page items, and you are editing inside a {type}. Leave the frame (Esc) to insert into the document.",
@@ -45,6 +46,9 @@ export const M = defineMessages("app.insertCommands", {
   deletePageNoPage: "Delete page needs a page in view.",
   onlyPage:
     "this is the document's only page. Add another page first, or close the document.",
+  keepOnePage: "a document keeps at least one page.",
+  deletePagesLabel:
+    "{count, plural, one {Delete page {range}…} other {Delete pages {range}…}}",
   psdNoPlugin: `Place image: "{name}" is a Photoshop file, and no loaded plugin reads one.`,
   cannotDecode: `Place image: could not decode "{name}" as an image.`,
   importerFailed: `Place image: {importer} could not read "{name}" — {error}`,
