@@ -1368,6 +1368,7 @@
   "shell.checks.notChecked": "Nicht geprüft",
   "shell.checks.checkedLine": "Geprüfte Revision {revision} · {job} · {pages}",
   "shell.checks.partial": "Nur {pages}: {count, plural, =0 {keine Befunde} one {# Befund} other {# Befunde}}. Die übrigen Seiten wurden nicht geprüft.",
+  "shell.checks.checkWholeJob": "Alle Seiten des Auftrags prüfen",
   "shell.checks.findings": "{count, plural, =0 {Keine Befunde} one {# Befund} other {# Befunde}}",
   "shell.checks.clean": "Keine Befunde. Die Prüfungen des Auftrags bestehen in dieser Revision.",
   "shell.checks.sourcePdf": "Quelle · PDF-Export",

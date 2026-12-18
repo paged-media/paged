@@ -1040,6 +1040,8 @@
   "app.cockpitPreflightPanel.imagesBleed": "Bilder und Anschnitt",
   "app.cockpitPreflightPanel.links": "Verknüpfungen",
   "app.cockpitPreflightPanel.noLinks": "Keine platzierten Verknüpfungen.",
+  "app.cockpitPreflightPanel.linksFailed": "Die platzierten Verknüpfungen konnten nicht gelesen werden.",
+  "app.cockpitPreflightPanel.imagesNotChecked": "Nicht geprüft: Die platzierten Verknüpfungen konnten nicht gelesen werden.",
   "app.cockpitPreflightPanel.noResolution": "Kein platziertes Bild meldet seine Auflösung.",
   "app.cockpitPreflightPanel.openToCheckImages": "Öffnen Sie ein Dokument, um seine Bilder zu prüfen.",
   "app.cockpitPreflightPanel.openToInspectLinks": "Öffnen Sie ein Dokument, um seine Verknüpfungen zu prüfen.",
