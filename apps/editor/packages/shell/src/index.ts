@@ -1067,8 +1067,10 @@ export {
 export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
 export {
   notifyExportPdfDialog,
+  onExportPdfDialog,
   PDF_EXPORT_FEEDBACK_KEY,
 } from "./chrome/export-pdf/dialog-events";
+export { loadPdfForm } from "./chrome/export-pdf/options";
 // The check results (Direct Layout plan §3): layout, PDF and file claims,
 // each with its job, revision, run time and findings (checks.ts).
 export * from "./checks";
