@@ -24,6 +24,18 @@
 // locked), and a local value offers the inspector's reset
 // (`useResetProperty`, the engine's `clearProperty`) where the engine
 // can clear it. A `command` control is a button that runs the command.
+//
+// Three readings a numeric field keeps apart (study 09.18): Mixed (the
+// targets differ, with how many values), Auto (the value is unset and
+// computed: leading), and UNRESOLVED (the field cannot say yet: the
+// selection's story range or its value is still being read, or the read
+// failed). An unresolved field shows "…", is not editable and writes
+// nothing; leaving any of them untouched writes nothing either.
+//
+// The Local badge (09.17) is the word "Local" beside the value, and it is
+// the reset: pressing it takes that one override off (`clearProperty` on
+// that one path, one undo step); the other properties of the text keep
+// theirs.
 
 import type { ControlContribution } from "@paged-media/plugin-api";
 import { enumMemberLabel, FieldSelect } from "@paged-media/panel-kit";
@@ -43,6 +55,7 @@ import {
   useResetProperty,
   withProvenance,
 } from "../../catalog/property-provenance";
+import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useRegistries } from "../../state/registries-context";
 import { CONTROL_BAR as M } from "./messages";
 import { PROPERTY_PIN } from "./bar-arrangement";
@@ -60,6 +73,26 @@ function numberOf(value: unknown): number | null {
 }
 
 const NUMERIC = new Set(["number", "length", "angle", "percent"]);
+
+/** The field cannot say its value yet (study 09.18): a text selection
+ *  whose story range is not read, targets whose values are not read, or a
+ *  read that failed. */
+export function isUnresolved(
+  field: {
+    state: { state: string; code?: string };
+    addresses: readonly string[];
+    targets: readonly { address: string }[];
+  },
+  textSelected: boolean,
+): boolean {
+  if (field.state.state === "refused" && field.state.code === "failed")
+    return true;
+  if (field.addresses.length === 0) return textSelected;
+  return (
+    field.targets.length !== field.addresses.length ||
+    field.targets.some((t, i) => t.address !== field.addresses[i])
+  );
+}
 
 /** A path pinned from search has no type of its own: its editor follows
  *  the path's schema row (a switch, a menu, a length, a number in points,
@@ -106,6 +139,9 @@ export function BarPropertyField({
       ? "content"
       : "element";
   const field = useObjectField({ path, scope });
+  const contentSelection = useOptionalContentSelection()?.contentSelection;
+  const textSelected = scope === "content" && !!contentSelection;
+  const unresolved = isUnresolved(field, textSelected);
   const control = drawnAs(contributed, field.row?.type);
   const provenance = usePropertyProvenance(path, {
     addresses: field.addresses,
@@ -131,22 +167,58 @@ export function BarPropertyField({
         : control.type === "angle" || control.type === "percent"
           ? "fixed"
           : "none");
-    const n = numberOf(value);
-    const local = standing?.state === "local";
+    // Unset: the schema's default where it has one (tracking 0), else
+    // the value is computed and reads Auto (leading).
+    const fallback =
+      typeof field.row?.default === "number" ? field.row.default : null;
+    const n = numberOf(value) ?? fallback;
+    // Mixed by the field's read or by the provenance read (a range whose
+    // runs differ reads null from the engine, its provenance mixed).
+    const mixed =
+      !unresolved && (s.state === "mixed" || standing?.state === "mixed");
+    const auto =
+      !unresolved &&
+      !mixed &&
+      "value" in s &&
+      numberOf(value) === null &&
+      n === null;
+    const local = !unresolved && standing?.state === "local";
+    const resetTo =
+      standing?.state === "local" && standing.inherited !== undefined
+        ? strings.t(M.resetNameTo, {
+            name: control.label,
+            value:
+              unit === "points" && /^-?[\d.]+$/.test(standing.inherited)
+                ? `${standing.inherited} pt`
+                : standing.inherited,
+          })
+        : strings.t(M.reset, { name: control.label });
     return (
       <span
         {...testId}
-        data-field-standing={standing?.state ?? s.state}
+        data-field-standing={
+          unresolved
+            ? "unresolved"
+            : auto
+              ? "auto"
+              : (standing?.state ?? s.state)
+        }
         style={{ display: "inline-flex", alignItems: "center", gap: 2 }}
       >
         <NumericField
           variant="bar"
           aria-label={control.label}
           title={
-            field.error ? `${control.label} — ${field.error}` : control.label
+            unresolved
+              ? strings.t(M.unresolvedTitle, { name: control.label })
+              : field.error
+                ? `${control.label} — ${field.error}`
+                : control.label
           }
-          value={n}
-          mixed={s.state === "mixed"}
+          value={unresolved || mixed ? null : n}
+          mixed={mixed}
+          {...(unresolved ? { displayText: "…" } : {})}
+          {...(auto ? { unsetText: strings.t(M.auto) } : {})}
           length={unit === "document"}
           suffix={
             control.type === "angle"
@@ -157,16 +229,34 @@ export function BarPropertyField({
                   ? "pt"
                   : undefined
           }
-          readOnly={!commit}
-          onCommit={commit ? (v) => void commit(v) : undefined}
+          readOnly={!commit || unresolved}
+          onCommit={commit && !unresolved ? (v) => void commit(v) : undefined}
           draft={draft?.text ?? null}
           onDraft={setText}
           // The standing as every surface gives it, a mixed one with its
-          // count ("Mixed: 2 different values").
-          {...(standing ? { state: standing } : {})}
-          {...(reset && local ? { onReset: () => void reset() } : {})}
+          // count ("Mixed: 2 different values"); its reset is the Local
+          // badge below.
+          {...(standing && !unresolved ? { state: standing } : {})}
           dataAttributes={{ "data-control-field": control.id }}
         />
+        {unresolved ? (
+          <span data-field-unresolved="" className="sr-only">
+            {strings.t(M.unresolved)}
+          </span>
+        ) : null}
+        {local && reset ? (
+          <button
+            type="button"
+            data-local-reset={control.id}
+            aria-label={resetTo}
+            title={resetTo}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => void reset()}
+            style={localBadge}
+          >
+            {strings.t(M.local)}
+          </button>
+        ) : null}
         {local && !reset ? (
           <span
             data-reset-unavailable=""
@@ -213,17 +303,22 @@ export function BarPropertyField({
         {...testId}
         aria-label={control.label}
         title={control.label}
-        value={s.state === "value" ? current : ""}
-        disabled={!commit}
+        value={s.state === "value" && !unresolved ? current : ""}
+        disabled={!commit || unresolved}
+        data-field-standing={unresolved ? "unresolved" : s.state}
         onChange={(e) => {
           if (e.target.value !== "") void commit?.(e.target.value);
         }}
         onKeyDown={(e) => e.stopPropagation()}
         style={selectStyle}
       >
-        {s.state !== "value" ? (
+        {s.state !== "value" || unresolved ? (
           <option value="" disabled>
-            {s.state === "mixed" ? strings.t(FIELD.mixed) : "—"}
+            {unresolved
+              ? "…"
+              : s.state === "mixed"
+                ? strings.t(FIELD.mixed)
+                : "—"}
           </option>
         ) : null}
         {options.map((o) => (
@@ -240,12 +335,19 @@ export function BarPropertyField({
 
   // readout and swatch: the value as words.
   return (
-    <span {...testId} style={readoutStyle} title={control.label}>
-      {s.state === "mixed"
-        ? "—"
-        : value === null
+    <span
+      {...testId}
+      data-field-standing={unresolved ? "unresolved" : s.state}
+      style={readoutStyle}
+      title={control.label}
+    >
+      {unresolved
+        ? "…"
+        : s.state === "mixed"
           ? "—"
-          : String(numberOf(value) ?? value)}
+          : value === null
+            ? "—"
+            : String(numberOf(value) ?? value)}
     </span>
   );
 }
@@ -271,6 +373,21 @@ export function BarCommandButton({
     </button>
   );
 }
+
+const localBadge: React.CSSProperties = {
+  height: 18,
+  padding: "0 5px",
+  border: "1px solid var(--pg-primary)",
+  borderRadius: 9,
+  background: "transparent",
+  color: "var(--pg-primary)",
+  font: "inherit",
+  fontSize: 10.5,
+  fontWeight: 600,
+  lineHeight: "16px",
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+};
 
 const buttonStyle: React.CSSProperties = {
   height: 26,

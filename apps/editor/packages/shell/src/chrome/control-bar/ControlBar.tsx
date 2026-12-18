@@ -78,6 +78,8 @@ import {
   useBarPrefs,
 } from "./bar-arrangement";
 import { BarCommandButton, BarPropertyField } from "./BarField";
+import { BarLocalChanges } from "./LocalChanges";
+import { BarGroupSummary } from "./BarSummary";
 import { BarTarget } from "./BarTarget";
 import { FrameLevelControl } from "../FrameLevelControl";
 import { BAR_CONTEXT, LAYOUT_CONTEXT, useBarContexts } from "./contexts";
@@ -225,7 +227,7 @@ function BarGroup({
             onClick={onOpenLabel}
             style={labelButton}
           >
-            {controls.map((c) => c.label).join(" / ")}
+            <BarGroupSummary controls={controls} contexts={contexts} />
           </button>
         </span>
         {detailButton}
@@ -394,6 +396,8 @@ function contextName(
       return strings.t(M.ctxCell);
     case BAR_CONTEXT.loaded:
       return strings.t(M.ctxLoaded);
+    case BAR_CONTEXT.thread:
+      return strings.t(M.ctxThread);
     default:
       return context.startsWith(`${LAYOUT_CONTEXT}tool:`)
         ? strings.t(M.ctxTool)
@@ -829,6 +833,11 @@ export function ControlBar({ width: fixedWidth }: ControlBarProps = {}) {
     >
       <span ref={fixedRef} style={{ display: "contents" }}>
         <BarTarget />
+        {/* The local overrides, readable however narrow the bar (09.75). */}
+        <BarLocalChanges
+          controls={views.flatMap((v) => v.controls)}
+          contexts={bar.contexts}
+        />
         {/* Frame · Content · Edit for a picture frame or content a module
             owns (editor ADR 1215); a text frame's switch is the chip's. */}
         <FrameLevelControl />

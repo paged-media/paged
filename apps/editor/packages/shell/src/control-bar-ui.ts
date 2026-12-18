@@ -34,6 +34,9 @@ export {
   type ControlBarProps,
 } from "./chrome/control-bar/ControlBar";
 export { BarTarget, countWords } from "./chrome/control-bar/BarTarget";
+// The bar's property field, for a host control that draws more around it
+// (the leading's baseline bracket, CB-2b), and its unresolved reading.
+export { BarPropertyField, isUnresolved } from "./chrome/control-bar/BarField";
 export { SharedStylePreview } from "./chrome/style-review/SharedStylePreview";
 export {
   publishWorkspaceBar,

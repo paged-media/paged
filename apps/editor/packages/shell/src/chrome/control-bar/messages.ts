@@ -43,6 +43,13 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   done: "Done",
   detail: "Open {name} in full",
   reset: "Reset {name}",
+  resetNameTo: "Reset {name} to {value}",
+  local: "Local",
+  localName: "Local {name}",
+  mixedShort: "Mixed",
+  auto: "Auto",
+  unresolved: "Not read yet",
+  unresolvedTitle: "{name}: not read yet; nothing is written until it is",
   resetUnavailable:
     "Reset needs the engine's clearProperty (protocol 91); this engine does not offer it",
   failed: "These controls stopped working; the document is unchanged",
@@ -72,5 +79,6 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   ctxText: "Text",
   ctxCell: "Table cell",
   ctxLoaded: "Placing",
+  ctxThread: "Threading",
   ctxTool: "Tool",
 });
