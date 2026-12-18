@@ -943,6 +943,7 @@ export {
 // (ADR 234, ADR 1206) under a surface of the caller's own.
 export {
   ModalDialog,
+  ModalDialogPreview,
   ModalDialogTitle,
   type ModalDialogProps,
 } from "./components/ui/modal-dialog";

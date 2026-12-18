@@ -247,3 +247,82 @@ describe("Apply style changes?", () => {
     expect(q("[data-apply-style-changes]")).toBeNull();
   });
 });
+
+describe("Modal decisions (Direct Layout 11.38)", () => {
+  test("DL-11.38 — the local-change review takes the first Escape and the dialog stays; the second cancels the shared edit, returns the focus to the button that opened it and leaves no undo entry", async () => {
+    covers("panel:paged.paragraph-styles");
+    const h = await mountStyles();
+    await tightenedHeadline(h);
+    const undoBefore = (await h.client.undoLog()).undoLen;
+    const revision = h.client.documentRevision!.revision;
+    const invoker = h.root.querySelector<HTMLButtonElement>(
+      '[data-apply-action="redefine"]',
+    )!;
+    // Opened from the keyboard: the button has the focus.
+    invoker.focus();
+    expect(document.activeElement).toBe(invoker);
+    await redefine(h);
+    expect(
+      q("[data-apply-style-changes]")!.getAttribute("data-apply-style-changes"),
+    ).toBe("ready");
+
+    // Scope and consequence, above the primary action.
+    expect(
+      q("[data-apply-style-paragraphs]")!.getAttribute(
+        "data-apply-style-paragraphs",
+      ),
+    ).toBe(String(FEATURE.uses));
+    expect(
+      q("[data-apply-style-pages]")!.getAttribute("data-apply-style-pages"),
+    ).toBe(String(FEATURE.usePages));
+    expect(q("[data-apply-style-keep]")!.textContent).toBe(
+      "1 use has local leading and will keep its own value.",
+    );
+    expect(q("[data-apply-style-cancel-keeps]")!.textContent).toBe(
+      "Cancel keeps the selected text's local leading and the style as it is.",
+    );
+    const update = q("[data-apply-style-update]")!;
+    for (const sel of [
+      "[data-apply-style-reach]",
+      "[data-apply-style-keep]",
+      "[data-apply-style-local-review]",
+      "[data-apply-style-cancel-keeps]",
+    ])
+      expect(
+        q(sel)!.compareDocumentPosition(update) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+    // Open the local-change review.
+    const review = q("[data-apply-style-local-review]")!;
+    const toggle = review.querySelector<HTMLButtonElement>("button")!;
+    expect(toggle.textContent).toBe("Review local changes1 use");
+    await h.click(toggle);
+    expect(review.getAttribute("data-modal-preview")).toBe("open");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(review.querySelector('[role="region"]')!.textContent).toBe(
+      "The selected text keeps its leading of 106 pt.",
+    );
+
+    // The first Escape is the review's: the dialog stays.
+    toggle.focus();
+    await h.user.keyboard("{Escape}");
+    await h.settle();
+    expect(review.getAttribute("data-modal-preview")).toBe("closed");
+    expect(q("[data-apply-style-changes]")).not.toBeNull();
+    expect(document.activeElement).toBe(toggle);
+
+    // The second cancels the shared edit: nothing written, the focus back
+    // on the button that opened the dialog.
+    await h.user.keyboard("{Escape}");
+    await h.settle();
+    expect(q("[data-apply-style-changes]")).toBeNull();
+    // Radix hands the focus back a task after the dialog unmounts.
+    await h.act(() => new Promise((r) => setTimeout(r, 10)));
+    expect(document.activeElement).toBe(invoker);
+    expect((await h.client.undoLog()).undoLen).toBe(undoBefore);
+    expect(h.client.documentRevision!.revision).toBe(revision);
+    expect(await leading(h, FEATURE.address)).toBe(FEATURE.leading);
+    expect(await leading(h, HEADLINE)).toBe(106);
+  });
+});
