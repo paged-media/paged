@@ -84,6 +84,16 @@ import {
 
 import type { FindMatch } from "../engine";
 import { GRID as M } from "../messages";
+import { isReadOnlySource } from "../source-relationship";
+import {
+  draftAddress,
+  EXPANDED,
+  expandedViewportHeight,
+  isPendingSwitch,
+  PendingSwitch,
+  type CellDraft,
+} from "./grid-draft";
+import { SourceLine } from "./source-line";
 import {
   columnLabel,
   type SessionNotice,
@@ -192,12 +202,6 @@ const SURFACE_BORDER_PX = 2;
  *  in-frame surface honours the document zoom). */
 const PX_PER_PT = 1;
 
-interface EditorState {
-  row: number;
-  col: number;
-  value: string;
-}
-
 /** What the grid shows when another bundle's workbook is edited in it
  *  (extensions ADR 1102): the cells the consumer reads, tinted. */
 interface EmbeddedGrid {
@@ -257,7 +261,10 @@ function makeGridView(
     // here; scrolling re-requests a new window (virtualization in Rust).
     const [firstRow, setFirstRow] = useState(0);
     const [firstCol, setFirstCol] = useState(0);
-    const [editor, setEditor] = useState<EditorState | null>(null);
+    const [draft, setDraft] = useState<CellDraft | null>(null);
+    // Direct Layout 31.02 — the larger grid: the same component laid over
+    // the work area, so the address, the draft and the scroll stay.
+    const [expanded, setExpanded] = useState(false);
     const editorRef = useRef<HTMLInputElement | null>(null);
 
     // A copy: the session mutates its state object in place, so a memo keyed
@@ -362,26 +369,27 @@ function makeGridView(
     const active = sel ? live.activeCell() : null;
     const fbRow = active?.row ?? null;
     const fbCol = active?.col ?? null;
-    // The bar tracks the selected cell unless the user is actively editing it
-    // (`fbDraft` non-null). Switching cells discards an uncommitted draft —
-    // the documented "adjust state while rendering" pattern: `draftCell`
-    // records which cell the open draft belongs to (set when editing starts);
-    // when the selection moves off it, the draft is cleared.
-    const [fbDraft, setFbDraft] = useState<string | null>(null);
-    const [draftCell, setDraftCell] = useState<string>("");
-    const fbCellKey =
-      fbRow !== null && fbCol !== null ? `${fbRow}:${fbCol}` : "";
-    if (fbDraft !== null && fbCellKey !== draftCell) {
-      // Selection moved off the cell being edited — discard the draft.
-      setFbDraft(null);
-    }
-    /** Begin/continue a draft on the CURRENT selected cell. */
+    // Direct Layout 31.02 — ONE draft for the bar and the cell editor. It
+    // belongs to the cell it was started on: selecting another cell neither
+    // writes nor drops it, the panel asks (`PendingSwitch`).
+    const readOnly = isReadOnlySource(st.dataSource);
+    const pending = isPendingSwitch(draft, st.activeSheet, active);
+    const editor = draft && draft.inCell && !pending ? draft : null;
+    const barCell = draft ?? active;
+    /** Begin/continue the draft (on the selected cell when there is none). */
     const startDraft = (value: string) => {
-      setFbDraft(value);
-      setDraftCell(fbCellKey);
+      if (draft) setDraft({ ...draft, value });
+      else if (fbRow !== null && fbCol !== null && st.activeSheet !== null)
+        setDraft({
+          sheet: st.activeSheet,
+          row: fbRow,
+          col: fbCol,
+          value,
+          inCell: false,
+        });
     };
     const fbValue =
-      fbDraft ??
+      draft?.value ??
       (fbRow !== null && fbCol !== null ? live.cellInputAt(fbRow, fbCol) : "");
 
     const fbInputRef = useRef<HTMLInputElement | null>(null);
@@ -395,7 +403,7 @@ function makeGridView(
       : [];
     const token = completionTokenAt(fbValue, fbCaret);
     const completions: FunctionEntry[] =
-      fbDraft !== null && token.text.length > 0
+      draft !== null && token.text.length > 0
         ? matchFunctions(functions, token.text)
         : [];
     // Keep the active index in range as the list shrinks/grows.
@@ -404,11 +412,28 @@ function makeGridView(
         ? 0
         : Math.min(activeCompletion, completions.length - 1);
 
+    /** Write `d` to ITS cell (the journaled lane, one undoable step). A
+     *  refused write keeps the draft on that cell and says so. */
+    const applyDraft = (d: Omit<CellDraft, "inCell">): boolean => {
+      if (session.editCell(d.sheet, d.row, d.col, d.value)) {
+        setDraft(null);
+        return true;
+      }
+      setDraft((prev) => ({ inCell: prev?.inCell ?? false, ...d }));
+      showError(t(M.refusedKept, { cell: draftAddress(d) }));
+      return false;
+    };
     const commitFormula = (value: string) => {
-      if (fbRow === null || fbCol === null || st.activeSheet === null) return;
-      // Journaled lane — one undoable step, dirty cut recomputed in Rust.
-      session.editCell(st.activeSheet, fbRow, fbCol, value);
-      setFbDraft(null);
+      if (draft) applyDraft({ ...draft, value });
+      else if (fbRow !== null && fbCol !== null && st.activeSheet !== null)
+        applyDraft({ sheet: st.activeSheet, row: fbRow, col: fbCol, value });
+    };
+    /** Back to the draft's cell, the draft kept (the switch cancelled). */
+    const backToDraft = () => {
+      if (!draft) return;
+      if (draft.sheet !== st.activeSheet) session.setActiveSheet(draft.sheet);
+      session.selectCell(draft.row, draft.col);
+      fbInputRef.current?.focus();
     };
 
     const chooseCompletion = (entry: FunctionEntry) => {
@@ -452,7 +477,7 @@ function makeGridView(
         commitFormula(fbValue);
       } else if (e.key === "Escape") {
         e.preventDefault();
-        setFbDraft(null);
+        setDraft(null);
       }
     };
 
@@ -464,8 +489,9 @@ function makeGridView(
 
     // The engine-windowed scene for the current origin (null before import
     // or when windowing fails — the panel says so).
-    const viewH =
-      embedded && props.height
+    const viewH = expanded
+      ? expandedViewportHeight(VIEWPORT_H_PT)
+      : embedded && props.height
         ? Math.max(
             60,
             Math.floor(props.height / PX_PER_PT) - EMBEDDED_CHROME_PX,
@@ -582,19 +608,25 @@ function makeGridView(
     const onSurfaceKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (editor || e.target !== e.currentTarget) return;
       const action = gridKeyAction(e, null);
-      if (action.kind === "type" && active) {
+      if ((action.kind === "type" || action.kind === "edit") && active) {
         e.preventDefault();
         e.stopPropagation();
-        setEditor({ row: active.row, col: active.col, value: action.ch });
-        return;
-      }
-      if (action.kind === "edit" && active) {
-        e.preventDefault();
-        e.stopPropagation();
-        setEditor({
+        // Read only: no editor. An open draft is reopened in its cell, never
+        // replaced by a new one.
+        if (readOnly || st.activeSheet === null) return;
+        if (draft) {
+          if (!pending) setDraft({ ...draft, inCell: true });
+          return;
+        }
+        setDraft({
+          sheet: st.activeSheet,
           row: active.row,
           col: active.col,
-          value: session.cellInputAt(active.row, active.col),
+          value:
+            action.kind === "type"
+              ? action.ch
+              : session.cellInputAt(active.row, active.col),
+          inCell: true,
         });
         return;
       }
@@ -610,27 +642,26 @@ function makeGridView(
       const hit = hitCell(scene, xPt, yPt);
       if (!hit) return;
       session.setGridSelection(hit.row, hit.col, 1, 1);
+      if (readOnly) return;
+      if (draft) {
+        // The draft's own cell reopens it; another cell asks first.
+        if (draft.row === hit.row && draft.col === hit.col)
+          setDraft({ ...draft, inCell: true });
+        return;
+      }
       // The re-enterable input (a formula shows as its formula).
-      setEditor({
+      setDraft({
+        sheet: st.activeSheet,
         row: hit.row,
         col: hit.col,
         value: session.cellInputAt(hit.row, hit.col),
+        inCell: true,
       });
     };
 
     const commitEditor = (then?: AdvanceDir) => {
-      if (!editor || st.activeSheet === null) {
-        setEditor(null);
-        return;
-      }
-      const ok = session.editCell(
-        st.activeSheet,
-        editor.row,
-        editor.col,
-        editor.value,
-      );
-      if (!ok) showError(t(M.editNotSaved));
-      setEditor(null);
+      if (!editor) return;
+      if (!applyDraft(editor)) return;
       if (then) {
         session.handleGridKey({
           key: then === "right" || then === "left" ? "Tab" : "Enter",
@@ -649,7 +680,7 @@ function makeGridView(
         commitEditor(e.shiftKey ? "left" : "right");
       } else if (e.key === "Escape") {
         e.preventDefault();
-        setEditor(null);
+        setDraft(null);
         surfaceRef.current?.focus();
       }
     };
@@ -723,29 +754,41 @@ function makeGridView(
       <div
         ref={rootRef}
         data-sheet-panel="grid"
+        data-grid-expanded={expanded ? "" : undefined}
         style={{
           padding: space[3],
           display: "flex",
           flexDirection: "column",
           gap: space[2],
+          ...(expanded ? EXPANDED : {}),
         }}
       >
         {!embedded && <div style={kicker}>{t(M.kicker)}</div>}
+        {!embedded && <SourceLine state={st} />}
+        {readOnly && (
+          <p data-grid-read-only role="note" style={{ ...note, marginTop: 0 }}>
+            {t(M.readOnly)}
+          </p>
+        )}
 
         {/* Formula bar (S-04) — bound to the selected cell; autocompletes
             engine-registry function names. Disabled until a cell is selected. */}
         <div data-sheet-formula-bar style={formulaBarRow}>
           <span data-formula-cellref style={cellRefBadge}>
-            {fbRow !== null && fbCol !== null
-              ? `${columnLabel(fbCol)}${fbRow + 1}`
-              : "—"}
+            {barCell ? draftAddress(barCell) : "—"}
           </span>
           <input
             ref={fbInputRef}
             data-formula-input
+            data-formula-draft={draft ? draftAddress(draft) : undefined}
             type="text"
             value={fbValue}
-            disabled={fbRow === null || fbCol === null}
+            aria-label={
+              barCell
+                ? t(M.formulaFor, { cell: draftAddress(barCell) })
+                : t(M.formulaPlaceholder)
+            }
+            disabled={barCell === null || readOnly}
             placeholder={fbRow === null ? t(M.formulaPlaceholder) : "="}
             onChange={onFormulaChange}
             onKeyDown={onFormulaKey}
@@ -754,7 +797,7 @@ function makeGridView(
             }
             style={{
               ...formulaInput,
-              opacity: fbRow === null ? 0.6 : 1,
+              opacity: barCell === null || readOnly ? 0.6 : 1,
             }}
           />
           {completions.length > 0 && (
@@ -794,6 +837,15 @@ function makeGridView(
             </ul>
           )}
         </div>
+
+        {pending && draft && (
+          <PendingSwitch
+            draft={draft}
+            onApply={() => void applyDraft(draft)}
+            onDiscard={() => setDraft(null)}
+            onBack={backToDraft}
+          />
+        )}
 
         {/* Find and replace in the sheet (Wave 5; the one home for find). */}
         {!embedded && (
@@ -1100,6 +1152,18 @@ function makeGridView(
           >
             {t(M.paste)}
           </button>
+          {!embedded && (
+            <button
+              type="button"
+              data-grid-expand
+              aria-pressed={expanded}
+              title={t(M.expandTitle)}
+              onClick={() => setExpanded((on) => !on)}
+              style={{ ...scrollBtn, marginLeft: space[2] }}
+            >
+              {expanded ? t(M.collapse) : t(M.expand)}
+            </button>
+          )}
         </div>
 
         {notice && (
@@ -1194,12 +1258,11 @@ function makeGridView(
               type="text"
               value={editor.value}
               onChange={(e) =>
-                setEditor((prev) =>
+                setDraft((prev) =>
                   prev ? { ...prev, value: e.target.value } : prev,
                 )
               }
               onKeyDown={onEditorKey}
-              onBlur={() => commitEditor()}
               style={{
                 ...editorInput,
                 left: edRect[0] * PX_PER_PT,

@@ -197,6 +197,21 @@ export const GRID = defineMessages("sheet.grid", {
     "Click a cell to select it and type to edit; the same grid edits inside a placed sheet frame.",
   about:
     "Drag or Shift+click to select a range. F2 edits the cell, Enter or Tab commits and moves, Delete clears. Drag the corner handle to fill. Double-click a placed sheet frame on the page to edit it there.",
+  formulaFor: "Formula for {cell}",
+  pendingTitle: "{cell} has an edit that is not applied yet.",
+  pendingBody:
+    "Apply it to {cell}, discard it, or go back to {cell} and keep editing.",
+  applyTo: "Apply to {cell}",
+  discard: "Discard",
+  backTo: "Back to {cell}",
+  refusedKept:
+    "{cell} did not take the edit. It stays on {cell} until you apply or discard it.",
+  expand: "Expand grid",
+  expandTitle:
+    "A larger grid for longer work; the selected cell, the edit and the scroll position stay",
+  collapse: "Back to panel size",
+  readOnly:
+    "Read-only query result: change its source tables to edit these records.",
 });
 
 /** The workbook panel. */
@@ -369,6 +384,7 @@ export const NAMES = defineMessages("sheet.names", {
 /** The datasets panel. */
 export const DATASETS = defineMessages("sheet.datasets", {
   kicker: "Datasets",
+  search: "Find a table or dataset",
   empty:
     "No datasets yet. Publish a query as a dataset in paged.data, and it appears here.",
   fields: "{count, plural, one {# field} other {# fields}}",
@@ -598,4 +614,67 @@ export const SURFACE = defineMessages("sheet.surface", {
   wholeScreenTitle: "Use the whole screen (the browser's full screen)",
   backToPage: "Back to page",
   backToPageTitle: "Back to the frame on the page (Esc)",
+});
+
+/** Where the workbook's cells come from and what an edit does there
+ *  (Direct Layout 31.03), said the same in Workbook, Grid and Datasets. */
+export const SOURCE = defineMessages("sheet.source", {
+  label: "Source",
+  file: "{name} · opened file",
+  snapshot: "{name} · snapshot · revision {revision}",
+  newer: "A newer revision is available.",
+  live: "{name} · live dataset · revision {revision}",
+  table: "{name} · source table · edits update document data",
+  query: "{name} · read-only query result",
+});
+
+/** The datasets panel's snapshot review (Direct Layout 31.03). */
+export const SNAPSHOT = defineMessages("sheet.snapshot", {
+  documentData: "Document data",
+  sourceTable: "Source table · edits update document data",
+  queryResult:
+    "{count, plural, one {# record} other {# records}} · read-only query result",
+  workbookSnapshots: "Workbook snapshots",
+  none: "No workbook snapshot. Create one from a dataset to keep its records until you update them.",
+  create: "Create snapshot",
+  createTitle:
+    "Start a workbook from this dataset's current records; a newer revision waits until you review it",
+  available: "Revision {revision} is available.",
+  overlaps:
+    "{count, plural, =0 {No local edit overlaps the incoming data.} one {One local edit overlaps the incoming data.} other {# local edits overlap the incoming data.}}",
+  keyLocalIncoming: "{key} / Local / Incoming",
+  keepCopy: "Keep a copy before updating",
+  review: "Review update",
+  reviewTitle: "See what the update replaces before it does",
+  confirmText:
+    "Updating to revision {revision} replaces {count, plural, =0 {no local edit} one {one local edit} other {# local edits}} with the incoming data.",
+  update: "Update snapshot",
+  cancel: "Cancel",
+  copyFailed:
+    "The copy could not be saved, so the snapshot was not updated: {reason}",
+  updated: "The snapshot now holds revision {revision}.",
+  updateFailed: "The snapshot was not updated: {reason}",
+  openGrid: "Open grid",
+});
+
+/** The workbook panel's groups, placement summary and import refusal
+ *  (Direct Layout 31.01). */
+export const PLACE = defineMessages("sheet.place", {
+  groups: "Workbook tasks",
+  place: "Place",
+  prepare: "Prepare",
+  style: "Style",
+  find: "Find a setting",
+  noSetting: "No setting matches “{query}”.",
+  fits: "{rows, plural, one {# row fits} other {# rows fit}} across {frames, plural, one {# linked frame} other {# linked frames}}.",
+  overflow:
+    "Row {row} and the rows after it do not fit. Add a frame to the chain or make the frames larger.",
+  lastFrame: "Select the last frame",
+  repeatHeader:
+    "{count, plural, =0 {No repeated header} one {Header row repeats on each frame} other {# header rows repeat on each frame}}",
+  importFailed:
+    "{name} could not be opened. {open} stays open, and its placed tables stay linked.",
+  saveCopy: "Save a copy of {name}",
+  copySaved: "A copy of {name} was saved.",
+  copyNotSaved: "The copy was not saved.",
 });

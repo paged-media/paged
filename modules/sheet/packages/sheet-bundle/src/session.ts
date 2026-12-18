@@ -42,9 +42,7 @@ import {
   hitFillHandle,
   hitSelectionBorder,
   a1OfCell,
-  a1OfRange,
   cellOfA1,
-  columnLetters,
   contentHash,
   parseBinding,
   rangeTopLeft,
@@ -156,6 +154,12 @@ import type {
 } from "./engine-docstyles";
 import { readKnownSwatchIds } from "./swatch-mints";
 import type { ObjectBridge } from "./object-bridge";
+import {
+  chainPlacementSummary,
+  type ChainPlacementSummary,
+} from "./placement-summary";
+import { reviewSnapshot, type SnapshotReview } from "./snapshot-review";
+import { isReadOnlySource } from "./source-relationship";
 import {
   createRefreshSteps,
   STEP_WAIT_MS,
@@ -441,6 +445,8 @@ export interface SessionState {
      *  table (`providerId` is the table's name). Absent: a published
      *  dataset (`dataProviders@1`), read only. */
     kind?: "table";
+    /** A table's `writable` (a query result is read only, 31.03). */
+    writable?: boolean;
   } | null;
   /** Wave 5 — bumps on every Cmd+F / "Find in sheet": the grid panel
    *  focuses its find field when it changes. */
@@ -941,6 +947,13 @@ export interface WorkbookSession extends DataToolsApi {
   /** The workbook as XLSX now (the preservation-first save); null without
    *  one. */
   saveXlsx(): Uint8Array | null;
+  /** Direct Layout 31.03 — a snapshot's newer revision compared with the
+   *  local edits (`snapshot-review.ts`); null without one. */
+  reviewSnapshotUpdate(): Promise<SnapshotReview | null>;
+  /** Take the newer revision into the snapshot (local edits replaced). */
+  applySnapshotUpdate(): Promise<SessionResult>;
+  /** Direct Layout 31.01 — the live paginated placements, summarised. */
+  placedChains(): ChainPlacementSummary[];
 
   // ── Wave 4 ──────────────────────────────────────────────────────────
 
@@ -965,10 +978,10 @@ export interface WorkbookSession extends DataToolsApi {
   /** Import delimited text (CSV/TSV) as a one-sheet workbook. The host
    *  language types numbers and dates; `name`'s extension picks the
    *  delimiter (.tsv → tab), otherwise it is sniffed. */
-  importCsv(text: string, name: string): Promise<void>;
+  importCsv(text: string, name: string): Promise<boolean>;
   /** Sheet ADR 521 — import an OpenDocument spreadsheet (`.ods`, `.ots`) as
    *  a workbook (converted in Rust; saved as `.xlsx`). */
-  importOds(bytes: Uint8Array, name: string): Promise<void>;
+  importOds(bytes: Uint8Array, name: string): Promise<boolean>;
   /** Add a worksheet (empty name = next free `SheetN`) and make it active. */
   addSheet(name?: string): SessionResult;
   /** Rename a worksheet. */
@@ -1159,122 +1172,23 @@ export interface FormatTarget {
   right: number;
 }
 
-/** S-15 — coerce one provider cell value to the string the engine's
- *  `setCell` ingests (it parses the input back to a typed value in Rust —
- *  §3: no spreadsheet semantics in TS, this is pure transport).
- *
- *  CONTRACT NOTE (forward-compatible): the data-provider RFC's
- *  `ProviderRecordSet.columns[c][r]` cell MAY arrive as a PLAIN JS value
- *  (`string | number | boolean | null`) OR as the data engine's TAGGED form
- *  `{ t: "text"|"number"|"bool"|"date"|"datetime"|"null"|…, v }`. The
- *  contract (`plugin-api`) does not yet standardize which — a follow-up
- *  should pin one encoding. We handle BOTH defensively: an object carrying
- *  a `t`/`v` tag uses its `v`; anything else is used directly. `null` /
- *  `undefined` (and a null tag's value) lower to "" (a blank cell). */
-export function cellToString(value: unknown): string {
-  // Tagged form `{ t, v }` from the data engine — unwrap to the value.
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    "t" in value &&
-    "v" in value
-  ) {
-    return cellToString((value as { v: unknown }).v);
-  }
-  if (value === null || value === undefined) return "";
-  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
-  return String(value);
-}
-
-/** Default the range to the whole used extent of a sheet (A1 to the
- *  bottom-right used cell). Pure A1 formatting — NOT spreadsheet
- *  semantics (the engine decided the extent; this only names it). */
-export function usedRangeA1(rows: number, cols: number): string {
-  if (rows <= 0 || cols <= 0) return "A1";
-  return `A1:${a1OfCell(rows - 1, cols - 1)}`;
-}
-
-/** 0-based column index → A1 column letters (0→A, 25→Z, 26→AA): the
- *  sheet packages' one `columnLetters`, under the name the panels use. */
-export const columnLabel = columnLetters;
-
-/** K-6 — the A1 range string for a grid selection rectangle (anchor +
- *  span). Pure A1 formatting (NOT spreadsheet semantics — the engine reads
- *  + validates the range). A 1×1 selection yields a single-cell range. */
-export function selectionRangeA1(
-  anchorRow: number,
-  anchorCol: number,
-  rows: number,
-  cols: number,
-): string {
-  if (rows <= 1 && cols <= 1) return a1OfCell(anchorRow, anchorCol);
-  return a1OfRange(
-    anchorRow,
-    anchorCol,
-    anchorRow + rows - 1,
-    anchorCol + cols - 1,
-  );
-}
-
-/** Paste special's options (Excel's dialog). `"all"` and `"formulas"` both
- *  paste inputs (formulas re-addressed) — the clipboard carries no formats
- *  yet; `"values"` pastes what the cells show. `operation` combines a
- *  numeric source with the target (an empty target counts as 0, a target
- *  formula is wrapped); text sources leave the target alone. */
-export interface PasteOptions {
-  what?: "all" | "formulas" | "values";
-  transpose?: boolean;
-  skipBlanks?: boolean;
-  operation?: "none" | "add" | "subtract" | "multiply" | "divide";
-}
-
-/** Combine a paste `src` input with the target's `dst` input (paste special
- *  operations). Null: leave the target as it is. */
-export function combinePaste(
-  dst: string,
-  src: string,
-  op: NonNullable<PasteOptions["operation"]>,
-): string | null {
-  if (op === "none") return src;
-  const num = (t: string) => {
-    const v = t.trim();
-    if (v === "") return 0;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : null;
-  };
-  const s = num(src);
-  if (s === null || src.startsWith("=")) return null;
-  if (dst.startsWith("=")) {
-    const sign = { add: "+", subtract: "-", multiply: "*", divide: "/" }[op];
-    return `=(${dst.slice(1)})${sign}${s}`;
-  }
-  const d = num(dst);
-  if (d === null) return null;
-  const r =
-    op === "add"
-      ? d + s
-      : op === "subtract"
-        ? d - s
-        : op === "multiply"
-          ? d * s
-          : s === 0
-            ? null
-            : d / s;
-  if (r === null) return "#DIV/0!";
-  return String(r);
-}
-
-/** K-6 — parse a TSV `text` clipboard half into a rectangular grid (the
- *  fallback when the platform offered no rich `tabular`). Tabs split cells,
- *  newlines split rows; CRLF tolerated; a single trailing newline dropped
- *  (so a copied range doesn't gain a blank row). Pure transport — never
- *  spreadsheet semantics. */
-export function tsvToRows(text: string): string[][] {
-  const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-  const body = normalized.endsWith("\n") ? normalized.slice(0, -1) : normalized;
-  if (body === "") return [];
-  return body.split("\n").map((line) => line.split("\t"));
-}
+export {
+  cellToString,
+  columnLabel,
+  combinePaste,
+  selectionRangeA1,
+  tsvToRows,
+  usedRangeA1,
+  type PasteOptions,
+} from "./session-helpers";
+import {
+  cellToString,
+  combinePaste,
+  selectionRangeA1,
+  tsvToRows,
+  usedRangeA1,
+  type PasteOptions,
+} from "./session-helpers";
 
 /** Session wiring the bundle supplies (all optional). */
 export interface SessionOptions {
@@ -1735,7 +1649,7 @@ export function createWorkbookSession(
     input: string,
   ): boolean {
     const engine = state.engine;
-    if (!engine) return false;
+    if (!engine || isReadOnlySource(state.dataSource)) return false;
     let written: { prev: string; restyled: readonly Restyle[] };
     try {
       written = writeOneCell(engine, sheet, row, col, input);
@@ -3117,6 +3031,8 @@ export function createWorkbookSession(
 
   /** The extent the linked dataset last wrote (a re-pull clears beyond). */
   let seededExtent: { rows: number; cols: number } | null = null;
+  /** A snapshot's seeded records, to compare an update with (31.03). */
+  let snapshotBase: ProviderRecordSet | null = null;
 
   /** Live dataset (object-model wave): pull the provider's newest snapshot
    *  into the SAME workbook — sheet 0 rewritten in one batch write, cells
@@ -3144,11 +3060,13 @@ export function createWorkbookSession(
       snapshot.records,
       prev ?? undefined,
     );
+    const live = state.dataSource.live !== false; // a snapshot stays one
+    snapshotBase = live ? null : snapshot.records;
     state.dataSource = {
       providerId,
       revision: snapshot.revision,
       stale: false,
-      live: true,
+      live,
     };
     const rows = Math.max(seededExtent.rows, prev?.rows ?? 0);
     const cols = Math.max(seededExtent.cols, prev?.cols ?? 0);
@@ -6416,6 +6334,7 @@ export function createWorkbookSession(
 
       linkedTable = null; // a published dataset is read only
       seededExtent = seedSheetFromRecords(engine, snapshot.records);
+      snapshotBase = live ? null : snapshot.records;
 
       cancelPendingPersist(); // the prior workbook is replaced
       loadEpoch += 1; // a new workbook: its version history starts here
@@ -6529,6 +6448,7 @@ export function createWorkbookSession(
         stale: false,
         live: true,
         kind: "table",
+        writable: info.writable,
       };
       dataSourceSub?.dispose();
       dataSourceSub = host.data.onDidChange((change) => {
@@ -6728,6 +6648,33 @@ export function createWorkbookSession(
       return refreshPlacements();
     },
 
+    placedChains() {
+      return [...chains.values()].flatMap(({ sub, range }) => {
+        const r = sub.current();
+        const header = r ? (chainHeaderRows.get(r.storyId) ?? 0) : 0;
+        return r ? [chainPlacementSummary(r, range, header)] : [];
+      });
+    },
+
+    async reviewSnapshotUpdate() {
+      const ds = state.dataSource;
+      const engine = state.engine;
+      if (!ds || ds.live !== false || !snapshotBase || !engine) return null;
+      const input = (r: number, c: number) =>
+        engine.getCellInput(0, r, c) ?? "";
+      return reviewSnapshot(host, ds, snapshotBase, input);
+    },
+
+    async applySnapshotUpdate() {
+      const ds = state.dataSource;
+      if (!ds || ds.live !== false)
+        return { ok: false as const, message: "no snapshot is open" };
+      await repullDataset(ds.providerId);
+      return state.dataSource?.revision !== ds.revision
+        ? { ok: true as const }
+        : { ok: false as const, message: "the newer revision did not arrive" };
+    },
+
     async newWorkbook() {
       let engine: SheetEngine;
       try {
@@ -6752,7 +6699,7 @@ export function createWorkbookSession(
         state.bootError = err instanceof Error ? err.message : ENGINE_NOT_BUILT;
         host.log.warn("importOds: engine boot failed", err);
         emitter.emit();
-        return;
+        return false;
       }
       const base = name.replace(/\.[^.]*$/, "");
       try {
@@ -6761,9 +6708,10 @@ export function createWorkbookSession(
       } catch (err) {
         host.log.error("OpenDocument import failed", err);
         engine.dispose();
-        return;
+        return false;
       }
       adoptWorkbook(engine, `${base}.xlsx`);
+      return true;
     },
 
     async importCsv(text, name) {
@@ -6775,7 +6723,7 @@ export function createWorkbookSession(
         state.bootError = err instanceof Error ? err.message : ENGINE_NOT_BUILT;
         host.log.warn("importCsv: engine boot failed", err);
         emitter.emit();
-        return;
+        return false;
       }
       const base = name.replace(/\.[^.]*$/, "");
       const delimiter = /\.tsv$/i.test(name) ? "\t" : "";
@@ -6787,10 +6735,11 @@ export function createWorkbookSession(
       } catch (err) {
         host.log.error("CSV import failed", err);
         engine.dispose();
-        return;
+        return false;
       }
       adoptWorkbook(engine, `${base}.xlsx`);
       await adoptWithDocStyles();
+      return true;
     },
 
     addSheet(name) {
