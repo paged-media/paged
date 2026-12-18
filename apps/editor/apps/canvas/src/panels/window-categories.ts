@@ -47,10 +47,7 @@ export const WINDOW_CATEGORY: Readonly<Record<string, WindowCategory>> = {
   "paged.comments": "Workspace",
   // ── Color ──
   "paged.color": "Color",
-  "paged.color-wheel": "Color",
   "paged.swatches": "Color",
-  "paged.gradients": "Color",
-  "paged.gradient-options": "Color",
   "paged.ink-manager": "Color",
   // ── Styles ──
   "paged.paragraph-styles": "Styles",

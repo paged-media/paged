@@ -108,6 +108,24 @@
       "replacement": "command:paged.file.publicationSetup",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-wheel",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.gradients",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.gradient-options",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

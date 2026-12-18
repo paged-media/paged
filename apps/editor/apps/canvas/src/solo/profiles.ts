@@ -60,10 +60,11 @@ const M = defineMessages("app.soloProfiles", {
 
 /** Editor ADR 311 (plan WP10.7) — the host panels and tools that work on
  *  any page item, so every solo application keeps them whatever else it
- *  drops: Gradients, Picture adjustments and History; the context-shared
- *  tools (Free Transform, Pen, Direct Selection, the shape tools). */
+ *  drops: the Fill and stroke picker (its Gradients tab, amended
+ *  2026-12-18), Picture adjustments and History; the context-shared tools
+ *  (Free Transform, Pen, Direct Selection, the shape tools). */
 const SHARED_HOST_PANELS: readonly string[] = [
-  "paged.gradients",
+  "paged.color",
   "paged.picture-adjustments",
   "paged.history",
 ];
@@ -145,8 +146,6 @@ const DRAW_PROFILE: SoloProfile = {
     "paged.layers",
     "paged.swatches",
     "paged.color",
-    "paged.gradients",
-    "paged.color-wheel",
     "paged.stroke",
     "paged.effects",
     "paged.transparency",
@@ -251,7 +250,6 @@ const IMAGE_PROFILE: SoloProfile = {
     "paged.layers",
     "paged.swatches",
     "paged.color",
-    "paged.color-wheel",
     "paged.effects",
     "paged.transparency",
     "paged.appearance",

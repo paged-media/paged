@@ -17,19 +17,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Color (paged.color): the Fill and Tint fields on the selection, the
-// mixer (channels per space, hex, tint; Apply and Add to Swatches), the
-// applied colour's readout, and the hand-off to the colour wheel. With
-// nothing selected, Apply targets the document's default fill (W2.5).
-// The mixer's sliders and the wheel's drag are browser work; the typed
-// fields are asserted here.
+// Color (paged.color), the Fill and stroke picker's Color tab: the Fill
+// and Tint fields on the selection, the mixer (channels per space, hex,
+// tint; Apply and Add to Swatches) and the applied colour's readout. Apply
+// writes to the colour destination: with nothing selected that is the
+// document's default fill once New object default is pressed (W2.5,
+// amended by Direct Layout 19.01). The Harmony and Gradients tabs have
+// their own tests (color-harmony, color-gradients,
+// color-gradient-definition). The mixer's sliders are browser work; the
+// typed fields are asserted here.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { cockpitActionsOf, PAINT_TARGET } from "@paged-media/shell";
+import { PAINT_TARGET } from "@paged-media/shell";
 
 import { ColorPanel, mixerToPaint } from "../../src/panels/color/color-panel";
-import { ColorWheelPanel } from "../../src/panels/color/color-wheel-panel";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { settleTimers } from "./support/styles";
@@ -54,11 +56,20 @@ const swatchIds = async (h: H) =>
   );
 
 describe("Color panel: states", () => {
-  test("nothing selected: the panel targets the document default fill and says so", async () => {
+  test("nothing selected: the picker writes nowhere and says why; New object default makes the document default fill its target", async () => {
     covers("panel:paged.color");
     const h = await mount();
+    expect(panel(h).getAttribute("data-target")).toBe("none");
+    expect(
+      h.root.querySelector("[data-color-destination-blocked]"),
+    ).not.toBeNull();
+    expect(
+      h.root.querySelector<HTMLButtonElement>("[data-mixer-apply]")?.disabled ??
+        true,
+    ).toBe(true);
+    await h.click(h.root.querySelector('[data-color-destination="default"]')!);
     expect(panel(h).getAttribute("data-target")).toBe("document-default");
-    expect(h.root.querySelector("[data-doc-default-hint]")).not.toBeNull();
+    expect(h.root.querySelector("[data-color-destination-blocked]")).toBeNull();
     expect(
       (h.field("frameFillColor").querySelector("select") as HTMLSelectElement)
         .disabled,
@@ -70,7 +81,7 @@ describe("Color panel: states", () => {
     const h = await mount();
     await h.select([h.scene.rect]);
     expect(panel(h).getAttribute("data-target")).toBe("selection");
-    expect(h.root.querySelector("[data-doc-default-hint]")).toBeNull();
+    expect(h.root.querySelector("[data-color-destination-blocked]")).toBeNull();
   });
 
   test("the mixer starts on CMYK process black, four channels, the preview resolved by the engine", async () => {
@@ -186,9 +197,10 @@ describe("Color panel: controls", () => {
     });
   });
 
-  test("Apply with nothing selected: the new swatch becomes the document default fill", async () => {
+  test("Apply with nothing selected and New object default pressed: the new swatch becomes the document default fill", async () => {
     covers("panel:paged.color");
     const h = await mount();
+    await h.click(h.root.querySelector('[data-color-destination="default"]')!);
     await h.typeInto(channelInputs(h)[1], "30");
     const from = h.mark();
     await h.click(h.root.querySelector("[data-mixer-apply]")!);
@@ -303,18 +315,6 @@ describe("Color panel: controls", () => {
     }>;
     expect(sent[0].args.spec.space).toBe("RGB");
     expect(sent[0].args.spec.value).toEqual([255, 0, 0]);
-  });
-
-  test("Open color wheel brings up the Color Wheel panel", async () => {
-    covers("panel:paged.color");
-    const h = await mount();
-    h.registries.panels.register({
-      id: "paged.color-wheel",
-      title: "Color Wheel",
-      component: ColorWheelPanel,
-    });
-    await h.click(h.root.querySelector("[data-open-color-wheel]")!);
-    expect(cockpitActionsOf(h.scope).activeTab?.()).toBe("paged.color-wheel");
   });
 });
 

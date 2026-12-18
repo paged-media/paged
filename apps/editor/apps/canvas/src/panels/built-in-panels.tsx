@@ -88,7 +88,6 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
   // sections, guides). Every field is a PropertyField on the address.
   STYLES_PANELS.styleOptions,
   OPTIONS_PANELS.objectOptions,
-  OPTIONS_PANELS.gradientOptions,
   OPTIONS_PANELS.textVariables,
   OPTIONS_PANELS.numberingListOptions,
   OPTIONS_PANELS.conditionOptions,
@@ -122,8 +121,6 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
   DEV_PANELS.schemaListDemo,
   DEV_PANELS.schemaTreeDemo,
   COLOR_PANELS.color,
-  COLOR_PANELS.colorWheel,
-  COLOR_PANELS.gradients,
   APPEARANCE_PANELS.stroke,
   GEOMETRY_PANELS.objectTransform,
   TYPE_PANELS.textFrameOptions,

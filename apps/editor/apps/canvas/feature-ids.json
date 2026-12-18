@@ -6,7 +6,7 @@
     "command": 1048,
     "keybinding": 221,
     "menu": 745,
-    "panel": 143,
+    "panel": 140,
     "tool": 123
   },
   "features": [
@@ -10401,11 +10401,6 @@
       "owner": "editor"
     },
     {
-      "id": "panel:paged.color-wheel",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
       "id": "panel:paged.comments",
       "kind": "panel",
       "owner": "editor"
@@ -10507,16 +10502,6 @@
     },
     {
       "id": "panel:paged.glyphs",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.gradient-options",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.gradients",
       "kind": "panel",
       "owner": "editor"
     },
@@ -14456,8 +14441,26 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "panel:paged.color-wheel",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "panel:paged.document-setup",
       "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.gradient-options",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.gradients",
+      "replacement": "panel:paged.color",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     },

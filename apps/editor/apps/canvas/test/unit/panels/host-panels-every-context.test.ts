@@ -17,7 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Editor ADR 311, plan WP10.7 — Gradients, Picture adjustments, History
+// Editor ADR 311, plan WP10.7 — the Fill and stroke picker (its Gradients
+// tab, amended 2026-12-18), Picture adjustments, History
 // and the Free Transform tool in every module's edit context: no context
 // claims the panels, picking the tool does not leave a context, and every
 // solo profile keeps all four. The contexts are the modules' own (their
@@ -32,11 +33,7 @@ import {
 
 import { SOLO_PROFILES } from "../../../src/solo/profiles";
 
-const PANELS = [
-  "paged.gradients",
-  "paged.picture-adjustments",
-  "paged.history",
-];
+const PANELS = ["paged.color", "paged.picture-adjustments", "paged.history"];
 const FREE_TRANSFORM = "paged.tool.freeTransform";
 /** Editor ADR 311, amended: the path, shape, transform, paint, sample and
  *  measure tools are shared too. */
