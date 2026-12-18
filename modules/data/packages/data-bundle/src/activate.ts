@@ -43,6 +43,7 @@ import { runMergeCommand } from "./merge-command";
 import type { RepeatOptions } from "./repeat";
 import { makeWorkspacePanel } from "./panels/workspace-panel";
 import { stepRequests, WORKSPACE_PANEL_ID } from "./workspace";
+import { contributeDataBar } from "./bar/data-bar";
 import type { WorkflowStepId } from "./workflow";
 import { contributeObjectModel } from "./object-model";
 import {
@@ -110,6 +111,8 @@ export function activate(host: BundleHost): BundleHandle {
     steps.request(step);
     host.shell.openPanel(WORKSPACE_PANEL_ID);
   };
+  // Direct Layout 09.65, 09.66 — the Data layout's bar.
+  const disposeBar = contributeDataBar(host, session, showStep);
   contributePanel(host, {
     id: WORKSPACE_PANEL_ID,
     title: t(M.workspacePanel),
@@ -371,6 +374,7 @@ export function activate(host: BundleHost): BundleHandle {
   return {
     dispose() {
       documentOpenedSub.dispose();
+      disposeBar();
       sessions.delete(host);
       session.dispose();
       menuSub.dispose();

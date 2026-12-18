@@ -743,6 +743,7 @@ function activateDoc(
       );
     },
     structure: () => last?.structure ?? null,
+    saveDocx: () => exportDocx(),
   });
 
   // ADR 323 — the object model: the placed document, its blocks, runs and
