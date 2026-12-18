@@ -103,16 +103,6 @@ export function closeCanvasContextMenu(scope: EditorScope): void {
   scope.get(MENU_AT).set(null);
 }
 
-/** Whether a command's `when` holds against `state`. */
-function holds(when: unknown, state: unknown): boolean {
-  if (typeof when !== "function") return when === undefined;
-  try {
-    return Boolean((when as (s: unknown) => unknown)(state));
-  } catch {
-    return false;
-  }
-}
-
 /** One object of the picker (IC6; the brief's 07.09): what is under the
  *  point, front to back, by its name, its layer and its type or lock
  *  ("Headline · Type · Text frame"). */
@@ -185,13 +175,17 @@ export function CanvasContextMenu({
     // Not offered (a feature): not in the menu at all.
     if (!cmd || commands.offered?.(e.command) === false) return [];
     const chord = keys.get(e.command);
-    const enabled = holds(cmd.when, paged);
-    // ADR 1218 — a row that does not apply here says why (its tooltip,
-    // and focusable so the keyboard can read it), as in the menu bar.
-    const why = enabled
-      ? null
-      : (entryApplicability(undefined, e.command, commands, () => paged)
-          .reason ?? null);
+    // ADR 1218 — a row applies as the menu bar's does (the command's
+    // `when` and its applicability), and one that does not apply here
+    // says why (its tooltip, and focusable so the keyboard can read it).
+    const verdict = entryApplicability(
+      undefined,
+      e.command,
+      commands,
+      () => paged,
+    );
+    const enabled = verdict.state === "here";
+    const why = enabled ? null : (verdict.reason ?? null);
     return [
       {
         ...e,
