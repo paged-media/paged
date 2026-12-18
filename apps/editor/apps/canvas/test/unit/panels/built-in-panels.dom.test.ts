@@ -54,6 +54,7 @@ const IN_ORDER = [
   "paged.separations",
   "paged.publication-health",
   "paged.publication-contract",
+  "paged.check",
   "paged.constraints",
   "paged.stories",
   "paged.comments",

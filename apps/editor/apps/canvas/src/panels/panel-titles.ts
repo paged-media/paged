@@ -122,6 +122,8 @@ export const M = defineMessages("app.builtInPanels", {
   library: "Library",
   constraints: "Design constraints",
   contract: "Publication contract",
+  check: "Check",
+  prepress: "Prepress",
   variants: "Layout variants",
   table: "Table",
   tabs: "Tabs",

@@ -25,6 +25,7 @@ import type { PanelContribution } from "@paged-media/shell";
 import {
   AssetExportPanel,
   AttributesPanel,
+  CheckWorkspacePanel,
   ContractPanel,
   PreflightPanel,
   PublicationHealthPanel,
@@ -88,6 +89,22 @@ export const OUTPUT_PANELS = {
     defaultDock: "left",
     defaultGroup: "cockpit",
     icon: "ui-target",
+  },
+  check: {
+    // Direct Layout PN-2 — the Check workspace replaces Prepress: Overview,
+    // Findings, Rules, Plates, Inks and Import over their own panels.
+    id: "paged.check",
+    get title() {
+      return t(M.check);
+    },
+    // The mode it replaced, by its name (English and the editor's).
+    get aliases() {
+      return [...new Set(["Prepress", t(M.prepress)])];
+    },
+    component: CheckWorkspacePanel,
+    defaultDock: "left",
+    defaultGroup: "cockpit",
+    icon: "ui-shield",
   },
   constraints: {
     // Editor ADR 1233 — the document's design constraints.

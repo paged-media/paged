@@ -182,6 +182,19 @@ export function ContractPanel() {
   );
 }
 
+const CheckWorkspace = lazy(() =>
+  import("./output/check/check-workspace").then((m) => ({
+    default: m.CheckWorkspacePanel,
+  })),
+);
+export function CheckWorkspacePanel() {
+  return (
+    <Deferred>
+      <CheckWorkspace />
+    </Deferred>
+  );
+}
+
 const AssetExport = lazy(() =>
   import("./output/asset-export-panel").then((m) => ({
     default: m.AssetExportPanel,
