@@ -621,15 +621,16 @@ export function drawTools(host: BundleHost): ToolContribution[] {
       cursor: CROSS,
       gesture: () => createJoinHandler(host),
     },
-    // FLARE joins the host's SHAPE flyout (Rectangle, Ellipse, Polygon).
-    // Star is the host's: Object ▸ Insert star… and the Polygon tool's
-    // Star option.
+    // FLARE has a slot of Draw's own (Direct Layout 10.03): the host's
+    // SHAPE flyout holds the core's painted shapes only, so the family card
+    // of frames and shapes lists what the core makes. Star is the host's:
+    // Object ▸ Insert star… and the Polygon tool's Star option.
     {
       id: "media.paged.draw.tool.flare",
       title: t(M.flare),
       family: t(M.familyRepeatAndSpace),
       icon: "tool-ellipse",
-      group: "shape",
+      group: "flare",
       section: "drawType",
       order: 11,
       cursor: CROSS,

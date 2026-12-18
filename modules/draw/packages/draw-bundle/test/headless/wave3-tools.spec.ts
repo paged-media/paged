@@ -132,11 +132,13 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
   it("every new tool is keyless, in the host flyout Illustrator keeps it in", () => {
     const tools = h.toolsContributed();
     const group = (id: string) => tools.find((t) => t.id === id);
+    // Flare has a slot of Draw's own since Direct Layout 10.03: the host's
+    // shape flyout holds the core's painted shapes only.
     expect(WAVE3_TOOL_IDS.map((id) => group(id)?.group)).toEqual([
       "transform",
       "pencil",
       "pencil",
-      "shape",
+      "flare",
       "pencil",
     ]);
     for (const id of WAVE3_TOOL_IDS)

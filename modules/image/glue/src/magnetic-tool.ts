@@ -28,6 +28,7 @@ import {
   type FitTransform,
 } from "./frame-fit";
 import type { MaskMode } from "./masking-engine";
+import { selectionCombine } from "./bar/state";
 import { modeFromModifiers } from "./selection-machine";
 import type { ImageSession } from "./session";
 
@@ -100,7 +101,10 @@ export function makeMagneticGesture(
       const [x, y] = toImage(fit, e.pagePoint);
       try {
         if (!active) {
-          mode = modeFromModifiers(e.modifiers);
+          mode = modeFromModifiers(
+            e.modifiers,
+            selectionCombine(session).get(),
+          );
           outline = pairs(
             eng.magneticBegin(x, y, session.masking().magneticOptions()),
           );

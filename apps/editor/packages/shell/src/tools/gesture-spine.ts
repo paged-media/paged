@@ -38,13 +38,19 @@ import type {
 // one in hand again when the override is released — not a fresh one that
 // forgot the path (the interaction contract's RegisteredGestureAdapter,
 // editor ADR 1210, IC4). A permanent switch ends every suspended handler
-// too. A suspension never lands mid-drag: the spring-load waits for a
-// document-changing drag to settle (D-09).
+// too. A suspension lands mid-drag only for a handler that declares it
+// lossless (`suspendsLosslessly`, D-09); for any other the spring-load
+// waits until the drag settles. The press's release and cancel go to the
+// handler that took the press, in hand or suspended, so a drag suspended
+// mid-press still ends in the handler that began it.
 
 export class GestureSpine {
   private current: { id: ToolId; handler: GestureHandler } | null = null;
   /** Handlers a spring-load suspended, innermost last. */
   private suspended: Array<{ id: ToolId; handler: GestureHandler }> = [];
+  /** The handler that took the press in progress (D-09: it may have been
+   *  suspended since). */
+  private press: GestureHandler | null = null;
   /** The editor handle as of the latest render. */
   private latest: PagedEditor | null = null;
   /**
@@ -147,6 +153,24 @@ export class GestureSpine {
     return this.current?.handler.busy?.() === true;
   }
 
+  /** Does the handler in hand declare that its drag suspends losslessly
+   *  (D-09; `GestureHandler.suspendsLosslessly`)? */
+  suspendsLosslessly(): boolean {
+    return this.current?.handler.suspendsLosslessly?.() === true;
+  }
+
+  /** The handler the press in progress belongs to: the one that took it,
+   *  while it is still mounted (in hand or suspended); none once a switch
+   *  has dropped it; the one in hand when no press was recorded. Clears
+   *  the press. */
+  private takePress(): GestureHandler | null {
+    const owner = this.press;
+    this.press = null;
+    const inHand = this.current?.handler ?? null;
+    if (owner === null || owner === inHand) return inHand;
+    return this.suspended.some((s) => s.handler === owner) ? owner : null;
+  }
+
   private dropSuspended(): void {
     const held = this.suspended;
     this.suspended = [];
@@ -155,6 +179,7 @@ export class GestureSpine {
 
   /** Tear down the current handler (e.g. on unmount). */
   clear(reason: DeactivateReason = "switch"): void {
+    this.press = null;
     if (this.current) {
       this.current.handler.onDeactivate(reason);
       this.current = null;
@@ -164,13 +189,23 @@ export class GestureSpine {
   }
 
   pointerDown(e: CanvasPointerEvent): void {
+    this.press = this.current?.handler ?? null;
     this.current?.handler.onPointerDown(e);
   }
+  /** A move reaches the handler in hand only: a suspended one hears none
+   *  of the Hand's pan. */
   pointerMove(e: CanvasPointerEvent): void {
     this.current?.handler.onPointerMove(e);
   }
+  /** The press's release, to the handler that took the press (D-09). */
   pointerUp(e: CanvasPointerEvent): void {
-    this.current?.handler.onPointerUp(e);
+    this.takePress()?.onPointerUp(e);
+  }
+  /** Cancel the press in progress: `escape` (an Escape key event) to the
+   *  handler that took it, in hand or suspended — every handler's
+   *  zero-mutation cancel (INV-8). */
+  cancelPress(escape: KeyboardEvent): void {
+    this.takePress()?.onKey?.(escape);
   }
   key(e: KeyboardEvent): void {
     this.current?.handler.onKey?.(e);

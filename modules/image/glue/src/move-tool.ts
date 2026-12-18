@@ -21,6 +21,7 @@ import {
   resolveFrameFit,
   type FitTransform,
 } from "./frame-fit";
+import { moveDelta } from "./bar/state";
 import { EdgePolicy, VacateMode, type ImageSession } from "./session";
 
 /** Move by whole pixels: the selected pixels when there is a selection,
@@ -116,12 +117,14 @@ export function makeMoveGesture(
       if (session.takeCurvesPick(at)) return;
       start = at;
       delta = [0, 0];
+      moveDelta(session).set({ dx: 0, dy: 0, live: true });
       preview();
     },
     onPointerMove(e: CanvasPointerEvent) {
       if (!fit || !start || !e.pagePoint) return;
       const p = pageToImage(fit, e.pagePoint);
       delta = [Math.round(p[0] - start[0]), Math.round(p[1] - start[1])];
+      moveDelta(session).set({ dx: delta[0], dy: delta[1], live: true });
       preview();
     },
     onPointerUp(e: CanvasPointerEvent) {
@@ -129,6 +132,7 @@ export function makeMoveGesture(
       const [dx, dy] = delta;
       start = null;
       host.overlay.setToolPreview(null);
+      moveDelta(session).set({ dx, dy, live: false });
       void movePixels(session, dx, dy, e.modifiers.alt);
     },
     onKey(e: KeyboardEvent) {
@@ -137,6 +141,7 @@ export function makeMoveGesture(
       if (e.key === "Escape" && start) {
         start = null;
         delta = [0, 0];
+        moveDelta(session).set({ dx: 0, dy: 0, live: false });
         host.overlay.setToolPreview(null);
         e.preventDefault();
         return;
@@ -145,6 +150,7 @@ export function makeMoveGesture(
       const step = nudgeFor(e.key, e.shiftKey);
       if (!step) return;
       e.preventDefault();
+      moveDelta(session).set({ dx: step[0], dy: step[1], live: false });
       void movePixels(session, step[0], step[1], false);
     },
   };

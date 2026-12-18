@@ -122,6 +122,11 @@ export function makeFakeEditor() {
   const exporters = fakeRegistry();
   const tools = fakeRegistry();
   const overlays = fakeRegistry();
+  // The control bar's registries (editor ADR 1254): the image's Target
+  // and bar register here.
+  const controls = fakeRegistry();
+  const controlGroups = fakeRegistry();
+  const controlBarGroups = fakeRegistry();
   // The overlay signal sink (host.overlay.setToolPreview forwards here);
   // records the last published shape so a test can assert the crop frame.
   const overlayShapes: unknown[] = [];
@@ -237,7 +242,17 @@ export function makeFakeEditor() {
     }
   };
   const editor = {
-    registries: { panels, commands, importers, exporters, tools, overlays },
+    registries: {
+      panels,
+      commands,
+      importers,
+      exporters,
+      tools,
+      overlays,
+      controls,
+      controlGroups,
+      controlBarGroups,
+    },
     overlaySignals,
     selection: {
       elementSelection: [] as unknown[],
@@ -463,6 +478,9 @@ export function makeFakeEditor() {
     importers,
     exporters,
     tools,
+    controls,
+    controlGroups,
+    controlBarGroups,
     sceneLayers,
     images,
     overlayShapes,

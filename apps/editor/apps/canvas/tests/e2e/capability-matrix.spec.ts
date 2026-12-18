@@ -404,6 +404,41 @@ const STYLE_COLLECTION: Record<string, string> = {
   Table: "tableStyles",
 };
 
+/** A scratch article holding `members` (frame ids); its id off the
+ *  articles collection (protocol 92, engine ADR 1394). */
+async function newArticle(
+  page: Page,
+  members: string[],
+): Promise<string | null> {
+  const r = await tryMutate(page, {
+    op: "createArticle",
+    args: { name: "scratch article", members },
+  });
+  return r.ok ? lastCollectionId(page, "articles") : null;
+}
+
+/** The document's first font family and style, off the fonts collection. */
+async function firstFont(
+  page: Page,
+): Promise<{ family: string; style: string | null } | null> {
+  return page.evaluate(async () => {
+    const c = (
+      globalThis as unknown as {
+        __canvas: {
+          client: {
+            collection: (
+              n: string,
+            ) => Promise<Array<{ family: string; styles?: string[] }>>;
+          };
+        };
+      }
+    ).__canvas;
+    const fonts = await c.client.collection("fonts");
+    const f = fonts[0];
+    return f ? { family: f.family, style: f.styles?.[0] ?? null } : null;
+  });
+}
+
 async function newStyle(page: Page, kind: string): Promise<string | null> {
   const r = await tryMutate(page, {
     op: `create${kind}Style`,
@@ -817,6 +852,116 @@ const XML_PROBES: Probe[] = [
 // ── probes on the `text` fixture ────────────────────────────────
 const TEXT_PROBES: Probe[] = [
   ...XML_PROBES,
+  // ── protocol 92, engine ADR 1394 ──
+  {
+    op: "replaceFont",
+    build: async ({ page }) => {
+      const font = await firstFont(page);
+      return font
+        ? {
+            op: "replaceFont",
+            args: {
+              family: font.family,
+              style: font.style,
+              withFamily: "Inter",
+              withStyle: "Regular",
+            },
+          }
+        : null;
+    },
+  },
+  {
+    op: "createArticle",
+    build: async ({ fx }) =>
+      fx.frames[0]
+        ? {
+            op: "createArticle",
+            args: { name: "Probe article", members: [fx.frames[0].ref.id] },
+          }
+        : null,
+  },
+  {
+    op: "renameArticle",
+    build: async ({ page, fx }) => {
+      const id = fx.frames[0]
+        ? await newArticle(page, [fx.frames[0].ref.id])
+        : null;
+      return id
+        ? { op: "renameArticle", args: { articleId: id, name: "Renamed" } }
+        : null;
+    },
+  },
+  {
+    op: "deleteArticle",
+    build: async ({ page, fx }) => {
+      const id = fx.frames[0]
+        ? await newArticle(page, [fx.frames[0].ref.id])
+        : null;
+      return id ? { op: "deleteArticle", args: { articleId: id } } : null;
+    },
+  },
+  {
+    op: "addArticleMember",
+    build: async ({ page, fx }) => {
+      const first = fx.frames[0]?.ref.id;
+      const last = fx.frames[fx.frames.length - 1]?.ref.id;
+      const id = first ? await newArticle(page, [first]) : null;
+      return id && last
+        ? { op: "addArticleMember", args: { articleId: id, item: last } }
+        : null;
+    },
+  },
+  {
+    op: "removeArticleMember",
+    build: async ({ page, fx }) => {
+      const first = fx.frames[0]?.ref.id;
+      const id = first ? await newArticle(page, [first]) : null;
+      return id && first
+        ? { op: "removeArticleMember", args: { articleId: id, item: first } }
+        : null;
+    },
+  },
+  {
+    op: "moveArticleMember",
+    build: async ({ page, fx }) => {
+      const a = fx.frames[0]?.ref.id;
+      const b = fx.frames[fx.frames.length - 1]?.ref.id;
+      const id = a && b && a !== b ? await newArticle(page, [a, b]) : null;
+      return id && b
+        ? {
+            op: "moveArticleMember",
+            args: { articleId: id, item: b, index: 0 },
+          }
+        : null;
+    },
+  },
+  {
+    op: "anchorFrame",
+    build: async ({ page, fx }) => {
+      if (!fx.firstStory) return null;
+      const frameId = (
+        await newFrames(page, fx.pages[0].pageId, [[10, 10, 40, 40]])
+      )?.[0]?.id;
+      return frameId
+        ? {
+            op: "anchorFrame",
+            args: { frameId, storyId: fx.firstStory.selfId, offset: 0 },
+          }
+        : null;
+    },
+  },
+  {
+    op: "setStyleExportTag",
+    build: async ({ page }) => {
+      const styleId = await newStyle(page, "Character");
+      return styleId
+        ? {
+            op: "setStyleExportTag",
+            args: { styleId, exportType: "PDF", tag: "Span" },
+          }
+        : null;
+    },
+  },
   {
     op: "insertText",
     build: async ({ fx }) =>
@@ -3317,6 +3462,18 @@ const NAVIGATION_PROBES: Probe[] = [
     build: async ({ page }) => {
       const bookmarkId = await firstBookmarkId(page);
       return bookmarkId ? { op: "deleteBookmark", args: { bookmarkId } } : null;
+    },
+  },
+  {
+    op: "setBookmarkDestination",
+    build: async ({ page, fx }) => {
+      const bookmarkId = await firstBookmarkId(page);
+      return bookmarkId
+        ? {
+            op: "setBookmarkDestination",
+            args: { bookmarkId, page: fx.pages[0].pageId },
+          }
+        : null;
     },
   },
 ];
