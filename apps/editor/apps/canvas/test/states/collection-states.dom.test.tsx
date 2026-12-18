@@ -28,11 +28,15 @@
 //   · No results: the query and the filters stay and are named; Clear
 //     filters clears both and puts the focus back in the search; the
 //     picked entry the filters hid is still picked.
+//   · Selected: the picked row is tinted and barred, the canvas selection's
+//     row outlined and named; the list is one tab stop whose arrows move
+//     the focus; picking a row and locating it link the views both ways.
 //   · Offline or failed: the failed read is named with what it kept; Retry
 //     is one read however often it is pressed; the search and the picked
 //     entry survive; a failed read never says "no links" or "every image
 //     passes".
 
+import { act } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import type { CanvasClient, Mutation } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
@@ -370,5 +374,73 @@ describe("Offline or failed", () => {
     await h.settle();
     expect(q(h, "[data-preflight-links-failed]")).toBeNull();
     expect(h.root.textContent).toContain("No placed links.");
+  });
+});
+
+describe("Selected", () => {
+  test("DL-S-selected — Links: the canvas selection's row is outlined and named On canvas, the picked row tinted and barred; one tab stop that the arrows move, Enter picks, Locate links the canvas back", async () => {
+    covers("panel:paged.links");
+    const h = await mountPanel(LinksPanel, {
+      id: "paged.links",
+      scene: twoPictures,
+    });
+    const { fold, cover } = h.scene as unknown as {
+      fold: string;
+      cover: string;
+    };
+    const row = (id: string) => q(h, `[data-list-row="${id}"]`)!;
+    const listbox = q(h, '[role="listbox"]')!;
+    expect(listbox.getAttribute("aria-label")).toBe("Placements");
+    const options = () => [
+      ...listbox.querySelectorAll<HTMLElement>('[role="option"]'),
+    ];
+    const stops = () => options().filter((o) => o.tabIndex === 0);
+
+    // The canvas selects cover.png: its row is linked, not picked.
+    await h.select([{ kind: "rectangle", id: cover } as never]);
+    expect(row(cover).getAttribute("data-linked")).toBe("true");
+    expect(row(cover).querySelector("[data-row-linked]")?.textContent).toBe(
+      "On canvas",
+    );
+    expect(row(cover).getAttribute("aria-selected")).toBe("false");
+    expect(row(fold).hasAttribute("data-linked")).toBe(false);
+
+    // One tab stop; the arrows move the focus, not the pick.
+    expect(stops()).toHaveLength(1);
+    await act(async () => stops()[0]!.focus());
+    const foldAt = options().indexOf(row(fold));
+    await h.user.keyboard(foldAt === 0 ? "{Home}" : "{End}");
+    expect(document.activeElement).toBe(row(fold));
+    expect(stops()).toEqual([row(fold)]);
+    expect(row(fold).getAttribute("aria-selected")).toBe("false");
+    // Enter picks: tinted, with the bar on its edge.
+    await h.user.keyboard("{Enter}");
+    await h.settle();
+    expect(pickedLink(h.scope)).toBe(fold);
+    expect(row(fold).getAttribute("aria-selected")).toBe("true");
+    expect(row(fold).style.boxShadow).toContain("inset 3px 0 0");
+    expect(row(cover).getAttribute("aria-selected")).toBe("false");
+    // Moving on keeps the pick; still one stop, one focus.
+    await h.user.keyboard(foldAt === 0 ? "{ArrowDown}" : "{ArrowUp}");
+    expect(document.activeElement).toBe(row(cover));
+    expect(stops()).toEqual([row(cover)]);
+    expect(
+      options().filter((o) => o.getAttribute("aria-selected") === "true"),
+    ).toEqual([row(fold)]);
+
+    // Locate: the canvas follows the pick, and the linked mark moves.
+    await h.click(q(h, '[data-link-action="locate"]')!);
+    for (
+      let i = 0;
+      i < 40 && h.paged.selection.elementSelection[0]?.id !== fold;
+      i++
+    )
+      await h.settle();
+    expect(h.paged.selection.elementSelection).toEqual([
+      { kind: "rectangle", id: fold },
+    ]);
+    expect(row(fold).getAttribute("data-linked")).toBe("true");
+    expect(row(cover).hasAttribute("data-linked")).toBe(false);
+    expect(row(fold).getAttribute("aria-selected")).toBe("true");
   });
 });

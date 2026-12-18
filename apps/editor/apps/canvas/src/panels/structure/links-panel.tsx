@@ -64,6 +64,7 @@ import {
   useProvidedCollection,
   useRegistries,
   useRegistryView,
+  useSelection,
   useSessionRole,
   type ListRowBadge,
   type ListRowSpec,
@@ -193,6 +194,9 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const commands = useRegistryView(registries.commands);
   const browseOnly = isBrowseOnly(useSessionRole());
+  // The canvas selection: its pictures' rows are marked (a linked
+  // highlight), apart from the row picked here.
+  const onCanvas = new Set(useSelection().elementSelection.map((e) => e.id));
   // The picked link lives in the editor's scope: "Show in Links" on a
   // picture picks its frame's link (Direct Layout MN-3).
   const selected = useSyncExternalStore(
@@ -366,6 +370,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
       badge: badgeOf(strings, p, issues),
       indent: nested ? 1 : 0,
       selected: p.id === selected,
+      linked: onCanvas.has(p.id),
       onClick: () => select(p.id),
     };
   };
@@ -512,7 +517,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
         </div>
       ) : (
         <div data-link-list {...collectionListProps(read)}>
-          <ListRows rows={rows} />
+          <ListRows rows={rows} label={strings.t(VIEW_WORDS[view])} />
         </div>
       )}
 

@@ -667,6 +667,7 @@
   "shell.list.remove": "Entfernen",
   "shell.list.showMore": "{count} weitere anzeigen ({shown} von {total})",
   "shell.listRows.filter": "Filtern",
+  "shell.listRows.onCanvas": "Auf der Arbeitsfläche",
   "shell.load.fontUnavailable": "Standardschrift nicht verfügbar – Text in Dokumenten mit fehlenden Schriften wird nicht dargestellt",
   "shell.load.importFailed": "Import von {name} über {importer} fehlgeschlagen: {error}",
   "shell.load.initialFailed": "Das erste Dokument konnte nicht erstellt werden: {error}",
