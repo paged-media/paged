@@ -21,6 +21,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   createDocStore,
+  exportLimits,
   outlineEntries,
   sortedDiagnostics,
   summarize,
@@ -166,6 +167,16 @@ describe("sortedDiagnostics", () => {
       "approximated",
       "info",
     ]);
+  });
+});
+
+describe("exportLimits", () => {
+  it("counts what export keeps from the original: drawn approximately, not shown", () => {
+    expect(exportLimits(doc())).toEqual({ approximated: 1, omitted: 1 });
+    expect(exportLimits(doc({ diagnostics: [] }))).toEqual({
+      approximated: 0,
+      omitted: 0,
+    });
   });
 });
 

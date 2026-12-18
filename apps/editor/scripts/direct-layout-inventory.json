@@ -4894,7 +4894,7 @@
       "source": "modules/doc/packages/doc-bundle/src/panels/outline-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "panels/outline-panel.tsx",
       "delta": "The readiness note sits at the bottom (L443–448). Move it to the filename header and the export step. Put import details behind a count, expandable by keyboard."
     },
@@ -5180,7 +5180,7 @@
       "source": "modules/data/packages/data-bundle/src/panels/objects-panel.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "objects-panel.ts",
       "delta": "Lists only. For a field, show source, query, binding count and pages, plus a route back to that field."
     },

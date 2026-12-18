@@ -62,6 +62,7 @@ import {
   createMlRegistry,
 } from "@paged-media/plugin-sdk";
 import type { CanvasClient } from "@paged-media/client";
+import type { OpenPanelOptions, PanelFocus } from "@paged-media/plugin-api";
 import {
   activeStrings,
   defineMessages,
@@ -129,6 +130,9 @@ export interface EditorHostOptionDeps {
   /** Extensions ADR 348 amendment 1 — point a panel at its target before
    *  `openPanel` shows it (`host.shell.openPanel(id, { target })`). */
   panelTarget?: (panelId: string, target: string) => void;
+  /** Amendment 4 — the list row the focus returns to as `openPanel` shows
+   *  the panel (`host.shell.openPanel(id, { focus })`). */
+  panelFocus?: (panelId: string, focus: PanelFocus) => void;
   /** The shell's edit-context entry by type, the one a double-click takes. */
   enterEditContext: NonNullable<ShellBackend["enterEditContext"]>;
   /** Leave the active edit context of a type (extensions ADR 334). */
@@ -186,8 +190,9 @@ export function createEditorHostOptions(
   // injected so the SDK's adapter stays a pure function over the editor
   // handle.
   const shell: ShellBackend = {
-    openPanel: (id: string, options?: { target?: string }) => {
+    openPanel: (id: string, options?: OpenPanelOptions) => {
       if (options?.target) deps.panelTarget?.(id, options.target);
+      if (options?.focus) deps.panelFocus?.(id, options.focus);
       deps.panels.openPanel?.(id);
     },
     closePanel: (id: string) => deps.panels.closeTab?.(id),
