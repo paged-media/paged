@@ -33,6 +33,7 @@ export * as matrix from "./matrix";
 export * as menus from "./menus";
 export * as panels from "./panels";
 export * as rail from "./rail";
+export * as save from "./save";
 export {
   chromeNames,
   dlId,

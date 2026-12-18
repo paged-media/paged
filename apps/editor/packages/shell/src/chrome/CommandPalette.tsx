@@ -314,8 +314,11 @@ function restoreSelection(
     );
 }
 
-/** A row's secondary action: a button on the row (and Shift+Enter). It
- *  never chooses the row. */
+/** A row's secondary action: a control the pointer presses on the row
+ *  (the keyboard's is Shift+Enter, the footer names it). It never chooses
+ *  the row. Not a button: the row is a listbox option, which holds no
+ *  interactive content (WCAG 4.1.2, axe nested-interactive), and an
+ *  option's children are presentational to assistive technology anyway. */
 function RowAction({
   label,
   onAct,
@@ -326,10 +329,9 @@ function RowAction({
   attrs?: Record<string, string>;
 }) {
   return (
-    <button
-      type="button"
-      tabIndex={-1}
-      className="pointer-events-auto rounded-sm border px-1.5 text-[11px] leading-5 opacity-80 hover:opacity-100"
+    <span
+      aria-hidden="true"
+      className="pointer-events-auto cursor-pointer rounded-sm border px-1.5 text-[11px] leading-5 opacity-80 hover:opacity-100"
       style={{ borderColor: "var(--pg-border)" }}
       // A press here must not move cmdk's highlight or choose the row.
       onPointerDown={(e) => e.preventDefault()}
@@ -340,7 +342,7 @@ function RowAction({
       {...attrs}
     >
       {label}
-    </button>
+    </span>
   );
 }
 
@@ -847,7 +849,7 @@ export function CommandPalette() {
           </span>
         ) : (
           <span className="ml-auto flex items-center gap-1 pl-4">
-            <span className="text-xs opacity-50" data-palette-action>
+            <span className="text-xs opacity-70" data-palette-action>
               {result.primary.label}
             </span>
             {actions.map((a) => (

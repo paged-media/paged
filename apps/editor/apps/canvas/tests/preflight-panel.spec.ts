@@ -39,7 +39,11 @@ import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { openCanvas, loadIdml, preloadFonts } from "./fidelity/canvas-driver";
+import {
+  openCanvas,
+  loadViaFileInput,
+  preloadFonts,
+} from "./fidelity/canvas-driver";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -64,13 +68,15 @@ test.describe("W2.12 — Preflight panel", () => {
     page,
   }) => {
     await openCanvas(page);
-    // BEFORE loadIdml, not after: RegisterFont seeds the worker's font
+    // BEFORE the load, not after: RegisterFont seeds the worker's font
     // registry, which the model reads when it LOADS a document. (Its
     // neighbour RegisterColorProfile does sync the live model, so the
     // asymmetry is easy to walk into — registering after the load is
     // accepted, replied to, and has no effect on the open document.)
     await preloadFonts(page, FIXTURE_FONTS);
-    await loadIdml(page, FIXTURE);
+    // Opened the way a person opens it: the check reads the editor's open
+    // document, which a load behind the app's back does not set.
+    await loadViaFileInput(page, FIXTURE);
     await openPreflight(page);
     await expect(page.locator("[data-preflight-panel]")).toBeVisible();
     await page.locator('[data-cockpit-action="run-validation"]').click();
@@ -103,7 +109,10 @@ test.describe("W2.12 — Preflight panel", () => {
     // overset story + a "Phantom Display" missing font (it also powers
     // AC-FONTS-3), so exporting it raises at least one paged finding.
     await openCanvas(page);
-    await loadIdml(page, `${REPO_ROOT}/corpus/idml/generated/preflight.idml`);
+    await loadViaFileInput(
+      page,
+      `${REPO_ROOT}/corpus/idml/generated/preflight.idml`,
+    );
     await openPreflight(page);
     await page.locator('[data-cockpit-action="run-validation"]').click();
     // The validation pill lands once the export round-trips.

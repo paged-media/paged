@@ -37,6 +37,7 @@ import {
   openPanel,
   loadViaFileInput,
 } from "../fidelity/canvas-driver";
+import { save as saveDriver } from "../drivers";
 
 const REPO_ROOT = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -71,14 +72,16 @@ async function edit(page: Page, text: string): Promise<void> {
   }, text);
 }
 
+/** Save (.paged): the imported fixture asks where first (Save a working
+ *  copy), and each save also commits a version to the library. */
 async function save(page: Page): Promise<void> {
-  const download = page.waitForEvent("download");
-  await page.evaluate(() =>
-    (
-      globalThis as unknown as { __canvas: Canvas }
-    ).__canvas.registries.commands.invoke("paged.file.savePaged"),
+  await saveDriver.downloadPaged(page, () =>
+    page.evaluate(() =>
+      (
+        globalThis as unknown as { __canvas: Canvas }
+      ).__canvas.registries.commands.invoke("paged.file.savePaged"),
+    ),
   );
-  await download;
 }
 
 async function clearLibrary(page: Page): Promise<void> {

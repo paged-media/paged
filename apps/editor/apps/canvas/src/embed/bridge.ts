@@ -34,7 +34,12 @@ import { DEV_TOOLS } from "../app/build-flags";
 import type { HostActions } from "../app/instance";
 import type { EditorConfig, EditorHandle } from "./create-editor";
 import type { Diagnostic } from "./diagnostics";
-import { hostTimeout, isEditorError, notCrossOriginIsolated } from "./errors";
+import {
+  HOST_TIMEOUT_MS,
+  hostTimeout,
+  isEditorError,
+  notCrossOriginIsolated,
+} from "./errors";
 import {
   BRIDGED_METHODS,
   SCRIPT_METHOD,
@@ -43,12 +48,7 @@ import {
   type FrameToHost,
   type HostActionName,
 } from "./protocol";
-import {
-  HOST_TIMEOUT_MS,
-  type SubmitAck,
-  type SubmitRequest,
-  type SubmitStatus,
-} from "./submission";
+import type { SubmitAck, SubmitRequest, SubmitStatus } from "./submission";
 
 export interface BridgeOptions {
   /** Origins whose pages may drive this editor. */

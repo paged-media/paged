@@ -2,7 +2,8 @@
 
 - **Status:** Accepted 2026-10-23; amended 2026-11-02 (amendments 4 and 5: the `dist/` budget is 73 MiB)
   and 2026-11-08 (amendment 6: 74.25 MiB) and 2026-11-11 (amendment 7: 74.6 MiB) and 2026-11-14
-  (amendment 8: 75.25 MiB; amendment 9: 100 MiB, the owner's decision).
+  (amendment 8: 75.25 MiB; amendment 9: 100 MiB, the owner's decision) and 2026-12-18 (amendment 10:
+  `./iframe` 22 KiB).
 - **Amends:** [PM-0008](PM-0008-npm-packages-and-release.md) (three public packages since its
   amendment 3; four from here).
 - **Scope:** `apps/editor/packages/editor`, `tooling/release/*`, `.github/workflows/release.yml`
@@ -92,8 +93,8 @@ worker, and it is useless without it.
 release version, React a peer, and the package's own `scripts/check-dist.mjs` over the packed
 `dist/` (no private `@paged-media/*` import, every named file present, workers in the bundler
 form, no engine wasm, no paged.data engine, no source map, no path of the build machine, and the
-size budget: 73 MiB for `dist/` (amendment 5), 16 KiB for the `.` entry and for `./iframe` with what it
-imports). `consumer-test.sh` installs it with React in clean projects under npm and Bun,
+size budget: 73 MiB for `dist/` (amendment 5), 16 KiB for the `.` entry, and for `./iframe` with what it
+imports 16 KiB, 22 KiB since amendment 10). `consumer-test.sh` installs it with React in clean projects under npm and Bun,
 imports `.` and `./iframe`, finds the engine's wasm where the package points, type-checks an
 embedder under `nodenext` and `bundler` with TypeScript 7 and 5.9, and builds a host page with
 Vite that must carry the engine's wasm from `@paged-media/paged`, the faces, the stylesheet and
@@ -261,3 +262,15 @@ CI at each feature landing without saying anything a reviewer did not already kn
 check still catches a real regression (a duplicated wasm, a source map or an unminified chunk in the
 package, a dependency pulled in whole), and growth past it is again a decision recorded here. The
 entry budgets stay at 16 KiB.
+
+## Amendment 10 (2026-12-18): a 22 KiB budget for `./iframe`
+
+The budget for `./iframe` with what it imports goes from 16 to 22 KiB (22,528 bytes, from 16,384).
+The bridge grew with the embedded jobs of editor ADR 1253: tagged replies, checked bridge messages,
+the bridge's diagnostics and error codes, and host-provided settings (`connect.ts`, `protocol.ts`,
+`diagnostics.ts` and `errors.ts` under `apps/canvas/src/embed`, about 470 lines). CI's check-dist
+measured it at 20,156 bytes; the package is not minified (the host's bundler minifies), so that is
+source size, comments included. It still imports no React and no engine, which check-dist keeps
+checking. The budget sits about a tenth above the measurement, as amendment 3 set for `dist/`.
+Recorded for the owner's confirmation; reverting it means taking the job messages out of the
+bridge or splitting them from its first load. The `.` entry stays at 16 KiB.

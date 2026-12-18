@@ -36,8 +36,7 @@
 import { hostTimeout, isEditorError } from "./errors";
 import { stableHash } from "./job";
 
-/** How long a host action may take by default (`hostTimeoutMs`), in ms. */
-export const HOST_TIMEOUT_MS = 30_000;
+export { HOST_TIMEOUT_MS } from "./errors";
 
 /** What the editor asks the host to accept. */
 export interface SubmitRequest {
