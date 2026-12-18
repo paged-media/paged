@@ -1328,6 +1328,7 @@
   "shell.controlBar.ctxLocked": "Gesperrte Objekte",
   "shell.controlBar.ctxText": "Text",
   "shell.controlBar.ctxCell": "Tabellenzelle",
+  "shell.controlBar.ctxCellRange": "Tabellenzellen",
   "shell.controlBar.ctxLoaded": "Platzieren",
   "shell.controlBar.ctxThread": "Verketten",
   "shell.controlBar.ctxTool": "Werkzeug",

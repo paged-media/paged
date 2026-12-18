@@ -36,6 +36,18 @@
 // promise is the whole feature, and a second copy of the threading
 // machinery would be more code that can disagree with itself.
 //
+// THE LOADED CURSOR (Direct Layout 09.25). The promise now carries what
+// is held: the files, the next first, and, as the pointer moves over the
+// canvas, where a click would put the next one, named with the drop
+// zone's own hit test and intent (editor ADR 1205): an empty frame takes
+// it, a frame that holds a picture has it REPLACED (the verb changes and
+// the click asks first), elsewhere a new frame. The control bar reads it
+// (`placementLoad`, the `paged.layout.loaded` context) and the drop's
+// ghost label follows the pointer with the same words. The bar's New
+// frame is the explicit other answer over an occupied frame. Escape still
+// places nothing and changes nothing: the tool and the selection are the
+// ones the placement was armed over.
+//
 // THE CURSOR IS SET WITH `!important` ON THE EDITOR'S ROOT for the reason
 // ThreadingController documents at its own call site: the canvas, the
 // panels and the menu bar each set their own cursor, so anything less
@@ -45,8 +57,15 @@
 import { scoped, type EditorScope } from "./editor-scope";
 import { pressOnCanvas } from "./editor-dom";
 import { editorRootOf } from "./editor-root";
+import type { DropFile } from "./drop-intent";
+import type { PagedEditor } from "./paged-editor";
+import {
+  placementDestinationAt,
+  type PlacementDestination,
+} from "./placement-destination";
 import { escapeArbiterOf } from "../interaction/escape-arbiter";
 import { interactionCoordinatorOf } from "../interaction/coordinator";
+import { dropIntentDrag } from "../overlays/drop-intent-overlay";
 import { holdCursor } from "../tools/cursor";
 
 /** A client-space point the user clicked, or `null` when they cancelled. */
@@ -57,9 +76,19 @@ export interface PlacementPoint {
    *  the user drew the box the placed item should fill. Absent for a
    *  click. */
   to?: { clientX: number; clientY: number };
+  /** The bar's explicit choice at the press (Direct Layout 09.25): a new
+   *  frame here, even over a frame that holds a picture. */
+  newFrame?: boolean;
 }
 
 export interface PlacementOptions {
+  /** What is held (Direct Layout 09.25), the next to place first: the
+   *  control bar and the cursor's label name it. */
+  files?: readonly DropFile[];
+  /** The editor, to name the destination under the pointer as it moves:
+   *  the drop zone's hit test and intent (editor ADR 1205), so the label
+   *  says what a click there does. Without it nothing is named. */
+  editor?: PagedEditor;
   /** Called while a drag is under way with the press and the pointer now,
    *  and with `null` when it ends — for a live preview of the box. */
   onDrag?: (
@@ -72,20 +101,54 @@ export interface PlacementOptions {
  *  click/drag threshold. */
 const DRAG_THRESHOLD_PX = 4;
 
+/** Pointer travel below which a hover does not hit-test again (the drop
+ *  zone's own step). */
+const HOVER_PX = 3;
+
 /** Marks the armed state for specs and for anything that wants to react
  *  to it. On the editor's root element rather than a React node so it
  *  survives a dock re-layout mid-gesture. */
 const ARMED_ATTR = "data-paged-placement";
 
-/** The armed placement's cancel, per editor (null: none armed). */
+/** What an armed placement holds and where a click would put it (Direct
+ *  Layout 09.25). Replaced whole on every change, so a snapshot of it is
+ *  stable between changes. */
+export interface PlacementLoad {
+  /** The files held, by name, the next to place first. */
+  readonly files: readonly string[];
+  /** Where a click at the pointer puts the next file, named as the pointer
+   *  moves over the canvas (the last one while it is off the canvas); null
+   *  before it has been over it. */
+  readonly destination: PlacementDestination | null;
+  /** The explicit choice over a frame that holds a picture: a new frame
+   *  instead of replacing it. Off until the bar turns it on. */
+  readonly newFrame: boolean;
+}
+
+/** The armed placement's cancel and load, per editor (null: none armed). */
 const ARMED = scoped("pendingPlacement", () => ({
   cancel: null as (() => void) | null,
+  load: null as PlacementLoad | null,
   listeners: new Set<() => void>(),
 }));
 
 /** True while a placement is waiting for its click in `scope`'s editor. */
 export function placementArmed(scope: EditorScope): boolean {
   return scope.get(ARMED).cancel !== null;
+}
+
+/** What the armed placement in `scope`'s editor holds, or null. */
+export function placementLoad(scope: EditorScope): PlacementLoad | null {
+  return scope.get(ARMED).load;
+}
+
+/** The bar's explicit choice over a frame that holds a picture (09.25): a
+ *  click there places a new frame instead of asking to replace. */
+export function setPlacementNewFrame(scope: EditorScope, on: boolean): void {
+  const armed = scope.get(ARMED);
+  if (!armed.load || armed.load.newFrame === on) return;
+  armed.load = { ...armed.load, newFrame: on };
+  armedChanged(armed);
 }
 
 /** Hear a placement being armed or ending (the control bar's
@@ -135,6 +198,12 @@ export function awaitPlacementPoint(
     let dragging = false;
 
     let settled = false;
+    // The cursor's label and the frame it would fill (09.25): the drop
+    // zone's ghost (editor ADR 1205), one overlay for both.
+    const ghost = dropIntentDrag(scope);
+    let ghostShown = false;
+    let hoverAt: { clientX: number; clientY: number } | null = null;
+    let hoverSeq = 0;
     // The armed placement is a mode of the interaction coordinator (editor
     // ADR 1210, IC4): a document switch, a tool switch or unmount stands it
     // down, placing nothing; a blur leaves it armed.
@@ -151,6 +220,9 @@ export function awaitPlacementPoint(
       if (session && !session.ended)
         interactions.end(session, value ? "commit" : "cancel");
       armed.cancel = null;
+      armed.load = null;
+      hoverSeq += 1;
+      if (ghostShown) ghost.set(null);
       armedChanged(armed);
       root.removeAttribute(ARMED_ATTR);
       releaseCursor();
@@ -191,8 +263,55 @@ export function awaitPlacementPoint(
       pressed = { clientX: e.clientX, clientY: e.clientY };
     };
 
+    /** Name the destination under a hovering pointer (09.25). */
+    const hover = (e: PointerEvent) => {
+      const editor = options.editor;
+      const files = options.files ?? [];
+      if (!editor || files.length === 0) return;
+      if (!pressOnCanvas(editorRootOf(scope), e.target)) {
+        // Off the canvas (on its way to the bar's New frame, say): the
+        // label goes, the last destination stays named.
+        if (hoverAt === null) return;
+        hoverAt = null;
+        hoverSeq += 1;
+        if (ghostShown) {
+          ghostShown = false;
+          ghost.set(null);
+        }
+        return;
+      }
+      const at = { clientX: e.clientX, clientY: e.clientY };
+      if (
+        hoverAt &&
+        Math.hypot(at.clientX - hoverAt.clientX, at.clientY - hoverAt.clientY) <
+          HOVER_PX
+      )
+        return;
+      hoverAt = at;
+      const seq = ++hoverSeq;
+      void placementDestinationAt(editor, files.slice(0, 1), at).then(
+        ({ destination, frame }) => {
+          // A newer position, a leave or the end made this answer stale.
+          if (settled || seq !== hoverSeq) return;
+          setDestination(destination);
+          ghostShown = true;
+          ghost.set({ intent: destination.intent, ...at, frame });
+        },
+        () => {},
+      );
+    };
+
+    const setDestination = (destination: PlacementDestination) => {
+      if (!armed.load || armed.load.destination === destination) return;
+      armed.load = { ...armed.load, destination };
+      armedChanged(armed);
+    };
+
     const onMove = (e: PointerEvent) => {
-      if (!pressed) return;
+      if (!pressed) {
+        hover(e);
+        return;
+      }
       // The canvas never saw the press; keep the drag from it too.
       e.stopPropagation();
       dragging ||=
@@ -206,11 +325,12 @@ export function awaitPlacementPoint(
       if (!pressed) return;
       e.preventDefault();
       e.stopPropagation();
-      finish(
-        dragging
-          ? { ...pressed, to: { clientX: e.clientX, clientY: e.clientY } }
-          : pressed,
-      );
+      const newFrame = armed.load?.newFrame === true;
+      finish({
+        ...pressed,
+        ...(dragging ? { to: { clientX: e.clientX, clientY: e.clientY } } : {}),
+        ...(newFrame ? { newFrame } : {}),
+      });
     };
 
     // Capture stolen mid-press: the press is still the user's answer.
@@ -229,6 +349,11 @@ export function awaitPlacementPoint(
     });
 
     armed.cancel = () => finish(null);
+    armed.load = {
+      files: (options.files ?? []).map((f) => f.name ?? ""),
+      destination: null,
+      newFrame: false,
+    };
     armedChanged(armed);
     root.setAttribute(ARMED_ATTR, "armed");
     releaseCursor = holdCursor(root, "copy");

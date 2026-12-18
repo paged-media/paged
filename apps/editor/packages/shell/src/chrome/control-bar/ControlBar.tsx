@@ -457,6 +457,8 @@ function contextName(
       return strings.t(M.ctxText);
     case BAR_CONTEXT.cell:
       return strings.t(M.ctxCell);
+    case BAR_CONTEXT.cellRange:
+      return strings.t(M.ctxCellRange);
     case BAR_CONTEXT.loaded:
       return strings.t(M.ctxLoaded);
     case BAR_CONTEXT.thread:

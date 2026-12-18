@@ -21,10 +21,14 @@
 // and 4, `./index.ts`).
 
 import type { ImporterContribution, PagedEditor } from "@paged-media/shell";
-import { awaitPlacementPoint, scopeOf } from "@paged-media/shell";
+import {
+  awaitPlacementPoint,
+  placementDestinationAt,
+  scopeOf,
+} from "@paged-media/shell";
 import type { ElementId } from "@paged-media/client";
 import { mutateAndSelect } from "@paged-media/tools";
-import { pickFiles } from "../../document/shell-file-picker";
+import { pickFiles, type PickedFile } from "../../document/shell-file-picker";
 import type { PlaceDropPayload } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
@@ -204,9 +208,16 @@ async function selectedEmptyFrame(
  * (≤ `PLACE_IMAGE_MAX_PAGE_FRACTION` of the page, never upscaled past
  * natural size at 1 px = 1 pt) and fill it with the picked bytes
  * through `replaceImageBytes` (the inline-bytes lane — `placeImage(uri)`
- * has no resolver door here). Two mutations, frame rolled back if the
- * bytes half refuses — see fact 3 for why the engine's batch executor
- * cannot carry the pair.
+ * has no resolver door here). One batch, one undo step (fact 3).
+ *
+ * THE LOADED CURSOR (Direct Layout 09.25). The picker takes several
+ * files; they are placed one per click, in order. While armed, the
+ * control bar and the drop's ghost label name the file and where a click
+ * would put it, named as the pointer moves: an empty frame is filled, a
+ * frame that holds a picture says Replace and asks first (the bar's New
+ * frame is the other explicit answer), elsewhere a new frame. Escape
+ * puts the rest down and changes nothing: the tool, the selection and
+ * the artwork stay as they were.
  *
  * CLICK-TO-PLACE. Every place used to land CENTRED on the current page,
  * so placing four images built a pile of four and the user dragged
@@ -241,11 +252,39 @@ export async function placeImage(
   if (blockedFor(paged, report, "Place image")) return REFUSED;
   // A file dropped on the canvas (UX audit F-03, ADR 258) is placed where
   // it was dropped: no picker, no second click.
-  const [file] = dropped
-    ? [dropped.file]
-    : await pickFiles({ accept: ["image/*", ".psd", ".psb"] });
-  if (!file) return REFUSED; // cancelled — an ordinary answer, no report.
+  if (dropped) {
+    const outcome = await placeFile(paged, report, dropped.file, [], dropped);
+    return outcome === CANCELLED ? REFUSED : outcome;
+  }
+  const files = await pickFiles({
+    accept: ["image/*", ".psd", ".psb"],
+    multiple: true,
+  });
+  // THE LOADED CURSOR (Direct Layout 09.25): the files are placed one per
+  // click, in the order picked; the bar and the cursor name the next and
+  // where it would go. Escape puts down the rest, placing nothing more.
+  let last: InsertOutcome = REFUSED; // a cancelled picker: no report.
+  for (let i = 0; i < files.length; i++) {
+    const outcome = await placeFile(paged, report, files[i]!, files.slice(i));
+    if (outcome === CANCELLED) break;
+    if (outcome.applied) last = outcome;
+  }
+  return last;
+}
 
+/** A placement the user cancelled (Escape, a right click, Cancel in the
+ *  replace question): nothing more of the load is placed. */
+const CANCELLED = Symbol("cancelled");
+
+/** Place one file: dropped (`dropped`), or held in the loaded cursor with
+ *  `loaded` (itself first). */
+async function placeFile(
+  paged: PagedEditor,
+  report: InsertReport,
+  file: PickedFile,
+  loaded: readonly PickedFile[],
+  dropped?: PlaceDropPayload,
+): Promise<InsertOutcome | typeof CANCELLED> {
   // The browser decodes PNG, JPEG and the like itself. What it cannot
   // decode, an importer may: its size then comes from the file's header.
   let size = await naturalImageSize(file.bytes, file.mimeType);
@@ -303,16 +342,39 @@ export async function placeImage(
     return outcomeOf(reply).applied;
   };
 
-  // A picture opened with nothing open (F-03, ADR 262) fills the page
-  // minted for it, edge to edge.
-  if (dropped?.fillPage) {
-    const { pageId, widthPt, heightPt } = dropped.fillPage;
+  /** Mint a frame on `pageId` at `bounds` holding the file, selected. A
+   *  picture the engine decodes is ONE batch, one undo step (09.25): the
+   *  frame, then its bytes through the batch handle. An importer's file
+   *  goes to the importer once the frame is minted and selected, and a
+   *  refusal there rolls the frame back. */
+  const mint = async (
+    pageId: string,
+    bounds: [number, number, number, number],
+  ): Promise<InsertOutcome> => {
+    if (!importer) {
+      const reply = await mutateAndSelect(
+        paged,
+        {
+          op: "batch",
+          args: {
+            ops: [
+              { op: "insertFrame", args: { pageId, bounds } },
+              { op: "bindCreated", args: { handle: "frame" } },
+              {
+                op: "replaceImageBytes",
+                args: { elementId: "$h:frame", bytes: Array.from(file.bytes) },
+              },
+            ],
+          },
+        },
+        "placeImage",
+        refusedTap(report, "Place image"),
+      );
+      return outcomeOf(reply);
+    }
     const reply = await mutateAndSelect(
       paged,
-      {
-        op: "insertFrame",
-        args: { pageId, bounds: [0, 0, heightPt, widthPt] },
-      },
+      { op: "insertFrame", args: { pageId, bounds } },
       "placeImage(frame)",
       refusedTap(report, "Place image"),
     );
@@ -323,6 +385,22 @@ export async function placeImage(
       return REFUSED;
     }
     return frame;
+  };
+
+  /** Fill `frame`, selected afterwards as a minted one is (an importer
+   *  reads the selection to know where to go). */
+  const fillSelected = async (frame: ElementId): Promise<InsertOutcome> => {
+    const ids = await paged.client.setElementSelection([frame], "replace");
+    paged.selection.setElementSelection(ids);
+    paged.selection.setElementGeometry(await paged.client.elementGeometry(ids));
+    return (await fill(frame)) ? { applied: true, createdId: frame } : REFUSED;
+  };
+
+  // A picture opened with nothing open (F-03, ADR 262) fills the page
+  // minted for it, edge to edge.
+  if (dropped?.fillPage) {
+    const { pageId, widthPt, heightPt } = dropped.fillPage;
+    return mint(pageId, [0, 0, heightPt, widthPt]);
   }
 
   // Where the picture goes when no new frame is minted. A DROP decides by
@@ -341,19 +419,13 @@ export async function placeImage(
       scopeOf(paged),
       await replaceFacts(paged, into, file.name),
     );
-    if (answer === "cancel") return REFUSED;
+    if (answer === "cancel") return CANCELLED;
     if (answer === "new-frame") into = null;
   }
   if (into) {
-    if (dropped) {
-      // The frame that takes the picture is the selection afterwards, as
-      // a minted one is; an importer reads it to know where to go.
-      const ids = await paged.client.setElementSelection([into], "replace");
-      paged.selection.setElementSelection(ids);
-      paged.selection.setElementGeometry(
-        await paged.client.elementGeometry(ids),
-      );
-    }
+    // The frame that takes the picture is the selection afterwards, as
+    // a minted one is; an importer reads it to know where to go.
+    if (dropped) return fillSelected(into);
     return (await fill(into)) ? { applied: true, createdId: into } : REFUSED;
   }
 
@@ -372,6 +444,10 @@ export async function placeImage(
   const point = dropped?.at
     ? { clientX: dropped.at.clientX, clientY: dropped.at.clientY }
     : await awaitPlacementPoint(scopeOf(paged), {
+        // What the loaded cursor holds, and the editor to name where the
+        // next file would go as the pointer moves (09.25).
+        files: loaded.map((f) => ({ name: f.name, type: f.mimeType })),
+        editor: paged,
         onDrag: (from, to) => {
           const a = to
             ? clientPointToDoc(paged, from.clientX, from.clientY)
@@ -396,7 +472,30 @@ export async function placeImage(
           );
         },
       });
-  if (!point) return REFUSED;
+  if (!point) return CANCELLED;
+
+  // A click goes where the cursor said (09.25): into the empty frame under
+  // it, or, over a frame that holds a picture, Replace, asked first unless
+  // the bar's New frame already answered. A drawn box is always a new
+  // frame of its own.
+  if (!dropped && !point.to && !point.newFrame) {
+    const { destination } = await placementDestinationAt(
+      paged,
+      [{ name: file.name, type: file.mimeType }],
+      point,
+    ).catch(() => ({ destination: null }));
+    const frame = destination?.intent.frame as ElementId | undefined;
+    if (frame && destination?.intent.intent === "place-in-frame")
+      return fillSelected(frame);
+    if (frame && destination?.intent.intent === "replace-frame-content") {
+      const answer = await askReplacePicture(
+        scopeOf(paged),
+        await replaceFacts(paged, frame, file.name),
+      );
+      if (answer === "cancel") return CANCELLED;
+      if (answer === "replace") return fillSelected(frame);
+    }
+  }
 
   const doc = clientPointToDoc(paged, point.clientX, point.clientY);
   const dragEnd = point.to
@@ -426,17 +525,5 @@ export async function placeImage(
     // already chose.
     bounds = centeredBoundsOn(landing.rect, w, h);
   }
-  const frameReply = await mutateAndSelect(
-    paged,
-    { op: "insertFrame", args: { pageId: landing.pageId, bounds } },
-    "placeImage(frame)",
-    refusedTap(report, "Place image"),
-  );
-  const frame = outcomeOf(frameReply);
-  if (!frame.applied || !frame.createdId) return REFUSED;
-  if (!(await fill(frame.createdId))) {
-    await rollBackFirstStep(paged);
-    return REFUSED;
-  }
-  return frame;
+  return mint(landing.pageId, bounds);
 }

@@ -85,6 +85,7 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
   ctxLocked: "Locked objects",
   ctxText: "Text",
   ctxCell: "Table cell",
+  ctxCellRange: "Table cells",
   ctxLoaded: "Placing",
   ctxThread: "Threading",
   ctxTool: "Tool",

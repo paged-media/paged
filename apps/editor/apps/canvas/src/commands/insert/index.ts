@@ -57,12 +57,13 @@
 //     table's `storyId` is `$h:frame`, which the engine's batch handles
 //     (C-15) resolve to the story the frame minted — one undo step, and
 //     a refused table half rolls the batch back whole (SH-202). "Place
-//     image" mints a frame AND fills it; on wire v61 the batch executor
-//     did not dispatch `PlaceImage`/`ReplaceImageBytes` children
-//     (`Mutation::Batch child 1 (ReplaceImageBytes): NotImplemented`)
-//     although both apply fine standalone, so Place still runs as TWO
-//     mutations, and a failing second step ROLLS BACK the first via
-//     `undo()`, so a refusal never strands an empty frame.
+//     image" mints a frame AND fills it the same way (Direct Layout
+//     09.25): `insertFrame`, `bindCreated`, then `replaceImageBytes` on
+//     `$h:frame` — one undo step. (On wire v61 the batch executor did not
+//     dispatch `ReplaceImageBytes` children, so Place ran as two
+//     mutations; it does now.) A file an importer reads (a PSD) still
+//     takes two: the importer reads the minted frame from the selection,
+//     and a refusal there ROLLS BACK the frame via `undo()`.
 //
 //  4. PLACE IS THE INLINE-BYTES LANE. `placeImage(uri)` has no
 //     resolver door in the editor (nothing serves a picked file back

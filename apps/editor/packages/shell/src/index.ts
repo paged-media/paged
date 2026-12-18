@@ -568,14 +568,8 @@ export {
 } from "./state/threading-context";
 
 // W3.A2 — table cell selection state (hit handler + Table panel +
-// cell overlay).
-export {
-  TableSelectionProvider,
-  useTableSelection,
-  useOptionalTableSelection,
-  tableCellElementId,
-  type TableCellSelection,
-} from "./state/table-selection-context";
+// cell overlay): one cell or a range (Direct Layout 09.22).
+export * from "./state/table-selection-context";
 
 // The gradient ramp, the swatch chooser and the colour destination line.
 export * from "./color/public";
@@ -1890,10 +1884,15 @@ export {
 export {
   awaitPlacementPoint,
   cancelPendingPlacement,
+  onPlacementArmedChange,
   placementArmed,
+  placementLoad,
+  setPlacementNewFrame,
+  type PlacementLoad,
   type PlacementOptions,
   type PlacementPoint,
 } from "./state/pending-placement";
+export * from "./state/placement-destination";
 
 export {
   ALWAYS_IN_PALETTE,
