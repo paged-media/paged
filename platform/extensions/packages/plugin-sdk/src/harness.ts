@@ -1455,6 +1455,10 @@ export async function createHeadlessHost(
     currentHost = host;
   };
 
+  /** The contributions of one kind, recorded verbatim. */
+  const recorded = <T>(kind: RecordedContribution["kind"]): T[] =>
+    contributions.filter((c) => c.kind === kind).map((c) => c.value as T);
+
   const headless: HeadlessHost = {
     get host() {
       return currentHost!;
@@ -1462,76 +1466,28 @@ export async function createHeadlessHost(
     engineVersion: engine.version,
     protocolVersion: engine.protocolVersion,
     contributions,
-    toolsContributed() {
-      return contributions
-        .filter((c) => c.kind === "tool")
-        .map((c) => c.value as ToolContribution);
-    },
-    panelsContributed() {
-      return contributions
-        .filter((c) => c.kind === "panel")
-        .map((c) => c.value as PanelContribution);
-    },
-    schemaPanelsContributed() {
-      return contributions
-        .filter((c) => c.kind === "schemaPanel")
-        .map((c) => c.value as SchemaPanelContribution);
-    },
-    editContextsContributed() {
-      return contributions
-        .filter((c) => c.kind === "editContext")
-        .map((c) => c.value as EditContextContribution);
-    },
-    objectTypesContributed() {
-      return contributions
-        .filter((c) => c.kind === "objectType")
-        .map((c) => c.value as ObjectTypeContribution);
-    },
-    importersContributed() {
-      return contributions
-        .filter((c) => c.kind === "importer")
-        .map((c) => c.value as ImporterContribution);
-    },
-    exportersContributed() {
-      return contributions
-        .filter((c) => c.kind === "exporter")
-        .map((c) => c.value as ExporterContribution);
-    },
-    controlBarGroupsContributed() {
-      return contributions
-        .filter((c) => c.kind === "controlBarGroup")
-        .map((c) => c.value as ControlBarGroupContribution);
-    },
-    controlsContributed() {
-      return contributions
-        .filter((c) => c.kind === "control")
-        .map((c) => c.value as ControlContribution);
-    },
-    controlGroupsContributed() {
-      return contributions
-        .filter((c) => c.kind === "controlGroup")
-        .map((c) => c.value as ControlGroupContribution);
-    },
-    statusItemsContributed() {
-      return contributions
-        .filter((c) => c.kind === "statusItem")
-        .map((c) => c.value as StatusItemContribution);
-    },
-    marginBandsContributed() {
-      return contributions
-        .filter((c) => c.kind === "marginBand")
-        .map((c) => c.value as MarginBandContribution);
-    },
-    presentationsContributed() {
-      return contributions
-        .filter((c) => c.kind === "presentation")
-        .map((c) => c.value as PresentationContribution);
-    },
-    viewsContributed() {
-      return contributions
-        .filter((c) => c.kind === "view")
-        .map((c) => c.value as ViewContribution);
-    },
+    toolsContributed: () => recorded<ToolContribution>("tool"),
+    panelsContributed: () => recorded<PanelContribution>("panel"),
+    schemaPanelsContributed: () =>
+      recorded<SchemaPanelContribution>("schemaPanel"),
+    editContextsContributed: () =>
+      recorded<EditContextContribution>("editContext"),
+    objectTypesContributed: () =>
+      recorded<ObjectTypeContribution>("objectType"),
+    importersContributed: () => recorded<ImporterContribution>("importer"),
+    exportersContributed: () => recorded<ExporterContribution>("exporter"),
+    controlBarGroupsContributed: () =>
+      recorded<ControlBarGroupContribution>("controlBarGroup"),
+    controlsContributed: () => recorded<ControlContribution>("control"),
+    controlGroupsContributed: () =>
+      recorded<ControlGroupContribution>("controlGroup"),
+    statusItemsContributed: () =>
+      recorded<StatusItemContribution>("statusItem"),
+    marginBandsContributed: () =>
+      recorded<MarginBandContribution>("marginBand"),
+    presentationsContributed: () =>
+      recorded<PresentationContribution>("presentation"),
+    viewsContributed: () => recorded<ViewContribution>("view"),
     async doubleClickPage(pageId, pagePoint, editContext) {
       const type = editContext ?? docContext?.type;
       if (!type) return null;
