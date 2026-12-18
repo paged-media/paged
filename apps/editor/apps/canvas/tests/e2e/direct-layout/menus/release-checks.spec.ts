@@ -161,7 +161,7 @@ const inFamily = (r: { address: string; command: string }) =>
   r.command.startsWith("paged.workspace.choose.");
 
 test.describe("the menus' release checks (chapter 33)", () => {
-  test("RC1 — the offered command and panel ids: no row lost, none added, the same in English and German and in every context", async ({
+  test("DL-RC1 — the offered command and panel ids: no row lost, none added, the same in English and German and in every context", async ({
     page,
   }) => {
     test.setTimeout(360_000);
@@ -262,7 +262,7 @@ test.describe("the menus' release checks (chapter 33)", () => {
     test.describe.configure({ mode: "parallel" });
     for (let from = 0; from < MOVED.length; from += RC2_PART) {
       const moved = MOVED.slice(from, from + RC2_PART);
-      test(`RC2 — old paths ${from + 1}–${from + moved.length} of ${MOVED.length}, searched, reveal their command where it is now; the document, the toggles and the selection stay as they were`, async ({
+      test(`DL-RC2 — old paths ${from + 1}–${from + moved.length} of ${MOVED.length}, searched, reveal their command where it is now; the document, the toggles and the selection stay as they were`, async ({
         page,
       }) => {
         test.setTimeout(900_000);
@@ -424,7 +424,7 @@ test.describe("the menus' release checks (chapter 33)", () => {
     }
   });
 
-  test("RC3 — Shift+F10 builds the menu for the target it opens over, and a row that does not apply says why", async ({
+  test("DL-RC3 — Shift+F10 builds the menu for the target it opens over, and a row that does not apply says why", async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -596,7 +596,7 @@ test.describe("RC5 — the bar fits and keeps its keys", () => {
   ] as const) {
     test.describe(cell.id, () => {
       test.use(cell.options);
-      test(`RC5 — ${cell.id}: no menu clipped; F10, the arrows, a submenu and Escape${cell.caret ? "; back to the caret" : ""}`, async ({
+      test(`DL-RC5 — ${cell.id}: no menu clipped; F10, the arrows, a submenu and Escape${cell.caret ? "; back to the caret" : ""}`, async ({
         page,
       }) => {
         test.setTimeout(180_000);
