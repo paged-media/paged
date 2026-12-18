@@ -63,6 +63,7 @@ import {
 import { tokenizeJs, type CodeToken } from "@paged-media/ui";
 import {
   color,
+  FieldTextarea,
   font,
   IconButton,
   radius,
@@ -703,7 +704,7 @@ export function PlaygroundController(): React.ReactElement | null {
                   </span>
                 </div>
                 {editing ? (
-                  <textarea
+                  <FieldTextarea
                     data-playground-edit
                     aria-label="Script source"
                     value={draft}

@@ -42,6 +42,7 @@ import {
 } from "@paged-media/shell";
 import { bytesToBase64 } from "@paged-media/helpers";
 import { formatLengthPair, useDocumentUnit } from "@paged-media/ui";
+import { FieldTextarea } from "@paged-media/panel-kit";
 
 import {
   aspectFor,
@@ -366,7 +367,7 @@ export function GenerateImagePanel() {
         </div>
         <label className="flex flex-col gap-0.5 text-xs">
           <span className={sectionTitle}>{strings.t(M.prompt)}</span>
-          <textarea
+          <FieldTextarea
             className="border border-input rounded px-1"
             data-generate-prompt
             rows={3}

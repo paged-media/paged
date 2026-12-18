@@ -40,6 +40,7 @@ import { useEditorObjects, type EditorObjects } from "../document/object-model";
 import {
   chrome,
   color,
+  FieldTextarea,
   font,
   radius,
   refusalText,
@@ -583,7 +584,7 @@ function ArgField({
     );
   } else if (isOpaque(t) || (t.kind === "list" && (!t.of || isOpaque(t.of)))) {
     control = (
-      <textarea
+      <FieldTextarea
         data-core-command-arg={name}
         value={text}
         rows={3}

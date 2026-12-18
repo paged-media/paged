@@ -66,6 +66,7 @@ import {
 } from "@paged-media/shell";
 import type { CanvasClient } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { FieldTextarea } from "@paged-media/panel-kit";
 
 const M = defineMessages("app.scriptEditor", {
   you: "You: {prompt}",
@@ -402,7 +403,7 @@ export function ScriptEditorPanel(_: PanelProps) {
       >
         {strings.t(M.undoLimit)}
       </div>
-      <textarea
+      <FieldTextarea
         aria-label={strings.t(M.source)}
         value={source}
         onChange={(e) => setSource(e.target.value)}

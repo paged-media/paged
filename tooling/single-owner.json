@@ -532,12 +532,6 @@
       "extensions": [".tsx"],
       "patterns": ["<textarea(\\s|>|$)"],
       "baseline": [
-        "apps/editor/apps/canvas/src/commands/core-command-dialog.tsx",
-        "apps/editor/apps/canvas/src/panels/automation/script-editor.tsx",
-        "apps/editor/apps/canvas/src/panels/ml/generate-image-panel.tsx",
-        "apps/editor/apps/canvas/src/panels/review/comments-panel.tsx",
-        "apps/editor/apps/canvas/src/playground/PlaygroundController.tsx",
-        "apps/editor/apps/canvas/src/ui/TextInputSurface.tsx",
         "apps/editor/packages/shell/src/catalog/bind-popover.tsx",
         "modules/data/packages/data-bundle/src/panels/dataset-panel.tsx",
         "modules/data/packages/data-bundle/src/panels/query-panel.tsx",
