@@ -3280,7 +3280,7 @@
       "reg": "paged.character-styles",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`character-styles-panel.tsx`, `style-apply.tsx`",
       "delta": "The held style for the next text exists (`caret.held`); share it with the context bar. Remove the duplicated \"No character style\" selector and the disabled redefine and clear buttons. Show local differences from Explain `PropertyFact`."
     },
@@ -3294,7 +3294,7 @@
       "reg": "paged.component-library",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`cockpit/stub-panels.tsx`",
       "delta": "Brief: show only once available. Take it out of the production Window menu (`window-categories.ts:61`), keep the registration behind an explicit opt-in, and send searches to master pages and symbols."
     },
@@ -3308,7 +3308,7 @@
       "reg": "paged.object-styles",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-styles-panel.tsx`",
       "delta": "Thumbnail and the attributes the style governs. \"Apply to N objects\" excludes locked frames (Explain lock facts). Keep crop overrides by default and confirm before replacing overrides. Keep Edit definition separate."
     },
@@ -3322,7 +3322,7 @@
       "reg": "paged.paragraph-styles",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`paragraph-styles-panel.tsx`",
       "delta": "Redefine, override marks and next style are placeholders. Override badge from `TextFacts.overrides`. Reset one property (writing None clears a paragraph override in the engine). Select uses (`StyleDependents.items`, `FindSpec.paragraph_style`). Rendered samples need an engine render."
     },
@@ -3336,7 +3336,7 @@
       "reg": "paged.style-options",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "`style-options-panel.tsx`",
       "delta": "Brief makes it a wide style editor. Today every field writes at once, one undo each (line 24). Needs a staged draft, category index, search, inherited and local differences, live sample, preview of affected pages, and Apply as one Batch. Enter through an explicitly chosen style; ask first on a mixed selection."
     },
@@ -3378,7 +3378,7 @@
       "reg": "paged.character",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`character-panel.tsx`",
       "delta": "Brief moves it to Properties → Character. A frame selection offers Edit text and Select text in frame instead of a bank of disabled controls. Family, face, size, leading, tracking and colour first. Automatic, mixed, inherited and local values (`ValueSource`). Named OpenType features with examples. Keep faces outside the preset list."
     },
@@ -3392,7 +3392,7 @@
       "reg": "paged.condition-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`object-options-panels.tsx:825`",
       "delta": "Brief moves it into the Conditions row. The panel holds one \"visible\" field: make it a switch beside the name. Show scope and passage count (engine). Staged visibility preview."
     },
@@ -3406,7 +3406,7 @@
       "reg": "paged.condition-sets",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`condition-sets-panel.tsx`",
       "delta": "Brief moves it to Conditions → Editions. Show the current set or Custom (can be compared on the client), Save as edition, and a before/after list plus page count through `RequestPreview`. A refused switch keeps the current label."
     },
@@ -3420,7 +3420,7 @@
       "reg": "paged.conditions",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`conditions-panel.tsx`",
       "delta": "Split Text tagged with (mixed counts) from Visible in this edition. Empty state explains how to import conditions. Hide the filter when the list is empty. Distinct marker for hidden text."
     },
@@ -3462,7 +3462,7 @@
       "reg": "paged.glyphs",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`concept/glyphs-panel.tsx`",
       "delta": "Rename \"Entire Font\" (line 53) to Common characters. Search by Unicode name (a client table), code point, availability in the font (engine needs a coverage query), recent characters, Copy without a caret."
     },
@@ -3476,7 +3476,7 @@
       "reg": "paged.index",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`index-panel.tsx`",
       "delta": "Replace the `Main:Sub` string with a topic-path editor with suggestions (topics are flattened today). Show the folio. Preview the Generate destination. Replacing an existing index already works."
     },
@@ -3504,7 +3504,7 @@
       "reg": "paged.paragraph",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`paragraph-panel.tsx`",
       "delta": "Lead with style, alignment and spacing. Indent diagram with start and end for the writing direction. Compact summaries for keeps, baseline and rules, including mixed values. Check breaks goes to the typography debugger (`RequestLineEvidence` exists)."
     },
@@ -3532,7 +3532,7 @@
       "reg": "paged.table",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`table-panel.tsx`",
       "delta": "Split into Table, Row/column, Cell and Text. Spans and header/footer counts are tracked locally because they cannot be read back (lines 41-57): needs engine reads. Show Unknown and require a proposal before a structural change."
     },
@@ -3574,7 +3574,7 @@
       "reg": "paged.text-frame-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`text-frame-options-panel.tsx`",
       "delta": "Inside and outside on facing spreads. Miniature frame with linked inset handles. Gutter inactive with one column. Block invalid measures and focus the field. Show the effect on the last linked frame (`RequestPreview` overset)."
     },
