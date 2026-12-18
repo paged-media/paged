@@ -133,18 +133,19 @@ async function anchors(
   }, id);
 }
 
-/** Fill the selection from the Swatches panel's Fill field. The field is a
- *  native select, whose popup headless Chrome does not paint: the pointer
- *  goes to the field and the value changes in it, as it does for a person
- *  choosing from the list. */
+/** Fill the selection from the Swatches panel: a press on the swatch's row
+ *  applies it to the destination the panel names, the selected frame's
+ *  fill, and marks the row current. */
 async function fillWith(k: Kit, swatch: string): Promise<void> {
-  const field = k.page
-    .locator('[data-property-field="frameFillColor"] select')
+  const row = k.page
+    .locator(
+      `[data-swatches-panel="ready"] [role="option"][aria-label^="${swatch} · "]`,
+    )
     .first();
-  await hover(k, field);
+  await hover(k, row);
   await k.hold(250);
-  await field.selectOption({ label: swatch });
-  await expect(field.locator("option:checked")).toHaveText(swatch);
+  await press(k, row);
+  await expect(row).toHaveAttribute("data-swatch-current", "true");
   await k.hold(300);
 }
 

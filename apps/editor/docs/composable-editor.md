@@ -291,14 +291,16 @@ The six solo profiles become presets: `solo:draw`, `solo:image`, `solo:sheet`, `
 `solo:web` and `solo:data`. `?solo=<name>` keeps working as the URL spelling of `extends:
 "solo:<name>"`, so ADR 213's journeys stay green. New presets:
 
-| Preset          | Bundles                 | Regions                                                                                | Role default |
-| --------------- | ----------------------- | -------------------------------------------------------------------------------------- | ------------ |
-| `full`          | all                     | all, as today                                                                          | `editor`     |
-| `solo:<name>`   | one                     | as the solo profile                                                                    | `editor`     |
-| `template-fill` | those the template uses | `canvas` (no rulers, no title bar), `form` on the right, `actions-bar`, zoom and pages | `filler`     |
-| `form`          | those the template uses | `form` beside a non-interactive preview; `actions-bar`                                 | `filler`     |
-| `viewer`        | those the document uses | `canvas`, page navigation, zoom                                                        | `viewer`     |
-| `author`        | all                     | `full` plus the Template panel (§7.8) and a "preview as filler" switch                 | `author`     |
+| Preset                 | Bundles                                                   | Regions                                                                                | Role default |
+| ---------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------ |
+| `full`                 | all                                                       | all, as today                                                                          | `editor`     |
+| `solo:<name>`          | one                                                       | as the solo profile                                                                    | `editor`     |
+| `template-fill`        | those the template uses                                   | `canvas` (no rulers, no title bar), `form` on the right, `actions-bar`, zoom and pages | `filler`     |
+| `form`                 | those the template uses                                   | `form` beside a non-interactive preview; `actions-bar`                                 | `filler`     |
+| `viewer`               | those the document uses                                   | `canvas`, page navigation, zoom                                                        | `viewer`     |
+| `author`               | all                                                       | `full` plus the Template panel (§7.8) and a "preview as filler" switch                 | `author`     |
+| `embed-anonymous`      | all but `paged.image`, in the order named; no assistant   | all, as `full`                                                                         | `editor`     |
+| `template-constrained` | `paged.publish`, `paged.pdf`, `paged.image`; no assistant | all, as `full`                                                                         | `filler`     |
 
 "Those the template uses" is computed from the document: a template with a sheet frame
 activates `paged.sheet`, and one without does not.

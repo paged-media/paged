@@ -1,0 +1,16 @@
+$ paged read page-delete-consequences doc.paged usp
+--- exit: 0
+--- stdout
+{
+  "kind": "pageDeleteConsequences",
+  "payload": {
+    "bookmarks": 0,
+    "hyperlinkDestinations": 0,
+    "pagesLeft": 0,
+    "pictures": [],
+    "textFrames": 1,
+    "threads": []
+  }
+}
+--- stderr
+(empty)

@@ -1256,11 +1256,13 @@ export function createObjectRegistry(
             ? addressKindOf(parsed)
             : coreKindOf(parsed)
           : addressOrKind;
+      // Copies: the rows are what every write is validated against, so a
+      // caller that changes what it was given must not change them.
       const entry = kinds.get(kind);
-      if (entry) return [...entry.rows.values()];
+      if (entry) return structuredClone([...entry.rows.values()]);
       if (!core) return [];
       await coreReady();
-      return [...rowsOfCore(kind).values()];
+      return structuredClone([...rowsOfCore(kind).values()]);
     },
     async kinds() {
       if (core) await coreReady();

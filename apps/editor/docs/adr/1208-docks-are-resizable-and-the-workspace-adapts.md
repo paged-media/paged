@@ -176,6 +176,20 @@ transient drop destination while a tab is dragged. "Adapt the workspace to the w
 nothing. The Fit menu of the shelf adds "Return to previous view" beside "Fit selection in
 window"; in a manual zoom a resize keeps the document point under the canvas centre, as decided
 above.
+
+## Amendment 2026-12-18: the canvas keeps a floor, and the least essential dock goes first
+
+Step 5 above no longer takes the left dock first by position. A dock becomes a drawer in the order
+of how little it holds of what the user is doing: a dock with no pinned group and no focus first,
+then one with a pinned group, then the one that holds the focus or the active edit; between equals
+the left before the right; a dock the user keeps docked never. "Adapt the workspace to the window"
+off still hides nothing of steps 1 to 4, but a canvas squeezed to no width is no arrangement anyone
+chose: the docks become drawers, in the same order, while the canvas would be narrower than its
+floor (`CANVAS_FLOOR_PX`, 320 px times the font scale). At 1280 × 720 with 200 % zoom (640 CSS px)
+the docks had left the canvas 12 px; both now become drawers and the canvas keeps 508 px. Tests:
+`packages/shell/test/direct-layout/allocator.test.ts`, the 200 % cell of
+`apps/canvas/tests/e2e/direct-layout/menus/release-checks.spec.ts` (RC5, back to the caret).
+
 ## Amendment 2026-12-17: the Focus workspace in the Direct Layout body (the brief's 07.12)
 
 In the Direct Layout body ([ADR 1251](1251-direct-layout-shell.md)) Focus clears the regions the

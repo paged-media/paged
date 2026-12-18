@@ -2452,7 +2452,7 @@ export function activate(host: BundleHost): BundleHandle {
 
   // F1 — the menu bar. 23 commands and, before plugin-api 0.2.33, no
   // route to one: a raster editor's whole vocabulary lived in Cmd+K.
-  const menuSub = contributeMenu(host, command);
+  const menuSub = contributeMenu(host, command, session);
 
   // ADR 323 — the layer stacks as addressable, typed objects (headless:
   // no edit context, no GPU), plus a typed twin of every command above.

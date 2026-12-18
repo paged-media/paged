@@ -48,7 +48,9 @@
 //
 // Escape (ED-1) leaves the text — the caret clears and the host selects
 // the frame that held it with the Selection tool in hand — instead of
-// leaving the caret live for the next key to type into.
+// leaving the caret live for the next key to type into. In a table cell
+// entered from the story that holds the table, Escape leaves the cell
+// first: the story caret it had comes back (the brief's 08.16).
 //
 // TEXT ARRIVES AS INPUT, NOT AS KEYS (F-36, ADR 234). While a caret is in
 // a story, focus sits on the text input surface (TextInputSurface.tsx), a
@@ -214,10 +216,14 @@ export function useTextEditing(ctx: TextEditingContext) {
   // the handler's own writes. A composition remembers the session it began
   // in, and its commit lands only in that one (UXI-TXT-007).
   const caretSessionRef = useRef(0);
+  // The body-text selection the caret had last, while it stays in text:
+  // Escape in a cell of a table in that story returns to it (08.16).
+  const storyCaretRef = useRef<ContentSelection | null>(null);
   useLayoutEffect(() => {
     if (ctx.selection !== selRef.current) caretSessionRef.current += 1;
     selRef.current = ctx.selection;
     leavingRef.current = false;
+    if (!ctx.selection?.cell) storyCaretRef.current = ctx.selection;
   }, [ctx.selection]);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -698,6 +704,12 @@ export function useTextEditing(ctx: TextEditingContext) {
       const left = current();
       leavingRef.current = false;
       if (!left) return;
+      // Out of a cell, back to the story caret it was entered from.
+      const story = storyCaretRef.current;
+      if (left.cell && story && story.storyId === left.storyId) {
+        setSel(story);
+        return;
+      }
       setSel(null);
       latest().onLeaveText?.(left);
     };

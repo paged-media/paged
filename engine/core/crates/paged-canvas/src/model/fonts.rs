@@ -413,6 +413,17 @@ impl CanvasModel {
         )
     }
 
+    /// Engine ADR 1390 — the face `family`/`style` sets in, as a build
+    /// resolves it: the asked face, else a substitute (`substituted`).
+    pub(crate) fn resolve_face(
+        &self,
+        family: &str,
+        style: Option<&str>,
+    ) -> Option<paged_renderer::ResolvedFont> {
+        use paged_renderer::AssetResolver;
+        self.asset_resolver()?.resolve_font_traced(family, style)
+    }
+
     /// The fallback face: what sets text no registered or sourced face
     /// serves.
     pub fn default_font_bytes(&self) -> Option<&bytes::Bytes> {

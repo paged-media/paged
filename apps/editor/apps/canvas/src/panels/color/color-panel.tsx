@@ -17,56 +17,70 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Concept 2 — Color panel: composition chrome (fill picker + tint
-// scrub) + the live MIXER (CMYK/RGB/Lab/HSB channels, hex, gamut
-// warning, ephemeral apply / add-to-swatches).
+// The Fill and stroke picker, `paged.color` (Direct Layout 19.01, 19.05,
+// 19.06, 19.07; editor ADR 1248). The destination comes first: the shell's
+// `ColorDestinationBar`, the line the Swatches browser and the rail share,
+// names where a colour goes (the text or its frame, fill or stroke, or with
+// nothing selected an explicit New object default). Three tabs pick what
+// goes there:
 //
-// Mixer semantics mirror InDesign's Color panel vs Swatches split:
-// "Apply" creates (or reuses) an UNNAMED swatch from the mixed
-// channels and applies its ref to the selection through the same
-// `frameFillColor` colorRef path a swatch click takes — the
-// mixed-selection sentinel + multi-select fan-out come from the
-// binding layer for free. "+ Add to Swatches" promotes the same
-// channels to a named entry via `createSwatch`.
+//   · Color — the mixer (CMYK/RGB/Lab/HSB/Gray channels, hex, gamut
+//     warning, tint). Apply creates an UNNAMED swatch from the mix and
+//     applies its ref to the destination, the same object-model write a
+//     swatch pick takes; Add to Swatches names it (`createSwatch`) and
+//     applies nothing. With nothing selected and no default chosen, Apply
+//     is not offered: the destination line says why.
+//   · Harmony (19.05; was the Color wheel panel, `paged.color-wheel`):
+//     `harmony-tab.tsx`.
+//   · Gradients (19.07; was the Gradients panel, `paged.gradients`), with a
+//     gradient's shared definition behind Edit gradient… (19.06; was the
+//     Gradient options panel, `paged.gradient-options`): `gradients-tab.tsx`
+//     and `gradient-definition.tsx`.
 //
-// W2.5 (2026-06-07) — document-default write. With NOTHING selected
-// (`frameFillColor` has no commit path), Apply writes the created
-// swatch as the DOCUMENT DEFAULT fill via `setDocumentDefaults`
-// (whole-triple, not undoable) — matching InDesign's "set the default
-// fill when no object is selected" behaviour. The panel reads the
-// current default off `documentMeta()` so the readout reflects it.
+// Color, Stroke and Swatches are dock tabs of the first paint, so Harmony
+// and Gradients load the first time one opens: `lazy()` under a Suspense
+// boundary that is there from the first paint, the switch a transition (the
+// current tab stays until the next has loaded). Once open, a tab stays
+// mounted while hidden and keeps its state.
 //
-// ADR 323 — the fill + tint fields are migrated `PropertyField`s
-// (color.composition.ts: the fill keeps its swatch collection select).
-// The mixer's Apply writes through `host.objects` too: the selection's
-// `frameFillColor`, or — with nothing selected — the document's
-// `doc.defaultFillColor` virtual path (the same `setDocumentDefaults`
-// op, the other two defaults preserved by the core seam).
+// WP4.10 — over an edit context whose colours are its own (paged.image's
+// foreground and background), the Color tab is two wells and the mixer on
+// the active one, every commit written to the owner as an RGB colour; no
+// document swatch is minted for it.
 //
 // WP7.2 — the PAINT TARGET (shell `tools/paint-target.ts`). While a tool
-// has coloured parts of an object selected — the Mesh tool's mesh
-// points, the Gradient tool's freeform points — it sets a target in the
-// editor's scope; the panel reads it through `usePaintTarget` and the
-// mixer's Apply colours those parts through `target.apply` (one
-// mutation, one undo step) instead of writing the fill. The panel knows
-// nothing of meshes: the target carries its label and its write.
+// has coloured parts of an object selected (the Mesh tool's mesh points,
+// the Gradient tool's freeform points) it sets a target in the editor's
+// scope; the mixer's Apply then colours those parts through
+// `target.apply` (one mutation, one undo step) instead of the destination.
 
-import { useEffect, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 
 import {
   CatalogRegistryProvider,
+  ColorDestinationBar,
   CompositionRenderer,
   useBindingProviderHost,
-  useCockpitActions,
   useCanvasClient,
-  useObjectBinding,
+  useColorDestination,
   useDocumentMeta,
   usePaintTarget,
   useProviderProperty,
   writeSelectionProperty,
+  type ColorDestination,
   type PaintColor,
+  type PaintTarget,
   type ProvidedProperty,
 } from "@paged-media/shell";
+import { Tab, TabList, TabPanel } from "@paged-media/panel-kit";
 import { ColorMixer, hexToRgb, type MixerValue } from "@paged-media/ui";
 import type {
   ColorPreview,
@@ -81,15 +95,33 @@ import { colorComposition } from "./color.composition";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.colorPanel", {
-  noSelection: "No selection — Apply sets the document default fill.",
-  openColorWheel: "Open color wheel",
+  tabs: "Fill and stroke picker",
+  colorTab: "Color",
+  harmonyTab: "Harmony",
+  gradientsTab: "Gradients",
   newSwatch: "New swatch",
   fillWell: "Fill",
   strokeWell: "Stroke",
   rawWells:
     "The fill and stroke wells are this content's own colors (in an image: the foreground and background). A swatch click sets the fill, Alt-click the stroke.",
   paintTarget: "Apply colors the selection: {target}.",
+  loading: "Loading…",
 });
+
+const HarmonyTab = lazy(() =>
+  import("./harmony-tab").then((m) => ({ default: m.HarmonyTab })),
+);
+const GradientsTab = lazy(() =>
+  import("./gradients-tab").then((m) => ({ default: m.GradientsTab })),
+);
+
+export type PickerTab = "color" | "harmony" | "gradients";
+const TABS: readonly PickerTab[] = ["color", "harmony", "gradients"];
+const TAB_LABEL = {
+  color: M.colorTab,
+  harmony: M.harmonyTab,
+  gradients: M.gradientsTab,
+} as const;
 
 /** The mixer's colour as a paint-target colour: the tint folded into the
  *  ink channels (CMYK, Gray), which is what a tint of them is. */
@@ -114,29 +146,141 @@ function rawColour(p: ProvidedProperty): SwatchColorSpec | null {
   return v.type === "swatchColor" ? v.value : null;
 }
 
-const FILL_BINDING = {
-  value: { scope: "element" as const, path: "frameFillColor" },
-  docDefault: { path: "defaultFillColor", targets: ["doc"] as const },
-};
-
-function unwrapColorRef(v: Value | null): string | null {
-  if (!v) return null;
-  if (v.type !== "colorRef") return null;
-  return (v.value as string | null) ?? null;
+/** What the picker writes to, in one word (`data-target`). */
+function targetWord(
+  destination: ColorDestination,
+  paintTarget: PaintTarget | null,
+  raw: boolean,
+): string {
+  if (paintTarget) return "paint-target";
+  if (raw) return "edit-context";
+  if (
+    destination.target === "defaultFill" ||
+    destination.target === "defaultStroke"
+  )
+    return "document-default";
+  return destination.context === "none" ? "none" : "selection";
 }
 
 export function ColorPanel() {
+  const strings = useStrings();
   const fillOwn = useProviderProperty("frameFillColor", SELECTION);
   const strokeOwn = useProviderProperty("frameStrokeColor", SELECTION);
   const rawFill = rawColour(fillOwn);
-  if (rawFill) {
-    return <RawColourWells fill={rawFill} stroke={rawColour(strokeOwn)} />;
-  }
-  return <DocumentColourPanel />;
+  const destination = useColorDestination();
+  const paintTarget = usePaintTarget();
+  const [tab, setTab] = useState<PickerTab>("color");
+  // The lazy tabs mount the first time they open and then stay.
+  const [opened, setOpened] = useState<ReadonlySet<PickerTab>>(
+    () => new Set<PickerTab>(["color"]),
+  );
+  const [, startTransition] = useTransition();
+  const choose = (next: PickerTab) =>
+    startTransition(() => {
+      setTab(next);
+      setOpened((prev) => (prev.has(next) ? prev : new Set([...prev, next])));
+    });
+
+  // After a save or an apply in a tab, the focus goes back to the
+  // destination's active control (Direct Layout 19.05).
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const returnFocus = () => {
+    const root = rootRef.current;
+    const control =
+      root?.querySelector<HTMLElement>(
+        '[data-color-destination-bar] [aria-pressed="true"][data-color-destination="fill"], [data-color-destination-bar] [aria-pressed="true"][data-color-destination="stroke"]',
+      ) ?? root?.querySelector<HTMLElement>('[role="tab"][aria-selected]');
+    control?.focus();
+  };
+
+  const tabId = (t: PickerTab) => `color-picker-tab-${t}`;
+  return (
+    <div
+      ref={rootRef}
+      className="p-3 flex flex-col gap-3"
+      data-color-panel="ready"
+      data-color-picker-tab={tab}
+      data-target={targetWord(destination, paintTarget, rawFill !== null)}
+    >
+      {rawFill === null && <ColorDestinationBar destination={destination} />}
+      <TabList
+        label={strings.t(M.tabs)}
+        className="flex gap-1"
+        data-color-picker-tabs=""
+      >
+        {TABS.map((t) => (
+          <Tab
+            key={t}
+            id={tabId(t)}
+            selected={tab === t}
+            data-color-picker-tab-button={t}
+            onClick={() => choose(t)}
+            className="text-xs px-2 py-1 rounded border-0 cursor-pointer"
+            style={{
+              background: tab === t ? "var(--pg-selected-ref)" : "transparent",
+              color:
+                tab === t
+                  ? "var(--pg-selected-ref-fg)"
+                  : "var(--pg-text-primary)",
+            }}
+          >
+            {strings.t(TAB_LABEL[t])}
+          </Tab>
+        ))}
+      </TabList>
+      <TabPanel
+        selected={tab === "color"}
+        labelledBy={tabId("color")}
+        data-color-picker-view="color"
+      >
+        {rawFill ? (
+          <RawColourWells fill={rawFill} stroke={rawColour(strokeOwn)} />
+        ) : (
+          <DocumentColourMixer
+            destination={destination}
+            paintTarget={paintTarget}
+          />
+        )}
+      </TabPanel>
+      <Suspense
+        fallback={
+          <div className="text-xs" data-panel-loading="" aria-busy="true">
+            {strings.t(M.loading)}
+          </div>
+        }
+      >
+        {opened.has("harmony") && (
+          <TabPanel
+            selected={tab === "harmony"}
+            labelledBy={tabId("harmony")}
+            data-color-picker-view="harmony"
+          >
+            <HarmonyTab
+              destination={destination}
+              ownColours={rawFill !== null}
+              returnFocus={returnFocus}
+            />
+          </TabPanel>
+        )}
+        {opened.has("gradients") && (
+          <TabPanel
+            selected={tab === "gradients"}
+            labelledBy={tabId("gradients")}
+            data-color-picker-view="gradients"
+          >
+            <GradientsTab
+              destination={destination}
+              ownColours={rawFill !== null}
+            />
+          </TabPanel>
+        )}
+      </Suspense>
+    </div>
+  );
 }
 
 /**
- * WP4.10 — the Color panel over an edit context whose colours are its own
+ * WP4.10 — the Color tab over an edit context whose colours are its own
  * (paged.image's foreground / background): two wells, the mixer on the
  * active one, every commit written to the owner as an RGB colour. A CMYK
  * or Lab edit is resolved through the document's colour management
@@ -192,11 +336,7 @@ function RawColourWells({
       : "transparent";
 
   return (
-    <div
-      className="p-3 flex flex-col gap-3"
-      data-color-panel="ready"
-      data-target="edit-context"
-    >
+    <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2" role="group">
         {(["fill", "stroke"] as const).map((w) => (
           <button
@@ -256,41 +396,43 @@ function specToMixer(c: SwatchColorSpec): MixerValue {
   };
 }
 
-function DocumentColourPanel() {
-  const cockpitActions = useCockpitActions();
+/** The Color tab over the document's colours: the Fill and Tint fields,
+ *  the mixer, and the destination's colour as the engine resolves it. */
+function DocumentColourMixer({
+  destination,
+  paintTarget,
+}: {
+  destination: ColorDestination;
+  paintTarget: PaintTarget | null;
+}) {
   const strings = useStrings();
   const client = useCanvasClient();
-  const resolved = {
-    value: useObjectBinding(FILL_BINDING.value),
-    docDefault: useObjectBinding(FILL_BINDING.docDefault),
-  };
   const meta = useDocumentMeta();
-  const paintTarget = usePaintTarget();
-  // W2.5 — with nothing selected the binding has no commit path; the
-  // panel then targets the document-default fill instead.
-  const hasSelection = resolved.value.onCommit != null;
-  const docDefaultFill = meta?.defaultFillColor ?? null;
-  // The readout reflects the selection's fill when one exists, else the
-  // document default.
-  const fillRef = hasSelection
-    ? unwrapColorRef(resolved.value.value)
-    : docDefaultFill;
-  // Mixer state — local channel values being authored. Seeds from
-  // a neutral default; deliberately NOT slaved to the selection's
-  // swatch (the mixer authors a NEW colour; the readout below
-  // reflects the applied one).
+  // The readout: the destination's colour, or with no destination the
+  // document's default fill.
+  const shownRef =
+    destination.target !== null
+      ? destination.value
+      : (meta?.defaultFillColor ?? null);
+  // Mixer state — local channel values being authored. Seeds from a
+  // neutral default; deliberately NOT slaved to the selection's swatch
+  // (the mixer authors a NEW colour; the readout below reflects the
+  // applied one), so a draft survives a change of selection.
   const [mix, setMix] = useState<MixerValue>({
     space: "CMYK",
     value: [0, 0, 0, 100],
     tint: 100,
   });
+  // The destination's write as it is when the swatch has been created: a
+  // selection that changed meanwhile is the one the user sees.
+  const applyRef = useRef(destination.apply);
+  useLayoutEffect(() => {
+    applyRef.current = destination.apply;
+  });
 
-  // Ephemeral apply: create an unnamed swatch from the channels and
-  // apply its ref. With a selection it commits through the SAME
-  // `frameFillColor` path a swatch pick takes; with NOTHING selected
-  // (W2.5) it writes the swatch as the document-default fill via
-  // `setDocumentDefaults` (whole-triple — the other two members are
-  // preserved from the current meta).
+  // Ephemeral apply: create an unnamed swatch from the channels and apply
+  // its ref to the destination, through the same object-model write a
+  // swatch pick takes (one batch over a multi-selection).
   const applyMix = (v: MixerValue) => {
     if (paintTarget) {
       void paintTarget.apply(mixerToPaint(v)).catch(() => {});
@@ -310,24 +452,14 @@ function DocumentColourPanel() {
     void client
       .mutate({ op: "createSwatch", args: { spec } })
       .then(async () => {
-        // The created swatch is the newest entry; resolve its id
-        // from the collection (createSwatch doesn't echo createdId
-        // — swatches aren't elements).
+        // The created swatch is the newest entry; resolve its id from the
+        // collection (createSwatch doesn't echo createdId — swatches
+        // aren't elements).
         const swatches = await client.collection<{ selfId: string }>(
           "swatches",
         );
         const last = swatches[swatches.length - 1];
-        if (!last) return;
-        if (hasSelection) {
-          resolved.value.onCommit?.({ type: "colorRef", value: last.selfId });
-        } else {
-          // W2.5 — no selection: write the document-default fill; the
-          // core seam preserves the existing stroke/weight defaults.
-          resolved.docDefault.onCommit?.({
-            type: "colorRef",
-            value: last.selfId,
-          });
-        }
+        if (last) applyRef.current?.(last.selfId);
       })
       .catch(() => {});
   };
@@ -341,19 +473,10 @@ function DocumentColourPanel() {
       .catch(() => {});
   };
 
+  const canApply = paintTarget !== null || destination.apply !== null;
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
-      <div
-        className="p-3 flex flex-col gap-3"
-        data-color-panel="ready"
-        data-target={
-          paintTarget
-            ? "paint-target"
-            : hasSelection
-              ? "selection"
-              : "document-default"
-        }
-      >
+      <div className="flex flex-col gap-3">
         {paintTarget ? (
           <div
             className="text-[11px]"
@@ -362,14 +485,6 @@ function DocumentColourPanel() {
           >
             {strings.t(M.paintTarget, { target: paintTarget.label })}
           </div>
-        ) : !hasSelection ? (
-          <div
-            className="text-[11px]"
-            style={{ color: "var(--pg-muted-fg)" }}
-            data-doc-default-hint
-          >
-            {strings.t(M.noSelection)}
-          </div>
         ) : null}
         <CompositionRenderer composition={colorComposition(strings)} />
         {/* Concept 2 — the mixer (expert child; hybrid pattern). */}
@@ -377,28 +492,18 @@ function DocumentColourPanel() {
           <ColorMixer
             value={mix}
             onChange={setMix}
-            onApply={applyMix}
+            onApply={canApply ? applyMix : undefined}
             onAddSwatch={addSwatch}
           />
         </div>
-        {/* Panel-gallery pass — hand off to the colour wheel (the
-            harmony-palette author; same swatch pipeline). */}
-        <button
-          type="button"
-          data-open-color-wheel
-          onClick={() => cockpitActions.openPanel?.("paged.color-wheel")}
-          className="text-xs text-left text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
-        >
-          {strings.t(M.openColorWheel)}
-        </button>
-        <AppliedColour swatchId={fillRef} />
+        <AppliedColour swatchId={shownRef} />
       </div>
     </CatalogRegistryProvider>
   );
 }
 
 /**
- * The applied colour's readout: the swatch the selection's fill (or the
+ * The applied colour's readout: the swatch the destination (or the
  * document default) names, as the engine resolves it. Read again on every
  * change of the document — a script or a gesture recolours the swatch as
  * surely as a panel does.
@@ -412,9 +517,15 @@ export function AppliedColour({ swatchId }: { swatchId: string | null }) {
     if (!swatchId) return;
     let cancelled = false;
     const read = () =>
-      void client.colorPreview(swatchId).then((p) => {
-        if (!cancelled) setPreview(p);
-      });
+      void client.colorPreview(swatchId).then(
+        (p) => {
+          if (!cancelled) setPreview(p);
+        },
+        () => {
+          // A gradient or an id the engine cannot preview has no readout.
+          if (!cancelled) setPreview(null);
+        },
+      );
     read();
     const off = onDocumentChange(client, read);
     return () => {

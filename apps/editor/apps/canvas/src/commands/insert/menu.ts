@@ -32,11 +32,11 @@ import {
   PAGED_INSERT_TEXT_FRAME,
 } from "./ids";
 import { insertApplies } from "./guards";
-import { deletePageApplies, insertAfterLabel } from "./pages";
+import { deletePageApplies, deletePagesLabel, insertAfterLabel } from "./pages";
 import { PLUGIN_INSERT_COMMANDS, pluginInsert } from "./plugin-inserts";
 
 /** Menu projection. The inserts sit in Insert (the brief's 08.03); Place
- *  image… in File and in Insert; "Add page" and "Delete page" in Layout.
+ *  image… in File and in Insert; "Add page" and "Delete pages…" in Layout.
  *  Each item carries the same `when` as its command so the menu greys
  *  where the palette hides. */
 
@@ -58,9 +58,11 @@ export const INSERT_MENU_ITEMS: RouteContribution[] = [
     labelFor: insertAfterLabel,
   }),
   placed(PAGED_INSERT_APPEND_PAGE, { when: insertApplies }),
-  // Direct Layout 18.18 — unavailable in a one-page document.
+  // Direct Layout 18.18 — unavailable in a one-page document; 08.06 —
+  // "Delete pages 6–7…": the row names the pages it acts on.
   placed(PAGED_INSERT_DELETE_PAGE, {
     when: (state) => insertApplies(state) && deletePageApplies(state),
+    labelFor: deletePagesLabel,
   }),
   ...PLUGIN_INSERT_COMMANDS.map((command) =>
     placed(command, { when: pluginInsert(command) }),

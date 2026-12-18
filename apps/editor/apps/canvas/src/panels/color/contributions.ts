@@ -22,11 +22,7 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { ThemePanel } from "../lazy-panels";
 import { ColorPanel } from "./color-panel";
-import { ColorSettingsPanel } from "./color-settings-panel";
-import { ColorWheelPanel } from "./color-wheel-panel";
-import { GradientsPanel } from "./gradients-panel";
 import { InkManagerPanel } from "./ink-manager-panel";
 import { SwatchesPanel } from "./swatches-panel";
 import { t } from "@paged-media/strings";
@@ -39,24 +35,6 @@ export const COLOR_PANELS = {
       return t(M.inkManager);
     },
     component: InkManagerPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
-  theme: {
-    id: "paged.theme",
-    get title() {
-      return t(M.theme);
-    },
-    component: ThemePanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
-  colorSettings: {
-    id: "paged.color-settings",
-    get title() {
-      return t(M.colorSettings);
-    },
-    component: ColorSettingsPanel,
     defaultDock: "right",
     defaultGroup: "styles",
   },
@@ -87,45 +65,31 @@ export const COLOR_PANELS = {
     defaultGroup: "styles",
   },
   color: {
-    // SDK Phase 5 (v1 sweep) — Color editor. Fill swatch picker
-    // + fill tint scrub. Complements Swatches (the palette
-    // browser) per `docs/archive/editor/panel-catalog.md` §6
-    // Tier 2b. CMYK/RGB sliders are v2.
+    // The Fill and stroke picker (Direct Layout 19.01, 19.05, 19.06,
+    // 19.07): the colour destination, then the Color, Harmony and
+    // Gradients tabs, a gradient's shared definition a drawer of the
+    // last. The Color wheel, Gradients and Gradient options panels it
+    // replaced are retired by id (`deprecated-ids.json`); the finder
+    // knows their names.
     id: "paged.color",
     get title() {
       return t(M.color);
     },
+    get aliases() {
+      return [
+        ...new Set([
+          "Fill and stroke",
+          "Color wheel",
+          "Harmony",
+          "Gradients",
+          "Gradient options",
+          t(M.colorWheel),
+          t(M.gradients),
+          t(M.gradientOptions),
+        ]),
+      ];
+    },
     component: ColorPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
-  colorWheel: {
-    // Panel-gallery pass — the colour wheel (brand kit
-    // color-wheel.jsx, fully live). HSV wheel + value track,
-    // HEX/RGB/CMYK/HSL synced fields, colour-theory harmonies;
-    // "Add to Swatches" lands the palette as real swatches via
-    // one batched createSwatch (single undo). Also reachable
-    // from the Color panel.
-    id: "paged.color-wheel",
-    get title() {
-      return t(M.colorWheel);
-    },
-    component: ColorWheelPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-    icon: "panel-color",
-  },
-  gradients: {
-    // SDK Phase 5 (v1 sweep) — Gradients. Direct twin of Swatches
-    // but reading documentCollection:gradients. Both gradients
-    // and swatches commit through the same FrameFillColor apply
-    // arm (Value::ColorRef payload carrying either a Swatch or
-    // Gradient self_id).
-    id: "paged.gradients",
-    get title() {
-      return t(M.gradients);
-    },
-    component: GradientsPanel,
     defaultDock: "right",
     defaultGroup: "styles",
   },

@@ -472,6 +472,7 @@
   "image.command.colorize": "Einfärben (Bild)",
   "image.command.commitImageEditsToTheDocument": "Bildbearbeitungen in das Dokument übernehmen",
   "image.command.backToFrame": "Zurück zum Rahmen",
+  "image.command.backToFramePending": "Ihre nicht gespeicherten Pixeländerungen werden in das Bild übernommen, als ein Schritt im Verlauf des Dokuments.",
   "image.command.contentAwareFill": "Inhaltsbasierte Füllung",
   "image.command.contentAwareFillWorkspace": "Inhaltsbasierte Füllung … (Arbeitsbereich)",
   "image.command.contentAwareScale": "Inhaltsbasiert skalieren …",

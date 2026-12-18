@@ -42,8 +42,10 @@ use paged_canvas::{
 };
 
 mod byte_lane;
+mod reads;
 use byte_lane::detach_reply_bytes;
 mod package;
+use WorkerToMainKind as K;
 
 /// Wall-clock source for the `rebuild_ms` instrumentation. On wasm this
 /// is `js_sys::Date::now`; native tests pass a deterministic stub. The
@@ -2255,23 +2257,18 @@ impl WorkerCore {
                 };
                 WorkerToMainKind::Previewed(model.preview(&query))
             }
-            // v91 (engine ADR 1389) — where properties' values come from.
-            MainToWorkerKind::RequestProvenance(query) => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                WorkerToMainKind::Provenance(model.provenance(&query))
+            // v91 (engine ADR 1389) — where properties' values come from, a
+            // style's reach and a change's dry run; v92 (engine ADR 1390) the
+            // lookups and a page removal's consequences.
+            MainToWorkerKind::RequestProvenance(q) => {
+                self.read(|m| K::Provenance(m.provenance(&q)))
             }
-            // v91 (engine ADR 1389) — a style's reach and a change's dry run.
-            MainToWorkerKind::RequestStyleImpact(query) => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                WorkerToMainKind::StyleImpact(Box::new(model.style_impact(&query)))
+            MainToWorkerKind::RequestStyleImpact(q) => {
+                self.read(|m| K::StyleImpact(Box::new(m.style_impact(&q))))
+            }
+            MainToWorkerKind::RequestLookup(q) => self.read(|m| K::Lookup(Box::new(m.lookup(&q)))),
+            MainToWorkerKind::RequestPageDeleteConsequences { page_ids } => {
+                self.read(|m| K::PageDeleteConsequences(m.page_delete_consequences(&page_ids)))
             }
             // v91 (engine ADR 1389) — a progressive load cancelled while it
             // composes: the provisional document goes, as a replaced one

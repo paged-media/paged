@@ -35,7 +35,10 @@ import { defineMessages } from "@paged-media/strings";
 
 import { PAGED_FILE_PRINT } from "../app/print-pdf";
 import { PACKAGE_COMMAND } from "../app/package/package-command";
-import { PAGED_FILE_PUBLICATION_SETUP } from "../app/publication-setup/publication-setup-command";
+import {
+  PAGED_FILE_PUBLICATION_SETUP,
+  PAGED_LAYOUT_MARGINS_COLUMNS,
+} from "../app/publication-setup/publication-setup-command";
 import { CREATE_GUIDES_COMMAND } from "../panels/pages/create-guides-dialog";
 
 // The words of this file's menu rows; the shell's menu bar shows each
@@ -101,7 +104,7 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   //    now, as the Type menu's rows do. Create guides… (rows and columns
   //    of guides in one step) was a seam until its dialog landed
   //    (panels/pages/create-guides-dialog.tsx, Direct Layout DG).
-  panel("paged.margins-columns"),
+  placed(PAGED_LAYOUT_MARGINS_COLUMNS),
   panel("paged.guides"),
   placed(CREATE_GUIDES_COMMAND),
   panel("paged.section-options"),
@@ -136,7 +139,7 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   panel("paged.models"),
   panel("paged.control", "settings"),
   panel("paged.keyboard-shortcuts", "settings"),
-  panel("paged.document-setup", "settings"),
+  placed(PAGED_FILE_PUBLICATION_SETUP, {}, "settings"),
   // ── File, Object, Layout ── the panels the brief's 08.01, 08.04 and
   //    08.06 open from their menus.
   panel("paged.export-center"),
@@ -144,7 +147,7 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   panel("paged.frame-fitting"),
   panel("paged.text-wrap"),
   panel("paged.master-pages"),
-  panel("paged.document-setup"),
+  placed(PAGED_FILE_PUBLICATION_SETUP, {}, "layout"),
   // ── Help ▸ Diagnostics ── (08.10): the journal and the activity log.
   panel("paged.journal"),
   panel("paged.problems"),

@@ -106,8 +106,12 @@ export function unlaidRows(
   rows: readonly ShellPropertySchema[],
   sections: readonly SectionSpec[],
   family?: string,
+  elsewhere: readonly string[] = [],
 ): ShellPropertySchema[] {
-  const laid = new Set(sections.flatMap((s) => s.fields.map((f) => f.path)));
+  const laid = new Set([
+    ...sections.flatMap((s) => s.fields.map((f) => f.path)),
+    ...elsewhere,
+  ]);
   return rows.filter((r) => {
     if (laid.has(r.path) || LABEL_SKIP.has(r.path)) return false;
     if (r.access === "readOnly" || r.access === "derived") return false;
@@ -127,6 +131,7 @@ export function SchemaSections({
   sections,
   family,
   more: withMore = true,
+  elsewhere,
   testId,
 }: {
   /** The addresses every field writes (one = `set`, several = one batch).
@@ -140,12 +145,15 @@ export function SchemaSections({
   /** List the rows no section lays out under "More" (default true; off
    *  while a search narrows the sections). */
   more?: boolean;
+  /** Paths another surface lays out: never under "More". */
+  elsewhere?: readonly string[];
   testId?: string;
 }) {
   const strings = useStrings();
   const schemaKind = targets?.[0] ?? kindProp;
   const rows = useSchemaRows(schemaKind ?? null);
-  const more = targets && withMore ? unlaidRows(rows, sections, family) : [];
+  const more =
+    targets && withMore ? unlaidRows(rows, sections, family, elsewhere) : [];
   return (
     <div
       data-schema-sections={testId ?? ""}

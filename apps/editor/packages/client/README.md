@@ -294,6 +294,23 @@ copy take, `Instructions.txt`, `<name> Report.txt`) with its bytes, and the
 report. The engine decides the package; the caller writes its files. The
 files' bytes travel as one buffer, each file a slice of it.
 
+## Lookups (protocol 92)
+
+`lookup(query)` asks one of the direct editor's lookups (engine ADR 1390);
+`query.kind` names it and the answer's `kind` says which: `glyphCoverage`
+(the characters a face has no glyph for), `numbering` (a range's list,
+level and label per paragraph), `table` (rows, columns, header and footer
+rows, and per cell its span, cell style, region cell style and overrides),
+`conditionUsage`, `swatchUsage` (per swatch and gradient its uses by page
+items, text, styles and gradient stops) and `textFields` (the variables,
+fields and placeholders in the text, each at its field address).
+`pageDeleteConsequences(pageIds)` answers what deleting pages takes with it:
+the pages left, the text frames and pictures on them, each thread the
+removal breaks and the page its text goes on to, and the bookmarks and
+hyperlink destinations on the pages. Both are reads. `StorySummary` carries
+`excerpt`, `frames` and `pages`; a find hit its `pageId`, `frameId` and
+`skip` (why a change would pass it by).
+
 ## The catalog
 
 `api-catalog.json`, shipped in this package, is the machine-readable

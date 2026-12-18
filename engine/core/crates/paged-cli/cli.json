@@ -8538,6 +8538,358 @@
           "longAbout": null,
           "name": "explain",
           "subcommands": []
+        },
+        {
+          "about": "The direct editor's lookups (engine ADR 1390): a glyph coverage, a range's numbering, a table's shape, condition, swatch and gradient use, the text fields and variables",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "One JSON line instead of an indented block",
+              "long": "compact",
+              "name": "compact",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COMPACT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The query, as JSON: `{\"kind\":\"table\",\"tableId\":\"u12\"}`, `{\"kind\":\"conditionUsage\"}`, `{\"kind\":\"glyphCoverage\",\"family\": \"Minion Pro\",\"text\":\"ſ\"}`, …",
+              "long": null,
+              "name": "query",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "QUERY"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "lookup",
+          "subcommands": []
+        },
+        {
+          "about": "What deleting pages takes with it (engine ADR 1390): the threads it breaks, the frames and pictures on the pages, their bookmarks and hyperlink destinations. Nothing is deleted",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "One JSON line instead of an indented block",
+              "long": "compact",
+              "name": "compact",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COMPACT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The pages' ids",
+              "long": null,
+              "name": "pages",
+              "positional": true,
+              "repeatable": true,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PAGES"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "page-delete-consequences",
+          "subcommands": []
         }
       ]
     },
@@ -24014,5 +24366,5 @@
       ]
     }
   ],
-  "protocol": 91
+  "protocol": 92
 }

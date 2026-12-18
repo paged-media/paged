@@ -17,25 +17,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// SDK Phase 5 (named sweep) — Gradients panel as a declarative
-// composition.
+// The Gradients tab's placement fields (Direct Layout 19.07): the applied
+// gradient's angle and length on the selected objects, the fill's or the
+// stroke's, as schema-driven `PropertyField`s (ADR 323: reads and writes go
+// through `host.objects`, one batch over a multi-selection, one undo step;
+// each field offers "Bind to data…" with its badge). Core answers them for
+// any frame; they show an effect only while that paint is a gradient.
 //
-// Direct twin of `swatches.composition.ts`. IDML treats gradients
-// as named entries in the same `Graphic` palette (via
-// `<Gradient Self="Gradient/...">`); a frame's `FillColor`
-// attribute can carry either a `Swatch/*` or `Gradient/*` self_id
-// — both flow through the same `FrameFillColor` apply arm and
-// `Value::ColorRef` write. So the only thing different from the
-// Swatches panel is the bound collection.
-//
-// Reads:  `documentCollection:gradients`
-// Writes: `selectionProperty:frameFillColor` (ColorRef payload
-//         carrying a `Gradient/<self_id>`), `frameGradientFillAngle`,
-//         `frameGradientFillLength`
+// Each placement is the object's own: a shared gradient's definition
+// (`gradient:<id>`, the stops) is not touched here. A length is measured
+// from the start, which a length entry leaves where it is: the axis grows
+// or shrinks at its far end.
 
 import type { CompositionNode } from "@paged-media/catalog";
 import {
-  PAGED_INPUT_COLLECTION_SELECT,
   PAGED_INPUT_LENGTH,
   PAGED_INPUT_NUMERIC_SCRUB,
   PAGED_LAYOUT_SECTION,
@@ -44,41 +39,33 @@ import {
 import { defineMessages, type Strings } from "@paged-media/strings";
 
 const M = defineMessages("app.gradientsComposition", {
-  gradients: "Gradients",
-  fill: "Fill",
+  placement: "On this object",
   angle: "Angle",
   length: "Length",
 });
 
-// ADR 323 — every live field is a schema-driven `PropertyField`: the
-// type comes from the target's schema row, reads/writes go through
-// `host.objects` (one batch = one undo step over a multi-selection), and
-// each field offers "Bind to data…" with a binding badge. Seams stay seams.
-export function gradientsComposition(strings: Strings): CompositionNode {
+/** The placement paths of the fill and of the stroke. */
+export const PLACEMENT_PATHS = {
+  fill: {
+    angle: "frameGradientFillAngle",
+    length: "frameGradientFillLength",
+  },
+  stroke: {
+    angle: "frameGradientStrokeAngle",
+    length: "frameGradientStrokeLength",
+  },
+} as const;
+
+export function placementComposition(
+  strings: Strings,
+  well: "fill" | "stroke",
+): CompositionNode {
+  const paths = PLACEMENT_PATHS[well];
   return asPropertyFields({
     catalogId: PAGED_LAYOUT_SECTION,
-    props: { title: strings.t(M.gradients) },
+    props: { title: strings.t(M.placement) },
     bindings: {},
     children: [
-      {
-        catalogId: PAGED_INPUT_COLLECTION_SELECT,
-        props: {
-          label: strings.t(M.fill),
-          collectionName: "gradients",
-          valueType: "colorRef",
-        },
-        bindings: {
-          value: {
-            kind: "selectionProperty",
-            scope: "element",
-            path: "frameFillColor",
-          },
-        },
-      },
-      // The applied gradient's direction and reach on this object — the
-      // rows paged.draw's separate "Vector fill" panel carried (merged
-      // here). Core answers them for any frame; they only show an effect
-      // while the fill is a gradient.
       {
         catalogId: PAGED_INPUT_NUMERIC_SCRUB,
         props: { label: strings.t(M.angle), suffix: "°" },
@@ -86,7 +73,7 @@ export function gradientsComposition(strings: Strings): CompositionNode {
           value: {
             kind: "selectionProperty",
             scope: "element",
-            path: "frameGradientFillAngle",
+            path: paths.angle,
           },
         },
       },
@@ -97,7 +84,7 @@ export function gradientsComposition(strings: Strings): CompositionNode {
           value: {
             kind: "selectionProperty",
             scope: "element",
-            path: "frameGradientFillLength",
+            path: paths.length,
           },
         },
       },

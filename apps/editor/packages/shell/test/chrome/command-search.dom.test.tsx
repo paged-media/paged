@@ -204,10 +204,77 @@ describe("result rows (MN-2)", () => {
       if (!found) throw new Error("no why row");
       return found;
     });
-    expect(el.getAttribute("aria-disabled")).toBe("true");
+    // Greyed, not disabled: the arrows and a screen reader reach it.
+    expect(el.getAttribute("aria-disabled")).not.toBe("true");
+    expect(el.hasAttribute("data-palette-greyed")).toBe(true);
     expect(el.querySelector("[data-palette-why]")?.textContent).toBe(
       "Does not apply here.",
     );
+  });
+
+  test("the keyboard reaches a greyed row: Enter runs nothing, Shift+Enter shows it in the menu", async () => {
+    const asked: MenuRevealRequest[] = [];
+    const door = menuRevealOf(scope()).register((req) => {
+      asked.push(req);
+      return true;
+    });
+    try {
+      mount((r) => {
+        r.menus.register({
+          command: "t.needs",
+          path: "Object/Align",
+          label: "Align left edges",
+        });
+        // One that runs, ranked above the greyed row.
+        r.commands.register({
+          id: "t.leftIndent",
+          title: "Align left indent",
+          category: "Type",
+          handler: () => void ran.push("t.leftIndent"),
+        });
+      });
+      open();
+      const field = await type("align left");
+      const el = await waitFor(() => {
+        const found = row("why t.needs");
+        if (!found) throw new Error("no why row");
+        return found;
+      });
+      // The arrows walk onto it (cmdk skips only aria-disabled rows): the
+      // runnable row leads, the greyed one follows.
+      await waitFor(() =>
+        expect(shown()).toEqual(["t.leftIndent", "why t.needs"]),
+      );
+      act(() => {
+        fireEvent.keyDown(field, { key: "ArrowDown" });
+      });
+      expect(el.getAttribute("aria-selected")).toBe("true");
+      // Its description is the footer's hint: how to reach Show in menu.
+      await waitFor(() =>
+        expect(
+          document.getElementById(el.getAttribute("aria-describedby") ?? "")
+            ?.textContent ?? "",
+        ).toContain("Show in menu"),
+      );
+      act(() => {
+        fireEvent.keyDown(field, { key: "Enter" });
+      });
+      await settle();
+      expect(ran).toEqual([]);
+      expect(asked).toEqual([]);
+      expect(document.body.querySelector("[cmdk-input]")).not.toBeNull();
+      act(() => {
+        fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+      });
+      await waitFor(() => expect(asked).toHaveLength(1));
+      expect(asked[0]).toEqual({
+        command: "t.needs",
+        within: ["Object", "Align"],
+      });
+      expect(ran).toEqual([]);
+    } finally {
+      door.dispose();
+    }
   });
 
   test('"Show in menu" asks the menu bar for the row once the palette is closed, and runs nothing', async () => {
@@ -308,7 +375,8 @@ describe("search providers (MN-2)", () => {
     });
     expect(row("search:t.fields:hidden")).toBeNull();
     const why = row("search:t.fields:why")!;
-    expect(why.getAttribute("aria-disabled")).toBe("true");
+    expect(why.getAttribute("aria-disabled")).not.toBe("true");
+    expect(why.hasAttribute("data-palette-greyed")).toBe(true);
     expect(why.querySelector("[data-palette-why]")?.textContent).toBe(
       "Place a text caret first.",
     );

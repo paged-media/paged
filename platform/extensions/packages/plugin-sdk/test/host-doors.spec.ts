@@ -166,6 +166,73 @@ describe("host doors — measurement / picker / widgets / frame-chain / scene-la
     await expect(host({}).document.provenance(query)).rejects.toThrow();
   });
 
+  it("document.lookup and pageDeleteConsequences are reads of the engine's answers (engine ADR 1390)", async () => {
+    const fake = makeFakeEditor();
+    const answer = {
+      kind: "conditionUsage",
+      answer: [
+        {
+          conditionId: "Condition/Print",
+          name: "Print",
+          visible: true,
+          runs: 2,
+          characters: 9,
+          stories: ["u1"],
+        },
+      ],
+    };
+    const consequences = {
+      pagesLeft: 3,
+      textFrames: 1,
+      threads: [
+        {
+          storyId: "u1",
+          framesRemoved: 1,
+          framesLeft: 1,
+          continuesOnPage: 3,
+          excerpt: "Annual report",
+        },
+      ],
+      pictures: [],
+      bookmarks: 0,
+      hyperlinkDestinations: 1,
+    };
+    fake.onSend("requestLookup", () => ({ kind: "lookup", payload: answer }));
+    fake.onSend("requestPageDeleteConsequences", () => ({
+      kind: "pageDeleteConsequences",
+      payload: consequences,
+    }));
+    const host = (caps: PluginManifest["capabilities"]) =>
+      createBundleHost(() => fake.editor, manifest(caps), {
+        console: silent,
+        storage: mapBacking(),
+        capabilityMode: "enforce",
+      }).host;
+    const reader = host({ document: { read: "broad" } });
+    expect(reader.supports("document.lookup@1")).toBe(true);
+    expect(reader.supports("document.pageDeleteConsequences@1")).toBe(true);
+    expect(await reader.document.lookup({ kind: "conditionUsage" })).toEqual(
+      answer as never,
+    );
+    expect(fake.sent.at(-1)).toEqual({
+      kind: "requestLookup",
+      payload: { kind: "conditionUsage" },
+    });
+    expect(await reader.document.pageDeleteConsequences(["p2"])).toEqual(
+      consequences as never,
+    );
+    expect(fake.sent.at(-1)).toEqual({
+      kind: "requestPageDeleteConsequences",
+      payload: { pageIds: ["p2"] },
+    });
+    await expect(
+      host({}).document.lookup({ kind: "conditionUsage" }),
+    ).rejects.toThrow();
+    await expect(
+      host({}).document.pageDeleteConsequences(["p2"]),
+    ).rejects.toThrow();
+  });
+
   it("document.styleImpact answers the newest call; an older one resolves null (engine ADR 1389)", async () => {
     const fake = makeFakeEditor();
     const resolvers: Array<() => void> = [];

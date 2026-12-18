@@ -36,7 +36,10 @@
 // NOT BUILT. Remove picture (empty the frame, keep it): no wire op takes a
 // frame's picture away (`placeImage` needs a source, `replaceImageBytes`
 // with none clears only the embedded bytes and keeps the link, the image
-// element and its transform).
+// element and its transform; `releaseFrom` takes page items, and the
+// picture is none). The command is registered so its row stands where the
+// brief puts it and says why, greyed, on a picture (ADR 1218; ADR 249 as
+// amended 2026-12-18): it never runs.
 
 import {
   DIRECT_SELECT_TOOL_ID,
@@ -73,6 +76,7 @@ export const PICTURE_COMMAND_IDS = {
   editFramePath: "paged.object.editFramePath",
   showInLinks: "paged.links.showInLinks",
   explainSelection: "paged.object.explainSelection",
+  removePicture: "paged.picture.remove",
 } as const;
 
 const XRAY_PANEL = "paged.xray";
@@ -250,6 +254,19 @@ export function buildPictureCommands(
         if (!frame) return;
         pickLink(paged.scope, String(frame.id));
         await showPanel(paged, LINKS_PANEL);
+      },
+    },
+    {
+      // On a picture it says why it waits; elsewhere what to select.
+      id: PICTURE_COMMAND_IDS.removePicture,
+      title: t(M.removePicture),
+      category: "Object",
+      applicability: (state: unknown): CommandApplicability => {
+        const v = onePictureHere(state);
+        return v.state !== "here" ? v : disabled(t(M.removeWaits));
+      },
+      handler: () => {
+        deps.report("info", t(M.removeWaits));
       },
     },
     {

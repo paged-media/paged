@@ -11,7 +11,7 @@
   > Open by format  {order 16, group open}
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
-  Save  {paged.file.savePaged, order 30, group save}
+  Save  = (static)  {paged.file.savePaged, order 30, group save}
   Save a copy…  {paged.file.saveCopy, order 32, group save}
   Close  {paged.file.close, order 34, group save}
   ---
@@ -79,7 +79,7 @@
     Shortcuts  {paged.panel.show.paged.keyboard-shortcuts, order 89, group settings-workspace}
     ---
     ## Publication
-    Document setup  {paged.panel.show.paged.document-setup, order 90, group settings-publication}
+    Document setup  {paged.file.publicationSetup, order 90, group settings-publication}
 # Insert
   Text frame  (when)  icon tool-type  {paged.insert.textFrame, order 1, group frames}
   Place image…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 2, group frames}
@@ -257,6 +257,7 @@
   ---
   Paragraph styles  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
   Character styles  {paged.panel.show.paged.character-styles, order 21, group styles}
+  Clear local overrides  {paged.text.clearLocalOverrides, order 22, group styles}
   ---
   > Character formatting  {order 30.01, group formatting}
     ## Emphasis
@@ -309,14 +310,14 @@
   Add page  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 10, group pages}
   Append page  (when)  {paged.insert.appendPage, order 10.5, group pages}
   Move pages…  {paged.core.movePage, order 11, group pages}
-  Delete page  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
+  Delete pages…  = (static)  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
   ---
   Master pages  {paged.panel.show.paged.master-pages, order 20, group masters}
   New master…  {paged.core.createMaster, order 21, group masters}
   ---
   Numbering and sections  {paged.panel.show.paged.section-options, order 30, group setup}
-  Document setup  {paged.panel.show.paged.document-setup, order 31, group setup}
-  Margins and columns  {paged.panel.show.paged.margins-columns, order 32, group setup}
+  Document setup  {paged.file.publicationSetup, order 31, group setup}
+  Margins and columns  {paged.layout.marginsColumns, order 32, group setup}
   Ruler guides  {paged.panel.show.paged.guides, order 33, group setup}
   Create guides…  {paged.layout.createGuides, order 34, group setup}
 # View
@@ -391,13 +392,8 @@
   ## Panels
   > Color  {order 10, group Panels}
     Color  (when)  {paged.panel.show.paged.color, order 10, group Panels}
-    Color settings  (when)  {paged.panel.show.paged.color-settings, order 10, group Panels}
-    Color wheel  (when)  {paged.panel.show.paged.color-wheel, order 10, group Panels}
-    Gradient options  (when)  {paged.panel.show.paged.gradient-options, order 10, group Panels}
-    Gradients  (when)  {paged.panel.show.paged.gradients, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
     Swatches  (when)  {paged.panel.show.paged.swatches, order 10, group Panels}
-    Theme  (when)  {paged.panel.show.paged.theme, order 10, group Panels}
   > Styles  {order 20, group Panels}
     Cell styles  (when)  {paged.panel.show.paged.cell-styles, order 20, group Panels}
     Character styles  (when)  {paged.panel.show.paged.character-styles, order 20, group Panels}
@@ -425,10 +421,8 @@
     Text variables  (when)  {paged.panel.show.paged.text-variables, order 30, group Panels}
   > Pages and layout  {order 40, group Panels}
     Artboards  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
-    Document setup  (when)  {paged.panel.show.paged.document-setup, order 40, group Panels}
     Guides  (when)  {paged.panel.show.paged.guides, order 40, group Panels}
     Layout variants  (when)  {paged.panel.show.paged.variants, order 40, group Panels}
-    Margins and columns  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
     Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
     Master pages  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}
@@ -507,7 +501,7 @@
   > Nach Format öffnen  {order 16, group open}
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
-  Speichern  {paged.file.savePaged, order 30, group save}
+  Speichern  = (static)  {paged.file.savePaged, order 30, group save}
   Kopie speichern…  {paged.file.saveCopy, order 32, group save}
   Schließen  {paged.file.close, order 34, group save}
   ---
@@ -575,7 +569,7 @@
     Tastaturbefehle  {paged.panel.show.paged.keyboard-shortcuts, order 89, group settings-workspace}
     ---
     ## Publikation
-    Dokument einrichten  {paged.panel.show.paged.document-setup, order 90, group settings-publication}
+    Dokument einrichten  {paged.file.publicationSetup, order 90, group settings-publication}
 # Einfügen
   Textrahmen  (when)  icon tool-type  {paged.insert.textFrame, order 1, group frames}
   Bild platzieren…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 2, group frames}
@@ -753,6 +747,7 @@
   ---
   Absatzformate  {paged.panel.show.paged.paragraph-styles, order 20, group styles}
   Zeichenformate  {paged.panel.show.paged.character-styles, order 21, group styles}
+  Lokale Abweichungen löschen  {paged.text.clearLocalOverrides, order 22, group styles}
   ---
   > Zeichenformatierung  {order 30.01, group formatting}
     ## Hervorhebung
@@ -805,14 +800,14 @@
   Seite hinzufügen  = (static)  (when)  icon ui-plus  {paged.insert.newPage, order 10, group pages}
   Seite anhängen  (when)  {paged.insert.appendPage, order 10.5, group pages}
   Seiten verschieben…  {paged.core.movePage, order 11, group pages}
-  Seite löschen  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
+  Seiten löschen …  = (static)  (when)  icon ui-minus  {paged.insert.deletePage, order 12, group pages}
   ---
   Musterseiten  {paged.panel.show.paged.master-pages, order 20, group masters}
   Neue Musterseite…  {paged.core.createMaster, order 21, group masters}
   ---
   Nummerierung und Abschnitte  {paged.panel.show.paged.section-options, order 30, group setup}
-  Dokument einrichten  {paged.panel.show.paged.document-setup, order 31, group setup}
-  Ränder und Spalten  {paged.panel.show.paged.margins-columns, order 32, group setup}
+  Dokument einrichten  {paged.file.publicationSetup, order 31, group setup}
+  Ränder und Spalten  {paged.layout.marginsColumns, order 32, group setup}
   Hilfslinien  {paged.panel.show.paged.guides, order 33, group setup}
   Hilfslinien erstellen…  {paged.layout.createGuides, order 34, group setup}
 # Ansicht
@@ -887,13 +882,8 @@
   ## Bedienfelder
   > Farbe  {order 10, group Panels}
     Farbe  (when)  {paged.panel.show.paged.color, order 10, group Panels}
-    Color settings  (when)  {paged.panel.show.paged.color-settings, order 10, group Panels}
-    Color wheel  (when)  {paged.panel.show.paged.color-wheel, order 10, group Panels}
-    Gradient options  (when)  {paged.panel.show.paged.gradient-options, order 10, group Panels}
-    Gradients  (when)  {paged.panel.show.paged.gradients, order 10, group Panels}
     Ink manager  (when)  {paged.panel.show.paged.ink-manager, order 10, group Panels}
     Swatches  (when)  {paged.panel.show.paged.swatches, order 10, group Panels}
-    Theme  (when)  {paged.panel.show.paged.theme, order 10, group Panels}
   > Formate  {order 20, group Panels}
     Cell styles  (when)  {paged.panel.show.paged.cell-styles, order 20, group Panels}
     Zeichenformate  (when)  {paged.panel.show.paged.character-styles, order 20, group Panels}
@@ -921,10 +911,8 @@
     Textvariablen  (when)  {paged.panel.show.paged.text-variables, order 30, group Panels}
   > Seiten und Layout  {order 40, group Panels}
     Artboards  (when)  {paged.panel.show.paged.artboards, order 40, group Panels}
-    Dokument einrichten  (when)  {paged.panel.show.paged.document-setup, order 40, group Panels}
     Anleitungen  (when)  {paged.panel.show.paged.guides, order 40, group Panels}
     Layout variants  (when)  {paged.panel.show.paged.variants, order 40, group Panels}
-    Ränder und Spalten  (when)  {paged.panel.show.paged.margins-columns, order 40, group Panels}
     Master options  (when)  {paged.panel.show.paged.master-options, order 40, group Panels}
     Musterseiten  (when)  {paged.panel.show.paged.master-pages, order 40, group Panels}
     Numbering and section options  (when)  {paged.panel.show.paged.section-options, order 40, group Panels}

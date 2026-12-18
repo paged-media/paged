@@ -140,9 +140,9 @@ export function PublicationSetup({
           style={sectionStyle}
         >
           {section === "document" ? (
-            <DocumentSetupPanel />
+            <DocumentSetupPanel onColor={() => onSection("color")} />
           ) : section === "margins" ? (
-            <MarginsColumns pin />
+            <MarginsColumns />
           ) : section === "color" ? (
             <ColorSettingsPanel />
           ) : (

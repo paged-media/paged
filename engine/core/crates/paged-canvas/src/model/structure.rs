@@ -562,7 +562,9 @@ impl CanvasModel {
         &self,
         spec: &paged_wire::FindSpec,
     ) -> Result<Vec<paged_wire::FindHit>, String> {
-        crate::find::find(&self.scene, spec)
+        let mut hits = crate::find::find(&self.scene, spec)?;
+        self.place_find_hits(&mut hits);
+        Ok(hits)
     }
 
     /// Engine ADR 1021 — `findReplace` as one batch of text edits: per hit,

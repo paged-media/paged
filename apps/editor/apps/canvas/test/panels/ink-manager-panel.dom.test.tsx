@@ -18,7 +18,8 @@
  */
 
 // Ink Manager (paged.ink-manager): one row per spot ink with the
-// output-time settings (convert to process, alias to another ink), the
+// output-time settings (convert to process, alias to another ink, staged
+// until Apply aliases: ink-manager-aliases.dom.test.tsx), the
 // four process plates, and the document's "Use Standard Lab Values for
 // Spots". None of them edit the swatch.
 
@@ -118,7 +119,7 @@ describe("Ink Manager panel: controls", () => {
     expect(swatches.find((s) => s.selfId === h.scene.spot)?.kind).toBe("spot");
   });
 
-  test("alias: a second spot ink can print on the first one's plate", async () => {
+  test("alias: a second spot ink can print on the first one's plate, staged until Apply aliases", async () => {
     covers("panel:paged.ink-manager");
     const h = await mountPanel(InkManagerPanel, {
       id: "paged.ink-manager",
@@ -146,16 +147,33 @@ describe("Ink Manager panel: controls", () => {
       ink(h, second).querySelector('[data-action="alias-ink"]') as HTMLElement,
       h.scene.spot,
     );
+    // Chosen is staged: nothing is written, the plate count is previewed.
+    expect(h.mutations(from)).toEqual([]);
+    expect((await inks(h)).find((i) => i.spotId === second)?.aliasTo).toBe(
+      null,
+    );
+    expect(h.root.querySelector("[data-ink-plate-preview]")?.textContent).toBe(
+      "6 plates → 5 plates. Spot and Spot 2 share one output plate.",
+    );
+    await h.click(h.root.querySelector('[data-action="apply-aliases"]')!);
     expect(h.mutations(from)).toEqual([
       {
-        op: "setInkSetting",
+        op: "batch",
         args: {
-          spotId: second,
-          convertToProcess: false,
-          aliasTo: h.scene.spot,
+          ops: [
+            {
+              op: "set",
+              args: {
+                address: `swatch:${second}`,
+                path: "inkAliasTo",
+                value: { type: "text", value: h.scene.spot },
+              },
+            },
+          ],
         },
       },
     ] as never);
+    expect(h.root.querySelector("[data-ink-staged-aliases]")).toBeNull();
     expect((await inks(h)).find((i) => i.spotId === second)?.aliasTo).toBe(
       h.scene.spot,
     );
