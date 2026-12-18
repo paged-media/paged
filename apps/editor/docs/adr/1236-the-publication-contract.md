@@ -1,7 +1,8 @@
 # ADR 1236 — The publication contract
 
 - **Status:** Accepted 2026-11-14. Amended 2026-12-13: the engine checks the contract too.
-  Amended 2026-12-16: approving is a sign-off.
+  Amended 2026-12-16: approving is a sign-off. Amended 2026-12-17: no "Ready" for a revision
+  the check did not read, see [ADR 1248](1248-direct-layout-decisions.md).
 - **Scope:** `apps/canvas/src/contract/` (new: `model.ts` the record and its label, `assess.ts`
   the assessment, `source.ts` when it runs, the readiness and the issues, `actions.ts` writing
   it and the approval), `panels/contract-panel.tsx` (new: Publication contract),
@@ -88,3 +89,13 @@ Decision 4's Approve opens the sign-off dialog
 there, the engine signs (engine ADR 1388), and the approved document is released in the library as
 well as kept as the checkpoint "Approved". "Two people sign off" is a new requirement of the
 approval. Every other status clears the signatures.
+
+## Amendment (2026-12-17): the badge says when the document changed since the check
+
+Amended 2026-12-17 by Direct Layout track PN (the brief's stale state), see [ADR 1248](1248-direct-layout-decisions.md).
+
+The readiness carries the revision the engine's check of the contract read (`checkedRevision`)
+and whether the document changed since (`stale`). The header's badge never claims "Ready" or
+"Approved" for a revision the check did not read: it says "Changed since check" with the review
+dot until the check of the change lands, and its tooltip names the revision checked. A blocked
+or attention result stays as it is: what is known to be wrong is still shown.

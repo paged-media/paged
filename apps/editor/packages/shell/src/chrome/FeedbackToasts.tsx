@@ -33,10 +33,12 @@
 // the one its outcome calls for. The visible toast carries no live role of
 // its own (it would be announced twice).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { onDocumentChange, type CanvasClient } from "@paged-media/client";
 import { useStrings } from "@paged-media/strings";
 
 import { Icon } from "../icons";
+import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import {
   FEEDBACK_STRINGS as M,
   isFailure,
@@ -122,9 +124,27 @@ export function FeedbackToasts() {
   );
 }
 
+/** The open document and its revision as `docId@revision` (null with
+ *  none, or no engine), following every change the engine replies with. */
+function useRevisionNow(): string | null {
+  const client = useOptionalCanvasClient() as
+    (Partial<CanvasClient> & Pick<CanvasClient, "subscribe">) | null;
+  return useSyncExternalStore(
+    (changed) =>
+      client && typeof client.subscribe === "function"
+        ? onDocumentChange(client, () => changed())
+        : () => {},
+    () => {
+      const r = client?.documentRevision;
+      return r ? `${r.docId}@${r.revision}` : null;
+    },
+  );
+}
+
 function Toast({ toast }: { toast: FeedbackToast }) {
   const strings = useStrings();
   const feedback = useOperationFeedback();
+  const now = useRevisionNow();
   const [details, setDetails] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -147,6 +167,11 @@ function Toast({ toast }: { toast: FeedbackToast }) {
     ...(report.remedy ? [report.remedy] : []),
     ...(report.actions ?? []),
   ];
+  // The revision the result is of, and whether the document has moved on
+  // since (Direct Layout 11.32): the result keeps its own revision.
+  const of = report.revision;
+  const stale =
+    of !== undefined && now !== null && now !== `${of.docId}@${of.revision}`;
   return (
     <div
       role="group"
@@ -188,6 +213,20 @@ function Toast({ toast }: { toast: FeedbackToast }) {
           {text.change && (
             <div data-feedback-change style={{ opacity: 0.8 }}>
               {text.change}
+            </div>
+          )}
+          {of !== undefined && (
+            <div
+              data-feedback-revision={of.revision}
+              data-stale={stale ? "" : undefined}
+              style={revisionStyle}
+            >
+              {strings.t(M.revision, { revision: of.revision })}
+              {stale && (
+                <span data-feedback-stale style={{ display: "block" }}>
+                  {strings.t(M.revisionStale, { revision: of.revision })}
+                </span>
+              )}
             </div>
           )}
           {(actions.length > 0 || report.detail) && (
@@ -269,6 +308,12 @@ const repeatStyle: React.CSSProperties = {
   fontWeight: 400,
   fontSize: 11,
   color: "var(--pg-muted-fg)",
+};
+
+const revisionStyle: React.CSSProperties = {
+  fontSize: 11.5,
+  color: "var(--pg-muted-fg)",
+  fontVariantNumeric: "tabular-nums",
 };
 
 const actionsStyle: React.CSSProperties = {

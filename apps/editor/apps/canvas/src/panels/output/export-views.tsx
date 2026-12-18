@@ -36,6 +36,7 @@ import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import { ChoiceGroup, ChoiceRow } from "@paged-media/panel-kit";
 import { KitSelect } from "@paged-media/ui";
+import { artboardNameOf, type PageSummaryLike } from "@paged-media/tools";
 
 import {
   CockpitBtn,
@@ -47,6 +48,7 @@ import {
   useEditorScope,
   printOutputFacts,
   useCanvasClient,
+  useCollection,
   useDocument,
   useDocumentMeta,
   useRegistries,
@@ -59,6 +61,7 @@ import {
   EXPORT_TARGETS,
   exportTargetById,
   exportReadiness,
+  imageExportPlan,
   runImageExport,
   runPluginExport,
   setImageSettings,
@@ -98,6 +101,17 @@ const M = defineMessages("app.cockpitExportViews", {
   exportedPng: "Exported {count, plural, one {# PNG} other {# PNGs}}.",
   exportedJpeg: "Exported {count, plural, one {# JPEG} other {# JPEGs}}.",
   exportFailed: "Export failed: {message}",
+  source: "Source",
+  namesRefused: "Two pages would write the same file name.",
+  wholePages: "Whole pages",
+  pageSize: "Page size",
+  pageSizePx: "{w} × {h} px",
+  pageSizesMixed: "{count} sizes, {w} × {h} px first",
+  names: "Names",
+  namesUnique: "{count, plural, one {# unique} other {# unique}}",
+  namesCollide: "{name} is used twice",
+  exportCount:
+    "{format, select, jpeg {Export {count, plural, one {# JPEG} other {# JPEGs}}} other {Export {count, plural, one {# PNG} other {# PNGs}}}}",
   honestNote:
     "{note}. This output lands with the multi-format publishing pipeline.",
 });
@@ -326,6 +340,8 @@ async function imageExportPhase(
       settings: image,
       baseName,
     });
+    if (refused === "names")
+      return { kind: "error", message: t(M.namesRefused) };
     if (refused === "range") {
       // A refusal is a RESULT, not an exception — the range simply
       // named no page in this document, and saying so beats both a
@@ -361,7 +377,31 @@ export function ExportInspectorPanel(_props: PanelProps) {
   const selected = useSelectedExportTarget();
   const target = exportTargetById(selected);
   const image = useImageSettings();
+  const pages = useCollection<PageSummaryLike>("pages");
   const [imagePhase, setImagePhase] = useState<ImagePhase>({ kind: "idle" });
+  // What the batch will write, before it starts (the brief's 09.74): the
+  // pages, their pixel size and unique names; a name two pages share
+  // refuses the batch and is named.
+  const plan = handle
+    ? imageExportPlan({
+        pageIds: handle.pageIds,
+        pageSizesPt: handle.pageSizesPt,
+        settings: image,
+        activePageIndex: Math.max(
+          0,
+          meta?.activePage ? handle.pageIds.indexOf(meta.activePage) : 0,
+        ),
+        baseName: meta?.documentName,
+        pageNames: pages
+          ? handle.pageIds.map((id) => {
+              const p = pages.find((page) => page.selfId === id);
+              return p ? artboardNameOf(p) : null;
+            })
+          : null,
+      })
+    : null;
+  const planned = plan?.files ?? [];
+  const sizes = new Set(planned.map((f) => `${f.widthPx}x${f.heightPx}`));
   // IDML export moved to the paged.publish plugin exporter (ADR-022 Phase 5) —
   // it renders in the plugin-exporters section below, no longer a built-in target.
   const r = readiness(target, loaded, facts);
@@ -509,20 +549,70 @@ export function ExportInspectorPanel(_props: PanelProps) {
                   />
                 </SettingRow>
               ) : null}
+              <div data-export-image-plan="" className="pg-ui-xs pg-value">
+                <SettingRow label={strings.t(M.source)}>
+                  <span>{strings.t(M.wholePages)}</span>
+                </SettingRow>
+                {planned.length > 0 && (
+                  <SettingRow label={strings.t(M.pageSize)}>
+                    <span data-export-image-size="">
+                      {sizes.size > 1
+                        ? strings.t(M.pageSizesMixed, {
+                            count: sizes.size,
+                            w: planned[0]!.widthPx,
+                            h: planned[0]!.heightPx,
+                          })
+                        : strings.t(M.pageSizePx, {
+                            w: planned[0]!.widthPx,
+                            h: planned[0]!.heightPx,
+                          })}
+                    </span>
+                  </SettingRow>
+                )}
+                {planned.length > 0 && (
+                  <SettingRow label={strings.t(M.names)}>
+                    <span
+                      data-export-image-names={
+                        plan?.refused === "names" ? "collide" : "unique"
+                      }
+                      style={
+                        plan?.refused === "names"
+                          ? { color: "var(--status-error)" }
+                          : undefined
+                      }
+                    >
+                      {plan?.refused === "names"
+                        ? strings.t(M.namesCollide, {
+                            name: plan.collisions[0]!,
+                          })
+                        : strings.t(M.namesUnique, { count: planned.length })}
+                    </span>
+                  </SettingRow>
+                )}
+              </div>
             </div>
           </CockpitSection>
           <div style={{ padding: 14 }}>
             <CockpitBtn
               full
               primary
-              disabled={!loaded || imagePhase.kind === "running"}
+              disabled={
+                !loaded ||
+                imagePhase.kind === "running" ||
+                plan?.refused === "names"
+              }
               testId="export-inspector-run-image"
               onClick={() => void onRunImage()}
             >
               <Icon name="ui-export" size={15} />{" "}
               {imagePhase.kind === "running"
                 ? strings.t(M.rendering)
-                : strings.t(M.exportPageImages)}
+                : planned.length > 0
+                  ? strings.t(M.exportCount, {
+                      format: image.format,
+                      count: planned.length,
+                    })
+                  : strings.t(M.exportPageImages)}
             </CockpitBtn>
             {imagePhase.kind === "done" && (
               <div

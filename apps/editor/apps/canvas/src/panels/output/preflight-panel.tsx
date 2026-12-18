@@ -17,54 +17,57 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cockpit — Preflight (Prepress mode's left panel). REAL where the
-// engine delivers today: the links inventory comes from the live
-// `links` collection, and "Validate output" runs an actual PDF
-// export (bytes discarded) to surface the exporter's diagnostics.
+// Preflight (the brief's 21.09; Check → Findings): the output job's PDF
+// check. "Check" runs the REAL pipeline — an export of the job, its own
+// standard and profile and pages, bytes discarded — and the result lands in
+// the check-result store with the job and the revision it describes.
 //
-// W2.12 — the export reply now carries STRUCTURED findings
-// (`PreflightFinding{code,severity,message,pageIndex}`) alongside the
-// legacy flat strings. We group them into Errors / Warnings and make
-// each finding a jump target: clicking navigates the canvas to the
-// finding's `pageIndex` via the same `navigateToPages` hand-off the
-// Document Map and filmstrip use. PPI / bleed checks remain visible
-// seams until the engine grows dedicated preflight accessors.
+// The header keeps what the result is about at the top: the job, its
+// standard and profile, the pages checked, the run time and the revision.
+// A document edit retires a passing result at once ("Changed since
+// check", with the revision it moved to); a change of the job's standard,
+// profile or pages does too. Older findings stay, dated and marked as
+// previous; a late result for an earlier revision or another job is
+// ignored by the store. Recheck and Next issue are within reach; a finding
+// names its object and page ("Final frame, p 7"), never a raw id, with the
+// engine's code kept in its details.
 
 import { useState } from "react";
 import {
+  CHECK,
   CockpitPanelHeader,
   CockpitSection,
   CockpitBtn,
   StatusPill,
-  usePageNavigation,
-  useCanvasClient,
-  useEditorScope,
+  agoWords,
+  changedWords,
+  clockWords,
+  formatWords,
+  jobWords,
+  locatorWords,
+  nextIssueIndex,
+  pagesWords,
   useCollection,
   useDocumentMeta,
+  useCheckClock,
+  type CheckFinding,
+  type CheckView,
 } from "@paged-media/shell";
-import type { LinkSummary, PreflightFinding } from "@paged-media/client";
+import type { LinkSummary } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import {
-  runPreflightCheck,
-  usePreflightFindings,
-  type PreflightRun,
-} from "./preflight-findings";
+import { useJobCheck, useRevealFinding } from "./job-check";
+import { useObjectNames } from "./object-names";
 
 const M = defineMessages("app.cockpitPreflightPanel", {
   title: "Preflight",
   outputCheck: "Output check",
-  noFindings: "No findings",
-  findings: "{count, plural, one {# finding} other {# findings}}",
-  validating: "Validating…",
-  validateOutput: "Validate output",
   validateHint:
-    "Runs the real PDF pipeline and reports its findings — the same " +
-    "checks the export performs.",
+    "Exports the job's PDF through the real pipeline and reports its " +
+    "findings: the same checks the export performs.",
   errors: "Errors",
   warnings: "Warnings",
-  clean: "No findings — the document exports cleanly.",
   links: "Links",
   noLinks: "No placed links.",
   openToInspectLinks: "Open a document to inspect links.",
@@ -74,84 +77,67 @@ const M = defineMessages("app.cockpitPreflightPanel", {
   allAbove: "Every placed image is at {ppi} ppi or more.",
   someBelow: "{low} of {total} placed images below {ppi} ppi.",
   bleedNotChecked: "Bleed coverage is not checked yet.",
-  goToPage: "Go to page {page}",
-  page: "page {page}",
-  changedSinceCheck: "Changed since check",
-  checkedRevision: "Checked at revision {revision}",
-  recheck: "Recheck",
-  scopeAll: "All pages",
-  scopePages: "Pages {from}–{to}",
-  scopePage: "Page {page}",
-  standardX4: "PDF/X-4",
-  standardPdf17: "PDF 1.7",
-  lastExport:
-    "Last export ({scope}): {count, plural, =0 {no findings} one {# finding} other {# findings}}",
+  openFinding: "Open {where}",
 });
 
-/** "All pages · PDF 1.7", "Pages 3–5 · PDF/X-4": what a run checked. */
-function scopeLabel(
+/** The status pill of a view: what the shown result says, or why it does
+ *  not hold. */
+function statusPill(
   strings: ReturnType<typeof useStrings>,
-  run: PreflightRun,
-): string {
-  const from = run.pageFrom;
-  const to = run.pageTo;
-  const pages =
-    from === null && to === null
-      ? strings.t(M.scopeAll)
-      : from !== null && from === to
-        ? strings.t(M.scopePage, { page: from + 1 })
-        : strings.t(M.scopePages, {
-            from: (from ?? 0) + 1,
-            to: to === null ? "…" : to + 1,
-          });
-  const standard =
-    run.standard === "pdfx4"
-      ? strings.t(M.standardX4)
-      : strings.t(M.standardPdf17);
-  return `${pages} · ${standard}`;
+  view: CheckView,
+): { tone: "ok" | "warn" | "error" | "info"; text: string } | null {
+  if (view.status === "failed")
+    return { tone: "error", text: strings.t(CHECK.failedShort) };
+  if (view.status === "changed")
+    return { tone: "warn", text: strings.t(CHECK.changedSince) };
+  if (view.status === "unchecked")
+    return view.running
+      ? { tone: "info", text: strings.t(CHECK.checking) }
+      : null;
+  const findings = view.result?.findings ?? [];
+  const count = findings.length || (view.result?.diagnostics.length ?? 0);
+  return {
+    tone:
+      count === 0
+        ? "ok"
+        : findings.some((f) => f.severity === "error")
+          ? "error"
+          : "warn",
+    text: strings.t(CHECK.findings, { count }),
+  };
 }
 
-type RunState =
-  | { state: "idle" }
-  | { state: "running" }
-  | { state: "done" }
-  | { state: "error"; message: string };
-
 export function PreflightPanel() {
-  const scope = useEditorScope();
   const strings = useStrings();
-  const client = useCanvasClient();
+  const reveal = useRevealFinding();
   const meta = useDocumentMeta();
   const links = useCollection<LinkSummary>("links");
-  const { findings, diagnostics, checked, stale, partial } =
-    usePreflightFindings(client);
-  const [run, setRun] = useState<RunState>({ state: "idle" });
+  const check = useJobCheck();
+  const { view, spec, blockers } = check;
+  const [cursor, setCursor] = useState(-1);
   const loaded = meta != null && meta.pageCount > 0;
+  const result = view.result;
+  const now = useCheckClock(result?.at);
+  const findings = result?.findings ?? [];
+  const names = useObjectNames(findings.map((f) => f.item));
+  const running = view.running !== null;
+  const current = view.status === "current";
+  const pill = statusPill(strings, view);
+  const changed = changedWords(strings, view);
+  const job = view.job ?? spec;
 
-  // A REAL dry export: same session wire the dialog drives; the bytes are
-  // discarded, the findings are the point. The run is stamped before it
-  // starts, so a reply that a later run or another document overtook is
-  // dropped (preflight-findings.ts). A promise chain, not try/catch around
-  // an await: the React Compiler compiles it (ADR 229).
-  const validate = () => {
-    setRun({ state: "running" });
-    void runPreflightCheck(scope, client).then(
-      () => setRun({ state: "done" }),
-      (err: unknown) =>
-        setRun({
-          state: "error",
-          message: err instanceof Error ? err.message : String(err),
-        }),
-    );
+  // A finding opens its object (selected, the view fitted to it), else its
+  // page.
+  const openFinding = (index: number) => {
+    const f = findings[index];
+    if (!f) return;
+    setCursor(index);
+    reveal(f);
   };
+  const next = nextIssueIndex(findings, cursor);
 
-  // Structured findings win; fall back to the legacy flat strings only
-  // when the engine returned none (older wasm / no structured data).
-  const structured = findings ?? [];
-  const errors = structured.filter((f) => f.severity === "error");
-  const warnings = structured.filter((f) => f.severity !== "error");
-  const total = structured.length || diagnostics.length;
-  const hasRun = checked !== null;
+  const errors = findings.filter((f) => f.severity === "error");
+  const warnings = findings.filter((f) => f.severity !== "error");
 
   return (
     <div data-preflight-panel style={{ overflowY: "auto", height: "100%" }}>
@@ -160,95 +146,154 @@ export function PreflightPanel() {
       <CockpitSection
         title={strings.t(M.outputCheck)}
         right={
-          hasRun && run.state !== "error" ? (
-            stale ? (
-              <StatusPill tone="warn" testId="validation-state">
-                {strings.t(M.changedSinceCheck)}
-              </StatusPill>
-            ) : (
-              <StatusPill
-                tone={total === 0 ? "ok" : errors.length > 0 ? "error" : "warn"}
-                testId="validation-state"
-              >
-                {total === 0
-                  ? strings.t(M.noFindings)
-                  : strings.t(M.findings, { count: total })}
-              </StatusPill>
-            )
+          pill ? (
+            <StatusPill tone={pill.tone} testId="validation-state">
+              {pill.text}
+            </StatusPill>
           ) : undefined
         }
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <CockpitBtn
-            sm
-            primary
-            full
-            disabled={!loaded || run.state === "running"}
-            testId="run-validation"
-            onClick={() => void validate()}
-          >
-            {run.state === "running"
-              ? strings.t(M.validating)
-              : stale
-                ? strings.t(M.recheck)
-                : strings.t(M.validateOutput)}
-          </CockpitBtn>
-          <span className="pg-ui-xs">{strings.t(M.validateHint)}</span>
-          {run.state === "error" && (
-            <StatusPill tone="error">{run.message}</StatusPill>
-          )}
-          {checked && (
-            <span
-              className="pg-ui-xs"
-              data-preflight-checked={checked.editMark}
-              data-preflight-stale={stale ? "" : undefined}
-            >
-              {scopeLabel(strings, checked)}
+        <div
+          data-check-header=""
+          data-check-status={view.status}
+          data-check-running={running ? "" : undefined}
+          style={{ display: "flex", flexDirection: "column", gap: 6 }}
+        >
+          {job && (
+            <span className="pg-ui-xs" data-check-job={job.format}>
+              {strings.t(CHECK.job, { job: jobWords(job) })}
               {" · "}
-              {strings.t(M.checkedRevision, { revision: checked.editMark })}
+              {formatWords(job.format)}
+              {" · "}
+              {job.profile ?? strings.t(CHECK.noProfile)}
             </span>
           )}
-          {partial && (
-            <span className="pg-ui-xs" data-preflight-partial>
-              {strings.t(M.lastExport, {
-                scope: scopeLabel(strings, partial.run),
-                count: partial.findings.length || partial.diagnostics.length,
+          {job && (
+            <span className="pg-ui-xs pg-value" data-check-pages="">
+              {strings.t(CHECK.pagesChecked, {
+                pages: pagesWords(strings, job.range, meta?.pageCount),
+              })}
+            </span>
+          )}
+          {result && (
+            <span
+              className="pg-ui-xs pg-value"
+              data-preflight-checked={result.revision}
+              data-preflight-stale={current ? undefined : ""}
+              title={agoWords(strings, result.at, now)}
+            >
+              {strings.t(CHECK.lastRun, {
+                time: clockWords(result.at),
+                revision: result.revision,
+              })}
+            </span>
+          )}
+          {changed && (
+            <span
+              className="pg-ui-xs"
+              data-check-changed={view.changedBy ?? ""}
+              style={{ color: "var(--pg-warning-fg)" }}
+            >
+              {changed}
+            </span>
+          )}
+          {view.failure && (
+            <span
+              className="pg-ui-xs"
+              data-check-failure=""
+              style={{ color: "var(--status-error)" }}
+            >
+              {strings.t(CHECK.failed, { reason: view.failure.reason })}
+            </span>
+          )}
+          {blockers.map((b) => (
+            <span
+              key={b.id}
+              className="pg-ui-xs"
+              data-check-blocker={b.id}
+              style={{ color: "var(--status-error)" }}
+            >
+              {b.text}
+            </span>
+          ))}
+          <div style={{ display: "flex", gap: 6 }}>
+            <CockpitBtn
+              sm
+              primary
+              disabled={!loaded || running || !spec}
+              testId="run-validation"
+              onClick={() => void check.run()}
+            >
+              {running
+                ? strings.t(CHECK.checking)
+                : view.status === "failed"
+                  ? strings.t(CHECK.retry)
+                  : result
+                    ? strings.t(CHECK.recheck)
+                    : strings.t(CHECK.check)}
+            </CockpitBtn>
+            <CockpitBtn
+              sm
+              disabled={next === null}
+              testId="next-issue"
+              onClick={() => next !== null && openFinding(next)}
+            >
+              {strings.t(CHECK.nextIssue)}
+            </CockpitBtn>
+          </div>
+          <span className="pg-ui-xs">{strings.t(M.validateHint)}</span>
+          {view.partial && (
+            <span className="pg-ui-xs" data-preflight-partial="">
+              {strings.t(CHECK.partial, {
+                pages: pagesWords(strings, view.partial.job.range),
+                count:
+                  view.partial.findings.length ||
+                  view.partial.diagnostics.length,
               })}
             </span>
           )}
 
-          {hasRun && structured.length > 0 && (
-            <>
-              {errors.length > 0 && (
-                <FindingGroup
-                  groupKey="errors"
-                  label={strings.t(M.errors)}
-                  tone="var(--status-error)"
-                  findings={errors}
-                />
-              )}
-              {warnings.length > 0 && (
-                <FindingGroup
-                  groupKey="warnings"
-                  label={strings.t(M.warnings)}
-                  tone="var(--status-review)"
-                  findings={warnings}
-                />
-              )}
-            </>
+          {result && !current && findings.length > 0 && (
+            <span className="pg-label" data-preflight-previous="">
+              {strings.t(CHECK.previousFindings)}
+            </span>
+          )}
+          {errors.length > 0 && (
+            <FindingGroup
+              groupKey="errors"
+              label={strings.t(M.errors)}
+              tone="var(--status-error)"
+              findings={errors}
+              all={findings}
+              names={names}
+              cursor={cursor}
+              onOpen={openFinding}
+            />
+          )}
+          {warnings.length > 0 && (
+            <FindingGroup
+              groupKey="warnings"
+              label={strings.t(M.warnings)}
+              tone="var(--status-review)"
+              findings={warnings}
+              all={findings}
+              names={names}
+              cursor={cursor}
+              onOpen={openFinding}
+            />
           )}
 
-          {/* Older wasm with no structured findings: keep the honest
-              flat-string cards under one Warnings group. */}
-          {hasRun && structured.length === 0 && diagnostics.length > 0 && (
+          {/* An older engine with no structured findings: its flat
+              messages, under one Warnings group. */}
+          {result && findings.length === 0 && result.diagnostics.length > 0 && (
             <>
               <GroupKicker
                 groupKey="warnings"
                 label={strings.t(M.warnings)}
-                count={diagnostics.length}
+                count={result.diagnostics.length}
                 tone="var(--status-review)"
               />
-              {diagnostics.map((d, i) => (
+              {result.diagnostics.map((d, i) => (
                 <div
                   key={i}
                   data-preflight-finding
@@ -267,11 +312,29 @@ export function PreflightPanel() {
             </>
           )}
 
-          {hasRun && total === 0 && !stale && run.state !== "error" && (
-            <span className="pg-ui-xs" data-preflight-clean>
-              {strings.t(M.clean)}
-            </span>
+          {/* The engine's own messages and codes, kept for the record. */}
+          {result && findings.length > 0 && result.diagnostics.length > 0 && (
+            <details data-preflight-details="" className="pg-ui-xs">
+              <summary>
+                {strings.t(CHECK.technicalDetails, {
+                  count: result.diagnostics.length,
+                })}
+              </summary>
+              {result.diagnostics.map((d, i) => (
+                <div key={i} className="pg-mono-meta">
+                  {d}
+                </div>
+              ))}
+            </details>
           )}
+
+          {current &&
+            findings.length === 0 &&
+            result?.diagnostics.length === 0 && (
+              <span className="pg-ui-xs" data-preflight-clean>
+                {strings.t(CHECK.clean)}
+              </span>
+            )}
         </div>
       </CockpitSection>
 
@@ -411,19 +474,27 @@ function GroupKicker({
   );
 }
 
-/** A severity group with its kicker + jump-on-click finding cards. */
+/** A severity group: its kicker and its findings, each opening its object
+ *  or page. */
 function FindingGroup({
   groupKey,
   label,
   tone,
   findings,
+  all,
+  names,
+  cursor,
+  onOpen,
 }: {
   groupKey: string;
   label: string;
   tone: string;
-  findings: PreflightFinding[];
+  findings: readonly CheckFinding[];
+  all: readonly CheckFinding[];
+  names: ReadonlyMap<string, string>;
+  cursor: number;
+  onOpen: (index: number) => void;
 }) {
-  const navigateToPages = usePageNavigation();
   const strings = useStrings();
   return (
     <>
@@ -433,24 +504,26 @@ function FindingGroup({
         count={findings.length}
         tone={tone}
       />
-      {findings.map((f, i) => {
-        const hasPage = f.pageIndex != null;
+      {findings.map((f) => {
+        const index = all.indexOf(f);
+        const where = locatorWords(strings, f, names);
+        const opens = f.item !== null || f.pageIndex !== null;
         return (
           <button
-            key={`${f.code}-${i}`}
+            key={index}
             type="button"
             data-preflight-finding
             data-finding-code={f.code}
-            data-finding-page={hasPage ? f.pageIndex : undefined}
-            disabled={!hasPage}
+            data-finding-page={f.pageIndex ?? undefined}
+            data-finding-item={f.item ? "" : undefined}
+            aria-current={index === cursor ? "true" : undefined}
+            disabled={!opens}
             title={
-              hasPage
-                ? strings.t(M.goToPage, { page: f.pageIndex! + 1 })
+              where
+                ? `${strings.t(M.openFinding, { where })} · ${f.code}`
                 : f.code
             }
-            onClick={
-              hasPage ? () => navigateToPages([f.pageIndex!]) : undefined
-            }
+            onClick={opens ? () => onOpen(index) : undefined}
             className="pg-ui-xs"
             style={{
               display: "block",
@@ -461,21 +534,24 @@ function FindingGroup({
               borderRadius: "var(--radius-sm)",
               padding: "6px 8px",
               lineHeight: 1.35,
-              background: "transparent",
+              background:
+                index === cursor
+                  ? "var(--pg-selected-ref, transparent)"
+                  : "transparent",
               color: "var(--pg-fg)",
-              cursor: hasPage ? "pointer" : "default",
+              cursor: opens ? "pointer" : "default",
               font: "inherit",
             }}
           >
             <span style={{ display: "block" }}>{f.message}</span>
             <span
-              className="pg-mono-meta"
+              data-finding-where=""
               style={{ display: "flex", gap: 6, marginTop: 2 }}
             >
-              <span>{f.code}</span>
-              {hasPage && (
-                <span>· {strings.t(M.page, { page: f.pageIndex! + 1 })}</span>
-              )}
+              {where && <span>{where}</span>}
+              <span style={{ color: "var(--pg-text-secondary)" }}>
+                {strings.t(CHECK.sourcePdf)}
+              </span>
             </span>
           </button>
         );

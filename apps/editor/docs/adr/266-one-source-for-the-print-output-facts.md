@@ -1,6 +1,7 @@
 # ADR 266 — One source for the print-output facts
 
-- **Status:** Accepted 2026-10-20.
+- **Status:** Accepted 2026-10-20. Amended 2026-12-17: the output job is one value, and Health
+  states it, see [ADR 1248](1248-direct-layout-decisions.md).
 - **Scope:** `packages/shell/src/lib/print-output.ts` (new), `chrome/ExportPdfDialog.tsx`,
   `components/cockpit/kit.tsx` (`StatusPill` title); in `apps/canvas`, the Prepress bar
   (`cockpit/toolbars.tsx`), the PDF/X-4 checklist (`panels/cockpit/mode-inspectors.tsx`),
@@ -55,3 +56,24 @@ becomes the working space only through Color settings (`setColorSettings`), as b
 surfaces then all switch together, because they read the same refreshed meta. The pills'
 test ids changed with their meaning (`x4-readiness` → `print-readiness`, `map-x4-readiness`
 → `map-print-readiness`).
+
+## Amendment (2026-12-17): one output job, which Health states
+
+Amended 2026-12-17 by Direct Layout track PN (the brief's 21.06, 21.07, 09.71–09.74), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **The output job is one value per editor** (`packages/shell/src/state/output-job.ts`): its
+  preset, its name and its form. The export dialog, the Prepress and Export bars, Preflight,
+  Output readiness and Publication health read and write the same job, and a PDF check is a
+  check of that job (its standard, profile, pages, data set and link state). A named preset keeps
+  its standard: a PDF/X-4 preset with no output intent is "Export blocked", with the reason,
+  never quietly a PDF 1.7. Only the custom job, as last used, falls back to PDF 1.7 when the
+  document has no working CMYK profile ([ADR 238](238-the-default-pdf-is-one-the-document-can-meet.md)).
+- **Health no longer leads with the Print PDF pill** (decision 3 is withdrawn for Health). It
+  leads with the unresolved issues; its PDF line names the job (name, standard, pages) and the
+  state of its check, with the revision checked. The `print-readiness` pill is gone; the Export
+  Center and the Document Map keep their pills, formatted from the same facts.
+- **Output readiness checks the job.** Its job picker chooses the job, the checklist states the
+  format the job requires and its verdict is "{standard} ready", "Not ready" or "Unverified".
+  The output intent row is not required for PDF 1.7. The bleed row states the bleed the job
+  writes as a fact and leaves artwork coverage to the eye (Inspect shows the bleed).

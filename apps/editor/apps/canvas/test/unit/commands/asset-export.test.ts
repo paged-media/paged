@@ -198,6 +198,17 @@ describe("Asset Export model [editor-shell.panels.asset-export]", () => {
     ]);
   });
 
+  test("a counted-up name says which name it clashed with", () => {
+    const files = planFiles(
+      [asset({}), asset({ id: "a2", elementIds: [OVAL as never] })],
+      [{ id: "s1", scale: 1, suffix: "", format: "png" as const }],
+    );
+    expect(files.map((f) => [f.fileName, f.clashesWith])).toEqual([
+      ["Logo.png", undefined],
+      ["Logo 2.png", "Logo.png"],
+    ]);
+  });
+
   test("an asset is collected once", () => {
     const draft = {
       kind: "page" as const,

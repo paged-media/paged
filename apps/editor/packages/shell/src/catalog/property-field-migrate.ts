@@ -45,8 +45,16 @@ const SEGMENTS = "paged.input.toggle-group";
 const SELECT = "paged.input.select";
 const COLLECTION_SELECT = "paged.input.collection-select";
 
-export function asPropertyFields(node: CompositionNode): CompositionNode {
-  const children = node.children?.map(asPropertyFields);
+export function asPropertyFields(
+  node: CompositionNode,
+  options: {
+    /** Each converted field shows its value's standing and a local
+     *  value's reset (`PropertyField`'s `provenance`; Direct Layout
+     *  11.21): for panels over properties a style reaches. */
+    provenance?: boolean;
+  } = {},
+): CompositionNode {
+  const children = node.children?.map((c) => asPropertyFields(c, options));
   const value = node.bindings?.value as
     { kind?: string; path?: string; scope?: "element" | "content" } | undefined;
   const props = (node.props ?? {}) as Record<string, unknown>;
@@ -69,6 +77,7 @@ export function asPropertyFields(node: CompositionNode): CompositionNode {
       ...(node.catalogId === SEGMENTS ? { style: "segments" } : {}),
       ...(node.catalogId === SELECT ? { style: "select" } : {}),
       ...(node.catalogId === COLLECTION_SELECT ? { style: "collection" } : {}),
+      ...(options.provenance ? { provenance: true } : {}),
     },
     bindings: rest,
     ...(children ? { children } : {}),
