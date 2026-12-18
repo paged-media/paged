@@ -114,6 +114,28 @@ describe("buildTreeRows", () => {
     expect(rows[2]!.label).toBe("Unattached items");
     expect(rows.find((r) => r.id === "a")!.setSize).toBe(2);
   });
+
+  it("keeps an orphan's own members under it", () => {
+    const rows = buildTreeRows(
+      [
+        { id: "g", parentId: "gone", label: "Group" },
+        { id: "m1", parentId: "g", label: "Member 1" },
+        { id: "m2", parentId: "g", label: "Member 2" },
+        { id: "lost", parentId: "gone", label: "Lost" },
+      ],
+      "Unattached items",
+    );
+    expect(
+      rows.map((r) => [r.id, r.depth, r.parentId, r.posInSet, r.setSize]),
+    ).toEqual([
+      [ORPHAN_GROUP_ID, 0, null, 1, 1],
+      ["g", 1, ORPHAN_GROUP_ID, 1, 2],
+      ["m1", 2, "g", 1, 2],
+      ["m2", 2, "g", 2, 2],
+      ["lost", 1, ORPHAN_GROUP_ID, 2, 2],
+    ]);
+    expect(rows.find((r) => r.id === "g")!.hasChildren).toBe(true);
+  });
 });
 
 describe("VirtualTree", () => {

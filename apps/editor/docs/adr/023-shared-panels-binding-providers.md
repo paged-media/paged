@@ -496,3 +496,20 @@ Amended 2026-12-18 by Direct Layout track PN-2e (19.10, 19.03, 19.02, 19.09), se
   and Retry; the panel shows them instead of "no swatches".
 - **Gated, with the reason shown:** how many objects use a swatch, and replace-on-delete, wait for
   the engine's swatch use counts; a stroke on text waits for an engine text stroke.
+
+## Amendment (2026-12-18): Layers is one tree (ADR 1248)
+
+The Direct Layout brief's 15.06. The Layers panel no longer draws its rows through the schema
+list over a separate Objects tree: one tree (`panels/structure/layer-tree.tsx`, panel-kit's
+`VirtualTree` and the object tree's model of [ADR 1230](1230-an-accessible-object-tree.md))
+holds the layers, front first, the page items on each, and the items on no layer in a group of
+their own. The rows still come from the `layers` collection through
+`useProvidedCollection`, so an active provider still answers them, the capability gates still
+disable what its owner does not serve, and every write is still one of the eight
+`paged.layers.*` commands going provider-first. A layer row carries the eye, the lock and one
+row menu (Printable, Move selection here, Rename, Layer options, Delete layer, New layer); an
+item row its words, page, state badges with their owner and the appearance target, and a menu
+that moves it to another layer in one undo step. Layer Options follow the layer row chosen
+(the front layer otherwise); the raw layer chooser is gone. A layer whose objects cannot be
+counted asks before deleting and offers Retry: an unknown count never deletes unasked.
+Claimed by DL-15.06 in `test/panels/layers-panel.dom.test.tsx`.

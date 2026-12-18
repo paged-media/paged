@@ -36,56 +36,34 @@
 // conditionals is worse than three honest separate ones, and it is the
 // exact anti-pattern the ADR names.
 //
-// WHAT IS DECLARED VS WHAT IS CODE
-//   · the LIST is schema (phase B's tree / drag-reorder / inline
-//     rename), so the retargeting read lane lives in the platform
-//     (`schema-panel-renderer` → `useProvidedCollection`) and every
-//     other schema list inherits it;
-//   · the CHROME (the "New layer" button) is host React, because the
-//     schema tier has no button widget and faking one would be worse;
-//   · the COMMANDS are host React, because they are the WRITE lane and
-//     every one of them goes provider-first through
-//     `useProviderFirstMutate`.
+// ONE TREE (Direct Layout 15.06, editor ADR 1248). The layer list and the
+// page items on each used to be two lists, a schema list of layers over a
+// separate Objects tree, so "No entries" could sit over eight objects under
+// "No layer". They are one tree now (`layer-tree.tsx`, panel-kit's
+// VirtualTree, the Objects tree's model): the layers front first, their
+// items under them, and the items on no layer in their own group. The
+// rows still read the `layers` collection through the provider seam
+// (`useProvidedCollection`), so an edit context answers them as before,
+// and every write is still a host command going provider-first.
 //
 // TWO REORDER LANES, and they are genuinely different ops on different
 // id types — the thing the ADR's framing flattened into one:
 //   · LAYER order is `layerMove`, which resolves to `NodeId::Layer`.
-//     The wire `ElementId` has no layer variant, so the schema's
-//     `reorderElement` lane cannot express it. Hence the `command`
-//     lane, and hence `paged.layers.reorder` below.
+//     The wire `ElementId` has no layer variant, so it is a command,
+//     `paged.layers.reorder` below.
 //   · ITEM-within-parent order is `reorderElement`, on a wire
-//     `ElementId`. A provider serving element-shaped rows honours the
-//     panel's `layerMove` by translating it in ITS OWN realm — which is
-//     precisely the reconciliation §18.10 describes, and why the panel
-//     needs no branch to get both.
+//     `ElementId` (the tree's item drag, `dropMutation`).
 //
 // FRONT AT TOP. `LayerSummary.z` is the designmap index and index 0 is
 // the BACKMOST layer (`paged_scene::layer`: "IDML lists layers
-// bottom-first … layers[0] is the backmost"). The old hand-rolled panel
-// rendered that verbatim, so it showed the backmost layer at the TOP —
-// the opposite of InDesign, Illustrator and plugin-draw's own panel.
-// `displayOrder: "frontFirst"` fixes it in the widget, where sibling
-// INDICES stay the engine's, so the reorder command needs no arithmetic
-// and cannot drift from the display.
+// bottom-first … layers[0] is the backmost"); the tree draws the front
+// one first, as InDesign, Illustrator and plugin-draw's own panel do,
+// while the reorder command keeps the engine's sibling indices.
 //
-// ONE CAPABILITY LOST IN THE MIGRATION — RESTORED 2026-08-22 (B2). The
-// schema list tier gained a per-row `state` field (schema type ->
-// renderer -> leaf, the leaf being the only tier that holds the row), so
-// the toggles below now read `Hide`/`Show`, `Lock`/`Unlock` and
-// `Printable`/`Not printable` from each row's own flag. The original
-// note is kept below because it is the reason the fix went into the
-// WIDGET tier rather than this panel: a `binding`-lane row set here
-// would have taken the read out of the platform seam, and three other
-// list panels would still be missing it.
-//
-// The original note: the
-// old panel drew eye / lock / print GLYPHS reflecting each row's own
-// flag. The schema list tier has no per-row state indicator — only
-// static-label action buttons — so the toggles here work but do not
-// show their state. That is a WIDGET-tier gap (an icon/state column on
-// `SchemaListSpec`), not a seam gap, and it is recorded rather than
-// papered over with a `binding`-lane row set that would take the read
-// out of the platform seam and put it back in one panel.
+// DELETE COUNTS FIRST. The engine deletes a layer's objects with it, so a
+// layer that holds any asks first; one whose count cannot be read asks too
+// and offers Retry: an unknown count never acts like zero (the brief's
+// 15.06; the PP fix).
 
 import {
   useCallback,
@@ -97,14 +75,8 @@ import {
 } from "react";
 
 import {
-  CatalogRegistryProvider,
   CockpitSection,
   PropertyField,
-  PAGED_LIST,
-  SchemaPanelRenderer,
-  createLocalBindingsSurface,
-  scoped,
-  useScoped,
   useActiveBindingProviders,
   useCollectionPathOffered,
   useProvidedCollection,
@@ -112,66 +84,45 @@ import {
   useProviderFirstMutate,
   useRegistries,
   useSelection,
-  type ShellPanelSchema,
-  type ShellSchemaRenamePayload,
-  type ShellSchemaReorderPayload,
 } from "@paged-media/shell";
 
 import type { ElementId, LayerSummary, Mutation } from "@paged-media/client";
 import type { ShellObjectModelHost, ShellObjectOp } from "@paged-media/shell";
+import type {
+  ShellSchemaRenamePayload,
+  ShellSchemaReorderPayload,
+} from "@paged-media/shell";
 
-import {
-  defineMessages,
-  t,
-  useStrings,
-  type Strings,
-} from "@paged-media/strings";
+import { defineMessages, t, useStrings } from "@paged-media/strings";
 
-import { appCatalogRegistry } from "../catalog-registry";
-import { LayerObjects } from "./layer-objects";
+import { LayerTree } from "./layer-tree";
 import { layerAddress } from "../../document/object-model";
+import {
+  LAYERS_ADD_COMMAND,
+  LAYERS_ASSIGN_SELECTION_COMMAND,
+  LAYERS_PANEL_ID,
+  LAYERS_REMOVE_COMMAND,
+  LAYERS_RENAME_COMMAND,
+  LAYERS_REORDER_COMMAND,
+  LAYERS_TOGGLE_LOCKED_COMMAND,
+  LAYERS_TOGGLE_PRINTABLE_COMMAND,
+  LAYERS_TOGGLE_VISIBLE_COMMAND,
+} from "./layer-ids";
 
-export const LAYERS_PANEL_ID = "paged.layers";
-
-export const LAYERS_REORDER_COMMAND = "paged.layers.reorder";
-export const LAYERS_ASSIGN_SELECTION_COMMAND = "paged.layers.assignSelection";
-export const LAYERS_TOGGLE_PRINTABLE_COMMAND = "paged.layers.togglePrintable";
-export const LAYERS_RENAME_COMMAND = "paged.layers.rename";
-export const LAYERS_TOGGLE_VISIBLE_COMMAND = "paged.layers.toggleVisible";
-export const LAYERS_TOGGLE_LOCKED_COMMAND = "paged.layers.toggleLocked";
-export const LAYERS_REMOVE_COMMAND = "paged.layers.remove";
-export const LAYERS_ADD_COMMAND = "paged.layers.add";
-
-const SELECTED_BINDING = "paged.layers.selected";
-/** Capability gates published from `activeProviders()` — see
- *  `useCollectionPathOffered`. A control whose path the ACTIVE owner
- *  does not declare is a control that cannot work, so it is disabled
- *  rather than left to write into a row core has never heard of. */
-const CAN_RENAME_BINDING = "paged.layers.canRename";
-const CAN_TOGGLE_VISIBLE_BINDING = "paged.layers.canToggleVisible";
-const CAN_TOGGLE_LOCKED_BINDING = "paged.layers.canToggleLocked";
-/** Gates "Move selection here" on there BEING a selection. Unlike the
- *  three above this is not a capability question about the row owner —
- *  `itemLayer` is a core PropertyPath on the element, not a layer-row
- *  path — it is simply "is there anything to move". */
-const CAN_ASSIGN_BINDING = "paged.layers.canAssignSelection";
-
-// In the editor's scope so dock close/reopen keeps the published gates — the
-// same reason the schema-tree demo panel holds its surface here.
-const LAYERS_BINDINGS = scoped("layers-panel", () =>
-  createLocalBindingsSurface(),
-);
+export {
+  LAYERS_ADD_COMMAND,
+  LAYERS_ASSIGN_SELECTION_COMMAND,
+  LAYERS_PANEL_ID,
+  LAYERS_REMOVE_COMMAND,
+  LAYERS_RENAME_COMMAND,
+  LAYERS_REORDER_COMMAND,
+  LAYERS_TOGGLE_LOCKED_COMMAND,
+  LAYERS_TOGGLE_PRINTABLE_COMMAND,
+  LAYERS_TOGGLE_VISIBLE_COMMAND,
+};
 
 const M = defineMessages("app.layersPanel", {
   title: "Layers",
-  hide: "Hide",
-  show: "Show",
-  unlock: "Unlock",
-  lock: "Lock",
-  moveSelectionHere: "Move selection here",
-  printable: "Printable",
-  notPrintable: "Not printable",
-  delete: "Delete",
   moveLayer: "Move layer",
   renameLayer: "Rename layer",
   showOrHide: "Show or hide layer",
@@ -183,138 +134,24 @@ const M = defineMessages("app.layersPanel", {
     "Delete “{name}” and the {count, plural, one {# object} other {# objects}} on it? Undo brings them back.",
   deleteConfirmUnknown:
     "Delete “{name}” and any objects on it? Their number could not be read. Undo brings them back.",
+  deleteAnyway: "Delete anyway",
+  retry: "Retry",
   cancel: "Cancel",
   newLayer: "New layer",
   defaultName: "Layer",
   document: "Document",
-  layerOptions: "Layer Options",
+  layerOptionsOf: "Layer Options · {name}",
   name: "Name",
   showLayer: "Show layer",
   lockLayer: "Lock layer",
   printLayer: "Print layer",
   selectionOn: "Selection on",
+  filter: "Filter layers and objects",
 });
 
 // The category its commands register under stays English (an identity);
 // the shell shows it through `commandCategory.<category>`.
 defineMessages("commandCategory", { Layers: "Layers" });
-
-/** The panel's schema, in the editor's words. */
-const layersSchema = (strings: Strings): ShellPanelSchema => ({
-  id: LAYERS_PANEL_ID,
-  title: strings.t(M.title),
-  sections: [
-    {
-      rows: [
-        {
-          widget: PAGED_LIST,
-          list: {
-            // The ONE declaration the whole ADR turns on. It names a
-            // CORE collection and nothing else; the active plugin edit
-            // context may answer it instead of the engine, and this
-            // panel never learns which.
-            items: { kind: "documentCollection", collection: "layers" },
-            labelField: "name",
-            idField: "selfId",
-            selectionBinding: SELECTED_BINDING,
-            // `LayerSummary.parentId` (protocol 60) is a layer GROUP
-            // pointer — the flat-summary wall ADR 023's own phase-A
-            // notes recorded, closed in core so a real tree can render.
-            tree: { parentField: "parentId" },
-            // Front at top: the DTP convention, and the opposite of the
-            // engine's sibling order. See the module header.
-            displayOrder: "frontFirst",
-            rename: {
-              action: { kind: "command", command: LAYERS_RENAME_COMMAND },
-              enabled: { bind: CAN_RENAME_BINDING },
-            },
-            // The command lane, because layer order is `layerMove` and
-            // the wire `ElementId` cannot address a layer. Measured, not
-            // assumed — see the module header.
-            reorder: {
-              action: { kind: "command", command: LAYERS_REORDER_COMMAND },
-            },
-            actions: [
-              {
-                // B2 — the row's own flag picks the label, so a hidden
-                // layer READS hidden. The schema list tier had no
-                // per-row state until now, which is why this panel's
-                // module header recorded the loss rather than faking it:
-                // the toggles worked and showed nothing, and a row said
-                // `Layer 1 [Hide/show] [Lock/unlock]` whether the layer
-                // was visible or hidden.
-                label: strings.t(M.hide),
-                state: { field: "visible", labelWhenOff: strings.t(M.show) },
-                // PN-358: glyphs, as InDesign's Layers panel draws them, so
-                // four toggles leave the name its column.
-                icon: "ui-eye",
-                iconWhenOff: "ui-eye-off",
-                action: {
-                  kind: "command",
-                  command: LAYERS_TOGGLE_VISIBLE_COMMAND,
-                },
-                enabled: { bind: CAN_TOGGLE_VISIBLE_BINDING },
-              },
-              {
-                label: strings.t(M.unlock),
-                state: { field: "locked", labelWhenOff: strings.t(M.lock) },
-                icon: "ui-lock",
-                iconWhenOff: "ui-unlock",
-                action: {
-                  kind: "command",
-                  command: LAYERS_TOGGLE_LOCKED_COMMAND,
-                },
-                enabled: { bind: CAN_TOGGLE_LOCKED_BINDING },
-              },
-              {
-                // C-35 (protocol 62). Layer membership used to be a
-                // BIRTH-only property — the seven Layer* mutations
-                // managed the layer LIST and nothing wrote which layer
-                // an item was on, so this panel could show the tree and
-                // never let anything into it. `PropertyPath::ItemLayer`
-                // closed that on the wire; this is the affordance.
-                //
-                // A per-layer "move the selection here" rather than
-                // item rows under each layer: the list is bound to the
-                // `layers` collection through the provider seam, and
-                // synthesising item rows in this panel would take the
-                // read back out of that seam — which the module header
-                // argues against at length. Sending the selection to a
-                // layer is the verb a designer actually reaches for.
-                label: strings.t(M.moveSelectionHere),
-                icon: "ui-target",
-                action: {
-                  kind: "command",
-                  command: LAYERS_ASSIGN_SELECTION_COMMAND,
-                },
-                enabled: { bind: CAN_ASSIGN_BINDING },
-              },
-              {
-                // `layerSetPrintable` is capability-verified on the wire
-                // and was simply absent from this panel.
-                label: strings.t(M.printable),
-                state: {
-                  field: "printable",
-                  labelWhenOff: strings.t(M.notPrintable),
-                },
-                icon: "ui-print",
-                iconWhenOff: "ui-minus",
-                action: {
-                  kind: "command",
-                  command: LAYERS_TOGGLE_PRINTABLE_COMMAND,
-                },
-              },
-              {
-                label: strings.t(M.delete),
-                action: { kind: "command", command: LAYERS_REMOVE_COMMAND },
-              },
-            ],
-          },
-        },
-      ],
-    },
-  ],
-});
 
 /** A row as the panel reads it. Structurally `LayerSummary` — the
  *  vocabulary rule means a PROVIDER's rows carry the same shape, which
@@ -366,7 +203,6 @@ function objectsOnLayer(
 type PanelProps = any;
 
 export function LayersPanel(_: PanelProps) {
-  const layersBindings = useScoped(LAYERS_BINDINGS);
   const strings = useStrings();
   const registries = useRegistries();
   const mutate = useProviderFirstMutate();
@@ -392,18 +228,10 @@ export function LayersPanel(_: PanelProps) {
   const active = useActiveBindingProviders();
   const selection = useSelection();
   const selectedElements = selection.elementSelection;
-  useEffect(() => {
-    layersBindings.publish(CAN_RENAME_BINDING, canRename);
-    layersBindings.publish(CAN_TOGGLE_VISIBLE_BINDING, canToggleVisible);
-    layersBindings.publish(CAN_TOGGLE_LOCKED_BINDING, canToggleLocked);
-    layersBindings.publish(CAN_ASSIGN_BINDING, selectedElements.length > 0);
-  }, [
-    canRename,
-    canToggleVisible,
-    canToggleLocked,
-    selectedElements.length,
-    layersBindings,
-  ]);
+  // The current layer: the layer row selected (Layer Options follow it).
+  const [current, setCurrent] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   // Held in a ref for the same reason `rowsRef` is: the command objects
   // are built once and would otherwise close over the selection as it
@@ -419,7 +247,8 @@ export function LayersPanel(_: PanelProps) {
   useLayoutEffect(() => {
     providerRef.current = provider ?? null;
   });
-  // A delete waiting for its answer: the layer holds objects.
+  // A delete waiting for its answer: the layer holds objects, or how many
+  // could not be read.
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(
     null,
   );
@@ -680,6 +509,18 @@ export function LayersPanel(_: PanelProps) {
   const onAdd = () => {
     void registries.commands.invoke(LAYERS_ADD_COMMAND);
   };
+  const invoke = (command: string, payload?: unknown) => {
+    void registries.commands.invoke(command, payload);
+  };
+  /** Count the layer's objects again (the Retry of an unknown count). */
+  const recount = (removal: PendingRemoval) => {
+    void objectsOnLayer(objectModel, removal.id).then((count) => {
+      if (count === 0) {
+        setPendingRemoval(null);
+        void removeLayer(run, removal.id);
+      } else setPendingRemoval({ ...removal, count });
+    });
+  };
 
   // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
   const ownerNote = useMemo(() => {
@@ -688,9 +529,16 @@ export function LayersPanel(_: PanelProps) {
     return owner ? `${provider} · ${owner.contextType}` : provider;
   }, [provider, active]);
 
+  const shown = rows ?? [];
+  // Layer Options follow the layer row chosen, else the front layer.
+  const currentRow =
+    shown.find((r) => r.selfId === current) ??
+    [...shown].sort((a, b) => b.z - a.z)[0] ??
+    null;
+
   return (
     <div
-      className="text-sm"
+      className="flex h-full min-h-0 flex-col text-sm"
       data-layers="ready"
       data-layers-source={provider ?? "core"}
     >
@@ -710,14 +558,15 @@ export function LayersPanel(_: PanelProps) {
           {strings.t(M.newLayer)}
         </button>
       </div>
-      {/* The seam host is already in context (PagedShell publishes it
-          above the dock); only the CATALOG registry is panel-local. */}
-      <CatalogRegistryProvider registry={appCatalogRegistry()}>
-        <SchemaPanelRenderer
-          schema={layersSchema(strings)}
-          bindings={layersBindings}
-        />
-      </CatalogRegistryProvider>
+      <input
+        type="search"
+        aria-label={strings.t(M.filter)}
+        placeholder={strings.t(M.filter)}
+        data-layers-filter=""
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        className="mx-1 my-1 h-6 rounded border border-input bg-background px-2 text-xs"
+      />
       {/* The inline question the variants and checkpoint panels ask
           before an edit that takes more than it names. */}
       {pendingRemoval && (
@@ -736,6 +585,16 @@ export function LayersPanel(_: PanelProps) {
                 })}
           </span>
           <div className="flex gap-1.5">
+            {pendingRemoval.count === null && (
+              <button
+                type="button"
+                data-layer-remove-retry=""
+                className="rounded px-2 py-0.5 hover:bg-muted/60"
+                onClick={() => recount(pendingRemoval)}
+              >
+                {strings.t(M.retry)}
+              </button>
+            )}
             <button
               type="button"
               data-layer-remove-go=""
@@ -745,7 +604,9 @@ export function LayersPanel(_: PanelProps) {
                 void removeLayer(run, pendingRemoval.id);
               }}
             >
-              {strings.t(M.deleteLayer)}
+              {strings.t(
+                pendingRemoval.count === null ? M.deleteAnyway : M.deleteLayer,
+              )}
             </button>
             <button
               type="button"
@@ -758,19 +619,41 @@ export function LayersPanel(_: PanelProps) {
           </div>
         </div>
       )}
-      {/* WP4.6 — the page items on each layer (sublayers, select by row,
-          locate, target circles, drag reorder). Core's rows only: an edit
-          context answering the layer list owns its own items. */}
-      {!provider && rows && <LayerObjects layers={rows} run={run} />}
-      {!provider && rows && rows.length > 0 && <LayerOptions rows={rows} />}
+      <LayerTree
+        rows={shown}
+        provider={provider ?? null}
+        current={current}
+        onCurrent={setCurrent}
+        can={{
+          rename: canRename,
+          visible: canToggleVisible,
+          locked: canToggleLocked,
+        }}
+        filter={filter}
+        invoke={invoke}
+        onRemoveLayer={(id) => invoke(LAYERS_REMOVE_COMMAND, id)}
+        onOptions={(id) => {
+          setCurrent(id);
+          setOptionsOpen(true);
+        }}
+        run={run}
+      />
+      {!provider && currentRow && (
+        <LayerOptions
+          key={`${currentRow.selfId}:${optionsOpen}`}
+          row={currentRow}
+          open={optionsOpen}
+        />
+      )}
     </div>
   );
 }
 
-// ADR 323 — Layer Options: one layer's properties as schema-driven
+// ADR 323 — Layer Options: the current layer's properties as schema-driven
 // fields on `layer:<id>` (each a `set` = one undo step, "Bind to data…"
 // + badge), and the selection's layer (`itemLayer`, one batch over the
-// selected items).
+// selected items). Bound to the layer row chosen (its row menu's Layer
+// options…, or selecting it), never to a second chooser.
 const LAYER_OPTION_FIELDS: ReadonlyArray<{ path: string; label: string }> = [
   { path: "layerName", label: M.name },
   { path: "layerVisible", label: M.showLayer },
@@ -778,27 +661,16 @@ const LAYER_OPTION_FIELDS: ReadonlyArray<{ path: string; label: string }> = [
   { path: "layerPrintable", label: M.printLayer },
 ];
 
-function LayerOptions({ rows }: { rows: readonly LayerRow[] }) {
+function LayerOptions({ row, open }: { row: LayerRow; open: boolean }) {
   const strings = useStrings();
-  const [pick, setPick] = useState("");
-  const id = rows.some((r) => r.selfId === pick) ? pick : rows[0]!.selfId;
-  const address = layerAddress(id);
+  const address = layerAddress(row.selfId);
   const targets = [address];
   return (
-    <CockpitSection title={strings.t(M.layerOptions)} defaultOpen={false}>
+    <CockpitSection
+      title={strings.t(M.layerOptionsOf, { name: row.name ?? "" })}
+      defaultOpen={open}
+    >
       <div className="flex flex-col gap-1.5 pb-2" data-layer-options={address}>
-        <select
-          data-layer-options-select=""
-          className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
-          value={id}
-          onChange={(e) => setPick(e.target.value)}
-        >
-          {rows.map((r) => (
-            <option key={r.selfId} value={r.selfId}>
-              {r.name}
-            </option>
-          ))}
-        </select>
         {LAYER_OPTION_FIELDS.map((f) => (
           <PropertyField
             key={f.path}
