@@ -25,7 +25,7 @@ import {
   setJournalDrainer,
   setDocumentShapeProvider,
 } from "../../document/journal-sink";
-import { applyHistoryDepthPreference } from "../../panels/review/history-panel";
+import { applyHistoryDepthPreference } from "../../panels/review/history-depth";
 import type { EditorInstance } from "../instance";
 import type { DocumentState, Registries } from "./types";
 

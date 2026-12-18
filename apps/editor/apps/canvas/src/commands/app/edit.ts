@@ -28,7 +28,7 @@ import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import { PAGED_EDITOR_REDO, PAGED_EDITOR_UNDO } from "./ids";
 import type { AppCommandHandlers } from "./handlers";
-import { stepText } from "../../panels/review/history-panel";
+import { stepText } from "../../panels/review/history-steps";
 import { documentSteps, type UndoStepClient } from "./undo-steps";
 
 /** The undo hooks an active edit context may declare (ADR-012 Tier 1). */
