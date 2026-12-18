@@ -3210,7 +3210,7 @@
       "reg": "paged.links",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`links-panel.tsx`",
       "delta": "Brief makes it the Links browser. Remove the disabled Update, history and Go-to buttons (lines 59-61). Lead with thumbnail, name (`embedded`, `inline:` ids), page and effective PPI. Relink one placement (`relinkImage` works per element) with a preview through `RequestPreview`. Locate uses the existing issue reveal path."
     },
@@ -3252,7 +3252,7 @@
       "reg": "paged.library",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`library-panel.tsx`",
       "delta": "Brief moves it to Document → Versions. Line 79 hard-codes \"Cmd+S\". Add a This document timeline (releases already exist), Compare (missing: needs a page diff between versions), other files under Open recent, and device or server beside the active copy (save-state store). Restore already commits a new head version."
     },
@@ -4106,7 +4106,7 @@
       "reg": "paged.bookmarks",
       "track": "PN",
       "phase": "D",
-      "status": "engine-gap",
+      "status": "done",
       "observed": "bookmarks-panel.tsx",
       "delta": "No create/edit/delete ops (\"land with their Operations\"). Add \"Bookmark this view\", outline, folio, unresolved state."
     },
@@ -4134,7 +4134,7 @@
       "reg": "paged.hyperlinks",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "hyperlinks-panel.tsx",
       "delta": "`insertHyperlink` exists but the panel offers no create path. Validation separate from network. Edit/delete ops (unverified E)."
     },
@@ -4148,7 +4148,7 @@
       "reg": "paged.object-export",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "asset-export-panel.tsx, canvas/src/asset-export/",
       "delta": "Lead with Add selection / Combined / Add pages. Per-row filename and pixel preview. Flag collisions; ADR 288 renumbers them silently."
     },
@@ -4190,7 +4190,7 @@
       "reg": "paged.export-inspector",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/export-views.tsx",
       "delta": "Pull the dialog's OUTPUT body (`shell/src/chrome/ExportPdfDialog.tsx`) into one shared settings component."
     },
@@ -4246,7 +4246,7 @@
       "reg": "paged.outputs",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/export-views.tsx",
       "delta": "Becomes the target selector inside the job. Recent presets first."
     },
@@ -4274,7 +4274,7 @@
       "reg": "paged.publication-contract",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "contract-panel.tsx, canvas/src/contract/",
       "delta": "\"Create from this document\" becomes a proposed checklist confirmed per group. Compare revisions."
     },
@@ -4344,7 +4344,7 @@
       "reg": "paged.import-report",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "import-report-panel.tsx",
       "delta": "Replace \"Nothing was lost\" (:57) with a dated result. Localise. Keep the report on the document."
     },
