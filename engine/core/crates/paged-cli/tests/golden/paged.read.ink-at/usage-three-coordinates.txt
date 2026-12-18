@@ -1,0 +1,10 @@
+$ paged read ink-at doc.paged usp 1 2 3
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: unexpected argument '3' found
+
+Usage: paged read ink-at [OPTIONS] <DOC> <PAGE> <X> <Y>
+
+For more information, try '--help'.

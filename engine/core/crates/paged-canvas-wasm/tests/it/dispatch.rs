@@ -3281,3 +3281,58 @@ fn cancel_load_closes_a_composing_document_and_leaves_a_final_one() {
     );
     assert_eq!(still["payload"]["meta"]["pageCount"], 1, "{still}");
 }
+
+#[test]
+#[allow(non_snake_case)]
+fn the_plate_view_and_the_ink_at_a_point_ride_the_wire__feat__editor_shell_panels_separations() {
+    let mut core = loaded_core();
+    // v92 (engine ADR 1391) — the view settings carry the plates and echo them.
+    let applied = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 40, "protocol": protocol(), "kind": "setViewSettings",
+            "payload": { "settings": { "mode": "preview", "plates": { "plates": ["magenta"], "mode": "gray" } } }
+        }),
+    );
+    assert_eq!(applied["kind"], "viewSettingsApplied", "{applied}");
+    assert_eq!(
+        applied["payload"]["settings"]["plates"],
+        serde_json::json!({ "plates": ["magenta"], "mode": "gray" })
+    );
+    // The inks at a point of a page: the plates it prints, none inked here.
+    let at = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 41, "protocol": protocol(), "kind": "requestInkAt",
+            "payload": { "pageId": "p1", "point": [50.0, 50.0] }
+        }),
+    );
+    assert_eq!(at["kind"], "inkAt", "{at}");
+    assert_eq!(at["payload"]["pageId"], "p1");
+    assert_eq!(at["payload"]["totalPct"], 0.0);
+    let none = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 42, "protocol": protocol(), "kind": "requestInkAt",
+            "payload": { "pageId": "nope", "point": [0.0, 0.0] }
+        }),
+    );
+    assert_eq!(none["kind"], "inkAt", "{none}");
+    assert!(none["payload"].is_null(), "{none}");
+    // A plate raster: the snapshot takes the same plates.
+    let snap = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 43, "protocol": protocol(), "kind": "requestSnapshot",
+            "payload": { "pageId": "p1", "targetWidthPx": 0, "dpi": 9.0, "format": "rgba",
+                         "plates": { "plates": ["cyan"] } }
+        }),
+    );
+    assert_eq!(snap["kind"], "snapshotReady", "{}", snap["kind"]);
+    let rgba = snap["payload"]["rgba"].as_array().expect("rgba");
+    // The page's corner, outside its one text frame, is paper on the plate.
+    assert!(
+        rgba[..4].iter().all(|v| v.as_u64() == Some(255)),
+        "paper is white on a plate"
+    );
+}

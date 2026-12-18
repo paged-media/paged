@@ -1,0 +1,14 @@
+$ paged read ink-at
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <DOC>
+  <PAGE>
+  <X>
+  <Y>
+
+Usage: paged read ink-at <DOC> <PAGE> <X> <Y>
+
+For more information, try '--help'.

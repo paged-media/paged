@@ -4036,7 +4036,7 @@
       "reg": "paged.ink-manager",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "ink-manager-panel.tsx",
       "delta": "Wired to `inks` and `setInkSetting`, but `.catch(()=>{})` swallows errors. Add alias-collision check and Separations link. The plate preview is an engine gap."
     },
@@ -4288,7 +4288,7 @@
       "reg": "paged.separations",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/separations-panel.tsx",
       "delta": "Collapse \"How measured\". Separate exact from sampled. Canvas plate view is an engine gap."
     },

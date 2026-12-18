@@ -22,8 +22,7 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { InfoPanel, InspectorPanel } from "../lazy-panels";
-import { ControlPanel } from "./control-panel";
+import { ControlPanel, InfoPanel, InspectorPanel } from "../lazy-panels";
 import { PropertiesPanel } from "./properties-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";

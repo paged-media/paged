@@ -22,12 +22,14 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { ComponentLibraryPanel } from "./stub-panels";
-import { ReplPanel } from "./repl-panel";
-import { SchemaListDemoPanel } from "./schema-list-demo-panel";
-import { SchemaTreeDemoPanel } from "./schema-tree-demo-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
+import {
+  ComponentLibraryPanel,
+  ReplPanel,
+  SchemaListDemoPanel,
+  SchemaTreeDemoPanel,
+} from "../lazy-panels";
 
 export const DEV_PANELS = {
   componentLibrary: {
