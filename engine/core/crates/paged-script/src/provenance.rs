@@ -30,6 +30,8 @@ use serde_json::Value;
 
 use paged_canvas::channel::Mutation;
 
+mod lookups;
+
 fn json_string<T: serde::Serialize>(v: &T) -> JsValue {
     JsValue::from(js_string!(serde_json::to_string(v).unwrap_or_default()))
 }
@@ -210,7 +212,8 @@ pub(crate) fn install(
         ("clearProperty", on_document(clear_property), 2),
         ("setTextDefaults", on_document(set_text_defaults), 1),
     ];
-    for (name, native, length) in functions {
+    // Engine ADR 1390 — the lookups.
+    for (name, native, length) in functions.into_iter().chain(lookups::functions(on_document)) {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
             .name(js_string!(name))
             .length(length)

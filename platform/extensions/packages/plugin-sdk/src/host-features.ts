@@ -109,6 +109,10 @@ export const HOST_FEATURES: readonly string[] = [
   // pinned protocol, which answers them.
   "document.provenance@1",
   "document.styleImpact@1",
+  // Engine ADR 1390 (protocol 92) — the lookups and a page removal's
+  // consequences. STATIC, as above.
+  "document.lookup@1",
+  "document.pageDeleteConsequences@1",
   "document.meta@1",
   "document.pathAnchors@1",
   "document.hitTest@1",

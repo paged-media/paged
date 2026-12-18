@@ -665,8 +665,14 @@ export function coversRead(door: string, fn: string): void {
         case "paged.links":
           covers("script:paged.links");
           return;
+        case "paged.lookup":
+          covers("script:paged.lookup");
+          return;
         case "paged.objectStyles":
           covers("script:paged.objectStyles");
+          return;
+        case "paged.pageDeleteConsequences":
+          covers("script:paged.pageDeleteConsequences");
           return;
         case "paged.pages":
           covers("script:paged.pages");
@@ -736,7 +742,13 @@ export function coversRead(door: string, fn: string): void {
         case "paged.links":
           covers("cli:paged read collection");
           return;
+        case "paged.lookup":
+          covers("cli:paged read collection");
+          return;
         case "paged.objectStyles":
+          covers("cli:paged read collection");
+          return;
+        case "paged.pageDeleteConsequences":
           covers("cli:paged read collection");
           return;
         case "paged.pages":

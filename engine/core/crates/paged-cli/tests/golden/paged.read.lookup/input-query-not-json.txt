@@ -1,0 +1,6 @@
+$ paged read lookup doc.paged '{not json'
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: "{not json" is not a lookup query: key must be a string at line 1 column 2

@@ -1,0 +1,12 @@
+$ paged read lookup
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <DOC>
+  <QUERY>
+
+Usage: paged read lookup <DOC> <QUERY>
+
+For more information, try '--help'.
