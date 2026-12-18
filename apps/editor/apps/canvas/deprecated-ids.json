@@ -126,6 +126,12 @@
       "replacement": "panel:paged.color",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "command:paged.picture.remove",
+      "replacement": null,
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     }
   ]
 }

@@ -62,17 +62,29 @@ describe("each target builds its own menu", () => {
     expect(rows.some((r) => r.command.startsWith("paged.object."))).toBe(false);
   });
 
-  test("picture (08.14): fit, crop, replace, edit, then Lock frame and Delete frame", () => {
+  test("picture (08.14): the picture, the frame, the frame as an object, then Delete frame", () => {
     const rows = contextRows({ kind: "picture" });
-    expect(rows.map((r) => r.command)).toEqual(
-      expect.arrayContaining([
-        "paged.picture.fitImage",
-        "paged.picture.fillFrame",
-        "paged.picture.crop",
-        "paged.picture.replace",
-        "paged.links.showInLinks",
-      ]),
-    );
+    const own = rows.filter((r) => r.group !== "verbs");
+    expect(own.map((r) => [r.group, r.command])).toEqual([
+      ["picture", "paged.picture.fitImage"],
+      ["picture", "paged.picture.fillFrame"],
+      ["picture", "paged.picture.crop"],
+      ["picture", "paged.picture.replace"],
+      ["picture", "paged.picture.editImage"],
+      ["picture", "paged.picture.explain"],
+      ["frame", "paged.object.editFramePath"],
+      ["frame", "paged.panel.show.paged.text-wrap"],
+      ["frame", "paged.panel.show.paged.picture-adjustments"],
+      ["frame", "paged.links.showInLinks"],
+      ["object", "paged.edit.cut"],
+      ["object", "paged.edit.copy"],
+      ["object", "paged.object.bringToFront"],
+      ["object", "paged.object.bringForward"],
+      ["object", "paged.object.sendBackward"],
+      ["object", "paged.object.sendToBack"],
+      ["object", "paged.object.lock"],
+      ["delete", "paged.object.delete"],
+    ]);
     expect(rows.find((r) => r.command === "paged.object.lock")?.label).toBe(
       "Lock frame",
     );
@@ -80,16 +92,9 @@ describe("each target builds its own menu", () => {
       "Delete frame",
     );
     expect(rows.filter((r) => r.submenu === "Arrange")).toHaveLength(4);
-    // Remove picture stands between Lock frame and Delete frame, greyed
-    // with its reason while no operation empties a frame (ADR 249,
-    // amendment of 2026-12-18).
-    const order = rows.map((r) => r.command);
-    expect(order.indexOf("paged.picture.remove")).toBe(
-      order.indexOf("paged.object.delete") - 1,
-    );
-    expect(order.indexOf("paged.object.lock")).toBeLessThan(
-      order.indexOf("paged.picture.remove"),
-    );
+    // Remove picture waits for an operation that empties a frame (ADR 249,
+    // amended 2026-12-18): no row.
+    expect(rows.some((r) => r.command === "paged.picture.remove")).toBe(false);
   });
 
   test("objects (08.15): Delete names the count; the verbs stay a group (ADR 1242 §3, as amended)", () => {
