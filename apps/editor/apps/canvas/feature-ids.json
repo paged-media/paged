@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1049,
+    "command": 1051,
     "keybinding": 221,
     "menu": 744,
     "panel": 141,
@@ -3331,6 +3331,11 @@
       "owner": "media.paged.slide"
     },
     {
+      "id": "command:media.paged.slide.command.moveSlideTo",
+      "kind": "command",
+      "owner": "media.paged.slide"
+    },
+    {
       "id": "command:media.paged.slide.command.moveSlideUp",
       "kind": "command",
       "owner": "media.paged.slide"
@@ -3387,6 +3392,11 @@
     },
     {
       "id": "command:media.paged.slide.command.saveAsTemplate",
+      "kind": "command",
+      "owner": "media.paged.slide"
+    },
+    {
+      "id": "command:media.paged.slide.command.showFonts",
       "kind": "command",
       "owner": "media.paged.slide"
     },

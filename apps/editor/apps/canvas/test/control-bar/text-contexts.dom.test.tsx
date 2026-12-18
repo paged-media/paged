@@ -27,14 +27,17 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
-import type { Camera, ElementId, Mutation } from "@paged-media/client";
+import type {
+  Camera,
+  ContentSelection,
+  ElementId,
+  Mutation,
+} from "@paged-media/client";
 import {
   createValueStore,
   useCamera,
   useContentSelection,
-  type ContentSelection,
   useDocument,
   useRegistries,
   useRegistryView,

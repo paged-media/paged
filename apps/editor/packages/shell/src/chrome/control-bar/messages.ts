@@ -54,6 +54,13 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
     "Reset needs the engine's clearProperty (protocol 91); this engine does not offer it",
   failed: "These controls stopped working; the document is unchanged",
   reload: "Reload controls",
+  unavailable: "Controls unavailable",
+  retained: "Edits kept",
+  retainedTitle:
+    "What you did in {context} is still there; reloading the controls changes nothing in it",
+  reviewChanges: "Review changes",
+  reviewChangesTitle:
+    "Leave {context}: its changes are kept, or you are asked what to do with them first",
   targetFrame: "Frame",
   targetText: "Text",
   targetLevel: "Edit the frame or its text",

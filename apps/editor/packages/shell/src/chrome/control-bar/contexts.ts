@@ -33,17 +33,26 @@
 //   paged.layout.thread    a story's out-port loaded to thread on (09.15)
 //   paged.layout.tool:<id> a tool in hand other than the selection tools
 //
-// Qualifiers follow the context they qualify, never first (that context's
-// pins and order serve them all; CB-2b):
+// After `object` come its qualifiers, never first (the object bar's pins
+// and order serve them all): what the one selected item is, for the
+// controls that only it has (CB-2a).
+//
+//   paged.layout.rotated   one item, turned (09.07)
+//   paged.layout.group     one group (09.09)
+//   paged.layout.nested    an item inside an entered group (09.10)
+//   paged.layout.picture   one frame showing a picture (09.23)
+//   paged.layout.textFrame one text frame, as an object (09.27)
+//   paged.layout.overset   one text frame whose story runs past it (09.14)
+//
+// Other qualifiers follow the context they qualify the same way (CB-2b):
 //
 //   paged.layout.caret     after text: a caret, no range (09.16)
-//   paged.layout.textFrame after object: one text frame (09.13)
-//   paged.layout.overset   after textFrame: its story runs past it (09.14)
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { activeScopeContext } from "../../registries/context-bar";
 import { useObjectModel } from "../../catalog/object-model";
+import { useOptionalCanvasClient } from "../../state/canvas-client-context";
 import { useOptionalContentSelection } from "../../state/content-selection-context";
 import { useOptionalDocument } from "../../state/document-context";
 import { useEditorScope } from "../../state/editor-scope";
@@ -56,6 +65,7 @@ import { useOptionalSelection } from "../../state/selection-context";
 import { useOptionalTableSelection } from "../../state/table-selection-context";
 import { useOptionalThreading } from "../../state/threading-context";
 import { useOptionalTool } from "../../state/tool-context";
+import { useFrameFlow } from "./frame-flow";
 
 export const LAYOUT_CONTEXT = "paged.layout.";
 
@@ -68,11 +78,24 @@ export const BAR_CONTEXT = {
   text: "paged.layout.text",
   cell: "paged.layout.cell",
   loaded: "paged.layout.loaded",
-  thread: "paged.layout.thread",
-  caret: "paged.layout.caret",
+  rotated: "paged.layout.rotated",
+  group: "paged.layout.group",
+  nested: "paged.layout.nested",
+  picture: "paged.layout.picture",
   textFrame: "paged.layout.textFrame",
   overset: "paged.layout.overset",
+  caret: "paged.layout.caret",
+  thread: "paged.layout.thread",
 } as const;
+
+/** The object bar's qualifiers, in the order they follow `object`. */
+const OBJECT_QUALIFIERS = [
+  "rotated",
+  "group",
+  "nested",
+  "picture",
+  "textFrame",
+] as const;
 
 /** The context of a tool in hand. */
 export const toolContext = (toolId: string): string =>
@@ -97,11 +120,20 @@ export interface BarContextInput {
   loaded: boolean;
   tool: string | null;
   editContext: string | null;
+  /** One item, turned. */
+  rotated?: boolean;
+  /** One group. */
+  group?: boolean;
+  /** The selection is inside an entered group. */
+  nested?: boolean;
+  /** One frame showing a picture. */
+  picture?: boolean;
+  /** One text frame. */
+  textFrame?: boolean;
+  /** The one text frame's story runs past it. */
+  overset?: boolean;
   /** The text selection is a caret (no range). */
   caret?: boolean;
-  /** One text frame selected; `overset` when its story runs past it. */
-  textFrame?: boolean;
-  overset?: boolean;
   /** A story's out-port is loaded to thread on. */
   thread?: boolean;
 }
@@ -133,10 +165,8 @@ export function resolveBarContexts(input: BarContextInput): BarContexts {
     if (!input.text && !input.cell && input.elements > 0) {
       if (input.lockedElements === input.elements) out.push(BAR_CONTEXT.locked);
       out.push(BAR_CONTEXT.object);
-      if (input.textFrame && input.elements === 1) {
-        out.push(BAR_CONTEXT.textFrame);
-        if (input.overset) out.push(BAR_CONTEXT.overset);
-      }
+      for (const q of OBJECT_QUALIFIERS) if (input[q]) out.push(BAR_CONTEXT[q]);
+      if (input.textFrame && input.overset) out.push(BAR_CONTEXT.overset);
     }
     if (input.tool && !SELECTION_TOOLS.has(input.tool))
       out.push(toolContext(input.tool));
@@ -164,10 +194,13 @@ function usePlacementArmed(): boolean {
   );
 }
 
-/** How many of the selected items are locked (read through the object
- *  model, once per selection and document change). */
+/** How many of the selected items are locked, by the engine's lock facts
+ *  (their own lock, their group's, their layer's, a master's or the
+ *  session role's; study 09.12), else by their own `elementLocked`. Read
+ *  once per selection and document change. */
 function useLockedCount(): number {
   const model = useObjectModel();
+  const client = useOptionalCanvasClient();
   const selection = useOptionalSelection();
   const ids = selection?.elementSelection ?? [];
   const key = JSON.stringify(ids);
@@ -181,15 +214,20 @@ function useLockedCount(): number {
     >[0][];
     if (!model || list.length === 0) return;
     let live = true;
+    const ownLock = (id: (typeof list)[number]) =>
+      model.objects
+        .get(model.addressOf(id), "elementLocked")
+        .then((r) => r.kind === "value" && r.value === true)
+        .catch(() => false);
+    const locked = (id: (typeof list)[number]) =>
+      client
+        ? client
+            .explain(id, { aspect: "overview" })
+            .then((e) => e.lock.locked)
+            .catch(() => ownLock(id))
+        : ownLock(id);
     const count = () =>
-      void Promise.all(
-        list.map((id) =>
-          model.objects
-            .get(model.addressOf(id), "elementLocked")
-            .then((r) => r.kind === "value" && r.value === true)
-            .catch(() => false),
-        ),
-      ).then((flags) => {
+      void Promise.all(list.map(locked)).then((flags) => {
         if (live) setRead({ key, count: flags.filter(Boolean).length });
       });
     count();
@@ -198,8 +236,40 @@ function useLockedCount(): number {
       live = false;
       off.dispose();
     };
-  }, [model, key]);
+  }, [model, client, key]);
   return read.key === key ? read.count : 0;
+}
+
+/** Whether an item transform turns the item (a mirror alone does not). */
+export function turned(m: readonly number[] | null): boolean {
+  if (!m) return false;
+  const [a, b, c, d] = m as [number, number, number, number];
+  const mirrored = a * d - b * c < 0;
+  const angle = Math.atan2(mirrored ? -b : b, mirrored ? -a : a);
+  return Math.abs(angle) > 1e-6;
+}
+
+/** What the one selected item is (the object bar's qualifiers). */
+function useObjectQualifiers(): Pick<
+  BarContextInput,
+  (typeof OBJECT_QUALIFIERS)[number]
+> {
+  const selection = useOptionalSelection();
+  const ids = selection?.elementSelection ?? [];
+  const nested = ids.length > 0 && (selection?.activeGroupPath.length ?? 0) > 0;
+  if (ids.length !== 1) return { nested };
+  const id = ids[0]!;
+  const kind = (id as unknown as { kind?: string }).kind;
+  const geometry = selection?.elementGeometry.find(
+    (g) => JSON.stringify(g.id) === JSON.stringify(id),
+  );
+  return {
+    rotated: turned(geometry?.itemTransform ?? null),
+    group: kind === "group",
+    nested,
+    picture: geometry?.hasImage === true,
+    textFrame: kind === "textFrame",
+  };
 }
 
 /** The bar's contexts now. */
@@ -212,17 +282,17 @@ export function useBarContexts(): BarContexts {
   const tool = useOptionalTool();
   const loaded = usePlacementArmed();
   const locked = useLockedCount();
+  const qualifiers = useObjectQualifiers();
   const threading = useOptionalThreading();
   const ids = selection?.elementSelection ?? [];
-  const frame =
-    ids.length === 1 && (ids[0] as { kind?: string }).kind === "textFrame"
-      ? String((ids[0] as { id?: unknown }).id)
-      : null;
+  const flow = useFrameFlow(
+    qualifiers.textFrame && ids.length === 1 ? ids[0]! : null,
+  );
   const sel = content?.contentSelection ?? null;
   return resolveBarContexts({
+    ...qualifiers,
+    overset: flow?.overset === true,
     caret: !!sel && sel.start === sel.end,
-    textFrame: frame !== null,
-    overset: frame !== null && !!threading?.isOverset(frame),
     thread: !!threading?.loaded,
     documentOpen: !!doc?.handle,
     loading: !!doc?.loading,

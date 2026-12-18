@@ -45,6 +45,12 @@
 // proves the widget capability it needs.
 //
 // Driven end-to-end by tests/e2e/schema-tree-panel.spec.ts.
+//
+// DL-23.04 (ADR 1248): the Layers list moves a layer by keyboard too —
+// Alt+Arrow proposes a position ("Before Text · Move Artwork from 2 to 1
+// of 3", with the insertion line), Enter runs the same move command a drag
+// runs and says the new position once, Escape restores the order; the
+// focus stays on the moved layer through the move and its undo.
 
 import { useCallback, useEffect } from "react";
 
@@ -94,6 +100,7 @@ const M = defineMessages("app.schemaTreeDemoPanel", {
   layers: "Layers",
   renameLayer: "Rename layer (schema tree demo)",
   moveLayer: "Move layer (schema tree demo)",
+  findLayer: "Find a layer or object",
 });
 
 /** One published row: flat, with a parent pointer — the shape the
@@ -181,6 +188,9 @@ const demoSchema = (strings: Strings): ShellPanelSchema => ({
             items: { kind: "documentCollection", collection: "layers" },
             labelField: "name",
             idField: "selfId",
+            // DL-23.04 — the list's search; while it narrows, the keyboard
+            // move (Alt+Arrow, Enter, Escape) waits.
+            search: { placeholder: strings.t(M.findLayer) },
             // protocol 60 — layer nesting was always in the model; the
             // wire summary simply dropped it.
             tree: { parentField: "parentId" },

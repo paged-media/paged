@@ -49,7 +49,8 @@ export const SLIDE_PANEL_FIELDS: readonly PanelFieldList[] = [
   {
     panel: "media.paged.slide.panel.placeholder",
     kind: PLACEHOLDER,
-    fields: ["type", "index", "content"],
+    // DL-28.05: the text first; the type and index are Details.
+    fields: ["content", "type", "index"],
   },
   {
     panel: "media.paged.slide.panel.deck",

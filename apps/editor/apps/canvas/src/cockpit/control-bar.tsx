@@ -102,6 +102,7 @@ import {
   GeometryField,
   LinkControl,
   OriginControl,
+  RotationField,
 } from "../control-bar/geometry";
 import { layoutPages } from "../ui/layout";
 import { Chip, Sep, ToolPill } from "./toolbars";
@@ -130,7 +131,6 @@ const M = defineMessages("app.cockpitControlBar", {
   // The name of what the bar edits, read first (the brief's "Target").
   target: "Target",
   objects: "{count, plural, one {# object} other {# objects}}",
-  rotation: "Rotation (degrees)",
   strokeLabel: "Stroke",
   strokeWeight: "Stroke weight (pt)",
   opacityLabel: "Opacity",
@@ -474,7 +474,6 @@ export function AlignButtons({ ids }: { ids: readonly ElementId[] }) {
 function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
   const strings = useStrings();
 
-  const rotation = useObjectProperty({ path: "frameRotationAngle" });
   const stroke = useObjectProperty({ path: "frameStrokeWeight" });
   const opacity = useObjectProperty({ path: "frameOpacity" });
   const { commands } = useRegistries();
@@ -514,13 +513,7 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
       <GeometryField axis="h" />
       <LinkControl />
       <Sep />
-      <PropertyNum
-        label="∠"
-        title={strings.t(M.rotation)}
-        field={rotation}
-        unit="°"
-        testId="rotation"
-      />
+      <RotationField label="∠" />
       <PropertyNum
         label={strings.t(M.strokeLabel)}
         title={strings.t(M.strokeWeight)}

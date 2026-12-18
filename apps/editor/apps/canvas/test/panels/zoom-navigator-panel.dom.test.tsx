@@ -26,6 +26,11 @@
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
+import {
+  LocationTrailController,
+  type PagedEditor,
+  type PanelProps,
+} from "@paged-media/shell";
 
 import {
   centreOn,
@@ -239,5 +244,92 @@ describe("Navigator: the panel", () => {
       start.tx,
       start.ty,
     ]);
+  });
+});
+
+/** The Navigator with the editor's location door, as the shell mounts it
+ *  (ShellServices): Previous view restores a place through it. */
+function NavigatorWithTrail(props: PanelProps) {
+  return (
+    <>
+      <LocationTrailController />
+      <ZoomNavigatorPanel {...props} />
+    </>
+  );
+}
+
+describe("Overview and zoom (Direct Layout 18.14)", () => {
+  test("DL-18.14 — with the headline selected at 400%, the keyboard pans the view across the spread, and Previous view restores the original position, zoom and text selection", async () => {
+    covers("panel:paged.navigator");
+    const h = await mountPanel(NavigatorWithTrail, {
+      id: "paged.navigator",
+      document: structureIdml({ headings: true }),
+      registries: (r) => {
+        // The View menu's Previous view, as register-commands.ts runs it
+        // with the location door attached.
+        r.commands.register({
+          id: "paged.view.navigateBack",
+          title: "Previous view",
+          handler: (paged: unknown) => {
+            (paged as PagedEditor).camera.navigation.travel(-1);
+          },
+        });
+      },
+    });
+    routeShellEvents(h);
+    await fitPage(h, 0);
+    // The headline ("Chapter One") selected, the view at 400 %.
+    await h.selectText(STRUCTURE.story, 0, 11);
+    await h.act(() =>
+      h.paged.camera.setCamera({ ...h.paged.camera.camera, scale: 4 }),
+    );
+    await h.settle();
+    const start = h.paged.camera.camera;
+    const words = () => {
+      const sel = h.paged.contentSelection.contentSelectionRef.current;
+      return sel && [sel.storyId, sel.start, sel.end];
+    };
+    expect(words()).toEqual([STRUCTURE.story, 0, 11]);
+    const back = () => q(h, "[data-navigator-back]") as HTMLButtonElement;
+    expect(back().disabled).toBe(true);
+
+    // The keyboard pans across: Shift+arrows from the view rectangle
+    // until the next page is the one in view.
+    const view = q(h, "[data-navigator-view]");
+    await h.act(() => view.focus());
+    const from = h.mark();
+    const pageNow = () =>
+      q(h, "[data-navigator]").getAttribute("data-navigator-page");
+    const first = pageNow();
+    for (let i = 0; i < 40 && pageNow() === first; i += 1)
+      await h.act(() =>
+        fireEvent.keyDown(view, { key: "ArrowDown", shiftKey: true }),
+      );
+    expect(pageNow()).not.toBe(first);
+    await h.act(() =>
+      fireEvent.keyDown(view, { key: "ArrowRight", shiftKey: true }),
+    );
+    const panned = h.paged.camera.camera;
+    expect(panned.scale).toBe(4);
+    expect([panned.tx, panned.ty]).not.toEqual([start.tx, start.ty]);
+    // The view only: nothing written, the selection and the focus kept.
+    expect(h.mutations(from)).toEqual([]);
+    expect(words()).toEqual([STRUCTURE.story, 0, 11]);
+    expect(document.activeElement).toBe(view);
+    expect(back().disabled).toBe(false);
+
+    // Previous view: the place, its zoom and its text selection.
+    await h.click(back());
+    await h.settle();
+    await h.settle();
+    const now = h.paged.camera.camera;
+    expect([now.scale, now.tx, now.ty]).toEqual([
+      start.scale,
+      start.tx,
+      start.ty,
+    ]);
+    expect(pageNow()).toBe(first);
+    expect(words()).toEqual([STRUCTURE.story, 0, 11]);
+    expect(h.mutations(from)).toEqual([]);
   });
 });

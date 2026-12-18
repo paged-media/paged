@@ -28,16 +28,13 @@
 //   paged.layout.opening    the load's stage and pages (09.02)
 //   paged.layout.document   Pages: ‹ n / N ›, Go to, Page setup; View:
 //                           Bleed, Preview (09.03)
-//   paged.layout.object     Transform; Rotation and opacity; Stroke (its
-//                           ↗ the Stroke panel: dash, gap colour,
-//                           arrowheads); Align (two or more); Arrange
-//   paged.layout.locked     Locked: Unlock all on spread (09.12)
+//   paged.layout.object …   page items: each context's controls in a
+//                           module of its own (./contexts/, CB-2a)
 //   paged.layout.text …     text: each context's controls in a module
 //                           of its own (./text/, CB-2b); the open "Edit
 //                           style…" review's shared style preview (09.20)
 //                           joins the paragraph style group here
 //   paged.layout.loaded     Placing: the hint and Cancel
-//   paged.layout.tool:paged.tool.freeTransform   Free Transform
 //
 // The cockpit keeps today's one-row bar; Direct Layout mounts the shell's
 // `ControlBar`, which draws these.
@@ -48,7 +45,6 @@ import {
   useDocument,
   useEditorScope,
   useRegistries,
-  useSelection,
   type ControlContribution,
   type ControlGroupContribution,
   type ControlGroupRegistry,
@@ -57,25 +53,20 @@ import {
 import {
   BAR_CONTEXT,
   SharedStylePreview,
-  toolContext,
 } from "@paged-media/shell/control-bar-ui";
-import { FREE_TRANSFORM_TOOL_ID } from "@paged-media/tools";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 import { useState } from "react";
 
 import {
-  AlignButtons,
   BleedChip,
-  FreeTransformControls,
   PageNavigator,
   PageSizeReadout,
   PreviewChip,
 } from "../cockpit/control-bar";
 import { PAGED_VIEW_GO_TO_PAGE } from "../commands/app/ids";
-import { PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD } from "../commands/object/ids";
-import { GeometryField, LinkControl, OriginControl } from "./geometry";
-import { TEXT_CONTEXTS } from "./text/kit";
+import { objectContextContributions } from "./contexts";
 import { textContextContributions } from "./text";
+import { TEXT_CONTEXTS } from "./text/kit";
 
 const M = defineMessages("app.hostControls", {
   start: "Start",
@@ -93,49 +84,13 @@ const M = defineMessages("app.hostControls", {
   view: "View",
   bleed: "Bleed",
   preview: "Preview",
-  transform: "Transform",
-  origin: "Origin",
-  link: "Link",
-  rotationOpacity: "Rotation and opacity",
-  rotation: "Rotation",
-  stroke: "Stroke",
-  opacity: "Opacity",
-  align: "Align",
-  needsTwo: "Select two or more objects",
-  arrange: "Arrange",
-  bringToFront: "Bring to front",
-  sendToBack: "Send to back",
-  group: "Group",
-  ungroup: "Ungroup",
-  locked: "Locked",
-  unlock: "Unlock all on spread",
   placing: "Placing",
   placingHint: "Click or drag to place",
   cancel: "Cancel",
-  freeTransform: "Free Transform",
   sharedStyle: "Shared style",
 });
 
-const OBJECT = [BAR_CONTEXT.object] as const;
-
 // ── custom renders ────────────────────────────────────────────────────
-
-function AxisX() {
-  return <GeometryField axis="x" bareLabel />;
-}
-function AxisY() {
-  return <GeometryField axis="y" bareLabel />;
-}
-function AxisW() {
-  return <GeometryField axis="w" bareLabel />;
-}
-function AxisH() {
-  return <GeometryField axis="h" bareLabel />;
-}
-
-function Origin() {
-  return <OriginControl />;
-}
 
 function GoToPage() {
   const strings = useStrings();
@@ -217,18 +172,6 @@ function CancelPlacing() {
   );
 }
 
-function Align() {
-  const { elementSelection } = useSelection();
-  return <AlignButtons ids={elementSelection} />;
-}
-
-function FreeTransform() {
-  const { elementSelection } = useSelection();
-  return <FreeTransformControls ids={elementSelection} />;
-}
-
-// ── the registration ─────────────────────────────────────────────────
-
 function groups(): ControlGroupContribution[] {
   const g = (
     id: string,
@@ -254,33 +197,7 @@ function groups(): ControlGroupContribution[] {
       detail: { panel: "paged.document-setup" },
     }),
     g("view", t(M.view), [BAR_CONTEXT.document], 90, { priority: 40 }),
-    g("transform", t(M.transform), OBJECT, 10, {
-      priority: 90,
-      collapse: "label",
-      detail: { panel: "paged.object-transform" },
-      compact: { hides: ["paged.layout.link"] },
-    }),
-    g("rotationOpacity", t(M.rotationOpacity), OBJECT, 20, {
-      priority: 60,
-      detail: { panel: "paged.object-transform" },
-    }),
-    // The weight on the bar; the rest of the stroke (type, dash, the gap's
-    // colour, arrowheads) in the Stroke panel its ↗ opens.
-    g("stroke", t(M.stroke), OBJECT, 25, {
-      priority: 55,
-      detail: { panel: "paged.stroke" },
-    }),
-    g("align", t(M.align), OBJECT, 30, { priority: 50 }),
-    g("arrange", t(M.arrange), OBJECT, 40, { priority: 45 }),
-    g("locked", t(M.locked), [BAR_CONTEXT.locked], 5, { collapse: "never" }),
     g("placing", t(M.placing), [BAR_CONTEXT.loaded], 5, { collapse: "never" }),
-    g(
-      "freeTransform",
-      t(M.freeTransform),
-      [toolContext(FREE_TRANSFORM_TOOL_ID)],
-      50,
-      { priority: 55 },
-    ),
   ];
 }
 
@@ -299,10 +216,6 @@ function controls(): ControlContribution[] {
     type: "custom",
     ...rest,
   });
-  const multi = (n: number) => (s: { selectionCount: number }) =>
-    s.selectionCount >= n
-      ? { available: true as const }
-      : { available: false as const, reason: t(M.needsTwo) };
   return [
     // 09.01 — no document.
     c("new", "start", t(M.newDocument), [BAR_CONTEXT.empty], {
@@ -354,77 +267,6 @@ function controls(): ControlContribution[] {
       minWidth: 84,
       render: PreviewChip,
     }),
-    // Page items.
-    c("origin", "transform", t(M.origin), OBJECT, {
-      minWidth: 36,
-      render: Origin,
-    }),
-    c("x", "transform", "X", OBJECT, {
-      type: "length",
-      minWidth: 72,
-      render: AxisX,
-    }),
-    c("y", "transform", "Y", OBJECT, {
-      type: "length",
-      minWidth: 72,
-      render: AxisY,
-    }),
-    c("w", "transform", "W", OBJECT, {
-      type: "length",
-      minWidth: 72,
-      render: AxisW,
-    }),
-    c("h", "transform", "H", OBJECT, {
-      type: "length",
-      minWidth: 72,
-      render: AxisH,
-    }),
-    c("link", "transform", t(M.link), OBJECT, {
-      type: "toggle",
-      minWidth: 28,
-      render: LinkControl,
-    }),
-    c("rotation", "rotationOpacity", t(M.rotation), OBJECT, {
-      type: "angle",
-      property: "frameRotationAngle",
-    }),
-    c("stroke", "stroke", t(M.stroke), OBJECT, {
-      type: "number",
-      unitPolicy: "points",
-      property: "frameStrokeWeight",
-    }),
-    c("opacity", "rotationOpacity", t(M.opacity), OBJECT, {
-      type: "percent",
-      property: "frameOpacity",
-    }),
-    c("alignObjects", "align", t(M.align), OBJECT, {
-      command: "paged.align.objects",
-      minWidth: 168,
-      availability: multi(2),
-      render: Align,
-    }),
-    c("bringToFront", "arrange", t(M.bringToFront), OBJECT, {
-      type: "action",
-      command: "paged.object.bringToFront",
-    }),
-    c("sendToBack", "arrange", t(M.sendToBack), OBJECT, {
-      type: "action",
-      command: "paged.object.sendToBack",
-    }),
-    c("group", "arrange", t(M.group), OBJECT, {
-      type: "action",
-      command: "paged.object.group",
-      availability: multi(2),
-    }),
-    c("ungroup", "arrange", t(M.ungroup), OBJECT, {
-      type: "action",
-      command: "paged.object.ungroup",
-    }),
-    // 09.12 — locked.
-    c("unlock", "locked", t(M.unlock), [BAR_CONTEXT.locked], {
-      type: "action",
-      command: PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD,
-    }),
     // 09.15 — something held for placing.
     c("placingHint", "placing", t(M.placing), [BAR_CONTEXT.loaded], {
       type: "readout",
@@ -436,14 +278,6 @@ function controls(): ControlContribution[] {
       minWidth: 64,
       render: CancelPlacing,
     }),
-    // A tool in hand.
-    c(
-      "freeTransform",
-      "freeTransform",
-      t(M.freeTransform),
-      [toolContext(FREE_TRANSFORM_TOOL_ID)],
-      { minWidth: 360, render: FreeTransform },
-    ),
   ];
 }
 
@@ -473,12 +307,15 @@ export function registerHostControls(registries: {
   controls: ControlRegistry;
   controlGroups: ControlGroupRegistry;
 }): () => void {
+  const objects = objectContextContributions();
   const text = textContextContributions();
   const disposables = [
     ...groups().map((g) => registries.controlGroups.register(g)),
     ...controls().map((c) => registries.controls.register(c)),
-    ...text.groups.map((g) => registries.controlGroups.register(g)),
-    ...text.controls.map((c) => registries.controls.register(c)),
+    ...[objects, text].flatMap((part) => [
+      ...part.groups.map((g) => registries.controlGroups.register(g)),
+      ...part.controls.map((c) => registries.controls.register(c)),
+    ]),
   ];
   return () => {
     for (const d of disposables) d.dispose();

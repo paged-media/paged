@@ -41,6 +41,7 @@ import {
   type StorageAdapter,
 } from "@paged-media/shell";
 
+import type { GpuInfo } from "../../src/ml/gpu";
 import { createMemoryModelFiles, ModelStore } from "../../src/ml/model-store";
 import { TEST_REGISTRY } from "../unit/ml/fixtures";
 import { setMlService } from "../../src/ml/scope";
@@ -52,6 +53,7 @@ import {
 import { ModelsPanel } from "../../src/panels/ml/models-panel";
 import { ORIGIN, fixtureFetch, realWorker } from "../unit/ml/kit";
 import { mountPanel, unmountAll } from "./harness";
+import { covers } from "@paged-media/test-kit";
 
 afterEach(unmountAll);
 
@@ -86,7 +88,7 @@ function localService() {
   return host;
 }
 
-async function mount() {
+async function mount(gpu: GpuInfo = { webgpu: true, adapter: "Test GPU" }) {
   const data = new Map<string, string>();
   const storage: StorageAdapter = {
     persistent: true,
@@ -118,7 +120,7 @@ async function mount() {
       encode: async () => new Uint8Array(),
     },
     settings: adapterSettingsStorage(scope),
-    detectGpu: async () => ({ webgpu: true, adapter: "Test GPU" }),
+    detectGpu: async () => gpu,
     pollMs: 0,
   });
   setMlService(scope, svc);
@@ -267,6 +269,52 @@ describe("Settings ▸ Models and processing", () => {
     expect(status.dataset["mlHost"]).toBe("running");
     expect(status.textContent).toStartWith("paged-ml-host 0.1.0 is running");
     expect(downloads.asked).toEqual([]);
+  }, 60_000);
+
+  test("DL-22.12 — with the local service stopped and no model installed, Models reopened on a CPU-only device keeps generation unavailable, and Check again transfers no model files", async () => {
+    covers("panel:paged.models");
+    const { h, svc, scope, downloads, host } = await mount({
+      webgpu: false,
+      adapter: null,
+      reason: "no WebGPU adapter",
+    });
+    // Nothing installed, the service stopped: nothing generates.
+    expect(svc.snapshot().models.every((m) => m.installed === null)).toBe(true);
+    expect(svc.canGenerate()).toBe(false);
+    expect(q(h.root, "[data-ml-gpu]")!.dataset["mlGpu"]).toBe("wasm");
+    // Reopen Models: the same, said the same way, capability first.
+    unmountAll();
+    const again = await mountPanel(ModelsPanel, {
+      id: "paged.models",
+      document: "none",
+      scope,
+    });
+    await settle();
+    expect(q(again.root, "[data-ml-gpu]")!.dataset["mlGpu"]).toBe("wasm");
+    expect(q(again.root, "[data-ml-gpu]")!.textContent).toBe(
+      "wasm (no GPU): no WebGPU adapter",
+    );
+    const card = () => q(again.root, '[data-ml-model="qwen-image-2.1"]')!;
+    expect(card().firstElementChild!.textContent).toBe(
+      "Generate and edit images",
+    );
+    expect(q(card(), "[data-ml-host]")!.dataset["mlHost"]).toBe("down");
+    expect(
+      (q(card(), '[data-action="ml-try"]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    // Check again, the service still stopped: it stays unavailable, and
+    // no model file is fetched or handed to the service.
+    await act(async () => q(card(), '[data-action="ml-check-host"]')!.click());
+    await settle();
+    expect(q(card(), "[data-ml-host]")!.dataset["mlHost"]).toBe("down");
+    expect(svc.canGenerate()).toBe(false);
+    expect(
+      (q(card(), '[data-action="ml-try"]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(downloads.asked).toEqual([]);
+    expect(host.configured).toBe(0);
+    expect(svc.snapshot().models.every((m) => m.progress === null)).toBe(true);
+    expect(svc.snapshot().models.every((m) => m.installed === null)).toBe(true);
   }, 60_000);
 
   test("a model of this browser says where it comes from, its size, its licence and the storage the models take before it is installed", async () => {

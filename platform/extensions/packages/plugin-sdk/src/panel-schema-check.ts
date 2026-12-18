@@ -31,7 +31,10 @@ import type {
   PanelSchema,
   PanelSchemaPropertyRow,
   PanelSchemaRow,
+  PanelSchemaWidgetRow,
   PropertyFieldAddress,
+  SchemaCommandSpec,
+  SchemaText,
   PropertySchema,
   ValueType,
 } from "@paged-media/plugin-api";
@@ -79,6 +82,29 @@ export function propertyRows(
       ...(opts.row?.(path) ?? {}),
     }),
   );
+}
+
+/** Schema v1.3 — a command row: a button that runs `spec.command`. */
+export function commandRow(
+  spec: SchemaCommandSpec,
+  gates: Pick<PanelSchemaWidgetRow, "visible" | "enabled" | "terms"> = {},
+): PanelSchemaWidgetRow {
+  return { widget: COMMAND_WIDGET, command: spec, ...gates };
+}
+
+/** Schema v1.3 — a read-only row: a `paged.readout` value with a label,
+ *  or a `paged.label` note (no label), its text as written or published. */
+export function textRow(
+  text: SchemaText,
+  opts: { label?: string } & Pick<
+    PanelSchemaWidgetRow,
+    "visible" | "terms"
+  > = {},
+): PanelSchemaWidgetRow {
+  const { label, ...gates } = opts;
+  return label === undefined
+    ? { widget: "paged.label", text, ...gates }
+    : { widget: "paged.readout", props: { label }, text, ...gates };
 }
 
 /** Every property row of a schema, with where it sits. */
@@ -182,9 +208,36 @@ function checkPropertyRow(
     issue("options must be a list");
   if (
     row.style !== undefined &&
-    !["select", "segments", "collection"].includes(row.style)
+    !["select", "segments", "collection", "thumbnails"].includes(row.style)
   ) {
-    issue(`style "${String(row.style)}" is not select | segments | collection`);
+    issue(
+      `style "${String(row.style)}" is not select | segments | collection | thumbnails`,
+    );
+  }
+  // Schema v1.3 presentation: thumbnails need their choices, a duration
+  // names its units, "never" names its words.
+  if (row.style === "thumbnails" && !isBindRef(row.choices))
+    issue("a thumbnails row needs choices: { bind }");
+  if (row.choices !== undefined && !isBindRef(row.choices))
+    issue("choices must be { bind }");
+  if (row.time !== undefined) {
+    const units = ["ms", "s"];
+    if (
+      !row.time ||
+      !units.includes(row.time.stored) ||
+      !units.includes(row.time.shown)
+    )
+      issue("time must be { stored, shown }, each ms | s");
+  }
+  if (row.never !== undefined) {
+    if (
+      !row.never ||
+      typeof row.never.label !== "string" ||
+      row.never.label === "" ||
+      typeof row.never.toggle !== "string" ||
+      row.never.toggle === ""
+    )
+      issue("never needs a label and a toggle");
   }
 
   // The kind that types the field: declared, else the selector's own.
@@ -222,7 +275,50 @@ function checkPropertyRow(
     return;
   }
   checkValuePresentation(row, schemaRow.type, issue);
+  if ((row.time || row.never) && schemaRow.type.kind !== "number")
+    issue(`time and never present a number; "${row.path}" is not one`);
+  if (row.never && schemaRow.nullable !== true)
+    issue(`never needs a nullable row; "${row.path}" is not nullable`);
 }
+
+/** A `{ bind: name }` reference. */
+function isBindRef(v: unknown): v is { bind: string } {
+  return (
+    !!v &&
+    typeof v === "object" &&
+    typeof (v as { bind?: unknown }).bind === "string" &&
+    (v as { bind: string }).bind !== ""
+  );
+}
+
+/** Schema v1.3 — a command row names its command and its label. */
+function checkCommandRow(
+  row: PanelSchemaRow,
+  at: string,
+  out: PanelSchemaIssue[],
+): void {
+  const spec = (row as { command?: unknown }).command as
+    { command?: unknown; label?: unknown; input?: unknown } | undefined;
+  if ((row as { widget?: unknown }).widget !== COMMAND_WIDGET) {
+    if (spec !== undefined)
+      out.push({ at, message: `command rows are widget "${COMMAND_WIDGET}"` });
+    return;
+  }
+  if (!spec || typeof spec !== "object") {
+    out.push({ at, message: `a "${COMMAND_WIDGET}" row needs command` });
+    return;
+  }
+  if (typeof spec.command !== "string" || spec.command === "")
+    out.push({ at, message: "command.command must be a command id" });
+  if (typeof spec.label !== "string" || spec.label === "")
+    out.push({ at, message: "command.label must be non-empty" });
+  const input = spec.input as { label?: unknown } | undefined;
+  if (input !== undefined && (typeof input?.label !== "string" || !input.label))
+    out.push({ at, message: "command.input needs a label" });
+}
+
+/** The command row's widget id (schema v1.3). */
+export const COMMAND_WIDGET = "paged.command";
 
 /** The sub-field names of a struct type, or null (open / not a struct). */
 function structFields(type: ValueType): ReadonlyMap<string, ValueType> | null {
@@ -345,7 +441,7 @@ export function validatePanelSchema(
           at,
           message: 'a row needs a widget id or field: "property"',
         });
-      }
+      } else checkCommandRow(row, at, out);
     });
   });
   return out;

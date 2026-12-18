@@ -124,6 +124,23 @@ export interface BindingRef {
  *  throw). */
 export type SchemaGate = boolean | BindingRef;
 
+// ------------------------------------------------- schema v1.3: renderer v2
+//
+// What a panel SHOWS beyond its fields: who it edits (a sticky header),
+// a line read off the plugin's state, a number a control checks against.
+// Each is the same LOOKUP a gate is — a literal, or a published binding's
+// value by name, re-read when the plugin publishes it — never an
+// expression.
+
+/** Text a schema shows: as written, or the string a published binding
+ *  holds (re-read when it changes). A missing or non-string binding shows
+ *  nothing. */
+export type SchemaText = string | { bind: string };
+
+/** A number a schema names: as written, or the number a published binding
+ *  holds. A missing or non-numeric binding imposes nothing. */
+export type SchemaNumber = number | { bind: string };
+
 // ---------------------------------------------------------------- lists
 //
 // SCHEMA v1.1 — the COLLECTION tier (B-01 list widget + the G3
@@ -190,6 +207,34 @@ export interface SchemaListAction {
    *  `applyEntity` actions additionally disable while the target
    *  selection is empty — the honest no-write-path rule). */
   enabled?: SchemaGate;
+  /** SCHEMA v1.3 — the action Enter runs on the highlighted row. The
+   *  first action whose gate holds is the list's primary one (a panel
+   *  whose target the user switches publishes which one that is); no
+   *  primary action = Enter only selects. */
+  primary?: SchemaGate;
+}
+
+/** SCHEMA v1.3 — a search field above a `list`: it narrows the rows to
+ *  those whose label, secondary line or one of `fields` contains the
+ *  words typed (case and accents ignored). The selection stays; a
+ *  selected row the search hides is still the selected one. */
+export interface SchemaListSearch {
+  /** The field's placeholder ("Find a definition"). */
+  placeholder: string;
+  /** More dot-paths a row matches by (its source, its technical name). */
+  fields?: readonly string[];
+}
+
+/** SCHEMA v1.3 — one-of filter segments above a `list` ("All · Repeats ·
+ *  Blends"): a row shows when its `field` equals the chosen value. */
+export interface SchemaListFilter {
+  /** Dot-path into a row compared with the chosen value. */
+  field: string;
+  /** The filter's accessible name ("Type"). */
+  label: string;
+  /** The label of the segment that shows every row ("All"). */
+  all: string;
+  options: readonly { value: string; label: string }[];
 }
 
 /** The `list` widget spec (widget id `paged.list`). Renders rows from a
@@ -210,6 +255,10 @@ export interface SchemaListSpec {
   selectionBinding?: string;
   /** Per-row action buttons. */
   actions?: SchemaListAction[];
+  /** SCHEMA v1.3 — a search field over the rows. */
+  search?: SchemaListSearch;
+  /** SCHEMA v1.3 — filter segments over one row field. */
+  filter?: SchemaListFilter;
 }
 
 // ---------------------------------------------------------------- rows
@@ -324,7 +373,9 @@ export interface PanelSchemaPropertyRow {
   /** Row label (sentence case). Absent = the schema row's `title`, then
    *  the path. */
   label?: string;
-  style?: PropertyFieldStyle;
+  /** SCHEMA v1.3 adds `"thumbnails"`: a grid of named pictures, offered
+   *  by `choices`. */
+  style?: PropertyFieldStyle | "thumbnails";
   options?: readonly PropertyFieldOption[];
   /** Offer "Bind to data…" (default: when the schema row is bindable). */
   bindable?: boolean;
@@ -339,11 +390,89 @@ export interface PanelSchemaPropertyRow {
   props?: Record<string, unknown>;
   visible?: SchemaGate;
   enabled?: SchemaGate;
+  /** SCHEMA v1.3 — the choices a `thumbnails` row offers: a published
+   *  array of {@link SchemaChoice}. The value written is the choice's
+   *  `value`, through the row's own write. */
+  choices?: { bind: string };
+  /** SCHEMA v1.3 — a DURATION stored in one unit and shown in another.
+   *  Milliseconds shown as seconds keep every millisecond: 755 reads
+   *  "0.755 s", and "0.755" writes 755. */
+  time?: PropertyTimeUnits;
+  /** SCHEMA v1.3 — a NULLABLE value whose null means "never" (an advance
+   *  delay, an expiry): a switch beside the field turns it on and off.
+   *  Off writes null and the field reads `label` — distinct from 0. */
+  never?: PropertyNever;
+  /** SCHEMA v1.3 — show the value read-only, even where the schema row
+   *  is writable (a derived summary, a matching index kept in Details). */
+  readOnly?: boolean;
+  /** SCHEMA v1.3 — more words a panel search finds this row by (its
+   *  technical name, the format's own term). */
+  terms?: readonly string[];
   /** Never set on a property row (keeps `row.widget` readable on the
    *  union). */
   widget?: undefined;
   value?: undefined;
   list?: undefined;
+}
+
+/** SCHEMA v1.3 — one choice of a `thumbnails` row. */
+export interface SchemaChoice {
+  /** The value the choice writes. */
+  value: string;
+  /** Its name, under the picture. */
+  label: string;
+  /** What it holds, read with the name ("Title · Picture"). */
+  detail?: string;
+  /** A picture: a `data:` or `blob:` URL. Absent = the name alone. */
+  image?: string;
+}
+
+/** SCHEMA v1.3 — the units of a duration row. */
+export interface PropertyTimeUnits {
+  stored: "ms" | "s";
+  shown: "ms" | "s";
+}
+
+/** SCHEMA v1.3 — a nullable value read as "never" when null. */
+export interface PropertyNever {
+  /** What the field reads while null ("Never"). */
+  label: string;
+  /** The switch's label ("Advance automatically"). */
+  toggle: string;
+  /** Written when the switch turns on (default 0, in stored units). */
+  onValue?: number;
+}
+
+/** SCHEMA v1.3 — a COMMAND row (widget id `paged.command`): a button that
+ *  runs a registered command, with an optional number the command takes.
+ *  The command does the write; the row is never a second write path. */
+export interface SchemaCommandSpec {
+  /** The registered command id. */
+  command: string;
+  /** The button's label. */
+  label: string;
+  /** The payload as written. */
+  payload?: unknown;
+  /** The payload read from a published binding when the button runs
+   *  (the picked definition, the selected field). Wins over `payload`. */
+  payloadBind?: string;
+  /** Draw it as the panel's primary action. */
+  primary?: boolean;
+  /** A whole number the command takes, typed beside the button. Out of
+   *  `min`…`max`, the row says so with `rangeMessage` and the button stays
+   *  off: nothing runs. */
+  input?: {
+    label: string;
+    min?: SchemaNumber;
+    max?: SchemaNumber;
+    /** The range sentence, `{min}` and `{max}` filled in. */
+    rangeMessage?: string;
+    /** The payload member the number goes into (the rest of the payload
+     *  as above). Absent = the number IS the payload. */
+    field?: string;
+    /** The number the field starts with. */
+    initial?: SchemaNumber;
+  };
 }
 
 /** The catalog-widget row (schema v1 / v1.1). */
@@ -363,6 +492,15 @@ export interface PanelSchemaWidgetRow {
   /** ADDITIVE (schema v1.1) — present iff `widget` is the list widget
    *  (`paged.list`). Scalar rows ignore it; a v1 schema never sets it. */
   list?: SchemaListSpec;
+  /** SCHEMA v1.3 — the leaf's `text` prop read off a published binding
+   *  (a `paged.label` note, a `paged.readout` value: "4 of 12"). A
+   *  read-only row: nothing writes through it. */
+  text?: SchemaText;
+  /** SCHEMA v1.3 — present iff `widget` is the command row
+   *  (`paged.command`). */
+  command?: SchemaCommandSpec;
+  /** SCHEMA v1.3 — more words a panel search finds this row by. */
+  terms?: readonly string[];
   /** Show the row only when this gate is truthy. Absent = always. */
   visible?: SchemaGate;
   /** Enable the row's control only when this gate is truthy. Absent =
@@ -393,6 +531,50 @@ export interface PanelSchemaSection {
   rows: PanelSchemaRow[];
   /** Hide the entire section (title + rows) on this gate. */
   visible?: SchemaGate;
+  /** SCHEMA v1.3 — a stable key, kept while sections move (changed-first
+   *  ordering); absent = the title. */
+  id?: string;
+  /** SCHEMA v1.3 — a line beside the title (the layer it edits). */
+  detail?: SchemaText;
+  /** SCHEMA v1.3 — a collapsible section starts open (default: open). */
+  defaultOpen?: boolean;
+  /** SCHEMA v1.3 — the section holds values that differ from their
+   *  defaults (published by the plugin, which knows its defaults). */
+  changed?: SchemaGate;
+  /** SCHEMA v1.3 — the section the user is working in (the active
+   *  adjustment): drawn first under `arrange.changedFirst`. */
+  active?: SchemaGate;
+}
+
+// ------------------------------------------------- schema v1.3: arrangement
+
+/** SCHEMA v1.3 — the panel's sticky IDENTITY header: what every control
+ *  below edits, kept above them while they scroll. */
+export interface PanelSchemaHeader {
+  /** The target's name ("Costs", "Red balance", "Slide 4"). */
+  title: SchemaText;
+  /** Its detail line ("D2–D25 · 24 cells"). */
+  detail?: SchemaText;
+  /** How far every edit below reaches ("Entire presentation"). */
+  scope?: SchemaText;
+  /** Hide the header on this gate (no target). */
+  visible?: SchemaGate;
+}
+
+/** SCHEMA v1.3 — how a panel arranges its sections. */
+export interface PanelSchemaArrange {
+  /** Sections whose `active` gate holds draw first, then those whose
+   *  `changed` gate holds, then the rest, each group in declared order.
+   *  Sections that declare neither gate keep their place at the top. */
+  changedFirst?: boolean;
+  /** A two-way view switch. `changed` shows the sections whose `active`
+   *  or `changed` gate holds (and those that declare neither); `all`
+   *  shows every section. Starts on `changed`. */
+  views?: { changed: string; all: string };
+  /** A search over every row's label, path and `terms` and every section
+   *  title and detail: a section with no match hides, a collapsed one
+   *  with a match opens while the search lasts. */
+  search?: { placeholder: string };
 }
 
 // ---------------------------------------------------------------- the schema
@@ -412,6 +594,10 @@ export interface PanelSchema {
   defaultDock?: "left" | "right" | "top" | "bottom" | "center";
   defaultGroup?: string;
   sections: PanelSchemaSection[];
+  /** SCHEMA v1.3 — the sticky identity header. */
+  header?: PanelSchemaHeader;
+  /** SCHEMA v1.3 — changed-first order, views and search. */
+  arrange?: PanelSchemaArrange;
 }
 
 /** A panel contribution that is a declarative SCHEMA rather than an

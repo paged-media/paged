@@ -21,7 +21,9 @@
 // Direct Layout bar draw these, and the inspector's Transform section
 // (`panels/geometry/page-bounds-leaf.tsx`) reads and writes through the
 // same `usePagePosition` doors with the same origin, link and drafts, so
-// a width typed in either surface lands the same edges.
+// a width typed in either surface lands the same edges. The rotation turns
+// one object about that point too (Direct Layout 18.16), in both bars and
+// the Transform panel.
 
 import type { ElementId } from "@paged-media/client";
 import {
@@ -29,19 +31,22 @@ import {
   linkedSize,
   SharedReferencePointGrid,
   useFieldDraft,
+  useObjectProperty,
   useReferencePoint,
   useSelection,
   type ReferenceReadout,
 } from "@paged-media/shell";
-import { Icon } from "@paged-media/ui";
+import { Icon, type NumericCommitMeta } from "@paged-media/ui";
+import { useRef } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { elementKey } from "../commands/object/plans/tree";
 import {
   usePagePosition,
   type PagePosition,
+  type WriteOptions,
 } from "../panels/geometry/page-position";
-import { NumField } from "./fields";
+import { NumField, readNumber } from "./fields";
 
 export const GEOMETRY = defineMessages("app.controlBarGeometry", {
   x: "X",
@@ -57,6 +62,8 @@ export const GEOMETRY = defineMessages("app.controlBarGeometry", {
   link: "Link width and height",
   linked: "Width and height are linked",
   origin: "Reference point",
+  rotation: "Rotation",
+  rotationTitle: "Rotation about the reference point (degrees)",
 });
 
 /** The axes of the geometry fields. */
@@ -82,9 +89,10 @@ export function commitAxis(
   value: number,
   origin: Parameters<PagePosition["readout"]>[0],
   linked: boolean,
+  opts: WriteOptions = {},
 ): Promise<void> {
-  if (axis === "x") return position.moveTo(origin, value, null);
-  if (axis === "y") return position.moveTo(origin, null, value);
+  if (axis === "x") return position.moveTo(origin, value, null, opts);
+  if (axis === "y") return position.moveTo(origin, null, value, opts);
   const r = position.readout(origin);
   if (!r) return Promise.resolve();
   const size = linkedSize(
@@ -93,7 +101,7 @@ export function commitAxis(
     axis === "h" ? value : null,
     linked,
   );
-  return position.resizeTo(origin, size.width, size.height);
+  return position.resizeTo(origin, size.width, size.height, opts);
 }
 
 /** What an axis reads. */
@@ -111,7 +119,10 @@ export function axisValue(
         : readout.height;
 }
 
-/** One geometry field of the bar. */
+/** One geometry field of the bar. A scrub of it previews live, the
+ *  writes of one scrub one undo step (study 09.06): X and Y move by what
+ *  the scrub added since its last preview (the readout may not have caught
+ *  up), W and H resize about the reference point. */
 export function GeometryField({
   axis,
   bareLabel,
@@ -132,6 +143,43 @@ export function GeometryField({
   const size = axis === "w" || axis === "h";
   const writable = readout !== null && (!size || position.resizable);
   const label = strings.t(GEOMETRY[axis]);
+  // The scrub under way: its key, the value it began at and the last one
+  // written.
+  const scrub = useRef<{ key: string; from: number; last: number } | null>(
+    null,
+  );
+  const scrubWrite = (n: number, meta: NumericCommitMeta) => {
+    const key = meta.coalesceKey ?? "scrub";
+    const s =
+      scrub.current?.key === key
+        ? scrub.current
+        : (scrub.current = { key, from: value ?? n, last: value ?? n });
+    if (axis === "x") void position.moveBy(n - s.last, 0, { coalesce: key });
+    else if (axis === "y")
+      void position.moveBy(0, n - s.last, { coalesce: key });
+    else
+      void commitAxis(position, axis, n, reference.origin, reference.linked, {
+        coalesce: key,
+      });
+    s.last = n;
+  };
+  const scrubCancel = (meta: NumericCommitMeta) => {
+    const s = scrub.current;
+    scrub.current = null;
+    if (!s || (meta.coalesceKey && s.key !== meta.coalesceKey)) return;
+    const coalesce = { coalesce: s.key };
+    if (axis === "x") void position.moveBy(s.from - s.last, 0, coalesce);
+    else if (axis === "y") void position.moveBy(0, s.from - s.last, coalesce);
+    else
+      void commitAxis(
+        position,
+        axis,
+        s.from,
+        reference.origin,
+        reference.linked,
+        coalesce,
+      );
+  };
   const title = size
     ? position.resizable
       ? strings.t(axis === "w" ? GEOMETRY.width : GEOMETRY.height)
@@ -146,25 +194,93 @@ export function GeometryField({
       min={size ? 0.1 : undefined}
       onCommit={
         writable
-          ? (n) =>
+          ? (n, meta) => {
+              if (meta.source === "scrub" && scrub.current) {
+                scrubWrite(n, meta);
+                scrub.current = null;
+                return;
+              }
               void commitAxis(
                 position,
                 axis,
                 n,
                 reference.origin,
                 reference.linked,
-              )
+              );
+            }
           : null
       }
+      onPreview={writable ? scrubWrite : undefined}
+      onCancelPreview={writable ? scrubCancel : undefined}
+      scrubIcon="ui-arrows-h"
       onStep={
         axis === "x"
-          ? (d) => void position.moveBy(d, 0)
+          ? (d, meta) =>
+              void position.moveBy(d, 0, {
+                coalesce: meta.coalesceKey ?? undefined,
+              })
           : axis === "y"
-            ? (d) => void position.moveBy(0, d)
+            ? (d, meta) =>
+                void position.moveBy(0, d, {
+                  coalesce: meta.coalesceKey ?? undefined,
+                })
             : undefined
       }
       testId={axis}
       length
+      draft={draft?.text ?? null}
+      onDraft={setText}
+      bareLabel={bareLabel}
+    />
+  );
+}
+
+/** The rotation of the selection, as both bars show it: one object turns
+ *  about the editor's reference point, which stays where it is on the
+ *  page, as the Transform panel turns it (`rotateTo`, Direct Layout
+ *  18.16); several objects or a group take the angle through the
+ *  property's own door. The draft is the property's, as the shell's bar
+ *  field keys it. */
+export function RotationField({
+  bareLabel,
+  label,
+  testId = "rotation",
+}: {
+  bareLabel?: boolean;
+  label?: string;
+  testId?: string;
+}) {
+  const strings = useStrings();
+  const position = usePagePosition();
+  const reference = useReferencePoint();
+  const field = useObjectProperty({ path: "frameRotationAngle" });
+  const { draft, setText } = useFieldDraft(
+    field.addresses.length > 0
+      ? fieldDraftKey("frameRotationAngle", field.addresses)
+      : null,
+    "bar",
+  );
+  const commit = field.commit;
+  return (
+    <NumField
+      label={label ?? strings.t(GEOMETRY.rotation)}
+      title={
+        field.error
+          ? `${strings.t(GEOMETRY.rotationTitle)} — ${field.error}`
+          : strings.t(GEOMETRY.rotationTitle)
+      }
+      value={readNumber(field)}
+      unit="°"
+      onCommit={
+        commit
+          ? (n) =>
+              void position.rotateTo(reference.origin, n).then((turned) => {
+                if (!turned) void commit(n);
+              })
+          : null
+      }
+      testId={testId}
+      fieldState={field.state.state}
       draft={draft?.text ?? null}
       onDraft={setText}
       bareLabel={bareLabel}

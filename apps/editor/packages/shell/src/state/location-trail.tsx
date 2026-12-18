@@ -54,6 +54,7 @@ import { layoutPageRects } from "../cockpit/canvas-frame/page-layout";
 import { useCamera } from "./camera-context";
 import { useOptionalCanvasClient } from "./canvas-client-context";
 import { currentPageIndex, viewportCentreInDocument } from "./current-page";
+import { useOptionalContentSelection } from "./content-selection-context";
 import { useOptionalDocument } from "./document-context";
 import { scoped, useEditorScope, type EditorScope } from "./editor-scope";
 import type {
@@ -61,6 +62,7 @@ import type {
   Location,
   LocationCell,
   LocationSelection,
+  LocationText,
   NavigationEntry,
 } from "./navigation-history";
 import { operationFeedbackOf } from "./operation-feedback";
@@ -296,6 +298,23 @@ function cellOf(
   };
 }
 
+function textOf(
+  sel: {
+    storyId: string;
+    start: number;
+    end: number;
+    affinity?: boolean;
+  } | null,
+): LocationText | null {
+  if (!sel) return null;
+  return {
+    storyId: sel.storyId,
+    start: sel.start,
+    end: sel.end,
+    affinity: sel.affinity ?? false,
+  };
+}
+
 /** Attaches the editor's location door to its navigation history. Renders
  *  nothing. */
 export function LocationTrailController() {
@@ -311,10 +330,12 @@ export function LocationTrailController() {
   const handle = useOptionalDocument()?.handle ?? null;
   const selection = useSelection();
   const table = useOptionalTableSelection();
+  const content = useOptionalContentSelection();
 
   // The selection as the place has it, with the one before it.
   const elements = selection.elementSelection;
   const cell = table?.cell ?? null;
+  const text = content?.contentSelection ?? null;
   const trackRef = useRef<SelectionTrack>({
     current: EMPTY_SELECTION,
     previous: EMPTY_SELECTION,
@@ -322,14 +343,18 @@ export function LocationTrailController() {
     revision: -1,
   });
   useLayoutEffect(() => {
-    const next: LocationSelection = { elements, cell: cellOf(cell) };
+    const next: LocationSelection = {
+      elements,
+      cell: cellOf(cell),
+      text: textOf(text),
+    };
     trackRef.current = {
       current: next,
       previous: trackRef.current.current,
       changedAt: performance.now(),
       revision: cameraRevision(),
     };
-  }, [elements, cell, cameraRevision]);
+  }, [elements, cell, text, cameraRevision]);
 
   // The selected objects' names, learned as they are selected.
   const namesRef = useRef(new Map<string, string>());
@@ -359,6 +384,7 @@ export function LocationTrailController() {
     client,
     selection,
     table,
+    content,
     activeGroup: selection.activeGroup,
   };
   const latestRef = useRef(live);
@@ -460,7 +486,12 @@ export function LocationTrailController() {
     /** The recorded selection, what of it survives; a notice for what
      *  does not. Superseded by a later return or another document. */
     const reselect = async (location: Location, turn: number) => {
-      const { client: c, selection: s, table: tbl } = latestRef.current;
+      const {
+        client: c,
+        selection: s,
+        table: tbl,
+        content: words,
+      } = latestRef.current;
       if (!c) return;
       const wanted = location.selection.elements;
       const geometry =
@@ -495,6 +526,10 @@ export function LocationTrailController() {
       if (wantedCell && cellAlive)
         tbl?.selectCell({ ...wantedCell, frameBounds: null });
       else tbl?.clearCell();
+      // The text range the place had, given back after the page items
+      // (whose replacement the engine reads as leaving the text).
+      const wantedText = location.selection.text ?? null;
+      if (words && wantedText) words.setContentSelection({ ...wantedText });
       if (alive.length < wanted.length || (wantedCell && !cellAlive))
         notify(t(LOCATIONS.objectsRemoved), "objects");
     };
