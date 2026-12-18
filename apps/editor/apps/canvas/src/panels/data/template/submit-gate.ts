@@ -78,6 +78,11 @@ export function submitApplicability(
   };
 }
 
+function sameGate(a: SubmitGate | null, b: SubmitGate | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.missing === b.missing && a.overset === b.overset;
+}
+
 /** The gate now, kept current; null before the first read and while
  *  nothing holds the action back. A failed read holds nothing back: the
  *  engine checks the fields again when the job is submitted. */
@@ -94,11 +99,7 @@ export function useSubmitGate(
         .then((rows) => {
           if (!live) return;
           const next = submitGateOf(rows as TemplateFieldSummary[]);
-          setGate((was) =>
-            was?.missing === next?.missing && was?.overset === next?.overset
-              ? was
-              : next,
-          );
+          setGate((was) => (sameGate(was, next) ? was : next));
         })
         .catch(() => {
           if (live) setGate(null);

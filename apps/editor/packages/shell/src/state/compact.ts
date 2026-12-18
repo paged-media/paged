@@ -25,8 +25,15 @@
 // compact layout, the full and focused editors, is a desktop editor at
 // every width and none of this applies to it.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
 
 import type { CompactLayout } from "../profile/types";
 import { useChromeRegions } from "./chrome-regions";
@@ -86,8 +93,25 @@ function widthOf(root: HTMLElement | null): number {
   return typeof window === "undefined" ? 0 : window.innerWidth;
 }
 
+const WidthOverride = createContext<number | null>(null);
+
+/** A part of the editor laid out at a width of its own (Direct Layout
+ *  22.18): an author's preview of the template form at a customer's embed
+ *  width. What reads the editor's width inside it, the width band and the
+ *  compact layout, reads `px`. */
+export function EditorWidthOverride({
+  px,
+  children,
+}: {
+  px: number;
+  children: ReactNode;
+}): ReactElement {
+  return createElement(WidthOverride.Provider, { value: px }, children);
+}
+
 /** The editor root's width in CSS px, kept current. */
 export function useEditorWidth(): number {
+  const override = useContext(WidthOverride);
   const root = useEditorRoot();
   const [width, setWidth] = useState(() => widthOf(root));
   useEffect(() => {
@@ -104,7 +128,7 @@ export function useEditorWidth(): number {
       observer?.disconnect();
     };
   }, [root]);
-  return width;
+  return override ?? width;
 }
 
 /** The profile's compact layout when the editor is narrow now; null for

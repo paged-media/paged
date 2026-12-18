@@ -19,12 +19,24 @@
 
 // The Template panel (plan F1, F2): where an author makes a document a
 // template. It lists the fields, makes the selected item a field (or edits
-// or removes its field), sets what a filler may do everywhere, and switches
-// the session to preview the template as a filler and back. Every change is
-// one `x-paged:template` label write (engine ADR 1000), which the engine
-// accepts only from the author role, so the panel offers to take it up.
+// or removes its field), sets what a filler may do everywhere, and previews
+// the template as the customer filling it in. Every change is one
+// `x-paged:template` label write (engine ADR 1000), which the engine
+// accepts only from the author role: the first write takes the role up
+// (Direct Layout 22.18), so the selection's own action comes first.
+//
+// The preview is temporary: it runs the form as a filler at a chosen embed
+// width, and Back undoes what was done in it and returns the author's role
+// and selection.
 
-import { useEffect, useState, type ReactElement } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
 
 import type {
   ElementId,
@@ -41,6 +53,7 @@ import {
   space,
 } from "@paged-media/panel-kit";
 import {
+  EditorWidthOverride,
   useCanvasClient,
   useCollection,
   useDocumentMeta,
@@ -51,10 +64,23 @@ import {
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
+import { TemplateFormPanel } from "./form-panel";
 import { PANEL, PREFLIGHT, findingText } from "./messages";
 import { styleName, type Breaks } from "./styled-text";
 
 const KEY = "x-paged:template";
+
+/** Runs a template write as the author: at once in the author role, else
+ *  once the session has taken the role up. */
+type AsAuthor = (write: () => void) => void;
+const AsAuthorContext = createContext<AsAuthor>((write) => write());
+
+/** The embed widths an author previews at (CSS px). */
+const PREVIEW_WIDTHS: readonly [number, string][] = [
+  [360, PANEL.widthPhone],
+  [768, PANEL.widthTablet],
+  [1280, PANEL.widthDesktop],
+];
 
 type Kind = "text" | "image" | "visibility" | "module";
 
@@ -212,20 +238,13 @@ function RoleBar({ role }: { role: Role }): ReactElement {
       <div style={{ fontSize: 11.5 }} data-template-role-line={role}>
         {line}
       </div>
-      <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
-        {role === "author"
-          ? switchTo("filler", strings.t(PANEL.previewAsFiller), "preview")
-          : null}
-        {role === "filler"
-          ? switchTo("author", strings.t(PANEL.backToAuthoring), "author")
-          : null}
-        {role === "editor"
-          ? switchTo("author", strings.t(PANEL.authorTemplate), "author")
-          : null}
-        {role === "author"
-          ? switchTo("editor", strings.t(PANEL.stopAuthoring), "editor")
-          : null}
-      </div>
+      {role === "editor" ? null : (
+        <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
+          {role === "filler"
+            ? switchTo("author", strings.t(PANEL.backToAuthoring), "author")
+            : switchTo("editor", strings.t(PANEL.stopAuthoring), "editor")}
+        </div>
+      )}
     </div>
   );
 }
@@ -234,15 +253,19 @@ function FieldEditor({
   id,
   policy,
   kinds,
+  sample,
   onDone,
 }: {
   id: ElementId;
   policy: ItemPolicy | null;
   kinds: readonly TemplateFieldKindInfo[];
+  /** The field's text now, the sample a customer starts from. */
+  sample: string | null;
   onDone(message: string | null): void;
 }): ReactElement {
   const strings = useStrings();
   const client = useCanvasClient();
+  const asAuthor = useContext(AsAuthorContext);
   const field = policy?.field;
   const [name, setName] = useState(
     field?.name ?? (typeof id.id === "string" ? id.id : ""),
@@ -410,6 +433,19 @@ function FieldEditor({
             text(maxLength, setMaxLength, "maxLength", "number"),
           )
         : null}
+      {kind === "text" && sample !== null ? (
+        <div
+          data-template-sample={[...sample].length}
+          style={{ fontSize: 11.5, color: "var(--pg-muted-fg)" }}
+        >
+          {maxLength
+            ? strings.t(PANEL.sampleOf, {
+                count: [...sample].length,
+                max: Number(maxLength),
+              })
+            : strings.t(PANEL.sample, { count: [...sample].length })}
+        </div>
+      ) : null}
       {kind === "text" ? (
         <fieldset
           data-template-edit="allowedStyles"
@@ -517,14 +553,18 @@ function FieldEditor({
         ))}
       </fieldset>
       <div style={{ display: "flex", gap: space[2] }}>
-        <button type="button" data-template-save onClick={() => void save()}>
+        <button
+          type="button"
+          data-template-save
+          onClick={() => asAuthor(() => void save())}
+        >
           {field ? strings.t(PANEL.saveField) : strings.t(PANEL.makeField)}
         </button>
         {policy ? (
           <button
             type="button"
             data-template-remove
-            onClick={() => void remove()}
+            onClick={() => asAuthor(() => void remove())}
           >
             {strings.t(PANEL.removeField)}
           </button>
@@ -537,6 +577,7 @@ function FieldEditor({
 function DocumentDefaults({ version }: { version: unknown }): ReactElement {
   const strings = useStrings();
   const client = useCanvasClient();
+  const asAuthor = useContext(AsAuthorContext);
   const raw = useLabel("doc", version);
   const current = parse<{ defaults?: string[]; order?: string[] }>(raw) ?? {};
   const [message, setMessage] = useState<string | null>(null);
@@ -561,7 +602,10 @@ function DocumentDefaults({ version }: { version: unknown }): ReactElement {
             type="checkbox"
             data-template-default={perm}
             checked={(current.defaults ?? []).includes(perm)}
-            onChange={(e) => void toggle(perm, e.currentTarget.checked)}
+            onChange={(e) => {
+              const on = e.currentTarget.checked;
+              asAuthor(() => void toggle(perm, on));
+            }}
           />{" "}
           {strings.t(title)}
         </label>
@@ -578,6 +622,7 @@ function DocumentDefaults({ version }: { version: unknown }): ReactElement {
 function PageGrant({ version }: { version: unknown }): ReactElement | null {
   const strings = useStrings();
   const client = useCanvasClient();
+  const asAuthor = useContext(AsAuthorContext);
   const meta = useDocumentMeta();
   const pages = useCollection<{ selfId: string }>("pages");
   // The page in view; the first page where nothing reports one.
@@ -611,7 +656,10 @@ function PageGrant({ version }: { version: unknown }): ReactElement | null {
           type="checkbox"
           data-template-page-copies
           checked={open}
-          onChange={(e) => void toggle(e.currentTarget.checked)}
+          onChange={(e) => {
+            const on = e.currentTarget.checked;
+            asAuthor(() => void toggle(on));
+          }}
         />{" "}
         {strings.t(PANEL.pageCopies)}
       </label>
@@ -641,6 +689,7 @@ function AlternatesMaker({
 }): ReactElement {
   const strings = useStrings();
   const client = useCanvasClient();
+  const asAuthor = useContext(AsAuthorContext);
   const model = useObjectModel();
   const raw = useLabel("doc", version);
   const [name, setName] = useState("");
@@ -719,7 +768,7 @@ function AlternatesMaker({
       <button
         type="button"
         data-template-make-alternates
-        onClick={() => void make()}
+        onClick={() => asAuthor(() => void make())}
       >
         {strings.t(PANEL.makeAlternates)}
       </button>
@@ -804,15 +853,42 @@ function Problems(): ReactElement | null {
   );
 }
 
+/** A customer preview in progress: what Back returns to. */
+interface Preview {
+  px: number;
+  role: Role;
+  selection: readonly ElementId[];
+  /** The document's undo steps, evicted ones counted, when it began. */
+  steps: number;
+}
+
+/** The field's text now, where the field is the selected item. */
+function sampleOf(
+  rows: readonly TemplateFieldSummary[],
+  id: ElementId | null,
+): string | null {
+  if (!id) return null;
+  const row = rows.find(
+    (r) =>
+      r.elementId?.kind === id.kind &&
+      JSON.stringify(r.elementId.id) === JSON.stringify(id.id),
+  );
+  return row?.value?.kind === "text" ? row.value.text : null;
+}
+
 /** The Template panel. */
 export function TemplatePanel(): ReactElement {
   const strings = useStrings();
+  const client = useCanvasClient();
   const role = useSessionRole();
+  const setRole = useSetSessionRole();
   const rows = useCollection<TemplateFieldSummary>("templateFields") ?? [];
-  const { elementSelection } = useSelection();
+  const { elementSelection, setElementSelection } = useSelection();
   const model = useObjectModel();
   const [kinds, setKinds] = useState<readonly TemplateFieldKindInfo[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [previewPx, setPreviewPx] = useState(PREVIEW_WIDTHS[0]![0]);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const objects = model?.objects as
     | { templateFieldKinds?(): Promise<readonly TemplateFieldKindInfo[]> }
     | undefined;
@@ -826,78 +902,214 @@ export function TemplatePanel(): ReactElement {
     };
   }, [objects]);
 
+  // A write asked for outside the author role waits here until the session
+  // holds the role. The role provider hands it to the engine in the same
+  // commit, after this effect (an ancestor's effects run later), so the
+  // write goes on the next task, behind the policy.
+  const pending = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (role !== "author" || !pending.current) return;
+    const write = pending.current;
+    pending.current = null;
+    setTimeout(write, 0);
+  }, [role]);
+  const asAuthor: AsAuthor = (write) => {
+    if (role === "author") return write();
+    if (!setRole) return;
+    pending.current = write;
+    setRole("author");
+  };
+
+  const steps = async () => {
+    const log = await client.undoLog(0);
+    return log.evicted + log.undoLen;
+  };
+  const startPreview = async () => {
+    if (!setRole) return;
+    setPreview({
+      px: previewPx,
+      role,
+      selection: elementSelection,
+      steps: await steps(),
+    });
+    setRole("filler");
+  };
+  const endPreview = async () => {
+    const origin = preview;
+    if (!origin) return;
+    // What the customer did in the preview is undone, newest first.
+    for (let left = (await steps()) - origin.steps; left > 0; left--) {
+      const reply = await client.undo();
+      if (reply.kind !== "undoApplied") break;
+    }
+    setRole?.(origin.role);
+    setPreview(null);
+    const ids = await client.setElementSelection(
+      [...origin.selection],
+      "replace",
+    );
+    setElementSelection(ids);
+  };
+
   const selected = elementSelection.length === 1 ? elementSelection[0]! : null;
   const address = selected && model ? model.addressOf(selected) : null;
   const policy = parse<ItemPolicy>(useLabel(address, rows));
+  // A write needs the author role; the editor takes it up with the write.
+  const writes = role === "author" || (role === "editor" && setRole !== null);
+
+  if (preview) {
+    return (
+      <div
+        data-template-panel
+        style={{ display: "grid", gap: space[3], padding: space[3] }}
+      >
+        <section
+          data-template-preview={preview.px}
+          style={{ display: "grid", gap: space[2] }}
+        >
+          <div style={{ fontSize: 11.5 }}>
+            {strings.t(PANEL.previewing, { px: preview.px })}
+          </div>
+          <div>
+            <button
+              type="button"
+              data-template-preview-back
+              onClick={() => void endPreview()}
+            >
+              {strings.t(PANEL.previewBack)}
+            </button>
+          </div>
+          <div
+            data-template-preview-frame
+            style={{
+              width: preview.px,
+              maxWidth: "100%",
+              overflow: "auto",
+              border: "1px solid var(--pg-border)",
+              borderRadius: "var(--radius-md)",
+            }}
+          >
+            <EditorWidthOverride px={preview.px}>
+              <TemplateFormPanel />
+            </EditorWidthOverride>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const heading = !selected
+    ? PANEL.selectedItem
+    : policy?.field
+      ? PANEL.field
+      : kindFor(selected) === "text"
+        ? PANEL.makeTextEditable
+        : kindFor(selected) === "image"
+          ? PANEL.addPictureField
+          : PANEL.selectedItem;
 
   return (
-    <div
-      data-template-panel
-      style={{ display: "grid", gap: space[3], padding: space[3] }}
-    >
-      <RoleBar role={role} />
-      <section style={{ display: "grid", gap: space[1] }}>
-        <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.fields)}</h3>
-        {rows.length === 0 ? (
-          <div
-            data-template-fields-empty
-            style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}
-          >
-            {strings.t(PANEL.noFields)}
-          </div>
-        ) : (
-          <ul style={{ margin: 0, paddingLeft: space[3], fontSize: 11.5 }}>
-            {rows.map((r) => (
-              <li key={r.field.name} data-template-field-row={r.field.name}>
-                {r.field.label ?? r.field.name}{" "}
-                <span style={{ color: "var(--pg-muted-fg)" }}>
-                  {r.field.kind === "alternates"
-                    ? `${strings.t(PANEL.kindAlternates)}: ${(r.field.members ?? []).join(" | ")}`
-                    : (r.field.module?.kind ?? r.field.kind)}
-                </span>
-                {role === "author" && r.field.kind === "alternates" ? (
-                  <>
-                    {" "}
-                    <RemoveAlternates field={r.field.name} version={rows} />
-                  </>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {role === "author" ? (
-        <section style={{ display: "grid", gap: space[2] }}>
-          <h3 style={{ margin: 0, fontSize: 12 }}>
-            {strings.t(PANEL.selectedItem)}
-          </h3>
-          {selected ? (
-            <NamedAs name={strings.t(PANEL.field)}>
-              <FieldEditor
-                key={`${selected.kind}:${selected.id}:${policy ? "f" : "n"}`}
-                id={selected}
-                policy={policy}
-                kinds={kinds}
-                onDone={setMessage}
-              />
-            </NamedAs>
-          ) : elementSelection.length > 1 ? (
-            <AlternatesMaker ids={elementSelection} version={rows} />
-          ) : (
-            <div style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}>
-              {strings.t(PANEL.selectOne)}
-              <br />
-              {strings.t(PANEL.alternatesHint)}
+    <AsAuthorContext.Provider value={asAuthor}>
+      <div
+        data-template-panel
+        style={{ display: "grid", gap: space[3], padding: space[3] }}
+      >
+        <RoleBar role={role} />
+        <section style={{ display: "grid", gap: space[1] }}>
+          <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.fields)}</h3>
+          {rows.length === 0 ? (
+            <div
+              data-template-fields-empty
+              style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}
+            >
+              {strings.t(PANEL.noFields)}
             </div>
+          ) : (
+            <ul style={{ margin: 0, paddingLeft: space[3], fontSize: 11.5 }}>
+              {rows.map((r) => (
+                <li key={r.field.name} data-template-field-row={r.field.name}>
+                  {r.field.label ?? r.field.name}{" "}
+                  <span style={{ color: "var(--pg-muted-fg)" }}>
+                    {r.field.kind === "alternates"
+                      ? `${strings.t(PANEL.kindAlternates)}: ${(r.field.members ?? []).join(" | ")}`
+                      : (r.field.module?.kind ?? r.field.kind)}
+                  </span>
+                  {role === "author" && r.field.kind === "alternates" ? (
+                    <>
+                      {" "}
+                      <RemoveAlternates field={r.field.name} version={rows} />
+                    </>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
           )}
-          <StatusLine tone="error" attr="data-template-problem">
-            {message}
-          </StatusLine>
         </section>
-      ) : null}
-      {role === "author" ? <Problems /> : null}
-      {role === "author" ? <PageGrant version={rows} /> : null}
-      {role === "author" ? <DocumentDefaults version={rows} /> : null}
-    </div>
+        {writes ? (
+          <section style={{ display: "grid", gap: space[2] }}>
+            <h3 data-template-item-heading style={{ margin: 0, fontSize: 12 }}>
+              {strings.t(heading)}
+            </h3>
+            {selected ? (
+              <NamedAs name={strings.t(PANEL.field)}>
+                <FieldEditor
+                  key={`${selected.kind}:${selected.id}:${policy ? "f" : "n"}`}
+                  id={selected}
+                  policy={policy}
+                  kinds={kinds}
+                  sample={sampleOf(rows, selected)}
+                  onDone={setMessage}
+                />
+              </NamedAs>
+            ) : elementSelection.length > 1 ? (
+              <AlternatesMaker ids={elementSelection} version={rows} />
+            ) : (
+              <div style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}>
+                {strings.t(PANEL.selectOne)}
+                <br />
+                {strings.t(PANEL.alternatesHint)}
+              </div>
+            )}
+            <StatusLine tone="error" attr="data-template-problem">
+              {message}
+            </StatusLine>
+          </section>
+        ) : null}
+        {writes && rows.length > 0 ? (
+          <section
+            data-template-preview-start
+            style={{ display: "grid", gap: space[1] }}
+          >
+            <h3 style={{ margin: 0, fontSize: 12 }}>
+              {strings.t(PANEL.previewHeading)}
+            </h3>
+            <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
+              <select
+                data-template-preview-width
+                aria-label={strings.t(PANEL.previewWidth)}
+                value={previewPx}
+                onChange={(e) => setPreviewPx(Number(e.currentTarget.value))}
+              >
+                {PREVIEW_WIDTHS.map(([px, title]) => (
+                  <option key={px} value={px}>
+                    {strings.t(title, { px })}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                data-template-role="preview"
+                onClick={() => void startPreview()}
+              >
+                {strings.t(PANEL.preview)}
+              </button>
+            </div>
+          </section>
+        ) : null}
+        {writes ? <Problems /> : null}
+        {writes ? <PageGrant version={rows} /> : null}
+        {writes ? <DocumentDefaults version={rows} /> : null}
+      </div>
+    </AsAuthorContext.Provider>
   );
 }
