@@ -17,9 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Sections as the Pages module names and groups them, and the folios a
-// section's numbering gives (the preview of Start section, Direct Layout
-// 18.15).
+// Sections as the Pages module names and groups them, and the number
+// styles Start section offers (Direct Layout 18.15). The folios a style
+// gives are the engine's numbering, never computed here.
 
 import type { Strings } from "@paged-media/strings";
 
@@ -69,52 +69,3 @@ export const NUMBER_STYLES = [
 ] as const;
 
 export type NumberStyle = (typeof NUMBER_STYLES)[number]["wire"];
-
-function roman(n: number): string {
-  const table: [number, string][] = [
-    [1000, "m"],
-    [900, "cm"],
-    [500, "d"],
-    [400, "cd"],
-    [100, "c"],
-    [90, "xc"],
-    [50, "l"],
-    [40, "xl"],
-    [10, "x"],
-    [9, "ix"],
-    [5, "v"],
-    [4, "iv"],
-    [1, "i"],
-  ];
-  let out = "";
-  let rest = n;
-  for (const [v, s] of table)
-    while (rest >= v) {
-      out += s;
-      rest -= v;
-    }
-  return out;
-}
-
-function letters(n: number): string {
-  // 1 → a, 26 → z, 27 → aa (InDesign repeats the letter).
-  const letter = String.fromCharCode(97 + ((n - 1) % 26));
-  return letter.repeat(Math.floor((n - 1) / 26) + 1);
-}
-
-/** The label number `n` gets in `style`, with `prefix` when it is shown. */
-export function folioFor(style: string, n: number, prefix = ""): string {
-  if (n < 1) return `${prefix}${n}`;
-  switch (style) {
-    case "upperRoman":
-      return prefix + roman(n).toUpperCase();
-    case "lowerRoman":
-      return prefix + roman(n);
-    case "upperAlpha":
-      return prefix + letters(n).toUpperCase();
-    case "lowerAlpha":
-      return prefix + letters(n);
-    default:
-      return prefix + String(n);
-  }
-}

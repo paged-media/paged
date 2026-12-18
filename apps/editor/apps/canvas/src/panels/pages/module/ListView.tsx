@@ -41,6 +41,7 @@ import {
   useRegistries,
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 
 import { PAGED_INSERT_NEW_PAGE } from "../../../commands/insert/ids";
 import {
@@ -110,8 +111,7 @@ export function ListView({ state }: { state: PagesModuleState }) {
           }
           style={s.row(isPicked)}
         >
-          <input
-            type="checkbox"
+          <KitCheckbox
             data-page-check={page.id}
             checked={isPicked}
             aria-label={strings.t(M.selectPage, { folio: page.folio })}

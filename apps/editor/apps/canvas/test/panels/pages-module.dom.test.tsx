@@ -197,11 +197,7 @@ describe("Pages → Thumbnails: Insert after and Append (15.01)", () => {
       options.open = true;
       fireEvent(options, new Event("toggle"));
     });
-    await h.act(() => {
-      fireEvent.change(need(h, "[data-insert-count]"), {
-        target: { value: "2" },
-      });
-    });
+    await h.typeInto(need(h, "[data-insert-count]"), "2");
     expect(need(h, "[data-insert-options] summary").textContent).toContain(
       "2 pages · A",
     );

@@ -36,6 +36,7 @@ import {
   usePageSelection,
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
+import { KitCheckbox } from "@paged-media/ui";
 import type { Mutation } from "@paged-media/client";
 
 import {
@@ -246,7 +247,7 @@ function ApplyMaster({ map, master }: { map: PageMap; master: MapMaster }) {
           onClick={() => setRange(folioRange(picked, map))}
           style={s.secondaryButton}
         >
-          {strings.t(MM.useSelected)}
+          {strings.t(MM.fromSelection)}
         </button>
       </div>
       {named === null ? (
@@ -281,22 +282,18 @@ function ApplyMaster({ map, master }: { map: PageMap; master: MapMaster }) {
                         })}
                 </span>
                 {why !== "already" ? (
-                  <label
-                    style={{ display: "flex", gap: 4, alignItems: "center" }}
+                  <KitCheckbox
+                    data-apply-include={page.id}
+                    checked={forced.has(page.id)}
+                    onChange={(e) => {
+                      const next = new Set(forced);
+                      if (e.target.checked) next.add(page.id);
+                      else next.delete(page.id);
+                      setForced(next);
+                    }}
                   >
-                    <input
-                      type="checkbox"
-                      data-apply-include={page.id}
-                      checked={forced.has(page.id)}
-                      onChange={(e) => {
-                        const next = new Set(forced);
-                        if (e.target.checked) next.add(page.id);
-                        else next.delete(page.id);
-                        setForced(next);
-                      }}
-                    />
                     {strings.t(MM.includeAnyway, { folio: page.folio })}
-                  </label>
+                  </KitCheckbox>
                 ) : null}
               </li>
             ))}

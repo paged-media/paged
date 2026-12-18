@@ -30,6 +30,7 @@ import { useState } from "react";
 import { StatusLine } from "@paged-media/panel-kit";
 import { useCanvasClient } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
+import { KitSelect } from "@paged-media/ui";
 import type { Mutation } from "@paged-media/client";
 
 import { refusalOf } from "../../../commands/object/report";
@@ -205,11 +206,10 @@ export function MasterDetails({
       {dependents > 0 ? (
         <label style={s.fieldLabel}>
           <span>{strings.t(MM.replaceWith)}</span>
-          <select
+          <KitSelect
             data-master-replacement
             value={replacement}
             onChange={(e) => setReplacement(e.target.value)}
-            style={s.select}
           >
             <option value="" disabled>
               —
@@ -220,7 +220,7 @@ export function MasterDetails({
               </option>
             ))}
             <option value="none">{strings.t(MM.none)}</option>
-          </select>
+          </KitSelect>
         </label>
       ) : null}
       {dependents > 0 && replacement !== "" ? (

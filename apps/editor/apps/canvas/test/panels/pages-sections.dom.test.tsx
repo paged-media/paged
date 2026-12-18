@@ -94,6 +94,30 @@ describe("Pages → List: sections (18.15)", () => {
       ["6", "F–1"],
       ["7", "F–2"],
     ]);
+    expect(form.querySelector("[data-preview-gated]")).toBeNull();
+    // Letters are the engine's numbering: no engine read answers them for
+    // a section not yet made, so the preview says so instead of guessing.
+    await h.act(() => {
+      fireEvent.change(need(h, "[data-section-style]"), {
+        target: { value: "lowerAlpha" },
+      });
+    });
+    expect(preview()).toEqual([
+      ["5", "v"],
+      ["6", "—"],
+      ["7", "—"],
+    ]);
+    expect(form.querySelector("[data-preview-gated]")).not.toBeNull();
+    await h.act(() => {
+      fireEvent.change(need(h, "[data-section-style]"), {
+        target: { value: "arabic" },
+      });
+    });
+    expect(preview()).toEqual([
+      ["5", "v"],
+      ["6", "F–1"],
+      ["7", "F–2"],
+    ]);
     const from = h.mark();
     const undo = (await h.client.undoLog()).undoLen;
     await h.click(need(h, "[data-section-apply]"));

@@ -265,8 +265,6 @@ export const numberInput: CSSProperties = {
   color: color.fg,
 };
 
-export const select: CSSProperties = { ...numberInput };
-
 export const footerButtons: CSSProperties = {
   display: "flex",
   alignItems: "center",

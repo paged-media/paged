@@ -34,6 +34,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Checkbox, color } from "@paged-media/panel-kit";
 import { Icon, useDocument, useRegistries } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
+import { KitSelect, NumberInput, SliderField } from "@paged-media/ui";
 
 import {
   PAGED_INSERT_APPEND_PAGE,
@@ -56,7 +57,10 @@ export function ThumbnailsView({ state }: { state: PagesModuleState }) {
   const strings = useStrings();
   const { snapshots } = useDocument();
   const { map, picked, viewedSpread, target } = state;
-  const [size, setSize] = useState(55);
+  const [stored, setSize] = useState(55);
+  // The slider's draft while it moves: the tiles follow it live.
+  const [previewSize, setPreviewSize] = useState<number | null>(null);
+  const size = previewSize ?? stored;
   const [grouped, setGrouped] = useState(true);
   const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(new Set());
   const [previewInsert, setPreviewInsert] = useState(false);
@@ -161,23 +165,24 @@ export function ThumbnailsView({ state }: { state: PagesModuleState }) {
   return (
     <div data-pages-thumbnails style={s.viewColumn}>
       <div style={s.controlsRow}>
-        <label style={s.sliderLabel}>
+        <div style={{ ...s.sliderLabel, flex: 1, minWidth: 0 }}>
           <span>{strings.t(M.thumbnailSize)}</span>
-          <input
-            type="range"
+          <SliderField
+            label={strings.t(M.thumbnailSize)}
+            value={stored}
             min={25}
             max={100}
             step={5}
-            value={size}
-            data-thumbnail-size
-            aria-valuetext={`${size}%`}
-            onChange={(e) => setSize(Number(e.target.value))}
-            style={{ flex: 1, minWidth: 0 }}
+            suffix="%"
+            dataAttributes={{ "data-thumbnail-size": "" }}
+            onPreview={(v) => setPreviewSize(v)}
+            onCancelPreview={() => setPreviewSize(null)}
+            onCommit={(v) => {
+              setPreviewSize(null);
+              setSize(Math.min(100, Math.max(25, Math.round(v))));
+            }}
           />
-          <span className="pg-value" style={{ width: 34, textAlign: "right" }}>
-            {size}%
-          </span>
-        </label>
+        </div>
         <Checkbox
           checked={grouped}
           onChange={setGrouped}
@@ -306,33 +311,26 @@ function InsertFooter({
         <div style={s.optionsGrid}>
           <label style={s.fieldLabel}>
             <span>{strings.t(M.insertCount)}</span>
-            <input
-              type="number"
+            <NumberInput
+              value={count}
               min={1}
               max={99}
-              value={count}
-              data-insert-count
-              onChange={(e) =>
-                setCount(
-                  Math.min(
-                    99,
-                    Math.max(1, Math.round(Number(e.target.value) || 1)),
-                  ),
-                )
+              precision={0}
+              inputAttributes={{ "data-insert-count": "" }}
+              onChange={(v) =>
+                setCount(Math.min(99, Math.max(1, Math.round(v))))
               }
-              style={s.numberInput}
             />
           </label>
           <label style={s.fieldLabel}>
             <span>{strings.t(M.insertMaster)}</span>
-            <select
+            <KitSelect
               data-insert-master
               value={master === undefined ? "" : (master ?? "none")}
               onChange={(e) => {
                 const v = e.target.value;
                 setMaster(v === "" ? undefined : v === "none" ? null : v);
               }}
-              style={s.select}
             >
               <option value="">
                 {targetMaster
@@ -347,7 +345,7 @@ function InsertFooter({
                   </option>
                 ))}
               <option value="none">{strings.t(M.noMaster)}</option>
-            </select>
+            </KitSelect>
           </label>
         </div>
       </details>

@@ -112,6 +112,8 @@ export const M = defineMessages("app.pagesModule", {
   deleteSection: "Remove section",
   thisSection: "This section",
   sectionRefused: "The section was not started: {reason}",
+  previewGated:
+    "Roman numerals, letters and continued numbering show here once the section is started: the engine numbers them.",
 });
 
 export const MM = defineMessages("app.mastersModule", {
@@ -129,7 +131,7 @@ export const MM = defineMessages("app.mastersModule", {
   currentUseNone: "No page uses {master}.",
   proposed: "Proposed range",
   proposedHint: "Pages such as 1, 6–9 or F–1",
-  useSelected: "Use selected pages",
+  fromSelection: "Use selected pages",
   rangeUnknown: "No page is named “{range}”.",
   exceptions: "Exceptions",
   exceptionSingle:
