@@ -488,6 +488,12 @@ export class MlService {
     await this.refreshHost();
   }
 
+  /** Whether a provider answers text to image now: what Generate image
+   *  says before the prompt (Direct Layout 18.08). */
+  canGenerate(): boolean {
+    return this.o.backend.supports("generate");
+  }
+
   /** Text to image through the shared backend, as a PNG: what the host's
    *  Generate Image (editor ADR 313) calls. A refusal is the registry's own
    *  sentence ("local image model not running…"); nothing is downloaded. */

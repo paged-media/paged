@@ -39,11 +39,13 @@
 // one link says how many, so nothing is counted twice and an empty log
 // never reads as a clean publication.
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { changesTheDocument } from "@paged-media/client";
 
 import {
   createValueStore,
   scoped,
+  useCanvasClient,
   useCockpitActions,
   useEditorScope,
   useFeedbackSnapshot,
@@ -53,6 +55,7 @@ import {
   type FeedbackAction,
   type OperationOutcome,
   type OperationReport,
+  type RetryRequest,
 } from "@paged-media/shell";
 
 import { useProblems, type ProblemEntry } from "./problems-store";
@@ -67,8 +70,12 @@ const M = defineMessages("app.problemsPanel", {
   refusedPlain: "{action}: not done",
   preflight:
     "Preflight: {count, plural, =0 {no publication issues} one {# publication issue} other {# publication issues}}",
+  preflightOverset:
+    "Preflight: {count, plural, one {# publication issue} other {# publication issues}}, {overset, plural, one {# overset story} other {# overset stories}}",
   preflightTitle: "Open Preflight, where the publication's issues are checked",
   dismiss: "Dismiss",
+  retry: "Retry",
+  retryTitle: "Run it again on the same objects, now that they are free",
   differences:
     "{count, plural, one {# difference from the source file} other {# differences from the source file}}: see the compatibility report",
   summary:
@@ -190,6 +197,9 @@ export function ProblemsPanel() {
   // The publication's own issues, counted where Preflight counts them.
   const { issues } = usePublicationIssues();
   const publicationIssues = issues.filter((i) => i.severity !== "info").length;
+  // Overset text is named: it is the issue a refused fit or a dismissed
+  // row is most often mistaken for (the brief's 22.15).
+  const overset = issues.filter((i) => i.kind === "overset").length;
   // UX audit F-02: an operation that failed and left an issue (a file that
   // did not open, a failed save) is listed until resolved or dismissed.
   const feedback = useOperationFeedback();
@@ -257,11 +267,14 @@ export function ProblemsPanel() {
       <button
         type="button"
         data-activity-preflight={publicationIssues}
+        data-activity-overset={overset}
         title={strings.t(M.preflightTitle)}
         onClick={() => cockpitActions.openPanel?.("paged.preflight")}
         style={linkStyle}
       >
-        {strings.t(M.preflight, { count: publicationIssues })}
+        {overset > 0
+          ? strings.t(M.preflightOverset, { count: publicationIssues, overset })
+          : strings.t(M.preflight, { count: publicationIssues })}
       </button>
       {problems.length === 0 ? (
         <p
@@ -329,6 +342,16 @@ export function ProblemsPanel() {
                     </span>
                   </span>
                 </button>
+                {p.refusal?.retry ? (
+                  <RetryButton
+                    request={p.refusal.retry}
+                    onRetry={() => {
+                      const r = p.refusal!.retry!;
+                      dismiss(p);
+                      void registries.commands.invoke(r.command, r.args);
+                    }}
+                  />
+                ) : null}
                 {(p.feedbackKey || p.refusal) && (
                   <button
                     type="button"
@@ -347,6 +370,62 @@ export function ProblemsPanel() {
         </>
       )}
     </div>
+  );
+}
+
+/** Whether a refused operation can run again as it was (Direct Layout
+ *  22.15): every object it acted on still exists and none is locked, as
+ *  the engine explains them; re-read whenever the document changes. A
+ *  read that fails counts as gone. */
+function useRetryable(request: RetryRequest): boolean {
+  const client = useCanvasClient();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const check = () => {
+      void Promise.all(
+        request.targets.map((id) =>
+          client.explain(id).then(
+            (e) => !e.lock.locked,
+            () => false,
+          ),
+        ),
+      ).then((free) => {
+        if (live) setReady(free.length > 0 && free.every(Boolean));
+      });
+    };
+    check();
+    const off = client.subscribe((msg) => {
+      if (changesTheDocument(msg)) check();
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [client, request]);
+  return ready;
+}
+
+/** Retry, shown only while the operation can run again as it was. */
+function RetryButton({
+  request,
+  onRetry,
+}: {
+  request: RetryRequest;
+  onRetry: () => void;
+}) {
+  const strings = useStrings();
+  if (!useRetryable(request)) return null;
+  return (
+    <button
+      type="button"
+      data-problem-retry
+      title={strings.t(M.retryTitle)}
+      onClick={onRetry}
+      style={{ ...dismissStyle, color: "var(--pg-link)" }}
+    >
+      {strings.t(M.retry)}
+    </button>
   );
 }
 

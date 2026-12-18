@@ -310,6 +310,19 @@ export function FindResultsPanel() {
   );
 }
 
+const DocumentMap = lazy(() =>
+  import("./pages/document-map-panel").then((m) => ({
+    default: m.DocumentMapPanel,
+  })),
+);
+export function DocumentMapPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <DocumentMap {...props} />
+    </Deferred>
+  );
+}
+
 const Stories = lazy(() =>
   import("./structure/stories-panel").then((m) => ({
     default: m.StoriesPanel,

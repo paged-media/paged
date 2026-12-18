@@ -33,29 +33,35 @@
 // page. Per-section status chips (Approved/In Review/…) still await
 // the collaboration backend.
 //
-// W2.7 — per-page STATUS CHIPS on each spread row (matrix gaps 2–4).
-// One chip is REAL and one is an honest seam, chosen by what the wire
-// can attribute to a page:
-//   - MISSING LINKS (real): `LinkSummary.status === "missing"` gives a
-//     host FRAME id (`hostSelfId` + `hostKind`); `elementGeometry`
-//     resolves that frame to a `pageId`, so a missing link IS
-//     attributable per-page. The chip counts the page's missing links;
-//     clicking it jumps the camera to that page. See
-//     `useMissingLinksByPage`.
-//   - OVERSET / MISSING FONTS / APPLIED MASTER (honest seams): none of
-//     these can be attributed to a page over the current wire —
-//     `StorySummary.overset` is per-story with no story→page map,
-//     `FontSummary` carries no host attribution at all, and
-//     `PageSummary` exposes no appliedMaster. When the document carries
-//     a document-level signal (overset stories / missing fonts), a
-//     single SEAM chip marks "somewhere in the document" honestly
-//     rather than guessing a page. The missing reads are named in the
-//     chip tooltips and become W2.7 core follow-ups.
+// W2.7 — per-page STATUS CHIPS on each spread row, each on the page it is
+// about (Direct Layout 15.04, which retired the "doc-level" seam chips):
+//   - MISSING LINKS: `LinkSummary.status === "missing"` names its host
+//     frame; `elementGeometry` resolves the frame to its page
+//     (`useMissingLinksByPage`). A click goes to the page.
+//   - OVERSET: the editor's one gathering of the publication's issues
+//     (editor ADR 1223) places an overset story on the last frame of its
+//     chain, so on that frame's page. A click selects the frame and
+//     shows it.
+//   - MASTERS: a row says its pages' master only where it differs from
+//     the master most pages show ("B master").
+// What belongs to no page (a missing font, an overset story whose last
+// frame is on the pasteboard) is not put on any row: the publication
+// summary, one line at the foot that opens, holds it ("Location
+// unknown"). The margins are not repeated on every row.
+//
+// Direct Layout 15.04 — the map is one host for its views: Pages, the
+// Structure view (sections, headings, bookmarks, stories), the Stories
+// view, the Layers view, Issues and, with a binding, Data, over one
+// search that offers the other views. A story revealed from Structure
+// opens on its detail in Stories; Back returns to Structure with its
+// search, open branches, current heading and scroll (`map-return.ts`).
 
 import {
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -76,11 +82,11 @@ import {
   useDocumentMeta,
   useDocumentStats,
   useEditorScope,
+  usePublicationIssues,
   type PanelProps,
   type SpreadEntry,
 } from "@paged-media/shell";
-import { lengthIn, useDocumentUnit, type LengthUnit } from "@paged-media/ui";
-import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
+import { defineMessages, useStrings } from "@paged-media/strings";
 import type {
   CanvasClient,
   ElementId,
@@ -100,21 +106,29 @@ import { useAnimatedCamera } from "../../ui/useAnimatedCamera";
 import {
   DataLens,
   IssuesLens,
-  LayersLens,
   lensesFor,
+  lensLabel,
   LensTabs,
   M as LENS,
   matches,
+  NO_STRUCTURE_STATE,
   StructureLens,
   useHasDataBinding,
   type LensActions,
   type LensId,
+  type StructureState,
 } from "./page-lenses";
 import {
   documentMapLens,
   setDocumentMapLens,
   subscribeDocumentMapLens,
 } from "./document-map-lens";
+import { restoreView, type MapReturn } from "./map-return";
+import { masterDifferences, oversetByPage } from "./map-rows";
+import { usePageMap } from "./module/page-map";
+import { StoriesView } from "../structure/stories-panel";
+import { useStoryFacts } from "../structure/story-facts";
+import { LayersView } from "../structure/layers-panel";
 
 const M = defineMessages("app.cockpitDocumentMapPanel", {
   title: "Document Map",
@@ -129,22 +143,23 @@ const M = defineMessages("app.cockpitDocumentMapPanel", {
   addSectionTitle: "Start a section at the first page (insertSection)",
   adding: "Adding…",
   addSection: "Add section",
-  margins: "M {value} {unit}",
-  columns: "{count} col",
   missingLinksTitle:
     "{count, plural, one {# missing link} other {# missing links}} on this " +
     "page — go to page",
   missingLinks: "{count, plural, one {# missing link} other {# missing links}}",
-  oversetSeamTitle:
-    "Overset text cannot be traced to a page yet: it is only known per " +
-    "story, not per page. {count, plural, one {# overset story} other " +
-    "{# overset stories}} in the document.",
-  oversetSeam: "overset: doc-level",
-  fontsSeamTitle:
-    "Missing fonts cannot be traced to a page yet: they are only known " +
-    "for the whole document. {count, plural, one {# missing font} other " +
-    "{# missing fonts}} in the document.",
-  fontsSeam: "fonts: doc-level",
+  /** A row's overset stories: their text runs out on its pages. */
+  oversetOnPage:
+    "{count, plural, one {# overset story} other {# overset stories}}",
+  oversetOnPageTitle: "Select the frame where the text runs out",
+  /** A row whose pages show another master than most pages do. */
+  masterDiff: "{master} master",
+  noMaster: "No master",
+  publicationSummary: "Publication summary",
+  summaryIssues:
+    "{count, plural, =0 {No issues} one {# issue} other {# issues}}",
+  /** Overset stories whose text runs out on no page. */
+  locationUnknown:
+    "Location unknown: {count, plural, one {# overset story} other {# overset stories}}",
   pages: "Pages",
   stories: "Stories",
   frames: "Frames",
@@ -153,9 +168,10 @@ const M = defineMessages("app.cockpitDocumentMapPanel", {
   oversetStories: "Overset stories",
   missingLinksRisk: "Missing links",
   missingFonts: "Missing fonts",
-  publicationHealth: "Publication Health",
   printPdf: "Print PDF",
   openToSeeHealth: "Open a document to see its health.",
+  /** Before the other views a search can run in. */
+  searchIn: "Search in",
 });
 
 /** Map a `LinkSummary.hostKind` (parse-side frame kind: `"Rectangle"`,
@@ -284,7 +300,6 @@ export function DocumentMapPanel(_props: PanelProps) {
   const sections = useCollection<SectionSummary>("sections");
   const pages = useCollection<PageSummary>("pages");
   const links = useCollection<LinkSummary>("links");
-  const fonts = useCollection<FontSummary>("fonts");
   const stories = useCollection<StorySummary>("stories");
   const { camera, setCamera, viewportSize } = useCamera();
   const animateCamera = useAnimatedCamera(camera, setCamera);
@@ -301,10 +316,63 @@ export function DocumentMapPanel(_props: PanelProps) {
     () => documentMapLens(mapScope),
     () => "pages" as LensId,
   );
-  const setLens = (next: LensId) => setDocumentMapLens(mapScope, next);
   const lenses = lensesFor(useHasDataBinding());
   const lens = lenses.includes(lensChoice) ? lensChoice : "pages";
   const selection = useSelection();
+  // Direct Layout 15.04 — the map is one host for its views, and what a
+  // view was showing survives a trip to another: the Structure view's
+  // closed branches and current heading are held here, and a story
+  // revealed from it opens in the Stories view on its detail, whose Back
+  // returns to Structure with its search, branches, heading and scroll.
+  const [structure, setStructure] =
+    useState<StructureState>(NO_STRUCTURE_STATE);
+  const [revealed, setRevealed] = useState<{
+    story: string;
+    back: MapReturn;
+  } | null>(null);
+  // A Back on its way: the scroll and the row to give back once the view
+  // it returns to is drawn.
+  const returning = useRef<MapReturn | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  // The stories' facts for Structure's overset rows, read while Structure
+  // or a story revealed from it shows, so Back finds them in place.
+  const storyFacts = useStoryFacts(
+    lens === "structure" || revealed ? stories : null,
+    pages,
+  );
+  // A view chosen by hand drops the way back.
+  const setLens = (next: LensId) => {
+    setRevealed(null);
+    setDocumentMapLens(mapScope, next);
+  };
+  const revealStory = (storyId: string) => {
+    const row = `story:${storyId}`;
+    setRevealed({
+      story: storyId,
+      back: {
+        lens,
+        query,
+        scrollTop: panelRef.current?.scrollTop ?? 0,
+        row,
+      },
+    });
+    setDocumentMapLens(mapScope, "stories");
+  };
+  const goBack = () => {
+    if (!revealed) return;
+    const { back } = revealed;
+    setRevealed(null);
+    setQuery(back.query);
+    returning.current = back;
+    setDocumentMapLens(mapScope, back.lens);
+  };
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const back = returning.current;
+    if (!back || !panel || lens !== back.lens) return;
+    returning.current = null;
+    return restoreView(panel, back);
+  }, [lens]);
 
   // Extensions ADR 1111 — a deck's pages are slides.
   const noun = useDeclaredPageNoun();
@@ -325,14 +393,19 @@ export function DocumentMapPanel(_props: PanelProps) {
     handle?.pageIds ?? [],
   );
 
-  // Document-level seam signals (gaps 3–4). These CAN'T be attributed
-  // to a page over the current wire, so a single SEAM chip per page
-  // honestly marks "this risk exists somewhere in the document" when
-  // the document-level count is non-zero — it is NOT a per-page claim.
-  const oversetStories = stories ? stories.filter((s) => s.overset).length : 0;
-  const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : 0;
+  // Direct Layout 15.04 — a problem shows where it is: an overset story
+  // on the row of the page its text runs out on (the editor's one
+  // gathering of the issues, editor ADR 1223). What has no page (a
+  // missing font, an overset story on the pasteboard) stays unplaced, in
+  // the summary.
+  const overset = oversetByPage(usePublicationIssues().issues);
+  // A master shows on the rows whose pages differ from most pages.
+  const { map: pageMap } = usePageMap();
+  const masterOf = pageMap
+    ? masterDifferences(pageMap)
+    : new Map<number, string>();
 
-  // Margin/column readout per page index, keyed for the spread rows.
+  // Each page by its index, for the search by folio.
   // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
   const pageByIndex = useMemo(() => {
     const m = new Map<number, PageSummary>();
@@ -477,16 +550,49 @@ export function DocumentMapPanel(_props: PanelProps) {
         </label>
       </div>
 
+      {query.trim() !== "" && (
+        <OtherViews lens={lens} lenses={lenses} onLens={setLens} />
+      )}
       <div
+        ref={panelRef}
         role="tabpanel"
         data-lens-panel={lens}
-        style={{ flex: 1, overflowY: "auto", padding: "2px 6px" }}
+        style={
+          lens === "stories" || lens === "layers"
+            ? {
+                flex: 1,
+                minHeight: 0,
+                display: "flex",
+                flexDirection: "column",
+              }
+            : { flex: 1, overflowY: "auto", padding: "2px 6px" }
+        }
       >
         {handle && handle.pageCount > 0 && lens === "structure" && (
-          <StructureLens query={query} actions={lensActions} />
+          <StructureLens
+            query={query}
+            actions={lensActions}
+            facts={storyFacts}
+            state={structure}
+            onState={setStructure}
+            onRevealStory={revealStory}
+          />
+        )}
+        {handle && handle.pageCount > 0 && lens === "stories" && (
+          <StoriesView
+            key={revealed?.story ?? ""}
+            query={query}
+            initialStory={revealed?.story}
+            onBack={revealed ? goBack : undefined}
+            backTo={
+              revealed
+                ? lensLabel(revealed.back.lens, strings, noun)
+                : undefined
+            }
+          />
         )}
         {handle && handle.pageCount > 0 && lens === "layers" && (
-          <LayersLens query={query} actions={lensActions} />
+          <LayersView query={query} />
         )}
         {handle && handle.pageCount > 0 && lens === "issues" && (
           <IssuesLens query={query} actions={lensActions} />
@@ -561,14 +667,25 @@ export function DocumentMapPanel(_props: PanelProps) {
                 selected={selected === entry.key}
                 pageIds={handle.pageIds}
                 snapshots={snapshots}
-                pageByIndex={pageByIndex}
                 missingLinksByPage={missingLinksByPage}
-                oversetStories={oversetStories}
-                missingFonts={missingFonts}
+                overset={entry.pageIndices.flatMap(
+                  (i) => overset.byPage.get(i) ?? [],
+                )}
+                masters={[
+                  ...new Set(
+                    entry.pageIndices
+                      .filter((i) => masterOf.has(i))
+                      .map((i) => masterOf.get(i)!),
+                  ),
+                ]}
                 onClick={() => jumpTo(entry)}
                 onChipJump={(pageIndices) => {
                   setSelected(entry.key);
                   jumpToIndices(pageIndices);
+                }}
+                onReveal={(ids) => {
+                  setSelected(entry.key);
+                  lensActions.selectAndShow(ids);
                 }}
               />
             ))}
@@ -605,40 +722,60 @@ export function DocumentMapPanel(_props: PanelProps) {
         )}
       </div>
 
-      <HealthFooter />
+      <PublicationSummary unplacedOverset={overset.unplaced} />
     </div>
   );
 }
 
-/** Compact margin/column readout for a page — only the non-default
- *  bits ("M 36 pt", "2 col") so the row stays terse. */
-function pageMetaLabel(
-  strings: Strings,
-  p: PageSummary | undefined,
-  unit: LengthUnit,
-): string | null {
-  if (!p) return null;
-  const parts: string[] = [];
-  const margins = [
-    p.marginTopPt ?? 0,
-    p.marginLeftPt ?? 0,
-    p.marginBottomPt ?? 0,
-    p.marginRightPt ?? 0,
-  ];
-  const uniform = margins.every((m) => m === margins[0]);
-  if (margins.some((m) => m > 0)) {
-    parts.push(
-      strings.t(M.margins, {
-        value: uniform
-          ? String(lengthIn(margins[0], unit))
-          : margins.map((m) => lengthIn(m, unit)).join("/"),
-        unit,
-      }),
-    );
-  }
-  if ((p.columnCount ?? 1) > 1)
-    parts.push(strings.t(M.columns, { count: p.columnCount ?? 1 }));
-  return parts.length > 0 ? parts.join(" · ") : null;
+/** With a search, the other views it runs in: one click shows the same
+ *  search there (Direct Layout 15.04). */
+function OtherViews({
+  lens,
+  lenses,
+  onLens,
+}: {
+  lens: LensId;
+  lenses: readonly LensId[];
+  onLens: (lens: LensId) => void;
+}) {
+  const strings = useStrings();
+  const noun = useDeclaredPageNoun();
+  return (
+    <div
+      data-map-other-views=""
+      className="pg-ui-xs"
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "baseline",
+        gap: "2px 8px",
+        padding: "0 12px 6px",
+        color: "var(--pg-muted-fg)",
+      }}
+    >
+      <span>{strings.t(M.searchIn)}</span>
+      {lenses
+        .filter((l) => l !== lens)
+        .map((l) => (
+          <button
+            key={l}
+            type="button"
+            data-map-other-view={l}
+            onClick={() => onLens(l)}
+            style={{
+              border: "none",
+              background: "transparent",
+              padding: 0,
+              color: "var(--pg-primary)",
+              cursor: "pointer",
+              font: "inherit",
+            }}
+          >
+            {lensLabel(l, strings, noun)}
+          </button>
+        ))}
+    </div>
+  );
 }
 
 function SpreadRow({
@@ -646,36 +783,39 @@ function SpreadRow({
   selected,
   pageIds,
   snapshots,
-  pageByIndex,
   missingLinksByPage,
-  oversetStories,
-  missingFonts,
+  overset,
+  masters,
   onClick,
   onChipJump,
+  onReveal,
 }: {
   entry: SpreadEntry;
   selected: boolean;
   pageIds: ReadonlyArray<PageId>;
   snapshots: ReadonlyMap<PageId, string>;
-  pageByIndex: ReadonlyMap<number, PageSummary>;
   missingLinksByPage: ReadonlyMap<number, number> | null;
-  oversetStories: number;
-  missingFonts: number;
+  /** The frames on its pages where an overset story's text runs out. */
+  overset: readonly ElementId[];
+  /** The masters its pages show where they differ from most pages'
+   *  ("" for none). */
+  masters: readonly string[];
   onClick: () => void;
   onChipJump: (pageIndices: number[]) => void;
+  onReveal: (ids: ElementId[]) => void;
 }) {
   const strings = useStrings();
-  const unit = useDocumentUnit();
-  const metaLabel = pageMetaLabel(
-    strings,
-    pageByIndex.get(entry.pageIndices[0]),
-    unit,
-  );
   // REAL — missing links attributed to any page in this spread.
   const missingLinks = entry.pageIndices.reduce(
     (sum, i) => sum + (missingLinksByPage?.get(i) ?? 0),
     0,
   );
+  const meta = [
+    entry.range,
+    ...masters.map((m) =>
+      m === "" ? strings.t(M.noMaster) : strings.t(M.masterDiff, { master: m }),
+    ),
+  ].join(" · ");
   return (
     <div
       data-document-map-spread={entry.key}
@@ -741,56 +881,43 @@ function SpreadRow({
           {entry.name}
         </div>
         <div className="pg-mono-meta" data-spread-meta={entry.key}>
-          {entry.range}
-          {metaLabel ? ` · ${metaLabel}` : ""}
+          {meta}
         </div>
         <PageChips
           spreadKey={entry.key}
           pageIndices={entry.pageIndices}
           missingLinks={missingLinks}
-          oversetStories={oversetStories}
-          missingFonts={missingFonts}
+          overset={overset}
           onJump={onChipJump}
+          onReveal={onReveal}
         />
       </div>
     </div>
   );
 }
 
-/** Per-page status chips for a spread row (gaps 2–4).
- *
- *  REAL: the MISSING-LINKS chip is shown only when this spread's pages
- *  actually host one (count from `elementGeometry` page attribution);
- *  clicking it jumps to the spread.
- *
- *  HONEST SEAMS: overset / missing-fonts can't be attributed to a page
- *  over the current wire, so a single dashed seam chip surfaces the
- *  document-level signal with a tooltip naming the missing read — it
- *  marks "somewhere in the document", not "on this page". A master
- *  applied per-page read doesn't exist either; it's noted in the
- *  missing-reads but rendered as no chip rather than a fabricated one.
- *  Seam chips render only on the FIRST page of the document so the same
- *  document-level signal isn't repeated on every row. */
+/** A spread row's problems, each on the row of the page it is on: its
+ *  missing links (a click goes to the spread) and the overset stories
+ *  whose text runs out on its pages (a click selects those frames and
+ *  shows them). A problem with no page is not drawn on any row: the
+ *  summary holds it. */
 function PageChips({
   spreadKey,
   pageIndices,
   missingLinks,
-  oversetStories,
-  missingFonts,
+  overset,
   onJump,
+  onReveal,
 }: {
   spreadKey: string;
   pageIndices: number[];
   missingLinks: number;
-  oversetStories: number;
-  missingFonts: number;
+  overset: readonly ElementId[];
   onJump: (pageIndices: number[]) => void;
+  onReveal: (ids: ElementId[]) => void;
 }) {
   const strings = useStrings();
-  const isFirstRow = pageIndices.includes(0);
-  const showOversetSeam = isFirstRow && oversetStories > 0;
-  const showFontSeam = isFirstRow && missingFonts > 0;
-  if (missingLinks === 0 && !showOversetSeam && !showFontSeam) return null;
+  if (missingLinks === 0 && overset.length === 0) return null;
   return (
     <div
       data-page-chips={spreadKey}
@@ -806,58 +933,57 @@ function PageChips({
             e.stopPropagation();
             onJump(pageIndices);
           }}
-          style={chipStyle(statusColor("error"), false)}
+          style={chipStyle(statusColor("error"))}
         >
           {strings.t(M.missingLinks, { count: missingLinks })}
         </button>
       )}
-      {showOversetSeam && (
-        <span
-          data-page-chip="overset-seam"
-          title={strings.t(M.oversetSeamTitle, { count: oversetStories })}
-          style={chipStyle("var(--pg-muted-fg)", true)}
+      {overset.length > 0 && (
+        <button
+          type="button"
+          data-page-chip="overset"
+          data-page-chip-spread={spreadKey}
+          title={strings.t(M.oversetOnPageTitle)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onReveal([...overset]);
+          }}
+          style={chipStyle(statusColor("error"))}
         >
-          {strings.t(M.oversetSeam)}
-        </span>
-      )}
-      {showFontSeam && (
-        <span
-          data-page-chip="fonts-seam"
-          title={strings.t(M.fontsSeamTitle, { count: missingFonts })}
-          style={chipStyle("var(--pg-muted-fg)", true)}
-        >
-          {strings.t(M.fontsSeam)}
-        </span>
+          {strings.t(M.oversetOnPage, { count: overset.length })}
+        </button>
       )}
     </div>
   );
 }
 
-/** Shared chip pill style. `seam` chips are dashed + muted to read as
- *  "awaiting a wire read", not a per-page fact. */
-function chipStyle(color: string, seam: boolean): CSSProperties {
+/** A chip's pill. */
+function chipStyle(color: string): CSSProperties {
   return {
     display: "inline-flex",
     alignItems: "center",
     height: 18,
     padding: "0 7px",
     borderRadius: 999,
-    border: `1px ${seam ? "dashed" : "solid"} ${color}`,
+    border: `1px solid ${color}`,
     background: "transparent",
     color,
-    cursor: seam ? "default" : "pointer",
+    cursor: "pointer",
     fontSize: 10,
     fontFamily: "var(--font-sans)",
     whiteSpace: "nowrap",
   };
 }
 
-/** Kit Health footer — real document metrics + the print PDF's readiness +
- *  the live risk counts (overset stories, missing links, missing
- *  fonts) from the W0.6 wire summaries. Low-res / preflight findings
- *  live in the fuller Publication-health panel. */
-function HealthFooter() {
+/** The publication summary: one line ("Publication summary · 2 issues")
+ *  that opens on the document's counts, the print PDF's readiness and the
+ *  risks (overset stories, missing links, missing fonts) — the problems
+ *  that belong to no page among them, unplaced (Direct Layout 15.04: it
+ *  took half the dock as a footer). Low-resolution images and preflight
+ *  findings are in Publication health. */
+function PublicationSummary({ unplacedOverset }: { unplacedOverset: number }) {
   const strings = useStrings();
+  const [open, setOpen] = useState(false);
   const meta = useDocumentMeta();
   const stats = useDocumentStats();
   const links = useCollection<LinkSummary>("links");
@@ -898,19 +1024,55 @@ function HealthFooter() {
     ["Missing fonts", strings.t(M.missingFonts), missingFonts],
   ];
 
+  const issueCount = riskRows.reduce((n, [, , c]) => n + (c ?? 0), 0);
+
   return (
     <div
       data-publication-health-footer
+      data-open={open || undefined}
       style={{
         borderTop: "1px solid var(--pg-border)",
-        padding: "10px 14px",
+        padding: "6px 14px",
         background: "var(--chrome-panel-bg)",
       }}
     >
-      <div className="pg-label" style={{ marginBottom: 7 }}>
-        {strings.t(M.publicationHealth)}
-      </div>
-      {loaded ? (
+      <button
+        type="button"
+        data-publication-summary=""
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+          width: "100%",
+          padding: "2px 0",
+          border: "none",
+          background: "transparent",
+          color: "var(--pg-fg)",
+          cursor: "pointer",
+          fontFamily: "var(--font-sans)",
+          textAlign: "left",
+        }}
+      >
+        <span aria-hidden style={{ fontSize: 10, width: 10 }}>
+          {open ? "▾" : "▸"}
+        </span>
+        <span className="pg-label">{strings.t(M.publicationSummary)}</span>
+        {loaded && (
+          <span
+            className="pg-mono-meta"
+            data-publication-summary-count=""
+            style={{
+              marginLeft: "auto",
+              color: issueCount > 0 ? "var(--status-error)" : undefined,
+            }}
+          >
+            {strings.t(M.summaryIssues, { count: issueCount })}
+          </span>
+        )}
+      </button>
+      {!open ? null : loaded ? (
         <>
           {rows.map(([n, label]) => (
             <div
@@ -991,6 +1153,15 @@ function HealthFooter() {
               </span>
             </div>
           ))}
+          {unplacedOverset > 0 && (
+            <div
+              data-health-unplaced=""
+              className="pg-ui-xs"
+              style={{ padding: "2px 0 0 24px", color: "var(--pg-muted-fg)" }}
+            >
+              {strings.t(M.locationUnknown, { count: unplacedOverset })}
+            </div>
+          )}
         </>
       ) : (
         <span className="pg-ui-xs">{strings.t(M.openToSeeHealth)}</span>

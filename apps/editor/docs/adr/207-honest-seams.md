@@ -168,6 +168,30 @@ with the console open, restored under a restricted profile in a development buil
 console in the dock, the menus, search or the commands) and
 `apps/canvas/test/panels/repl-panel.dom.test.tsx`.
 
+## Amendment 2026-12-18: the Stories panel has no seams left (ADR 1248)
+
+The Direct Layout brief's 15.02, with 17.12 folded in. The Stories panel's inspector and its
+seams (words, first paragraph, story id, "not available yet") are gone. A row names a story by
+its opening words and says the pages it crosses by their folios, its frames and its fit ("pp.
+6–9 · 4 frames · 23 words overset"); On spread, All, Overset and Unplaced and a search over the
+stories' text narrow the list, and a summary line counts the stories that need space. A row puts
+the caret at the story's head, selects its first frame, brings it into view and opens the
+story's detail in place of the list, loaded on demand: the reading order frame by frame with
+its folio and link, the last frame, and for an overset story the warning that the overset
+words will be missing from print, the hidden ending (Explain's `oversetPreview`) and Continue
+here, which threads the story on into the empty text frame selected in one undo step
+(`linkFrames`). Read story opens the doc module's Story view when the build has it. Under them
+sits the story's status (17.12), whose extra-page allowance is a stored preference
+(`paged.storyReflow.allowance`, two pages by default): with reflow off, changing it writes
+nothing to the document; the switch turns reflow on with that allowance in one write. Back
+returns to the list with its filter, search and scroll, and the focus on the story's row.
+
+The words, frames and pages are read today from what the engine answers (the frame chain, one
+geometry read, the story's text and Explain), once per change of a story's summary. When the
+engine's `StorySummary` carries them (opening words, frames with their pages, the words
+overset) these reads go and the rows stay. Claimed by DL-15.02 in
+`test/panels/stories-panel.dom.test.tsx` and DL-17.12 in `test/panels/story-status.dom.test.tsx`.
+
 ## Amendment 2026-12-18: seams the engine's lookups close in the Type and table panels
 
 Amended 2026-12-18 by Direct Layout track PN-2h (16.01, 16.07, 17.01, 17.10, 17.14, 17.15,

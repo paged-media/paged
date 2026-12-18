@@ -915,6 +915,7 @@ export {
   type OperationFeedback,
   type OperationOutcome,
   type OperationReport,
+  type RetryRequest,
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";
@@ -1946,6 +1947,7 @@ export {
 } from "./state/chrome-regions";
 export {
   COMPACT_MAX_WIDTH_PX,
+  EditorWidthOverride,
   TOUCH_TARGET_PX,
   WIDTH_BAND_MIN_PX,
   isCompactWidth,

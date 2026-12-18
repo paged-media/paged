@@ -421,6 +421,22 @@
       "sites": [["storedSetting", "IMAGE_KEY"]]
     },
     {
+      "id": "paged.storyReflow.allowance",
+      "kind": "preference",
+      "storage": "localStorage",
+      "key": "paged.storyReflow.allowance",
+      "scope": "app",
+      "section": "stored",
+      "label": "Reflow page allowance",
+      "resetGroup": "stored",
+      "protected": false,
+      "default": 2,
+      "effect": "how many extra pages automatic reflow may add to a story (Story status, the Stories detail; editor ADR 1248, the brief's 17.12): set while reflow is off without writing to the document, and written with the story's grow rule when the Add pages switch turns it on (one setFlowGrowRule); a whole number from 1 to 999",
+      "source": "apps/editor/apps/canvas/src/panels/type/story-status.tsx",
+      "marker": "\"paged.storyReflow.allowance\"",
+      "sites": [["storedSetting", "REFLOW_ALLOWANCE_KEY"]]
+    },
+    {
       "id": "paged.history.depth",
       "kind": "preference",
       "storage": "localStorage",

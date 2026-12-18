@@ -204,17 +204,14 @@ describe("the Pathfinder's outline before the click (paged.draw ADR 370)", () =>
     { id: b, pageId: "p", bounds: [5, 5, 15, 15] },
   ];
 
-  test("a shape mode keeps the first selected: solid and named, the other dashed", () => {
-    expect(specialRole("union")).toEqual({
-      which: "first-selected",
-      role: "result",
-    });
+  test("a shape mode keeps the front path: solid and named, the other dashed", () => {
+    expect(specialRole("union")).toEqual({ role: "result" });
     const shapes = operandPreview("union", boxes, b, "Keeps the result");
     const paths = shapes.filter((s) => "anchors" in s);
-    expect(paths.map((p) => p.dashed)).toEqual([false, true]);
+    expect(paths.map((p) => p.dashed)).toEqual([true, false]);
     expect(shapes.find((s) => s.kind === "text")).toMatchObject({
       text: "Keeps the result",
-      x: 0,
+      x: 5,
     });
   });
 

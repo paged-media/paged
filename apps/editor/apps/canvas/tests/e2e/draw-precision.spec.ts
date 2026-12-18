@@ -329,7 +329,7 @@ test.describe("paged.draw ADR 370 — vector editing with feedback", () => {
       .toBe(true);
   });
 
-  test("Pathfinder: pointing at a button previews its result from the engine's dry run; nothing changes before the click, which is one undo step @feat:frames-paths.shape-tools @level:gesture", async ({
+  test("Pathfinder: choosing a result or pointing at an operation previews it from the engine's dry run; nothing changes before Apply, which is one undo step @feat:frames-paths.shape-tools @level:gesture", async ({
     page,
   }) => {
     const ids = await page.evaluate(async () => {
@@ -369,7 +369,8 @@ test.describe("paged.draw ADR 370 — vector editing with feedback", () => {
       ).preview({
         mutation: {
           op: "pathfinderBoolean",
-          args: { kept: refs[0], others: [refs[1]], kind: "union" },
+          // The front path (inserted last) is kept.
+          args: { kept: refs[1], others: [refs[0]], kind: "union" },
         },
         items: refs,
       });
@@ -387,7 +388,8 @@ test.describe("paged.draw ADR 370 — vector editing with feedback", () => {
     const layer = page.locator(
       '[data-overlay-layer="paged.pathfinder.operands"]',
     );
-    await page.locator('[data-pathfinder-kind="union"]').hover();
+    // Choosing Union previews it; nothing is written yet.
+    await page.locator('[data-pathfinder-kind="union"]').click();
     await expect(layer.locator("text")).toHaveText("Result");
     // The result, solid, contour by contour; the consumed operand dashed.
     await expect(layer.locator("path:not([stroke-dasharray])")).toHaveCount(
@@ -399,13 +401,15 @@ test.describe("paged.draw ADR 370 — vector editing with feedback", () => {
     await expect
       .poll(() => layer.locator("path:not([stroke-dasharray])").count())
       .toBeGreaterThanOrEqual(3);
-    await page.mouse.move(5, 5);
+    // Cancel takes the preview away and writes nothing.
+    await page.locator("[data-pathfinder-cancel]").click();
     await expect(layer).toHaveCount(0);
     expect(await modelSnapshot(page)).toBe(model);
     expect(await historyDepth(page)).toEqual(history);
-    // The click applies the previewed union: one undo step.
+    // Apply sends the previewed union: one undo step.
     const depth = await undoDepth(page);
     await page.locator('[data-pathfinder-kind="union"]').click();
+    await page.locator("[data-pathfinder-apply]").click();
     await expect.poll(() => undoDepth(page)).toBe(depth + 1);
   });
 });

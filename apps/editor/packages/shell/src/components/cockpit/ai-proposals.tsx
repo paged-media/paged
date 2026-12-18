@@ -329,6 +329,17 @@ export function ConsentCard({
                   request.scope === "selection" ? request.selection.length : 0,
               })}
             </li>
+            {request.excerpt && request.allowText ? (
+              <li data-ai-consent-excerpt>
+                {strings.t(P.consentExcerpt, {
+                  text:
+                    request.excerpt.length > 120
+                      ? `${request.excerpt.slice(0, 119)}…`
+                      : request.excerpt,
+                  words: request.excerpt.trim().split(/\s+/).length,
+                })}
+              </li>
+            ) : null}
             <li>{strings.t(P.consentValues)}</li>
             <li data-ai-consent-text={request.allowText ? "on" : "off"}>
               {request.allowText

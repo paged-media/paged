@@ -885,6 +885,9 @@ export function registerCanvasCommands({
         { severity, message, source: "target" },
       ]),
     clear: () => problemsSink.clear(TARGET_DIAGNOSTIC_SOURCE),
+    // Direct Layout 22.15 — a refused fit is an operation's refusal: a
+    // toast, and Activity and errors with its remedy and Retry.
+    refuse: (report) => operationFeedbackOf(instance.scope).report(report),
     role: () => instance.role.get(),
     addressOf: (id) => instance.services.objects.addressOfElement(id),
     tableCell: () => {

@@ -22,9 +22,11 @@
 // (kit inspectors.jsx AIAssistant: diagnose → propose → apply) and keeps
 // that look; as a docked panel it also holds what the card could not:
 //
-// - "Ask": the document's diagnosis (computed locally, no model call),
-//   suggestions for the selection, and a free request. With a selection
-//   Claude makes that one change; without one it works on the document.
+// - "Ask": suggestions for the selection and a free request. With a
+//   selection Claude makes that one change; without one it works on the
+//   document. What is checked on this device is said as such and never
+//   sent (Direct Layout 22.02): the publication's issues, counted with the
+//   way to them, and a local text fit check (`ai-local-checks.tsx`).
 // - "New document": a brief and a page size; Claude builds the document
 //   page by page while you watch the canvas (File ▸ New from a brief).
 // - Progress: one line per script Claude runs, then its summary, Stop,
@@ -42,19 +44,13 @@
 // the ticked changes as one undo step. The deterministic checks propose the
 // same way, on this device; without an AI service they are all the panel
 // offers. A brief (New document) asks the same consent before it is sent.
+// The review shows the selected words a request is about, and a change of
+// the selection withdraws it: what was reviewed is what is sent.
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
-import { createStrings, useStrings, type Strings } from "@paged-media/strings";
-
-import type { FontSummary, LinkSummary } from "@paged-media/client";
+import { createStrings, useStrings } from "@paged-media/strings";
 
 import {
   assistantSession,
@@ -68,11 +64,7 @@ import {
 } from "../../state/editor-scope";
 import { PoweredByClaude } from "../../ai/powered-by-claude";
 import { aiUnavailableText, useAiAvailability } from "../../ai/availability";
-import {
-  useCollection,
-  useDocumentMeta,
-  useDocumentStats,
-} from "../../catalog/use-collection";
+import { useDocumentMeta } from "../../catalog/use-collection";
 import { Icon } from "../../icons";
 import { useCanvasClient } from "../../state/canvas-client-context";
 import {
@@ -94,9 +86,7 @@ import {
 } from "./ai-proposals";
 import { proposalSession } from "../../ai/proposal-session";
 import { PROPOSAL } from "../../ai/messages";
-
-/** The panels' shared low-res floor (publication-health-panel). */
-const LOW_RES_PPI = 150;
+import { LocalChecks } from "./ai-local-checks";
 
 export type AssistantKind = "text" | "image" | "frame" | "page";
 
@@ -163,16 +153,19 @@ const select: React.CSSProperties = {
   padding: "0 6px",
 };
 
-/** One finding of the local diagnosis: its message key and count. */
-type Issue = [key: string, count: number];
-
 /** The words the request to the model is written in, whatever the
  *  editor's locale. */
 const ENGLISH = createStrings();
 
-/** The findings as one phrase ("2 overset stories, 1 missing font"). */
-function issueList(strings: Strings, issues: readonly Issue[]): string {
-  return issues.map(([key, count]) => strings.t(key, { count })).join(", ");
+/** What a request is about, as data: a change withdraws its review. */
+function selectionKey(
+  elements: readonly unknown[],
+  content: { storyId: string; start: number; end: number } | null,
+): string {
+  return JSON.stringify([
+    elements,
+    content ? [content.storyId, content.start, content.end] : null,
+  ]);
 }
 
 export function AIAssistant() {
@@ -193,9 +186,6 @@ export function AIAssistant() {
   const { handle } = useDocument();
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
-  const stats = useDocumentStats();
-  const links = useCollection<LinkSummary>("links");
-  const fonts = useCollection<FontSummary>("fonts");
   const session = useSyncExternalStore(subscribeAssistant, getAssistantState);
   const editorScope = useEditorScope();
   const proposals = proposalSession(editorScope);
@@ -227,24 +217,8 @@ export function AIAssistant() {
         ? "text"
         : "frame";
 
-  // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
-  const diagnosis = useMemo(() => {
-    const issues: Issue[] = [];
-    const overset = stats?.overset_stories ?? 0;
-    if (overset > 0) issues.push([M.oversetStories, overset]);
-    const lowRes =
-      links?.filter(
-        (l) => l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI,
-      ).length ?? 0;
-    if (lowRes > 0) issues.push([M.lowResImages, lowRes]);
-    const missingLinks =
-      links?.filter((l) => l.status === "missing").length ?? 0;
-    if (missingLinks > 0) issues.push([M.missingImages, missingLinks]);
-    const missingFonts = fonts?.filter((f) => f.isMissing).length ?? 0;
-    if (missingFonts > 0) issues.push([M.missingFonts, missingFonts]);
-    return issues;
-  }, [stats, links, fonts]);
-
+  // Direct Layout 22.02: the request names the selection and nothing the
+  // device checked; the review lists exactly that.
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const context = useCallback((): string => {
     const lines: string[] = [];
@@ -260,13 +234,19 @@ export function AIAssistant() {
           : `Selected text: storyRange:${storyId}@${start}..${end}.`,
       );
     }
-    lines.push(
-      diagnosis.length
-        ? `Document issues: ${issueList(ENGLISH, diagnosis)}.`
-        : "The document has no overset text, image or font issues.",
-    );
     return lines.join("\n");
-  }, [elementSelection, contentSelection, diagnosis]);
+  }, [elementSelection, contentSelection]);
+
+  // The selection a review was made for: changing it withdraws the review.
+  const current = selectionKey(elementSelection, contentSelection);
+  const [reviewed, setReviewed] = useState<string | null>(null);
+  const moved = reviewed !== null && reviewed !== current;
+  const stale =
+    moved && proposal.phase === "consent" && proposal.request.kind === "ask";
+  useEffect(() => {
+    if (stale) proposals.declineConsent();
+  }, [stale, proposals]);
+  const withdrawn = moved && proposal.phase === "idle";
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const ask = useCallback(
@@ -278,13 +258,31 @@ export function AIAssistant() {
       const selection = doors
         ? elementSelection.map((id) => doors.addressOf(id))
         : [];
-      proposals.requestConsent({
-        kind: "ask",
-        text,
-        scope: selection.length > 0 ? "selection" : "document",
-        allowText: true,
-        selection,
-      });
+      const range = contentSelection;
+      const review = (excerpt: string | null) => {
+        proposals.requestConsent({
+          kind: "ask",
+          text,
+          scope: selection.length > 0 ? "selection" : "document",
+          allowText: true,
+          selection,
+          ...(excerpt ? { excerpt } : {}),
+        });
+        setReviewed(selectionKey(elementSelection, range));
+      };
+      // The selected words, as the review shows them.
+      if (doors && range && range.end > range.start)
+        void doors.read.objects
+          .get(`story:${range.storyId}`, "text")
+          .then(
+            (v) =>
+              v.kind === "value" && typeof v.value === "string"
+                ? [...v.value].slice(range.start, range.end).join("")
+                : null,
+            () => null,
+          )
+          .then(review);
+      else review(null);
       setAssistantDraft("");
     },
     [
@@ -294,6 +292,7 @@ export function AIAssistant() {
       offline,
       doors,
       elementSelection,
+      contentSelection,
       setAssistantDraft,
     ],
   );
@@ -379,8 +378,12 @@ export function AIAssistant() {
       {proposal.phase === "consent" && (
         <ConsentCard
           request={proposal.request}
-          onCancel={() => proposals.declineConsent()}
+          onCancel={() => {
+            proposals.declineConsent();
+            setReviewed(null);
+          }}
           onSend={() => {
+            setReviewed(null);
             if (proposal.request.kind === "brief") {
               const brief = proposal.request.text;
               proposals.declineConsent();
@@ -397,11 +400,21 @@ export function AIAssistant() {
         />
       )}
 
+      {withdrawn ? (
+        <div
+          role="status"
+          data-ai-review-withdrawn
+          className="pg-ui-xs"
+          style={{ padding: "0 14px 12px", color: "var(--pg-muted-fg)" }}
+        >
+          {strings.t(M.reviewWithdrawn)}
+        </div>
+      ) : null}
+
       {view === "ask" ? (
         <>
           <AskView
             kind={kind ?? "page"}
-            diagnosis={diagnosis}
             draft={session.draft}
             running={running || proposal.phase === "inspecting"}
             onAsk={ask}
@@ -571,13 +584,11 @@ function StepLine({ step }: { step: AssistantStep }) {
 
 function AskView({
   kind,
-  diagnosis,
   draft,
   running,
   onAsk,
 }: {
   kind: AssistantKind;
-  diagnosis: Issue[];
   draft: string;
   running: boolean;
   onAsk: (text: string) => void;
@@ -602,33 +613,7 @@ function AskView({
           {aiUnavailableText()}
         </div>
       ) : null}
-      <div
-        data-ai-diagnosis
-        style={{
-          display: "flex",
-          gap: 10,
-          padding: 11,
-          borderRadius: "var(--radius-lg)",
-          background: "var(--primary-soft)",
-          border:
-            "1px solid color-mix(in srgb, var(--pg-primary) 26%, transparent)",
-          marginBottom: 12,
-        }}
-      >
-        <Icon
-          name="ui-wand"
-          size={18}
-          style={{ color: "var(--pg-primary)", flexShrink: 0, marginTop: 1 }}
-        />
-        <div
-          className="pg-ui-xs"
-          style={{ flex: 1, lineHeight: 1.45, color: "var(--pg-fg)" }}
-        >
-          {diagnosis.length
-            ? strings.t(M.issues, { issues: issueList(strings, diagnosis) })
-            : strings.t(M.noIssues)}
-        </div>
-      </div>
+      <LocalChecks />
 
       <div className="pg-label" style={{ margin: "0 0 8px" }}>
         {strings.t(M.suggestions)}

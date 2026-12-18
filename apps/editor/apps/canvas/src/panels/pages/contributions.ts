@@ -22,7 +22,7 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { DocumentMapPanel } from "./document-map-panel";
+import { DocumentMapPanel } from "../lazy-panels";
 import {
   MastersPanel,
   PagesArtboardsPanel,

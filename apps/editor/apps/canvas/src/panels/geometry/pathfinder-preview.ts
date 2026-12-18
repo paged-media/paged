@@ -24,10 +24,11 @@
 // result is drawn solid and named, the operands it consumes dashed.
 // Where no preview can be made (the engine refuses the write, the read
 // fails), what is shown is WHICH objects the click takes and which of
-// them has the role the operation turns on — the object that keeps the
-// result of a shape mode (the first selected), the frontmost that Crop
-// cuts with and Minus back keeps — and the panel says the button applies
-// on click. Nothing is changed until the click.
+// them has the role the operation turns on — the frontmost, which keeps
+// the result of a shape mode (since 2026-12-18, Direct Layout 18.19; it
+// was the first selected), which Crop cuts with and Minus back keeps — and
+// the panel says the button applies on click. Nothing is changed until the
+// click.
 
 import type {
   ElementId,
@@ -47,23 +48,23 @@ export interface OperandBox {
 
 export type PathfinderOp = PathfinderKind | PathfinderRegionVerb;
 
-/** The role the operation gives its special operand, or null when every
- *  operand plays the same part (Divide, Trim, Merge, Outline). */
+/** The role the operation gives its special operand, the frontmost, or
+ *  null when every operand plays the same part (Divide, Trim, Merge,
+ *  Outline). */
 export function specialRole(op: PathfinderOp): {
-  which: "first-selected" | "frontmost";
   role: "result" | "kept" | "cutter";
 } | null {
   switch (op) {
     case "union":
     case "intersect":
     case "exclude":
-      return { which: "first-selected", role: "result" };
+      return { role: "result" };
     case "subtract":
-      return { which: "first-selected", role: "kept" };
+      return { role: "kept" };
     case "pathfinderCrop":
-      return { which: "frontmost", role: "cutter" };
+      return { role: "cutter" };
     case "pathfinderMinusBack":
-      return { which: "frontmost", role: "kept" };
+      return { role: "kept" };
     default:
       return null;
   }
@@ -88,9 +89,8 @@ function boxPath(b: OperandBox, dashed: boolean) {
   };
 }
 
-/** The overlay shapes for `op` over `boxes` (in selection order), with the
- *  special operand — `selection[0]`, or `frontmost` — solid and labelled
- *  `label`. */
+/** The overlay shapes for `op` over `boxes`, with the special operand,
+ *  `frontmost`, solid and labelled `label`. */
 export function operandPreview(
   op: PathfinderOp,
   boxes: readonly OperandBox[],
@@ -98,12 +98,7 @@ export function operandPreview(
   label: string | null,
 ): Array<Record<string, unknown>> {
   const role = specialRole(op);
-  const special =
-    role === null
-      ? null
-      : role.which === "first-selected"
-        ? (boxes[0]?.id ?? null)
-        : frontmost;
+  const special = role === null ? null : frontmost;
   const shapes: Array<Record<string, unknown>> = [];
   for (const b of boxes) {
     const isSpecial = special !== null && key(b.id) === key(special);

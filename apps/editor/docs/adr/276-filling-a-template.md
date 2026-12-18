@@ -101,3 +101,25 @@ a job token, every reply carries `{jobId, revision}`, values the engine refuses 
 quote it was approved with. The engine's role policy stays the authority on what a filler may
 write; the editor's permissions (export, open, place) restrict what it offers, and export is
 not yet held by the engine (the plan's EN-3).
+
+## Amendment — 2026-12-18: the field's own action first, and a temporary preview
+
+Direct Layout track PN (PN-2, the brief's 22.18), see
+[ADR 1248](1248-direct-layout-decisions.md). The Template panel no longer asks an editor to
+take up authoring before anything else. A selected text frame offers "Make selected text
+editable" and a graphic frame "Add picture field", each with the field's policy editor (name,
+kind, limit, allowed styles, breaks, required, what a filler may also do; the type style stays
+locked unless "Format the text" is allowed), and "Create field" writes it. A write asked for in
+the `editor` role takes up the `author` role first and runs once the engine holds it; the
+document's rules (defaults, this page) do the same. A text field shows its sample's length
+against its limit ("Sample text: 18 of 36 characters").
+
+"Preview as customer" replaces "Preview as filler": the author picks an embed width (360, 768
+or 1280 px) and the panel shows the template form at that width, the width band read from it
+(`EditorWidthOverride`), with the session in the `filler` role, so the engine holds the exact
+field policy. The preview is temporary: Back undoes every step made in it, returns the role the
+author had and re-selects what was selected. The steps undone stay on the redo log until the
+next write. This preview still runs on the live document; the disposable copy of the amendment
+of 2026-12-17 (the brief's 14.02) replaces it when that is built.
+
+- Tests: `apps/canvas/test/panels/template-panel.dom.test.tsx` (`DL-22.18`).

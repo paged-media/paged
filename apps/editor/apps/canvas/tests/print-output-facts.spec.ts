@@ -116,6 +116,8 @@ test.describe("Print-output facts (ADR 266)", () => {
     await expect(health).toHaveAttribute("data-health-output", "pdfx4");
     await expect(health).toContainText("PDF/X-4");
     await openPanel(page, "paged.document-map");
+    // The pill is in the publication summary, which opens on request.
+    await page.locator("[data-publication-summary]:visible").click();
     await expect(map).toHaveText("Ready · X-4");
     // Export mode shows the Export Center on the canvas and may hold it
     // in a dock as well: every Print PDF pill on screen reads the same.

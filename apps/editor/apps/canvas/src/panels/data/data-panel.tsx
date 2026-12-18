@@ -67,13 +67,22 @@ import {
   gridRows,
   gridSql,
   nextSort,
+  recordAtSql,
   RECORD_FIELD,
   type FilterOp,
   type FilterRow,
   type GridGroup,
   type GridRow,
+  type RecordKey,
   type SortKey,
 } from "./data-grid-model";
+import {
+  FreezeToggle,
+  frozenBackground,
+  OutputSet,
+  SelectedRecordLine,
+  useRecordPlace,
+} from "./data-selected-record";
 import {
   numbersRecords,
   recordAttrs,
@@ -536,11 +545,41 @@ function Grid({
   // selected group or frame with its record, by its key where the query
   // names one, as a drop does.
   const [current, setCurrent] = useState<number | null>(null);
+  // Direct Layout 22.06: over a keyed query the chosen record is held by
+  // its key, so a filter, a sort or a refresh in another order keeps it,
+  // and the table says when the key is gone.
+  const [selected, setSelected] = useState<RecordKey | null>(null);
+  const keyed = keyFields.length > 0 && selected !== null;
+  const place = useRecordPlace(
+    service,
+    table.name,
+    keyed ? recordAtSql(table.name, filters, match, keys, selected) : "",
+    keyed ? selected : null,
+    revision,
+  );
+  const shownAt = place?.kind === "shown" ? place.index : null;
+  // Where the chosen record stands for the keyboard: by its key once found.
+  const currentIndex = !keyed ? current : place === null ? current : shownAt;
+  const isCurrent = (index: number) =>
+    keyed
+      ? JSON.stringify(keyAt(index)) === JSON.stringify(selected)
+      : current === index;
+  useEffect(() => {
+    const el = scroller.current;
+    if (shownAt === null || !el || group !== "") return;
+    const top = shownAt * ROW_H;
+    if (top < el.scrollTop || top + ROW_H > el.scrollTop + el.clientHeight)
+      el.scrollTop = Math.max(0, top - ROW_H * 2);
+  }, [shownAt, group]);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const only = elementSelection.length === 1 ? elementSelection[0]! : null;
   const selectionTarget = only ? `${only.kind}:${String(only.id)}` : null;
   const chosen =
-    current === null ? null : keyFields.length > 0 ? keyAt(current) : current;
+    keyFields.length > 0
+      ? keyed && place?.kind !== "gone"
+        ? selected
+        : null
+      : current;
   const canPlace =
     rowsDrag &&
     chosen !== null &&
@@ -580,9 +619,10 @@ function Grid({
     index: number,
     e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean },
   ) => {
-    const anchor = current;
+    const anchor = currentIndex;
     setCurrent(index);
     if (keyFields.length === 0) return;
+    setSelected(keyAt(index));
     const next = new Map(
       e.metaKey || e.ctrlKey || e.shiftKey ? pickedKeys : undefined,
     );
@@ -610,6 +650,16 @@ function Grid({
   };
 
   const colW = 120;
+  // The key columns stay in view as the table scrolls sideways.
+  const [freeze, setFreeze] = useState(true);
+  const frozen = freeze
+    ? visible.filter((f) => keyFields.includes(f.name))
+    : [];
+  const ordered = [...frozen, ...visible.filter((f) => !frozen.includes(f))];
+  const frozenAt = (name: string): CSSProperties => {
+    const i = frozen.findIndex((f) => f.name === name);
+    return i < 0 ? {} : { position: "sticky", left: i * colW, zIndex: 1 };
+  };
   return (
     <div
       style={{
@@ -656,7 +706,7 @@ function Grid({
                 DATA_TABLE_DRAG_TYPE,
                 JSON.stringify({
                   query: table.name,
-                  fields: visible.map((f) => f.name),
+                  fields: ordered.map((f) => f.name),
                 }),
               );
               e.dataTransfer.setData("text/plain", table.name);
@@ -705,6 +755,13 @@ function Grid({
         >
           {t(M.columns)}
         </button>
+        {keyFields.length > 0 && (
+          <FreezeToggle
+            fields={keyFields}
+            on={freeze}
+            onToggle={() => setFreeze(!freeze)}
+          />
+        )}
         {table.kind === "query" &&
           typeof service.placeRecord === "function" && (
             <button
@@ -868,6 +925,24 @@ function Grid({
           })}
         </div>
       )}
+      {table.kind === "query" && (
+        <OutputSet
+          service={service}
+          table={table}
+          filtered={filters.some((f) => f.field !== "")}
+          revision={revision}
+        />
+      )}
+      {keyed && (
+        <SelectedRecordLine
+          recordKey={selected}
+          place={place}
+          onClear={() => {
+            setSelected(null);
+            setCurrent(null);
+          }}
+        />
+      )}
       {failure && (
         <p
           data-data-failure=""
@@ -897,9 +972,10 @@ function Grid({
             e.preventDefault();
             const next =
               e.key === "ArrowDown"
-                ? Math.min(count - 1, (current ?? -1) + 1)
-                : Math.max(0, (current ?? 1) - 1);
+                ? Math.min(count - 1, (currentIndex ?? -1) + 1)
+                : Math.max(0, (currentIndex ?? 1) - 1);
             setCurrent(next);
+            if (keyFields.length > 0) setSelected(keyAt(next));
             const el = scroller.current;
             if (el && group === "") {
               const top = next * ROW_H;
@@ -932,7 +1008,7 @@ function Grid({
             height: ROW_H,
           }}
         >
-          {visible.map((f) => {
+          {ordered.map((f) => {
             const s = keys.findIndex((k) => k.field === f.name);
             const b = bound.get(f.name);
             const n = b?.count ?? 0;
@@ -995,6 +1071,9 @@ function Grid({
                     f.name,
                   );
                 }}
+                data-data-frozen={
+                  frozen.includes(f) ? frozen.indexOf(f) : undefined
+                }
                 style={{
                   ...small,
                   width: colW,
@@ -1007,7 +1086,8 @@ function Grid({
                     n > 0
                       ? `2px solid ${TONE_COLOR[b?.tone ?? "none"]}`
                       : `1px solid ${color.border}`,
-                  background: "transparent",
+                  background: frozen.includes(f) ? color.muted : "transparent",
+                  ...frozenAt(f.name),
                   fontWeight: 600,
                   cursor: "pointer",
                   whiteSpace: "nowrap",
@@ -1093,7 +1173,8 @@ function Grid({
                   e.dataTransfer.effectAllowed = "copy";
                 }}
                 {...recordAttrs(cue, t, rowsDrag ? t(M.rowHint) : undefined)}
-                aria-selected={current === r.index || isPicked(r.index)}
+                aria-selected={isCurrent(r.index) || isPicked(r.index)}
+                data-data-row-current={isCurrent(r.index) ? "" : undefined}
                 data-data-row-picked={isPicked(r.index) ? "" : undefined}
                 onClick={(e) => pick(r.index, e)}
                 onDoubleClick={() => {
@@ -1118,17 +1199,21 @@ function Grid({
                   height: ROW_H,
                   borderBottom: `1px solid ${color.border}`,
                   ...recordStyle(cue),
-                  ...(current === r.index
+                  ...(isCurrent(r.index)
                     ? { boxShadow: `inset 3px 0 0 ${color.primary}` }
                     : {}),
                 }}
               >
-                {visible.map((f) => (
+                {ordered.map((f) => (
                   <div
                     key={f.name}
                     role="gridcell"
                     style={{
                       ...small,
+                      ...frozenAt(f.name),
+                      ...(frozen.includes(f)
+                        ? { background: frozenBackground(cue) }
+                        : {}),
                       width: colW,
                       padding: "0 6px",
                       lineHeight: `${ROW_H}px`,
