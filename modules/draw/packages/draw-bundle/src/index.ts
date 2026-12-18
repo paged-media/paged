@@ -559,6 +559,10 @@ export {
   type LivePaintFillPlan,
   type LivePaintFaceBinding,
 } from "./commands/live-paint";
+export {
+  livePaintFillOutline,
+  livePaintRegenerateLoss,
+} from "./commands/live-paint-preview";
 // LIVE PAINT v0 — the two gesture tools (one handler factory, two
 // commits) and the module-level bucket swatch the panel drives.
 export {
