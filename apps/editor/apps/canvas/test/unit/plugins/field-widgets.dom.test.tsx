@@ -55,7 +55,8 @@ describe("host.widgets through the editor", () => {
     const view = render(<HostCheckbox {...props} />);
     const box = view.getByRole("checkbox", { name: "Hyphenate" });
     expect(box.getAttribute("aria-checked")).toBe("mixed");
-    expect(view.getByText("Mixed")).not.toBeNull();
+    // It knows each target's value, so it counts them (Direct Layout §32, Mixed).
+    expect(view.getByText("Mixed: 1 of 2 on")).not.toBeNull();
     fireEvent.click(view.getByRole("button", { name: "Show differences" }));
     expect(
       [...view.container.querySelectorAll("li")].map((li) => li.textContent),

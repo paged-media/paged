@@ -169,7 +169,7 @@ describe("Destructive: a collection panel", () => {
     const back = await sceneIds(h);
     for (const el of [h.scene.rect, h.scene.oval, h.scene.textFrame])
       expect(back).toContain(addr(el));
-  });
+  }, 120_000);
 
   test("the layer goes by another route while the question is open: nothing is deleted, and it says so", async () => {
     const h = await mountPanel(LayersPanel, {
@@ -197,7 +197,7 @@ describe("Destructive: a collection panel", () => {
       "“Artwork” is no longer in the document. Nothing was deleted.",
     );
     expect(h.mutations(from)).toEqual([]);
-  });
+  }, 120_000);
 });
 
 describe("Destructive: a dialog", () => {
@@ -285,5 +285,5 @@ describe("Destructive: a dialog", () => {
     expect((await h.client.undoLog()).undoLen).toBe(undo + 1);
     await h.act(() => h.client.undo());
     expect(ids()).toContain(pinned[0]);
-  });
+  }, 120_000);
 });

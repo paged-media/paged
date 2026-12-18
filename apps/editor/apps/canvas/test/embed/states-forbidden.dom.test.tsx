@@ -158,7 +158,7 @@ async function routes(m: Mounted, ran: string[]) {
 
 describe("Forbidden", () => {
   test("DL-S-forbidden — a profile switches Export PDF off: the menu bar, context menu, search, recent commands and actions bar leave it out, and a shortcut, invoke, the embedding API and a bar pin all refuse it; lifted, every route offers and runs it again", async () => {
-    covers(`command:${EXPORT_PDF_COMMAND}`);
+    covers("command:paged.file.exportPdf");
     // Export was used before: the palette remembers it.
     const storage = memoryStorage();
     storage.setItem(RECENTS_KEY, JSON.stringify([EXPORT_PDF_COMMAND]));
