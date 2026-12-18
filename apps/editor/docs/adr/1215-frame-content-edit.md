@@ -71,3 +71,9 @@ the Frame | Text switch for a text frame. The trail of entered groups and contex
 chip with the nested-selection study (09.10), which is not part of this change; until then the
 trail stays in the context toolbar, and a body that mounts the Direct Layout bar in its place
 shows none.
+
+## Amendment 2026-12-18 — the levels say what they change, see ADR 1256
+
+Each level of the control carries what it changes (Frame: page position, size and stroke;
+Content: scale and crop inside the frame; Edit image: pixels, masks and adjustment layers) as
+its description and title, and a picture frame names its original link beside the levels.
