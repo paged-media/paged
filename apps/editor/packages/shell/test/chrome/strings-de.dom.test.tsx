@@ -40,6 +40,7 @@ import {
 import { SmartDialMicro } from "@paged-media/ui";
 import type { PageId } from "@paged-media/client";
 
+import shellDe from "../../locales/de.json" with { type: "json" };
 import "../../src/translations";
 // Every shell module, as the editor loads them: some define their messages
 // beside their component, and "every shell message" means all of them. (The
@@ -178,8 +179,15 @@ describe("the shell in German", () => {
     );
     expect(ours.length).toBeGreaterThan(300);
     expect(ours.filter((k) => !(k in de))).toEqual([]);
+    // Only those: the shell's own catalogue and ui's (its `ui.` keys). The
+    // app's catalogue, which the test preload registers too, names menu
+    // rows of its own.
+    const theirs = [
+      ...Object.keys(shellDe),
+      ...Object.keys(de).filter((k) => k.startsWith("ui.")),
+    ];
     expect(
-      Object.keys(de).filter(
+      theirs.filter(
         (k) => /^(shell|ui|menu|commandCategory)\./.test(k) && !(k in english),
       ),
     ).toEqual([]);

@@ -19,10 +19,13 @@
 
 // The editor app's own translations (plan E10): every `defineMessages` in
 // `src` has its German in `locales/de.json`, registered here once, when the
-// app loads (`main.tsx` imports this module first).
+// app loads (`main.tsx` imports this module first). The file loads only
+// when the editor's language is German (`loadLocale`, before the first
+// paint): an English editor never fetches it.
 
-import { defineTranslations } from "@paged-media/strings";
+import { defineTranslationsLoader } from "@paged-media/strings";
 
-import de from "../locales/de.json" with { type: "json" };
-
-defineTranslations("de", de);
+defineTranslationsLoader(
+  "de",
+  () => import("../locales/de.json", { with: { type: "json" } }),
+);

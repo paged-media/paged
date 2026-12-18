@@ -34,11 +34,9 @@ import {
   type SearchProviderContribution,
   type SearchResult,
 } from "@paged-media/shell";
-import {
-  BUILT_IN_LOCALES,
-  createStrings,
-  defineMessages,
-} from "@paged-media/strings";
+import { defineMessages } from "@paged-media/strings";
+
+import { loadSearchLanguages, searchLanguages } from "./languages";
 
 export const REUSE_SEARCH_PROVIDER = "paged.search.reuse";
 
@@ -71,14 +69,9 @@ const DESTINATIONS: ReadonlyArray<{
 ];
 
 /** The words a reuse result is found by, in English and every shipped
- *  language. */
+ *  language whose catalogue is in (./languages.ts). */
 function keywords(): string[] {
-  const all = [
-    createStrings("en"),
-    ...Object.keys(BUILT_IN_LOCALES).map((locale) =>
-      createStrings(locale, BUILT_IN_LOCALES[locale]),
-    ),
-  ];
+  const all = searchLanguages();
   return [
     ...new Set(
       all.flatMap((s) =>
@@ -95,11 +88,14 @@ function keywords(): string[] {
 export function reuseSearchProvider(
   panels: Pick<PanelRegistry, "get">,
 ): SearchProviderContribution {
+  // The shipped languages, asked for when search first runs.
+  let languages: Promise<void> | null = null;
   return {
     id: REUSE_SEARCH_PROVIDER,
     order: 60,
     heading: (strings) => strings.t(M.heading),
     results: ({ strings }) => {
+      languages ??= loadSearchLanguages();
       const words = keywords();
       const out: SearchResult[] = [];
       for (const d of DESTINATIONS) {
