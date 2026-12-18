@@ -30,6 +30,12 @@
 //   · Selected range — the grid selection (more than one cell), published
 //     from the session: value / input grids row by row, formula fill and
 //     the format rows across the whole range.
+//
+// Direct Layout 31.04 (schema v1.3, editor ADR 1248): the sections go by
+// scope, the narrowest first — the selection (only while there is one),
+// the active cell, the sheet, the workbook — under a sticky header that
+// names the sheet and what the rows edit ("D2:D25 · 24 cells"). A format
+// set on the selection writes that format on its cells and nothing else.
 //   · Chart series — a list of struct items (values / categories ranges,
 //     name, colour), edited item by item (plugin-sdk planValueEdit).
 
@@ -51,6 +57,7 @@ import {
   rangeAddressOf,
 } from "../object-model";
 import { PANELS, PROPERTIES } from "../messages";
+import { rectOfA1 } from "../../../sheet-host-model/src";
 import type { WorkbookSession } from "../session";
 
 export const PROPERTIES_PANEL_ID = "media.paged.sheet.panel.properties";
@@ -136,6 +143,12 @@ export const BIND = {
   chart: "sheet.properties.chart",
   tables: "sheet.properties.tables",
   table: "sheet.properties.table",
+  /** The header: the sheet's name, what the rows edit. */
+  title: "sheet.properties.title",
+  headerDetail: "sheet.properties.headerDetail",
+  /** "D2:D25 · 24 cells", "D2". */
+  rangeLabel: "sheet.properties.rangeLabel",
+  cellLabel: "sheet.properties.cellLabel",
 } as const;
 
 const pathsOf = (group: string) =>
@@ -206,9 +219,25 @@ export const sheetPropertiesPanel = (): PanelSchema => ({
   title: t(PANELS.properties),
   icon: "panel-canvas",
   defaultDock: "right",
+  header: {
+    title: { bind: BIND.title },
+    detail: { bind: BIND.headerDetail },
+    visible: { bind: BIND.title },
+  },
   sections: [
-    section("Cell", { bind: BIND.cell }),
-    { ...section("Selected range", { bind: BIND.range }), collapsible: true },
+    // By scope, the narrowest first: the selection while there is one,
+    // then the active cell.
+    {
+      ...section("Selected range", { bind: BIND.range }),
+      id: "range",
+      detail: { bind: BIND.rangeLabel },
+      visible: { bind: BIND.range },
+    },
+    {
+      ...section("Cell", { bind: BIND.cell }),
+      id: "cell",
+      detail: { bind: BIND.cellLabel },
+    },
     section("Sheet", { bind: BIND.sheet }, [list(BIND.sheets, BIND.sheet)]),
     section("Workbook", { addresses: [WORKBOOK_ADDRESS] }),
     {
@@ -275,6 +304,27 @@ export function publishPropertyBindings(
   };
   publishCell();
   const sub = session.onDidChange(publishCell);
+  // The header and the sections' details, from the published addresses
+  // (whoever published them: the grid's selection, a script).
+  const publishLabels = () => {
+    const cell = labelOf(host.bindings.get(BIND.cell), "cell");
+    const range = labelOf(host.bindings.get(BIND.range), "range");
+    const set = (name: string, v: string | null) => {
+      if (v === null) host.bindings.delete(name);
+      else if (host.bindings.get(name) !== v) host.bindings.publish(name, v);
+    };
+    const rangeText = range
+      ? t(PROPERTIES.rangeDetail, { range: range.a1, count: range.cells })
+      : null;
+    set(BIND.rangeLabel, rangeText);
+    set(BIND.cellLabel, cell?.a1 ?? null);
+    set(BIND.title, range?.sheet ?? cell?.sheet ?? null);
+    set(BIND.headerDetail, rangeText ?? cell?.a1 ?? null);
+  };
+  publishLabels();
+  const labelSub = host.bindings.onDidChange((name) => {
+    if (name === BIND.cell || name === BIND.range) publishLabels();
+  });
   const lists = [
     publishObjectList(host, {
       rows: BIND.sheets,
@@ -309,8 +359,30 @@ export function publishPropertyBindings(
   return {
     dispose() {
       sub.dispose();
+      labelSub.dispose();
       listSub.dispose();
       for (const l of lists) l.dispose();
     },
   };
+}
+
+/** What a cell or range address names: its sheet, its A1 text and how
+ *  many cells it holds. */
+export function labelOf(
+  address: unknown,
+  kind: "cell" | "range",
+): { sheet: string; a1: string; cells: number } | null {
+  const prefix = `plugin:${PLUGIN_ID}/${kind}/`;
+  if (typeof address !== "string" || !address.startsWith(prefix)) return null;
+  const id = address
+    .slice(prefix.length)
+    .replace(/%20/g, " ")
+    .replace(/%25/g, "%");
+  const bang = id.lastIndexOf("!");
+  if (bang < 0) return null;
+  const sheet = id.slice(0, bang);
+  const a1 = id.slice(bang + 1);
+  const r = rectOfA1(a1);
+  const cells = r ? (r.bottom - r.top + 1) * (r.right - r.left + 1) : 1;
+  return { sheet, a1, cells };
 }

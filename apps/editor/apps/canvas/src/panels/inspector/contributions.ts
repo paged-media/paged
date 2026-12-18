@@ -67,10 +67,15 @@ export const INSPECTOR_PANELS = {
     // SDK Phase 5 (v1 sweep) — Control bar. Horizontal-strip
     // variant of Properties (same compositions, scrollable row
     // layout). Per `docs/archive/editor/panel-catalog.md` §6
-    // Tier 6.
+    // Tier 6. Direct Layout 22.05 (editor ADR 1254): Customize quick
+    // controls, the bar's own Customize; the finder still answers its
+    // former name, Control.
     id: "paged.control",
     get title() {
       return t(M.control);
+    },
+    get aliases() {
+      return [...new Set(["Control", t(M.formerControl)])];
     },
     component: ControlPanel,
     defaultDock: "bottom",

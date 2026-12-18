@@ -39,7 +39,11 @@ import {
 import { covers } from "@paged-media/test-kit";
 
 import { ExportCenterPanel } from "../../src/panels/output/export-center-panel";
-import { setSelectedExportTarget } from "../../src/panels/output/export-targets";
+import {
+  EXPORT_TARGETS,
+  setSelectedExportTarget,
+  shownTargets,
+} from "../../src/panels/output/export-targets";
 import { ExportInspectorPanel } from "../../src/panels/output/export-views";
 import { useOutputWatch } from "../../src/panels/output/export-center/sources";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
@@ -121,9 +125,14 @@ function registerWorkbookModule(h: H): string[] {
 }
 
 describe("Export center (paged.export-center)", () => {
-  test("the job last used leads with its check's issue, reopened the same from the Export PDF dialog and the Export center; a workbook's write-back is offered once a workbook is opened", async () => {
+  test("DL-21.03 — a print publication with no workbook: Window and File reopen Press edition with the same issue, workbook export is offered only once a workbook is opened, and production lists no future target", async () => {
     covers("panel:paged.export-center");
     covers("command:paged.file.exportPdf");
+    // A production build lists the live targets only: no "Soon" rows.
+    expect(shownTargets(false).every((target) => target.live)).toBe(true);
+    expect(shownTargets(false).map((target) => target.id)).toEqual(
+      EXPORT_TARGETS.filter((target) => target.live).map((target) => target.id),
+    );
     CENTER.set(true);
     const h = await mountPanel(Editor, {
       id: "paged.export-center",

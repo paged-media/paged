@@ -37,6 +37,7 @@ import {
   DEMO_RENAME_LAYER_COMMAND,
   SchemaTreeDemoPanel,
 } from "../../src/panels/dev/schema-tree-demo-panel";
+import { SwatchesPanel } from "../../src/panels/color/swatches-panel";
 import { apply, richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
@@ -323,5 +324,334 @@ describe("Structure (schema tree), paged.schema-tree-demo", () => {
       await h.settle();
     }
     expect(layers.querySelector("[data-list-rename]")).not.toBeNull();
+  });
+});
+
+// DL-23.04 (ADR 1248) — the schema list moves a row by keyboard: Alt+Arrow
+// proposes the position with its insertion line, Enter runs the same move
+// command a drag runs, the new position is said once, and the focus stays
+// on the moved layer through the move and its undo.
+describe("DL-23.04, the schema tree's keyboard move", () => {
+  const layered = () =>
+    mountPanel(SchemaTreeDemoPanel, {
+      id: "paged.schema-tree-demo",
+      scene: async ({ client }) => {
+        for (const [position, name] of [
+          [0, "Text"],
+          [1, "Artwork"],
+          [2, "Guides"],
+        ] as const)
+          await apply(client, {
+            op: "layerInsert",
+            args: { position, name },
+          } as never);
+        const layers = (await client.collection("layers")) as Array<{
+          selfId: string;
+          name: string;
+        }>;
+        const id = (name: string) =>
+          layers.find((l) => l.name === name)!.selfId;
+        return {
+          text: id("Text"),
+          artwork: id("Artwork"),
+          guides: id("Guides"),
+        };
+      },
+    });
+
+  const modelOrder = async (h: {
+    client: { collection(c: "layers"): Promise<unknown> };
+  }) =>
+    ((await h.client.collection("layers")) as Array<{ selfId: string }>).map(
+      (l) => l.selfId,
+    );
+
+  test("DL-23.04 — Artwork moves before Text by keyboard: one announcement, the model's order is the list's, and undo keeps the focus on Artwork", async () => {
+    covers("panel:paged.schema-tree-demo", "command:paged.demo.moveLayer");
+    const h = await layered();
+    const { text, artwork, guides } = h.scene;
+    const layers = () =>
+      h.root.querySelector<HTMLElement>('[data-schema-section="Layers"]')!;
+    const rowButton = (id: string) =>
+      layers().querySelector<HTMLElement>(
+        `[data-list-row="${id}"] [data-list-row-select]`,
+      )!;
+    expect(rowsOf(layers())).toEqual([text, artwork, guides]);
+    // The list's search is there ("Find a layer or object").
+    expect(
+      layers().querySelector("[data-list-search]")?.getAttribute("placeholder"),
+    ).toBe("Find a layer or object");
+
+    // The keyboard reaches Artwork: one tab stop, the arrows move it.
+    rowButton(text).focus();
+    await h.user.keyboard("{ArrowDown}");
+    expect(h.root.ownerDocument.activeElement).toBe(rowButton(artwork));
+    expect(rowButton(artwork).tabIndex).toBe(0);
+    expect(rowButton(text).tabIndex).toBe(-1);
+
+    // Alt+ArrowUp proposes the move; nothing is written yet.
+    const from = h.mark();
+    await h.user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    await h.settle();
+    const proposal = layers().querySelector<HTMLElement>(
+      `[data-list-proposal="${artwork}"]`,
+    )!;
+    expect(proposal).not.toBeNull();
+    expect(proposal.textContent).toContain("Proposed position");
+    expect(
+      proposal.querySelector("[data-list-proposal-place]")?.textContent,
+    ).toBe("Before Text · Move Artwork from 2 to 1 of 3");
+    expect(proposal.textContent).toContain(
+      "Enter confirms the move. Escape restores the original order.",
+    );
+    // The insertion line sits above Text; Artwork is the row moving.
+    expect(
+      layers()
+        .querySelector(`[data-list-row="${text}"]`)
+        ?.getAttribute("data-insert"),
+    ).toBe("before");
+    expect(
+      layers()
+        .querySelector(`[data-list-row="${artwork}"]`)
+        ?.getAttribute("data-moving"),
+    ).toBe("true");
+    expect(h.mutations(from)).toEqual([]);
+
+    // Escape restores: no proposal, no write, the order as it was.
+    await h.user.keyboard("{Escape}");
+    await h.settle();
+    expect(layers().querySelector("[data-list-proposal]")).toBeNull();
+    expect(h.mutations(from)).toEqual([]);
+    expect(rowsOf(layers())).toEqual([text, artwork, guides]);
+
+    // Propose again and confirm with Enter: the move command runs once.
+    await h.user.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    await h.user.keyboard("{Enter}");
+    await h.settle();
+    await h.settle();
+    expect(h.invoked(DEMO_MOVE_LAYER_COMMAND)).toHaveLength(1);
+    const sent = h.mutations(from) as unknown as Array<{
+      op: string;
+      args: { layerId: string; newIndex: number };
+    }>;
+    expect(sent).toEqual([
+      { op: "layerMove", args: { layerId: artwork, newIndex: 0 } },
+    ]);
+    // The model's order is the list's order.
+    expect(await modelOrder(h)).toEqual([artwork, text, guides]);
+    expect(rowsOf(layers())).toEqual([artwork, text, guides]);
+    // One announcement, of the committed position.
+    const announce = layers().querySelector<HTMLElement>(
+      "[data-list-announce]",
+    )!;
+    expect(announce.getAttribute("role")).toBe("status");
+    expect(announce.getAttribute("data-list-announce")).toBe("1");
+    expect(announce.textContent).toBe("Artwork moved to position 1 of 3");
+    expect(layers().querySelector("[data-list-proposal]")).toBeNull();
+    // The focus is on Artwork.
+    expect(h.root.ownerDocument.activeElement).toBe(rowButton(artwork));
+
+    // Undo: the order comes back, the focus stays on Artwork, and nothing
+    // more is announced.
+    await h.act(() => h.client.undo());
+    await h.settle();
+    await h.settle();
+    expect(await modelOrder(h)).toEqual([text, artwork, guides]);
+    expect(rowsOf(layers())).toEqual([text, artwork, guides]);
+    expect(h.root.ownerDocument.activeElement).toBe(rowButton(artwork));
+    expect(announce.getAttribute("data-list-announce")).toBe("1");
+  });
+});
+
+// DL-23.03 (ADR 1248) — the schema swatch list names its target and
+// applies by keyboard, like the production Swatches panel: the same scene
+// in both, Fold red chosen with the keyboard, the same properties change
+// (both strokes, never a fill), and one undo restores both strokes.
+describe("DL-23.03, the schema swatch list by keyboard against Swatches", () => {
+  type FoldScene = RichScene & { foldRed: string };
+  const foldScene = async (
+    ctx: Parameters<typeof richScene>[0],
+  ): Promise<FoldScene> => {
+    const scene = await richScene(ctx);
+    const m = (x: unknown) => apply(ctx.client, x as never);
+    await m({
+      op: "createSwatch",
+      args: {
+        spec: {
+          name: "Fold red",
+          space: "CMYK",
+          value: [0, 90, 85, 5],
+          model: "Process",
+        },
+      },
+    });
+    const swatches = (await ctx.client.collection("swatches")) as Array<{
+      selfId: string;
+      name?: string | null;
+    }>;
+    const foldRed = swatches.find((s) => s.name === "Fold red")!.selfId;
+    // Two different strokes, two distinct fills.
+    const set = (el: unknown, path: string, value: string) =>
+      m({
+        op: "setElementProperty",
+        args: { elementId: el, path, value: { type: "colorRef", value } },
+      });
+    await set(scene.rect, "frameStrokeColor", "Color/Black");
+    await set(scene.oval, "frameStrokeColor", scene.red);
+    await set(scene.rect, "frameFillColor", "Color/Paper");
+    await set(scene.oval, "frameFillColor", scene.spot);
+    return { ...scene, foldRed };
+  };
+
+  type FH = PanelHarness<FoldScene>;
+  const PATHS = ["frameStrokeColor", "frameFillColor"] as const;
+  const snapshot = async (h: FH) => {
+    const out: Record<string, unknown> = {};
+    for (const [name, el] of [
+      ["rect", h.scene.rect],
+      ["oval", h.scene.oval],
+    ] as const)
+      for (const path of PATHS)
+        out[`${name}.${path}`] = await h.get(
+          `${el.kind}:${String(el.id)}`,
+          path,
+        );
+    return out;
+  };
+  const changed = (
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ) =>
+    Object.fromEntries(
+      Object.keys(after)
+        .filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]))
+        .map((k) => [k, after[k]]),
+    );
+  const focused = (h: FH) => h.root.ownerDocument.activeElement;
+
+  test("DL-23.03 — Fold red by keyboard: the schema demo and Swatches change the same two strokes, no fill, and one undo restores both", async () => {
+    covers(
+      "panel:paged.schema-list-demo",
+      "panel:paged.swatches",
+      "command:paged.demo.applySwatchStroke",
+    );
+    // ---- the schema demo
+    const demo = await mountPanel(SchemaListDemoPanel, {
+      id: "paged.schema-list-demo",
+      scene: foldScene,
+    });
+    await demo.select([demo.scene.rect, demo.scene.oval]);
+    // The target is named first, Stroke by default; Enter's action is the
+    // target's (the list's primary action).
+    const target = demo.root.querySelector<HTMLElement>("[data-demo-target]")!;
+    expect(target.getAttribute("data-demo-target")).toBe("stroke");
+    expect(
+      demo.root
+        .querySelector('[data-demo-target-option="stroke"]')
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    const list = demo.root.querySelector<HTMLElement>(
+      '[data-schema-section="Swatches"]',
+    )!;
+    const strokeButton = list.querySelector(
+      `[data-list-row="${demo.scene.foldRed}"] [data-list-action]:last-of-type`,
+    );
+    expect(strokeButton?.getAttribute("data-primary")).toBe("true");
+    expect(
+      list.querySelector("[data-list-search]")?.getAttribute("placeholder"),
+    ).toBe("Find a test swatch");
+
+    const before = await snapshot(demo);
+    // Keyboard only: the list's tab stop, then the arrows to Fold red.
+    const stop = list.querySelector<HTMLElement>(
+      '[data-list-row-select][tabindex="0"]',
+    )!;
+    stop.focus();
+    for (let i = 0; i < 40; i++) {
+      const row = (focused(demo) as HTMLElement | null)?.closest(
+        "[data-list-row]",
+      );
+      if (row?.getAttribute("data-list-row") === demo.scene.foldRed) break;
+      await demo.user.keyboard("{ArrowDown}");
+    }
+    expect(
+      (focused(demo) as HTMLElement)
+        .closest("[data-list-row]")
+        ?.getAttribute("data-list-row"),
+    ).toBe(demo.scene.foldRed);
+    let from = demo.mark();
+    await demo.user.keyboard("{Enter}");
+    await demo.settle();
+    await demo.settle();
+    expect(
+      demo.invoked(DEMO_APPLY_STROKE_COMMAND).map((i) => i.payload),
+    ).toEqual([demo.scene.foldRed]);
+    const demoSent = demo.mutations(from) as unknown as Array<{
+      op: string;
+      args: { ops: unknown[] };
+    }>;
+    expect(demoSent.map((m) => m.op)).toEqual(["batch"]);
+    expect(demoSent[0].args.ops).toHaveLength(2);
+    const demoChanged = changed(before, await snapshot(demo));
+    // One undo restores both strokes.
+    from = demo.mark();
+    await demo.act(() => demo.client.undo());
+    await demo.settle();
+    expect(await snapshot(demo)).toEqual(before);
+    unmountAll();
+
+    // ---- the production Swatches panel
+    const prod = await mountPanel(SwatchesPanel, {
+      id: "paged.swatches",
+      scene: foldScene,
+    });
+    await prod.select([prod.scene.rect, prod.scene.oval]);
+    const prodBefore = await snapshot(prod);
+    expect(prodBefore).toEqual(before);
+    // The destination: Stroke (the panel's own switch, pressed from the
+    // keyboard).
+    const stroke = prod.root.querySelector<HTMLElement>(
+      '[data-color-destination="stroke"]',
+    )!;
+    stroke.focus();
+    await prod.user.keyboard("{Enter}");
+    await prod.settle();
+    const option = prod.root.querySelector<HTMLElement>(
+      '[data-chooser-option][tabindex="0"]',
+    )!;
+    option.focus();
+    for (let i = 0; i < 40; i++) {
+      const at = (focused(prod) as HTMLElement | null)?.getAttribute(
+        "data-chooser-option",
+      );
+      if (at === prod.scene.foldRed) break;
+      await prod.user.keyboard("{ArrowDown}");
+    }
+    expect(
+      (focused(prod) as HTMLElement).getAttribute("data-chooser-option"),
+    ).toBe(prod.scene.foldRed);
+    from = prod.mark();
+    await prod.user.keyboard("{Enter}");
+    await prod.settle();
+    await prod.settle();
+    const prodSent = prod.mutations(from) as unknown as Array<{
+      op: string;
+      args: { ops: unknown[] };
+    }>;
+    expect(prodSent.map((m) => m.op)).toEqual(["batch"]);
+    expect(prodSent[0].args.ops).toHaveLength(2);
+    const prodChanged = changed(prodBefore, await snapshot(prod));
+
+    // The same properties changed in both: the two strokes, to Fold red;
+    // both fills kept their colours.
+    const fold = { type: "colorRef", value: prod.scene.foldRed };
+    expect(prodChanged).toEqual({
+      "rect.frameStrokeColor": fold,
+      "oval.frameStrokeColor": fold,
+    });
+    expect(demoChanged).toEqual(prodChanged);
+    await prod.act(() => prod.client.undo());
+    await prod.settle();
+    expect(await snapshot(prod)).toEqual(prodBefore);
   });
 });

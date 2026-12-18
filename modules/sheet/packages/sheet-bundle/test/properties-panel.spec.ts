@@ -34,6 +34,7 @@ import {
 } from "../src/object-model";
 import {
   BIND,
+  labelOf,
   PROPERTIES_PANEL_ID,
   SHEET_PANEL_FIELDS,
   SHEET_PROPERTIES_PANEL,
@@ -139,6 +140,7 @@ describe("sheet properties panel (property rows)", () => {
         publish: (n: string, v: unknown) => values.set(n, v),
         get: (n: string) => values.get(n),
         delete: (n: string) => values.delete(n),
+        onDidChange: () => ({ dispose() {} }),
       },
       selection: { get: () => [], onDidChange: () => ({ dispose() {} }) },
       objects: {
@@ -163,5 +165,28 @@ describe("sheet properties panel (property rows)", () => {
     expect(values.has(BIND.cell)).toBe(false);
     expect(values.has(BIND.range)).toBe(false);
     d.dispose();
+  });
+  it("names the sheet and what the rows edit: the header and the sections' details (Direct Layout 31.04)", () => {
+    expect(labelOf(`${PREFIX}range/Costs!D2:D25`, "range")).toEqual({
+      sheet: "Costs",
+      a1: "D2:D25",
+      cells: 24,
+    });
+    expect(labelOf(`${PREFIX}range/Q1%20costs!B3:C4`, "range")).toEqual({
+      sheet: "Q1 costs",
+      a1: "B3:C4",
+      cells: 4,
+    });
+    expect(labelOf(`${PREFIX}cell/Costs!D2`, "cell")).toEqual({
+      sheet: "Costs",
+      a1: "D2",
+      cells: 1,
+    });
+    expect(labelOf(`${PREFIX}cell/Costs!D2`, "range")).toBeNull();
+    expect(labelOf(undefined, "cell")).toBeNull();
+    // Narrowest scope first: the selection, then the active cell.
+    const ids = SHEET_PROPERTIES_PANEL.sections.map((s) => s.id ?? s.title);
+    expect(ids.indexOf("range")).toBeLessThan(ids.indexOf("cell"));
+    expect(SHEET_PROPERTIES_PANEL.header?.title).toEqual({ bind: BIND.title });
   });
 });

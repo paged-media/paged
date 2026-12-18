@@ -26,6 +26,11 @@
 // the viewport size (`useCamera`), the page thumbnails the document keeps
 // current (`useDocument().snapshots`, re-taken after an edit), so it
 // follows the canvas without asking the engine for anything itself.
+//
+// Overview and zoom (Direct Layout 18.14): the fits (page, spread,
+// selection) and Previous view are the View menu's own commands, offered
+// here when the editor registers them; the footer opens this panel as a
+// popover (the shelf's Overview and zoom), which Escape dismisses.
 
 import { useState } from "react";
 
@@ -34,6 +39,9 @@ import {
   currentPageIndex,
   useCamera,
   useDocument,
+  useNavigationHistoryState,
+  useRegistries,
+  useRegistryView,
   zoomCameraTo,
   ZOOM_MAX_SCALE,
   ZOOM_MIN_SCALE,
@@ -55,7 +63,20 @@ const M = defineMessages("app.zoomNavigator", {
   view: "View",
   viewKeys:
     "The view: arrow keys pan it (Shift for larger steps); Back returns to where the panning began",
+  fitPage: "Fit page",
+  fitSpread: "Fit spread",
+  fitSelection: "Fit selection",
+  previousView: "Previous view",
+  fits: "Fit and return",
 });
+
+/** The View menu's fits this panel offers, and Previous view. */
+const FITS = [
+  [M.fitPage, "paged.view.fitPage"],
+  [M.fitSpread, "paged.view.fitSpread"],
+  [M.fitSelection, "paged.view.fitSelection"],
+] as const;
+const PREVIOUS_VIEW = "paged.view.navigateBack";
 
 /** An arrow key's pan, as a share of the viewport (Shift: a larger one). */
 export const KEY_PAN = 0.1;
@@ -144,6 +165,8 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
   const { handle, snapshots } = useDocument();
   const { camera, setCamera, viewportSize, peekCamera, navigation } =
     useCamera();
+  const commands = useRegistryView(useRegistries().commands);
+  const history = useNavigationHistoryState();
   // Keyboard panning from the view rectangle (Direct Layout PN-2, the
   // brief's 18.14): its first arrow key records where it began, so Back
   // returns there (with the selection the place had); the rest are free
@@ -308,6 +331,35 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
             if (e.key === "Escape") setDraft(null);
           }}
         />
+      </div>
+      <div
+        className="flex flex-wrap items-center gap-1"
+        role="group"
+        aria-label={strings.t(M.fits)}
+        data-navigator-fits=""
+      >
+        {FITS.filter(([, id]) => commands.get(id)).map(([label, id]) => (
+          <button
+            key={id}
+            type="button"
+            className="h-6 rounded border border-input px-1.5 hover:bg-muted/60"
+            data-navigator-fit={id}
+            onClick={() => void commands.invoke(id)}
+          >
+            {strings.t(label)}
+          </button>
+        ))}
+        {commands.get(PREVIOUS_VIEW) && (
+          <button
+            type="button"
+            className="h-6 rounded border border-input px-1.5 hover:bg-muted/60 disabled:opacity-50"
+            data-navigator-back=""
+            disabled={history.back === 0}
+            onClick={() => void commands.invoke(PREVIOUS_VIEW)}
+          >
+            {strings.t(M.previousView)}
+          </button>
+        )}
       </div>
     </div>
   );

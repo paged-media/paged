@@ -43,6 +43,7 @@ export type {
 export {
   contributeSlideObjectModel,
   DECK_ADDRESS,
+  DUPLICATE_SLIDE_COMMAND,
   IMPORT_PPTX_COMMAND,
   LABEL_KEY,
   NEW_SLIDE_COMMAND,
@@ -57,7 +58,17 @@ export type {
   TransitionRecord,
 } from "./object-model.js";
 export { SLIDE_PANEL_FIELDS, type PanelFieldList } from "./panel-fields.js";
-export { slidePanels, addressFor } from "./panels.js";
+export {
+  slidePanels,
+  addressFor,
+  MOVE_SLIDE_TO_COMMAND,
+  SHOW_FONTS_COMMAND,
+} from "./panels.js";
+export {
+  aspectRatio,
+  publishSlidePanelBindings,
+  SLIDE_BIND,
+} from "./panel-bindings.js";
 export {
   CMD as SLIDE_COMMANDS,
   DECK_CONTEXT,

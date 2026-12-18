@@ -25,6 +25,14 @@
 // menu tier of the Escape arbiter, ahead of the dialog's), the second
 // leaves Settings, and the focus goes back to what opened it. "Show in
 // menu" hands the row to the menu bar's reveal (Direct Layout MN-2).
+//
+// Direct Layout 22.11 (the Keyboard shortcuts panel's study): a letter is
+// read by its physical key, so Alt+Shift+O on a non-US layout (where it
+// types "Ø" or nothing) still finds Go to object tree; a key two commands
+// share is shown on both rows, with the other command named, the context
+// deciding which one runs; and the shell's spring-loaded tool holds are a
+// group of their own, apart from the commands, since holding a key is not
+// running an action (`tools/use-spring-loaded-tools.ts`).
 
 import { useRef, useState, type CSSProperties } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -55,7 +63,22 @@ export const SHORTCUTS = defineMessages("settings.shortcuts", {
   pressed: "Keys pressed · {keys}",
   notBound: "{keys} is not bound.",
   note: "A key pressed here is only looked up: it does not run its command.",
+  shared: "Shares {keys} with {commands}",
+  holds: "Tool holds",
+  holdsNote:
+    "Held, not run: the tool applies while the key is down, and the previous tool returns on release.",
+  holdPan: "Pan — spring-loaded Hand",
+  holdZoom: "Zoom — spring-loaded",
+  holdDirect: "Direct Selection — spring-loaded",
 });
+
+/** The shell's spring-loaded tool holds (`use-spring-loaded-tools`): keys
+ *  held, never bound in the keybinding registry. */
+const HOLDS = [
+  { id: "pan", combo: "space", label: SHORTCUTS.holdPan },
+  { id: "zoom", combo: "cmd+space", label: SHORTCUTS.holdZoom },
+  { id: "directSelection", combo: "cmd", label: SHORTCUTS.holdDirect },
+] as const;
 
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "OS"]);
 
@@ -181,6 +204,16 @@ export function ShortcutLookup() {
     a.title.localeCompare(b.title),
   );
   const contexts = [...new Set(all.map((r) => r.category))].sort();
+  // A key bound to more than one command: each row names the others.
+  const byCombo = new Map<string, Row[]>();
+  for (const r of all)
+    for (const c of r.combos) byCombo.set(c, [...(byCombo.get(c) ?? []), r]);
+  const sharedWith = (r: Row) =>
+    r.combos.flatMap((c) =>
+      (byCombo.get(c) ?? [])
+        .filter((o) => o !== r)
+        .map((o) => ({ combo: c, other: o })),
+    );
   const q = query.trim().toLowerCase();
   const rows = all.filter((r) => {
     if (context && r.category !== context) return false;
@@ -191,6 +224,23 @@ export function ShortcutLookup() {
       r.category.toLowerCase().includes(q) ||
       r.keys.some((k) => k.toLowerCase().includes(q)) ||
       r.command.toLowerCase().includes(q)
+    );
+  });
+
+  // The holds match a pressed key or the query as the commands do; the
+  // primary modifier is the Mac's Cmd and Ctrl elsewhere.
+  const holdCombo = (combo: string) =>
+    isMac() ? combo : combo.replace("cmd", "ctrl");
+  // A modifier held alone has no key after it: its own name.
+  const holdKeys = (combo: string) =>
+    combo === "cmd" ? primaryKeyLabel() : prettyKey(holdCombo(combo));
+  const holds = HOLDS.filter((hold) => {
+    const combo = normalCombo(holdCombo(hold.combo));
+    if (pressed) return pressed.combo === combo;
+    if (!q) return !context;
+    return (
+      t(hold.label).toLowerCase().includes(q) ||
+      holdKeys(hold.combo).toLowerCase().includes(q)
     );
   });
 
@@ -255,12 +305,12 @@ export function ShortcutLookup() {
       </div>
       {pressed && (
         <p data-shortcut-pressed={pressed.combo} style={noteStyle}>
-          {rows.length
+          {rows.length || holds.length
             ? t(SHORTCUTS.pressed, { keys: prettyKey(pressed.combo) })
             : t(SHORTCUTS.notBound, { keys: prettyKey(pressed.combo) })}
         </p>
       )}
-      {rows.length === 0 && !pressed ? (
+      {rows.length === 0 && holds.length === 0 && !pressed ? (
         <p style={noteStyle}>{t(SHORTCUTS.none)}</p>
       ) : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -270,7 +320,28 @@ export function ShortcutLookup() {
               data-shortcut-result={r.command}
               style={rowStyle}
             >
-              <span style={{ fontWeight: 500 }}>{r.title}</span>
+              <span style={{ fontWeight: 500 }}>
+                {r.title}
+                {sharedWith(r).length > 0 && (
+                  <span
+                    data-shortcut-shared={sharedWith(r)
+                      .map((s) => s.other.command)
+                      .join(" ")}
+                    style={{ ...noteStyle, display: "block" }}
+                  >
+                    {t(SHORTCUTS.shared, {
+                      keys: [
+                        ...new Set(
+                          sharedWith(r).map((s) => prettyKey(s.combo)),
+                        ),
+                      ].join(", "),
+                      commands: [
+                        ...new Set(sharedWith(r).map((s) => s.other.title)),
+                      ].join(", "),
+                    })}
+                  </span>
+                )}
+              </span>
               <span>{r.category}</span>
               <span className="pg-mono-meta">{r.keys.join("  ")}</span>
               {pressed && (
@@ -300,6 +371,23 @@ export function ShortcutLookup() {
             </li>
           ))}
         </ul>
+      )}
+      {holds.length > 0 && (
+        <section data-shortcut-holds="" aria-label={t(SHORTCUTS.holds)}>
+          <h3 style={{ ...noteStyle, fontWeight: 600 }}>
+            {t(SHORTCUTS.holds)}
+          </h3>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {holds.map((hold) => (
+              <li key={hold.id} data-shortcut-hold={hold.id} style={rowStyle}>
+                <span style={{ fontWeight: 500 }}>{t(hold.label)}</span>
+                <span>{t(SHORTCUTS.holds)}</span>
+                <span className="pg-mono-meta">{holdKeys(hold.combo)}</span>
+              </li>
+            ))}
+          </ul>
+          <p style={noteStyle}>{t(SHORTCUTS.holdsNote)}</p>
+        </section>
       )}
       <PageNote>{t(SHORTCUTS.note)}</PageNote>
     </div>

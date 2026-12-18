@@ -38,6 +38,14 @@ export {
   DATASETS_PANEL_ID,
 } from "./activate";
 
+// The properties panel (Direct Layout 31.04): its id, its bindings and the
+// addresses it edits, for the editor's acceptance tests.
+export {
+  BIND as PROPERTIES_BIND,
+  PROPERTIES_PANEL_ID,
+} from "./panels/properties-panel";
+export { cellAddressOf, rangeAddressOf } from "./object-model";
+
 // The engine facade + boot (S-10), exported for the engine spec.
 export {
   bootEngine,
