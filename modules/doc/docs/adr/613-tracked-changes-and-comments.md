@@ -146,3 +146,34 @@ count ("Reject 2 changes by Mina Cole"). The writes are unchanged: one engine mu
 step. `test/panels/review-decide.dom.test.tsx` holds the acceptance on the real engine. Residual: the
 contract's `PanelContribution` has no search aliases, so "Review" does not also find the panel by its
 old name.
+
+## Amendment (2026-12-18): Review, Save and Return on the control bar (Direct Layout 09.60, 09.61)
+
+Inside a Word document (the `wordDocument` context) the host's control bar draws, beside the Home
+group, three groups of controls (`contribute.control`, extensions ADR 348 amendment 2;
+`src/word/review-bar.tsx`, `src/word/word-bar.tsx`):
+
+- **Review** (09.61): Track Changes, the markup view, the reviewer filter, the change shown ("1 of 2",
+  in the filtered list) with ‹ › that show the previous or next one in the text, Accept and Reject on
+  the change shown and on no other, and a decision over the filtered list that first names the reviewer
+  (or the document) and the count. The bar keeps its own filter and position; every write is the review
+  command the panel and the keys run, one mutation and one undo step each. Its ↗ opens the Review panel.
+- **Save** (09.60): "Export Word file…" with the route in words: Save keeps the edits in the
+  publication; the export writes them into the original `.docx` through the save-back splice (ADR 602),
+  so only the edited paragraphs change. It hands the bytes to the host's file saver; nothing in the
+  document changes.
+- **Return** (09.60): leaves a placed Word document for the layout (the context's exit, its edits
+  kept); in a Word document opened as the whole document it is disabled and says there is no layout to
+  return to. It never collapses into More.
+
+Not built: Show hidden text as a view preference (09.60). Hidden text is shown only through the
+document preference `DocumentPreference::show_hidden_text` (paged-model), set by the undoable `set` of
+`documentShowHiddenText` (paged-mutate `apply/set_property/document.rs`) and saved in the `.paged` model
+part; the layout reads only that preference (`document_hides_text` and `HideRule.hidden_text`,
+paged-renderer `pipeline/conditions.rs`), and the session's `ViewSettings` (paged-canvas `view.rs`:
+mode, nonprinting, proof, plates) has no hidden-text switch, nor has the contract a door to one. Until
+the engine has a session switch the layout honours, toggling Show hidden text twice is two undo steps
+and leaves the preference written (`Some(false)`, no longer absent) in the saved model; Hide text stays the content edit it is
+(`characterHidden`, one undo step).
+
+Evidence: `test/panels/review-bar.dom.test.tsx` (DL-09.61), `test/panels/word-bar.dom.test.tsx`.
