@@ -70,7 +70,7 @@ const settle = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-const [UNDO, REDO] = EDIT_MENU_ITEMS as [
+const [UNDO, REDO] = EDIT_MENU_ITEMS as unknown as [
   { labelFor: (s: unknown) => string | null },
   { labelFor: (s: unknown) => string | null },
 ];
