@@ -44,6 +44,7 @@ import {
   locate,
   moveTabToNewGroup,
   parseLayout,
+  resetArrangement,
   serializeLayout,
   saveNamedWorkspace,
   setCollapsed,
@@ -220,6 +221,25 @@ describe("workspace Undo leaves the sizes", () => {
     const again = carryUnrecorded(back, history.redo(back)!);
     expect(locate(again.workspaces.design!, "paged.stroke")?.dock).toBe("left");
     expect(again.workspaces.design!.docks.right!.width).toBe(360);
+  });
+
+  test("a reset undone brings back the widths it set; redone, it sets them again", () => {
+    const history = createWorkspaceHistory();
+    const start = updateWorkspace(defaultLayout(), "design", (ws) =>
+      setDockWidth(ws, "right", 360),
+    );
+    const reset = updateWorkspace(start, "design", resetArrangement);
+    history.record(start, "reset", true);
+    expect(history.undoSetsSizes()).toBe(true);
+    expect(history.undo(reset)!.workspaces.design!.docks.right!.width).toBe(
+      360,
+    );
+    expect(history.redoSetsSizes()).toBe(true);
+    expect(history.redo(start)!.workspaces.design!.docks.right!.width).toBe(
+      reset.workspaces.design!.docks.right!.width,
+    );
+    history.record(reset, "move");
+    expect(history.undoSetsSizes()).toBe(false);
   });
 
   test("undoing Save as does not bring the named workspace back", () => {

@@ -1028,14 +1028,19 @@ export function updateWorkspace(
 // ── the workspace's own undo stack (DL-07.02) ─────────────────────────
 
 export interface WorkspaceHistory {
-  /** Remember the layout a change replaced, under the change's label. */
-  record(before: LayoutV2, label: string): void;
+  /** Remember the layout a change replaced, under the change's label.
+   *  `sizes`: the change set the sizes too (a reset), so undoing or
+   *  redoing it brings its sizes back rather than carrying today's. */
+  record(before: LayoutV2, label: string, sizes?: boolean): void;
   /** The layout before the last change (the current one goes to redo). */
   undo(current: LayoutV2): LayoutV2 | null;
   redo(current: LayoutV2): LayoutV2 | null;
   /** What Undo and Redo would undo or redo, or null. */
   undoLabel(): string | null;
   redoLabel(): string | null;
+  /** Whether the step Undo or Redo would take back set the sizes. */
+  undoSetsSizes(): boolean;
+  redoSetsSizes(): boolean;
 }
 
 /** The sizes, which are no undo steps (a dock's width, a group's height),
@@ -1081,27 +1086,30 @@ export function carryUnrecorded(
 /** A separate stack: document Undo never reaches it, and it never reaches
  *  the document. `depth` steps are kept. */
 export function createWorkspaceHistory(depth = 50): WorkspaceHistory {
-  const past: { layout: LayoutV2; label: string }[] = [];
-  const future: { layout: LayoutV2; label: string }[] = [];
+  type Step = { layout: LayoutV2; label: string; sizes: boolean };
+  const past: Step[] = [];
+  const future: Step[] = [];
   return {
-    record(before, label) {
-      past.push({ layout: before, label });
+    record(before, label, sizes = false) {
+      past.push({ layout: before, label, sizes });
       if (past.length > depth) past.shift();
       future.length = 0;
     },
     undo(current) {
       const step = past.pop();
       if (!step) return null;
-      future.push({ layout: current, label: step.label });
+      future.push({ ...step, layout: current });
       return step.layout;
     },
     redo(current) {
       const step = future.pop();
       if (!step) return null;
-      past.push({ layout: current, label: step.label });
+      past.push({ ...step, layout: current });
       return step.layout;
     },
     undoLabel: () => past[past.length - 1]?.label ?? null,
     redoLabel: () => future[future.length - 1]?.label ?? null,
+    undoSetsSizes: () => past[past.length - 1]?.sizes === true,
+    redoSetsSizes: () => future[future.length - 1]?.sizes === true,
   };
 }

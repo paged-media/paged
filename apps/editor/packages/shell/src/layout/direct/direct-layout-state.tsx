@@ -398,9 +398,9 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   };
 
   /** A whole-layout change of the named workspaces (an undo step). */
-  const changeLayout = (next: LayoutV2, step: string) => {
+  const changeLayout = (next: LayoutV2, step: string, sizes = false) => {
     if (next === layout) return;
-    history.record(layout, step);
+    history.record(layout, step, sizes);
     syncLabels();
     store(next);
   };
@@ -454,23 +454,28 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       remedy: { label: t(DL.undo), command: WORKSPACE_UNDO_COMMAND },
     });
   };
+  // A reset sets the widths too: undoing it brings them back (08.09).
   const resetWorkspace = () =>
     changeLayout(
       updateWorkspace(layout, name, resetArrangement),
       t(DL.stepResetWorkspace),
+      true,
     );
-  // Sizes and the tab on show are no steps: Undo and Redo leave them.
+  // Sizes and the tab on show are no steps: Undo and Redo leave them,
+  // unless the step itself set them.
   const undo = () => {
+    const sizes = history.undoSetsSizes();
     const before = history.undo(layout);
     if (!before) return;
     syncLabels();
-    store(carryUnrecorded(layout, before));
+    store(sizes ? before : carryUnrecorded(layout, before));
   };
   const redo = () => {
+    const sizes = history.redoSetsSizes();
     const after = history.redo(layout);
     if (!after) return;
     syncLabels();
-    store(carryUnrecorded(layout, after));
+    store(sizes ? after : carryUnrecorded(layout, after));
   };
 
   // The editor's panel placement opens panels in the groups. A panel
