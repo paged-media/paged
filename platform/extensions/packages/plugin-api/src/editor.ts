@@ -308,6 +308,12 @@ export interface PanelContribution {
    *  bundle passes is overwritten by the host adapter. Additive: older
    *  editors simply ignore it. */
   source?: string;
+  /** Other names a search finds the panel by, in English: its former
+   *  titles after a rename (Direct Layout PN-2, "Review" for "Word changes
+   *  and comments"). The host carries them as keywords of the panel's show
+   *  command, so the command palette and the panel picker find the panel
+   *  by them. Additive: older editors ignore it. */
+  aliases?: readonly string[];
 }
 
 // ------------------------------------------------------------- overlays
