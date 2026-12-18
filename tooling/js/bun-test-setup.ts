@@ -1,5 +1,6 @@
-// Preloaded by every package's `bun test` (`--preload`): workarounds for
-// bun:test defects, kept in one place and removed when bun fixes them.
+// Preloaded by every package's `bun test` (`--preload`): what every test
+// run needs before its first test loads. 1 is a workaround for a bun:test
+// defect, removed when bun fixes it; 2 keeps the tests' German at hand.
 //
 // 1. toMatchObject writes into the value under test (bun 1.4.3). With an
 //    asymmetric matcher anywhere in the expected object —
@@ -12,6 +13,27 @@
 //    matcher, and puts each one back.
 
 import { expect } from "bun:test";
+
+// 2. The editor's German, registered at once. In the editor the large
+//    catalogues load on demand (`defineTranslationsLoader`), and every
+//    start awaits them before its first paint (`loadLocale`). Tests read
+//    German synchronously — `BUILT_IN_LOCALES.de`, a panel rendered in
+//    de-AT — so here each of those catalogues is registered eagerly, as the
+//    packages did before their German left the first load. The list is
+//    every catalogue a package registers with a loader
+//    (platform/shared/strings/test/lazy-catalogues.test.ts holds the two to
+//    each other). The on-demand path itself is tested without this preload
+//    (apps/editor/apps/canvas/test/shell/german-start.dom.test.tsx).
+
+import { defineTranslations } from "../../platform/shared/strings/src/index.ts";
+import canvasDe from "../../apps/editor/apps/canvas/src/locales/de.json" with { type: "json" };
+import shellDe from "../../apps/editor/packages/shell/locales/de.json" with { type: "json" };
+import toolsDe from "../../apps/editor/packages/tools/locales/de.json" with { type: "json" };
+import uiDe from "../../apps/editor/packages/ui/locales/de.json" with { type: "json" };
+import stringsDe from "../../platform/shared/strings/locales/de.json" with { type: "json" };
+
+for (const catalogue of [stringsDe, uiDe, toolsDe, shellDe, canvasDe])
+  defineTranslations("de", catalogue);
 
 type Saved = [object, PropertyKey, unknown];
 

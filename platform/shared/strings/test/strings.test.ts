@@ -27,9 +27,11 @@ import {
   createStrings,
   defineMessages,
   defineTranslations,
+  defineTranslationsLoader,
   englishSource,
   format,
   loadLocale,
+  shippedLocales,
   t,
   useStrings,
 } from "../src/index";
@@ -128,5 +130,85 @@ describe("translations a package registers", () => {
     expect(() => defineTranslations("de", { [N.hi]: "Hallo" })).toThrow(
       /translated twice/,
     );
+  });
+});
+
+describe("translations a package loads on demand", () => {
+  test("load only when their language is asked for, and all of them before loadLocale answers", async () => {
+    const N = defineMessages("test3", { a: "Apple", b: "Pear" });
+    const calls: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    defineTranslationsLoader("xa", async () => {
+      calls.push("a");
+      return { default: { [N.a]: "Ápple" } };
+    });
+    defineTranslationsLoader("xa", async () => {
+      calls.push("b");
+      await held;
+      return { [N.b]: "Péar" };
+    });
+    // Registered, not loaded: the language is shipped, English is untouched.
+    expect(calls).toEqual([]);
+    expect(shippedLocales()).toContain("xa");
+    expect((await loadLocale("en")).strings.t(N.a)).toBe("Apple");
+    expect(calls).toEqual([]);
+    // A regional tag reads its language's catalogue; the answer waits for
+    // the slow loader too.
+    let answered = false;
+    const loading = loadLocale("xa-AT").then((r) => {
+      answered = true;
+      return r;
+    });
+    await new Promise((r) => setTimeout(r, 5));
+    expect(calls).toEqual(["a", "b"]);
+    expect(answered).toBe(false);
+    release();
+    const { strings, problem } = await loading;
+    expect(problem).toBeNull();
+    expect(strings.locale).toBe("xa-AT");
+    expect(strings.t(N.a)).toBe("Ápple");
+    expect(strings.t(N.b)).toBe("Péar");
+    // Each loader runs once.
+    await loadLocale("xa");
+    expect(calls).toEqual(["a", "b"]);
+  });
+
+  test("a package that loads after its language was asked for loads its translation at once", async () => {
+    const N = defineMessages("test4", { late: "Late" });
+    const { strings } = await loadLocale("xb", {
+      fetch: (async () =>
+        new Response("", { status: 404 })) as unknown as typeof fetch,
+    });
+    // Nothing shipped for xb yet: the English stays.
+    expect(strings.t(N.late)).toBe("Late");
+    defineTranslationsLoader("xb", async () => ({ [N.late]: "Spät" }));
+    const after = await loadLocale("xb");
+    expect(after.strings.t(N.late)).toBe("Spät");
+    // A loader registered once the language is running starts by itself
+    // and joins the running catalogue in place.
+    const N2 = defineMessages("test4b", { later: "Later" });
+    defineTranslationsLoader("xb", async () => ({ [N2.later]: "Später" }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(after.strings.t(N2.later)).toBe("Später");
+  });
+
+  test("a loader that fails leaves the English and says why, and is tried again", async () => {
+    const N = defineMessages("test5", { word: "Word" });
+    let fail = true;
+    defineTranslationsLoader("xc", async () => ({ [N.word]: "Wort" }));
+    defineTranslationsLoader("xc", async () => {
+      if (fail) throw new Error("chunk xc-1234.js failed to load");
+      return {};
+    });
+    const failed = await loadLocale("xc");
+    expect(failed.strings.t(N.word)).toBe("Word");
+    expect(failed.problem).toBe(
+      "the xc catalogue did not load (chunk xc-1234.js failed to load); the English stays",
+    );
+    fail = false;
+    const again = await loadLocale("xc");
+    expect(again.problem).toBeNull();
+    expect(again.strings.t(N.word)).toBe("Wort");
   });
 });
