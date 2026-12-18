@@ -135,7 +135,10 @@ const round = (n: number): number => {
   return Object.is(r, -0) ? 0 : r;
 };
 
-function edgeValue(box: Box, edge: Exclude<AlignEdge, "baseline">): number {
+export function edgeValue(
+  box: Box,
+  edge: Exclude<AlignEdge, "baseline">,
+): number {
   const [x, y, w, h] = box;
   switch (edge) {
     case "left":

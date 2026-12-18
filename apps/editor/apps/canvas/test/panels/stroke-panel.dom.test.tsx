@@ -62,9 +62,27 @@ const FIELDS = [
   "frameStrokeJoin",
   "frameStrokeMiterLimit",
   "frameStrokeAlignment",
-  "frameStrokeGapColor",
-  "frameStrokeGapTint",
 ];
+
+/** Shown only while the stroke is dashed (DL-18.22). */
+const GAP = ["frameStrokeGapColor", "frameStrokeGapTint"];
+const ARROWS = ["frameStrokeStartArrowhead", "frameStrokeEndArrowhead"];
+
+async function dashed(h: H, ...ids: Array<{ kind: string; id: unknown }>) {
+  await h.mutate({
+    op: "batch",
+    args: {
+      ops: ids.map((id) => ({
+        op: "setElementProperty",
+        args: {
+          elementId: id,
+          path: "frameStrokeDashArray",
+          value: { type: "lengths", value: [6, 3] },
+        },
+      })),
+    },
+  } as never);
+}
 
 describe("Stroke panel: states", () => {
   test("nothing selected: every field is there and disabled", async () => {
@@ -87,8 +105,12 @@ describe("Stroke panel: states", () => {
     expect(shown(h, "frameStrokeWeight")).toBe("1 pt");
     expect(shown(h, "frameStrokeEndCap")).toBe("ButtEndCap");
     expect(shown(h, "frameStrokeMiterLimit")).toBe("4");
+    // Solid: no gap to paint, and a closed path takes no arrowheads.
+    for (const path of [...GAP, ...ARROWS])
+      expect(h.hasField(path)).toBe(false);
+    await dashed(h, h.scene.rect);
     expect(shown(h, "frameStrokeGapTint")).toBe("100 %");
-    for (const path of FIELDS) {
+    for (const path of [...FIELDS, ...GAP]) {
       expect(h.field(path).getAttribute("data-binding-state")).toBe("value");
     }
   });
@@ -218,6 +240,7 @@ describe("Stroke panel: every control writes the model", () => {
     covers("panel:paged.stroke");
     const h = await mount();
     await h.select([h.scene.rect]);
+    await dashed(h, h.scene.rect);
     const from = h.mark();
     await h.typeInto("frameStrokeGapTint", "50");
     const sent = h.mutations(from) as unknown as Array<{

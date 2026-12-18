@@ -58,10 +58,14 @@ import {
 } from "@paged-media/shell";
 import { appCatalogRegistry } from "../catalog-registry";
 import { CharacterSection } from "../type/character-panel";
-import { frameFittingComposition } from "../geometry/frame-fitting.composition";
 import { objectTransformComposition } from "../geometry/object-transform.composition";
 import { ParagraphSection } from "../type/paragraph-panel";
-import { strokeComposition } from "../appearance/stroke.composition";
+import { StrokeBody } from "../appearance/stroke-body";
+import {
+  OutputSection,
+  PathsSection,
+  useOutputBadges,
+} from "../output/output-section";
 import { AnchorPointsSection } from "./anchor-points-section";
 import {
   ShapeSuggestionsSection,
@@ -80,6 +84,7 @@ import {
 import { InspectorSections, type SectionDef } from "./properties-sections";
 import { SelectionScope } from "./properties-scope";
 import { PageSummary } from "./properties-page-summary";
+import { PictureSection } from "./picture-section";
 
 export function PropertiesPanel() {
   const scope = useEditorScope();
@@ -218,6 +223,9 @@ export function PropertiesPanel() {
       : null;
   const shapeFacts = useShapeFacts(shapeTarget);
   const shapeSuggestions = useShapeSuggestions(shapeFacts);
+  // Direct Layout 22.03 — the output exceptions badge the Output section's
+  // header, so they show while it is closed.
+  const outputBadges = useOutputBadges();
 
   // The sections, in the order they are offered (grouped when shown).
   const sections: SectionDef[] = [];
@@ -294,6 +302,22 @@ export function PropertiesPanel() {
       body: <AnchorPointsSection session={pathEditSession} />,
     });
   }
+  // Direct Layout 15.07: a placed picture leads with its own section
+  // (Adjust crop, then fitting), before the frame's.
+  if (kind === "image" && hasImage) {
+    sections.push({
+      id: "fitting",
+      group: "content",
+      level: "common",
+      title: strings.t(M.sectionFitting),
+      body: <PictureSection />,
+      keywords: strings.t(M.kwFitting),
+      // Fitting is about the picture: it applies to the frames holding
+      // one, and beside others it says so and edits those (D-16).
+      applies: (g) =>
+        (g as { hasImage?: boolean } | undefined)?.hasImage === true,
+    });
+  }
   if (hasElement && kind !== "points") {
     const transform = objectTransformComposition(strings);
     sections.push({
@@ -309,20 +333,6 @@ export function PropertiesPanel() {
       keywords: strings.t(M.kwTransform),
     });
   }
-  if (kind === "image" && hasImage) {
-    sections.push({
-      id: "fitting",
-      group: "content",
-      level: "common",
-      title: strings.t(M.sectionFitting),
-      composition: frameFittingComposition(strings),
-      keywords: strings.t(M.kwFitting),
-      // Fitting is about the picture: it applies to the frames holding
-      // one, and beside others it says so and edits those (D-16).
-      applies: (g) =>
-        (g as { hasImage?: boolean } | undefined)?.hasImage === true,
-    });
-  }
   if (hasElement && kind !== "points") {
     sections.push({
       id: "stroke",
@@ -331,7 +341,7 @@ export function PropertiesPanel() {
       // strategy's §5.4): collapsed until opened.
       level: kind === "text" ? "advanced" : "common",
       title: strings.t(M.sectionStroke),
-      composition: strokeComposition(strings),
+      body: <StrokeBody />,
       keywords: strings.t(M.kwStroke),
     });
   }
@@ -352,6 +362,27 @@ export function PropertiesPanel() {
         />
       ),
     });
+  }
+  if (hasElement && kind !== "points") {
+    sections.push(
+      {
+        id: "output",
+        group: "frame",
+        level: "advanced",
+        title: strings.t(M.sectionOutput),
+        body: <OutputSection />,
+        keywords: strings.t(M.kwOutput),
+        badges: outputBadges,
+      },
+      {
+        id: "paths",
+        group: "frame",
+        level: "advanced",
+        title: strings.t(M.sectionPaths),
+        body: <PathsSection />,
+        keywords: strings.t(M.kwPaths),
+      },
+    );
   }
   if (hasContent && kind !== "text") typeSections();
 

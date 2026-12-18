@@ -132,3 +132,15 @@ specification's `UXI-HND-002`, `UXI-HND-004`; editor plan task IC7):
   between them stay the resize's and the move's;
 - beside a widget, a press moves the shape; on the corner's square it resizes; on the disc it
   changes the radius (`tests/e2e/uxi-geometry.spec.ts`, at 100 % and 800 %).
+
+## Amendment (2026-12-18): the corner diagram
+
+Direct Layout 18.17 (ADR 1248). Object Options leads its corners with a
+diagram (`panels/geometry/corner-options.tsx`): pick one corner on the
+drawing and give it a type and a radius. The four are linked while they agree,
+unless the user unlinks them. Linking corners that differ first says what it
+will copy ("Linking will copy 3 mm to the other three corners.") and writes
+only on Apply corners, as one batch over the selection, so one undo returns the
+other three corners. It writes the same corner paths, with the same rule (a
+radius on a square corner rounds it), as the Shape section here. The raw
+corner paths stay below it in Object Options, each bindable (ADR 323).
