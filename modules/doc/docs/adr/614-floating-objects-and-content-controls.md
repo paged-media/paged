@@ -251,3 +251,14 @@ byte-identical), `docx-export/src/controls.rs` tests, `doc-host-model/test/contr
 **Not yet:** PDF AcroForm fields; data-bound controls (`w:dataBinding`) do not update their
 custom XML part; a control in a header, footer, note or text box is shown but not edited; a
 combo box's free text is saved as text with its `w:lastValue` unchanged.
+
+## Amendment (2026-12-18): a choice is a replacement (Direct Layout 26.05)
+
+The Content control panel names the control's kind and whether it is locked (with the reason). A
+drop-down's imported value that its list does not hold shows as itself, with Choose a value in the
+list, never the first item; the value stays until a replacement is picked and applied with Apply
+choice (disabled until a valid, different value is chosen); Keep original drops the pick. A locked
+control takes no change. The arrow keys in the panel visit the story's previous and next control
+(`viewport.revealText@1`). `test/panels/content-control.dom.test.tsx` holds the acceptance on the real
+engine. Residual: the contract has no anchored popover or "another panel is pinned" door, so the
+caret on a control still opens the panel itself rather than a choice list beside the control.

@@ -82,19 +82,17 @@ export function isDelimited(name: string): boolean {
 }
 
 /** Import picked/dropped bytes by kind: CSV/TSV text (decoded as UTF-8,
- *  typed in Rust) or an XLSX package. */
+ *  typed in Rust) or an XLSX package. False when the file did not open: the
+ *  workbook that was open stays, with its placements (Direct Layout 31.01). */
 export async function importBytes(
   session: WorkbookSession,
   bytes: Uint8Array,
   name: string,
-): Promise<void> {
-  if (isDelimited(name)) {
-    await session.importCsv(new TextDecoder("utf-8").decode(bytes), name);
-  } else if (isOpenDocument(name)) {
-    await session.importOds(bytes, name);
-  } else {
-    await session.import(bytes, name);
-  }
+): Promise<boolean> {
+  if (isDelimited(name))
+    return session.importCsv(new TextDecoder("utf-8").decode(bytes), name);
+  if (isOpenDocument(name)) return session.importOds(bytes, name);
+  return session.import(bytes, name);
 }
 
 /** A workbook opened onto the document the editor made for it (nothing

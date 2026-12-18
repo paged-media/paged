@@ -233,8 +233,11 @@ describe("slice 2 — one number field in the bar, the inspector, a dialog and a
       },
     } as never);
     await h.select([rect, oval]);
+    // Mixed says how many (DL-S-mixed), the same words on every surface.
     for (const s of ["bar", "inspector", "dialog"] as const)
-      expect(weightIn(s).getAttribute("aria-valuetext")).toBe("Mixed");
+      expect(weightIn(s).getAttribute("aria-valuetext")).toBe(
+        "Mixed: 2 different values",
+      );
     await h.act(() => dialogOpen.set(false));
   });
 

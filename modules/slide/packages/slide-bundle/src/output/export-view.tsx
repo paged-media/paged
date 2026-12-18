@@ -86,6 +86,7 @@ export function makeExportView(
     const [fps, setFps] = React.useState(30);
     const [seconds, setSeconds] = React.useState(5);
     const [timings, setTimings] = React.useState(true);
+    const NumericField = host.widgets.NumericField;
 
     return (
       <div data-slide-export="ready" style={{ minHeight: "100%" }}>
@@ -234,16 +235,17 @@ export function makeExportView(
           </label>
           <label style={label}>
             {t(OUTPUT.secondsPerSlide)}
-            <input
-              type="number"
-              data-export="video-seconds"
-              min={0.5}
-              max={3600}
-              step={0.5}
-              value={seconds}
-              style={{ width: 64 }}
-              onChange={(e) => setSeconds(Number(e.target.value) || 5)}
-            />
+            <span data-export="video-seconds">
+              <NumericField
+                value={seconds}
+                min={0.5}
+                max={3600}
+                step={0.5}
+                precision={1}
+                ariaLabel={t(OUTPUT.secondsPerSlide)}
+                onCommit={(v) => setSeconds(v)}
+              />
+            </span>
           </label>
           <label style={label}>
             <input

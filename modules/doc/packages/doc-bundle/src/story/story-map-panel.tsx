@@ -18,17 +18,39 @@
 
 // Doc ADR 630 — the Story Map panel: every story's thread drawn as its
 // frames, page by page, with where it stops — "Overset" when the last frame
-// cannot hold the text, "Not placed" when no frame shows it. A frame's chip
-// goes to that frame (selected, its page brought into view — a jump the
-// editor's Go back returns from, editor ADR 1211); an overset story's
-// marker goes to its last frame; "Story view" opens the story as text.
+// cannot hold the text, "Not placed" when no frame shows it. A frame goes
+// to that frame (selected, its page brought into view — a jump the
+// editor's Go back returns from, editor ADR 1211); an overset story's last
+// frame is one press away; "Open story" opens the story as text.
+//
+// Direct Layout 26.06: the map reads the same facts as the host's Stories
+// panel (15.02) — opening words, the frames in thread order with each
+// page's PRINTED folio, the overset and unplaced stories — with All,
+// Overset and Unplaced filters and a search by opening words. Each frame
+// is a tab stop named by its order and folio ("Frame 2 · Continuation ·
+// p. vi"); the arrow keys move along a thread. The Story view opened from
+// a frame returns to it.
 
-import { useEffect, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 
 import { useStrings } from "@paged-media/strings";
 
 import { STORY } from "../messages.js";
-import type { MapFrame, MapStory } from "./story-map-model.js";
+import {
+  frameRole,
+  inFilter,
+  matchesWords,
+  type FrameRole,
+  type MapFrame,
+  type MapStory,
+  type StoryFilter,
+} from "./story-map-model.js";
 
 /** What the panel needs from the host (activate wires the doors). */
 export interface StoryMapDoors {
@@ -37,16 +59,34 @@ export interface StoryMapDoors {
   onDidChange(listener: () => void): () => void;
   /** Select the frame and bring its page into view (a recorded jump). */
   goToFrame(frame: MapFrame): void;
-  /** Open the story in the Story view. */
-  openStory(storyId: string): void;
-  /** The page's label as the document numbers it ("3", "iv"). */
-  pageLabel(pageIndex: number): string;
+  /** Open the story in the Story view; back in the layout, `from` (the
+   *  frame the user was at) is selected again. */
+  openStory(storyId: string, from?: MapFrame | null): void;
 }
+
+const ROLE: Record<FrameRole, string> = {
+  only: STORY.roleOnly,
+  opening: STORY.roleOpening,
+  continuation: STORY.roleContinuation,
+  last: STORY.roleLast,
+};
+
+const FILTERS: Array<[StoryFilter, string]> = [
+  ["overset", STORY.filterOverset],
+  ["all", STORY.filterAll],
+  ["unplaced", STORY.filterUnplaced],
+];
 
 export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
   const { t } = useStrings();
   const [map, setMap] = useState<MapStory[] | null>(null);
   const [revision, setRevision] = useState(0);
+  const [filter, setFilter] = useState<StoryFilter>("all");
+  const [query, setQuery] = useState("");
+  // The frame the user is at (gone to, or focused): Open story returns to
+  // it, and Go to frame goes there.
+  const [at, setAt] = useState<MapFrame | null>(null);
+  const listRef = useRef<HTMLOListElement | null>(null);
   useEffect(() => doors.onDidChange(() => setRevision((r) => r + 1)), [doors]);
   useEffect(() => {
     let live = true;
@@ -67,104 +107,217 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
     );
   const overset = map.filter((s) => s.overset).length;
   const loose = map.filter((s) => s.disconnected).length;
+  const shown = map.filter(
+    (s) => inFilter(filter, s) && matchesWords(s, query),
+  );
+  const folio = (f: MapFrame) =>
+    f.folio === null
+      ? t(STORY.pasteboardShort)
+      : t(STORY.pageShort, { page: f.folio });
+  const go = (f: MapFrame) => {
+    setAt(f);
+    doors.goToFrame(f);
+  };
+  // The arrow keys move along a thread's frames (each is also a tab stop).
+  const onFrameKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const step =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? 1
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? -1
+          : 0;
+    if (!step) return;
+    const thread = e.currentTarget.closest("[data-story-map-thread]");
+    const frames = [
+      ...(thread?.querySelectorAll<HTMLButtonElement>(
+        "[data-story-map-frame]",
+      ) ?? []),
+    ];
+    const next = frames[frames.indexOf(e.currentTarget) + step];
+    if (next) {
+      e.preventDefault();
+      next.focus();
+    }
+  };
+  const goToLast = (s: MapStory) => {
+    const last = s.frames[s.frames.length - 1]!;
+    go(last);
+    listRef.current
+      ?.querySelector<HTMLButtonElement>(
+        `[data-story-map-frame="${CSS.escape(last.frameId)}"]`,
+      )
+      ?.focus();
+  };
   return (
     <div data-story-map="" style={pad}>
+      <div role="tablist" aria-label={t(STORY.filterLabel)} style={tabs}>
+        {FILTERS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={filter === id}
+            data-story-map-filter={id}
+            onClick={() => setFilter(id)}
+            style={filter === id ? { ...tab, ...tabOn } : tab}
+          >
+            {t(label)}
+          </button>
+        ))}
+      </div>
+      <input
+        type="search"
+        value={query}
+        placeholder={t(STORY.findByWords)}
+        aria-label={t(STORY.findByWords)}
+        onChange={(e) => setQuery(e.currentTarget.value)}
+        data-story-map-search=""
+        style={search}
+      />
       <div data-story-map-summary role="status" style={summary}>
-        {t(STORY.mapSummary, { count: map.length })}
-        {overset > 0 ? (
-          <span style={danger}>
-            {" "}
-            · {t(STORY.mapOverset, { count: overset })}
-          </span>
-        ) : null}
+        {overset > 0
+          ? t(STORY.needSpace, { count: overset })
+          : t(STORY.mapSummary, { count: map.length })}
         {loose > 0 ? (
           <span style={warn}> · {t(STORY.mapLoose, { count: loose })}</span>
         ) : null}
       </div>
-      <ol style={list}>
-        {map.map((s) => (
-          <li
-            key={s.storyId}
-            data-story-map-story={s.storyId}
-            data-overset={s.overset ? "true" : undefined}
-            data-disconnected={s.disconnected ? "true" : undefined}
-            style={row}
-          >
-            <div style={head}>
-              <span style={preview} title={s.preview}>
-                {s.preview || t(STORY.emptyStory)}
-              </span>
-              <button
-                type="button"
-                data-story-map-open={s.storyId}
-                onClick={() => doors.openStory(s.storyId)}
-                style={link}
-              >
-                {t(STORY.openInStoryView)}
-              </button>
-            </div>
-            <div role="list" aria-label={t(STORY.threadLabel)} style={thread}>
-              {s.disconnected ? (
-                <span data-story-map-loose style={{ ...badge, ...warnBadge }}>
-                  {t(STORY.notPlaced)}
+      {shown.length === 0 ? (
+        <div data-story-map-none="" style={summary}>
+          {t(STORY.noneShown)}
+        </div>
+      ) : null}
+      <ol ref={listRef} style={list}>
+        {shown.map((s) => {
+          const from =
+            at && s.frames.some((f) => f.frameId === at.frameId) ? at : null;
+          return (
+            <li
+              key={s.storyId}
+              data-story-map-story={s.storyId}
+              data-overset={s.overset ? "true" : undefined}
+              data-disconnected={s.disconnected ? "true" : undefined}
+              style={row}
+            >
+              <div style={head}>
+                <span style={preview} title={s.preview}>
+                  {s.preview || t(STORY.emptyStory)}
                 </span>
-              ) : (
-                s.frames.map((f, i) => (
-                  <span key={f.frameId} role="listitem" style={step}>
-                    {i > 0 ? (
-                      <span aria-hidden="true" style={arrow}>
-                        →
-                      </span>
-                    ) : null}
-                    <button
-                      type="button"
-                      data-story-map-frame={f.frameId}
-                      title={t(STORY.goToFrame, {
-                        n: i + 1,
-                        page:
-                          f.pageIndex === null
-                            ? t(STORY.pasteboard)
-                            : doors.pageLabel(f.pageIndex),
-                      })}
-                      onClick={() => doors.goToFrame(f)}
-                      style={chip}
-                    >
-                      {f.pageIndex === null
-                        ? t(STORY.pasteboardShort)
-                        : t(STORY.pageShort, {
-                            page: doors.pageLabel(f.pageIndex),
+                <span style={meta}>
+                  {t(STORY.frameCount, { count: s.frames.length })}
+                  {s.overset ? ` · ${t(STORY.overset)}` : ""}
+                </span>
+              </div>
+              <div
+                role="list"
+                aria-label={t(STORY.threadLabel)}
+                data-story-map-thread={s.storyId}
+                style={thread}
+              >
+                {s.disconnected ? (
+                  <span data-story-map-loose style={{ ...badge, ...warnBadge }}>
+                    {t(STORY.notPlaced)}
+                  </span>
+                ) : (
+                  s.frames.map((f, i) => {
+                    const label = t(STORY.frameLabel, {
+                      n: i + 1,
+                      role: t(ROLE[frameRole(i, s.frames.length)]),
+                      page: folio(f),
+                    });
+                    return (
+                      <span key={f.frameId} role="listitem" style={step}>
+                        <button
+                          type="button"
+                          data-story-map-frame={f.frameId}
+                          aria-current={
+                            at?.frameId === f.frameId ? "location" : undefined
+                          }
+                          title={t(STORY.goToFrame, {
+                            n: i + 1,
+                            page:
+                              f.folio === null ? t(STORY.pasteboard) : f.folio,
                           })}
-                    </button>
-                  </span>
-                ))
-              )}
+                          onFocus={() => setAt(f)}
+                          onClick={() => go(f)}
+                          onKeyDown={onFrameKey}
+                          style={
+                            at?.frameId === f.frameId
+                              ? { ...chip, ...chipOn }
+                              : chip
+                          }
+                        >
+                          {label}
+                        </button>
+                      </span>
+                    );
+                  })
+                )}
+              </div>
               {s.overset ? (
-                <span role="listitem" style={step}>
-                  <span aria-hidden="true" style={arrow}>
-                    →
-                  </span>
+                <div style={oversetRow}>
+                  <span style={danger}>{t(STORY.oversetBelowLast)}</span>
                   <button
                     type="button"
                     data-story-map-overset={s.storyId}
                     title={t(STORY.goToOverset)}
-                    onClick={() =>
-                      doors.goToFrame(s.frames[s.frames.length - 1]!)
-                    }
+                    onClick={() => goToLast(s)}
                     style={{ ...chip, ...dangerBadge }}
                   >
-                    ⊕ {t(STORY.overset)}
+                    {t(STORY.goToLast)}
                   </button>
-                </span>
+                </div>
               ) : null}
-            </div>
-          </li>
-        ))}
+              <div style={actions}>
+                {!s.disconnected ? (
+                  <button
+                    type="button"
+                    data-story-map-go={s.storyId}
+                    onClick={() => go(from ?? s.frames[0]!)}
+                    style={link}
+                  >
+                    {t(STORY.goToFrameAction)}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  data-story-map-open={s.storyId}
+                  onClick={() => doors.openStory(s.storyId, from)}
+                  style={link}
+                >
+                  {t(STORY.openStory)}
+                </button>
+              </div>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
 }
 
 const pad: CSSProperties = { padding: 10, fontSize: 12 };
+const tabs: CSSProperties = { display: "flex", gap: 4, marginBottom: 6 };
+const tab: CSSProperties = {
+  minHeight: 24,
+  padding: "0 8px",
+  borderRadius: 4,
+  border: "1px solid var(--pg-field-outline, var(--chrome-border, #c9c9c4))",
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
+  cursor: "pointer",
+};
+const tabOn: CSSProperties = {
+  background: "var(--pg-selected-ref, #e8eefc)",
+  color: "var(--pg-selected-ref-fg, inherit)",
+};
+const search: CSSProperties = {
+  width: "100%",
+  boxSizing: "border-box",
+  marginBottom: 6,
+  font: "inherit",
+};
 const summary: CSSProperties = {
   marginBottom: 8,
   color: "var(--pg-muted-fg, #5b5b57)",
@@ -187,17 +340,18 @@ const preview: CSSProperties = {
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
+const meta: CSSProperties = {
+  flex: "none",
+  color: "var(--pg-muted-fg, #5b5b57)",
+  fontVariantNumeric: "tabular-nums",
+};
 const thread: CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
   alignItems: "center",
-  gap: 2,
+  gap: 4,
 };
 const step: CSSProperties = { display: "inline-flex", alignItems: "center" };
-const arrow: CSSProperties = {
-  padding: "0 2px",
-  color: "var(--pg-muted-fg, #5b5b57)",
-};
 const chip: CSSProperties = {
   minHeight: 24,
   padding: "0 8px",
@@ -208,25 +362,36 @@ const chip: CSSProperties = {
   font: "inherit",
   cursor: "pointer",
 };
+const chipOn: CSSProperties = {
+  border: "1px solid var(--pg-focus, #2b6cb0)",
+};
 const badge: CSSProperties = {
   padding: "2px 8px",
   borderRadius: 12,
 };
 const dangerBadge: CSSProperties = {
-  borderColor: "var(--pg-danger, #b42318)",
+  border: "1px solid var(--pg-danger, #b42318)",
   color: "var(--pg-danger, #b42318)",
 };
 const warnBadge: CSSProperties = {
   border: "1px dashed var(--pg-warning, #b54708)",
   color: "var(--pg-warning, #b54708)",
 };
+const oversetRow: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  marginTop: 4,
+};
+const actions: CSSProperties = { display: "flex", gap: 6, marginTop: 4 };
 const link: CSSProperties = {
   border: "none",
   background: "transparent",
-  color: "var(--pg-primary, #2b6cb0)",
+  color: "var(--pg-link, var(--pg-primary, #2b6cb0))",
   font: "inherit",
   cursor: "pointer",
   minHeight: 24,
+  padding: 0,
 };
 const danger: CSSProperties = { color: "var(--pg-danger, #b42318)" };
 const warn: CSSProperties = { color: "var(--pg-warning, #b54708)" };

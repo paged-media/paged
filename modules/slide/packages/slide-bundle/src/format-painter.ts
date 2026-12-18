@@ -218,10 +218,17 @@ export async function copyFormat(
 ): Promise<CopiedFormat | null> {
   const sel = source ? null : textSelection(host);
   if (sel) {
-    // The first selected character; at a caret, the one before it.
-    const at = sel.end > sel.start ? sel.start : Math.max(0, sel.start - 1);
-    const text = await entries(host, storyRange(sel.storyId, at, at + 1), (p) =>
-      TEXT_PATHS.has(p),
+    // The first selected character; at a caret, the one before it. In
+    // story characters, as a story range counts them (the selection's
+    // content offsets count each paragraph break).
+    const chars = await host.text.characterRange();
+    if (!chars) return null;
+    const at =
+      chars.end > chars.start ? chars.start : Math.max(0, chars.start - 1);
+    const text = await entries(
+      host,
+      storyRange(chars.storyId, at, at + 1),
+      (p) => TEXT_PATHS.has(p),
     );
     return text.length > 0 ? { shape: null, text } : null;
   }

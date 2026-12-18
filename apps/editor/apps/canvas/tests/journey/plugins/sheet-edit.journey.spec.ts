@@ -137,7 +137,9 @@ test.describe("journey · paged.sheet edit ops", () => {
     //    so it succeeds.) ──
     await openPanel(page, WORKBOOK_PANEL);
     await page.locator("[data-sheet-range]").fill("A1:A2"); // the two numeric cells
-    // The Workbook's sections are collapsed except "Place on page".
+    // Sorting is in the Workbook's Prepare group (Direct Layout 31.01), its
+    // sections collapsed.
+    await page.locator('[data-workbook-group="prepare"]').click();
     await page.locator('[data-sheet-section="sort"] > summary').click();
     await page.locator("[data-sheet-sort-key] input").fill("1");
     await page.locator("[data-sheet-sort-dir]").selectOption("desc");

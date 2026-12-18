@@ -99,10 +99,16 @@ describe("the Content control panel", () => {
     });
 
     act(() => store.set(dropDown));
+    // A choice is a replacement picked first, then applied.
     await act(async () => {
       fireEvent.change(
         view.container.querySelector('[data-doc-control-input="choose"]')!,
         { target: { value: "1" } },
+      );
+    });
+    await act(async () => {
+      fireEvent.click(
+        view.container.querySelector('[data-doc-control-action="apply"]')!,
       );
     });
 

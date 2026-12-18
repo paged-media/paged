@@ -19,17 +19,25 @@
 // Doc ADR 614 (content controls) — the Content control panel: the control
 // at the caret, and what changes it. A checkbox toggles, a drop-down or a
 // combo box chooses an item (a combo box also takes text), a date takes a
-// date, a text control a text. Each button is one engine mutation, one
+// date, a text control a text. Each change is one engine mutation, one
 // undo step (engine ADR 1052).
+//
+// Direct Layout 26.05: the panel says what the control is and whether it
+// takes an edit (a locked control says so and takes none); a choice is a
+// replacement picked first and applied with Apply choice, so an imported
+// value the list does not hold is shown as itself ("Choose a value", never
+// the first item) and stays until a replacement is applied; and the arrow
+// keys visit the story's other controls.
 
 import type { PanelProps } from "@paged-media/plugin-api";
 import { t as tActive, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
-import { WORD } from "../messages.js";
+import { CONTROL, WORD } from "../messages.js";
 import type {
   ControlAction,
   ControlAtCaret,
+  ControlInfo,
   ControlStore,
 } from "../word/controls.js";
 import type { PanelDescriptor } from "./outline-panel.js";
@@ -41,6 +49,121 @@ const box: React.CSSProperties = {
   fontSize: 13,
 };
 const row: React.CSSProperties = { display: "flex", gap: 6 };
+const pair: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)",
+  gap: 6,
+  fontSize: 12,
+};
+const muted: React.CSSProperties = { color: "var(--pg-muted-fg)" };
+const warn: React.CSSProperties = {
+  margin: 0,
+  fontSize: 12,
+  color: "var(--pg-warning-fg, var(--status-review))",
+};
+
+/** The message naming a control's kind. */
+const KIND: Record<string, string> = {
+  dropDown: CONTROL.kindDropDown,
+  comboBox: CONTROL.kindComboBox,
+  checkbox: CONTROL.kindCheckbox,
+  date: CONTROL.kindDate,
+  plainText: CONTROL.kindPlainText,
+  richText: CONTROL.kindRichText,
+};
+
+/** A control whose content takes no edit (Word's content lock). */
+export function isLocked(c: ControlInfo): boolean {
+  return c.lock === "contentLocked" || c.lock === "sdtContentLocked";
+}
+
+/** The list item a choice control's value is, or -1 when the list does not
+ *  hold it (an imported value: shown as itself, never as the first item). */
+export function matchedItem(at: ControlAtCaret): number {
+  const items = at.control.items ?? [];
+  if (at.control.value != null)
+    return items.findIndex((i) => i.value === at.control.value);
+  return items.findIndex((i) => i.display === at.text);
+}
+
+/** The visit to the story's previous or next control, when the host can. */
+export type ControlVisit = (dir: 1 | -1) => Promise<boolean>;
+
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div style={pair}>
+      <span style={muted}>{label}</span>
+      <span>{value}</span>
+    </div>
+  );
+}
+
+function Choice({
+  at,
+  locked,
+  run,
+}: {
+  at: ControlAtCaret;
+  locked: boolean;
+  run: (a: ControlAction) => void;
+}) {
+  const { t } = useStrings();
+  const items = at.control.items ?? [];
+  const matched = matchedItem(at);
+  // The replacement picked, applied only with Apply choice: "" is none.
+  const [pick, setPick] = React.useState(matched < 0 ? "" : String(matched));
+  const valid = pick !== "" && Number(pick) !== matched;
+  return (
+    <>
+      <Row
+        label={t(CONTROL.importedValue)}
+        value={<span data-doc-control-imported="">{at.text}</span>}
+      />
+      {matched < 0 && (
+        <p role="status" style={warn} data-doc-control-missing="">
+          {t(CONTROL.missing, { value: at.text })}
+        </p>
+      )}
+      <label style={pair}>
+        <span style={muted}>{t(CONTROL.replacement)}</span>
+        <select
+          value={pick}
+          disabled={locked}
+          onChange={(e) => setPick(e.target.value)}
+          data-doc-control-input="choose"
+        >
+          <option value="">{t(CONTROL.chooseValue)}</option>
+          {items.map((item, i) => (
+            <option key={`${i}-${item.value}`} value={String(i)}>
+              {item.display}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Row
+        label={t(CONTROL.availableValues)}
+        value={t(CONTROL.options, { count: items.length })}
+      />
+      <div style={row}>
+        <button
+          type="button"
+          onClick={() => setPick(matched < 0 ? "" : String(matched))}
+          data-doc-control-action="keep"
+        >
+          {t(CONTROL.keepOriginal)}
+        </button>
+        <button
+          type="button"
+          disabled={locked || !valid}
+          onClick={() => valid && run({ kind: "choose", index: Number(pick) })}
+          data-doc-control-action="apply"
+        >
+          {t(CONTROL.applyChoice)}
+        </button>
+      </div>
+    </>
+  );
+}
 
 function Editor({
   at,
@@ -53,11 +176,27 @@ function Editor({
   const c = at.control;
   const [text, setText] = React.useState(c.showingPlaceholder ? "" : at.text);
   const [refused, setRefused] = React.useState(false);
-  const run = (a: ControlAction) => void act(a).then((ok) => setRefused(!ok));
-  const locked = c.lock === "contentLocked" || c.lock === "sdtContentLocked";
+  const locked = isLocked(c);
+  // A locked control takes no change, whatever reaches here.
+  const run = (a: ControlAction) => {
+    if (locked) return;
+    void act(a).then((ok) => setRefused(!ok));
+  };
   return (
     <div style={box} data-doc-control={c.kind} data-doc-control-id={c.id}>
-      <strong>{c.alias || c.tag || t(WORD.controlTitle)}</strong>
+      <strong>{t(KIND[c.kind] ?? WORD.controlTitle)}</strong>
+      <Row label={t(CONTROL.control)} value={c.alias || c.tag || c.id} />
+      <Row
+        label={t(CONTROL.editing)}
+        value={
+          <span data-doc-control-lock={locked ? "locked" : "unlocked"}>
+            {t(locked ? CONTROL.locked : CONTROL.unlocked)}
+          </span>
+        }
+      />
+      {locked && (
+        <small data-doc-control-locked="">{t(WORD.controlLocked)}</small>
+      )}
       {c.kind === "checkbox" && (
         <label style={row}>
           <input
@@ -71,24 +210,7 @@ function Editor({
         </label>
       )}
       {(c.kind === "dropDown" || c.kind === "comboBox") && (
-        <select
-          aria-label={t(WORD.controlChoose)}
-          value={Math.max(
-            0,
-            (c.items ?? []).findIndex((i) => i.value === c.value),
-          )}
-          disabled={locked}
-          onChange={(e) =>
-            run({ kind: "choose", index: Number(e.target.value) })
-          }
-          data-doc-control-input="choose"
-        >
-          {(c.items ?? []).map((item, i) => (
-            <option key={`${i}-${item.value}`} value={i}>
-              {item.display}
-            </option>
-          ))}
-        </select>
+        <Choice at={at} locked={locked} run={run} />
       )}
       {c.kind === "date" && (
         <input
@@ -123,7 +245,6 @@ function Editor({
           </button>
         </div>
       )}
-      {locked && <small>{t(WORD.controlLocked)}</small>}
       {refused && (
         <small data-doc-control-refused="">{t(WORD.refRefused)}</small>
       )}
@@ -131,28 +252,67 @@ function Editor({
   );
 }
 
+/** Previous / next control: buttons and the arrow keys on the panel. */
+function Visit({ visit }: { visit: ControlVisit }) {
+  const { t } = useStrings();
+  const [none, setNone] = React.useState(false);
+  const go = (dir: 1 | -1) => void visit(dir).then((ok) => setNone(!ok));
+  return (
+    <div style={{ ...box, paddingTop: 0 }}>
+      <div style={row}>
+        <button
+          type="button"
+          onClick={() => go(-1)}
+          data-doc-control-visit="previous"
+        >
+          {t(CONTROL.previous)}
+        </button>
+        <button
+          type="button"
+          onClick={() => go(1)}
+          data-doc-control-visit="next"
+        >
+          {t(CONTROL.next)}
+        </button>
+      </div>
+      <small style={muted}>{t(CONTROL.visitHint)}</small>
+      {none && <small role="status">{t(CONTROL.noOther)}</small>}
+    </div>
+  );
+}
+
 export function makeControlPanel(
   store: ControlStore,
   act: (at: ControlAtCaret, a: ControlAction) => Promise<boolean>,
+  visit?: ControlVisit,
 ): PanelDescriptor {
   const Component: React.FC<PanelProps> = () => {
     const at = React.useSyncExternalStore(store.subscribe, store.get);
     const { t } = useStrings();
-    if (!at) {
-      return (
-        <div style={box} data-doc-panel="control">
-          <small>{t(WORD.controlNone)}</small>
-        </div>
-      );
-    }
+    // The arrow keys visit the neighbours, except inside a field or a list
+    // (where they move the caret or the choice).
+    const onKeyDown = (e: React.KeyboardEvent) => {
+      if (!visit || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      e.preventDefault();
+      void visit(e.key === "ArrowDown" ? 1 : -1);
+    };
     return (
-      <div data-doc-panel="control">
-        {/* Keyed so a new control (or a new value) starts its own state. */}
-        <Editor
-          key={`${at.control.id}/${at.text}/${String(at.control.showingPlaceholder)}`}
-          at={at}
-          act={(a) => act(at, a)}
-        />
+      <div data-doc-panel="control" onKeyDown={onKeyDown}>
+        {at ? (
+          // Keyed so a new control (or a new value) starts its own state.
+          <Editor
+            key={`${at.control.id}/${at.text}/${String(at.control.value)}/${String(at.control.showingPlaceholder)}`}
+            at={at}
+            act={(a) => act(at, a)}
+          />
+        ) : (
+          <div style={box}>
+            <small>{t(WORD.controlNone)}</small>
+          </div>
+        )}
+        {visit && <Visit visit={visit} />}
       </div>
     );
   };

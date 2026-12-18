@@ -44,15 +44,36 @@ export const SLIDES = defineMessages("slide.slides", {
   hide: "Hide from slideshow",
   unhideButton: "Unhide",
   hideButton: "Hide",
+  // Direct Layout 28.01: Move to… by keyboard.
+  moveTo: "Move to…",
+  moveToTitle: "Move slide {number} to another position",
+  position: "Position",
+  positionRange: "of {count}",
+  move: "Move",
+  cancel: "Cancel",
+  moveKeeps:
+    "Moving slide {number} keeps its notes and animation sequence together.",
+  moved: "Slide {from} moved to position {to} of {count}.",
+  moveRefused: "The slide could not be moved.",
 });
 
 export const NOTES = defineMessages("slide.notes", {
-  title: "Notes",
+  title: "Speaker notes",
   empty: "No slide selected.",
   heading: "Slide {number} · speaker notes",
   previous: "Previous slide",
   next: "Next slide",
   placeholder: "Click to add notes",
+  // Direct Layout 28.02: drafts kept by slide, saved before leaving.
+  saving: "Saving…",
+  saved: "Saved",
+  failed:
+    "Couldn’t save these notes. Your draft is still attached to slide {number}.",
+  otherFailed: "The notes of slide {number} are not saved yet.",
+  goToFailed: "Go to slide {number}",
+  retry: "Retry save",
+  revert: "Revert",
+  offAudience: "Speaker notes stay off the audience screen.",
 });
 
 export const COMMENTS = defineMessages("slide.comments", {
@@ -109,6 +130,16 @@ export const ICONS_MSG = defineMessages("slide.icons", {
   insert: "Insert the {name} icon",
   fromFile: "From a file…",
   licence: "These icons are paged's own, dedicated to the public domain (CC0).",
+  // Direct Layout 28.08: search, the focused icon, the placement target.
+  find: "Find an icon",
+  foundBy: "Also found by “{word}”",
+  noMatch: "No icon matches “{query}”.",
+  placeAt: "Place at",
+  slideCenter: "Center of slide",
+  selectionCenter: "Center of the selection",
+  noSelection:
+    "Nothing is selected on this slide; the icon goes to the center of the slide.",
+  inserted: "Inserted the {name} icon.",
 });
 
 export const SHAPES = defineMessages("slide.shapes", {
@@ -124,6 +155,17 @@ export const SHAPES = defineMessages("slide.shapes", {
   starsAndBanners: "Stars and Banners",
   callouts: "Callouts",
   actionButtons: "Action Buttons",
+  // Direct Layout 28.07: find by name, the focused shape, its placement.
+  find: "Find a shape by name",
+  noMatch: "No shape is called “{query}”.",
+  placement: "Placement",
+  position: "Position",
+  center: "Center of slide",
+  width: "Width",
+  height: "Height",
+  placementNote:
+    "Insert puts the shape at the center of the slide. Inserting again steps the next one down and to the right, so each stays selectable.",
+  inserted: "Inserted {name}.",
 });
 
 /** The palette commands (commands.ts). */
@@ -234,6 +276,15 @@ export const ANIM = defineMessages("slide.anim", {
   previewAnimations: "Preview animations",
   animationPainter: "Animation Painter",
   animationPane: "Animation pane",
+  // Direct Layout 28.10: the sequence by keyboard, the selected effect's
+  // times in words.
+  whenClick: "Starts {start} s after click {click} and ends at {end} s.",
+  whenSlide: "Starts {start} s after the slide begins and ends at {end} s.",
+  previousEffect: "Previous effect · {name}",
+  firstEffect: "First effect of the slide",
+  movedAfter: "{name} now plays after {previous}.",
+  movedFirst: "{name} now plays first.",
+  reorderHint: "Up and Down choose an effect; Alt+Up and Alt+Down move it.",
 });
 
 /** The typed twins' titles (anim/contribute.ts), worded as the manifest's
@@ -406,6 +457,22 @@ export const OUTPUT = defineMessages("slide.output", {
   sectionUp: "Move section up",
   sectionDown: "Move section down",
   sectionSlides: "{count} slides",
+  // Direct Layout 28.09: the Custom shows panel.
+  show: "Show",
+  playbackOrder: "Playback order",
+  deckSlide: "Deck slide {number}",
+  firstVisit: "first visit",
+  secondVisit: "second visit",
+  nthVisit: "visit {n}",
+  untitledSlide: "Slide {number}",
+  removeFromShow: "Remove from show",
+  deleteShow: "Delete show",
+  playShow: "Play show",
+  addSlides: "Add slides",
+  slideToAdd: "Slide to add",
+  deckIntact: "Reordering here leaves the {count}-slide deck intact.",
+  nameTaken: "Another show is already named “{name}”. Choose another name.",
+  nameEmpty: "A show needs a name.",
 });
 
 export const TEMPLATE = defineMessages("slide.template", {
@@ -451,17 +518,23 @@ export const CONTENT = defineMessages("slide.content", {
 
 /** The SmartArt text pane (panels/smartart-panel.tsx). */
 export const SMARTART = defineMessages("slide.smartart", {
-  title: "Text Pane",
+  title: "SmartArt text",
   empty: "Select a SmartArt graphic to edit its text.",
   heading: "Type your text here",
   point: "Point {number}",
-  hint: "Enter writes the text; Shift+Enter starts a new paragraph. Points are edited, not added: the diagram keeps its layout.",
+  hint: "Enter writes the text; Shift+Enter breaks the line within the point. Points are edited, not added: the diagram keeps its layout.",
+  // Direct Layout 28.11: the active point's keys, a hidden point's reason.
+  editing: "Enter saves · Shift+Enter adds a line · Escape cancels",
+  savePoint: "Save point",
+  cancel: "Cancel",
+  hidden: "Read-only · this layout shows no shape for it",
+  saved: "Point {number} saved.",
 });
 
 /** Presentations ▸ Themes and the deck's document styles (slide ADRs 713, 719;
  *  panels/design-panel.tsx). */
 export const DESIGN = defineMessages("slide.design", {
-  title: "Design",
+  title: "Presentation themes",
   openDesign: "Design",
   themes: "Themes",
   variants: "Variants",
@@ -469,7 +542,6 @@ export const DESIGN = defineMessages("slide.design", {
   browse: "Browse for Themes…",
   listThemes: "List the themes",
   applyTheme: "Apply a theme",
-  apply: "Apply {name}",
   variant: "Variant: {name}",
   current: "{name}",
   fonts: "{major} / {minor}",
@@ -481,6 +553,18 @@ export const DESIGN = defineMessages("slide.design", {
   none: "(none)",
   refused: "The theme could not be applied.",
   note: "A theme recolors every theme color of the deck and sets its heading and body fonts, in one undo step.",
+  // Direct Layout 28.12: scope and fonts first, a local preview, one apply.
+  scope: "Applies to all {count} slides and their layouts.",
+  themeFonts: "Headings {major} · Body {minor}",
+  substituted: "{family} is not available here; another font stands in.",
+  previewTheme: "Preview {name}",
+  previewing: "Preview · {name}",
+  previewAlt: "The current slide under {name}",
+  previewNote: "Nothing changes until you apply it.",
+  noPreview: "This host cannot draw a preview.",
+  applyDeck: "Apply to all {count} slides",
+  cancel: "Cancel",
+  applied: "{name} applied to all {count} slides.",
 });
 
 defineTranslations("de", de);

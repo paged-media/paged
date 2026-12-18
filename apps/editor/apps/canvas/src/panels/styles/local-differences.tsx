@@ -34,6 +34,7 @@ import {
   pathWords,
   useCanvasClient,
   useContentSelection,
+  useStoryRange,
 } from "@paged-media/shell";
 import {
   onDocumentChange,
@@ -42,6 +43,7 @@ import {
 } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { storyRangeAddress } from "../../document/story-range";
 import { sectionsIn } from "../options/section-strings";
 import { labelOfPath } from "./style-draft-lines";
 import { STYLE_SECTIONS } from "./style-options-panel";
@@ -106,14 +108,6 @@ export function factValueText(value: unknown, unit: string | null): string {
   return JSON.stringify(value);
 }
 
-/** The selection's address as a story range, or null. */
-function selectionAddress(
-  sel: { storyId: string; start: number; end: number; cell?: unknown } | null,
-): string | null {
-  if (!sel || sel.cell) return null;
-  return `storyRange:${sel.storyId}@${sel.start}..${sel.end}`;
-}
-
 /** The selection's local differences, read again on every change. */
 export function useLocalDifferences(only?: (path: string) => boolean): {
   address: string | null;
@@ -122,7 +116,8 @@ export function useLocalDifferences(only?: (path: string) => boolean): {
 } {
   const client = useCanvasClient();
   const { contentSelection } = useContentSelection();
-  const address = selectionAddress(contentSelection);
+  // The selection as a story range, in story characters; none in a cell.
+  const address = storyRangeAddress(useStoryRange(contentSelection));
   const [tick, setTick] = useState(0);
   useEffect(
     () => onDocumentChange(client, () => setTick((n) => n + 1)),

@@ -185,15 +185,23 @@ export function contributeStory(host: BundleHost): StoryContribution {
       chains.set(s.selfId, chain);
       frames.push(...chain);
     }
-    let pageOrder: string[] = [];
+    // The pages in order, each with its printed folio (the name a page
+    // number on it prints: "vi", "A-2"), as the host's Stories panel reads
+    // them (Direct Layout 15.02, 26.06).
+    let pageOrder: Array<{ selfId: string; name?: string }> = [];
     try {
-      pageOrder = (
-        await host.document.collection<{ selfId: string }>("pages")
-      ).map((p) => p.selfId);
+      pageOrder = [
+        ...(await host.document.collection<{ selfId: string; name?: string }>(
+          "pages",
+        )),
+      ];
     } catch {
       pageOrder = [];
     }
-    const framePages = new Map<string, { pageId: string; pageIndex: number }>();
+    const framePages = new Map<
+      string,
+      { pageId: string; pageIndex: number; folio: string | null }
+    >();
     if (frames.length > 0) {
       try {
         const geom = await host.document.elementGeometry(
@@ -201,9 +209,15 @@ export function contributeStory(host: BundleHost): StoryContribution {
         );
         geom.forEach((g, i) => {
           const pageId = g.pageId ? String(g.pageId) : null;
-          const at = pageId ? pageOrder.indexOf(pageId) : -1;
+          const at = pageId
+            ? pageOrder.findIndex((p) => p.selfId === pageId)
+            : -1;
           if (pageId && at >= 0)
-            framePages.set(frames[i]!, { pageId, pageIndex: at });
+            framePages.set(frames[i]!, {
+              pageId,
+              pageIndex: at,
+              folio: pageOrder[at]!.name ?? null,
+            });
         });
       } catch {
         // No geometry: the chips read "Pasteboard".
@@ -226,9 +240,19 @@ export function contributeStory(host: BundleHost): StoryContribution {
       void host.viewport.goToPage(frame.pageId as never);
   };
 
-  const openStory = (storyId: string) => {
+  // Direct Layout 26.06 — the frame the Story view was opened from: back
+  // in the layout, it is selected again and its page shown.
+  let origin: MapFrame | null = null;
+  const openStory = (storyId: string, from?: MapFrame | null) => {
+    origin = from ?? null;
     focus.set(storyId);
     host.shell.showView(STORY_VIEW_ID);
+  };
+  const backToLayout = () => {
+    host.shell.showView(null);
+    const from = origin;
+    origin = null;
+    if (from) goToFrame(from);
   };
 
   const mapDoors: StoryMapDoors = {
@@ -236,14 +260,20 @@ export function contributeStory(host: BundleHost): StoryContribution {
     onDidChange,
     goToFrame,
     openStory,
-    pageLabel: (index) => String(index + 1),
   };
 
   // The Story view: a module view where the host has them.
   const views = host.supports("shell.views@1");
   if (views) {
     const StoryViewSurface = (props: { id: string; close(): void }) => (
-      <StoryView doors={storyDoors} focus={focus} close={props.close} />
+      <StoryView
+        doors={storyDoors}
+        focus={focus}
+        close={() => {
+          props.close();
+          backToLayout();
+        }}
+      />
     );
     disposers.push(
       host.contribute.view({
@@ -270,7 +300,7 @@ export function contributeStory(host: BundleHost): StoryContribution {
   const toggleStoryView = (): StoryCommandResult => {
     if (!views) return { applied: false };
     if (host.shell.activeView() === STORY_VIEW_ID) {
-      host.shell.showView(null);
+      backToLayout();
       return { applied: true };
     }
     const caret = host.supports("text.caret@1") ? host.text.caret() : null;

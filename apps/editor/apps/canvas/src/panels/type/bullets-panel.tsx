@@ -72,6 +72,8 @@ import {
   useCollection,
   useContentSelection,
   useObjectBinding,
+  useStoryRange,
+  type StoryRangeId,
 } from "@paged-media/shell";
 import type {
   ContentSelection,
@@ -282,19 +284,6 @@ interface Draft {
   format: string;
 }
 
-/** The story range of the selection, as `setElementProperty` names it. */
-function rangeElement(sel: ContentSelection) {
-  return {
-    kind: "storyRange" as const,
-    id: {
-      story_id: sel.storyId,
-      start: sel.start,
-      end: sel.end,
-      ...(sel.cell ? { cell: sel.cell } : {}),
-    },
-  };
-}
-
 /** Where a restart or a continuation lands, in story characters: the
  *  first selected paragraph's start, the second's (null with one) and the
  *  end of the last. */
@@ -367,12 +356,11 @@ function modeOps(
 /** The draft's changed fields, as one mutation (a batch when several).
  *  A change to how numbering goes on needs `target` (the story read). */
 export function assignmentMutation(
-  sel: ContentSelection,
+  elementId: StoryRangeId,
   seed: Draft,
   draft: Draft,
   target: ListTarget | null,
 ): Mutation | null {
-  const elementId = rangeElement(sel);
   const ops: Mutation[] = [];
   const set = (path: string, value: Value) =>
     ops.push({
@@ -554,7 +542,11 @@ function ProposedAssignment({
   const client = useCanvasClient();
   const { draft, patch } = state;
   const target = sel && story ? listTarget(story, sel) : null;
-  const mutation = sel ? assignmentMutation(sel, seed, draft, target) : null;
+  // The selection as `setElementProperty` names it: in story characters.
+  const range = useStoryRange(sel);
+  const mutation = range
+    ? assignmentMutation(range, seed, draft, target)
+    : null;
   const preview = useNumberingPreview(
     story && draft.kind === "numbers" ? [story.storyId] : NO_STORIES,
     mutation,

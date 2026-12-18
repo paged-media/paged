@@ -69,6 +69,7 @@ import { onDocumentChange } from "@paged-media/client";
 import { useCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
 import { useContentSelection } from "../state/content-selection-context";
+import { useStoryRange, type StoryRangeId } from "../state/story-range";
 import {
   resolveSelectionProperty,
   useBindingProviderHost,
@@ -138,8 +139,8 @@ export interface ResolvedBinding {
  * Hook returning resolved values + commit callbacks for the bindings
  * declared on a CompositionNode. Element-scope bindings read from
  * the visual element selection; content-scope bindings read from
- * the text content selection (constructed as
- * `ElementId::StoryRange` for the apply boundary). Both subscribe
+ * the text content selection (its `ElementId::StoryRange`, in story
+ * characters, for the apply boundary). Both subscribe
  * to mutationApplied so the displayed values stay live (A1
  * invariant from the original inspector concept §A1-A4 (not published)).
  *
@@ -155,14 +156,22 @@ export function useBindings(
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
   const providerHost = useBindingProviderHost();
+  // The text selection in story characters, as a story range counts them
+  // (content offsets count paragraph breaks; `state/story-range.tsx`).
+  const rangeKey = JSON.stringify(useStoryRange(contentSelection));
 
   // Compute the canonical address for each binding's scope. Cache
   // the JSON-stringified shape so the dependency arrays don't
   // re-trigger on every render.
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const addresses = useMemo(
-    () => computeAddresses(bindings, elementSelection, contentSelection),
-    [bindings, elementSelection, contentSelection],
+    () =>
+      computeAddresses(
+        bindings,
+        elementSelection,
+        JSON.parse(rangeKey) as StoryRangeId | null,
+      ),
+    [bindings, elementSelection, rangeKey],
   );
 
   const [snapshot, setSnapshot] = useState<
@@ -304,8 +313,8 @@ export function useBindings(
  *  bindings resolve to the selected ElementIds (array — multi-select
  *  supported; the binding hook fetches all of them and collapses to
  *  Some(uniform) or null (mixed) per the §5.6 "mixed" sentinel).
- *  Content-scope to a `StoryRange` derived from the content
- *  selection. Literal bindings have no address. */
+ *  Content-scope to the content selection's story range, in story
+ *  characters (`useStoryRange`). Literal bindings have no address. */
 type Address =
   | { kind: "element"; ids: ElementId[] }
   | { kind: "content"; id: ElementId }
@@ -315,7 +324,7 @@ type Address =
 function computeAddresses(
   bindings: Record<string, Binding>,
   elementSelection: ElementId[],
-  contentSelection: { storyId: string; start: number; end: number } | null,
+  contentRange: StoryRangeId | null,
 ): Record<string, Address> {
   const out: Record<string, Address> = {};
   for (const [name, binding] of Object.entries(bindings)) {
@@ -336,21 +345,7 @@ function computeAddresses(
       out[name] = { kind: "element", ids: elementSelection };
     } else {
       // content
-      if (!contentSelection) {
-        out[name] = null;
-        continue;
-      }
-      out[name] = {
-        kind: "content",
-        id: {
-          kind: "storyRange",
-          id: {
-            story_id: contentSelection.storyId,
-            start: contentSelection.start,
-            end: contentSelection.end,
-          },
-        } as ElementId,
-      };
+      out[name] = contentRange ? { kind: "content", id: contentRange } : null;
     }
   }
   return out;

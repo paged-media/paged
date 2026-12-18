@@ -280,6 +280,11 @@ export interface NumericFieldProps {
     edit: NumericRelativeEdit,
     commit: NumericFieldCommit,
   ): void;
+  /** A field that may be empty: committing empty text over a value calls
+   *  this, and the bundle shows the value as null (a scale left blank, which
+   *  keeps its action unavailable). Without it, empty text restores the
+   *  value. */
+  onClear?(): void;
   ariaLabel?: string;
 }
 

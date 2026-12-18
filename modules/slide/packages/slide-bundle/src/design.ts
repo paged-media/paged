@@ -414,6 +414,11 @@ export interface DesignSnapshot {
   current: ThemeIr | null;
   missing: ThemeReference[];
   lists: DocLists | null;
+  /** The deck's slides, which a theme recolors all of. */
+  slides: number;
+  /** The font families the document asks for and has none of (they are
+   *  drawn in another face). */
+  substituted: string[];
 }
 
 const EMPTY: DesignSnapshot = {
@@ -422,6 +427,8 @@ const EMPTY: DesignSnapshot = {
   current: null,
   missing: [],
   lists: null,
+  slides: 0,
+  substituted: [],
 };
 
 /** The Design panel's model. */
@@ -491,12 +498,20 @@ export class DesignStore implements Disposable {
       const state = themeState(label);
       if (state.theme || state.deckTheme) {
         const lists = await readDocLists(this.host);
+        const [pages, fonts] = await Promise.all([
+          this.host.document.collection("pages").catch(() => []),
+          this.host.document
+            .collection<{ family: string; isMissing?: boolean }>("fonts")
+            .catch(() => []),
+        ]);
         next = {
           deck: true,
           gallery: await this.gallery(label),
           current: state.theme ?? state.deckTheme,
           missing: lists ? missingThemeReferences(state, lists) : [],
           lists,
+          slides: pages.length,
+          substituted: fonts.filter((f) => f.isMissing).map((f) => f.family),
         };
       }
     } catch (err) {
@@ -511,7 +526,18 @@ export class DesignStore implements Disposable {
    *  index), in one undo step. Whether it was applied. */
   async apply(themeId: string, variant?: string | number): Promise<boolean> {
     const label = await this.label();
-    const gallery = await this.gallery(label);
+    return this.applyTheme(await this.resolve(themeId, variant, label), label);
+  }
+
+  /** Gallery theme `themeId`, or its variant `variant` (by name or index). */
+  async resolve(
+    themeId: string,
+    variant?: string | number,
+    label?: Label | null,
+  ): Promise<ThemeIr> {
+    const gallery = await this.gallery(
+      label === undefined ? await this.label() : label,
+    );
     const g = gallery.find((x) => x.id === themeId);
     if (!g) throw new Error(`unknownAddress: no theme ${themeId}`);
     let theme: ThemeIr = g.theme;
@@ -526,14 +552,18 @@ export class DesignStore implements Disposable {
         );
       theme = v;
     }
-    return this.applyTheme(theme, label);
+    return theme;
   }
 
-  /** Apply `theme` itself, in one undo step. */
-  async applyTheme(theme: ThemeIr, label?: Label | null): Promise<boolean> {
+  /** The one batch that puts `theme` on the whole deck; null without the
+   *  document's lists. */
+  private async themeBatch(
+    theme: ThemeIr,
+    label?: Label | null,
+  ): Promise<MutationInput | null> {
     const l = label === undefined ? await this.label() : label;
     const lists = await readDocLists(this.host);
-    if (!lists) return false;
+    if (!lists) return null;
     let current: EngineTheme | null = null;
     try {
       const rows = await this.host.document.collection<EngineTheme>("theme");
@@ -542,10 +572,34 @@ export class DesignStore implements Disposable {
       current = null;
     }
     const ops = applyThemeOps(await this.engine(), theme, l, lists, current);
-    const out = await this.host.document.mutate({
-      op: "batch",
-      args: { ops },
-    } as MutationInput);
+    return { op: "batch", args: { ops } } as MutationInput;
+  }
+
+  /** Direct Layout 28.12 — page `pageId` as it would look under `theme`, a
+   *  PNG `widthPx` wide, drawn from a copy (the document, its undo history
+   *  and its revision stay as they are). Null where the host cannot. */
+  async preview(
+    theme: ThemeIr,
+    pageId: string,
+    widthPx: number,
+  ): Promise<Uint8Array | null> {
+    if (!this.host.supports("document.dryRun@1")) return null;
+    const mutation = await this.themeBatch(theme);
+    if (!mutation) return null;
+    const out = await this.host.document.dryRun({
+      mutation: mutation as never,
+      snapshot: { pageId, targetWidthPx: widthPx },
+    });
+    return out.applied && out.snapshot
+      ? Uint8Array.from(out.snapshot.pngBytes)
+      : null;
+  }
+
+  /** Apply `theme` itself, in one undo step. */
+  async applyTheme(theme: ThemeIr, label?: Label | null): Promise<boolean> {
+    const mutation = await this.themeBatch(theme, label);
+    if (!mutation) return false;
+    const out = await this.host.document.mutate(mutation);
     if (!out.applied)
       this.host.log.warn(
         `paged.slide applyTheme: the engine refused (${JSON.stringify(out.error)})`,

@@ -21,8 +21,15 @@
 // field by its code, an index entry, a footnote or endnote with its text,
 // and the page setup of the caret's section. Each button is one engine
 // mutation at the caret (word/structure.ts). The host has no modal dialog
-// door, so the dialogs are sections of a docked panel; the commands that
-// open them name the section (`openPanel(id, { target })`).
+// door, so the dialogs are sections of a docked panel.
+//
+// Direct Layout 26.03: the sections sit on four tabs — Notes, Links
+// (bookmark, cross-reference), Fields (field, index entry) and Setup (the
+// section's paper and margins, with its page range). A command opens the
+// panel on the type it asks for, focus in its first field
+// (references-request.ts). Notes pins the insertion point: the section's
+// other notes can be visited and the marker still goes where the caret
+// was when Notes opened.
 
 import type {
   NumericFieldProps,
@@ -30,11 +37,20 @@ import type {
   WidgetSurface,
 } from "@paged-media/plugin-api";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t as tActive, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
 import { WORD } from "../messages.js";
 import type { PanelDescriptor } from "./outline-panel.js";
+import {
+  createReferencesRequest,
+  sectionOf,
+  tabOf,
+  type ReferencesRequest,
+  type ReferencesTab,
+  type TextPoint,
+} from "./references-request.js";
 
 /** The panel's sections, by the `target` that opens each. */
 export type ReferencesSection =
@@ -62,6 +78,21 @@ export interface PageSetup {
   columns: number;
 }
 
+/** A note in the list the Notes tab browses. */
+export interface NoteEntry {
+  id: string;
+  endnote: boolean;
+  text: string;
+  at: TextPoint;
+}
+
+/** A Word section and its pages' printed folios. */
+export interface SectionPages {
+  section: number;
+  first: string;
+  last: string;
+}
+
 export interface ReferencesActions {
   insertBookmark(name: string): Promise<boolean>;
   /** The bookmarks and headings a cross-reference can point at. */
@@ -73,6 +104,16 @@ export interface ReferencesActions {
   insertField(code: string): Promise<boolean>;
   insertIndexEntry(topic: string[]): Promise<boolean>;
   insertNote(endnote: boolean, text: string): Promise<boolean>;
+  /** The caret (content offsets); null outside the text. */
+  caret?(): TextPoint | null;
+  /** Put the caret at `at`, bringing it into view. */
+  goTo?(at: TextPoint): Promise<boolean>;
+  /** The words just before `at`, for the insertion point's label. */
+  wordsBefore?(at: TextPoint): Promise<string | null>;
+  /** The notes of a story, in order, each at its marker. */
+  notes?(storyId: string): Promise<NoteEntry[]>;
+  /** The caret's section and the folios of its first and last page. */
+  sectionPages?(): Promise<SectionPages | null>;
   /** The caret's section's page setup; `null` outside a Word document. */
   pageSetup(): Promise<PageSetup | null>;
   applyPageSetup(setup: PageSetup): Promise<boolean>;
@@ -245,13 +286,58 @@ function IndexEntry({ actions }: { actions: ReferencesActions }) {
   );
 }
 
-function Notes({ actions }: { actions: ReferencesActions }) {
+function Notes({
+  actions,
+  request,
+}: {
+  actions: ReferencesActions;
+  request: ReferencesRequest;
+}) {
   const { t } = useStrings();
+  const r = useLive(request, subscribeOf).get();
+  const pin = r.pin;
   const [text, setText] = React.useState("");
+  const [words, setWords] = React.useState<string | null>(null);
+  const [notes, setNotes] = React.useState<NoteEntry[]>([]);
   const [msg, done] = useOutcome();
+  // Notes opened without a request pins the caret it finds.
+  React.useEffect(() => {
+    if (!request.get().pin) request.setPin(actions.caret?.() ?? null);
+  }, [actions, request]);
+  React.useEffect(() => {
+    let live = true;
+    if (!pin) return;
+    void actions.wordsBefore?.(pin).then((w) => {
+      if (live) setWords(w);
+    });
+    void actions.notes?.(pin.storyId).then((n) => {
+      if (live) setNotes(n);
+    });
+    return () => {
+      live = false;
+    };
+  }, [actions, pin, msg]);
+  const insert = async (endnote: boolean) => {
+    // The marker goes to the pinned point, wherever browsing left the
+    // caret.
+    if (pin && actions.goTo) await actions.goTo(pin);
+    const ok = await actions.insertNote(endnote, text);
+    done(ok);
+    if (ok) {
+      setText("");
+      request.setPin(actions.caret?.() ?? null);
+    }
+  };
   return (
     <section style={box} data-ref-section="notes">
       <div style={head}>{t(WORD.refNotes)}</div>
+      <div data-ref-pin style={small}>
+        {pin
+          ? `${t(WORD.refPin)} · ${
+              words ? t(WORD.refPinAfter, { words }) : t(WORD.refPinStart)
+            }`
+          : t(WORD.refNoPin)}
+      </div>
       <textarea
         aria-label={t(WORD.refNoteText)}
         value={text}
@@ -262,22 +348,74 @@ function Notes({ actions }: { actions: ReferencesActions }) {
       <div style={row}>
         <button
           type="button"
-          onClick={() => void actions.insertNote(false, text).then(done)}
+          onClick={() => void insert(false)}
           data-ref-action="footnote"
+          style={r.type === "endnote" ? undefined : primary}
         >
           {t(WORD.footnote)}
         </button>
         <button
           type="button"
-          onClick={() => void actions.insertNote(true, text).then(done)}
+          onClick={() => void insert(true)}
           data-ref-action="endnote"
+          style={r.type === "endnote" ? primary : undefined}
         >
           {t(WORD.endnote)}
         </button>
       </div>
       {msg && <small data-ref-outcome="notes">{msg}</small>}
+      {pin && actions.goTo ? (
+        <>
+          <div style={head}>{t(WORD.refNotesHere)}</div>
+          {notes.length === 0 ? (
+            <small>{t(WORD.refNoNotes)}</small>
+          ) : (
+            <ol style={noteList}>
+              {notes.map((n, i) => (
+                <li key={n.id}>
+                  <button
+                    type="button"
+                    data-ref-note={n.id}
+                    onClick={() => void actions.goTo?.(n.at)}
+                    style={noteButton}
+                  >
+                    {`${i + 1}. ${n.text}`}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <button
+            type="button"
+            data-ref-action="return"
+            onClick={() => void actions.goTo?.(pin)}
+          >
+            {t(WORD.refReturn)}
+          </button>
+        </>
+      ) : null}
     </section>
   );
+}
+
+/** The caret's section and its page range, under Setup. */
+function SectionRange({ actions }: { actions: ReferencesActions }) {
+  const { t } = useStrings();
+  const [range, setRange] = React.useState<SectionPages | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    void actions.sectionPages?.().then((x) => {
+      if (live) setRange(x);
+    });
+    return () => {
+      live = false;
+    };
+  }, [actions]);
+  return range ? (
+    <div data-ref-range style={{ ...box, ...small }}>
+      {t(WORD.refSectionPages, { ...range })}
+    </div>
+  ) : null;
 }
 
 const SIZES: Array<{ name: string; w: number; h: number }> = [
@@ -401,25 +539,119 @@ function PageSetupSection({
   );
 }
 
+const TABS: Array<[ReferencesTab, () => string]> = [
+  ["notes", () => tActive(WORD.refTabNotes)],
+  ["links", () => tActive(WORD.refTabLinks)],
+  ["fields", () => tActive(WORD.refTabFields)],
+  ["setup", () => tActive(WORD.refTabSetup)],
+];
+
 export function makeReferencesPanel(
   actions: ReferencesActions,
   widgets: Pick<WidgetSurface, "NumericField"> = FALLBACK_WIDGETS,
+  request: ReferencesRequest = createReferencesRequest(),
 ): PanelDescriptor {
   const NumericField = widgets.NumericField;
-  const Component: React.FC<PanelProps> = () => (
-    <div style={{ fontSize: 13 }} data-doc-panel="references">
-      <Bookmark actions={actions} />
-      <CrossReference actions={actions} />
-      <Field actions={actions} />
-      <IndexEntry actions={actions} />
-      <Notes actions={actions} />
-      <PageSetupSection actions={actions} NumericField={NumericField} />
-    </div>
-  );
+  function ReferencesPanel(_props: PanelProps) {
+    const { t } = useStrings();
+    const r = useLive(request, subscribeOf).get();
+    // The user's own tab, until a newer request asks for another.
+    const [chosen, setChosen] = React.useState<{
+      tab: ReferencesTab;
+      seq: number;
+    }>({ tab: tabOf(r.type), seq: r.seq });
+    const tab = r.seq > chosen.seq ? tabOf(r.type) : chosen.tab;
+    const rootRef = React.useRef<HTMLDivElement | null>(null);
+    // A request puts focus in the first field of the type it asked for.
+    React.useEffect(() => {
+      if (r.seq === 0) return;
+      rootRef.current
+        ?.querySelector(`[data-ref-section="${sectionOf(r.type)}"]`)
+        ?.querySelector<HTMLElement>("input, textarea, select")
+        ?.focus();
+    }, [r.seq, r.type]);
+    return (
+      <div ref={rootRef} style={{ fontSize: 13 }} data-doc-panel="references">
+        <div role="tablist" style={{ ...row, padding: "8px 12px" }}>
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              data-ref-tab={id}
+              onClick={() => setChosen({ tab: id, seq: r.seq })}
+              style={tab === id ? { ...tabButton, ...tabOn } : tabButton}
+            >
+              {label()}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" aria-label={t(WORD.references)}>
+          {tab === "notes" ? (
+            <Notes actions={actions} request={request} />
+          ) : null}
+          {tab === "links" ? (
+            <>
+              <Bookmark actions={actions} />
+              <CrossReference actions={actions} />
+            </>
+          ) : null}
+          {tab === "fields" ? (
+            <>
+              <Field actions={actions} />
+              <IndexEntry actions={actions} />
+            </>
+          ) : null}
+          {tab === "setup" ? (
+            <>
+              <SectionRange actions={actions} />
+              <PageSetupSection actions={actions} NumericField={NumericField} />
+            </>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
   return {
     title: tActive(WORD.references),
-    component: Component,
+    component: ReferencesPanel,
     defaultDock: "right",
     icon: "panel-outline",
   };
 }
+
+const small: React.CSSProperties = { fontSize: 12 };
+const primary: React.CSSProperties = { fontWeight: 600 };
+const noteList: React.CSSProperties = {
+  margin: 0,
+  paddingLeft: 0,
+  listStyle: "none",
+  display: "grid",
+  gap: 2,
+};
+const noteButton: React.CSSProperties = {
+  border: "none",
+  background: "transparent",
+  color: "var(--pg-link, var(--pg-primary, #2b6cb0))",
+  font: "inherit",
+  fontSize: 12,
+  textAlign: "left",
+  cursor: "pointer",
+  minHeight: 24,
+  padding: 0,
+};
+const tabButton: React.CSSProperties = {
+  minHeight: 24,
+  padding: "0 8px",
+  borderRadius: 4,
+  border: "1px solid var(--pg-field-outline, var(--chrome-border, #c9c9c4))",
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
+  cursor: "pointer",
+};
+const tabOn: React.CSSProperties = {
+  background: "var(--pg-selected-ref, #e8eefc)",
+  color: "var(--pg-selected-ref-fg, inherit)",
+};
