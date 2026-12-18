@@ -514,14 +514,20 @@
         "@paged-media/wasm-boot": "workspace:*",
       },
       "devDependencies": {
+        "@happy-dom/global-registrator": "catalog:",
         "@paged-media/canvas-wasm": "workspace:*",
         "@paged-media/plugin-api": "workspace:*",
         "@paged-media/plugin-sdk": "workspace:*",
         "@paged-media/test-kit": "workspace:*",
+        "@testing-library/dom": "catalog:",
+        "@testing-library/react": "catalog:",
         "@types/bun": "catalog:",
         "@types/node": "catalog:",
         "@types/react": "catalog:",
+        "@types/react-dom": "catalog:",
+        "happy-dom": "catalog:",
         "react": "catalog:",
+        "react-dom": "catalog:",
         "typescript": "catalog:",
       },
       "peerDependencies": {
@@ -758,7 +764,7 @@
     },
     "platform/extensions/packages/plugin-api": {
       "name": "@paged-media/plugin-api",
-      "version": "0.74.3-canary.166",
+      "version": "0.74.3-canary.167",
       "dependencies": {
         "@types/react": "catalog:",
       },
@@ -768,7 +774,7 @@
     },
     "platform/extensions/packages/plugin-sdk": {
       "name": "@paged-media/plugin-sdk",
-      "version": "0.74.3-canary.166",
+      "version": "0.74.3-canary.167",
       "bin": {
         "paged-plugin": "./bin/paged-plugin.mjs",
       },

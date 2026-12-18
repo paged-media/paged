@@ -69,6 +69,7 @@ import { contributeObjectModel } from "./object-model";
 import { contributeLayoutCommands } from "./layout-commands";
 import { contributeSheetTemplateFields } from "./template-fields";
 import { makeWorkbookPanel } from "./panels/workbook-panel";
+import { revealWorkbookSection } from "./panels/workbook-groups";
 import { makeGridPanel } from "./panels/grid-panel";
 import { contributeWorkbookEditor } from "./workbook-editor";
 import { makeSheetFrameSurface } from "./surface/sheet-frame-surface";
@@ -321,8 +322,13 @@ export function activate(host: BundleHost): BundleHandle {
     // In an entered sheet frame: the Sort card under the sheet bar (sheet
     // ADR 517); elsewhere the workbook panel's sort.
     handler: () => {
-      if (!session.isInFrameActive() || !session.openDataCard({ kind: "sort" }))
+      if (
+        !session.isInFrameActive() ||
+        !session.openDataCard({ kind: "sort" })
+      ) {
+        revealWorkbookSection(session, "sort");
         host.shell.openPanel(PANEL_ID);
+      }
     },
   });
   host.contribute.command({

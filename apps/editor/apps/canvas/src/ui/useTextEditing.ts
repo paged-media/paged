@@ -120,6 +120,7 @@ import {
   useRegistries,
 } from "@paged-media/shell";
 
+import { storyRangeAddress, storyRangeOf } from "../document/story-range";
 import { textInputSurface } from "./TextInputSurface";
 import {
   createTypingCoalescer,
@@ -784,34 +785,21 @@ export function insertAt(
   sel: ContentSelection,
   text: string,
   setSel: (s: ContentSelection | null) => void,
-): void {
+): void | Promise<void> {
   const cell = sel.cell ?? undefined;
   const insert: Mutation = {
     op: "insertText",
     args: { storyId: sel.storyId, offset: sel.start, text, cell },
   };
+  const caret = sel.start + byteLength(text);
+  const moveCaret = () =>
+    setSel({ ...sel, start: caret, end: caret, affinity: false });
   // Finding PN-152 (ADR 236): a character style chosen at this caret
   // goes on the text typed there, in the insert's one undo step.
   const style = sel.cell ? null : heldTypingStyle(rawClient(client), sel);
-  if (style) {
-    const end = sel.start + byteLength(text);
-    void mutateReported(client, {
-      op: "batch",
-      args: {
-        ops: [
-          insert,
-          {
-            op: "set",
-            args: {
-              address: `storyRange:${sel.storyId}@${sel.start}..${end}`,
-              path: "appliedCharacterStyle",
-              value: { type: "text", value: style },
-            },
-          },
-        ],
-      },
-    } as Mutation);
-  } else if (sel.start === sel.end) {
+  if (style)
+    return insertStyled(client, sel, text, style, insert).then(moveCaret);
+  if (sel.start === sel.end) {
     void mutateReported(client, insert);
   } else {
     void mutateReported(client, {
@@ -832,8 +820,60 @@ export function insertAt(
       },
     });
   }
-  const caret = sel.start + byteLength(text);
-  setSel({ ...sel, start: caret, end: caret, affinity: false });
+  moveCaret();
+}
+
+/** The insert at a caret and the held character `style` on the text it
+ *  adds, as one batch. The style's range counts story characters (a
+ *  content offset counts bytes and breaks): from the caret's character,
+ *  one per character typed, none for a typed break. Without the story's
+ *  text, or with no character typed (a break), the insert goes alone. */
+async function insertStyled(
+  client: CanvasClient,
+  sel: ContentSelection,
+  text: string,
+  style: string,
+  insert: Mutation,
+): Promise<void> {
+  // Read after the inserts already sent (a key typed before this one may
+  // not have its reply yet).
+  const at = await storyRangeOf(
+    client,
+    { ...sel, end: sel.start },
+    { fresh: true },
+  );
+  const typed = [...text].filter((c) => c !== "\n").length;
+  const address =
+    at && typed > 0
+      ? storyRangeAddress({
+          kind: "storyRange",
+          id: {
+            story_id: sel.storyId,
+            start: at.id.start,
+            end: at.id.start + typed,
+          },
+        })
+      : null;
+  if (!address) {
+    void mutateReported(client, insert);
+    return;
+  }
+  void mutateReported(client, {
+    op: "batch",
+    args: {
+      ops: [
+        insert,
+        {
+          op: "set",
+          args: {
+            address,
+            path: "appliedCharacterStyle",
+            value: { type: "text", value: style },
+          },
+        },
+      ],
+    },
+  } as Mutation);
 }
 
 /** The selection spanning the whole story (or cell) `sel` is in. */

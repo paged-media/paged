@@ -72,6 +72,7 @@ import {
   mintBlankDocument,
 } from "../../state/commands/file-commands";
 import { useContentSelection } from "../../state/content-selection-context";
+import { useStoryRange } from "../../state/story-range";
 import { useDocument } from "../../state/document-context";
 import { useOptionalPaged } from "../../state/paged-editor";
 import { useSelection } from "../../state/selection-context";
@@ -84,6 +85,7 @@ import {
   proposalWords,
   useProposalDoors,
 } from "./ai-proposals";
+import { storyCharacters } from "../../ai/checks";
 import { proposalSession } from "../../ai/proposal-session";
 import { PROPOSAL } from "../../ai/messages";
 import { LocalChecks } from "./ai-local-checks";
@@ -186,6 +188,7 @@ export function AIAssistant() {
   const { handle } = useDocument();
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
+  const contentRange = useStoryRange(contentSelection);
   const session = useSyncExternalStore(subscribeAssistant, getAssistantState);
   const editorScope = useEditorScope();
   const proposals = proposalSession(editorScope);
@@ -226,16 +229,17 @@ export function AIAssistant() {
       .filter((e) => typeof e.id === "string")
       .map((e) => `${e.kind}:${e.id as string}`);
     if (ids.length) lines.push(`Selected elements: ${ids.join(", ")}.`);
-    if (contentSelection) {
-      const { storyId, start, end } = contentSelection;
+    // In story characters, as a story range address counts them.
+    if (contentRange) {
+      const { story_id: storyId, start, end } = contentRange.id;
       lines.push(
         start === end
-          ? `Text caret in ${storyId} at offset ${start}.`
+          ? `Text caret in ${storyId} at character ${start}.`
           : `Selected text: storyRange:${storyId}@${start}..${end}.`,
       );
     }
     return lines.join("\n");
-  }, [elementSelection, contentSelection]);
+  }, [elementSelection, contentRange]);
 
   // The selection a review was made for: changing it withdraws the review.
   const current = selectionKey(elementSelection, contentSelection);
@@ -270,14 +274,19 @@ export function AIAssistant() {
         });
         setReviewed(selectionKey(elementSelection, range));
       };
-      // The selected words, as the review shows them.
-      if (doors && range && range.end > range.start)
+      // The selected words, as the review shows them: the story's
+      // characters (its text without the paragraph breaks) the selection
+      // covers.
+      const words = contentRange;
+      if (doors && words && !words.id.cell && words.id.end > words.id.start)
         void doors.read.objects
-          .get(`story:${range.storyId}`, "text")
+          .get(`story:${words.id.story_id}`, "text")
           .then(
             (v) =>
               v.kind === "value" && typeof v.value === "string"
-                ? [...v.value].slice(range.start, range.end).join("")
+                ? storyCharacters(v.value)
+                    .slice(words.id.start, words.id.end)
+                    .join("")
                 : null,
             () => null,
           )
@@ -293,6 +302,7 @@ export function AIAssistant() {
       doors,
       elementSelection,
       contentSelection,
+      contentRange,
       setAssistantDraft,
     ],
   );

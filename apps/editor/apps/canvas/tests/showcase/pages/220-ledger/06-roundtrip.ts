@@ -94,7 +94,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   const range = page.locator("[data-sheet-range]");
   await expect(range).toBeVisible({ timeout: 120_000 });
   await range.fill("A1:A2");
-  // The Sort range section is collapsed by default (2026-10-11).
+  // Sorting is in the Workbook's Prepare group (Direct Layout 31.01), and
+  // its section is collapsed by default (2026-10-11).
+  await page.locator('[data-workbook-group="prepare"]').click();
   const sortSection = page.locator('[data-sheet-section="sort"]');
   if (!(await sortSection.evaluate((d) => (d as HTMLDetailsElement).open))) {
     await sortSection.locator(":scope > summary").click();

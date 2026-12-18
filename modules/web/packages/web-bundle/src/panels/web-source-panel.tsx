@@ -48,14 +48,12 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
-  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
-  type CSSProperties,
   type ReactElement,
-  type ReactNode,
 } from "react";
 
 import type {
@@ -65,16 +63,17 @@ import type {
 } from "@paged-media/plugin-api";
 import { PX_PER_PT, trustedHtml } from "@paged-media/helpers";
 import {
-  About as KitAbout,
   Disclosure,
   font,
   radius,
   space,
+  Tab,
+  TabList,
+  TabPanel,
   useDebouncedValue,
 } from "@paged-media/panel-kit";
 import {
   asFrameTarget,
-  boundNamesIn,
   composeFontFaces,
   composePreviewSrcdoc,
   DEFAULT_SOURCE,
@@ -90,7 +89,6 @@ import {
   sourceFromTemplate,
   sourceKeyFor,
   tagOutline,
-  TEMPLATE_FILTERS,
   templateById,
   WEB_TEMPLATES,
   type ResolvedFontFace,
@@ -106,23 +104,12 @@ import {
   unthreadSelectedFromFlow,
 } from "../render-flow-command";
 import {
-  formatDeferred,
-  lastRenderReport,
-  subscribeRenderReport,
-} from "../render-report";
-import { resolveBindings, watchProviders, type Bindings } from "../bindings";
-import {
   clearOutlineHighlight,
   highlightOutlineEntry,
   onCanvasPick,
   outlineEntryBoxes,
 } from "../outline-highlight";
-import {
-  loadWebSource,
-  readDocumentValues,
-  writeDocumentValues,
-  writeWebSource,
-} from "../source-part";
+import { loadWebSource, writeWebSource } from "../source-part";
 import {
   createDraftSession,
   type DraftSession,
@@ -136,11 +123,7 @@ import {
 } from "./editor-lane";
 import { resolvePreviewFontFaces } from "./font-resolution";
 import { watchDocumentFonts } from "./font-watch";
-import {
-  ElementInspector,
-  PublicationNotes,
-  SampleData,
-} from "./element-inspector";
+import { ElementInspector } from "./element-inspector";
 import {
   clipboardAvailable,
   describeRemoval,
@@ -151,6 +134,24 @@ import { selectRange } from "./find-in-source";
 import { useFrameLocked } from "./frame-locked";
 import { insertWebFrame } from "../insert";
 import { useStrings } from "@paged-media/strings";
+import { SourceCheck } from "./source-check";
+import { SourceHeader, useFramePage } from "./source-header";
+import { SourceInputs, useBindings } from "./source-inputs";
+import {
+  disclosureKicker,
+  field,
+  kicker,
+  mutedNote,
+  optionRow,
+  primaryButton,
+  rowNote,
+} from "./source-styles";
+import {
+  cssRuleCount,
+  SOURCE_TAB_LABEL,
+  SOURCE_TABS,
+  type SourceTab,
+} from "./source-tabs";
 import { SOURCE_TEXT } from "./source-text";
 
 /** The source panel's id. Its title, "Web source" (HTML, CSS, preview),
@@ -190,86 +191,6 @@ function trustedPreview(markup: string): string {
   }
   return doc;
 }
-
-// ---------------------------------------------------------------- styles
-// Token-layer styling per the brand system: sentence case labels,
-// UPPERCASE kicker labels with wide tracking, mono tabular code,
-// hairline borders, no hardcoded hexes in chrome.
-
-const kicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: `${space[3]} 0 ${space[1]}`,
-};
-
-const field: CSSProperties = {
-  font: `12px ${font.sans}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  padding: "2px 6px",
-};
-
-const optionRow: CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: `${space[1]} ${space[2]}`,
-  font: `12px ${font.sans}`,
-  color: "var(--pg-fg)",
-  margin: `0 0 ${space[1]}`,
-};
-
-/** The summary of a collapsed group of the panel: the kicker look. */
-const disclosureKicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-};
-
-const mutedNote: CSSProperties = {
-  font: `10px ${font.sans}`,
-  color: "var(--pg-muted-fg)",
-};
-
-/** A note under the fields of a wrapping `optionRow`: it takes a line of
- *  its own instead of squeezing beside the control. */
-const rowNote: CSSProperties = { ...mutedNote, flexBasis: "100%" };
-
-/** The panel's primary button (the theme's primary fill). */
-const primaryButton: CSSProperties = {
-  font: `500 12px ${font.sans}`,
-  color: "var(--pg-primary-fg)",
-  background: "var(--pg-primary)",
-  border: "none",
-  borderRadius: radius.md,
-  padding: "6px 12px",
-  cursor: "pointer",
-};
-
-/** A collapsed "About" for detail a one-line note leaves out: the kit's,
- *  on a line of its own in a wrapping option row. */
-function About({ children }: { children: ReactNode }): ReactElement {
-  return (
-    <KitAbout attr="data-web-about" style={aboutLine}>
-      {children}
-    </KitAbout>
-  );
-}
-const aboutLine: CSSProperties = {
-  flexBasis: "100%",
-  margin: `${space[1]} 0 0`,
-};
-
-const DOT: Record<WebDiagnostic["severity"], string> = {
-  error: "var(--status-error)",
-  warning: "var(--status-review)",
-  info: "var(--status-info)",
-};
 
 // ----------------------------------------------------------- badge state
 
@@ -559,6 +480,9 @@ export function makeWebSourcePanel(
     useLayoutEffect(() => {
       sourceRef.current = source;
     });
+    // The tab shown (Direct Layout 27.01): it stays when another frame is
+    // selected, as the panel's place in the work does.
+    const [tab, setTab] = useState<SourceTab>("code");
     // Why the last insert / "Make web frame" was refused, shown inline.
     const [panelError, setPanelError] = useState<string | null>(null);
     // A new selection clears it (set while rendering, when it changes).
@@ -803,6 +727,8 @@ export function makeWebSourcePanel(
         session={session}
         fontFamilies={fontFamilies}
         onPersisted={setSource}
+        tab={tab}
+        onTab={setTab}
       />
     );
   }
@@ -850,156 +776,6 @@ function useFrameSizePx(
   return size;
 }
 
-// ---------------------------------------------------------- bound data
-
-const NO_BINDINGS: Bindings = { vars: {}, key: "" };
-
-/** The bound values `source` names, for frame `id`; re-read after document
- *  changes and provider revisions. */
-function useBindings(
-  host: BundleHost,
-  id: ElementId,
-  source: WebFrameSource,
-): { bindings: Bindings } {
-  const [bindings, setBindings] = useState<Bindings>(NO_BINDINGS);
-  const [tick, bump] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    const docSub = host.document.onDidChange(() => bump());
-    const providers = watchProviders(host, () => bump());
-    return () => {
-      docSub.dispose();
-      providers.dispose();
-    };
-  }, [host]);
-  // The bindings of the latest render's frame and source; read again when
-  // the source's markup or style changes, or the document or a provider
-  // does (`tick`).
-  const resolve = useEffectEvent(() => resolveBindings(host, id, source));
-  useEffect(() => {
-    let stale = false;
-    void resolve()
-      .then((b) => {
-        if (!stale) setBindings((prev) => (prev.key === b.key ? prev : b));
-      })
-      .catch(() => {});
-    return () => {
-      stale = true;
-    };
-  }, [source.html, source.css, tick]);
-  return { bindings };
-}
-
-/** The bound names the draft uses and their values; a `doc.<key>` with no
- *  value can be set here (the document value map). */
-function BoundData({
-  host,
-  names,
-  bindings,
-}: {
-  host: BundleHost;
-  names: string[];
-  bindings: Bindings;
-}): ReactElement | null {
-  const { t } = useStrings();
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [note, setNote] = useState<string | null>(null);
-  if (names.length === 0) return null;
-  const docKey = (name: string) => {
-    const k = name.slice(4);
-    return name.startsWith("doc.") && k !== "title" && k !== "pages" ? k : null;
-  };
-  const save = async (key: string, value: string) => {
-    const current = await readDocumentValues(host);
-    const out = await writeDocumentValues(host, { ...current, [key]: value });
-    setNote(
-      out.applied
-        ? null
-        : t(S.boundNotSaved, { reason: out.reason ?? t(S.refused) }),
-    );
-  };
-  return (
-    <div data-web-bound>
-      {/* Part of the Variables section: the {{doc.…}}, {{frame.…}} and
-          {{data.…}} names the draft uses, and their values. */}
-      <div
-        style={{
-          ...mutedNote,
-          margin: `${space[2]} 0 ${space[1]}`,
-        }}
-      >
-        {t(S.fromDocumentAndData)}
-      </div>
-      {names.map((name) => {
-        const value = bindings.vars[name];
-        const key = docKey(name);
-        return (
-          <div key={name} data-web-bound-row={name} style={optionRow}>
-            <code
-              style={{
-                font: `11px ${font.mono}`,
-                width: 120,
-                overflow: "hidden",
-              }}
-            >
-              {name}
-            </code>
-            {key !== null ? (
-              <>
-                <input
-                  data-web-bound-input={name}
-                  aria-label={t(S.documentValue, { key })}
-                  value={values[name] ?? value ?? ""}
-                  onChange={(e) =>
-                    setValues({ ...values, [name]: e.target.value })
-                  }
-                  style={{ ...field, flex: 1 }}
-                />
-                <button
-                  type="button"
-                  data-web-bound-set={name}
-                  onClick={() => void save(key, values[name] ?? value ?? "")}
-                  style={{
-                    font: `500 11px ${font.sans}`,
-                    color: "var(--pg-fg)",
-                    background: "var(--pg-bg)",
-                    border: "1px solid var(--pg-border)",
-                    borderRadius: radius.sm,
-                    padding: "2px 6px",
-                    cursor: "pointer",
-                  }}
-                >
-                  {t(S.set)}
-                </button>
-              </>
-            ) : (
-              <span
-                data-web-bound-value={name}
-                style={
-                  value === undefined
-                    ? mutedNote
-                    : { font: `12px ${font.sans}` }
-                }
-              >
-                {value === undefined ? t(S.noValue) : value}
-              </span>
-            )}
-          </div>
-        );
-      })}
-      <About>{t(S.boundAbout)}</About>
-      {note && (
-        <span
-          data-web-bound-note
-          role="alert"
-          style={{ ...mutedNote, color: "var(--status-error)" }}
-        >
-          {note}
-        </span>
-      )}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------- the editor
 
 interface SourceEditorProps {
@@ -1017,6 +793,9 @@ interface SourceEditorProps {
   fontFamilies: string[];
   /** Reports a successful save so the owner's persisted state tracks. */
   onPersisted(next: WebFrameSource): void;
+  /** The tab shown, and a choice of another. */
+  tab: SourceTab;
+  onTab(tab: SourceTab): void;
 }
 
 /**
@@ -1053,6 +832,8 @@ function SourceEditor({
   session,
   fontFamilies,
   onPersisted,
+  tab,
+  onTab,
 }: SourceEditorProps): ReactElement {
   const { t } = useStrings();
   // The DRAFT is what the editors bind — it never touches the document
@@ -1082,14 +863,9 @@ function SourceEditor({
   );
   // Why the last save was refused (shown beside the save button).
   const [saveError, setSaveError] = useState<string | null>(null);
-  // ADR-020 readout — the last render/flow/bake outcome, read through a
-  // subscription (module state read during render is computed once by the
-  // React Compiler, ADR 229).
-  const report = useSyncExternalStore(
-    subscribeRenderReport,
-    lastRenderReport,
-    lastRenderReport,
-  );
+  // A save went through: the header offers the publication rendering.
+  const [saved, setSaved] = useState(false);
+  const page = useFramePage(host, id);
   const preview = useDebouncedValue(draft, PREVIEW_DEBOUNCE_MS);
   // Preview = canvas: the preview lays out at the frame's content size,
   // the box the engine lays out in. Re-read when the frame is resized (the
@@ -1216,6 +992,7 @@ function SourceEditor({
           reason: reason ?? t(S.documentRefused),
         });
         setSaveError(message);
+        setSaved(false);
         host.diagnostics.set(`${sourceKey}#save`, [
           { severity: "error", message, source: "save" },
         ]);
@@ -1224,8 +1001,17 @@ function SourceEditor({
       setSaveError(null);
       host.diagnostics.set(`${sourceKey}#save`, []);
       setPersisted(next);
+      setSaved(true);
       onPersisted(next);
     });
+  };
+
+  // Revert: the draft goes, the saved version is what the panel edits.
+  const revert = () => {
+    setDraft(persisted);
+    setSaveError(null);
+    setSaved(false);
+    host.diagnostics.set(`${sourceKey}#save`, []);
   };
 
   // Seed the draft from a starter template — replaces html/css, keeps
@@ -1320,654 +1106,386 @@ function SourceEditor({
     selectRange(el, entry.sourceStart, entry.sourceEnd);
   };
 
-  // §6.2 slice — the panel-edited variables map. Rows render in entry
-  // order; a key rename rebuilds the object (a rename ONTO an existing
-  // key keeps the later entry — Object.fromEntries semantics, fine for
-  // a hand-edited map). Removing the last row drops `vars` entirely,
-  // which DISABLES the pass (placeholders then stay verbatim and stop
-  // warning — the documented opt-in seam).
-  const varEntries = Object.entries(draft.vars ?? {});
-  const setVarEntries = (entries: Array<[string, string]>) => {
-    setDraft((d) => {
-      const next = { ...d };
-      if (entries.length === 0) delete next.vars;
-      else next.vars = Object.fromEntries(entries);
-      return next;
-    });
-  };
-
   const CodeEditor = lane.CodeEditor;
-  // The preview IFRAME takes the frame's content size — an iframe's element
-  // size IS the CSS viewport its content lays out (and media-queries)
-  // against, so the preview breaks lines where the canvas does. Without
-  // geometry (a host that answers none) it falls back to the panel width.
-  const viewportWidth = frameSize?.width;
+  const tabs = useId();
 
   return (
     <div
       data-web-panel="source"
       data-web-editor-lane={lane.native ? "widget" : "textarea"}
       style={{
-        padding: space[3],
+        padding: `0 ${space[3]} ${space[3]}`,
         display: "flex",
         flexDirection: "column",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "baseline",
-          justifyContent: "space-between",
-        }}
-      >
-        <div style={{ ...kicker, marginTop: 0 }}>HTML</div>
-        {/* Paste-HTML ingest affordance: reads the K-6 system clipboard
-            when wired, else opens the paste box — either way the markup
-            is SANITIZED before it seeds the source (§6.1). */}
-        <button
-          type="button"
-          data-web-paste
-          disabled={locked}
-          onClick={pasteFromClipboard}
-          title={
-            clipboardAvailable(host)
-              ? t(S.readClipboard)
-              : t(S.pasteAndSanitize)
-          }
-          style={{
-            font: `500 10px ${font.sans}`,
-            color: "var(--pg-fg)",
-            background: "var(--pg-bg)",
-            border: "1px solid var(--pg-border)",
-            borderRadius: radius.sm,
-            padding: "2px 8px",
-            cursor: "pointer",
-          }}
-        >
-          {t(S.pasteHtml)}
-        </button>
-      </div>
-      {pasteOpen && (
-        <div data-web-paste-box style={{ margin: `0 0 ${space[1]}` }}>
-          <textarea
-            data-web-paste-input
-            autoFocus
-            spellCheck={false}
-            placeholder={t(S.pastePlaceholder)}
-            aria-label={t(S.pasteAria)}
-            onPaste={(e) => {
-              const text =
-                e.clipboardData.getData("text/html") ||
-                e.clipboardData.getData("text/plain");
-              if (text) {
-                e.preventDefault();
-                ingestInto(text);
-              }
-            }}
-            style={{
-              width: "100%",
-              minHeight: 56,
-              resize: "vertical",
-              font: `11px/1.5 ${font.mono}`,
-              color: "var(--pg-fg)",
-              background: "var(--pg-bg)",
-              border: "1px dashed var(--pg-border)",
-              borderRadius: radius.sm,
-              padding: space[2],
-              boxSizing: "border-box",
-            }}
-          />
-        </div>
-      )}
-      {ingestNote && (
-        <p
-          data-web-ingest-note
-          style={{ margin: `0 0 ${space[1]}`, ...mutedNote }}
-        >
-          {ingestNote}
-        </p>
-      )}
-      {locked && (
-        <p data-web-locked style={{ margin: `0 0 ${space[1]}`, ...mutedNote }}>
-          {t(S.lockedNote)}
-        </p>
-      )}
-      <div data-web-html>
-        {lane.native ? (
-          <CodeEditor
-            language="html"
-            value={draft.html}
-            onChange={(html) => setDraft({ ...draft, html })}
-            diagnostics={htmlGutter}
-            readOnly={locked}
-            minHeight={96}
-            ariaLabel={t(S.htmlAria)}
-          />
-        ) : (
-          // Fallback lane — render the bundle's own textarea with a ref
-          // so "Find in source" can drive its caret.
-          <FallbackCodeEditor
-            ref={htmlTextareaRef}
-            language="html"
-            value={draft.html}
-            onChange={(html) => setDraft({ ...draft, html })}
-            diagnostics={htmlGutter}
-            readOnly={locked}
-            minHeight={96}
-            ariaLabel={t(S.htmlAria)}
-          />
-        )}
-      </div>
-      {/* Web ADR 416 — the sample data beside the source. */}
-      <SampleData
-        html={draft.html}
-        css={draft.css}
-        vars={draft.vars}
-        onAdd={(name) =>
-          setVarEntries([...varEntries, [name, ""]] as Array<[string, string]>)
-        }
+      <SourceHeader
+        page={page}
+        savedHtml={persisted.html}
+        dirty={dirty}
+        saveError={saveError}
+        saved={saved}
+        onSave={commit}
+        onRevert={revert}
+        onShowRendering={() => onTab("check")}
       />
-      {/* Find in source — the markup's opening tags (the pure `tagOutline`
-          scan); clicking one selects its source range in the editor and
-          outlines the element's painted box on the canvas; a press on the
-          canvas inside the frame marks its tag here. */}
-      {outline.length > 0 && (
-        <Disclosure
-          summary={t(lane.native ? S.tags : S.findInSource, {
-            count: `(${outline.length})`,
-          })}
-          data-web-outline
-          style={{ margin: `${space[1]} 0 0` }}
-          summaryStyle={disclosureKicker}
-        >
-          <ul
-            style={{
-              listStyle: "none",
-              margin: `${space[1]} 0 0`,
-              padding: 0,
-              display: "flex",
-              flexWrap: "wrap",
-              gap: space[1],
-            }}
-          >
-            {outline.map((entry, i) => (
-              <li key={i}>
-                <button
-                  type="button"
-                  data-web-outline-tag={entry.tag}
-                  data-web-outline-line={entry.line}
-                  data-web-outline-active={activeTag === i ? "true" : undefined}
-                  onClick={() => findInSource(entry, i)}
-                  title={
-                    lane.native
-                      ? t(S.outlineOnCanvas, {
-                          tag: entry.tag,
-                          line: entry.line,
-                        })
-                      : t(S.selectAtLine, { tag: entry.tag, line: entry.line })
-                  }
-                  style={{
-                    font: `11px ${font.mono}`,
-                    color: "var(--pg-fg)",
-                    background: lane.native ? "transparent" : "var(--pg-bg)",
-                    border: `1px solid ${activeTag === i ? "var(--pg-primary)" : "var(--pg-border)"}`,
-                    borderRadius: radius.sm,
-                    padding: "1px 6px",
-                    cursor: "pointer",
-                  }}
-                >
-                  {/* The host editor can't take a selection, so there the
-                      chip reads as a line label: the tag and its line. */}
-                  {entry.tag}
-                  <span style={{ color: "var(--pg-muted-fg)" }}>
-                    {lane.native
-                      ? t(S.lineSuffix, { line: entry.line })
-                      : `:${entry.line}`}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {lane.native && (
-            <p
-              data-web-outline-hint
-              style={{ margin: `${space[1]} 0 0`, ...mutedNote }}
-            >
-              {t(S.outlineHint)}
-            </p>
-          )}
-          {highlightNote && (
-            <p
-              data-web-outline-note
-              style={{ margin: `${space[1]} 0 0`, ...mutedNote }}
-            >
-              {highlightNote}
-            </p>
-          )}
-        </Disclosure>
-      )}
-      <ElementInspector
-        html={draft.html}
-        css={draft.css}
-        outline={outline}
-        index={activeTag}
-        boxes={activeBoxes}
-        diagnostics={diagnostics}
-        onShowInSource={(i) => {
-          const entry = outline[i];
-          if (entry) findInSource(entry, i);
-        }}
-      />
-      <div style={kicker}>CSS</div>
-      <div data-web-css>
-        <CodeEditor
-          language="css"
-          value={draft.css}
-          onChange={(css) => setDraft({ ...draft, css })}
-          readOnly={locked}
-          minHeight={72}
-          ariaLabel={t(S.cssAria)}
-        />
-      </div>
-      {/* Replace the draft's HTML/CSS with a vetted starter (keeps the
-          current frame options). A draft edit — the explicit save still
-          commits it. */}
-      <Disclosure
-        summary={t(S.replaceWithTemplate)}
-        data-web-template-replace
-        style={{ margin: `${space[1]} 0 0` }}
-        summaryStyle={disclosureKicker}
+      <TabList
+        label={t(S.tabsLabel)}
+        data-web-tabs
+        style={{ display: "flex", gap: space[1], margin: `0 0 ${space[2]}` }}
       >
-        <TemplatePicker onSeed={seedTemplate} />
-      </Disclosure>
-      <div style={kicker}>{t(S.options)}</div>
-      <label style={optionRow}>
-        {t(S.media)}
-        <select
-          data-web-media
-          value={draft.options.media}
-          onChange={(e) =>
-            setDraft({
-              ...draft,
-              options: {
-                ...draft.options,
-                media: e.target.value as "print" | "screen",
-              },
-            })
-          }
-          style={field}
-        >
-          <option value="print">{t(S.print)}</option>
-          <option value="screen">{t(S.screen)}</option>
-        </select>
-        <span data-web-media-note style={rowNote}>
-          {t(S.mediaNote, { media: draft.options.media })}
-        </span>
-      </label>
-      <label style={optionRow}>
-        {t(S.overflow)}
-        {/* What the canvas does with content taller than the frame —
-            overflow.ts; the canvas re-renders on save. */}
-        <select
-          data-web-overflow
-          value={draft.options.overflow}
-          onChange={(e) =>
-            setDraft({
-              ...draft,
-              options: {
-                ...draft.options,
-                overflow: normalizeOverflow(e.target.value),
-              },
-            })
-          }
-          style={field}
-        >
-          {OVERFLOW_POLICIES.map((p) => (
-            <option key={p} value={p}>
-              {t(OVERFLOW_LABEL[p])}
-            </option>
-          ))}
-        </select>
-        <span data-web-overflow-note style={rowNote}>
-          {t(OVERFLOW_NOTE[draft.options.overflow])}
-        </span>
-      </label>
-      <div style={kicker}>{t(S.variables)}</div>
-      {/* §6.2 — the DETERMINISTIC template slice: {{name}} substitution
-          plus a closed whitelist of pure filters, applied between the
-          source and the preview, and before every canvas render (the
-          persisted vars map). NOT a scripting surface: a Boa-powered
-          transform lane (W-08) is not built, and this panel never
-          pretends otherwise. */}
-      {varEntries.map(([name, value], i) => (
-        <div key={i} data-web-var-row style={optionRow}>
-          <input
-            data-web-var-name
-            value={name}
-            aria-label={t(S.variableName, { n: i + 1 })}
-            onChange={(e) => {
-              const entries = varEntries.slice() as Array<[string, string]>;
-              entries[i] = [e.target.value, value];
-              setVarEntries(entries);
-            }}
-            style={{
-              ...field,
-              width: 96,
-              fontFamily: font.mono,
-            }}
-          />
-          <input
-            data-web-var-value
-            value={value}
-            aria-label={t(S.variableValue, { n: i + 1 })}
-            onChange={(e) => {
-              const entries = varEntries.slice() as Array<[string, string]>;
-              entries[i] = [name, e.target.value];
-              setVarEntries(entries);
-            }}
-            style={{ ...field, flex: 1 }}
-          />
-          <button
-            type="button"
-            data-web-var-remove
-            aria-label={t(S.removeVariable, { name })}
-            onClick={() =>
-              setVarEntries(
-                varEntries.filter((_, j) => j !== i) as Array<[string, string]>,
-              )
-            }
+        {SOURCE_TABS.map((id) => (
+          <Tab
+            key={id}
+            id={`${tabs}-${id}`}
+            selected={tab === id}
+            aria-controls={`${tabs}-${id}-panel`}
+            data-web-tab={id}
+            onClick={() => onTab(id)}
             style={{
               font: `500 11px ${font.sans}`,
+              color: "var(--pg-fg)",
+              background: tab === id ? "var(--pg-muted)" : "transparent",
+              border: "1px solid var(--pg-border)",
+              borderRadius: radius.sm,
+              padding: "3px 10px",
+              cursor: "pointer",
+            }}
+          >
+            {t(SOURCE_TAB_LABEL[id])}
+          </Tab>
+        ))}
+      </TabList>
+      <TabPanel
+        selected={tab === "code"}
+        id={`${tabs}-code-panel`}
+        labelledBy={`${tabs}-code`}
+        data-web-tab-panel="code"
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "baseline",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ ...kicker, marginTop: 0 }}>HTML</div>
+          {/* Paste-HTML ingest affordance: reads the K-6 system clipboard
+            when wired, else opens the paste box — either way the markup
+            is SANITIZED before it seeds the source (§6.1). */}
+          <button
+            type="button"
+            data-web-paste
+            disabled={locked}
+            onClick={pasteFromClipboard}
+            title={
+              clipboardAvailable(host)
+                ? t(S.readClipboard)
+                : t(S.pasteAndSanitize)
+            }
+            style={{
+              font: `500 10px ${font.sans}`,
               color: "var(--pg-fg)",
               background: "var(--pg-bg)",
               border: "1px solid var(--pg-border)",
               borderRadius: radius.sm,
-              padding: "2px 6px",
+              padding: "2px 8px",
               cursor: "pointer",
             }}
           >
-            ×
+            {t(S.pasteHtml)}
           </button>
         </div>
-      ))}
-      <div style={optionRow}>
-        <button
-          type="button"
-          data-web-var-add
-          onClick={() => {
-            const used = new Set(varEntries.map(([k]) => k));
-            let n = varEntries.length + 1;
-            while (used.has(`var${n}`)) n += 1;
-            setVarEntries([...varEntries, [`var${n}`, ""]] as Array<
-              [string, string]
-            >);
-          }}
-          style={{
-            font: `500 11px ${font.sans}`,
-            color: "var(--pg-fg)",
-            background: "var(--pg-bg)",
-            border: "1px solid var(--pg-border)",
-            borderRadius: radius.sm,
-            padding: "2px 8px",
-            cursor: "pointer",
-          }}
-        >
-          {t(S.addVariable)}
-        </button>
-        <span style={rowNote}>
-          {t(S.variableHint, { example: "{{name}}" })}
-        </span>
-        <About>
-          {t(S.filterAbout, {
-            example: "{{name | upper}}",
-            filters: TEMPLATE_FILTERS.join(", "),
-          })}
-        </About>
-      </div>
-      <BoundData host={host} names={boundNamesIn(draft)} bindings={bindings} />
-      <div style={kicker} data-web-preview-kind="browser">
-        {t(S.browserPreview)}
-      </div>
-      <p style={{ margin: `0 0 ${space[1]}`, ...mutedNote }}>
-        {t(S.browserPreviewNote)}
-      </p>
-      {/* Font badge: W1 honesty + the W-06 flip. When the asset store
-          serves a used family's BYTES, the panel composes a real
-          `@font-face` (object URL) into the srcdoc and the badge flips
-          to "document fonts shown" for those families. While any used
-          family is still a browser substitute (no bytes served, or a
-          family missing from the document) the honest substitution
-          badge stays. `data-badge-state` exposes which for tests. */}
-      {badge.show && (
-        <div
-          data-web-font-badge
-          data-badge-severity={badge.severity}
-          data-badge-state={badge.state}
-          role="note"
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            gap: space[2],
-            margin: `0 0 ${space[1]}`,
-            padding: "4px 8px",
-            font: `10px/1.5 ${font.sans}`,
-            color: "var(--pg-fg)",
-            background: "var(--pg-muted)",
-            border: "1px solid var(--pg-border)",
-            borderRadius: radius.sm,
-          }}
-        >
-          <span
-            aria-hidden
-            style={{
-              width: 7,
-              height: 7,
-              flex: "none",
-              borderRadius: radius.full,
-              background:
-                badge.severity === "review"
-                  ? "var(--status-review)"
-                  : badge.state === "shown"
-                    ? "var(--status-approved)"
-                    : "var(--status-info)",
-              transform: "translateY(1px)",
-            }}
-          />
-          {badge.state === "shown" ? (
-            <span>
-              {badge.shown.length > 0
-                ? t(S.fontsShownList, { families: badge.shown.join(", ") })
-                : t(S.fontsShown)}
-            </span>
+        {pasteOpen && (
+          <div data-web-paste-box style={{ margin: `0 0 ${space[1]}` }}>
+            <textarea
+              data-web-paste-input
+              autoFocus
+              spellCheck={false}
+              placeholder={t(S.pastePlaceholder)}
+              aria-label={t(S.pasteAria)}
+              onPaste={(e) => {
+                const text =
+                  e.clipboardData.getData("text/html") ||
+                  e.clipboardData.getData("text/plain");
+                if (text) {
+                  e.preventDefault();
+                  ingestInto(text);
+                }
+              }}
+              style={{
+                width: "100%",
+                minHeight: 56,
+                resize: "vertical",
+                font: `11px/1.5 ${font.mono}`,
+                color: "var(--pg-fg)",
+                background: "var(--pg-bg)",
+                border: "1px dashed var(--pg-border)",
+                borderRadius: radius.sm,
+                padding: space[2],
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+        )}
+        {ingestNote && (
+          <p
+            data-web-ingest-note
+            style={{ margin: `0 0 ${space[1]}`, ...mutedNote }}
+          >
+            {ingestNote}
+          </p>
+        )}
+        {locked && (
+          <p
+            data-web-locked
+            style={{ margin: `0 0 ${space[1]}`, ...mutedNote }}
+          >
+            {t(S.lockedNote)}
+          </p>
+        )}
+        <div data-web-html>
+          {lane.native ? (
+            <CodeEditor
+              language="html"
+              value={draft.html}
+              onChange={(html) => setDraft({ ...draft, html })}
+              diagnostics={htmlGutter}
+              readOnly={locked}
+              minHeight={96}
+              ariaLabel={t(S.htmlAria)}
+            />
           ) : (
-            <span
-              title={
-                badge.shown.length > 0
-                  ? t(S.fromDocument, { families: badge.shown.join(", ") })
-                  : undefined
-              }
-            >
-              {t(S.fontsSubstituted)}
-              {badge.unregistered.length > 0
-                ? t(S.notInDocument, {
-                    families: badge.unregistered.join(", "),
-                  })
-                : ""}
-            </span>
+            // Fallback lane — render the bundle's own textarea with a ref
+            // so "Find in source" can drive its caret.
+            <FallbackCodeEditor
+              ref={htmlTextareaRef}
+              language="html"
+              value={draft.html}
+              onChange={(html) => setDraft({ ...draft, html })}
+              diagnostics={htmlGutter}
+              readOnly={locked}
+              minHeight={96}
+              ariaLabel={t(S.htmlAria)}
+            />
           )}
         </div>
-      )}
-      {/* sandbox="" — no scripts, no same-origin: §6.1, page JS never
-          runs. Paper-white ground: the preview shows CONTENT, and
-          content colours stay literal by design. The stage scrolls
-          horizontally when a declared viewport is wider than the
-          panel. */}
-      <div
-        data-web-preview-stage
-        style={{ overflow: viewportWidth ? "auto" : "visible", maxHeight: 420 }}
-      >
-        <iframe
-          data-web-preview
-          title={t(S.previewTitle)}
-          sandbox=""
-          // Trusted HTML, and the same object while the markup is the
-          // same: a new one would navigate the preview (`trustedPreview`).
-          srcDoc={trustedPreview(srcdoc)}
-          style={{
-            width: viewportWidth ? `${viewportWidth}px` : "100%",
-            height: frameSize ? `${frameSize.height}px` : 180,
-            background: "#ffffff",
-            border: "1px solid var(--pg-border)",
-            borderRadius: radius.sm,
-          }}
-        />
-      </div>
-      {/* The preview is the browser's rendering at the frame's size; the
-          canvas is the engine's, re-rendered when the saved source or the
-          frame's size changes (auto-render.ts). What still differs is said. */}
-      <p
-        data-web-preview-note
-        style={{ margin: `${space[1]} 0 0`, ...mutedNote }}
-      >
-        {t(S.previewNote)}
-      </p>
-      <About>{t(S.previewAbout)}</About>
-      {/* Persistence is EXPLICIT: one undoable metadata mutation per
-          save, never a side effect of typing (the preview above
-          refreshes live; the document does not). */}
-      <div
-        data-web-commit-row
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: space[2],
-          margin: `${space[2]} 0 0`,
-        }}
-      >
-        <button
-          type="button"
-          data-web-commit
-          disabled={!dirty}
-          onClick={commit}
-          title={dirty ? undefined : t(S.nothingToSave)}
-          style={{
-            ...primaryButton,
-            padding: "4px 12px",
-            cursor: dirty ? "pointer" : "default",
-            opacity: dirty ? 1 : 0.5,
-          }}
-        >
-          {t(S.saveToDocument)}
-        </button>
-        <span data-web-dirty={dirty ? "true" : "false"} style={mutedNote}>
-          {dirty ? t(S.unsavedEdits) : t(S.savedToDocument)}
-        </span>
-        {saveError && (
-          <span
-            data-web-save-error
-            role="alert"
-            style={{ ...rowNote, color: "var(--status-error)" }}
+        {/* Find in source — the markup's opening tags (the pure `tagOutline`
+          scan); clicking one selects its source range in the editor and
+          outlines the element's painted box on the canvas; a press on the
+          canvas inside the frame marks its tag here. */}
+        {outline.length > 0 && (
+          <Disclosure
+            summary={t(lane.native ? S.tags : S.findInSource, {
+              count: `(${outline.length})`,
+            })}
+            data-web-outline
+            style={{ margin: `${space[1]} 0 0` }}
+            summaryStyle={disclosureKicker}
           >
-            {saveError}
-          </span>
-        )}
-      </div>
-      <PublicationNotes css={draft.css} diagnostics={diagnostics} />
-      {diagnostics.length > 0 && (
-        <>
-          <div style={kicker}>{t(S.diagnostics)}</div>
-          <ul
-            data-web-diagnostics
-            style={{ listStyle: "none", margin: 0, padding: 0 }}
-          >
-            {diagnostics.map((d, i) => (
-              <li
-                key={i}
-                style={{
-                  display: "flex",
-                  alignItems: "baseline",
-                  gap: space[2],
-                  font: `11px/1.6 ${font.mono}`,
-                  color: "var(--pg-fg)",
-                }}
-              >
-                <span
-                  aria-hidden
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: radius.full,
-                    background: DOT[d.severity],
-                    flex: "none",
-                    transform: "translateY(-1px)",
-                  }}
-                />
-                <span>
-                  {d.line !== undefined ? `${d.line}: ` : ""}
-                  {d.message}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {(() => {
-        // ADR-020 readout — the last render/flow/bake outcome, previously
-        // visible only in the log + Problems lane. Honest numbers straight
-        // from the command outcome: frames submitted, the flow's overset
-        // flag, the bake's deferred-kind counts.
-        if (!report) return null;
-        const OP_LABEL: Record<string, string> = {
-          renderFrame: t(S.opRenderFrame),
-          renderFlow: t(S.opRenderFlow),
-          bake: t(S.opBake),
-        };
-        const deferredLine = formatDeferred(report.deferred);
-        return (
-          <>
-            <div style={kicker} data-web-render-kind="publication">
-              {t(S.publicationRendering)} · {t(S.flowAndRender)}
-            </div>
-            <div
-              data-web-render-report={report.op}
+            <ul
               style={{
-                font: `11px/1.6 ${font.mono}`,
-                color: "var(--pg-fg)",
+                listStyle: "none",
+                margin: `${space[1]} 0 0`,
+                padding: 0,
+                display: "flex",
+                flexWrap: "wrap",
+                gap: space[1],
               }}
             >
-              <div>
-                {OP_LABEL[report.op] ?? report.op} #{report.seq} —{" "}
-                {report.rendered
-                  ? t(report.op === "bake" ? S.nativeItems : S.frames, {
-                      count: report.submitted,
-                    })
-                  : t(S.engineNotLoaded)}
-                {report.overset === true && (
-                  <span
-                    data-web-overset
-                    style={{ color: "var(--status-review)" }}
+              {outline.map((entry, i) => (
+                <li key={i}>
+                  <button
+                    type="button"
+                    data-web-outline-tag={entry.tag}
+                    data-web-outline-line={entry.line}
+                    data-web-outline-active={
+                      activeTag === i ? "true" : undefined
+                    }
+                    onClick={() => findInSource(entry, i)}
+                    title={
+                      lane.native
+                        ? t(S.outlineOnCanvas, {
+                            tag: entry.tag,
+                            line: entry.line,
+                          })
+                        : t(S.selectAtLine, {
+                            tag: entry.tag,
+                            line: entry.line,
+                          })
+                    }
+                    style={{
+                      font: `11px ${font.mono}`,
+                      color: "var(--pg-fg)",
+                      background: lane.native ? "transparent" : "var(--pg-bg)",
+                      border: `1px solid ${activeTag === i ? "var(--pg-primary)" : "var(--pg-border)"}`,
+                      borderRadius: radius.sm,
+                      padding: "1px 6px",
+                      cursor: "pointer",
+                    }}
                   >
-                    {" "}
-                    · {t(S.overset)}
-                  </span>
-                )}
-                {report.overset === false && ` · ${t(S.fits)}`}
-              </div>
-              {deferredLine && (
-                <div data-web-deferred style={{ color: "var(--pg-muted-fg)" }}>
-                  {t(S.deferred, { list: deferredLine })}
-                </div>
-              )}
-              {report.messages.map((m, i) => (
-                <div key={i} style={{ color: "var(--pg-muted-fg)" }}>
-                  {m}
-                </div>
+                    {/* The host editor can't take a selection, so there the
+                      chip reads as a line label: the tag and its line. */}
+                    {entry.tag}
+                    <span style={{ color: "var(--pg-muted-fg)" }}>
+                      {lane.native
+                        ? t(S.lineSuffix, { line: entry.line })
+                        : `:${entry.line}`}
+                    </span>
+                  </button>
+                </li>
               ))}
-            </div>
-          </>
-        );
-      })()}
+            </ul>
+            {lane.native && (
+              <p
+                data-web-outline-hint
+                style={{ margin: `${space[1]} 0 0`, ...mutedNote }}
+              >
+                {t(S.outlineHint)}
+              </p>
+            )}
+            {highlightNote && (
+              <p
+                data-web-outline-note
+                style={{ margin: `${space[1]} 0 0`, ...mutedNote }}
+              >
+                {highlightNote}
+              </p>
+            )}
+          </Disclosure>
+        )}
+        <ElementInspector
+          html={draft.html}
+          css={draft.css}
+          outline={outline}
+          index={activeTag}
+          boxes={activeBoxes}
+          diagnostics={diagnostics}
+          onShowInSource={(i) => {
+            const entry = outline[i];
+            if (entry) findInSource(entry, i);
+          }}
+        />
+        <Disclosure
+          summary={t(S.cssRules, { count: cssRuleCount(draft.css) })}
+          defaultOpen
+          data-web-css-fold
+          style={{ margin: `${space[2]} 0 0` }}
+          summaryStyle={disclosureKicker}
+        >
+          <div data-web-css>
+            <CodeEditor
+              language="css"
+              value={draft.css}
+              onChange={(css) => setDraft({ ...draft, css })}
+              readOnly={locked}
+              minHeight={72}
+              ariaLabel={t(S.cssAria)}
+            />
+          </div>
+        </Disclosure>
+        {/* Replace the draft's HTML/CSS with a vetted starter (keeps the
+          current frame options). A draft edit — the explicit save still
+          commits it. */}
+        <Disclosure
+          summary={t(S.replaceWithTemplate)}
+          data-web-template-replace
+          style={{ margin: `${space[1]} 0 0` }}
+          summaryStyle={disclosureKicker}
+        >
+          <TemplatePicker onSeed={seedTemplate} />
+        </Disclosure>
+      </TabPanel>
+      <TabPanel
+        selected={tab === "inputs"}
+        id={`${tabs}-inputs-panel`}
+        labelledBy={`${tabs}-inputs`}
+        data-web-tab-panel="inputs"
+      >
+        <SourceInputs
+          host={host}
+          draft={draft}
+          bindings={bindings}
+          onDraft={setDraft}
+        />
+      </TabPanel>
+      <TabPanel
+        selected={tab === "layout"}
+        id={`${tabs}-layout-panel`}
+        labelledBy={`${tabs}-layout`}
+        data-web-tab-panel="layout"
+      >
+        <div style={kicker}>{t(S.options)}</div>
+        <label style={optionRow}>
+          {t(S.media)}
+          <select
+            data-web-media
+            value={draft.options.media}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                options: {
+                  ...draft.options,
+                  media: e.target.value as "print" | "screen",
+                },
+              })
+            }
+            style={field}
+          >
+            <option value="print">{t(S.print)}</option>
+            <option value="screen">{t(S.screen)}</option>
+          </select>
+          <span data-web-media-note style={rowNote}>
+            {t(S.mediaNote, { media: draft.options.media })}
+          </span>
+        </label>
+        <label style={optionRow}>
+          {t(S.overflow)}
+          {/* What the canvas does with content taller than the frame —
+            overflow.ts; the canvas re-renders on save. */}
+          <select
+            data-web-overflow
+            value={draft.options.overflow}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                options: {
+                  ...draft.options,
+                  overflow: normalizeOverflow(e.target.value),
+                },
+              })
+            }
+            style={field}
+          >
+            {OVERFLOW_POLICIES.map((p) => (
+              <option key={p} value={p}>
+                {t(OVERFLOW_LABEL[p])}
+              </option>
+            ))}
+          </select>
+          <span data-web-overflow-note style={rowNote}>
+            {t(OVERFLOW_NOTE[draft.options.overflow])}
+          </span>
+        </label>
+      </TabPanel>
+      <TabPanel
+        selected={tab === "check"}
+        id={`${tabs}-check-panel`}
+        labelledBy={`${tabs}-check`}
+        data-web-tab-panel="check"
+      >
+        <SourceCheck
+          host={host}
+          frameId={asFrameTarget(id)?.id ?? ""}
+          previewing={dirty ? "draft" : "saved"}
+          badge={badge}
+          srcDoc={trustedPreview(srcdoc)}
+          frameSize={frameSize}
+          css={draft.css}
+          diagnostics={diagnostics}
+          page={page}
+        />
+      </TabPanel>
     </div>
   );
 }

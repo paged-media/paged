@@ -24,6 +24,7 @@
 // the bundle produces as the active document, and (optionally) a shell with
 // a file picker that answers the file a spec hands it.
 
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import type {
@@ -49,8 +50,24 @@ const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));
 export const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+/** The editor's text and page doors, played by the spec (the editor owns
+ *  the caret, the camera and the page in view): a caret the spec sets,
+ *  `revealText` that selects the range and turns to the page the ENGINE
+ *  lays it out on (the find reply's page), and the page in view. */
+export interface EditorDoors {
+  /** The text selection (a caret when `start === end`). */
+  selection: { storyId: string; start: number; end: number } | null;
+  setSelection(next: { storyId: string; start: number; end: number }): void;
+  /** The page in view, by id. */
+  activePage: string | null;
+  /** Every reveal, in order. */
+  reveals: Array<{ storyId: string; start: number; end: number }>;
+}
+
 export interface DocHarness {
   h: HeadlessHost;
+  /** The editor's doors, when the harness was asked for them. */
+  editor: EditorDoors | null;
   /** The bundle's own host (its object model). */
   host: BundleHost;
   /** What the next pick answers (the shell's picker), when there is one. */
@@ -64,12 +81,57 @@ export interface DocHarness {
   dispose(): void;
 }
 
+/** The page the engine lays `range` out on: the first rectangle of its
+ *  selection geometry (a caret's too). */
+async function pageOfRange(
+  h: HeadlessHost,
+  range: { storyId: string; start: number; end: number },
+): Promise<string | null> {
+  const reply = (await h.host.editor.client.send({
+    kind: "requestSelectionGeometry",
+    payload: { selection: range },
+  } as never)) as { payload?: { rects?: Array<{ pageId?: string }> } };
+  return reply.payload?.rects?.[0]?.pageId ?? null;
+}
+
+/** Lay every page out, as the editor does while the pages are shown: a
+ *  Word section grows a page at a time as its text is laid out. */
+export async function settlePages(h: HeadlessHost): Promise<string[]> {
+  let last = -1;
+  let ids: string[] = [];
+  for (let i = 0; i < 50; i++) {
+    const pages = (await h.host.document.collection("pages")) as Array<{
+      selfId: string;
+    }>;
+    for (const p of pages)
+      await h.host.editor.client.send({
+        kind: "requestPage",
+        payload: { pageId: p.selfId, lod: "live" },
+      } as never);
+    ids = pages.map((p) => p.selfId);
+    if (ids.length === last) break;
+    last = ids.length;
+  }
+  return ids;
+}
+
+/** A face to lay text out with (the editor's default font): without one
+ *  the engine lays nothing out, and no text has a page. */
+const INTER = new URL(
+  "../../../../../../engine/core/corpus/fonts/Inter.ttf",
+  import.meta.url,
+);
+
 export async function docHost(
-  options: { picker?: boolean } = {},
+  options: { picker?: boolean; editor?: boolean } = {},
 ): Promise<DocHarness> {
   const h = await createHeadlessHost({
     resolveFrom: ENGINE_ANCHOR,
     console: silent,
+    // The editor's doors need laid-out text: the page a range is on.
+    ...(options.editor
+      ? { defaultFont: new Uint8Array(readFileSync(INTER)) }
+      : {}),
   });
   const nextPick: Array<{ name: string; bytes: Uint8Array }> = [];
   const opened: string[] = [];
@@ -82,6 +144,58 @@ export async function docHost(
     pickFile: async () =>
       nextPick.splice(0).map((f) => ({ ...f, mimeType: DOCX_MIME })),
   } as unknown as ShellBackend;
+  const selectionListeners = new Set<() => void>();
+  const pageListeners = new Set<(pageId: string | null) => void>();
+  const editor: EditorDoors | null = options.editor
+    ? {
+        selection: null,
+        activePage: null,
+        reveals: [],
+        setSelection(next) {
+          editor!.selection = next;
+          for (const l of [...selectionListeners]) l();
+        },
+      }
+    : null;
+  const turnTo = (pageId: string | null) => {
+    if (!editor || pageId === editor.activePage) return;
+    editor.activePage = pageId;
+    for (const l of [...pageListeners]) l(pageId);
+  };
+  const editorBackends = editor
+    ? {
+        textSelection: {
+          read: () => editor.selection,
+          subscribe: (l: () => void) => {
+            selectionListeners.add(l);
+            return () => void selectionListeners.delete(l);
+          },
+        },
+        text: {
+          async revealText(
+            range: { storyId: string; start: number; end: number },
+            select: boolean,
+          ) {
+            editor.reveals.push(range);
+            const page = await pageOfRange(h, range);
+            if (page) turnTo(page);
+            if (select) editor.setSelection(range);
+            return true;
+          },
+        },
+        pages: {
+          goToPage: async (pageId: string) => {
+            turnTo(pageId);
+            return true;
+          },
+          activePage: () => editor.activePage,
+          onDidChangeActivePage: (l: (pageId: string | null) => void) => {
+            pageListeners.add(l);
+            return () => void pageListeners.delete(l);
+          },
+        },
+      }
+    : {};
   const handle = createBundleHost(
     () => h.host.editor,
     docBundle.manifest as PluginManifest,
@@ -89,6 +203,7 @@ export async function docHost(
       console: silent,
       onSchemaPanelRegistered: (c) => void schemaPanels.push(c),
       ...(options.picker ? { shell } : {}),
+      ...editorBackends,
       nativeDocument: {
         readModel: async () => null,
         readComposition: async () => null,
@@ -105,6 +220,7 @@ export async function docHost(
   return {
     h,
     host,
+    editor,
     nextPick,
     opened,
     async open(name) {

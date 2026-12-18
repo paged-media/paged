@@ -49,14 +49,19 @@ const PREVIEW_CHARS = 80;
 export function headingLevel(
   styleId: string | null | undefined,
   styleNameById: Map<string, string>,
+  basedOnById?: Map<string, string | null | undefined>,
 ): number | null {
-  if (!styleId) return null;
-  const byId = /Heading\s*(\d+)?$/i.exec(styleId);
-  if (byId) return byId[1] ? Number(byId[1]) : 1;
-  const name = styleNameById.get(styleId);
-  if (!name) return null;
-  const byName = /^heading\s*(\d+)?/i.exec(name.trim());
-  if (byName) return byName[1] ? Number(byName[1]) : 1;
+  // A paragraph with direct formatting gets a style of its own based on
+  // the one it was given ("docx direct format 2", based on Heading 2): the
+  // chain up to the heading style decides (a few steps at most).
+  for (let id = styleId, step = 0; id && step < 8; step++) {
+    const byId = /Heading\s*(\d+)?$/i.exec(id);
+    if (byId) return byId[1] ? Number(byId[1]) : 1;
+    const name = styleNameById.get(id);
+    const byName = name ? /^heading\s*(\d+)?/i.exec(name.trim()) : null;
+    if (byName) return byName[1] ? Number(byName[1]) : 1;
+    id = basedOnById?.get(id) ?? null;
+  }
   return null;
 }
 
@@ -75,6 +80,7 @@ export function styleNameById(ir: LoweredDoc): Map<string, string> {
  *  `OUTLINE_CAP` (the panel says so when `length === OUTLINE_CAP`). */
 export function outlineEntries(ir: LoweredDoc): OutlineEntry[] {
   const names = styleNameById(ir);
+  const basedOn = new Map(ir.styles.map((x) => [x.id, x.basedOn]));
   const out: OutlineEntry[] = [];
   ir.story.blocks.forEach((block, blockIndex) => {
     if (out.length >= OUTLINE_CAP) return;
@@ -87,7 +93,7 @@ export function outlineEntries(ir: LoweredDoc): OutlineEntry[] {
       });
       return;
     }
-    const level = headingLevel(block.paraStyleId, names);
+    const level = headingLevel(block.paraStyleId, names, basedOn);
     if (level != null) {
       out.push({
         kind: "heading",
@@ -107,6 +113,7 @@ export function summarize(ir: LoweredDoc): DocSummary {
   let hyperlinks = 0;
   let headings = 0;
   const names = styleNameById(ir);
+  const basedOn = new Map(ir.styles.map((x) => [x.id, x.basedOn]));
   for (const block of ir.story.blocks) {
     if (block.kind === "table") {
       tables += 1;
@@ -122,7 +129,7 @@ export function summarize(ir: LoweredDoc): DocSummary {
     paragraphs += 1;
     images += block.images?.length ?? 0;
     hyperlinks += block.runs.filter((r) => r.hyperlinkUrl).length;
-    if (headingLevel(block.paraStyleId, names) != null) headings += 1;
+    if (headingLevel(block.paraStyleId, names, basedOn) != null) headings += 1;
   }
   const s = ir.section;
   const pageLine = t(OUTLINE.pageLine, {

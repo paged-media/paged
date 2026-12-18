@@ -704,5 +704,12 @@
   "data.kept.dropped": "Wieder der Text der Daten.",
   "data.kept.failed": "Nicht behalten: {reason}",
   "data.kept.notMade": "die Ausgabe konnte nicht neu erstellt werden: {reason}",
-  "data.kept.changed": "Die Daten haben sich geändert, seit der Text von {field} für {record} behalten wurde („{text}“): Es war „{was}“, jetzt „{now}“. Behalten Sie ihn erneut oder verwenden Sie den Text der Daten."
+  "data.kept.changed": "Die Daten haben sich geändert, seit der Text von {field} für {record} behalten wurde („{text}“): Es war „{was}“, jetzt „{now}“. Behalten Sie ihn erneut oder verwenden Sie den Text der Daten.",
+  "data.workflow.stepOf": "Schritt · {n} von {total}",
+  "data.workflow.stepPicker": "Zu einem Schritt wechseln",
+  "data.workflow.previousStep": "Vorheriger Schritt",
+  "data.workflow.nextStep": "Nächster Schritt",
+  "data.workflow.stateDone": "erledigt",
+  "data.workflow.stateCurrent": "als Nächstes",
+  "data.workflow.stateAttention": "braucht Aufmerksamkeit"
 }

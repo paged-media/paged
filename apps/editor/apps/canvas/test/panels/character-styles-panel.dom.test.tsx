@@ -116,6 +116,46 @@ describe("paged.character-styles: findings", () => {
     ).toEqual({ type: "text", value: h.scene.characterStyle });
   });
 
+  // The held style's range counts story characters: in the second
+  // paragraph a content offset is one more per break before it, and the
+  // style went on the character after the typed one.
+  test("PN-152: in the second paragraph the held style goes on the typed character, not the one after it", async () => {
+    covers("panel:paged.character-styles");
+    const h = await mount();
+    // "Second|" — content 18 (the break after "Hello world" counts one),
+    // story character 17.
+    await h.caret(h.scene.storyId, 18);
+    await h.click(applyItem(h, h.scene.characterStyle));
+    const sel = {
+      storyId: h.scene.storyId,
+      start: 18,
+      end: 18,
+      affinity: false,
+    };
+    await h.act(() =>
+      insertAt(
+        h.client as unknown as CanvasClient,
+        sel as never,
+        "Z",
+        () => {},
+      ),
+    );
+    await h.settle();
+    const style = (a: number, b: number) =>
+      h.get(
+        `storyRange:${h.scene.storyId}@${a}..${b}`,
+        "appliedCharacterStyle",
+      );
+    expect(await style(17, 18)).toEqual({
+      type: "text",
+      value: h.scene.characterStyle,
+    });
+    expect(await style(18, 19)).not.toEqual({
+      type: "text",
+      value: h.scene.characterStyle,
+    });
+  });
+
   // A mixed range showed the "[None]" option, which says no style is
   // applied, when two different ones are. Fixed: it says the selection
   // has more than one style, and no row is marked.

@@ -4920,7 +4920,7 @@
       "source": "modules/doc/packages/doc-bundle/src/panels/references-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "panels/references-panel.tsx",
       "delta": "Six sections → four groups. Open at a section with focus in its first field. Show section number and page range before Apply."
     },
@@ -4933,7 +4933,7 @@
       "source": "modules/doc/packages/doc-bundle/src/word/review.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "word/review.tsx",
       "delta": "Accept / reject by author exists. Split Changes and Comments, add a scope picker with counts and a per-row \"Show in text\" (`viewport.revealText@1` exists)."
     },
@@ -4946,7 +4946,7 @@
       "source": "modules/doc/packages/doc-bundle/src/panels/control-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "panels/control-panel.tsx, word/contribute.ts",
       "delta": "Auto-opens on the caret (L321–332) → respect a pinned panel with an in-place affordance. Fix `Math.max(0, findIndex)` so an unmatched value shows \"Choose a value\"."
     },
@@ -4959,7 +4959,7 @@
       "source": "modules/doc/packages/doc-bundle/src/story/story-map-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "story/story-map-panel.tsx, story/contribute.tsx",
       "delta": "`pageLabel = index+1` → printed folios and frame order. Add All / Overset / Unplaced filters. Folding it into host Stories needs a new door (E)."
     },
@@ -4972,7 +4972,7 @@
       "source": "modules/web/packages/web-bundle/src/panels/web-source-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "web-source-panel.tsx",
       "delta": "Per-frame drafts and Save exist. Add Code / Inputs / Layout / Check tabs and a pinned frame + draft + Save header. Fix the contradictory copy (`browserPreviewNote` vs `previewNote`, L226–243). Verify a failed save keeps the draft."
     },
@@ -4998,7 +4998,7 @@
       "source": "modules/slide/packages/slide-bundle/src/panels/slides-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "src/panels/slides-panel.tsx",
       "delta": "Reserve a fixed action slot, add keyboard Move to…, announce the new ordinal."
     },
@@ -5011,7 +5011,7 @@
       "source": "modules/slide/packages/slide-bundle/src/panels/notes-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "src/panels/notes-panel.tsx",
       "delta": "Commits on blur; failures go to `host.log.warn` only. Keep drafts by slide id, show saved / retry, flush before navigation. Fallback schema panel in activate.ts L875–888."
     },
@@ -5076,7 +5076,7 @@
       "source": "modules/slide/packages/slide-bundle/src/panels/shapes-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "src/panels/shapes-panel.tsx",
       "delta": "`aria-label` uses the raw `prst` (L105–106) → friendly names and aliases. Add drag-to-size and offset repeated inserts."
     },
@@ -5089,7 +5089,7 @@
       "source": "modules/slide/packages/slide-bundle/src/panels/icons-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "src/panels/icons-panel.tsx",
       "delta": "No search. Add name and synonym filtering, the focused icon's name, and an optional target."
     },
@@ -5102,7 +5102,7 @@
       "source": "modules/slide/packages/slide-bundle/src/panels/custom-shows-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "src/panels/custom-shows-panel.tsx",
       "delta": "The row × is titled \"Delete\" (L203–206) → \"Remove from show\". Add titles and thumbnails, and duplicate-name validation with restore."
     },
@@ -5115,7 +5115,7 @@
       "source": "modules/slide/packages/slide-bundle/src/anim/pane.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "src/anim/pane.tsx",
       "delta": "Draggable row with a 90 px timeline (L466–479). Add keyboard selection, a named trigger and a time summary."
     },
@@ -5141,7 +5141,7 @@
       "source": "modules/slide/packages/slide-bundle/src/panels/design-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "src/panels/design-panel.tsx",
       "delta": "Cards apply immediately → preview on the current slide plus \"Apply to whole deck\". Rename \"Presentation themes\"."
     },
@@ -5154,7 +5154,7 @@
       "source": "modules/publish/packages/pdf-bundle/src/vectors/import-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "import-panel.tsx",
       "delta": "`actionable()` counts a filtered subset but lists every message (L72–75). Group Source / Placement / Text, add a preview, dimensions and scale validation."
     },
@@ -5193,7 +5193,7 @@
       "source": "modules/sheet/packages/sheet-bundle/src/panels/workbook-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "workbook-panel.tsx",
       "delta": "Place on page is already open by default. Split prepare / place / style into searchable groups."
     },
@@ -5206,7 +5206,7 @@
       "source": "modules/sheet/packages/sheet-bundle/src/panels/grid-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "grid-panel.tsx",
       "delta": "Switching cells discards the draft, by design (~L366–380). Use one shared bar + in-cell draft, a pending-switch prompt, and Expand (fullscreen via ADR 283)."
     },

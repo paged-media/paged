@@ -33,6 +33,12 @@
 //
 // Each change is one edit of the slide's timing through the engine and one
 // undo step (authoring.ts).
+//
+// Direct Layout 28.10: the list is one keyboard stop (Up and Down choose an
+// effect, Alt with them moves it, and the status names what it now plays
+// after); the selected effect says in words when it starts and ends within
+// its click and which effect comes before it; duration and delay are typed
+// in the host's numeric field; nothing scrolls sideways.
 
 import type {
   BundleHost,
@@ -129,6 +135,9 @@ export function makeAnimationsPanel(
       host.selection.get(),
     );
     const [error, setError] = React.useState<string | null>(null);
+    const [said, setSaid] = React.useState("");
+    const listRef = React.useRef<HTMLOListElement | null>(null);
+    const hintId = React.useId();
 
     React.useEffect(
       () => host.selection.onDidChange((ids) => setSelection(ids)).dispose,
@@ -183,6 +192,45 @@ export function makeAnimationsPanel(
         g.class === cls &&
         (query === "" || g.name.toLowerCase().includes(query.toLowerCase())),
     );
+    /** Up and Down choose an effect; Alt with them moves it, and the
+     *  status names what it now plays after. */
+    const onListKey = (ev: React.KeyboardEvent) => {
+      const at = picked ?? 0;
+      const by = ev.key === "ArrowUp" ? -1 : ev.key === "ArrowDown" ? 1 : 0;
+      if (by === 0 || list.effects.length === 0) return;
+      ev.preventDefault();
+      const to = Math.max(0, Math.min(list.effects.length - 1, at + by));
+      const focusRow = (i: number) =>
+        listRef.current
+          ?.querySelector<HTMLElement>(`[data-animation-row="${i}"]`)
+          ?.focus();
+      if (!ev.altKey) {
+        setPicked(to);
+        focusRow(to);
+        return;
+      }
+      const named = (x: EffectInfo) =>
+        `${x.name} · ${shapeLabel(x.target, page)}`;
+      const moved = list.effects[at];
+      if (!moved || to === at || !moved.editable) return;
+      const rest = list.effects.filter((_, k) => k !== at);
+      const previous = rest[to - 1];
+      void run(
+        deps.authoring.edit(pageId, { kind: "move", from: at, to }),
+      ).then((ok) => {
+        if (!ok) return;
+        setPicked(to);
+        setSaid(
+          previous
+            ? t(ANIM.movedAfter, {
+                name: named(moved),
+                previous: named(previous),
+              })
+            : t(ANIM.movedFirst, { name: named(moved) }),
+        );
+        focusRow(to);
+      });
+    };
     const setTiming = (patch: Record<string, unknown>) =>
       effect &&
       run(
@@ -196,7 +244,12 @@ export function makeAnimationsPanel(
     return (
       <div
         data-animations-panel=""
-        style={{ padding: 8, fontSize: 12, overflowY: "auto" }}
+        style={{
+          padding: 8,
+          fontSize: 12,
+          overflowY: "auto",
+          overflowX: "hidden",
+        }}
       >
         <div
           style={{
@@ -330,7 +383,13 @@ export function makeAnimationsPanel(
               {t(ANIM.none)}
             </div>
           ) : null}
-          <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          <ol
+            ref={listRef}
+            aria-label={t(ANIM.timeline)}
+            aria-describedby={hintId}
+            onKeyDown={onListKey}
+            style={{ listStyle: "none", margin: 0, padding: 0 }}
+          >
             {list.effects.map((e, i) => (
               <EffectRow
                 key={i}
@@ -338,6 +397,7 @@ export function makeAnimationsPanel(
                 all={list.effects}
                 label={shapeLabel(e.target, page)}
                 selected={picked === i}
+                focusable={(picked ?? 0) === i}
                 onPick={() => setPicked(i)}
                 onDrop={(from) =>
                   from !== i &&
@@ -357,10 +417,22 @@ export function makeAnimationsPanel(
               />
             ))}
           </ol>
+          <div id={hintId} style={{ opacity: 0.6, marginTop: 2 }}>
+            {t(ANIM.reorderHint)}
+          </div>
+          <div role="status" data-animations-status="">
+            {said}
+          </div>
         </section>
 
         {effect ? (
           <EffectOptions
+            NumericField={host.widgets.NumericField}
+            previous={(() => {
+              const p =
+                effect.index > 0 ? list.effects[effect.index - 1] : undefined;
+              return p ? `${p.name} · ${shapeLabel(p.target, page)}` : null;
+            })()}
             effect={effect}
             preset={gallery.find(
               (g) =>
@@ -428,6 +500,8 @@ function EffectRow(props: {
   all: readonly EffectInfo[];
   label: string;
   selected: boolean;
+  /** The row the list's one keyboard stop is on. */
+  focusable: boolean;
   onPick(): void;
   onDrop(from: number): void;
   onRetime(patch: { delayMs?: number; durationMs?: number }): void;
@@ -463,6 +537,8 @@ function EffectRow(props: {
       data-animation-row={e.index}
       data-animation-class={e.presetClass}
       aria-selected={props.selected}
+      tabIndex={props.focusable ? 0 : -1}
+      onFocus={props.selected ? undefined : props.onPick}
       draggable
       onDragStart={(ev) =>
         ev.dataTransfer?.setData("text/plain", String(e.index))
@@ -476,7 +552,7 @@ function EffectRow(props: {
       onClick={props.onPick}
       style={{
         display: "grid",
-        gridTemplateColumns: "18px 1fr 90px",
+        gridTemplateColumns: "18px minmax(0, 1fr) 90px",
         gap: 4,
         alignItems: "center",
         padding: "2px 2px",
@@ -556,6 +632,9 @@ function EffectRow(props: {
 
 /** The selected effect's options. */
 function EffectOptions(props: {
+  NumericField: BundleHost["widgets"]["NumericField"];
+  /** The effect before it in the sequence, named; null for the first. */
+  previous: string | null;
   effect: EffectInfo;
   preset: GalleryPreset | undefined;
   page: PageShapes | undefined;
@@ -567,8 +646,17 @@ function EffectOptions(props: {
   onRemove(): void;
 }) {
   const { t } = useStrings();
-  const { effect: e } = props;
+  const { effect: e, NumericField } = props;
   const disabled = !e.editable;
+  const at = (ms: number) => (ms / 1000).toFixed(2);
+  const when =
+    e.clickGroup > 0
+      ? t(ANIM.whenClick, {
+          start: at(e.beginMs),
+          click: e.clickGroup,
+          end: at(e.endMs),
+        })
+      : t(ANIM.whenSlide, { start: at(e.beginMs), end: at(e.endMs) });
   const row = (label: string, control: React.ReactNode) => (
     <label
       style={{
@@ -589,6 +677,18 @@ function EffectOptions(props: {
       <h3 style={{ fontSize: 11, margin: "6px 0", opacity: 0.7 }}>
         {t(ANIM.effectOptions)} · {e.name}
       </h3>
+      <div
+        data-animation-when=""
+        aria-live="polite"
+        style={{ margin: "2px 0" }}
+      >
+        {when}
+      </div>
+      <div data-animation-previous="" style={{ opacity: 0.7, margin: "2px 0" }}>
+        {props.previous
+          ? t(ANIM.previousEffect, { name: props.previous })
+          : t(ANIM.firstEffect)}
+      </div>
       {disabled ? <div style={{ opacity: 0.7 }}>{t(ANIM.readOnly)}</div> : null}
       {props.preset && props.preset.subtypes.length > 1
         ? row(
@@ -624,45 +724,40 @@ function EffectOptions(props: {
       )}
       {row(
         t(ANIM.duration),
-        <input
-          type="number"
-          data-animation-duration=""
-          disabled={disabled}
-          min={0.01}
-          step={0.25}
-          defaultValue={sec(e.durationMs)}
-          key={`d${e.index}:${e.durationMs}`}
-          onBlur={(ev) => {
-            const v = Number(ev.target.value);
-            if (
-              Number.isFinite(v) &&
-              v > 0 &&
-              Math.round(v * 1000) !== e.durationMs
-            )
-              props.onTiming({ durationMs: Math.round(v * 1000) });
-          }}
-        />,
+        <span data-animation-duration="">
+          <NumericField
+            key={`d${e.index}`}
+            value={sec(e.durationMs)}
+            ariaLabel={t(ANIM.duration)}
+            disabled={disabled}
+            min={0.01}
+            step={0.25}
+            precision={2}
+            onCommit={(v) => {
+              const ms = Math.round(v * 1000);
+              if (v > 0 && ms !== e.durationMs)
+                props.onTiming({ durationMs: ms });
+            }}
+          />
+        </span>,
       )}
       {row(
         t(ANIM.delay),
-        <input
-          type="number"
-          data-animation-delay=""
-          disabled={disabled}
-          min={0}
-          step={0.25}
-          defaultValue={sec(e.delayMs)}
-          key={`l${e.index}:${e.delayMs}`}
-          onBlur={(ev) => {
-            const v = Number(ev.target.value);
-            if (
-              Number.isFinite(v) &&
-              v >= 0 &&
-              Math.round(v * 1000) !== e.delayMs
-            )
-              props.onTiming({ delayMs: Math.round(v * 1000) });
-          }}
-        />,
+        <span data-animation-delay="">
+          <NumericField
+            key={`l${e.index}`}
+            value={sec(e.delayMs)}
+            ariaLabel={t(ANIM.delay)}
+            disabled={disabled}
+            min={0}
+            step={0.25}
+            precision={2}
+            onCommit={(v) => {
+              const ms = Math.round(v * 1000);
+              if (v >= 0 && ms !== e.delayMs) props.onTiming({ delayMs: ms });
+            }}
+          />
+        </span>,
       )}
       {row(
         t(ANIM.repeat),

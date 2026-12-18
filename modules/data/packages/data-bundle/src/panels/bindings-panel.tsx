@@ -57,6 +57,7 @@ import type {
   StyleOption,
   SyncStatus,
 } from "../review";
+import { contentToChar, paragraphTexts } from "@paged-media/plugin-sdk";
 import { hasDocumentsDoors } from "../merge-command";
 import { DiagnosticsList } from "./diagnostics";
 import { FormatEditor } from "./format-editor";
@@ -693,25 +694,26 @@ export function makeBindingsPanel(
       if (!caret) return null;
       let end = caret.offset;
       // The paragraph the caret is in: with "one paragraph per record", record
-      // 0 is that paragraph, record 1 the next, and so on. Offsets count run
-      // text only (core: a paragraph break is not a character).
+      // 0 is that paragraph, record 1 the next, and so on. The caret is a
+      // content offset (run bytes and one per paragraph break: `TextCaret`);
+      // the story range counts characters (core: a paragraph break is not a
+      // character).
       let caretParagraph = 0;
       try {
         const story = await host.document.storyContent(caret.storyId);
         if (story) {
-          let at = 0;
-          story.paragraphs.forEach((p, i) => {
-            const len = p.runs.reduce((m, r) => m + [...r.text].length, 0);
-            if (
-              caret!.offset >= at &&
-              caret!.offset <= at + len &&
-              caretParagraph === 0
-            ) {
-              caretParagraph = i;
-            }
-            at += len;
-          });
-          end = at;
+          const texts = paragraphTexts(story);
+          const utf8 = new TextEncoder();
+          let from = 0;
+          caretParagraph = Math.max(
+            0,
+            texts.findIndex((t) => {
+              const to = from + utf8.encode(t).length;
+              from = to + 1;
+              return caret!.offset <= to;
+            }),
+          );
+          end = contentToChar(texts, Number.MAX_SAFE_INTEGER);
         }
       } catch {
         // no story read: the range ends at the caret

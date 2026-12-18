@@ -48,6 +48,7 @@
 // Find & Replace for every text document); the Word keys below only name
 // them (`WORD_HOST_KEYS`).
 
+import type { ReferenceRequestType } from "../panels/references-request.js";
 import type {
   BundleHost,
   TextPropertyRead,
@@ -267,6 +268,10 @@ export interface WordCommandState {
   /** Doc ADR 611 — the open Word document's sections and masters, for the
    *  header and footer commands; `null` for any other document. */
   structure?: () => WordStructure | null;
+  /** Direct Layout 26.03 — open the References panel on a reference type
+   *  (a note pins the caret); false where no panel can open, and the
+   *  command does Word's direct insert instead. */
+  openReferences?: (type: ReferenceRequestType) => boolean;
 }
 
 const text = (value: string): Value => ({ type: "text", value });
@@ -693,6 +698,17 @@ export async function runWordCommand(
     case "applyStyles":
       state.focusStyleBox?.();
       return { applied: state.focusStyleBox !== undefined };
+    case "footnote":
+    case "endnote":
+    case "crossReference":
+    case "field":
+    case "bookmark":
+    case "indexEntry":
+    case "pageSetup":
+      if (state.openReferences?.(name)) return { applied: true };
+      return runStructureCommand(host, name, state.structure ?? (() => null), [
+        ...HEADER_BAR_COMMANDS.map((n) => WORD_COMMAND[n]),
+      ]);
     default:
       return runStructureCommand(
         host,

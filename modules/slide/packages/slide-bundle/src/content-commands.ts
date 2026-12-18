@@ -255,11 +255,13 @@ async function placePicture(
   return fromElementId(id);
 }
 
-/** Pick a file and insert it (the palette's Insert ▸ Pictures / Icons). */
+/** Pick a file and insert it (the palette's Insert ▸ Pictures / Icons),
+ *  centred on `at` (page pt) when given. */
 export async function pickAndPlace(
   host: BundleHost,
   deps: ContentDeps,
   icon: boolean,
+  at?: readonly [number, number],
 ): Promise<string | null> {
   if (!host.supports("shell.pickFile@1"))
     throw new Error("unavailable: this host has no file picker");
@@ -268,7 +270,13 @@ export async function pickAndPlace(
     multiple: false,
   });
   if (!file) return null; // cancelled
-  return placePicture(host, deps, file.bytes, {}, icon);
+  return placePicture(
+    host,
+    deps,
+    file.bytes,
+    at ? { x: at[0], y: at[1] } : {},
+    icon,
+  );
 }
 
 /** Insert the medium `bytes` (named `name`) on the slide `slide`

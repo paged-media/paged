@@ -37,6 +37,36 @@ export interface MapFrame {
   /** The page the frame is on, and its index in the document. */
   pageId: string | null;
   pageIndex: number | null;
+  /** The page's printed folio ("vi", "A-2"), else its number; null on the
+   *  pasteboard. */
+  folio: string | null;
+}
+
+/** Where a frame stands in its thread (Direct Layout 26.06). */
+export type FrameRole = "only" | "opening" | "continuation" | "last";
+
+export function frameRole(index: number, count: number): FrameRole {
+  if (count === 1) return "only";
+  if (index === 0) return "opening";
+  return index === count - 1 ? "last" : "continuation";
+}
+
+/** The map's filters: every story, the overset ones, the ones placed in
+ *  no frame. */
+export type StoryFilter = "all" | "overset" | "unplaced";
+
+export function inFilter(filter: StoryFilter, s: MapStory): boolean {
+  return filter === "overset"
+    ? s.overset
+    : filter === "unplaced"
+      ? s.disconnected
+      : true;
+}
+
+/** A story found by its opening words (case and spacing ignored). */
+export function matchesWords(s: MapStory, query: string): boolean {
+  const q = query.trim().replace(/\s+/g, " ").toLowerCase();
+  return q === "" || s.preview.toLowerCase().includes(q);
 }
 
 /** One story on the map. */
@@ -62,7 +92,10 @@ export interface MapStory {
 export function storyMap(
   stories: readonly StoryFacts[],
   chains: ReadonlyMap<string, readonly string[]>,
-  framePages: ReadonlyMap<string, { pageId: string; pageIndex: number }>,
+  framePages: ReadonlyMap<
+    string,
+    { pageId: string; pageIndex: number; folio?: string | null }
+  >,
   previews: ReadonlyMap<string, string> = new Map(),
 ): MapStory[] {
   const out = stories.map((s): MapStory => {
@@ -75,6 +108,7 @@ export function storyMap(
         frameId,
         pageId: page?.pageId ?? null,
         pageIndex: page?.pageIndex ?? null,
+        folio: page ? (page.folio ?? String(page.pageIndex + 1)) : null,
       };
     });
     const pages: number[] = [];
