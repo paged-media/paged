@@ -35,7 +35,7 @@ import {
   useEditorScope,
   type EditorScope,
 } from "@paged-media/shell";
-import { color, status } from "@paged-media/panel-kit";
+import { color, FieldSelect, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { HISTORY_DEPTHS, historyStoreOf } from "./history-store";
@@ -128,7 +128,7 @@ export function HistoryDepthControl() {
         }}
       >
         {strings.t(M.depth)}
-        <select
+        <FieldSelect
           data-history-depth
           aria-label={strings.t(M.depth)}
           value={String(depth ?? 10000)}
@@ -139,7 +139,7 @@ export function HistoryDepthControl() {
               {strings.t(M.depthValue, { count: d })}
             </option>
           ))}
-        </select>
+        </FieldSelect>
       </label>
       {error !== null ? (
         <div
