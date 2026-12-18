@@ -17,8 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Theme (paged.theme, engine ADR 1056 / 1057): a preset applies through
-// setTheme, a slot edit is one setThemeColor and recolours the swatches that
+// Theme (paged.theme, engine ADR 1056 / 1057): a preset is previewed, then
+// applies through setTheme, a slot edit is one setThemeColor and recolours the swatches that
 // follow it, and a document with no theme makes one from its swatches. The
 // panel writes engine operations only.
 
@@ -31,15 +31,21 @@ import {
   themeSpec,
   type ThemeRow,
 } from "../../src/panels/color/theme-panel";
-import { mountPanel, unmountAll } from "./harness";
+import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);
 
-const mount = () => mountPanel(ThemePanel, { id: "paged.theme" });
+const mount = () => mountPanel(ThemePanel, { id: "paged.publication-setup" });
+
+/** Preview the chosen preset, then apply it. */
+async function applyPreset(h: PanelHarness) {
+  await h.click(h.root.querySelector('[data-action="preview-preset"]')!);
+  await h.click(h.root.querySelector('[data-action="apply-theme"]')!);
+}
 
 describe("Theme panel", () => {
   test("a document with no theme offers presets and a theme from swatches", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     expect(h.root.querySelector('[data-theme="none"]')).not.toBeNull();
     expect(
@@ -54,15 +60,19 @@ describe("Theme panel", () => {
   });
 
   test("a preset applies through setTheme and shows its twelve slots", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.choose(
       h.root.querySelector('[data-action="preset"]') as HTMLElement,
       "office-2013",
     );
     const from = h.mark();
-    await h.click(h.root.querySelector('[data-action="apply-preset"]')!);
+    await h.click(h.root.querySelector('[data-action="preview-preset"]')!);
+    // A preview writes nothing; Apply theme is the one setTheme.
+    expect(h.mutations(from)).toEqual([]);
+    await h.click(h.root.querySelector('[data-action="apply-theme"]')!);
     expect(h.mutations(from).map((m) => m.op)).toEqual(["setTheme"]);
+    expect(h.root.querySelector("[data-theme-preview]")).toBeNull();
     const rows = (await h.client.collection("theme")) as ThemeRow[];
     expect(rows[0].name).toBe("Office 2013-2022");
     expect(h.root.querySelectorAll("[data-theme-slot]").length).toBe(12);
@@ -73,13 +83,13 @@ describe("Theme panel", () => {
   });
 
   test("a slot edit is one setThemeColor; the fonts edit through setThemeFonts", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.choose(
       h.root.querySelector('[data-action="preset"]') as HTMLElement,
       "office-2013",
     );
-    await h.click(h.root.querySelector('[data-action="apply-preset"]')!);
+    await applyPreset(h);
     const from = h.mark();
     await h.act(() =>
       fireEvent.change(h.root.querySelector('[data-theme-slot="accent2"]')!, {
@@ -104,7 +114,7 @@ describe("Theme panel", () => {
   });
 
   test("a theme is made from a swatch, which then follows its slot", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createSwatch",
@@ -128,7 +138,7 @@ describe("Theme panel", () => {
   });
 
   test("a CMYK swatch can take a slot and stays CMYK when the slot recolours", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createSwatch",
@@ -166,7 +176,7 @@ describe("Theme panel", () => {
   });
 
   test("a spot swatch cannot be chosen and the panel says why", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createSwatch",
@@ -191,7 +201,7 @@ describe("Theme panel", () => {
   });
 
   test("a style follows the theme's headings font and stops again", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createParagraphStyle",
@@ -201,7 +211,7 @@ describe("Theme panel", () => {
       h.root.querySelector('[data-action="preset"]') as HTMLElement,
       "office-2013",
     );
-    await h.click(h.root.querySelector('[data-action="apply-preset"]')!);
+    await applyPreset(h);
     const select = h.root.querySelector<HTMLSelectElement>(
       '[data-style-kind="paragraph"] [data-style-font]',
     )!;
@@ -232,7 +242,7 @@ describe("Theme panel", () => {
   });
 
   test("a document with no import notes shows none", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     expect(
       h.root.querySelector('[data-theme-section="import-notes"]'),
@@ -240,7 +250,7 @@ describe("Theme panel", () => {
   });
 
   test("a refusal is shown and changes nothing", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.click(h.root.querySelector('[data-action="create-theme"]')!);
     expect(h.root.querySelector("[data-theme-error]")).not.toBeNull();

@@ -38,7 +38,7 @@ afterEach(() => {
 type H = PanelHarness<unknown>;
 
 const mount = () =>
-  mountPanel(ColorSettingsPanel, { id: "paged.color-settings" });
+  mountPanel(ColorSettingsPanel, { id: "paged.publication-setup" });
 
 const setting = <T extends HTMLElement>(h: H, name: string) =>
   h.root.querySelector<T>(`[data-setting="${name}"]`)!;
@@ -76,7 +76,7 @@ const docSets = (h: PanelHarness<unknown>, from: number) =>
 
 describe("Color settings panel: states", () => {
   test("a new document: no working space, relative colorimetric with BPC, no proofing", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     expect(setting<HTMLSelectElement>(h, "cmyk-profile").value).toBe("");
     expect(setting<HTMLSelectElement>(h, "intent").value).toBe(
@@ -91,7 +91,7 @@ describe("Color settings panel: states", () => {
 
 describe("Color settings panel: controls", () => {
   test("Intent writes the rendering intent alone; the other settings stay", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     const from = h.mark();
     await h.choose(setting(h, "intent"), "Perceptual");
@@ -101,7 +101,7 @@ describe("Color settings panel: controls", () => {
   });
 
   test("Black-point compensation off writes bpc false", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     const from = h.mark();
     await h.click(setting(h, "bpc"));
@@ -110,7 +110,7 @@ describe("Color settings panel: controls", () => {
   });
 
   test("Simulate paper white, with a proof device, writes the proof setup", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     pickOnClick(new File([iccBytes()], "Proof.icc"));
     await h.click(h.root.querySelector('[data-action="add-profile"]')!);
@@ -123,7 +123,7 @@ describe("Color settings panel: controls", () => {
   });
 
   test("Add profile registers the picked file under its name; it becomes a working space and a proof device", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     pickOnClick(new File([iccBytes()], "Coated Test.icc"));
     const from = h.mark();
@@ -140,7 +140,7 @@ describe("Color settings panel: controls", () => {
   });
 
   test("choosing the registered profile as the CMYK working space writes it", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     pickOnClick(new File([iccBytes()], "Coated Test.icc"));
     await h.click(h.root.querySelector('[data-action="add-profile"]')!);
@@ -151,7 +151,7 @@ describe("Color settings panel: controls", () => {
   });
 
   test("choosing a proof device turns proofing on with it", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     pickOnClick(new File([iccBytes()], "Proof.icc"));
     await h.click(h.root.querySelector('[data-action="add-profile"]')!);
@@ -168,7 +168,7 @@ describe("Color settings panel: findings", () => {
   // "Simulate output condition" or "Simulate paper white" was undone by
   // the next read. Fixed: both are unavailable until a device is chosen.
   test("PN-163: the proof options are unavailable until a proof device is chosen", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     expect(setting<HTMLInputElement>(h, "proof-on").disabled).toBe(true);
     expect(setting<HTMLInputElement>(h, "paper-white").disabled).toBe(true);
@@ -190,9 +190,9 @@ describe("Color settings panel: findings", () => {
   // panel saw while mounted: a profile registered before it opened (or
   // while its tab was closed) is not offered.
   test("PN-158: a profile registered before the panel opened is offered", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mountPanel(ColorSettingsPanel, {
-      id: "paged.color-settings",
+      id: "paged.publication-setup",
       scene: async ({ client }) => {
         await client.registerColorProfile("Earlier", new Uint8Array(132));
       },
@@ -207,7 +207,7 @@ describe("Color settings panel: findings", () => {
   // Any bytes were accepted as an ICC profile and made the working space.
   // Fixed: a file that is not a profile is refused with a message.
   test("PN-159: a picked file that is not an ICC profile is refused", async () => {
-    covers("panel:paged.color-settings");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     pickOnClick(new File([new Uint8Array([1, 2, 3, 4])], "notes.icc"));
     await h.click(h.root.querySelector('[data-action="add-profile"]')!);

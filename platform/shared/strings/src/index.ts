@@ -120,7 +120,8 @@ export interface Strings {
   t(key: string, params?: Params): string;
 }
 
-/** `{count, plural, one {…} other {…}}`, then `{name}` parameters. */
+/** `{count, plural, one {…} other {…}}`, then `{name}` parameters. A
+ *  form may hold parameters of its own (`one {Delete page {range}}`). */
 export function format(
   text: string,
   params: Params | undefined,
@@ -128,12 +129,12 @@ export function format(
 ): string {
   if (!params) return text;
   const plural =
-    /\{(\w+),\s*plural,\s*((?:\s*(?:=\d+|zero|one|two|few|many|other)\s*\{[^{}]*\})+)\s*\}/g;
+    /\{(\w+),\s*plural,\s*((?:\s*(?:=\d+|zero|one|two|few|many|other)\s*\{(?:[^{}]|\{\w+\})*\})+)\s*\}/g;
   let out = text.replace(plural, (_all, name: string, forms: string) => {
     const n = Number(params[name]);
     const cases = new Map<string, string>();
     for (const m of forms.matchAll(
-      /(=\d+|zero|one|two|few|many|other)\s*\{([^{}]*)\}/g,
+      /(=\d+|zero|one|two|few|many|other)\s*\{((?:[^{}]|\{\w+\})*)\}/g,
     ))
       cases.set(m[1]!, m[2]!);
     const chosen =

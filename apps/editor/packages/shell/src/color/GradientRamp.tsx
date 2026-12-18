@@ -197,6 +197,9 @@ export function GradientRamp(props: GradientRampProps) {
               location: s.locationPct.toFixed(0),
             })}
             onPointerDown={beginDrag("stop", i)}
+            // Enter or Space on a focused stop selects it, as a press does.
+            onClick={() => onSelectStop?.(i)}
+            aria-pressed={onSelectStop ? selectedIndex === i : undefined}
             style={{
               ...thumbStyle,
               left: `calc(${s.locationPct}% - 5px)`,

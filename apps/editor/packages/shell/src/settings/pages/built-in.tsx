@@ -830,10 +830,9 @@ function DocumentPage({ page }: { page: "publication" | "proof" }) {
             data-setting-control={r.id}
             data-document-row={r.id}
             onClick={() => {
-              const command = `paged.panel.show.${r.panel}`;
-              if (!registries.commands.get(command)) return;
+              if (!registries.commands.get(r.command)) return;
               closeSettings(scope, "keep");
-              void registries.commands.invoke(command);
+              void registries.commands.invoke(r.command, r.args);
             }}
             style={buttonStyle}
           >

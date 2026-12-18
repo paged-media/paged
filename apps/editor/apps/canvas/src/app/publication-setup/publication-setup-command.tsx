@@ -39,9 +39,15 @@ import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.publicationSetupCommand", {
   command: "Publication setup…",
+  margins: "Margins and columns",
+  keywords:
+    "Document setup, Margins and columns, Color settings, Document theme, Theme",
 });
 
 export { PAGED_FILE_PUBLICATION_SETUP };
+
+/** Layout ▸ Margins and columns: Publication setup at that section. */
+export const PAGED_LAYOUT_MARGINS_COLUMNS = "paged.layout.marginsColumns";
 
 /** The dialog's sections. */
 export type PublicationSection = "document" | "margins" | "color" | "theme";
@@ -68,11 +74,32 @@ export function buildPublicationSetupCommands(): CommandContribution[] {
       category: "File",
       when: whenNeeds("document"),
       applicability: commandNeeds("document"),
+      // The panels it replaced (Document setup, Margins and columns,
+      // Color settings, Theme), by their names: the finder still finds
+      // them here.
+      get keywords() {
+        return [
+          ...new Set([
+            "Document setup, Margins and columns, Color settings, Document theme, Theme",
+            t(M.keywords),
+          ]),
+        ].join(", ");
+      },
       handler: (paged, args) =>
         openPublicationSetup(
           scopeOf(paged),
           (args as { section?: PublicationSection } | undefined)?.section,
         ),
+    },
+    {
+      id: PAGED_LAYOUT_MARGINS_COLUMNS,
+      get title() {
+        return t(M.margins);
+      },
+      category: "Layout",
+      when: whenNeeds("document"),
+      applicability: commandNeeds("document"),
+      handler: (paged) => openPublicationSetup(scopeOf(paged), "margins"),
     },
   ];
 }

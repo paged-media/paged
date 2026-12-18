@@ -479,17 +479,6 @@ export function CommentsPanel() {
   );
 }
 
-const Theme = lazy(() =>
-  import("./color/theme-panel").then((m) => ({ default: m.ThemePanel })),
-);
-export function ThemePanel() {
-  return (
-    <Deferred>
-      <Theme />
-    </Deferred>
-  );
-}
-
 const Bullets = lazy(() =>
   import("./type/bullets-panel").then((m) => ({ default: m.BulletsPanel })),
 );

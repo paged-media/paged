@@ -28,6 +28,8 @@ import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import { PAGED_EDITOR_REDO, PAGED_EDITOR_UNDO } from "./ids";
 import type { AppCommandHandlers } from "./handlers";
+import { stepText } from "../../panels/review/history-panel";
+import { documentSteps, type UndoStepClient } from "./undo-steps";
 
 /** The undo hooks an active edit context may declare (ADR-012 Tier 1). */
 interface UndoOwner {
@@ -62,14 +64,32 @@ function undoOwnerAllows(state: unknown, which: "undo" | "redo"): boolean {
   return probe ? probe.call(owner) : true;
 }
 
-/** "Undo Brush stroke" when the owning context names its next step. */
-function undoOwnerLabel(state: unknown, which: "undo" | "redo"): string | null {
+/** Edit ▸ Undo and Redo, named (the Direct Layout brief's 08.02): while
+ *  an edit context owns undo, its own next step ("Undo Brush stroke"), or
+ *  the plain label when it names none; otherwise the document's next step
+ *  ("Undo Edit image"), as the History panel names it (undo-steps.ts). */
+function undoLabel(state: unknown, which: "undo" | "redo"): string | null {
   const owner = undoOwner(state);
   const name = owner
     ? (which === "undo" ? owner.undoLabel : owner.redoLabel)?.call(owner)
-    : null;
+    : documentStepName(state, which);
   if (!name) return null;
   return t(which === "undo" ? M.undoNamed : M.redoNamed, { name });
+}
+
+/** The document's next undo or redo step by name, once read; null with
+ *  none, or with no document. */
+function documentStepName(
+  state: unknown,
+  which: "undo" | "redo",
+): string | null {
+  const s = state as {
+    client?: UndoStepClient;
+    document?: { handle?: unknown } | null;
+  } | null;
+  if (!s?.client || !s.document?.handle) return null;
+  const step = documentSteps(s.client)[which];
+  return step ? stepText(step, t) : null;
 }
 
 /** Edit ▸ Undo and Redo. */
@@ -96,11 +116,11 @@ export const EDIT_MENU_ITEMS: RouteContribution[] = [
   // Edit menu
   placed(PAGED_EDITOR_UNDO, {
     when: (state) => undoOwnerAllows(state, "undo"),
-    labelFor: (state) => undoOwnerLabel(state, "undo"),
+    labelFor: (state) => undoLabel(state, "undo"),
   }),
   placed(PAGED_EDITOR_REDO, {
     when: (state) => undoOwnerAllows(state, "redo"),
-    labelFor: (state) => undoOwnerLabel(state, "redo"),
+    labelFor: (state) => undoLabel(state, "redo"),
   }),
   // Editor ADR 285 — the History panel: every step by name, click to go
   // back to one. The registry derives `paged.panel.show.<id>` for every

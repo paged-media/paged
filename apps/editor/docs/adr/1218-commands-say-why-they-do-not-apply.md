@@ -201,3 +201,14 @@ records the place it leaves, so Back returns to the spread and the zoom the sear
 It used to tween the camera without a history entry. Test:
 `apps/canvas/test/panels/search-go-to-page.dom.test.tsx` (DL-13.05: offline, nothing asks the
 network).
+
+## Amendment (2026-12-18): a greyed palette row is reachable
+
+A palette row that cannot run where the user is (a command's or a result's, §4) is greyed by
+style (`data-palette-greyed`), never cmdk's `disabled`: that sets `aria-disabled`, which takes the
+row out of the arrows' reach, and with it Show in menu from the keyboard and from a screen reader.
+The arrows walk onto it, Enter runs nothing and keeps the palette open, Shift+Enter shows it in the
+menu, and its description (`aria-describedby`) is the footer's Shift+Enter hint. The palette's
+highlighted row is a controlled value of cmdk, which reports the row it moves to only to a
+controlled value; until then Shift+Enter and the hint had no row to act on. Tests:
+`packages/shell/test/chrome/command-search.dom.test.tsx`, `command-why.dom.test.tsx`.

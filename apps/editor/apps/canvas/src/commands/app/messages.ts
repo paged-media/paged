@@ -73,6 +73,9 @@ export const M = defineMessages("app.appCommands", {
   helpShortcutsWords: "keyboard, shortcut, keys, hotkey, chord, accelerator",
   undoNamed: "Undo {name}",
   redoNamed: "Redo {name}",
+  saveTo: "Save to {name}",
+  saveToLibrary: "Save to this browser's library",
+  saveAsPaged: "Save as .paged…",
 });
 
 // The words of this file's menu rows; the shell's menu bar shows each

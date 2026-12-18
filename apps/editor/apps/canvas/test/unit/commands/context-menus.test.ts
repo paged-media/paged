@@ -80,6 +80,16 @@ describe("each target builds its own menu", () => {
       "Delete frame",
     );
     expect(rows.filter((r) => r.submenu === "Arrange")).toHaveLength(4);
+    // Remove picture stands between Lock frame and Delete frame, greyed
+    // with its reason while no operation empties a frame (ADR 249,
+    // amendment of 2026-12-18).
+    const order = rows.map((r) => r.command);
+    expect(order.indexOf("paged.picture.remove")).toBe(
+      order.indexOf("paged.object.delete") - 1,
+    );
+    expect(order.indexOf("paged.object.lock")).toBeLessThan(
+      order.indexOf("paged.picture.remove"),
+    );
   });
 
   test("objects (08.15): Delete names the count; the verbs stay a group (ADR 1242 §3, as amended)", () => {
@@ -167,7 +177,6 @@ describe("each target builds its own menu", () => {
       ] as const
     ).flatMap((target) => commands(target));
     for (const missing of [
-      "paged.picture.remove",
       "paged.table.selectRow",
       "paged.table.selectColumn",
       "paged.table.selectTable",

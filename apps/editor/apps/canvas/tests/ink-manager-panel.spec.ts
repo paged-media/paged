@@ -39,7 +39,12 @@ const REPO_ROOT = pathResolve(__dirname, "..", "..", "..");
 // "Brand Ink 50%") — real spot rows without minting anything.
 const FIXTURE = `${REPO_ROOT}/corpus/idml/generated/swatches.idml`;
 
-type InkRow = { spotId: string; name: string; convertToProcess: boolean };
+type InkRow = {
+  spotId: string;
+  name: string;
+  convertToProcess: boolean;
+  aliasTo: string | null;
+};
 
 /** Read the live `inks` collection straight off the wire. */
 async function wireInks(page: Page): Promise<InkRow[]> {
@@ -49,7 +54,12 @@ async function wireInks(page: Page): Promise<InkRow[]> {
         __canvas: { client: { collection: (n: string) => Promise<InkRow[]> } };
       }
     ).__canvas;
-    type InkRow = { spotId: string; name: string; convertToProcess: boolean };
+    type InkRow = {
+      spotId: string;
+      name: string;
+      convertToProcess: boolean;
+      aliasTo: string | null;
+    };
     return c.client.collection("inks") as Promise<InkRow[]>;
   });
 }
@@ -98,5 +108,50 @@ test.describe("Ink Manager panel", () => {
       .toBe(true);
     // …and the panel re-read (mutationApplied refresh) agrees.
     await expect(checkbox).toBeChecked();
+  });
+
+  test("AC-INKS-2 — an alias is staged with the plate count it makes, and Apply aliases writes it @feat:editor-shell.panels.ink-manager @level:happy", async ({
+    page,
+  }) => {
+    await openCanvas(page);
+    await loadIdml(page, FIXTURE);
+    await openPanel(page, "paged.ink-manager");
+    await expect(page.locator('[data-ink-manager="ready"]')).toBeVisible();
+
+    const inks = await wireInks(page);
+    const brand = inks.find((i) => i.name === "Brand Ink")!;
+    const other = inks.find((i) => i.spotId !== brand.spotId)!;
+    const before = 4 + inks.length;
+    await expect(page.locator("[data-ink-plate-count]")).toHaveText(
+      `${before} plates`,
+    );
+
+    // Choosing the alias stages it: the wire is unchanged, the count is
+    // previewed.
+    await page
+      .locator(
+        `[data-ink-spot="${other.spotId}"] select[data-action="alias-ink"]`,
+      )
+      .selectOption(brand.spotId);
+    await expect(page.locator("[data-ink-plate-preview]")).toContainText(
+      `${before} plates → ${before - 1} plates.`,
+    );
+    expect(
+      (await wireInks(page)).find((i) => i.spotId === other.spotId),
+    ).toMatchObject({ aliasTo: null });
+
+    // Apply aliases writes it, and the count follows.
+    await page.locator('[data-action="apply-aliases"]').click();
+    await expect
+      .poll(
+        async () =>
+          (await wireInks(page)).find((i) => i.spotId === other.spotId)
+            ?.aliasTo,
+      )
+      .toBe(brand.spotId);
+    await expect(page.locator("[data-ink-plate-count]")).toHaveText(
+      `${before - 1} plates`,
+    );
+    await expect(page.locator("[data-ink-staged-aliases]")).toHaveCount(0);
   });
 });

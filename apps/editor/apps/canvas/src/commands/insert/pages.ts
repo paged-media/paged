@@ -19,9 +19,10 @@
 
 // Add page, Delete page and Facing pages.
 
-import type { PageSummary } from "@paged-media/client";
+import type { Mutation, PageSummary } from "@paged-media/client";
 import {
   getPageSelection,
+  pageRange,
   pageSelectionIn,
   scopeOf,
   setPageSelection,
@@ -45,42 +46,102 @@ import {
   type VerbOutcome,
 } from "../../panels/pages/module/page-verbs";
 import { pageFolioOf } from "../../panels/pages/module/page-folios";
+import { confirmDeletePages } from "./delete-pages-confirm";
 
 /** B3 — deleting a page had NO menu route at all. `deletePage` was
  *  reachable only from `paged.pages-list`, a panel in no mode's slots,
  *  so a designer using the default layout could add pages and never
  *  remove one.
  *
- *  Targets the page the camera is on, which is the same page `Add page`
- *  inserts after — the two verbs then read as a pair rather than one
- *  acting on the view and the other on a hidden selection. Refuses on
- *  the last page: a document with no pages is not a state the editor
- *  recovers from gracefully, and the engine's own refusal message would
- *  reach the user as jargon. */
-export async function deleteCurrentPage(
+ *  Layout ▸ Delete pages… (the Direct Layout brief's 08.06) acts on the
+ *  pages highlighted in the Pages panel (the page selection), else on the
+ *  page the camera is on — the page `Add page` inserts after, so the two
+ *  verbs read as a pair. Scrolling or panning never changes which pages
+ *  those are: the camera only decides when nothing is highlighted. */
+export function deletePagesTarget(paged: PagedEditor): readonly string[] {
+  const order = (paged.document.handle?.pageIds ?? []).map(String);
+  const picked = pageSelectionIn(getPageSelection(scopeOf(paged)), order);
+  if (picked.length > 0) return picked;
+  const inView = currentPageTarget(paged)?.pageId ?? null;
+  return inView ? [inView] : [];
+}
+
+/** Layout ▸ "Delete pages 6–7…": the row names the pages it acts on. */
+export function deletePagesLabel(state: unknown): string | null {
+  const paged = state as PagedEditor | null;
+  if (!paged?.document?.handle) return null;
+  const ids = deletePagesTarget(paged);
+  if (ids.length === 0) return null;
+  const order = paged.document.handle.pageIds.map(String);
+  return t(M.deletePagesLabel, {
+    count: ids.length,
+    range: pageRange(ids, order),
+  });
+}
+
+/** Delete `pageIds` (default: `deletePagesTarget`) now, in one batch: one
+ *  undo step. Refuses on the last page: a document with no pages is not a
+ *  state the editor recovers from gracefully, and the engine's own
+ *  refusal message would reach the user as jargon. */
+export async function deletePages(
   paged: PagedEditor,
   report: InsertReport,
+  pageIds: readonly string[] = deletePagesTarget(paged),
 ): Promise<InsertOutcome> {
   if (blockedFor(paged, report, "Delete page")) return REFUSED;
-  const target = currentPageTarget(paged);
-  if (!target) {
+  if (pageIds.length === 0) {
     report("error", t(M.deletePageNoPage));
     return REFUSED;
   }
-  if ((paged.document.handle?.pageCount ?? 0) <= 1) {
-    report("error", refused("Delete page", t(M.onlyPage)));
+  const pageCount = paged.document.handle?.pageCount ?? 0;
+  if (pageCount <= pageIds.length) {
+    report(
+      "error",
+      refused("Delete page", t(pageCount <= 1 ? M.onlyPage : M.keepOnePage)),
+    );
     return REFUSED;
   }
-  const reply = await paged.client.mutate({
-    op: "deletePage",
-    args: { pageId: target.pageId },
-  });
+  const reply = await paged.client.mutate(
+    pageIds.length === 1
+      ? { op: "deletePage", args: { pageId: pageIds[0]! } }
+      : ({
+          op: "batch",
+          args: {
+            ops: pageIds.map((pageId) => ({
+              op: "deletePage",
+              args: { pageId },
+            })),
+          },
+        } as Mutation),
+  );
   const refusal = refusalOf(reply);
   if (refusal) {
     report("error", refused("Delete page", refusal));
     return REFUSED;
   }
   return outcomeOf(reply);
+}
+
+/** The command (`paged.insert.deletePage`): where the editor shows the
+ *  confirmation, it opens it for the target pages, pinned with their
+ *  numbers ("Delete pages 6–7?"); a headless editor, a script's, deletes
+ *  them at once. */
+export async function requestDeletePages(
+  paged: PagedEditor,
+  report: InsertReport,
+): Promise<InsertOutcome> {
+  if (blockedFor(paged, report, "Delete page")) return REFUSED;
+  const ids = deletePagesTarget(paged);
+  const order = (paged.document.handle?.pageIds ?? []).map(String);
+  if (
+    ids.length > 0 &&
+    confirmDeletePages(scopeOf(paged), {
+      ids,
+      range: pageRange(ids, order),
+    })
+  )
+    return { applied: false, createdId: null };
+  return deletePages(paged, report, ids);
 }
 
 /** How many pages Insert after and Append make, and which master they

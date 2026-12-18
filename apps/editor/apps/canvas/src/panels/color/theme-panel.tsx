@@ -29,15 +29,33 @@
 // headings or body font through `setStyleThemeFont`. What opening the file
 // dropped (a swatch or a face edited outside paged) is listed from the
 // `importNotes` collection. The panel uses engine operations only.
+//
+// Direct Layout 19.11: the panel is the document's theme, titled with the
+// publication's name, never the editor's appearance (light or dark stays as
+// it is). A preset is previewed before it is applied (`theme-preview.tsx`):
+// the twelve slots current against proposed, the viewed page drawn from a
+// copy with the theme set, the spot swatches that stay fixed and the styles
+// that follow its fonts. Cancel drops the preview; Apply theme writes it as
+// one `setTheme` (one undo step).
 
-import { ColorInput } from "@paged-media/panel-kit";
+import { ColorInput, FieldSelect } from "@paged-media/panel-kit";
 import { useState } from "react";
 
-import { useCanvasClient, useCollection } from "@paged-media/shell";
+import {
+  useCanvasClient,
+  useCollection,
+  useCurrentPage,
+  useDocument,
+  useDocumentMeta,
+} from "@paged-media/shell";
 import type { SwatchSummary } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { ThemePreview, type PreviewStyle } from "./theme-preview";
+
 const M = defineMessages("app.themePanel", {
+  title: "Document theme",
+  titleNamed: "Document theme · {name}",
   noTheme: "This document has no theme.",
   name: "Theme",
   colours: "Colors",
@@ -45,7 +63,7 @@ const M = defineMessages("app.themePanel", {
   major: "Headings",
   minor: "Body",
   presets: "Presets",
-  apply: "Apply",
+  preview: "Preview",
   fromSwatches: "Create theme from swatches",
   fromSwatchesHint:
     "Name the swatch each slot takes its color from. Process RGB and CMYK swatches.",
@@ -180,24 +198,47 @@ export function ThemePanel() {
   const [relink, setRelink] = useState(true);
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [name, setName] = useState("");
+  // The theme previewed and not applied yet, with its `setTheme` argument.
+  const [proposal, setProposal] = useState<{
+    id: string;
+    theme: ThemeRow;
+    spec: ReturnType<typeof themeSpec>;
+  } | null>(null);
+  // The publication the theme is the document's own (the document row's
+  // name), and the page in view, which the preview draws.
+  const meta = useDocumentMeta();
+  const { handle, sourceName } = useDocument();
+  const viewed = useCurrentPage().pageId;
+  const publication = meta?.documentName || sourceName || "";
+  const pageId = viewed ?? (handle?.pageIds[0] as string | undefined) ?? null;
 
   const current = theme?.[0] ?? null;
-  const run = (m: unknown) => {
+  const run = (m: unknown, onApplied?: () => void) => {
     setError(null);
     client
       .mutate(m as never)
       .then((reply) => {
         if (reply.kind === "mutationFailed")
           setError(strings.t(M.failed, { error: String(reply.payload.error) }));
+        else onApplied?.();
       })
       .catch((e: unknown) => {
         setError(strings.t(M.failed, { error: String(e) }));
       });
   };
 
-  const applyPreset = () => {
+  const previewPreset = () => {
     const p = (presets ?? []).find((r) => r.id === preset);
-    if (p) run({ op: "setTheme", args: { theme: themeSpec(p.theme) } });
+    if (!p) return;
+    setError(null);
+    setProposal({ id: p.id, theme: p.theme, spec: themeSpec(p.theme) });
+  };
+  const applyProposal = () => {
+    if (!proposal) return;
+    const applied = proposal;
+    run({ op: "setTheme", args: { theme: applied.spec } }, () =>
+      setProposal((now) => (now === applied ? null : now)),
+    );
   };
   const setFont = (which: "major" | "minor", latin: string) => {
     if (!current) return;
@@ -244,7 +285,7 @@ export function ThemePanel() {
 
   const presetPicker = (
     <div className="flex items-center gap-2" data-theme-section="presets">
-      <select
+      <FieldSelect
         className="text-xs border border-input rounded px-1 py-0.5"
         data-action="preset"
         aria-label={strings.t(M.presets)}
@@ -257,17 +298,48 @@ export function ThemePanel() {
             {p.theme.name}
           </option>
         ))}
-      </select>
+      </FieldSelect>
       <button
         type="button"
         className="text-xs border border-input rounded px-2 py-0.5"
-        data-action="apply-preset"
+        data-action="preview-preset"
         disabled={preset === ""}
-        onClick={applyPreset}
+        onClick={previewPreset}
       >
-        {strings.t(M.apply)}
+        {strings.t(M.preview)}
       </button>
     </div>
+  );
+
+  // What the preview names: the spot swatches (they keep their colour) and
+  // the styles that follow a theme font.
+  const spots = (swatches ?? [])
+    .filter((s) => s.kind === "spot")
+    .map((s) => ({ id: s.selfId, name: s.name }));
+  const followers: PreviewStyle[] = [
+    ...(paragraphStyles ?? []),
+    ...(characterStyles ?? []),
+  ].flatMap((s) =>
+    s.fontRef === "major" || s.fontRef === "minor"
+      ? [{ id: s.selfId, name: s.name, fontRef: s.fontRef }]
+      : [],
+  );
+  const preview = proposal && (
+    <ThemePreview
+      key={proposal.id}
+      current={current}
+      proposed={proposal.theme}
+      spec={proposal.spec}
+      slots={THEME_SLOT_LABELS.map(([slot, label]) => ({
+        slot,
+        label: strings.t(label),
+      }))}
+      spots={spots}
+      styles={followers}
+      pageId={pageId}
+      onCancel={() => setProposal(null)}
+      onApply={applyProposal}
+    />
   );
 
   return (
@@ -275,7 +347,13 @@ export function ThemePanel() {
       className="p-3 text-sm flex flex-col gap-3"
       data-theme-panel={theme === null ? "loading" : "ready"}
     >
+      <div className="text-sm font-medium" data-theme-title="">
+        {publication
+          ? strings.t(M.titleNamed, { name: publication })
+          : strings.t(M.title)}
+      </div>
       {presetPicker}
+      {preview}
       {current ? (
         <>
           <div className="text-xs font-medium" data-theme-name="">
@@ -354,7 +432,7 @@ export function ThemePanel() {
                         data-style-kind={kind}
                       >
                         <span className="flex-1 truncate">{r.name}</span>
-                        <select
+                        <FieldSelect
                           className="border border-input rounded px-1 py-0.5"
                           data-style-font={r.selfId}
                           aria-label={r.name}
@@ -370,7 +448,7 @@ export function ThemePanel() {
                           <option value="minor">
                             {strings.t(M.followMinor)}
                           </option>
-                        </select>
+                        </FieldSelect>
                       </li>
                     ))}
                   </ul>
@@ -418,7 +496,7 @@ export function ThemePanel() {
             {THEME_SLOT_LABELS.map(([slot, label]) => (
               <li key={slot} className="flex items-center gap-1">
                 <span className="w-16 truncate">{strings.t(label)}</span>
-                <select
+                <FieldSelect
                   className="border border-input rounded px-1 py-0.5 flex-1 min-w-0"
                   data-pick-slot={slot}
                   aria-label={strings.t(label)}
@@ -441,7 +519,7 @@ export function ThemePanel() {
                           : strings.t(M.notFollowable, { name: s.name })}
                       </option>
                     ))}
-                </select>
+                </FieldSelect>
               </li>
             ))}
           </ul>

@@ -62,3 +62,10 @@ page item were not, or only by accident:
   every context and checks the context holds.
 - A further shared tool joins `CONTEXT_SHARED_TOOL_IDS`; a further shared panel joins
   `SHARED_HOST_PANELS` (ADR 309's three can move there when both land).
+- **Amended 2026-12-18 by Direct Layout track PN-2e (Direct Layout 19.07), see ADR 1248.** The
+  Gradients panel (`paged.gradients`) is retired into the Fill and stroke picker (`paged.color`):
+  the gradients are its Gradients tab, and the panel's id is deprecated (`deprecated-ids.json`).
+  `SHARED_HOST_PANELS` lists `paged.color` in its place, so every solo profile keeps the picker.
+  The raster-image rule holds for the tab: inside a raster image the picker's colour destination
+  is the image's own foreground well, so a gradient's press applies nowhere and the tab says why.
+  The e2e opens the picker's Gradients tab instead of the panel.

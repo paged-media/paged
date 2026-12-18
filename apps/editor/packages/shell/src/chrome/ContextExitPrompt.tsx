@@ -62,6 +62,11 @@ export function ContextExitPrompt() {
 function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
   const strings = useStrings();
   const params = { label: pending.label };
+  const offers = (answer: "commit" | "discard") =>
+    pending.answers === undefined || pending.answers.includes(answer);
+  // A module's own way out (Back to frame) names what happens to the work
+  // itself, and asks whether to leave rather than whether to keep.
+  const own = pending.detail !== undefined;
   return (
     <Dialog
       open
@@ -94,25 +99,36 @@ function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
         }}
       >
         <DialogHeader>
-          <DialogTitle>{strings.t(CONTEXT_EXIT.title, params)}</DialogTitle>
-          <DialogDescription data-testid="context-exit-body">
+          <DialogTitle>
             {strings.t(
-              pending.reason === "document-switch"
-                ? CONTEXT_EXIT.bodyDocument
-                : CONTEXT_EXIT.body,
+              own ? CONTEXT_EXIT.titleLeave : CONTEXT_EXIT.title,
               params,
             )}
+          </DialogTitle>
+          <DialogDescription data-testid="context-exit-body">
+            {own
+              ? pending.detail
+              : strings.t(
+                  pending.reason === "document-switch"
+                    ? CONTEXT_EXIT.bodyDocument
+                    : CONTEXT_EXIT.body,
+                  params,
+                )}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 sm:justify-between">
-          <Button
-            type="button"
-            variant="ghost"
-            data-testid="context-exit-discard"
-            onClick={() => pending.answer("discard")}
-          >
-            {strings.t(CONTEXT_EXIT.discard)}
-          </Button>
+          {offers("discard") ? (
+            <Button
+              type="button"
+              variant={offers("commit") ? "ghost" : "default"}
+              data-testid="context-exit-discard"
+              onClick={() => pending.answer("discard")}
+            >
+              {strings.t(CONTEXT_EXIT.discard)}
+            </Button>
+          ) : (
+            <span />
+          )}
           <div className="flex gap-2">
             <Button
               type="button"
@@ -122,13 +138,15 @@ function ContextExitQuestion({ pending }: { pending: PendingContextExit }) {
             >
               {strings.t(CONTEXT_EXIT.cancel)}
             </Button>
-            <Button
-              type="button"
-              data-testid="context-exit-commit"
-              onClick={() => pending.answer("commit")}
-            >
-              {strings.t(CONTEXT_EXIT.commit)}
-            </Button>
+            {offers("commit") && (
+              <Button
+                type="button"
+                data-testid="context-exit-commit"
+                onClick={() => pending.answer("commit")}
+              >
+                {strings.t(CONTEXT_EXIT.commit)}
+              </Button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>

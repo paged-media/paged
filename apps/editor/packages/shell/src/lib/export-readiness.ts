@@ -39,6 +39,8 @@
 
 import { defineMessages, t } from "@paged-media/strings";
 
+import { PAGED_FILE_PUBLICATION_SETUP } from "../state/commands/new-document";
+
 import {
   printStandardLabel,
   workingProfileLabel,
@@ -99,8 +101,25 @@ export interface ReadinessCheck {
   id: string;
   level: ReadinessLevel;
   text: string;
-  /** The panel that fixes it. */
-  fix?: { label: string; panel: string };
+  /** What fixes it. */
+  fix?: ReadinessFix;
+}
+
+/** What fixes a check: a panel (its `paged.panel.show.<id>` command), or
+ *  a command and its arguments (Publication setup at a section). */
+export type ReadinessFix =
+  | { label: string; panel: string }
+  | { label: string; command: string; args?: unknown };
+
+/** The command a fix runs, with its arguments, and the id it goes by. */
+export function fixCommandOf(fix: ReadinessFix): {
+  id: string;
+  command: string;
+  args?: unknown;
+} {
+  return "panel" in fix
+    ? { id: fix.panel, command: `paged.panel.show.${fix.panel}` }
+    : { id: fix.command, command: fix.command, args: fix.args };
 }
 
 /** One fact of the preview. */
@@ -240,7 +259,11 @@ export function pdfReadiness(
       id: "standard",
       level: "blocker",
       text: t(M.x4NeedsProfile),
-      fix: { label: t(M.colorSettings), panel: "paged.color-settings" },
+      fix: {
+        label: t(M.colorSettings),
+        command: PAGED_FILE_PUBLICATION_SETUP,
+        args: { section: "color" },
+      },
     });
   } else {
     out.push({

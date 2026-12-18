@@ -17,7 +17,14 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { t, useStrings, type Strings } from "@paged-media/strings";
 
 import {
@@ -378,6 +385,9 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   // The highlighted row (cmdk's value): Shift+Enter acts on it.
   const [active, setActive] = useState("");
+  // The footer's Shift+Enter hint: a greyed row names it as its
+  // description, so a screen reader hears how to reach Show in menu.
+  const secondaryHintId = useId();
   const registries = useRegistries();
   // Read during render through views (state/live.ts, ADR 229): the
   // registries keep their identity while bundles register into them, so a
@@ -508,6 +518,7 @@ export function CommandPalette() {
   // the re-render, since the handle is memoized on the active context.
   const { here: all, why } = applicableCommands(commands, paged, open);
   const byId = new Map(all.map((c) => [c.id, c] as const));
+  const whyById = new Map(why.map(({ cmd }) => [cmd.id, cmd] as const));
 
   // Where each command sits in the menus the host offers (Direct Layout
   // MN-2): the bar's own model, its core menus (a plug-in's menu is under
@@ -732,7 +743,9 @@ export function CommandPalette() {
       const act = command ? showInMenu(command) : null;
       return act ? { label: strings.t(PALETTE.showInMenu), act } : null;
     }
-    const cmd = byId.get(value);
+    // A greyed row's value is "why <id>": its Show in menu is the same.
+    const id = value.startsWith("why ") ? value.slice("why ".length) : value;
+    const cmd = byId.get(id) ?? whyById.get(id);
     const act = cmd ? showInMenu(cmd.id) : null;
     return act ? { label: strings.t(PALETTE.showInMenu), act } : null;
   };
@@ -821,12 +834,12 @@ export function CommandPalette() {
         key={value}
         value={value}
         keywords={resultKeywords(result, heading)}
-        disabled={reason !== null}
         onSelect={() => {
           if (reason === null) runResult(result.primary);
         }}
         data-palette-result={value}
         title={reason ?? result.primary.label}
+        {...(reason === null ? {} : greyed(secondaryHintId))}
       >
         {result.icon && (
           <Icon
@@ -948,6 +961,9 @@ export function CommandPalette() {
       filter={(value, search, keywords) =>
         paletteScore(value, search, keywords) * (muted.has(value) ? 0.5 : 1)
       }
+      // Controlled: cmdk reports the highlighted row only to a controlled
+      // value, and Shift+Enter and the footer's hint act on that row.
+      value={active}
       onValueChange={setActive}
       onKeyDown={onKeyDown}
       onCloseAutoFocus={onClosed}
@@ -1119,9 +1135,13 @@ export function CommandPalette() {
                       key={`why-${cmd.id}`}
                       value={`why ${cmd.id}`}
                       keywords={commandKeywords(cmd)}
-                      disabled
+                      // Greyed, never cmdk's disabled: the arrows reach
+                      // it, Enter runs nothing, Shift+Enter shows it in
+                      // the menu.
+                      onSelect={() => undefined}
                       data-palette-unavailable={cmd.id}
                       title={reason}
+                      {...greyed(secondaryHintId)}
                     >
                       <span className="flex min-w-0 flex-col">
                         <span>{cmd.title}</span>
@@ -1178,7 +1198,7 @@ export function CommandPalette() {
           <kbd style={kbdStyle}>↑↓</kbd> {strings.t(PALETTE.navigate)}
         </span>
         {highlighted && (
-          <span data-palette-secondary-hint>
+          <span id={secondaryHintId} data-palette-secondary-hint>
             <kbd style={kbdStyle}>{prettyKey("shift+↵")}</kbd>{" "}
             {highlighted.label}
           </span>
@@ -1236,6 +1256,19 @@ export function CommandPalette() {
       </div>
     </CommandDialog>
   );
+}
+
+/** A row that cannot run where the user is (ADR 1218): greyed, yet not
+ *  cmdk's `disabled`, which sets `aria-disabled` and takes the row out of
+ *  the arrows' reach, and with it Show in menu from the keyboard and from
+ *  a screen reader. Its reason is in its text; its description is the
+ *  footer's Shift+Enter hint. Its `onSelect` runs nothing. */
+function greyed(hintId: string): Record<string, string> {
+  return {
+    "data-palette-greyed": "",
+    "aria-describedby": hintId,
+    className: "opacity-60",
+  };
 }
 
 /** The right-hand column of a palette row: the command's chord, or

@@ -3,10 +3,10 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1047,
+    "command": 1049,
     "keybinding": 221,
-    "menu": 745,
-    "panel": 148,
+    "menu": 746,
+    "panel": 141,
     "tool": 123
   },
   "features": [
@@ -4311,6 +4311,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.layout.marginsColumns",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.library.exportAse",
       "kind": "command",
       "owner": "editor"
@@ -4567,6 +4572,11 @@
     },
     {
       "id": "command:paged.picture.fitImage",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.picture.remove",
       "kind": "command",
       "owner": "editor"
     },
@@ -8946,7 +8956,7 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Layout/Delete page",
+      "id": "menu:Layout/Delete pages…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -9721,6 +9731,11 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Type/Clear local overrides",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
       "id": "menu:Type/Glyphs",
       "kind": "menu",
       "owner": "editor"
@@ -10401,16 +10416,6 @@
       "owner": "editor"
     },
     {
-      "id": "panel:paged.color-settings",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.color-wheel",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
       "id": "panel:paged.comments",
       "kind": "panel",
       "owner": "editor"
@@ -10471,11 +10476,6 @@
       "owner": "editor"
     },
     {
-      "id": "panel:paged.document-setup",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
       "id": "panel:paged.effects",
       "kind": "panel",
       "owner": "editor"
@@ -10517,16 +10517,6 @@
     },
     {
       "id": "panel:paged.glyphs",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.gradient-options",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.gradients",
       "kind": "panel",
       "owner": "editor"
     },
@@ -10592,11 +10582,6 @@
     },
     {
       "id": "panel:paged.links",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.margins-columns",
       "kind": "panel",
       "owner": "editor"
     },
@@ -10807,11 +10792,6 @@
     },
     {
       "id": "panel:paged.text-wrap",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.theme",
       "kind": "panel",
       "owner": "editor"
     },
@@ -13156,6 +13136,12 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "menu:Layout/Delete page",
+      "replacement": "menu:Layout/Delete pages…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
+    },
+    {
       "id": "menu:Layout/Go back",
       "replacement": "menu:Layout/Back to previous view",
       "deprecatedIn": "0.91.0",
@@ -14488,6 +14474,42 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "panel:paged.color-settings",
+      "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-wheel",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.document-setup",
+      "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.gradient-options",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.gradients",
+      "replacement": "panel:paged.color",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.margins-columns",
+      "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "panel:paged.outline",
       "replacement": "panel:paged.document-map",
       "deprecatedIn": "0.91.0",
@@ -14508,6 +14530,12 @@
     {
       "id": "panel:paged.swatch-options",
       "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.theme",
+      "replacement": "command:paged.file.publicationSetup",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     }
