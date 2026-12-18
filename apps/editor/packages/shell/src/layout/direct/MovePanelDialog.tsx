@@ -30,6 +30,7 @@
 
 import { useStrings } from "@paged-media/strings";
 import { useId, useRef, useState, type CSSProperties } from "react";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 import {
   ModalDialog,
@@ -186,7 +187,7 @@ function MoveForm({ tabId }: { tabId: string }) {
         {chosen && (
           <label style={rowStyle}>
             <span>{strings.t(DL.position)}</span>
-            <select
+            <FieldSelect
               data-dl-move-position
               value={position}
               onChange={(e) =>
@@ -203,7 +204,7 @@ function MoveForm({ tabId }: { tabId: string }) {
                   {strings.t(DL.positionAfter, { tab: title(id) })}
                 </option>
               ))}
-            </select>
+            </FieldSelect>
           </label>
         )}
         <label style={rowStyle}>

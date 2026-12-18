@@ -413,11 +413,6 @@
       "extensions": [".tsx"],
       "patterns": ["<select(\\s|>|$)"],
       "baseline": [
-        "apps/editor/packages/shell/src/catalog/bind-popover.tsx",
-        "apps/editor/packages/shell/src/chrome/tool-option-control.tsx",
-        "apps/editor/packages/shell/src/cockpit/PanelHost.tsx",
-        "apps/editor/packages/shell/src/layout/direct/MovePanelDialog.tsx",
-        "apps/editor/packages/shell/src/settings/pages/shortcuts.tsx",
         "modules/data/packages/data-bundle/src/panels/bind-form.tsx",
         "modules/data/packages/data-bundle/src/panels/bind-targets.tsx",
         "modules/data/packages/data-bundle/src/panels/binding-inspector.tsx",

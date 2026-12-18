@@ -33,6 +33,7 @@ import {
 } from "react";
 import { useStrings } from "@paged-media/strings";
 import { formatLength, NumberInput, useDocumentUnit } from "@paged-media/ui";
+import { FieldSelect } from "@paged-media/panel-kit";
 
 import { useToolSettings } from "../state/tool-settings-context";
 import {
@@ -126,7 +127,7 @@ export function ToolOptionControl({
 
   const presetList =
     presets.length > 0 ? (
-      <select
+      <FieldSelect
         aria-label={strings.t(TOOL_OPTIONS.preset, { field: field.label })}
         data-tool-option-preset={field.key}
         value={presetNow(presets, values)}
@@ -146,7 +147,7 @@ export function ToolOptionControl({
             {p.label}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     ) : null;
 
   let control: ReactNode;
@@ -183,7 +184,7 @@ export function ToolOptionControl({
     const value =
       typeof current === "string" ? current : (field.options[0]?.value ?? "");
     control = (
-      <select
+      <FieldSelect
         aria-label={bare ? field.label : undefined}
         value={value}
         onChange={(e) => settings.set(toolId, field.key, e.target.value)}
@@ -195,7 +196,7 @@ export function ToolOptionControl({
             {o.label}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     );
   }
   if (!presetList) return control;

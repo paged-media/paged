@@ -69,7 +69,11 @@ import {
   type CompileResult,
   type RuleOp,
 } from "@paged-media/helpers";
-import { FIELD_STATE, FieldTextarea } from "@paged-media/panel-kit";
+import {
+  FIELD_STATE,
+  FieldSelect,
+  FieldTextarea,
+} from "@paged-media/panel-kit";
 
 import { BIND } from "./messages";
 
@@ -128,7 +132,7 @@ export function compiled(
   }
 }
 
-function FieldSelect({
+function DataFieldSelect({
   fields,
   value,
   onChange,
@@ -138,7 +142,7 @@ function FieldSelect({
   onChange: (v: string) => void;
 }) {
   return (
-    <select
+    <FieldSelect
       className={input}
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -148,7 +152,7 @@ function FieldSelect({
           {f.name}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }
 
@@ -418,7 +422,7 @@ export function BindPopover({
               <span className="w-[64px] text-[var(--pg-muted-fg)]">
                 {t(BIND.query)}
               </span>
-              <select
+              <FieldSelect
                 data-bind-query=""
                 className={input}
                 value={query}
@@ -432,7 +436,7 @@ export function BindPopover({
                     {q.name}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </label>
 
             <div role="tablist" className="flex gap-1">
@@ -499,12 +503,12 @@ export function BindPopover({
                       <span className="w-[36px] text-[var(--pg-muted-fg)]">
                         {t(BIND.when)}
                       </span>
-                      <FieldSelect
+                      <DataFieldSelect
                         fields={fields}
                         value={r.field}
                         onChange={(v) => set({ field: v })}
                       />
-                      <select
+                      <FieldSelect
                         className={input}
                         value={r.op}
                         onChange={(e) => set({ op: e.target.value as RuleOp })}
@@ -514,7 +518,7 @@ export function BindPopover({
                             {t(BIND[o.key])}
                           </option>
                         ))}
-                      </select>
+                      </FieldSelect>
                       {r.op !== "blank" && (
                         <input
                           className={`${input} w-[72px]`}
@@ -570,7 +574,7 @@ export function BindPopover({
                   <span className="w-[64px] text-[var(--pg-muted-fg)]">
                     {t(BIND.mapField)}
                   </span>
-                  <FieldSelect
+                  <DataFieldSelect
                     fields={fields}
                     value={mapField || fields[0]?.name || ""}
                     onChange={setMapField}

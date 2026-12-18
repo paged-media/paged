@@ -67,7 +67,7 @@ export function PanelHost({ id }: { id: string }) {
   //
   // The `data-panel-host` wrapper (`display: contents`, so layout is
   // untouched) scopes the theme's baseline for native controls
-  // (globals.css): plugin panels draw raw <input>/<select>/<button>, and
+  // (globals.css): plugin panels draw raw inputs, selects and buttons, and
   // without it those rendered as light OS widgets on the dark theme, with
   // disabled buttons indistinguishable from live ones.
   // Host-stamped provenance (the SDK adapter sets it from the bundle's
