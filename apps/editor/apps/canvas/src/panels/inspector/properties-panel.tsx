@@ -61,7 +61,7 @@ import { CharacterSection } from "../type/character-panel";
 import { frameFittingComposition } from "../geometry/frame-fitting.composition";
 import { objectTransformComposition } from "../geometry/object-transform.composition";
 import { ParagraphSection } from "../type/paragraph-panel";
-import { strokeComposition } from "../appearance/stroke.composition";
+import { StrokeBody } from "../appearance/stroke-body";
 import {
   OutputSection,
   PathsSection,
@@ -339,7 +339,7 @@ export function PropertiesPanel() {
       // strategy's §5.4): collapsed until opened.
       level: kind === "text" ? "advanced" : "common",
       title: strings.t(M.sectionStroke),
-      composition: strokeComposition(strings),
+      body: <StrokeBody />,
       keywords: strings.t(M.kwStroke),
     });
   }

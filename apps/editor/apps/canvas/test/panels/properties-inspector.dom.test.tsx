@@ -89,16 +89,17 @@ describe("UXI-PNL-001 — Properties search finds a property by its words", () =
   test("a match inside a collapsed sub-section opens it while the query lasts", async () => {
     covers("panel:paged.properties");
     const h = await mount();
-    await h.select([h.scene.rect]);
+    await h.select([h.scene.textFrame]);
+    await h.caret(h.scene.storyId, 2);
     const dashes = () =>
-      h.root.querySelector<HTMLElement>('[data-section="Dashes & arrows"]');
+      h.root.querySelector<HTMLElement>('[data-section="Keep options"]');
     // Collapsed by default: its fields are not rendered.
     expect(
       dashes()
         ?.querySelector("[data-section-toggle]")
         ?.getAttribute("aria-expanded"),
     ).toBe("false");
-    await find(h, "arrow");
+    await find(h, "keep with");
     expect(dashes()!.hasAttribute("data-search-match")).toBe(true);
     expect(
       dashes()!

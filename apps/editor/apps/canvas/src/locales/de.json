@@ -2515,14 +2515,13 @@
   "app.soloProfiles.slideBlurb": "Folien, Notizen, Kommentare",
   "app.soloProfiles.webBlurb": "HTML-Quelltext, Fluss, Backen",
   "app.strokeComposition.align": "Ausrichten",
+  "app.strokeComposition.arrowheads": "Pfeilspitzen",
   "app.strokeComposition.bar": "Balken",
   "app.strokeComposition.cap": "Abschluss",
   "app.strokeComposition.center": "Mitte",
   "app.strokeComposition.circle": "Kreis",
   "app.strokeComposition.color": "Farbe",
-  "app.strokeComposition.dashPattern": "Strichmuster",
   "app.strokeComposition.dashed": "Gestrichelt",
-  "app.strokeComposition.dashesArrows": "Striche und Pfeile",
   "app.strokeComposition.dotted": "Gepunktet",
   "app.strokeComposition.end": "Ende",
   "app.strokeComposition.gapColor": "Lückenfarbe",
@@ -4668,5 +4667,9 @@
   "app.cornerOptions.linkNoteType": "Beim Verknüpfen wird {type} mit {radius} auf die anderen drei Ecken übertragen.",
   "app.cornerOptions.noFrame": "Wählen Sie einen Rahmen, um seine Ecken zu bearbeiten.",
   "app.cornerOptions.radius": "Radius",
-  "app.cornerOptions.type": "Typ"
+  "app.cornerOptions.type": "Typ",
+  "app.strokeBody.closed": "Geschlossener Pfad",
+  "app.strokeBody.none": "Keine Kontur",
+  "app.strokeBody.open": "Offener Pfad",
+  "app.strokeBody.sample": "Konturmuster"
 }
