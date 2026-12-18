@@ -69,6 +69,7 @@ pub mod hit;
 mod import_losses;
 pub mod invisibles;
 pub mod line_evidence;
+pub mod lookup;
 mod mesh_fill_export;
 pub mod model;
 pub mod mutate;

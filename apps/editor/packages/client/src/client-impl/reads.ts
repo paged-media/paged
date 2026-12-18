@@ -41,6 +41,9 @@ import type {
   LineEvidenceReport,
   PreviewQuery,
   PreviewReport,
+  LookupAnswer,
+  LookupQuery,
+  PageDeleteConsequences,
   ProvenanceQuery,
   ProvenanceReport,
   StyleImpactQuery,
@@ -500,5 +503,28 @@ export async function frameChain(
     payload: { storyId },
   });
   if (reply.kind === "frameChainResult") return reply.payload.links;
+  throw new Error(`unexpected reply: ${reply.kind}`);
+}
+
+/** `CanvasClient.lookup`. */
+export async function lookup(
+  client: CanvasClient,
+  query: LookupQuery,
+): Promise<LookupAnswer> {
+  const reply = await client.send({ kind: "requestLookup", payload: query });
+  if (reply.kind === "lookup") return reply.payload;
+  throw new Error(`unexpected reply: ${reply.kind}`);
+}
+
+/** `CanvasClient.pageDeleteConsequences`. */
+export async function pageDeleteConsequences(
+  client: CanvasClient,
+  pageIds: string[],
+): Promise<PageDeleteConsequences> {
+  const reply = await client.send({
+    kind: "requestPageDeleteConsequences",
+    payload: { pageIds },
+  });
+  if (reply.kind === "pageDeleteConsequences") return reply.payload;
   throw new Error(`unexpected reply: ${reply.kind}`);
 }

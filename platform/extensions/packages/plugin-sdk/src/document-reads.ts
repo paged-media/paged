@@ -18,11 +18,15 @@
 
 // The document door's whole-object reads (`host.document`): a story's frame
 // chain, a story as data, a write tried on a copy (engine ADRs 1310, 1382),
-// where values come from and what a style reaches (engine ADR 1389). Each
-// needs `capabilities.document.read`.
+// where values come from and what a style reaches (engine ADR 1389), the
+// lookups and what a page removal takes (engine ADR 1390). Each needs
+// `capabilities.document.read`.
 
 import type {
   FrameChainLink,
+  LookupAnswer,
+  LookupQuery,
+  PageDeleteConsequences,
   PagedEditor,
   PreviewQuery,
   PreviewReport,
@@ -63,6 +67,28 @@ export function documentReads(
           `document.styleImpact: the engine answered ${reply.kind}`,
         );
       return impactTicket === ticket ? reply.payload : null;
+    },
+    async lookup(query: LookupQuery): Promise<LookupAnswer> {
+      requireDocRead("document.lookup");
+      const reply = await getEditor().client.send({
+        kind: "requestLookup",
+        payload: query,
+      });
+      if (reply.kind === "lookup") return reply.payload;
+      throw new Error(`document.lookup: the engine answered ${reply.kind}`);
+    },
+    async pageDeleteConsequences(
+      pageIds: string[],
+    ): Promise<PageDeleteConsequences> {
+      requireDocRead("document.pageDeleteConsequences");
+      const reply = await getEditor().client.send({
+        kind: "requestPageDeleteConsequences",
+        payload: { pageIds },
+      });
+      if (reply.kind === "pageDeleteConsequences") return reply.payload;
+      throw new Error(
+        `document.pageDeleteConsequences: the engine answered ${reply.kind}`,
+      );
     },
     async frameChain(storyId: string): Promise<FrameChainLink[]> {
       requireDocRead("document.frameChain");

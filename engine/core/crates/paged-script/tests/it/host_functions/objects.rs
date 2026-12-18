@@ -142,6 +142,37 @@ fn style_impact() {
     assert_eq!(ok(&mut m, "paged.styleImpact()"), "null");
 }
 
+// Engine ADR 1390 — the direct editor's lookups: reads, each answer the
+// engine's own (`paged-canvas`'s `lookups` tests hold the answers).
+
+#[test]
+fn lookup() {
+    covers!("script:paged.lookup");
+    let (mut m, ..) = with_story("Hello");
+    let v = json_of(&reads(&mut m, "paged.lookup({ kind: 'swatchUsage' })"));
+    assert_eq!(v["kind"], "swatchUsage", "{v}");
+    assert!(v["answer"].is_array(), "{v}");
+    let v = json_of(&reads(&mut m, "paged.lookup({ kind: 'conditionUsage' })"));
+    assert_eq!(v["answer"], serde_json::json!([]), "{v}");
+    assert_eq!(ok(&mut m, "paged.lookup(7)"), "null");
+}
+
+#[test]
+fn page_delete_consequences() {
+    covers!("script:paged.pageDeleteConsequences");
+    let (mut m, ..) = with_story("Hello");
+    let pages = m.pages();
+    let page = &pages[0].self_id;
+    let v = json_of(&reads(
+        &mut m,
+        &format!("paged.pageDeleteConsequences([{page:?}])"),
+    ));
+    assert_eq!(v["pagesLeft"], pages.len() - 1, "{v}");
+    assert_eq!(v["textFrames"], 1, "{v}");
+    assert_eq!(v["threads"][0]["framesLeft"], 0, "{v}");
+    assert_eq!(ok(&mut m, "paged.pageDeleteConsequences([])"), "null");
+}
+
 #[test]
 fn explain() {
     covers!("script:paged.explain");

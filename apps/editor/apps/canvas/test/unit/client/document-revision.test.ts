@@ -19,7 +19,8 @@
 // Protocol 91 (engine ADR 1389), the client half: the open document's
 // revision as the engine says it, a cancelled load, a composition step of a
 // document no longer open, a style-impact request superseded by a newer one,
-// and a PDF export's revision and job.
+// and a PDF export's revision and job. Protocol 92 (engine ADR 1390): a
+// lookup and a page removal's consequences, asked and answered.
 
 import { describe, expect, test } from "bun:test";
 
@@ -271,5 +272,43 @@ describe("protocol 91: the document revision", () => {
     expect(out.revision).toEqual({ docId: "doc-1", revision: 4 });
     expect(out.job).toEqual(job);
     expect(out.findings[0]?.item).toEqual({ kind: "textFrame", id: "u1" });
+  });
+});
+
+describe("protocol 92: lookups", () => {
+  test("lookup and pageDeleteConsequences send their request and answer its payload", async () => {
+    const answers: Record<string, { kind: string; payload: unknown }> = {
+      requestLookup: {
+        kind: "lookup",
+        payload: { kind: "conditionUsage", answer: [] },
+      },
+      requestPageDeleteConsequences: {
+        kind: "pageDeleteConsequences",
+        payload: {
+          pagesLeft: 1,
+          textFrames: 2,
+          threads: [],
+          pictures: [],
+          bookmarks: 1,
+          hyperlinkDestinations: 0,
+        },
+      },
+    };
+    const { client, w } = await loaded((m) => answers[m.kind] ?? null);
+    expect(await client.lookup({ kind: "conditionUsage" })).toEqual({
+      kind: "conditionUsage",
+      answer: [],
+    });
+    expect(w.sent.at(-1)).toMatchObject({
+      kind: "requestLookup",
+      payload: { kind: "conditionUsage" },
+    });
+    const c = await client.pageDeleteConsequences(["p1"]);
+    expect(c.pagesLeft).toBe(1);
+    expect(c.bookmarks).toBe(1);
+    expect(w.sent.at(-1)).toMatchObject({
+      kind: "requestPageDeleteConsequences",
+      payload: { pageIds: ["p1"] },
+    });
   });
 });

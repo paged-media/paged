@@ -89,6 +89,7 @@ mod layout_cache;
 mod line_setting_paths;
 mod live_shapes;
 mod load_sniff;
+mod lookups;
 mod master_crud;
 mod media;
 mod mesh_fill;

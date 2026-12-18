@@ -949,3 +949,13 @@
 //   - `CancelLoad` answers `LoadCancelled`; `DocumentHandle.fontAlerts`, and
 //     `CompositionProgress.docId` and `fontAlerts`.
 //   New message kinds and mutations an older worker cannot answer, hence the bump.
+// v92 — lookups (engine ADR 1390; Direct Layout EN-2):
+//   - `RequestLookup` answers `Lookup`: a glyph coverage, a range's numbering, a table's
+//     shape (spans, header and footer rows, cell styles and overrides), condition,
+//     swatch and gradient use, the text fields and variables set in the text.
+//   - `RequestPageDeleteConsequences { pageIds }` answers `PageDeleteConsequences`: the
+//     threads, frames, pictures, bookmarks and hyperlink destinations a page removal
+//     takes.
+//   - `StorySummary.excerpt`, `frames` and `pages`; `FindHit.pageId`, `frameId` and
+//     `skip`.
+//   New message kinds an older worker cannot answer, hence the bump.

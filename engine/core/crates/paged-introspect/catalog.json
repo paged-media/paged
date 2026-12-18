@@ -1996,6 +1996,20 @@
       "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen), newDocument (the page sizes, print-a4, print-letter) or image; the operator's beside paged's."
     },
     {
+      "name": "paged.lookup",
+      "params": "(query)",
+      "returns": "LookupAnswer JSON | null",
+      "kind": "read",
+      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the composer sets. table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, value and page. A read: the document is untouched."
+    },
+    {
+      "name": "paged.pageDeleteConsequences",
+      "params": "(pageIds)",
+      "returns": "PageDeleteConsequences JSON | null",
+      "kind": "read",
+      "summary": "What deleting the pages (a page id or an array of them) takes with it: the pages left, the text frames and placed pictures on them, each story whose thread the removal breaks (frames removed and left, the 1-based page its text goes on to, an excerpt), and the bookmarks and hyperlink destinations on the pages. Ids that name no page are ignored. A read: nothing is deleted."
+    },
+    {
       "name": "paged.documentLinks",
       "params": "(handle?)",
       "returns": "[{id, name, uri, path, status, size, modified, format, drawn}]",
