@@ -28,11 +28,18 @@
 //   · Show last port: selects the chain's final frame and brings it into
 //     view; the story stays the one shown (the frame is its own).
 //   · Page growth: only the explicit Add pages switch turns automatic
-//     reflow on. The limit on added pages is the rule's own setting: the
-//     document keeps it while the rule is on (turning the rule off clears
-//     it, engine `SetFlowGrowRule`), so the limit is editable only then,
-//     and says why otherwise — an entry never switches reflow on behind
-//     the user's back.
+//     reflow on. "Allow up to N extra pages" is a stored preference of its
+//     own (`paged.storyReflow.allowance`, editor ADR 1248, the brief's
+//     17.12): it can be set while reflow is off, which writes nothing to
+//     the document, and the switch turns the rule on with it (one
+//     `setFlowGrowRule`, one undo step). While the rule is on the field
+//     edits the document's limit as well. The engine clears the limit
+//     with the rule (`SetFlowGrowRule` keeps no limit while it is off),
+//     which is why the preference holds it meanwhile.
+//
+// Embedded in the Stories detail (`storyId`, `compact`), it shows that
+// story, and leaves the chain and its last frame to the detail's reading
+// order.
 
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -40,9 +47,12 @@ import {
   TogglePill,
   displayName,
   fieldValueOf,
+  liveSetting,
+  storedSetting,
   useCanvasClient,
   useCollection,
   useContentSelection,
+  useEditorScope,
   useObjectProperty,
   usePaged,
   useSelection,
@@ -74,11 +84,23 @@ const M = defineMessages("app.storyStatus", {
   mixed: "Mixed",
   growth: "Page growth",
   addPages: "Add pages",
-  allowance: "Extra pages, at most",
-  allowanceOff:
-    "Switch on Add pages to set a limit: the document keeps the limit with the rule, and switching the rule off clears it.",
+  allowance: "Allow up to",
+  allowancePages: "{count, plural, one {# extra page} other {# extra pages}}",
+  allowanceOff: "The page limit takes effect when automatic reflow is on.",
   reading: "Reading…",
 });
+
+/** The extra pages automatic reflow may add, as the user last set them:
+ *  a whole number from 1 to 999 (default 2). */
+export const REFLOW_ALLOWANCE_KEY = "paged.storyReflow.allowance";
+export const REFLOW_ALLOWANCE = liveSetting(
+  storedSetting(
+    REFLOW_ALLOWANCE_KEY,
+    2,
+    (v): v is number =>
+      typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 999,
+  ),
+);
 
 /** The live facts of one story's chain. */
 interface ChainFacts {
@@ -149,10 +171,19 @@ function useChainFacts(storyId: string | null): ChainFacts | null {
   return facts && facts.storyId === storyId ? facts : null;
 }
 
-export function StoryStatus() {
+export function StoryStatus(props: {
+  /** The story to show; the selection's when absent. */
+  storyId?: string;
+  /** Leave the chain and its final frame out (a host lists them). */
+  compact?: boolean;
+}) {
   const strings = useStrings();
   const paged = usePaged();
-  const storyId = useSelectedStory();
+  const client = useCanvasClient();
+  const scope = useEditorScope();
+  const selectedStory = useSelectedStory();
+  const storyId = props.storyId ?? selectedStory;
+  const preferred = REFLOW_ALLOWANCE.use();
   const chain = useChainFacts(storyId);
   const stories = useCollection<StorySummary>("stories");
   const summary = stories?.find((s) => s.selfId === storyId) ?? null;
@@ -185,7 +216,10 @@ export function StoryStatus() {
     );
 
   const growOn = fieldValueOf(grow.state) === true;
-  const limit = fieldValueOf(allowance.state);
+  const held = fieldValueOf(allowance.state);
+  // On, the document's limit (the preference when it holds none); off,
+  // the preference.
+  const limit = growOn && typeof held === "number" ? held : preferred;
   const lang = fieldValueOf(language.state);
   const last = facts?.frames[facts.frames.length - 1] ?? null;
 
@@ -212,17 +246,21 @@ export function StoryStatus() {
               : strings.t(M.fits),
             facts.overset ? "overset" : "fits",
           )}
-          {row(
-            strings.t(M.chain),
-            strings.t(M.frames, { count: facts.frames.length }),
-            "chain",
-          )}
-          {row(
-            strings.t(M.finalFrame),
-            facts.finalPage
-              ? strings.t(M.onPage, { page: facts.finalPage })
-              : strings.t(M.pasteboard),
-            "final-frame",
+          {props.compact ? null : (
+            <>
+              {row(
+                strings.t(M.chain),
+                strings.t(M.frames, { count: facts.frames.length }),
+                "chain",
+              )}
+              {row(
+                strings.t(M.finalFrame),
+                facts.finalPage
+                  ? strings.t(M.onPage, { page: facts.finalPage })
+                  : strings.t(M.pasteboard),
+                "final-frame",
+              )}
+            </>
           )}
         </>
       ) : (
@@ -272,20 +310,41 @@ export function StoryStatus() {
             label={strings.t(M.addPages)}
             checked={growOn}
             disabled={grow.commit == null}
-            onToggle={(on) => void grow.commit?.(on)}
+            onToggle={(on) => {
+              if (!on) return void grow.commit?.(false);
+              // The rule and the allowance together: one undo step.
+              void client
+                .mutate({
+                  op: "setFlowGrowRule",
+                  args: { storyId, grow: true, maxPages: preferred },
+                })
+                .catch(() => {});
+            }}
           />
         </div>
         <div className="mt-1 grid grid-cols-[1fr_96px] items-center gap-3">
-          <span className="pg-ui-xs">{strings.t(M.allowance)}</span>
+          <span className="pg-ui-xs">
+            {strings.t(M.allowance)}{" "}
+            <span
+              className="text-muted-foreground"
+              data-story-allowance-words=""
+            >
+              {strings.t(M.allowancePages, { count: limit })}
+            </span>
+          </span>
           <div data-story-allowance={growOn ? "on" : "off"}>
             <NumericField
-              value={typeof limit === "number" ? limit : null}
+              value={limit}
               min={1}
+              max={999}
               step={1}
               precision={0}
-              disabled={!growOn || allowance.commit == null}
               aria-label={strings.t(M.allowance)}
-              onCommit={(v) => void allowance.commit?.(Math.round(v))}
+              onCommit={(v) => {
+                const n = Math.min(999, Math.max(1, Math.round(v)));
+                REFLOW_ALLOWANCE.set(scope, n);
+                if (growOn) void allowance.commit?.(n);
+              }}
             />
           </div>
         </div>

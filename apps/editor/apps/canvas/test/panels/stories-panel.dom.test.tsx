@@ -17,18 +17,23 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Stories (paged.stories, Content mode's left panel): one row per story
-// with its counts and an overset badge; a click puts the caret at the
-// story's head, selects its first frame and fits the camera on it, and
-// opens the story inspector (counts, overset, the Smart text reflow
-// controls, two seams).
+// Stories (paged.stories; Direct Layout 15.02 with 17.12 folded in, and the
+// host side of 26.06): one row per story with its opening words, the pages
+// it crosses, its frames and its fit; On spread / All / Overset / Unplaced
+// and a search; a row puts the caret at the story's head, selects its first
+// frame, fits the camera on it and opens the story's detail in place of the
+// list (reading order, last frame, Show overflow, Continue here, the
+// story's status with its reflow allowance); Back returns to the list as it
+// was.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
+import type { ElementId, Mutation } from "@paged-media/client";
 
 import { StoriesPanel } from "../../src/panels/structure/stories-panel";
+import { REFLOW_ALLOWANCE } from "../../src/panels/type/story-status";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import {
   rows,
@@ -39,26 +44,45 @@ import {
 
 afterEach(unmountAll);
 
-const mount = (document: "none" | "blank" | Uint8Array = structureIdml()) =>
-  mountPanel(StoriesPanel, { id: "paged.stories", document });
+type H = PanelHarness<undefined>;
+
+const mount = async (
+  document: "none" | "blank" | Uint8Array = structureIdml(),
+): Promise<H> => {
+  const h = await mountPanel(StoriesPanel, { id: "paged.stories", document });
+  await h.act(() => REFLOW_ALLOWANCE.reset(h.scope));
+  return h;
+};
 
 const storyRow = (root: Element) =>
   root.querySelector<HTMLButtonElement>(
     `[data-list-row="${STRUCTURE.story}"]`,
   )!;
-const field = (root: Element, id: string) =>
-  root.querySelector(`[data-story-field-value="${id}"]`)?.textContent ?? null;
-const grow = (root: Element) =>
-  root.querySelector<HTMLButtonElement>(
-    '[data-toggle-switch="story-reflow-grow"]',
-  )!;
-const maxPages = (root: Element) =>
-  root.querySelector<HTMLInputElement>(
-    'input[aria-label="story-reflow-max-pages"]',
+const detail = (h: H) => h.root.querySelector("[data-story-detail]");
+const choice = (h: H, id: string) =>
+  h.root.querySelector<HTMLButtonElement>(
+    `[data-stories-filter-choice="${id}"]`,
   )!;
 
-/** An overset story: Inter registered (so text lays out) and a long run. */
-async function oversetStory(): Promise<PanelHarness<undefined>> {
+/** Wait until the rows have read their stories (`what` holds). */
+async function until(h: H, ok: () => boolean, what: string) {
+  for (let i = 0; i < 100; i++) {
+    await h.settle();
+    if (ok()) return;
+    await h.act(() => new Promise((r) => setTimeout(r, 20)));
+  }
+  throw new Error(`never: ${what}`);
+}
+const rowRead = (h: H) =>
+  until(
+    h,
+    () => !(rows(h.root)[0]?.secondary ?? "Reading…").startsWith("Reading"),
+    "the story's row read",
+  );
+
+/** An overset story: Inter registered (so text lays out) and `words`
+ *  words, more than its one frame holds. */
+async function oversetStory(words = 800): Promise<H> {
   const h = await mount(structureIdml({ font: "Inter" }));
   const inter = new Uint8Array(
     readFileSync(join(import.meta.dir, "../../public/fonts/Inter.ttf")),
@@ -66,12 +90,12 @@ async function oversetStory(): Promise<PanelHarness<undefined>> {
   await h.act(() => h.client.registerFont("Inter", inter));
   await h.mutate({
     op: "insertText",
-    args: { storyId: STRUCTURE.story, offset: 0, text: "word ".repeat(800) },
+    args: { storyId: STRUCTURE.story, offset: 0, text: "word ".repeat(words) },
   } as never);
   return h;
 }
 
-describe("Stories panel: states", () => {
+describe("Stories panel: the list", () => {
   test("no document: no stories yet, a count of 0", async () => {
     covers("panel:paged.stories");
     const h = await mount("none");
@@ -79,43 +103,96 @@ describe("Stories panel: states", () => {
     expect(h.root.querySelector(".pg-mono-meta")?.textContent).toBe("0");
   });
 
-  test("a story: its row and counts; no inspector until one is picked", async () => {
+  test("a story: its opening words, its page, its frames and its fit; no detail until one is picked", async () => {
     covers("panel:paged.stories");
     const h = await mount();
+    await rowRead(h);
     const [r] = rows(h.root);
-    expect(r.primary).toBe("Story 1");
-    expect(r.secondary?.startsWith("14 chars · 1 ¶")).toBe(true);
+    expect(r.key).toBe(STRUCTURE.story);
+    expect(r.primary).not.toMatch(/^Story \d/);
+    expect(r.primary.length).toBeGreaterThan(0);
+    expect(r.secondary).toBe("p. sp1 · 1 frame · Fits");
     expect(r.badge).toBeNull();
-    expect(h.root.querySelector("[data-story-inspector]")).toBeNull();
+    expect(detail(h)).toBeNull();
     expect(h.root.querySelector("[data-stories-overset-summary]")).toBeNull();
   });
 
-  test("an overset story: the badge and the summary line", async () => {
+  test("an overset story: the words past its frame, the badge, and the summary that filters to it", async () => {
     covers("panel:paged.stories");
     const h = await oversetStory();
-    expect(rows(h.root)[0].badge).toBe("overset");
-    expect(
-      h.root.querySelector("[data-stories-overset-summary]")?.textContent,
-    ).toBe("1 overset story");
+    await until(
+      h,
+      () => /[1-9]\d* words? overset$/.test(rows(h.root)[0]?.secondary ?? ""),
+      "the overset words read",
+    );
+    const [r] = rows(h.root);
+    expect(r.primary).toMatch(/^word word/);
+    expect(r.secondary).toMatch(/^p\. sp1 · 1 frame · [1-9]\d* words overset$/);
+    expect(r.badge).toBe("overset");
+    const summary = h.root.querySelector<HTMLButtonElement>(
+      "[data-stories-overset-summary]",
+    )!;
+    expect(summary.textContent).toBe("1 story needs space");
+    await h.click(summary);
+    expect(choice(h, "overset").getAttribute("aria-pressed")).toBe("true");
+    expect(rows(h.root).map((x) => x.key)).toEqual([STRUCTURE.story]);
   });
 
-  test("a caret in the story opens its inspector", async () => {
+  test("the filters: On spread, All, Overset, Unplaced", async () => {
+    covers("panel:paged.stories");
+    const h = await mount();
+    await rowRead(h);
+    expect(
+      h.root
+        .querySelector('[role="group"][data-stories-filter]')
+        ?.getAttribute("aria-label"),
+    ).toBe("Show");
+    expect(choice(h, "all").getAttribute("aria-pressed")).toBe("true");
+    await h.click(choice(h, "spread"));
+    expect(rows(h.root).map((x) => x.key)).toEqual([STRUCTURE.story]);
+    await h.click(choice(h, "overset"));
+    expect(rows(h.root)).toEqual([]);
+    expect(h.root.textContent).toContain("No story here");
+    await h.click(choice(h, "unplaced"));
+    expect(rows(h.root)).toEqual([]);
+  });
+
+  test("the search finds a story by its text", async () => {
+    covers("panel:paged.stories");
+    const h = await oversetStory(40);
+    await rowRead(h);
+    const search = h.root.querySelector<HTMLInputElement>(
+      "[data-stories-search]",
+    )!;
+    await h.typeInto(search, "nothing like it");
+    expect(rows(h.root)).toEqual([]);
+    await h.typeInto(search, "word");
+    expect(rows(h.root).map((x) => x.key)).toEqual([STRUCTURE.story]);
+  });
+
+  test("a caret in the story marks its row", async () => {
     covers("panel:paged.stories");
     const h = await mount();
     await h.caret(STRUCTURE.story, 4);
-    expect(
-      h.root
-        .querySelector("[data-story-inspector]")
-        ?.getAttribute("data-story-inspector"),
-    ).toBe(STRUCTURE.story);
     expect(rows(h.root)[0].selected).toBe(true);
+    expect(detail(h)).toBeNull();
+  });
+
+  // UX audit F-22: "Content mode's Stories list shows u240c3b".
+  test("PN-110 (UX F-22): a story row shows no internal id", async () => {
+    covers("panel:paged.stories");
+    const h = await mount();
+    await rowRead(h);
+    expect(rows(h.root)[0].secondary).not.toContain(STRUCTURE.story);
+    expect(rows(h.root)[0].primary).not.toContain(STRUCTURE.story);
   });
 });
 
-describe("Stories panel: controls", () => {
-  test("a row click: caret at the head, the first frame selected, the inspector open", async () => {
+describe("Stories panel: a story's detail", () => {
+  test("a row click: caret at the head, the first frame selected, the detail open with its reading order", async () => {
     covers("panel:paged.stories");
     const h = await mount();
+    await rowRead(h);
     const from = h.mark();
     await h.click(storyRow(h.root));
     expect(h.sent("setSelection", from).map((m) => m.payload)).toEqual([
@@ -125,19 +202,23 @@ describe("Stories panel: controls", () => {
       { ids: [STRUCTURE.textFrame], mode: "replace" },
     ]);
     expect(h.paged.selection.elementSelection).toEqual([STRUCTURE.textFrame]);
-    expect(h.paged.contentSelection.contentSelection).toMatchObject({
-      storyId: STRUCTURE.story,
-      start: 0,
-      end: 0,
-    });
-    expect(field(h.root, "story-self-id")).toBe(STRUCTURE.story);
-    expect(field(h.root, "story-char-count")).toBe("14");
-    expect(field(h.root, "story-para-count")).toBe("1");
-    expect(field(h.root, "story-overset")).toBe("no");
+    await until(h, () => detail(h) !== null, "the detail");
+    expect(detail(h)!.getAttribute("data-story-detail")).toBe(STRUCTURE.story);
+    const order = [
+      ...h.root.querySelectorAll("[data-story-reading-order] tbody tr"),
+    ].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent));
+    expect(order).toEqual([["1", "sp1", "End"]]);
     expect(
-      h.root.querySelector('[data-status-pill="story-overset-status"]')
-        ?.textContent,
-    ).toBe("Fits");
+      h.root.querySelector("[data-story-frame-go]")?.getAttribute("aria-label"),
+    ).toBe("Frame 1, page sp1");
+    expect(
+      h.root.querySelector("[data-story-last-frame]")?.textContent,
+    ).toContain("p. sp1");
+    // The story's status sits in the detail (17.12): its fit and reflow.
+    expect(h.root.querySelector("[data-story-status]")).not.toBeNull();
+    expect(
+      h.root.querySelector('[data-toggle-switch="story-status-grow"]'),
+    ).not.toBeNull();
     expect(h.mutations(from)).toEqual([]);
   });
 
@@ -155,83 +236,27 @@ describe("Stories panel: controls", () => {
     expect(h.paged.camera.camera).not.toEqual(before);
   });
 
-  test("the overset inspector says Overset", async () => {
+  test("Back returns to the list as it was: the filter, the search and the focus on the story's row", async () => {
     covers("panel:paged.stories");
-    const h = await oversetStory();
-    await h.click(storyRow(h.root));
-    expect(field(h.root, "story-overset")).toBe("yes");
-    const pill = h.root.querySelector(
-      '[data-status-pill="story-overset-status"]',
+    const h = await oversetStory(40);
+    await rowRead(h);
+    await h.click(choice(h, "spread"));
+    await h.typeInto(
+      h.root.querySelector<HTMLInputElement>("[data-stories-search]")!,
+      "word",
     );
-    expect(pill?.textContent).toBe("Overset");
-    expect(pill?.getAttribute("data-tone")).toBe("error");
-  });
-
-  test("Add pages while overset: one setFlowGrowRule, and the pill turns on", async () => {
-    covers("panel:paged.stories");
-    const h = await mount();
     await h.click(storyRow(h.root));
-    // The model holds no rule: the pill reads off, not unknown (PN-111).
-    expect(grow(h.root).hasAttribute("data-mixed")).toBe(false);
-    expect(grow(h.root).getAttribute("aria-checked")).toBe("false");
-    const from = h.mark();
-    await h.click(grow(h.root));
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setFlowGrowRule",
-        args: { storyId: STRUCTURE.story, grow: true, maxPages: null },
-      },
-    ] as never);
-    const stories = (await h.client.collection("stories")) as Array<{
-      growRule: { grow: boolean } | null;
-    }>;
-    expect(stories[0].growRule?.grow).toBe(true);
-    expect(grow(h.root).getAttribute("aria-checked")).toBe("true");
-    expect(grow(h.root).hasAttribute("data-mixed")).toBe(false);
+    await until(h, () => detail(h) !== null, "the detail");
+    expect(h.root.querySelector("[data-story-list]")).toBeNull();
+    await h.click(h.root.querySelector("[data-story-back]")!);
+    expect(detail(h)).toBeNull();
+    expect(choice(h, "spread").getAttribute("aria-pressed")).toBe("true");
+    expect(
+      h.root.querySelector<HTMLInputElement>("[data-stories-search]")!.value,
+    ).toBe("word");
+    expect(h.root.ownerDocument.activeElement).toBe(storyRow(h.root));
   });
 
-  test("Max added pages: committing 3 turns the rule on with that cap", async () => {
-    covers("panel:paged.stories");
-    const h = await mount();
-    await h.click(storyRow(h.root));
-    const from = h.mark();
-    await h.typeInto(maxPages(h.root), "3");
-    expect(h.mutations(from)).toEqual([
-      {
-        op: "setFlowGrowRule",
-        args: { storyId: STRUCTURE.story, grow: true, maxPages: 3 },
-      },
-    ] as never);
-    const stories = (await h.client.collection("stories")) as Array<{
-      growRule: { grow: boolean; maxPages: number | null } | null;
-    }>;
-    expect(stories[0].growRule).toMatchObject({ grow: true, maxPages: 3 });
-    expect(grow(h.root).getAttribute("aria-checked")).toBe("true");
-  });
-
-  test("the two seams say what is not available", async () => {
-    covers("panel:paged.stories");
-    const h = await mount();
-    await h.click(storyRow(h.root));
-    for (const seam of ["story-seam-words", "story-seam-preview"])
-      expect(
-        h.root.querySelector(`[data-story-seam="${seam}"]`)?.textContent,
-      ).toContain("not available yet");
-  });
-});
-
-describe("Stories panel: findings", () => {
-  // UX audit F-22: "Content mode's Stories list shows u240c3b". The row's
-  // secondary line ends with the story's id.
-  test("PN-110 (UX F-22): a story row shows no internal id", async () => {
-    covers("panel:paged.stories");
-    const h = await mount();
-    expect(rows(h.root)[0].secondary).not.toContain(STRUCTURE.story);
-  });
-
-  // The reflow controls say the rule cannot be read back and show
-  // "unknown" (a mixed pill); the engine reports it as
-  // StorySummary.growRule. Fixed: they read it.
   test("PN-111: the reflow controls show the story's grow rule as the model holds it", async () => {
     covers("panel:paged.stories");
     const h = await mount();
@@ -240,8 +265,103 @@ describe("Stories panel: findings", () => {
       args: { storyId: STRUCTURE.story, grow: true, maxPages: 3 },
     } as never);
     await h.click(storyRow(h.root));
-    expect(grow(h.root).hasAttribute("data-mixed")).toBe(false);
-    expect(grow(h.root).getAttribute("aria-checked")).toBe("true");
-    expect(maxPages(h.root).value).toBe("3");
+    await until(
+      h,
+      () => h.root.querySelector("[data-story-allowance] input") !== null,
+      "the story's status",
+    );
+    const grow = h.root.querySelector(
+      '[data-toggle-switch="story-status-grow"]',
+    )!;
+    expect(grow.hasAttribute("data-mixed")).toBe(false);
+    expect(grow.getAttribute("aria-checked")).toBe("true");
+    expect(
+      h.root.querySelector<HTMLInputElement>("[data-story-allowance] input")!
+        .value,
+    ).toBe("3");
+  });
+
+  test("DL-15.02 — the overflowing story: its overflow shown, its continuation placed in the empty frame selected, and back in the list it has one frame more and no overset", async () => {
+    covers("panel:paged.stories");
+    const h = await oversetStory(300);
+    // An empty text frame on the second page, large enough for the rest.
+    const made = await h.mutate({
+      op: "insertTextFrame",
+      args: { pageId: STRUCTURE.page2, bounds: [36, 36, 756, 576] },
+    } as Mutation);
+    const target = (made as { payload?: { createdId?: ElementId } }).payload
+      ?.createdId as ElementId;
+    expect(target?.kind).toBe("textFrame");
+    await until(
+      h,
+      () =>
+        /[1-9]\d* words overset$/.test(
+          rows(h.root).find((r) => r.key === STRUCTURE.story)?.secondary ?? "",
+        ),
+      "the overset story read",
+    );
+    const before = rows(h.root).find((r) => r.key === STRUCTURE.story)!;
+    expect(before.secondary).toMatch(/^p\. sp1 · 1 frame · \d+ words overset$/);
+
+    // Choose it: the detail says what is missing and shows the ending.
+    await h.click(storyRow(h.root));
+    await until(h, () => detail(h) !== null, "the detail");
+    expect(
+      h.root.querySelector("[data-story-overflow] [role=status]")?.textContent,
+    ).toBe("The overset words will be missing from print.");
+    expect(
+      [...h.root.querySelectorAll("[data-story-reading-order] tbody tr")].map(
+        (tr) => tr.lastElementChild?.textContent,
+      ),
+    ).toEqual(["Overset"]);
+    await h.click(h.root.querySelector("[data-story-show-overflow]")!);
+    await until(
+      h,
+      () =>
+        (
+          h.root.querySelector("[data-story-overflow-text]")?.textContent ?? ""
+        ).includes("word"),
+      "the hidden ending",
+    );
+    // Continue here waits for an empty text frame to be selected.
+    const go = () =>
+      h.root.querySelector<HTMLButtonElement>("[data-story-continue]")!;
+    expect(go().disabled).toBe(true);
+    await h.select([target]);
+    expect(go().disabled).toBe(false);
+    const from = h.mark();
+    await h.click(go());
+    expect(h.mutations(from)).toEqual([
+      {
+        op: "linkFrames",
+        args: {
+          from: String((STRUCTURE.textFrame as { id: string }).id),
+          to: String((target as { id?: unknown }).id),
+        },
+      },
+    ] as never);
+
+    // Back in the list: the same story, two frames, the two pages, fits.
+    await h.click(h.root.querySelector("[data-story-back]")!);
+    await until(
+      h,
+      () =>
+        rows(h.root).find((r) => r.key === STRUCTURE.story)?.secondary ===
+        "pp. sp1–sp2 · 2 frames · Fits",
+      "the story continued",
+    );
+    expect(rows(h.root).find((r) => r.key === STRUCTURE.story)!.badge).toBe(
+      null,
+    );
+    // One undo takes the continuation back.
+    await h.act(() => h.client.undo());
+    await until(
+      h,
+      () =>
+        (
+          rows(h.root).find((r) => r.key === STRUCTURE.story)?.secondary ?? ""
+        ).startsWith("p. sp1 · 1 frame"),
+      "the continuation undone",
+    );
   });
 });
