@@ -3,8 +3,8 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1051,
-    "keybinding": 221,
+    "command": 1055,
+    "keybinding": 225,
     "menu": 744,
     "panel": 141,
     "tool": 123
@@ -4676,6 +4676,26 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.table.extendDown",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.extendLeft",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.extendRight",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.table.extendUp",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.table.fitRowToContent",
       "kind": "command",
       "owner": "editor"
@@ -6186,7 +6206,17 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:shift+arrowdown→paged.table.extendDown",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:shift+arrowleft→paged.object.nudgeLeftLarge",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:shift+arrowleft→paged.table.extendLeft",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -6196,7 +6226,17 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:shift+arrowright→paged.table.extendRight",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:shift+arrowup→paged.object.nudgeUpLarge",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:shift+arrowup→paged.table.extendUp",
       "kind": "keybinding",
       "owner": "editor"
     },

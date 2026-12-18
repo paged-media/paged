@@ -27,7 +27,11 @@ import { act } from "@testing-library/react";
 
 import type { ElementId, Mutation } from "@paged-media/client";
 import { cellRangeOf } from "@paged-media/shell";
-import { GESTURE_TARGETS as T, gestureFixture } from "@paged-media/test-kit";
+import {
+  covers,
+  GESTURE_TARGETS as T,
+  gestureFixture,
+} from "@paged-media/test-kit";
 
 import { OBJECT_KEYBINDINGS } from "../../src/commands/object/keys";
 import { apply } from "../panels/fixtures";
@@ -101,6 +105,14 @@ const range = (m: MountedCanvas) => {
 
 describe("DL-09.22 — a cell range: anchor plus focus, Shift-click and Shift+arrows in the canvas table gesture", () => {
   test("DL-09.22 — a click selects one cell, Shift-click a range from it, Shift+arrows move its far corner inside the table; the frame never moves", async () => {
+    covers("command:paged.table.extendLeft");
+    covers("command:paged.table.extendRight");
+    covers("command:paged.table.extendUp");
+    covers("command:paged.table.extendDown");
+    covers("keybinding:shift+arrowleft→paged.table.extendLeft");
+    covers("keybinding:shift+arrowright→paged.table.extendRight");
+    covers("keybinding:shift+arrowup→paged.table.extendUp");
+    covers("keybinding:shift+arrowdown→paged.table.extendDown");
     const m = (c = await mountCanvas(gestureFixture("targets")));
     const t = await withTable(m);
     // The object nudge on the same keys, as the app registers it, and a
