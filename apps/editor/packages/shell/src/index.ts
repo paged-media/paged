@@ -1433,11 +1433,10 @@ export {
 
 // ── SDK Phase 3 — declarative catalog renderer + primitive leaves
 export { CompositionRenderer, CatalogRegistryProvider } from "./catalog/render";
-export { ReadoutValue, type ReadoutState } from "./catalog/readout";
+export * from "./catalog/state-public";
 export {
   PropertySearchProvider,
   usePropertySearchQuery,
-  useScopedSearch,
   normalizeSearch,
   matchesQuery,
   keywordTerms,
@@ -1651,7 +1650,6 @@ export {
 export {
   ObjectFieldFrame,
   scopedBindTarget,
-  boundWords,
   useObjectBinding,
   useObjectField,
   wireTypeFor,
@@ -1673,8 +1671,6 @@ export {
 } from "./catalog/object-property-field";
 export {
   probeBound,
-  probeBinding,
-  type FieldBinding,
   OID_LABEL_KEY,
   checkArgs,
   formatValue,
