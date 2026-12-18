@@ -37,8 +37,12 @@
 //   · Page 6"), offers Locate target and Follow selection. While a draft
 //   for the target is unfinished and the canvas selects something else,
 //   Follow selection waits: Apply or Discard first. When the object goes,
-//   the strip says "Target removed", keeps the draft and offers to copy
-//   its value; it never edits another object in its place.
+//   the strip names it ("Target removed: Headline"), keeps the draft and
+//   offers to copy its value, and shows the page that held it; the
+//   panel's own controls take no input until it follows the selection
+//   again (Direct Layout §32, Removed target). It never edits another
+//   object in its place, and a field being typed in when the object went
+//   is put back without a commit, its text kept in the strip.
 // · The tab shows a lock beside the panel's name; the group's ⋯ menu
 //   offers "Lock to this object" (one object selected) and "Follow
 //   selection".
@@ -61,6 +65,7 @@ import {
 } from "react";
 
 import { fieldDraftsOf, type FieldDraftStore } from "../../catalog/field-draft";
+import { navigateToPages } from "../../cockpit/cockpit-navigation";
 import { HOVER } from "../../chrome/messages";
 import { DropdownMenuItem } from "../../components/ui/dropdown-menu";
 import { Icon } from "../../icons";
@@ -90,9 +95,12 @@ export const LOCK = defineMessages("shell.directLayout.lock", {
   targetLine: "{kind} · Page {page}",
   editingTarget: "Editing target",
   locateTarget: "Locate target",
-  targetRemoved: "Target removed",
+  targetRemoved: "Target removed: {target}",
   targetRemovedDetail:
     "{target} is no longer in the document. Your unfinished edit is kept.",
+  targetRemovedIdle:
+    "{target} is no longer in the document. Nothing here changes until you follow the selection.",
+  showPage: "Show page {page}",
   copyValue: "Copy value",
   unfinishedEdit: "Unfinished edit",
   resolveFirst:
@@ -329,6 +337,7 @@ export function LockedPanel({
 }: PropsWithChildren<{ panelId: string }>) {
   const lock = usePanelLock(panelId);
   const pinned = useLockedTarget(lock);
+  const removed = lock !== null && pinned.removed;
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   return (
     <div
@@ -341,18 +350,29 @@ export function LockedPanel({
         <LockStrip
           panelId={panelId}
           lock={lock}
-          removed={pinned.removed}
+          removed={removed}
           host={host}
         />
       )}
-      <SelectionPinned
-        ids={lock ? [lock.elementId] : null}
-        geometry={pinned.geometry}
+      {/* A removed target takes no edit: the panel's controls stay on
+          screen, read-only, and nothing in them commits (a fieldset
+          disables its form controls; `inert` the rest). Always present,
+          so locking and following never mount the panel anew. */}
+      <fieldset
+        disabled={removed}
+        inert={removed}
+        data-dl-lock-content={removed ? "removed" : ""}
+        style={contentStyle}
       >
-        <PagedEditorSelection pinned={lock !== null}>
-          {children}
-        </PagedEditorSelection>
-      </SelectionPinned>
+        <SelectionPinned
+          ids={lock ? [lock.elementId] : null}
+          geometry={pinned.geometry}
+        >
+          <PagedEditorSelection pinned={lock !== null}>
+            {children}
+          </PagedEditorSelection>
+        </SelectionPinned>
+      </fieldset>
     </div>
   );
 }
@@ -444,8 +464,9 @@ function LockStrip({
     const read = () => {
       const found = draftIn(host, store);
       setHeld((prev) => {
-        const next =
-          found ?? (removed && prev && store.get(prev.key) ? prev : null);
+        // Once the target is gone the strip keeps the last draft, to be
+        // copied, even after its field put it back.
+        const next = found ?? (removed ? prev : null);
         return sameHeld(prev, next) ? prev : next;
       });
     };
@@ -506,6 +527,29 @@ function LockStrip({
     followRef.current?.focus();
   }, [held]);
 
+  // The target went while a control of the panel held the focus: a
+  // field being typed in is put back without a commit (its text stays
+  // the target's draft, to be copied), and the focus moves to the strip's way
+  // on. Before the browser paints, so the disabled controls never settle
+  // a draft on their own.
+  useLayoutEffect(() => {
+    if (!removed || !host) return;
+    const active = document.activeElement;
+    const content = host.querySelector("[data-dl-lock-content]");
+    if (!(active instanceof HTMLElement) || !content?.contains(active)) return;
+    const key = active
+      .closest("[data-draft-key]")
+      ?.getAttribute("data-draft-key");
+    const draft = key ? fieldDraftsOf(scope).get(key) : null;
+    if (draft) {
+      finishDraft(host, draft.key, "Escape");
+      // The field put its value back; the draft stays the target's, shown
+      // in the disabled field and held by the strip, to be copied.
+      fieldDraftsOf(scope).set(draft.key, draft.text, draft.view);
+    }
+    followRef.current?.focus();
+  }, [removed, host, scope]);
+
   const finish = (how: "Enter" | "Escape") => {
     if (!host || !held) return;
     focusFollowNext.current = true;
@@ -535,7 +579,7 @@ function LockStrip({
         <Icon name="ui-lock" size={14} style={{ flexShrink: 0 }} />
         <span style={nameStyle}>
           {removed
-            ? strings.t(LOCK.targetRemoved)
+            ? strings.t(LOCK.targetRemoved, { target })
             : strings.t(LOCK.lockedTo, { target })}
         </span>
         {!removed && (
@@ -546,7 +590,10 @@ function LockStrip({
       </div>
       {removed && (
         <p id={messageId} style={messageStyle}>
-          {strings.t(LOCK.targetRemovedDetail, { target })}
+          {strings.t(
+            held !== null ? LOCK.targetRemovedDetail : LOCK.targetRemovedIdle,
+            { target },
+          )}
         </p>
       )}
       {holdBack && (
@@ -565,6 +612,17 @@ function LockStrip({
           >
             <Icon name="ui-locate" size={13} />
             {strings.t(LOCK.locateTarget)}
+          </button>
+        )}
+        {removed && lock.page !== null && (
+          <button
+            type="button"
+            data-dl-lock-show-page={lock.page}
+            onClick={() => navigateToPages(scope, [lock.page! - 1])}
+            style={buttonStyle}
+          >
+            <Icon name="ui-locate" size={13} />
+            {strings.t(LOCK.showPage, { page: lock.page })}
           </button>
         )}
         {removed && held !== null && (
@@ -715,6 +773,16 @@ const messageStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-text-secondary)",
   lineHeight: 1.4,
+};
+
+// The panel's content box: no box of its own (a fieldset's border,
+// padding and minimum width are taken off).
+const contentStyle: CSSProperties = {
+  display: "contents",
+  border: 0,
+  margin: 0,
+  padding: 0,
+  minWidth: 0,
 };
 
 const actionsStyle: CSSProperties = {
