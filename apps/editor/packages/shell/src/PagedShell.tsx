@@ -34,6 +34,8 @@
 // canvas internals.
 
 import {
+  lazy,
+  Suspense,
   useState,
   type ComponentType,
   type PropsWithChildren,
@@ -51,15 +53,15 @@ import type { ShellObjectModelHost } from "./catalog/object-model-types";
 import type { PanelRailItem } from "./chrome/PanelRail";
 import { ActionsProvider } from "./actions/actions-context";
 import { CockpitStateProvider } from "./cockpit/cockpit-state-context";
-import { DirectBody } from "./layout/direct/DirectBody";
-import { DirectLayoutProvider } from "./layout/direct/direct-layout-state";
-import { DockingProvider } from "./layout/direct/DockDrag";
 import {
   chooseDirectLayout,
   useDirectLayoutSettingCommand,
   type DirectLayoutRequest,
 } from "./layout/direct/flag";
 import { useFocusWorkspaceCommand } from "./cockpit/focus-workspace";
+
+/** The Direct Layout workspace, fetched only when its flag is on. */
+const DirectWorkspace = lazy(() => import("./layout/direct/DirectWorkspace"));
 import { useAdaptiveWorkspaceCommand } from "./cockpit/workspace-class";
 import { InteractionProvider } from "./interaction/interaction-provider";
 import { CockpitBody } from "./layout/CockpitBody";
@@ -573,12 +575,11 @@ function ShellChrome({
   // the panel placement its docks answer (`cockpitActionsOf`).
   if (direct) {
     return (
-      <DirectLayoutProvider>
-        {services}
-        <DockingProvider>
-          <DirectBody {...body}>{children}</DirectBody>
-        </DockingProvider>
-      </DirectLayoutProvider>
+      <Suspense fallback={null}>
+        <DirectWorkspace {...body} services={services}>
+          {children}
+        </DirectWorkspace>
+      </Suspense>
     );
   }
   return (

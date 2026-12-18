@@ -31,6 +31,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { covers } from "@paged-media/test-kit";
 
+import { save } from "../drivers";
+
 import {
   SHELL,
   blurAll,
@@ -382,9 +384,10 @@ test.describe("file commands", () => {
   }) => {
     covers("command:paged.file.savePaged");
     await openShell(page, { doc: true });
-    const download = page.waitForEvent("download");
-    await invoke(page, "paged.file.savePaged");
-    const file = await download;
+    // The document is an imported IDML: Save a working copy asks first.
+    const file = await save.downloadPaged(page, () =>
+      invoke(page, "paged.file.savePaged"),
+    );
     expect(file.suggestedFilename()).toMatch(/\.paged$/);
     const bytes = await file.createReadStream().then(async (s) => {
       const chunks: Buffer[] = [];

@@ -110,7 +110,7 @@ export {
   type DirectoryEntry,
   type SettingsPageId,
 } from "./settings/directory";
-export { SETTINGS_COMMAND } from "./settings/SettingsDialog";
+export { SETTINGS_COMMAND } from "./settings/settings-command";
 export { useSetting } from "./settings/use-bindings";
 export {
   DEFAULT_TEXT_SIZE,

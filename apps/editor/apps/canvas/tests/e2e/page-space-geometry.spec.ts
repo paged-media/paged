@@ -93,7 +93,8 @@ async function controlValue(page: Page, field: string): Promise<number> {
   const raw = await page
     .locator(`[data-control-field="${field}"] input`)
     .inputValue();
-  return Number.parseFloat(raw);
+  // A negative value shows the Unicode minus (DL-11.14, ADR 1216 amended).
+  return Number.parseFloat(raw.replace("\u2212", "-"));
 }
 
 test.describe("ED-9 — selection geometry in page space", () => {

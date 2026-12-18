@@ -35,8 +35,7 @@ import { LoadFailed } from "@paged-media/panel-kit";
 import { useDocument, useEditorScope } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
-import { ArtboardsPanel } from "../artboards-panel";
-import { VariantsPanel } from "../../lazy-panels";
+import { ArtboardsPanel, VariantsPanel } from "../../lazy-panels";
 import { ListView } from "./ListView";
 import { M } from "./messages";
 import { rememberFolios } from "./page-folios";

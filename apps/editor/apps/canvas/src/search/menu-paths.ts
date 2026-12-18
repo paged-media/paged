@@ -37,11 +37,9 @@ import {
   type Strings,
 } from "@paged-media/strings";
 
-import {
-  MENU_MIGRATION,
-  menuPathAliases,
-  menuSearchAliases,
-} from "../commands/menu-migration";
+// The table is search's alone, and large: it loads right after the first
+// paint, not with it. Until it is in, a menu path adds no words.
+type MenuMigration = typeof import("../commands/menu-migration");
 
 export const MENU_PATHS_SEARCH_PROVIDER = "paged.search.menu-paths";
 
@@ -59,13 +57,21 @@ function locales(): Strings[] {
 
 export function menuPathsSearchProvider(
   panels: Pick<PanelRegistry, "get">,
+  /** The table, when the caller holds it (a test); else it is fetched. */
+  migration?: MenuMigration,
 ): SearchProviderContribution {
+  let table: MenuMigration | null = migration ?? null;
+  if (!table)
+    void import("../commands/menu-migration").then((m) => {
+      table = m;
+    });
   let cache: {
     key: string;
     words: Map<string, string[]>;
     moved: Map<string, string[]>;
   } | null = null;
-  const index = () => {
+  const index = (t: MenuMigration) => {
+    const { MENU_MIGRATION, menuSearchAliases } = t;
     const key = `${activeStrings().locale}:${Object.keys(BUILT_IN_LOCALES).join(",")}`;
     if (cache?.key === key) return cache;
     const all = locales();
@@ -85,7 +91,9 @@ export function menuPathsSearchProvider(
   return {
     id: MENU_PATHS_SEARCH_PROVIDER,
     aliases(command) {
-      const { words, moved } = index();
+      if (!table) return [];
+      const { menuPathAliases } = table;
+      const { words, moved } = index(table);
       const known = words.get(command);
       if (!known) return [];
       if (!command.startsWith(PANEL_SHOW)) return known;

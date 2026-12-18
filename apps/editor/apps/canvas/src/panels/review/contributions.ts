@@ -22,9 +22,9 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { CommentsPanel } from "./comments-panel";
 import { HistoryPanel } from "./history-panel";
 import {
+  CommentsPanel,
   ImportReportPanel,
   JournalPanel,
   LibraryPanel,
