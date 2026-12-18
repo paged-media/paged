@@ -42,11 +42,7 @@ pub(crate) fn lookup(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
 /// `paged.pageDeleteConsequences(pageIds)` → what deleting the pages
 /// (an id or an array of ids) takes with it (`PageDeleteConsequences`,
 /// JSON); `null` for an argument that names no page.
-pub(crate) fn consequences(
-    _: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
+pub(crate) fn consequences(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let ids: Vec<String> = match crate::to_json_value(args.get_or_undefined(0), ctx) {
         Some(Value::String(id)) => vec![id],
         Some(Value::Array(items)) => items
