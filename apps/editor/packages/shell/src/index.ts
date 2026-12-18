@@ -1453,7 +1453,7 @@ export {
 // ── W3.1 — the plugin SCHEMA-PANEL renderer (closes plugin-draw B-01):
 //    renders a bundle's declarative `PanelSchema` from the catalog and
 //    gates rows/sections on the bundle's published bindings.
-export { SchemaPanelRenderer } from "./catalog/schema-panel-renderer";
+export { SchemaPanelRenderer } from "./catalog/schema-panel-door";
 export { resolveGate as resolveSchemaGate } from "./catalog/schema-gate";
 export * from "./catalog/schema-panel-public";
 // ── ADR 023 phase C — the HOST side of the binding-provider seam: the
@@ -1519,14 +1519,13 @@ export {
 // Editor-side BindingsSurface for host-owned schema panels (demo /
 // consumer-proof panels, specs).
 export { createLocalBindingsSurface } from "./catalog/local-bindings";
-export {
-  TogglePill,
-  displayName,
-  type ListLeafAction,
-  type ListLeafTree,
-  type ListLeafReorder,
-  type ListLeafRename,
-} from "./catalog/leaves";
+export { TogglePill, displayName } from "./catalog/leaves";
+export type {
+  ListLeafAction,
+  ListLeafTree,
+  ListLeafReorder,
+  ListLeafRename,
+} from "./catalog/list-leaf";
 export {
   useBindings,
   type ResolvedBinding,

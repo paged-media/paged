@@ -399,9 +399,10 @@ describe.skipIf(!ENGINE_BUILT)(
       const root = mount(env, PROPERTIES);
       await settle(env);
       expect(
-        q(root, '[data-section="Cell"] [data-prop="cell.value"]').getAttribute(
-          "data-address",
-        ),
+        q(
+          root,
+          '[data-section="Active cell"] [data-prop="cell.value"]',
+        ).getAttribute("data-address"),
       ).toBe("");
       await act(async () => {
         selectCell(env, 1, 1);
@@ -409,7 +410,7 @@ describe.skipIf(!ENGINE_BUILT)(
       await settle(env);
       const value = q(
         root,
-        '[data-section="Cell"] [data-prop="cell.value"]',
+        '[data-section="Active cell"] [data-prop="cell.value"]',
       ) as HTMLInputElement;
       expect(value.getAttribute("data-address")).toBe(`${P}/cell/book!B2`);
       expect(value.value).toBe("12");
@@ -427,7 +428,7 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(
         q(
           root,
-          '[data-section="Selected range"] [data-prop="range.values"]',
+          '[data-section="Selection"] [data-prop="range.values"]',
         ).getAttribute("data-address"),
       ).toBe(`${P}/range/book!A2:B3`);
       // The workbook rows address the one workbook.

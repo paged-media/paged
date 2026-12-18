@@ -78,6 +78,10 @@ import {
   type DeckLabel,
 } from "./object-model.js";
 import { slidePanels } from "./panels.js";
+import {
+  contributeSlidePanelCommands,
+  publishSlidePanelBindings,
+} from "./panel-bindings.js";
 import { makeNotesPanel } from "./panels/notes-panel.js";
 import { makeSlidesPanel } from "./panels/slides-panel.js";
 import { SlidesStore } from "./slides-model.js";
@@ -885,6 +889,12 @@ export function activate(host: BundleHost): BundleHandle {
   // notes panel id where it is contributed; the notes property row is the
   // fallback for hosts without the page doors.
   if (model) {
+    // DL-28.03–28.06: what the panels say beyond a value, and their two
+    // commands (Move to position; the deck's fonts in Fonts).
+    const published = publishSlidePanelBindings(host);
+    disposers.push(() => published.dispose());
+    const commands = contributeSlidePanelCommands(host);
+    disposers.push(() => commands.dispose());
     for (const schema of slidePanels()) {
       if (store && schema.id === NOTES_PANEL_ID) continue;
       const d = host.contribute.schemaPanel({
