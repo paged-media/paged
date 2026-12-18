@@ -22,7 +22,12 @@
 // find a place in the same document, one search over all of them.
 //
 //   Pages      the spreads and their pages (the map's own list)
-//   Structure  sections, headings, bookmarks and stories
+//   Structure  sections, headings, bookmarks and stories. The headings
+//              (Direct Layout 22.14) show their level, title and folio,
+//              keep their section in a search ("Printmaking › In the
+//              studio"), and go by their anchor: a click finds the
+//              heading's paragraph where it is now, so a page inserted
+//              before it moves the destination with it.
 //   Layers     the layers and the page items on each, by name
 //   Issues     the pages with problems: missing and low-resolution links,
 //              overset stories, the last preflight's findings; problems
@@ -41,6 +46,7 @@ import {
   capitalise,
   elementOfPlacement,
   useCanvasClient,
+  useContentSelection,
   useCheckView,
   useCollection,
   useDataRevision,
@@ -68,6 +74,7 @@ import {
   useObjectTree,
   type ObjectNode,
 } from "../structure/layer-objects";
+import { paragraphStart, readStoryText } from "../../ui/story-text";
 
 export const M = defineMessages("app.pageLenses", {
   lenses: "Navigation lens",
@@ -79,6 +86,16 @@ export const M = defineMessages("app.pageLenses", {
   search: "Search pages, sections, headings, objects",
   sections: "Sections",
   headings: "Headings",
+  /** A heading row's folio. */
+  headingPage: "p. {page}",
+  /** A heading's place in its section, in a search result. */
+  trail: "{trail} › {title}",
+  headingName: "Level {level} heading {title}, page {page}",
+  headingNameIn: "Level {level} heading {title}, in {trail}, page {page}",
+  noHeadings:
+    "No headings yet. A paragraph is a heading when the name of its " +
+    "paragraph style says Heading or Title; a number at the end of the " +
+    "name is its level (Heading 2).",
   bookmarks: "Bookmarks",
   stories: "Stories",
   story: "Story {n}",
@@ -222,6 +239,12 @@ function Heading({ children }: { children: ReactNode }) {
 function Row(props: {
   testId: string;
   label: string;
+  /** The row's accessible name, when its words alone say too little. */
+  name?: string;
+  /** A heading's level. */
+  level?: number;
+  /** The place last gone to. */
+  current?: boolean;
   meta?: string | null;
   indent?: number;
   tone?: "warn" | "error";
@@ -232,6 +255,10 @@ function Row(props: {
     <button
       type="button"
       data-lens-row={props.testId}
+      data-heading-level={props.level}
+      data-current={props.current || undefined}
+      aria-label={props.name}
+      aria-current={props.current ? "location" : undefined}
       disabled={props.disabled || !props.onClick}
       onClick={props.onClick}
       style={{
@@ -242,7 +269,7 @@ function Row(props: {
         padding: `5px 8px 5px ${8 + (props.indent ?? 0) * 12}px`,
         border: "none",
         borderRadius: "var(--radius-md)",
-        background: "transparent",
+        background: props.current ? "var(--selected-bg)" : "transparent",
         color: "var(--pg-fg)",
         textAlign: "left",
         cursor: props.onClick && !props.disabled ? "pointer" : "default",
@@ -353,6 +380,30 @@ export function headingsOf(
   );
 }
 
+/** A heading anchor's story and paragraph (`h:<story>:<paragraph>`, the
+ *  resolver's heading anchors); null for any other anchor. */
+export function anchorOf(
+  id: string,
+): { storyId: string; paragraph: number } | null {
+  const m = /^h:(.+):(\d+)$/.exec(id);
+  return m ? { storyId: m[1]!, paragraph: Number(m[2]) } : null;
+}
+
+/** Each heading with the titles of the headings it sits under (the
+ *  nearest one of each lower level before it): its section. */
+export function withSections<T extends { text: string; level: number }>(
+  headings: ReadonlyArray<T>,
+): Array<T & { trail: string[] }> {
+  const open: Array<{ level: number; text: string }> = [];
+  return headings.map((h) => {
+    while (open.length > 0 && open[open.length - 1]!.level >= h.level)
+      open.pop();
+    const trail = open.map((o) => o.text);
+    open.push({ level: h.level, text: h.text });
+    return { ...h, trail };
+  });
+}
+
 export function StructureLens({ query, actions }: LensProps) {
   const strings = useStrings();
   const noun = useDeclaredPageNoun();
@@ -366,8 +417,38 @@ export function StructureLens({ query, actions }: LensProps) {
       name: string;
       destinationPage?: string | null;
     }>("bookmarks") ?? [];
+  const pages = useCollection<PageSummary>("pages") ?? [];
+  const { setContentSelection } = useContentSelection();
   const pageIds = (handle?.pageIds ?? []).map(String);
-  const headings = resolution ? headingsOf(resolution.numbering, pageIds) : [];
+  const headings = withSections(
+    resolution ? headingsOf(resolution.numbering, pageIds) : [],
+  );
+  // The heading last gone to (its anchor), marked in the list.
+  const [current, setCurrent] = useState<string | null>(null);
+  const folio = (index: number) =>
+    pageLabel(
+      index,
+      pages.find((p) => p.index === index + 1),
+    );
+
+  // By the anchor: where the heading is in this render's resolution (a
+  // page inserted before it has moved it), and the caret at the start of
+  // its paragraph.
+  const goToHeading = (id: string) => {
+    setCurrent(id);
+    const pos = resolution?.numbering[id];
+    const index = pos?.pageId ? pageIds.indexOf(String(pos.pageId)) : -1;
+    if (index >= 0) actions.goToPage(index);
+    const anchor = anchorOf(id);
+    if (!anchor) return;
+    void readStoryText(client, anchor.storyId)
+      .then((story) => {
+        if (!story) return;
+        const start = paragraphStart(story, anchor.paragraph);
+        setContentSelection({ storyId: anchor.storyId, start, end: start });
+      })
+      .catch(() => {});
+  };
 
   const revealStory = (storyId: string) => {
     void client
@@ -386,7 +467,7 @@ export function StructureLens({ query, actions }: LensProps) {
     matches(query, s.prefix, String((s.startPageIndex ?? -1) + 1)),
   );
   const headingRows = headings.filter((h) =>
-    matches(query, h.text, String(h.pageIndex + 1)),
+    matches(query, h.text, folio(h.pageIndex)),
   );
   const bookmarkRows = bookmarks.filter((b) => matches(query, b.name));
   const storyRows = stories
@@ -419,16 +500,31 @@ export function StructureLens({ query, actions }: LensProps) {
         />
       ))}
       {headingRows.length > 0 && <Heading>{strings.t(M.headings)}</Heading>}
-      {headingRows.map((h) => (
-        <Row
-          key={h.id}
-          testId={`heading:${h.id}`}
-          label={h.text}
-          indent={h.level - 1}
-          meta={pageWord(strings, noun, h.pageIndex + 1)}
-          onClick={() => actions.goToPage(h.pageIndex)}
-        />
-      ))}
+      {headingRows.map((h) => {
+        const trail = h.trail.join(" › ");
+        // In a search a repeated title keeps its section.
+        const inSearch = query.trim() !== "" && trail !== "";
+        return (
+          <Row
+            key={h.id}
+            testId={`heading:${h.id}`}
+            label={
+              inSearch ? strings.t(M.trail, { trail, title: h.text }) : h.text
+            }
+            name={strings.t(trail ? M.headingNameIn : M.headingName, {
+              level: h.level,
+              title: h.text,
+              trail,
+              page: folio(h.pageIndex),
+            })}
+            indent={inSearch ? 0 : h.level - 1}
+            level={h.level}
+            current={current === h.id}
+            meta={strings.t(M.headingPage, { page: folio(h.pageIndex) })}
+            onClick={() => goToHeading(h.id)}
+          />
+        );
+      })}
       {bookmarkRows.length > 0 && <Heading>{strings.t(M.bookmarks)}</Heading>}
       {bookmarkRows.map((b) => {
         const index = b.destinationPage
@@ -460,6 +556,11 @@ export function StructureLens({ query, actions }: LensProps) {
       ))}
       {total === 0 && (
         <Note>{strings.t(query.trim() ? M.nothing : M.empty)}</Note>
+      )}
+      {headings.length === 0 && !query.trim() && (
+        <div data-lens-no-headings="">
+          <Note>{strings.t(M.noHeadings)}</Note>
+        </div>
       )}
     </div>
   );

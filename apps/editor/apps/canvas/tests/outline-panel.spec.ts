@@ -61,14 +61,20 @@ test.describe("Outline: the document map's Structure lens", () => {
     await map.locator('[data-page-lens="structure"]').click();
 
     // The fixture's REAL headings render as Structure rows, in reading
-    // order, each with the resolver's page number beside it.
+    // order, each with its level and the folio of the resolver's page
+    // beside it (Direct Layout 22.14).
     const rows = map.locator(
       '[data-lens-body="structure"] [data-lens-row^="heading:"]',
     );
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText("Getting Started");
     await expect(rows.nth(1)).toContainText("Going Further");
-    await expect(rows.nth(0)).toContainText(/Page \d+/);
-    await expect(rows.nth(1)).toContainText(/Page \d+/);
+    await expect(rows.nth(0)).toContainText(/p\. \S+/);
+    await expect(rows.nth(1)).toContainText(/p\. \S+/);
+    await expect(rows.nth(0)).toHaveAttribute("data-heading-level", /^[1-6]$/);
+    await expect(rows.nth(0)).toHaveAttribute(
+      "aria-label",
+      /^Level \d heading /,
+    );
   });
 });

@@ -112,3 +112,16 @@ are deprecated aliases (`deprecated-ids.json`): a saved layout opens the survivo
 for the old names finds it (`PanelContribution.aliases`, carried by the show command's keywords).
 The canvas filmstrip shares the page selection and the viewed spread with the module; in Direct
 Layout the left dock's Pages group shows the module, and the canvas shows no filmstrip.
+
+## Amendment (2026-12-18): the headings go by their anchors (ADR 1248)
+
+The Direct Layout brief's 22.14. The Structure lens's headings show their level (indent,
+`data-heading-level` and the accessible name "Level 2 heading In the studio, in Printmaking,
+page 24"), their title and the folio of their page ("p. 24", the page's printed name). A search
+keeps a repeated title's section: the row reads "Printmaking › In the studio". A heading goes by
+its anchor, not by the page it was listed on: a click looks the anchor up in the resolution of
+that moment, fits the page it is on now and puts the caret at the start of its paragraph, so a
+page inserted before it moves the destination with it; the row gone to is marked
+(`aria-current`). Without headings the lens says how a paragraph becomes one (a paragraph style
+whose name says Heading or Title, the number at its end the level). Claimed by DL-22.14 in
+`test/panels/headings-lens.dom.test.tsx`.
