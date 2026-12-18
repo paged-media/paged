@@ -29,6 +29,7 @@ import type { CanvasClient, ContentSelection } from "@paged-media/client";
 import {
   charToContent,
   contentToChar,
+  fromElementId,
   paragraphTexts,
 } from "@paged-media/plugin-sdk";
 import type { StoryRangeId } from "@paged-media/shell";
@@ -136,11 +137,13 @@ export function storyRangeIn(
  * the story cannot be read. A table cell's own text is addressed by its
  * cell with its offsets as they are: the story's content read carries no
  * cell text, so they are exact for a cell's first paragraph of ASCII text
- * only.
+ * only. `fresh` reads the story again, after every write sent before it,
+ * where the revision may not have caught up with them yet (typing).
  */
 export async function storyRangeOf(
   client: CanvasClient,
   selection: ContentSelection,
+  { fresh = false }: { fresh?: boolean } = {},
 ): Promise<StoryRangeId | null> {
   if (selection.cell) {
     return {
@@ -153,6 +156,23 @@ export async function storyRangeOf(
       },
     };
   }
-  const paras = await storyParagraphTexts(client, selection.storyId);
+  const paras = await (fresh
+    ? readTexts(client, selection.storyId)
+    : storyParagraphTexts(client, selection.storyId));
   return paras ? storyRangeIn(paras, selection) : null;
+}
+
+/** A story range as the engine's address: `storyRange:<story>@<a>..<b>`,
+ *  a caret's paragraph as `#<paragraph>` (engine ADR 1098, amendment).
+ *  Null for none, and for a table cell's own text (the editor's address
+ *  form has no cell part). For the engine's own ops and reads (`set`,
+ *  `clearProperty`, provenance); the object model's grammar has no
+ *  paragraph part. */
+export function storyRangeAddress(range: StoryRangeId | null): string | null {
+  if (!range || range.id.cell) return null;
+  const { start, end, paragraph } = range.id;
+  const address = fromElementId(range);
+  return start === end && paragraph !== undefined
+    ? `${address}#${paragraph}`
+    : address;
 }

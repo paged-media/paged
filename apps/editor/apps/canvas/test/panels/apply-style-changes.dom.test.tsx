@@ -92,8 +92,8 @@ async function tightenedHeadline(h: H): Promise<void> {
   h.paged.camera.setCamera({ scale: 0.5, tx: 0, ty: -800 * 5, rotation: 0 });
   await h.selectText(
     FEATURE.headlineStory,
-    FEATURE.headlineStart,
-    FEATURE.headlineStart + FEATURE.headline.length,
+    FEATURE.headlineContentStart,
+    FEATURE.headlineContentStart + FEATURE.headline.length,
   );
   await h.settle();
 }
@@ -233,8 +233,8 @@ describe("Apply style changes?", () => {
     const h = await mountStyles();
     await h.selectText(
       FEATURE.headlineStory,
-      FEATURE.headlineStart,
-      FEATURE.headlineStart + FEATURE.headline.length,
+      FEATURE.headlineContentStart,
+      FEATURE.headlineContentStart + FEATURE.headline.length,
     );
     await h.settle();
     await redefine(h);

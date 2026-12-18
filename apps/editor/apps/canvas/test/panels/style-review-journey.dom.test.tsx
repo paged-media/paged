@@ -88,8 +88,8 @@ async function tightenHeadline(h: H): Promise<void> {
   } as never);
   await h.selectText(
     FEATURE.headlineStory,
-    FEATURE.headlineStart,
-    FEATURE.headlineStart + FEATURE.headline.length,
+    FEATURE.headlineContentStart,
+    FEATURE.headlineContentStart + FEATURE.headline.length,
   );
   await h.settle();
 }

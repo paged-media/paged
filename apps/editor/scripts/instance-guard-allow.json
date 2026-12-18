@@ -21,6 +21,9 @@
       "editor": "The scope of the editor that connected the page's relay (see `connection`); set by `connect`.",
       "listeners": "Subscribers to the page's live relay (see `connection`)."
     },
+    "apps/canvas/src/document/story-range.ts": {
+      "textsReads": "A WeakMap keyed by the editor's engine client: each editor's read of a story's paragraph texts at one revision, per editor by construction, and dropped with the client."
+    },
     "apps/canvas/src/document/journal-sink.ts": {
       "workerEpochMs": "The journal (ADR 025) is the page's: one bug report for the page, capturing everything that happened in it, whichever editor it happened in.",
       "drainer": "The page's journal drains the worker of the editor that registered last; an editor's unregister clears only its own (setJournalDrainer).",
