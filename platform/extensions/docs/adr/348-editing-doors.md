@@ -175,8 +175,8 @@ search that shows several matching rows the user cannot tell which one they left
 ## Amendment 5 (2026-12-18): a tool's own glyph, why a command does not apply (Direct Layout MC)
 
 The module tool families (editor ADR 1255, amendment of 2026-12-18) and the Draw menu study (08.11)
-found two things the contract did not say (plugin-sdk and plugin-api 0.74.3-canary.179,
-API_VERSION 0.2.623, renumbered on landing).
+found two things the contract did not say (plugin-sdk and plugin-api 0.74.3-canary.174,
+API_VERSION 0.2.618).
 
 - **`ToolContribution.iconSvg?`**: the tool's glyph from the bundle's own icon set, the inner markup
   of a 24×24 line glyph in currentColor, sanitized by the host as `PanelContribution.iconSvg` is
