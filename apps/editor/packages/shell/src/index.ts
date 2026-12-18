@@ -777,6 +777,7 @@ export {
   type FrameLevelId,
 } from "./state/frame-content";
 export { FrameLevelControl } from "./chrome/FrameLevelControl";
+export { FillStrokeCluster } from "./chrome/FillStrokeCluster";
 // Extensions ADR 1111 — what the document's pages are called.
 export {
   capitalise,
