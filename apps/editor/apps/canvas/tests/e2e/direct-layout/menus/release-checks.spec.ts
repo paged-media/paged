@@ -497,7 +497,7 @@ test.describe("the menus' release checks (chapter 33)", () => {
     await expect(row("paged.object.delete")).toHaveCount(0);
     await expect(row("paged.edit.cut")).toHaveCount(0);
     await expect(
-      menu.locator('[data-command="paged.panel.show.paged.document-setup"]'),
+      menu.locator('[data-command="paged.file.publicationSetup"]'),
     ).toHaveCount(1);
     await close();
     expect(await selectedIds(page)).toEqual([]);

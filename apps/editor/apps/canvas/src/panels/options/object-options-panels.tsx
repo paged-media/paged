@@ -26,7 +26,9 @@
 //
 // (Swatch options and Color group options are drawers of the Swatches
 // browser now: panels/color/swatch-definition.tsx and
-// color-group-drawer.tsx, Direct Layout 19.09 and 19.02.)
+// color-group-drawer.tsx, Direct Layout 19.09 and 19.02. Gradient options
+// is the Fill and stroke picker's gradient definition:
+// panels/color/gradient-definition.tsx, 19.06.)
 //
 // Lists come from the document collections where the wire has one
 // (sections) and from `host.objects.query` otherwise (text
@@ -62,11 +64,6 @@ const M = defineMessages("app.objectOptionsPanels", {
   textBefore: "Text before",
   textAfter: "Text after",
   dateFormat: "Date format",
-  gradient: "Gradient",
-  stops: "Stops",
-  colour: "Color",
-  location: "Location",
-  midpoint: "Midpoint",
   guide: "Guide",
   position: "Position",
   field: "Field",
@@ -78,9 +75,6 @@ const M = defineMessages("app.objectOptionsPanels", {
   new: "New…",
   delete: "Delete",
   newVariable: "New variable",
-  gradientOptions: "Gradient Options",
-  noGradients: "This document has no gradients.",
-  newGradient: "New gradient",
   verticalGuide: "Vertical guide at {at} pt, page {page}",
   horizontalGuide: "Horizontal guide at {at} pt, page {page}",
   guides: "Guides",
@@ -385,82 +379,6 @@ export function TextVariablesPanel() {
             testId="text-variable-delete"
             disabled={!address}
             args={address ? { variableId: address } : undefined}
-          />
-        </>
-      )}
-    />
-  );
-}
-
-// ------------------------------------------------------ gradient options
-
-/** A gradient's ramp (`gradient:<id>`, ADR 132 virtual paths over
- *  `editGradient`): its name, type and STOPS. The stops are a list of
- *  records — the PropertyField's item editor adds, removes, reorders and
- *  edits one stop at a time, each edit ONE `set` of the whole ramp = one
- *  undo step (§12.8). */
-const GRADIENT_SECTIONS: readonly SectionSpec[] = [
-  {
-    title: M.gradient,
-    fields: [
-      { path: "name", label: M.name },
-      { path: "kind", label: M.type },
-      {
-        path: "stops",
-        label: M.stops,
-        items: {
-          itemLabel: "stopColor",
-          fields: [
-            {
-              field: "stopColor",
-              label: M.colour,
-              style: "collection",
-              props: { collectionName: "swatches" },
-            },
-            { field: "locationPct", label: M.location },
-            { field: "midpointPct", label: M.midpoint },
-          ],
-          newItem: { stopColor: "Color/Black", locationPct: 100 },
-        },
-      },
-    ],
-  },
-];
-
-export function GradientOptionsPanel() {
-  const strings = useStrings();
-  return (
-    <AddressListPanel
-      title={M.gradientOptions}
-      picker={M.gradient}
-      testId="gradient"
-      selector="gradient"
-      sections={GRADIENT_SECTIONS}
-      empty={M.noGradients}
-      actions={(address) => (
-        <>
-          <CoreCommandButton
-            op="createGradient"
-            label={strings.t(M.new)}
-            testId="gradient-new"
-            prefill={() => ({
-              spec: {
-                selfId: `Gradient/u${Date.now().toString(36)}`,
-                name: strings.t(M.newGradient),
-                kind: "Linear",
-                stops: [
-                  { stopColor: "Color/Paper", locationPct: 0 },
-                  { stopColor: "Color/Black", locationPct: 100 },
-                ],
-              },
-            })}
-          />
-          <CoreCommandButton
-            op="deleteGradient"
-            label={strings.t(M.delete)}
-            testId="gradient-delete"
-            disabled={!address}
-            args={address ? { gradientId: address } : undefined}
           />
         </>
       )}

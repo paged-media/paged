@@ -120,6 +120,24 @@ Tests: `apps/canvas/test/panels/create-guides-dialog.dom.test.tsx`,
 preset kept), `packages/shell/test/chrome/export-pdf-guided.dom.test.tsx` and the menu-tree
 snapshot.
 
+## Amendment (2026-12-18): the setup rows open Publication setup
+
+Amended 2026-12-18 by Direct Layout track PN-2e (18.05, 18.11, 19.04, 19.11), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+Document setup, Margins and columns, Color settings and Theme are no longer panels: they are the
+sections of one wide dialog, File ▸ Publication setup… (`paged.file.publicationSetup`, also the
+document's name in the breadcrumb). Their panel ids are retired by id (`deprecated-ids.json`,
+replaced by `command:paged.file.publicationSetup`) and their names stay the command's finder
+words. Layout ▸ Document setup and Edit ▸ Settings ▸ Document setup run that command; Layout ▸
+Margins and columns runs `paged.layout.marginsColumns`, which opens it at Margins and columns;
+the page's context menu, the settings directory's document rows, the export readiness check and
+the publication contract's fixes open it at the section that holds the setting (a readiness fix
+is a panel or a command with its arguments, `ReadinessFix`). The Document and Margins and
+columns sections stage their edits and write them on Apply, as one batch: Document lists them in
+a review first (facing pages names the pages whose inside and outside edges trade places), and
+Margins and columns holds its target page while values are staged.
+
 ## Amendment (2026-12-18): one output job, edited by the dialog and the output workspace
 
 Amended 2026-12-18 by Direct Layout track PN-2f (21.03, 21.04, 21.08), see

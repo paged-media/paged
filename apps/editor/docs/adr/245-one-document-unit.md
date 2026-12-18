@@ -62,3 +62,13 @@ are gone: a component reads `useDocumentUnit()` and sets through `useDocumentUni
 command through the shell's `documentUnitStore(scope)`, and `formatLength`, `formatLengthPair`
 and `parseLengthText` take the unit explicitly. See the amendment of
 [ADR 277](277-the-editor-mounts-as-an-instance.md) of the same date.
+
+## Amendment (2026-12-18): the Units row is the editor's, beside the publication's settings
+
+Amended 2026-12-18 by Direct Layout track PN-2e (18.05), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+Document Setup is now the Document section of File ▸ Publication setup… (ADR 1221, amendment of
+the same date). The Units row sits there under **Your preferences**, apart from the publication's
+own settings, with a note that units are this editor's preference and are not saved with the
+publication; it still writes `paged.units` and nothing in the document.

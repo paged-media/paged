@@ -47,13 +47,8 @@ export const WINDOW_CATEGORY: Readonly<Record<string, WindowCategory>> = {
   "paged.comments": "Workspace",
   // ── Color ──
   "paged.color": "Color",
-  "paged.color-wheel": "Color",
   "paged.swatches": "Color",
-  "paged.gradients": "Color",
-  "paged.gradient-options": "Color",
   "paged.ink-manager": "Color",
-  "paged.color-settings": "Color",
-  "paged.theme": "Color",
   // ── Styles ──
   "paged.paragraph-styles": "Styles",
   "paged.character-styles": "Styles",
@@ -94,8 +89,6 @@ export const WINDOW_CATEGORY: Readonly<Record<string, WindowCategory>> = {
   "paged.object-options": "Objects and images",
   "paged.picture-adjustments": "Objects and images",
   "paged.generate-image": "Objects and images",
-  "paged.document-setup": "Pages and layout",
-  "paged.margins-columns": "Pages and layout",
   "paged.guides": "Pages and layout",
   "paged.artboards": "Pages and layout",
   "paged.master-pages": "Pages and layout",

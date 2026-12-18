@@ -191,7 +191,7 @@ describe("guided export: the readiness check (UXI-FIL-004, ADR 238)", () => {
       blocker
         .querySelector("[data-export-check-fix]")
         ?.getAttribute("data-export-check-fix"),
-    ).toBe("paged.color-settings");
+    ).toBe("paged.file.publicationSetup");
     expect(confirm().disabled).toBe(true);
     expect(q("[data-export-summary]")!.textContent).toBe(
       "1 problem blocks the export",

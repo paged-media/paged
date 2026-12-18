@@ -63,6 +63,10 @@ import {
   PAGED_OBJECT_SEND_TO_BACK,
   PAGED_OBJECT_UNGROUP,
 } from "./object";
+import {
+  PAGED_FILE_PUBLICATION_SETUP,
+  PAGED_LAYOUT_MARGINS_COLUMNS,
+} from "../app/publication-setup/publication-setup-command";
 import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
 import type { CellStyleChoice, StyleChoice } from "./target-commands";
@@ -256,10 +260,11 @@ function cellRows(
 function pageRows(target: { pageId: string; page: number | string }): Row[] {
   const onPage = { pageId: target.pageId };
   return [
-    row(PANEL("paged.document-setup"), "setup", {
+    row(PAGED_FILE_PUBLICATION_SETUP, "setup", {
       label: t(M.documentSetup),
+      payload: { section: "document" },
     }),
-    row(PANEL("paged.margins-columns"), "setup", {
+    row(PAGED_LAYOUT_MARGINS_COLUMNS, "setup", {
       label: t(M.marginsAndColumns),
     }),
     row(PANEL("paged.guides"), "setup", { label: t(M.rulerGuides) }),
