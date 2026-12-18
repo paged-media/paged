@@ -17,17 +17,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Settings ▸ Models (editor ADR 290): the models of the ML service.
+// Settings ▸ Models (editor ADR 290): the models of the ML service, each
+// led by the task it does and where it runs (Direct Layout ST, the brief's
+// 12.29): the local image model first, then the models in this browser.
 //
 //   · where models run: WebGPU and its adapter, or the wasm fallback;
 //   · the disk the model cache takes on this machine;
 //   · Tier A, models in the editor: install (a consent dialog naming the
 //     size, the origins and the licence, with an acknowledgement when the
 //     licence asks for one), remove, choose a quantisation, try;
-//   · Tier B, the local image model: whether paged-ml-host runs, the
-//     licence acknowledgement, the quantisation the user installed, the
-//     paths of the files the user installed (paged never downloads them),
-//     check again, try.
+//   · Tier B, the local image model: whether the local service runs
+//     (check again), the variant and its size, where it comes from, the
+//     licence acknowledgement, the setup guide naming the files the user
+//     supplies (paged never downloads them), their paths, try.
+// Choosing a variant downloads nothing, and no settings reset acknowledges
+// a licence (`paged.ml.settings` is protected).
 // Every action goes through the service, which registers what is installed
 // and healthy into the ML doors every bundle reaches.
 
@@ -55,12 +59,10 @@ const M = defineMessages("app.modelsPanel", {
   wasm: "wasm (no GPU): {reason}",
   checking: "Checking…",
   disk: "Model cache on this machine: {size}",
-  tierA: "In the editor",
   tierANone:
     "This embedded editor runs no in-browser models: its package does not ship the model runtime.",
   tierAIntro:
     "Small models that run in this browser. Each is downloaded only when you install it, and nothing you process leaves this machine.",
-  tierB: "Local image model",
   tierBIntro:
     "Generation and editing run in paged-ml-host, a program on this machine that runs stable-diffusion.cpp with model files you install yourself.",
   fixture: "test fixture",
@@ -79,8 +81,9 @@ const M = defineMessages("app.modelsPanel", {
   downloading: "Downloading {file}: {loaded} of {total}",
   hostReady: "paged-ml-host {version} is running; {model} is ready.",
   hostNotReady: "paged-ml-host {version} is running: {detail}.",
-  hostDown:
-    "Local image model not running. Start paged-ml-host on this machine (see apps/ml-host/README.md); the editor reaches it at /api/ml.",
+  hostDown: "Offline",
+  hostDownHint:
+    "Start the local image service and supply the model files. paged does not download this model.",
   checkAgain: "Check again",
   acknowledge: "I have read the {title} and accept its terms",
   notRedistributed:
@@ -99,7 +102,60 @@ const M = defineMessages("app.modelsPanel", {
   consentLicence: "Licence: {title}",
   cancel: "Cancel",
   confirmInstall: "Install",
+  consentDisk: "The model cache on this machine takes {size} now.",
+  localImage: "Local image",
+  inBrowser: "In browser",
+  whereLocal: "Runs on this machine, in the local image service",
+  whereBrowser: "Runs in this browser",
+  userSupplied: "{model} · User supplied",
+  downloaded: "{model} · Downloaded when you install it",
+  taskGenerateEdit: "Generate and edit images",
+  taskGenerate: "Generate images",
+  taskEdit: "Edit images",
+  taskSegment: "Select objects in images",
+  taskMatting: "Separate subjects from their background",
+  taskInpaint: "Fill parts of images",
+  taskSuperres: "Enlarge images",
+  taskLandmarks: "Find faces and their features",
+  localService: "Local service",
+  variant: "Model variant",
+  variantOption: "{variant} · {size}",
+  sizeByDownload: "size shown by your download",
+  source: "Source",
+  setupGuide: "Setup guide",
+  setupStart:
+    "Start paged-ml-host on this machine; the editor reaches it at /api/ml.",
+  setupFiles: "Download these files yourself from {source}:",
+  setupPaths:
+    "Give their paths under Technical details, then choose Use these files.",
+  setupReadme: "The service's guide",
+  technical: "Technical details",
+  fileLocations: "File locations",
+  separateService: "Assistant requests use a separate service.",
 });
+
+/** The task a model does, by what it answers. */
+function taskOf(
+  strings: ReturnType<typeof useStrings>,
+  capabilities: readonly string[],
+): string {
+  const has = (c: string) => capabilities.includes(c);
+  if (has("generate") && has("edit")) return strings.t(M.taskGenerateEdit);
+  const task: Record<string, (typeof M)[keyof typeof M]> = {
+    generate: M.taskGenerate,
+    edit: M.taskEdit,
+    segment: M.taskSegment,
+    matting: M.taskMatting,
+    inpaint: M.taskInpaint,
+    superres: M.taskSuperres,
+    landmarks: M.taskLandmarks,
+  };
+  return capabilities.map((c) => (task[c] ? strings.t(task[c]) : c)).join(", ");
+}
+
+/** Where the service's guide to the local image model is. */
+const ML_HOST_GUIDE =
+  "https://github.com/paged-media/paged/blob/main/apps/ml-host/README.md";
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -229,6 +285,8 @@ function ConsentPrompt({
     model.entry.variants[0]!;
   const origins = service.downloadOrigins(model.entry.id);
   const needsAck = model.entry.licence.requiresAcknowledgement;
+  // The storage the models take now, said before anything is downloaded.
+  const disk = useMlSnapshot(service)?.diskTotal ?? 0;
   // Escape closes: the modal tier of the Escape arbiter (ADR 1207).
   useEscapeHandler({
     id: "paged.models.licence",
@@ -266,6 +324,11 @@ function ConsentPrompt({
       <p style={{ margin: "0 0 8px" }} data-testid="model-consent-size">
         {strings.t(M.consentSize, {
           size: formatBytes(variantBytes(variant) ?? 0),
+        })}
+      </p>
+      <p style={{ margin: "0 0 8px" }} data-testid="model-consent-disk">
+        {strings.t(M.consentDisk, {
+          size: formatBytes(disk),
         })}
       </p>
       <p style={{ margin: "0 0 4px", color: color.mutedFg }}>
@@ -386,8 +449,14 @@ function TierAModel({
       data-installed={model.installed ? "true" : "false"}
       data-healthy={model.healthy ? "true" : "false"}
     >
-      <div className="flex items-center gap-2 text-xs font-medium">
-        {entry.title}
+      <div className="text-xs font-medium" data-ml-task>
+        {taskOf(strings, entry.capabilities)}
+      </div>
+      <div className="text-xs text-muted-foreground" data-ml-where="browser">
+        {strings.t(M.whereBrowser)}
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        {strings.t(M.downloaded, { model: entry.title })}
         {entry.fixture && (
           <span className="text-[10px] text-muted-foreground border border-input rounded px-1">
             {strings.t(M.fixture)}
@@ -485,13 +554,18 @@ function TierBModel({
   const strings = useStrings();
   const snapshot = useMlSnapshot(service);
   const config = snapshot?.host.config;
+  const health = snapshot?.host.health ?? null;
   const [paths, setPaths] = useState({
     sdBinary: config?.sdBinary ?? "",
     diffusionModel: config?.model?.diffusionModel ?? "",
     textEncoder: config?.model?.textEncoder ?? "",
     vae: config?.model?.vae ?? "",
   });
+  const [guide, setGuide] = useState(false);
   const { entry } = model;
+  const source = entry.source ?? entry.licence.url;
+  const sizeOf = (bytes: number | null) =>
+    bytes !== null ? formatBytes(bytes) : strings.t(M.sizeByDownload);
   const field = (key: keyof typeof paths, label: string) => (
     <label className="flex flex-col gap-0.5 text-xs">
       <span className="text-muted-foreground">{label}</span>
@@ -504,15 +578,72 @@ function TierBModel({
       />
     </label>
   );
+  const row = "flex items-center justify-between gap-2 text-xs";
   return (
     <li
       className="flex flex-col gap-1 border border-input rounded p-2"
       data-ml-model={entry.id}
       data-healthy={model.healthy ? "true" : "false"}
     >
-      <div className="text-xs font-medium">{entry.title}</div>
-      <div className="text-xs text-muted-foreground">
-        {strings.t(M.capabilities, { list: entry.capabilities.join(", ") })}
+      <div className="text-xs font-medium" data-ml-task>
+        {taskOf(strings, entry.capabilities)}
+      </div>
+      <div className="text-xs text-muted-foreground" data-ml-where="local">
+        {strings.t(M.whereLocal)}
+      </div>
+      <div className="text-xs">
+        {strings.t(M.userSupplied, { model: entry.title })}
+      </div>
+      <div className={row}>
+        <span className="text-muted-foreground">
+          {strings.t(M.localService)}
+        </span>
+        <span
+          data-ml-host={health ? (health.ready ? "ready" : "running") : "down"}
+        >
+          {!health
+            ? strings.t(M.hostDown)
+            : health.ready
+              ? strings.t(M.hostReady, {
+                  version: health.version,
+                  model: health.model.id ?? "",
+                })
+              : strings.t(M.hostNotReady, {
+                  version: health.version,
+                  detail: snapshot?.host.detail ?? "",
+                })}
+        </span>
+      </div>
+      <label className="flex items-center gap-2 text-xs">
+        <span className="text-muted-foreground">{strings.t(M.variant)}</span>
+        <select
+          className="flex-1 border border-input rounded"
+          data-setting="ml-variant"
+          value={model.variant}
+          onChange={(e) =>
+            service.chooseVariant(model.entry.id, e.target.value)
+          }
+        >
+          {entry.variants.map((v) => (
+            <option key={v.id} value={v.id}>
+              {strings.t(M.variantOption, {
+                variant: v.title,
+                size: sizeOf(variantBytes(v)),
+              })}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="text-xs text-muted-foreground" data-ml-estimate>
+        {model.variantBytes !== null
+          ? strings.t(M.size, { size: formatBytes(model.variantBytes) })
+          : strings.t(M.sizeUnknown)}
+      </div>
+      <div className={row}>
+        <span className="text-muted-foreground">{strings.t(M.source)}</span>
+        <code data-ml-source style={{ font: `11px ${font.mono}` }}>
+          {source}
+        </code>
       </div>
       <div className="text-xs">
         <a
@@ -525,11 +656,6 @@ function TierBModel({
         </a>
         {entry.licence.summary ? ` — ${entry.licence.summary}` : ""}
       </div>
-      <div className="text-xs text-muted-foreground" data-ml-not-redistributed>
-        {strings.t(M.notRedistributed, {
-          source: entry.source ?? entry.licence.url,
-        })}
-      </div>
       <label className="flex items-center gap-2 text-xs">
         <input
           type="checkbox"
@@ -541,35 +667,94 @@ function TierBModel({
         />
         {strings.t(M.acknowledge, { title: entry.licence.title })}
       </label>
-      <VariantSelect model={model} service={service} />
-      <div className="text-xs text-muted-foreground">
-        {model.variantBytes !== null
-          ? strings.t(M.size, { size: formatBytes(model.variantBytes) })
-          : strings.t(M.sizeUnknown)}
-      </div>
-      {entry.components?.map((c) => (
-        <div key={c.role} className="text-[11px] text-muted-foreground">
-          {c.title}
+      {!health?.ready && (
+        <div
+          role="note"
+          className="text-xs"
+          data-ml-host-hint
+          style={{ color: "var(--status-warning)" }}
+        >
+          {strings.t(M.hostDownHint)}
         </div>
-      ))}
-      {field("sdBinary", strings.t(M.sdBinary))}
-      {field("diffusionModel", strings.t(M.diffusionModel))}
-      {field("textEncoder", strings.t(M.textEncoder))}
-      {field("vae", strings.t(M.vae))}
+      )}
       <div className="flex gap-2">
         <button
           type="button"
           className={button}
-          data-action="ml-save-host"
-          disabled={!model.acknowledged}
-          title={model.acknowledged ? undefined : strings.t(M.acknowledgeFirst)}
-          onClick={() =>
-            void service.configureHost(entry.id, paths).catch(() => undefined)
-          }
+          data-action="ml-setup-guide"
+          aria-expanded={guide}
+          onClick={() => setGuide(!guide)}
         >
-          {strings.t(M.saveToHost)}
+          {strings.t(M.setupGuide)}
+        </button>
+        <button
+          type="button"
+          className={button}
+          data-action="ml-check-host"
+          onClick={() => void service.refreshHost()}
+        >
+          {strings.t(M.checkAgain)}
         </button>
       </div>
+      {guide && (
+        <ol className="text-xs m-0 pl-4 flex flex-col gap-1" data-ml-setup>
+          <li>{strings.t(M.setupStart)}</li>
+          <li>
+            {strings.t(M.setupFiles, { source })}
+            <ul className="m-0 pl-4" data-ml-setup-files>
+              <li>{strings.t(M.sdBinary)}</li>
+              {entry.components?.map((c) => (
+                <li key={c.role}>{c.title}</li>
+              ))}
+            </ul>
+          </li>
+          <li>{strings.t(M.setupPaths)}</li>
+          <li>
+            <a href={ML_HOST_GUIDE} target="_blank" rel="noreferrer noopener">
+              {strings.t(M.setupReadme)}
+            </a>
+          </li>
+        </ol>
+      )}
+      <details data-ml-technical>
+        <summary className="text-xs">
+          {strings.t(M.technical)}
+          <span className="text-muted-foreground">
+            {" · "}
+            {strings.t(M.fileLocations)}
+          </span>
+        </summary>
+        <div className="flex flex-col gap-1 pt-1">
+          <div
+            className="text-xs text-muted-foreground"
+            data-ml-not-redistributed
+          >
+            {strings.t(M.notRedistributed, { source })}
+          </div>
+          {field("sdBinary", strings.t(M.sdBinary))}
+          {field("diffusionModel", strings.t(M.diffusionModel))}
+          {field("textEncoder", strings.t(M.textEncoder))}
+          {field("vae", strings.t(M.vae))}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={button}
+              data-action="ml-save-host"
+              disabled={!model.acknowledged}
+              title={
+                model.acknowledged ? undefined : strings.t(M.acknowledgeFirst)
+              }
+              onClick={() =>
+                void service
+                  .configureHost(entry.id, paths)
+                  .catch(() => undefined)
+              }
+            >
+              {strings.t(M.saveToHost)}
+            </button>
+          </div>
+        </div>
+      </details>
       {snapshot?.host.error && (
         <div
           role="alert"
@@ -608,75 +793,16 @@ export function ModelsPanel() {
   const health = host.health;
   return (
     <div className="p-3 text-sm flex flex-col gap-3" data-models-panel="ready">
-      <div className={sectionTitle}>{strings.t(M.where)}</div>
-      <div
-        className="text-xs"
-        data-ml-gpu={gpu ? (gpu.webgpu ? "webgpu" : "wasm") : "checking"}
-      >
-        {!gpu
-          ? strings.t(M.checking)
-          : gpu.webgpu
-            ? gpu.adapter
-              ? strings.t(M.webgpu, { adapter: gpu.adapter })
-              : strings.t(M.webgpuUnnamed)
-            : strings.t(M.wasm, { reason: gpu.reason ?? "" })}
-      </div>
-      <div className="text-xs" data-ml-disk={snapshot.diskTotal}>
-        {strings.t(M.disk, { size: formatBytes(snapshot.diskTotal) })}
-      </div>
-
-      <div className={sectionTitle + " border-t border-input pt-2"}>
-        {strings.t(M.tierA)}
-      </div>
-      <p className="text-xs text-muted-foreground m-0">
-        {strings.t(M.tierAIntro)}
-      </p>
-      {snapshot.tierA ? (
-        <ul className="flex flex-col gap-2 m-0 p-0 list-none">
-          {tierA.map((m) => (
-            <TierAModel key={m.entry.id} model={m} service={service} />
-          ))}
-        </ul>
-      ) : (
-        <p className="text-xs m-0" data-ml-tier-a="unavailable">
-          {strings.t(M.tierANone)}
-        </p>
-      )}
-
       {tierB.length > 0 && (
-        <>
-          <div className={sectionTitle + " border-t border-input pt-2"}>
-            {strings.t(M.tierB)}
-          </div>
+        <section
+          className="flex flex-col gap-2"
+          data-ml-section="local"
+          aria-label={strings.t(M.localImage)}
+        >
+          <div className={sectionTitle}>{strings.t(M.localImage)}</div>
           <p className="text-xs text-muted-foreground m-0">
             {strings.t(M.tierBIntro)}
           </p>
-          <div
-            className="text-xs"
-            data-ml-host={
-              health ? (health.ready ? "ready" : "running") : "down"
-            }
-          >
-            {!health
-              ? strings.t(M.hostDown)
-              : health.ready
-                ? strings.t(M.hostReady, {
-                    version: health.version,
-                    model: health.model.id ?? "",
-                  })
-                : strings.t(M.hostNotReady, {
-                    version: health.version,
-                    detail: host.detail,
-                  })}
-          </div>
-          <button
-            type="button"
-            className={button + " self-start"}
-            data-action="ml-check-host"
-            onClick={() => void service.refreshHost()}
-          >
-            {strings.t(M.checkAgain)}
-          </button>
           <ul className="flex flex-col gap-2 m-0 p-0 list-none">
             {tierB.map((m) => (
               <TierBModel
@@ -687,8 +813,58 @@ export function ModelsPanel() {
               />
             ))}
           </ul>
-        </>
+        </section>
       )}
+
+      <section
+        className="flex flex-col gap-2"
+        data-ml-section="browser"
+        aria-label={strings.t(M.inBrowser)}
+      >
+        <div
+          className={
+            sectionTitle +
+            (tierB.length > 0 ? " border-t border-input pt-2" : "")
+          }
+        >
+          {strings.t(M.inBrowser)}
+        </div>
+        <p className="text-xs text-muted-foreground m-0">
+          {strings.t(M.tierAIntro)}
+        </p>
+        <div className="text-xs text-muted-foreground">
+          {strings.t(M.where)}
+        </div>
+        <div
+          className="text-xs"
+          data-ml-gpu={gpu ? (gpu.webgpu ? "webgpu" : "wasm") : "checking"}
+        >
+          {!gpu
+            ? strings.t(M.checking)
+            : gpu.webgpu
+              ? gpu.adapter
+                ? strings.t(M.webgpu, { adapter: gpu.adapter })
+                : strings.t(M.webgpuUnnamed)
+              : strings.t(M.wasm, { reason: gpu.reason ?? "" })}
+        </div>
+        <div className="text-xs" data-ml-disk={snapshot.diskTotal}>
+          {strings.t(M.disk, { size: formatBytes(snapshot.diskTotal) })}
+        </div>
+        {snapshot.tierA ? (
+          <ul className="flex flex-col gap-2 m-0 p-0 list-none">
+            {tierA.map((m) => (
+              <TierAModel key={m.entry.id} model={m} service={service} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs m-0" data-ml-tier-a="unavailable">
+            {strings.t(M.tierANone)}
+          </p>
+        )}
+      </section>
+      <p className="text-xs text-muted-foreground m-0" data-ml-separate>
+        {strings.t(M.separateService)}
+      </p>
     </div>
   );
 }
