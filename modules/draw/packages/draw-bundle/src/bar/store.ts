@@ -54,6 +54,9 @@ export function useBarStore<T>(store: BarStore<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, store.get);
 }
 
+/** A store read from the document while it is shown. */
+export type LiveRead<T> = BarStore<T> & { refresh(): void };
+
 /**
  * A value read from the document while someone shows it: the first
  * subscriber starts the sources (`watch`) and the read, the last one
@@ -65,7 +68,7 @@ export function createLiveRead<T>(
   initial: T,
   read: () => Promise<T>,
   watch: (changed: () => void) => () => void,
-): BarStore<T> & { refresh(): void } {
+): LiveRead<T> {
   const store = createBarStore<T>(initial);
   let users = 0;
   let stop: (() => void) | null = null;
@@ -129,5 +132,9 @@ export function watchSelectionAndDocument(
     }),
     host.document.onDidChange(changed),
   ];
-  return () => subs.forEach((s) => s.dispose());
+  return () => {
+    subs.forEach((s) => s.dispose());
+    // Unheard from now on: the next read asks the selection itself.
+    announced.delete(host);
+  };
 }

@@ -21,7 +21,7 @@
 // own parameter takes slot 5, and switching tools keeps each tool's
 // values without touching the document until a gesture starts.
 
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
 
 import type { ElementId } from "@paged-media/plugin-api";
 import { gestures } from "@paged-media/test-kit";
@@ -31,6 +31,7 @@ import {
   DISTORTION_OWN_SLOT,
   LIQUIFY_OPTIONS,
 } from "../../src";
+import { bootWarpKernel } from "../../src/warp-kernel";
 import { rectEl, unitRig } from "../commands/unit-kit";
 
 type Value = number | string | boolean;
@@ -47,6 +48,12 @@ const OWN: Record<keyof typeof LIQUIFY_OPTIONS, string | null> = {
   crystallize: "complexity",
   wrinkle: "horizontal",
 };
+
+// The Liquify tools run on paged-warp in the draw wasm: boot it before
+// the gesture, so the press does not race the first compile.
+beforeAll(async () => {
+  await bootWarpKernel();
+}, 60_000);
 
 describe("DL-09.45 — the distortion tools keep their slots and their values", () => {
   it("DL-09.45 — width, height, angle and intensity lead on all seven; the tool's own parameter is slot 5", () => {
@@ -108,14 +115,11 @@ describe("DL-09.45 — the distortion tools keep their slots and their values", 
     // Warp got its own defaults and never the twirl's.
     expect(of(TOOL("warp")).twirlRate).toBeUndefined();
 
-    // A gesture is what changes the path.
-    await g
-      .down([300, 200])
-      .settle()
-      .move([300, 201])
-      .settle()
-      .up([300, 201])
-      .settle();
+    // A gesture is what changes the path (a drag of a few moves, so the
+    // twirl does not depend on how long the press lasted).
+    let q = g.down([300, 200]).settle();
+    for (let i = 1; i <= 4; i++) q = q.move([300, 200 + 5 * i]).settle();
+    await q.up([300, 220]).settle();
     expect(r.steps()).toBe(1);
   });
 });

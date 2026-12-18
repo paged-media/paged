@@ -34,7 +34,7 @@ import type {
 import { t } from "@paged-media/strings";
 
 import { VECTOR_GRAPHIC_CONTEXT } from "../edit-context";
-import { DRAW_TOOL_IDS } from "../tools";
+import { DRAW_TOOL_IDS, REPEAT_TOOL_IDS } from "../tools";
 import {
   ANCHOR_GROUP,
   anchorControls,
@@ -43,6 +43,12 @@ import {
 } from "./anchor-bar";
 import { BRUSH_GROUP, WIDTH_GROUP, brushControls } from "./brush-bar";
 import { BAR } from "./messages";
+import {
+  REPEAT_GROUP,
+  createRepeatBar,
+  repeatControls,
+  type RepeatBar,
+} from "./repeat-bar";
 
 /** The host's context of a tool in hand. */
 export const toolContext = (toolId: string): string =>
@@ -51,10 +57,11 @@ export const toolContext = (toolId: string): string =>
 /** What the draw bar keeps per activation. */
 export interface DrawBar {
   anchor: AnchorBar;
+  repeat: RepeatBar;
 }
 
 export function createDrawBar(host: BundleHost): DrawBar {
-  return { anchor: createAnchorBar(host) };
+  return { anchor: createAnchorBar(host), repeat: createRepeatBar(host) };
 }
 
 /** Every group and control of the draw bar, for the given bar state. */
@@ -93,10 +100,18 @@ export function drawBarContributions(
         priority: 90,
         collapse: "never",
       },
+      {
+        id: REPEAT_GROUP,
+        label: t(BAR.repeatGroup),
+        contexts: REPEAT_TOOL_IDS.map(toolContext),
+        order: 20,
+        priority: 85,
+      },
     ],
     controls: [
       ...anchorControls(host, bar.anchor, anchorContexts),
       ...brushControls(host),
+      ...repeatControls(host, bar.repeat),
     ],
   };
 }
