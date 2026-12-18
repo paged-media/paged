@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1051,
+    "command": 1052,
     "keybinding": 221,
     "menu": 744,
     "panel": 141,
@@ -3592,6 +3592,11 @@
     },
     {
       "id": "command:media.paged.web.command.makeWebFrame",
+      "kind": "command",
+      "owner": "media.paged.web"
+    },
+    {
+      "id": "command:media.paged.web.command.openWebSource",
       "kind": "command",
       "owner": "media.paged.web"
     },
