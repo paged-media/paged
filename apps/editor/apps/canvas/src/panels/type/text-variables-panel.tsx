@@ -21,21 +21,19 @@
 // Variables). Placing a variable and changing its shared definition are
 // two tabs:
 //
-//   · INSERT finds a variable, shows the value each use holds on its page
-//     (protocol 92's `textFields` lookup, engine ADR 1390) and places it
-//     at the caret (`insertField` with a text variable).
+//   · INSERT finds a variable, shows what its uses print on each page
+//     (protocol 92's `textFields` lookup with each page's printed text,
+//     engine ADRs 1390 and 1394: a running header on a master reads each
+//     page's own heading) and places it at the caret (`insertField` with a
+//     text variable).
 //   · DEFINITIONS edits the shared definition as a draft. Before anything
-//     is written, every use is listed by page with the text a custom
-//     variable will print (its text before, text and text after); Apply
-//     writes the changed fields as ONE batch (one undo step), Cancel drops
-//     the draft.
+//     is written, every page a use prints on is listed with the text it
+//     will print: a draft that changes the printed text is read from a copy
+//     of the document with the draft applied (variable-printing.ts), a
+//     rename prints what the uses print now. Apply writes the changed
+//     fields as ONE batch (one undo step), Cancel drops the draft.
 //
-// An empty document offers New variable, a failed read offers Retry. The
-// lookup reports the text a use holds in the file (its last baked result),
-// not the value the renderer resolves when it prints: a custom variable's
-// is its definition, which the panel shows; a variable set per page (a
-// running header, a page number) is not reported per page yet (engine ADR
-// 1390), and the panel says so for those.
+// An empty document offers New variable, a failed read offers Retry.
 
 import { useState } from "react";
 
@@ -70,6 +68,12 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { CoreCommandButton } from "../../commands/core-command-dialog";
 import { useEngineRead, useLookup } from "../../document/use-engine-read";
+import {
+  printedUses,
+  usePrintedPreview,
+  type PrintedPreview,
+  type PrintedUse,
+} from "./variable-printing";
 
 export const M = defineMessages("app.textVariables", {
   title: "Text Variables",
@@ -83,13 +87,16 @@ export const M = defineMessages("app.textVariables", {
   delete: "Delete",
   loadFailed: "The text variables could not be read.",
   reading: "Reading the text variables…",
-  resolved: "Resolved on its pages",
+  resolved: "Printed on its pages",
   noUses: "Not used in the text yet.",
   uses: "{count, plural, one {Used on # page} other {Used on # pages}}",
   pageValue: "Page {label} · {value}",
   noPage: "Not placed · {value}",
-  perPage:
-    "This variable is set on each page when printed. The values here are the text the file holds; the engine does not report the value on each page yet.",
+  more: "{count, plural, one {and # more page} other {and # more pages}}",
+  previewChecking: "Reading what the uses will print…",
+  previewUnavailable:
+    "No preview of the new text: this editor cannot open a second copy of the document.",
+  previewFailed: "The new text could not be previewed: {reason}",
   insert: "Insert",
   insertHere: "Insert places the variable at the text caret.",
   noCaret: "Place a text caret to insert a variable.",
@@ -103,6 +110,7 @@ export const M = defineMessages("app.textVariables", {
   shared: "Changing the shared definition updates every use.",
   preview:
     "{count, plural, one {Preview of the use} other {Preview of all # uses}}",
+  previewNote: "Each use as it will print on its page.",
   apply: "Apply to all uses",
   cancel: "Cancel",
 });
@@ -202,16 +210,12 @@ export function definitionMutation(
     : ({ op: "batch", args: { ops } } as Mutation);
 }
 
-/** A variable's uses: the occurrences whose source is its id. */
-const usesOf = (all: readonly TextFieldOccurrence[], v: VariableDefinition) =>
-  all.filter((o) => o.kind === "variable" && o.source === v.id);
-
 /** A variable the renderer sets per page: anything but custom text. */
 const perPage = (v: Pick<VariableDefinition, "type">) =>
   v.type !== "" && v.type !== "CustomTextType";
 
-/** What a custom variable prints: its text between its text before and
- *  after; null for one the renderer sets per page. */
+/** What a custom variable prints wherever it is used: its text between
+ *  its text before and after; null for one the build sets per page. */
 export function printed(
   v: Pick<VariableDefinition, "type" | "contents" | "textBefore" | "textAfter">,
 ): string | null {
@@ -222,20 +226,23 @@ const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 };
 const INPUT =
   "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px] text-foreground";
 
+/** A printed use as a line: "Page 6 · FIELDWORK", or not placed. */
 function usePageLabel() {
   const strings = useStrings();
   const pages = useCollection<PageSummary>("pages") ?? [];
-  return (o: TextFieldOccurrence, shown?: string) => {
-    const value = shown ?? o.value;
-    const p = pages.find((x) => x.selfId === o.pageId);
+  return (u: Pick<PrintedUse, "pageId" | "value">) => {
+    const p = pages.find((x) => x.selfId === u.pageId);
     return p
       ? strings.t(M.pageValue, {
           label: p.name ?? String(p.index + 1),
-          value,
+          value: u.value,
         })
-      : strings.t(M.noPage, { value });
+      : strings.t(M.noPage, { value: u.value });
   };
 }
+
+/** How many uses a list shows before "and N more pages". */
+const SHOWN_USES = 6;
 
 /** Insert: find a variable, see its uses, place it at the caret. */
 function InsertTab({
@@ -272,8 +279,8 @@ function InsertTab({
   const shown = vars.filter((v) =>
     v.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
-  const mine = picked ? usesOf(uses, picked) : [];
-  const pages = new Set(mine.map((o) => o.pageId).filter(Boolean));
+  const mine = picked ? printedUses(uses, picked.id) : [];
+  const pages = new Set(mine.map((u) => u.pageId).filter(Boolean));
   const insert = () => {
     if (!picked || !caret || !texts.value) return;
     void mutateReported(
@@ -308,7 +315,7 @@ function InsertTab({
       ) : (
         <div data-variables-list="">
           {shown.map((v) => {
-            const first = usesOf(uses, v)[0];
+            const first = printedUses(uses, v.id)[0];
             return (
               <button
                 type="button"
@@ -338,25 +345,30 @@ function InsertTab({
               </div>
             ) : (
               <>
-                {mine.slice(0, 6).map((o) => (
-                  <div key={o.id} className="pg-ui-xs" data-variable-use={o.id}>
-                    {label(o, printed(picked) ?? o.value)}
+                {mine.slice(0, SHOWN_USES).map((u) => (
+                  <div
+                    key={`${u.use}|${u.pageId ?? ""}`}
+                    className="pg-ui-xs"
+                    data-variable-use={u.use}
+                    data-variable-use-page={u.pageId ?? ""}
+                  >
+                    {label(u)}
                   </div>
                 ))}
-                <div className="pg-ui-xs pt-1" style={MUTED}>
+                {mine.length > SHOWN_USES ? (
+                  <div className="pg-ui-xs" style={MUTED}>
+                    {strings.t(M.more, { count: mine.length - SHOWN_USES })}
+                  </div>
+                ) : null}
+                <div
+                  className="pg-ui-xs pt-1"
+                  style={MUTED}
+                  data-variable-use-pages={pages.size}
+                >
                   {strings.t(M.uses, { count: pages.size })}
                 </div>
               </>
             )}
-            {perPage(picked) ? (
-              <div
-                className="pg-ui-xs pt-1"
-                style={MUTED}
-                data-variable-per-page=""
-              >
-                {strings.t(M.perPage)}
-              </div>
-            ) : null}
           </div>
         </CockpitSection>
       ) : null}
@@ -413,8 +425,28 @@ function DefinitionsTab({
   const patch = (p: Partial<DraftFields>) =>
     setState({ key: seedKey, draft: { ...draft, ...p } });
   const mutation = definitionMutation(picked, draft);
-  const mine = usesOf(uses, picked);
+  const now = printedUses(uses, picked.id);
+  // A rename prints what the uses print now; a draft of the printed text
+  // is read from a copy of the document with the draft applied.
+  const textDraft =
+    draft.contents !== picked.contents ||
+    draft.textBefore !== picked.textBefore ||
+    draft.textAfter !== picked.textAfter;
+  const read = usePrintedPreview(picked.id, textDraft ? mutation : null);
+  // Without a second engine a custom variable still prints its text
+  // everywhere it is used: what it will print is known.
   const willPrint = printed({ ...picked, ...draft });
+  const preview: { state: PrintedPreview["state"]; uses: PrintedUse[] } =
+    !textDraft
+      ? { state: "ready", uses: now }
+      : read.state === "ready"
+        ? { state: "ready", uses: read.uses ?? [] }
+        : read.state === "unavailable" && willPrint !== null
+          ? {
+              state: "ready",
+              uses: now.map((u) => ({ ...u, value: willPrint })),
+            }
+          : { state: read.state, uses: [] };
   const field = (k: keyof DraftFields, title: string) => (
     <CockpitRow label={strings.t(title)}>
       <FieldInput
@@ -454,27 +486,35 @@ function DefinitionsTab({
         {strings.t(M.shared)}
       </div>
       {mutation ? (
-        <div
-          className="px-3.5 pt-1"
-          data-variable-preview={willPrint === null ? "per-page" : "ready"}
-        >
-          <div className="text-[11.5px] font-semibold">
-            {strings.t(M.preview, { count: mine.length })}
-          </div>
-          {mine.map((o) => (
-            <div
-              key={o.id}
-              className="pg-ui-xs"
-              data-variable-preview-use={o.id}
-            >
-              {label(o, willPrint ?? o.value)}
+        <div className="px-3.5 pt-1" data-variable-preview={preview.state}>
+          {preview.state === "ready" ? (
+            <>
+              <div className="text-[11.5px] font-semibold">
+                {strings.t(M.preview, { count: preview.uses.length })}
+              </div>
+              <div className="pg-ui-xs" style={MUTED}>
+                {strings.t(M.previewNote)}
+              </div>
+              {preview.uses.map((u) => (
+                <div
+                  key={`${u.use}|${u.pageId ?? ""}`}
+                  className="pg-ui-xs"
+                  data-variable-preview-use={u.use}
+                  data-variable-preview-page={u.pageId ?? ""}
+                >
+                  {label(u)}
+                </div>
+              ))}
+            </>
+          ) : (
+            <div className="pg-ui-xs" style={MUTED}>
+              {preview.state === "failed"
+                ? strings.t(M.previewFailed, { reason: read.reason ?? "" })
+                : preview.state === "unavailable"
+                  ? strings.t(M.previewUnavailable)
+                  : strings.t(M.previewChecking)}
             </div>
-          ))}
-          {willPrint === null ? (
-            <div className="pg-ui-xs pt-1" style={MUTED}>
-              {strings.t(M.perPage)}
-            </div>
-          ) : null}
+          )}
         </div>
       ) : null}
       <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">

@@ -233,3 +233,30 @@ rule is unchanged: no activation command, no keybinding, a reserved shortcut tha
 (Gap's U, Content Collector's B). A module's own tool of the same name (Image's Note) is a working
 tool and keeps its slot. Evidence: `DL-10.06` in `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
 
+
+## Amendment 2026-12-18: the Type panels read what the page prints
+
+Amended 2026-12-18 by Direct Layout track PN-3 (17.07, 17.10, 17.17), see
+[ADR 1248](1248-direct-layout-decisions.md). Protocol 92's edits and reads for the panels (engine
+ADR 1394) close the seams the PN-2h amendment above left marked:
+
+- **Fonts** (`panels/type/fonts-panel.tsx`, `font-actions.ts`, `font-replace.tsx`): a face lists
+  the pages its text is set on ("Affected pages · p6 and p14", each a way to its page) and Locate
+  first use takes the user to the first character set in it (the editor's one text reveal). Replace…
+  sets every use in a face the document resolves as one `replaceFont` (one undo step), after a dry
+  run on a copy names the pages it sets anew and any story it would leave overset. There is no
+  Declared tab: the engine reads the faces from the text only (`FontSummary` names no declared
+  font), so the panel offers Used and Substituted.
+- **Named lists** (`named-lists.tsx`, `list-reads.ts`): the numbering read gives the labels the page
+  prints, so a list continued across stories shows each story's first and last number as printed
+  (Fold reads 4 after Prepare's three items); the "carried" marker is gone, and Bullets and
+  numbering's note on such a list no longer says the count is not reported.
+- **Text variables** (`text-variables-panel.tsx`, `variable-printing.ts`): every page a use prints on
+  is listed with the text it prints there (a running header on a master: each page's own heading).
+  A draft of the shared definition previews each of those pages: a rename prints what the uses
+  print now, a draft of the printed text is read from a copy of the document with the draft
+  applied (a custom variable's text is known without one). The "not reported per page yet" note is
+  gone.
+
+Evidence: `DL-17.07` in `apps/canvas/test/panels/fonts-panel.dom.test.tsx`, `DL-17.10` in
+`lists.dom.test.tsx` and `DL-17.17` in `text-variables.dom.test.tsx`.
