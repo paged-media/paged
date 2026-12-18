@@ -85,9 +85,12 @@ export const BAR = defineMessages("draw.bar", {
   previousRegion: "Previous region",
   nextRegion: "Next region",
   paint: "Paint",
+  apply: "Apply",
   applyFill: "Fill",
   selectRegion: "Select",
   noPaint: "No fill",
+  regionUnpainted: "This region has no fill to select yet.",
+  regionNoFocus: "Step to a region first.",
   // 09.43 — type on a path.
   story: "Story",
   storyNone: "No free story",

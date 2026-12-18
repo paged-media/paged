@@ -44,6 +44,15 @@ import {
 import { BRUSH_GROUP, WIDTH_GROUP, brushControls } from "./brush-bar";
 import { BAR } from "./messages";
 import {
+  BUCKET_TOOL,
+  REGION_GROUP,
+  REGION_SELECT_TOOL,
+  SHAPE_BUILDER_TOOL,
+  createRegionBar,
+  regionControls,
+  type RegionBar,
+} from "./region-bar";
+import {
   REPEAT_GROUP,
   createRepeatBar,
   repeatControls,
@@ -65,6 +74,7 @@ export interface DrawBar {
   anchor: AnchorBar;
   repeat: RepeatBar;
   symbol: SymbolBar;
+  region: RegionBar;
 }
 
 export function createDrawBar(host: BundleHost): DrawBar {
@@ -72,6 +82,7 @@ export function createDrawBar(host: BundleHost): DrawBar {
     anchor: createAnchorBar(host),
     repeat: createRepeatBar(host),
     symbol: createSymbolBar(host),
+    region: createRegionBar(host),
   };
 }
 
@@ -119,6 +130,15 @@ export function drawBarContributions(
         priority: 85,
       },
       {
+        id: REGION_GROUP,
+        label: t(BAR.regionGroup),
+        contexts: [BUCKET_TOOL, REGION_SELECT_TOOL, SHAPE_BUILDER_TOOL].map(
+          toolContext,
+        ),
+        order: 10,
+        priority: 90,
+      },
+      {
         id: SYMBOL_GROUP,
         label: t(BAR.symbolGroup),
         contexts: SYMBOLISM_TOOL_IDS.map(toolContext),
@@ -131,6 +151,7 @@ export function drawBarContributions(
       ...brushControls(host),
       ...repeatControls(host, bar.repeat),
       ...symbolControls(host, bar.symbol),
+      ...regionControls(host, bar.region),
     ],
   };
 }
