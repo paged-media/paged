@@ -39,6 +39,7 @@ import type {
 import type { Strings } from "@paged-media/strings";
 
 import { editorObjectsOf } from "../document/object-model";
+import { storyRangeAddress, storyRangeOf } from "../document/story-range";
 import {
   openStyleOptions,
   STYLE_OPTIONS_PANEL,
@@ -117,12 +118,15 @@ function reasonFor(f: Family, where: Where, strings: Strings): string | null {
   return null;
 }
 
-/** The writes that apply a style where the user is. */
+/** The writes that apply a style where the user is: the selected objects,
+ *  or the selected text at `text` (its story range address, in story
+ *  characters: `storyRangeOf`). */
 export function applyStyleMutation(
   f: Pick<Family, "family" | "path">,
   selfId: string,
   where: Where,
   addressOf: (id: ElementId) => string,
+  text: string | null,
 ): Mutation | null {
   const value = { type: "text", value: selfId };
   const set = (address: string) => ({
@@ -136,9 +140,7 @@ export function applyStyleMutation(
       ops.length === 1 ? ops[0] : { op: "batch", args: { ops } }
     ) as Mutation;
   }
-  const c = where.content;
-  if (!c) return null;
-  return set(`storyRange:${c.storyId}@${c.start}..${c.end}`) as Mutation;
+  return text ? (set(text) as Mutation) : null;
 }
 
 export function stylesSearchProvider(
@@ -176,13 +178,20 @@ export function stylesSearchProvider(
               id: "apply",
               label: strings.t(M.applyStyle),
               run: () => {
-                const mutation = applyStyleMutation(
-                  f,
-                  row.selfId,
-                  where,
-                  (id) => editorObjectsOf(scope).addressOfElement(id),
-                );
-                if (mutation) void mutateReported(c, mutation);
+                void (async () => {
+                  const text =
+                    f.family !== "object" && where.content
+                      ? storyRangeAddress(await storyRangeOf(c, where.content))
+                      : null;
+                  const mutation = applyStyleMutation(
+                    f,
+                    row.selfId,
+                    where,
+                    (id) => editorObjectsOf(scope).addressOfElement(id),
+                    text,
+                  );
+                  if (mutation) void mutateReported(c, mutation);
+                })();
               },
             },
             secondary: [

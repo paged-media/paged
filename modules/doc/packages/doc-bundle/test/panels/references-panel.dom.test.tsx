@@ -31,6 +31,10 @@ import {
   type PageSetup,
   type ReferencesActions,
 } from "../../src/panels/references-panel";
+import {
+  createReferencesRequest,
+  type ReferencesRequest,
+} from "../../src/panels/references-request";
 import { pageSetupOps } from "../../src/word/references";
 
 afterEach(() => cleanup());
@@ -68,8 +72,11 @@ function recorder() {
   return { calls, actions };
 }
 
-async function mounted(actions: ReferencesActions) {
-  const { component: C } = makeReferencesPanel(actions);
+async function mounted(
+  actions: ReferencesActions,
+  request?: ReferencesRequest,
+) {
+  const { component: C } = makeReferencesPanel(actions, undefined, request);
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(<C paged={undefined as never} api={undefined as never} />);
@@ -83,16 +90,29 @@ async function mounted(actions: ReferencesActions) {
 const q = (root: HTMLElement, sel: string) =>
   root.querySelector(sel) as HTMLInputElement;
 
+/** Show one of the panel's tabs. */
+async function tab(root: HTMLElement, id: string) {
+  await act(async () => {
+    fireEvent.click(q(root, `[data-ref-tab="${id}"]`));
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
 describe("the References panel", () => {
   it("adds a bookmark, a field and an index entry from what was typed", async () => {
     covers("panel:media.paged.doc.panel.references");
     const { calls, actions } = recorder();
     const root = await mounted(actions);
+    await tab(root, "links");
     const add = q(root, '[data-ref-action="bookmark"]');
     expect(add.disabled).toBe(true);
     fireEvent.change(q(root, '[data-ref-input="bookmark"]'), {
       target: { value: "Totals" },
     });
+    await act(async () => {
+      fireEvent.click(q(root, '[data-ref-action="bookmark"]'));
+    });
+    await tab(root, "fields");
     fireEvent.change(q(root, '[data-ref-input="field"]'), {
       target: { value: " SECTIONPAGES " },
     });
@@ -100,7 +120,6 @@ describe("the References panel", () => {
       target: { value: "Fruit: Pears" },
     });
     await act(async () => {
-      fireEvent.click(q(root, '[data-ref-action="bookmark"]'));
       fireEvent.click(q(root, '[data-ref-action="field"]'));
       fireEvent.click(q(root, '[data-ref-action="indexEntry"]'));
     });
@@ -115,6 +134,7 @@ describe("the References panel", () => {
   it("inserts a cross-reference to the picked heading as its page number", async () => {
     const { calls, actions } = recorder();
     const root = await mounted(actions);
+    await tab(root, "links");
     fireEvent.change(q(root, '[data-ref-input="target"]'), {
       target: { value: "1" },
     });
@@ -145,9 +165,35 @@ describe("the References panel", () => {
     ]);
   });
 
+  it("a request opens its type's tab with focus in the first field", async () => {
+    const { actions } = recorder();
+    const request = createReferencesRequest();
+    const root = await mounted(actions, request);
+    expect(
+      q(root, '[data-ref-tab="notes"]').getAttribute("aria-selected"),
+    ).toBe("true");
+    await act(async () => {
+      request.request("field");
+    });
+    expect(
+      q(root, '[data-ref-tab="fields"]').getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(document.activeElement).toBe(q(root, '[data-ref-input="field"]'));
+    // The user's own tab wins until the next request.
+    await tab(root, "links");
+    expect(q(root, '[data-ref-input="bookmark"]')).not.toBeNull();
+    await act(async () => {
+      request.request("pageSetup");
+    });
+    expect(
+      q(root, '[data-ref-tab="setup"]').getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
   it("turns the page to landscape, changes a margin and applies it", async () => {
     const { calls, actions } = recorder();
     const root = await mounted(actions);
+    await tab(root, "setup");
     fireEvent.click(q(root, '[data-ref-action="orientation"]'));
     // The numeric field commits when it is left (editor ADR 1216).
     const margin = q(root, '[data-ref-input="marginLeftPt"] input');

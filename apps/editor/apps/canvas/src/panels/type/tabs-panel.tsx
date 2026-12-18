@@ -28,11 +28,9 @@
 // Content scope; the apply layer rounds the StoryRange to whole
 // paragraphs.
 //
-// The panel reads and writes the caret's paragraph itself, at the
-// caret's story CHARACTER offset (`tab-column`): the content-scope
-// binding it used before addressed a story range with the caret's
-// content offset, which names a later paragraph (or none) once the caret
-// is past the first paragraph break.
+// The panel reads and writes the caret's paragraph: the caret's story
+// range as every content-scope binding addresses it (`useStoryRange`: its
+// story character and its paragraph), read with the caret's column.
 //
 // IDML alignment strings (paged_parse::TabStop): LeftAlign /
 // CenterAlign / RightAlign / CharacterAlign. The align-on character
@@ -58,6 +56,7 @@ import {
   useCanvasClient,
   useEditorScope,
   useOptionalContentSelection,
+  useStoryRange,
 } from "@paged-media/shell";
 import {
   KitSelect,
@@ -172,11 +171,13 @@ function StopRuler({
 function useCaretTabs() {
   const sel = useOptionalContentSelection()?.contentSelection ?? null;
   const usable = sel && !sel.cell ? sel : null;
-  const key = usable
-    ? `${usable.storyId}@${Math.min(usable.start, usable.end)}`
-    : null;
+  const at = usable ? Math.min(usable.start, usable.end) : 0;
+  const range = useStoryRange(
+    usable ? { ...usable, start: at, end: at } : null,
+  );
+  const key = usable && range ? JSON.stringify(range) : null;
   return useEngineRead<CaretTabs>(key, (client) =>
-    readCaretTabs(client, usable!),
+    readCaretTabs(client, usable!, range!),
   );
 }
 
@@ -213,7 +214,7 @@ export function TabsPanel() {
   const [draft, setDraft] = useState<TabStopSpec[]>(live);
   // Re-seed keyed on the wire shape so an identical list doesn't clobber
   // an in-flight edit (set while rendering, when the shape changes).
-  const liveKey = JSON.stringify(target && [target.storyId, target.char, live]);
+  const liveKey = JSON.stringify(target && [target.range, live]);
   const [draftOf, setDraftOf] = useState(liveKey);
   if (draftOf !== liveKey) {
     setDraftOf(liveKey);
@@ -228,14 +229,7 @@ export function TabsPanel() {
     void mutateReported(client, {
       op: "setElementProperty",
       args: {
-        elementId: {
-          kind: "storyRange",
-          id: {
-            story_id: target.storyId,
-            start: target.char,
-            end: target.char,
-          },
-        },
+        elementId: target.range,
         path: "paragraphTabStops",
         value: { type: "tabStops", value: next },
       },

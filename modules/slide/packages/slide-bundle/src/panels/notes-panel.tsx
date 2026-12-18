@@ -16,10 +16,17 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Notes panel: the speaker notes of the slide the user is on, edited in
-// place. A change is written when the field loses focus (one undoable
-// step per edit, not per keystroke), into the slide's page metadata, so
-// notes move, duplicate and undo with their slide.
+// The Speaker notes panel: the speaker notes of the slide the user is on,
+// edited in place. A change is written when the field loses focus (one
+// undoable step per edit, not per keystroke), into the slide's page
+// metadata, so notes move, duplicate and undo with their slide.
+//
+// Direct Layout 28.02: what is typed is a draft of THAT slide
+// (notes-drafts.ts), written before the panel shows another slide or a
+// presentation starts. A write that fails keeps the draft on its slide and
+// says so there, with Retry save and Revert; on another slide the panel
+// names the slide whose notes are not saved. The field says Saved once the
+// write lands.
 //
 // It is also the presenter's next / previous: two buttons step through the
 // deck, and the notes follow the slide as a view transition (React 19.3,
@@ -34,7 +41,8 @@ import { useStrings } from "@paged-media/strings";
 import * as React from "react";
 
 import { NOTES } from "../messages.js";
-import { setStateMutation, type SlidesStore } from "../slides-model.js";
+import type { SlidesStore } from "../slides-model.js";
+import { NotesDrafts } from "./notes-drafts.js";
 
 /** The transition types of a move through the deck. */
 const NEXT = "paged-slide-next";
@@ -68,11 +76,14 @@ export function makeNotesPanel(
   host: BundleHost,
   store: SlidesStore,
 ): React.ComponentType<PanelProps> {
+  // One draft store per registration: a draft outlives the panel's mount.
+  const drafts = new NotesDrafts(host, store);
   const Component: React.FC<PanelProps> = () => {
     // The store as a render value (react-live, editor ADR 229): a new view
     // after every change, so what is read from it is read again.
     const { t } = useStrings();
     const slides = useLive(store, subscribeOf);
+    const pending = useLive(drafts, subscribeOf);
     const list = slides.list();
     // The slide shown follows the active one through a transition (a
     // store change is a synchronous update, which never animates), typed
@@ -84,6 +95,8 @@ export function makeNotesPanel(
       const order = store.list().map((s) => s.pageId);
       const from = order.indexOf(shown ?? "");
       const to = order.indexOf(next ?? "");
+      // The slide being left keeps its draft; it is written now.
+      if (shown) void drafts.save(shown);
       React.startTransition(() => {
         if (from >= 0 && to >= 0)
           React.addTransitionType(to < from ? PREV : NEXT);
@@ -97,6 +110,13 @@ export function makeNotesPanel(
       follow();
       return store.subscribe(() => follow());
     }, []);
+    // A presentation starting writes every draft first.
+    React.useEffect(() => {
+      if (!host.supports("shell.present@1")) return;
+      return host.shell.onDidChangePresentation((p) => {
+        if (p) void drafts.flush();
+      }).dispose;
+    }, []);
     const slide = list.find((s) => s.pageId === shown) ?? slides.activeSlide();
     const at = slide ? list.indexOf(slide) : -1;
     const step = (delta: -1 | 1) => {
@@ -104,9 +124,15 @@ export function makeNotesPanel(
       if (target) void host.viewport.goToPage(target.pageId);
     };
     const saved = slide?.state.notes ?? "";
-    const [draft, setDraft] = React.useState(saved);
-    // Another slide, or the notes changed underneath (undo): show them.
-    React.useEffect(() => setDraft(saved), [slide?.pageId, saved]);
+    // This slide's draft, else what the document holds (an undo underneath
+    // shows at once where nothing is typed).
+    const mine = slide ? pending.get(slide.pageId) : null;
+    const draft = mine?.text ?? saved;
+    const others = pending
+      .failed()
+      .filter((f) => f.pageId !== slide?.pageId)
+      .map((f) => list.find((s) => s.pageId === f.pageId))
+      .filter((s) => s !== undefined);
 
     if (!slide) {
       return (
@@ -118,14 +144,13 @@ export function makeNotesPanel(
         </div>
       );
     }
-    const commit = () => {
-      if (draft === saved) return;
-      void host.document
-        .mutate(
-          setStateMutation(slide.pageId, { ...slide.state, notes: draft }),
-        )
-        .catch((e) => host.log.warn(`paged.slide: ${String(e)}`));
-    };
+    const commit = () => void drafts.save(slide.pageId);
+    const status =
+      mine?.state === "saving"
+        ? t(NOTES.saving)
+        : pending.saved(slide.pageId)
+          ? t(NOTES.saved)
+          : "";
     return (
       <div
         style={{
@@ -181,8 +206,9 @@ export function makeNotesPanel(
           <textarea
             data-notes-text
             value={draft}
+            aria-label={t(NOTES.title)}
             placeholder={t(NOTES.placeholder)}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => drafts.edit(slide.pageId, e.target.value)}
             onBlur={commit}
             style={{
               flex: 1,
@@ -193,6 +219,68 @@ export function makeNotesPanel(
             }}
           />
         </React.ViewTransition>
+        {mine?.state === "failed" ? (
+          <div
+            role="alert"
+            data-notes-failed={slide.number}
+            style={{
+              display: "grid",
+              gap: 4,
+              fontSize: 11,
+              color: "var(--pg-warning-fg, var(--status-warning, inherit))",
+            }}
+          >
+            {t(NOTES.failed, { number: slide.number })}
+            <div
+              style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}
+            >
+              <button
+                type="button"
+                data-notes-revert
+                onClick={() => drafts.revert(slide.pageId)}
+              >
+                {t(NOTES.revert)}
+              </button>
+              <button
+                type="button"
+                data-notes-retry
+                onClick={() => void drafts.save(slide.pageId)}
+              >
+                {t(NOTES.retry)}
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {others.map((o) => (
+          <div
+            key={o.pageId}
+            data-notes-other-failed={o.number}
+            style={{
+              display: "flex",
+              gap: 6,
+              alignItems: "center",
+              fontSize: 11,
+            }}
+          >
+            <span style={{ flex: 1 }}>
+              {t(NOTES.otherFailed, { number: o.number })}
+            </span>
+            <button
+              type="button"
+              onClick={() => void host.viewport.goToPage(o.pageId)}
+            >
+              {t(NOTES.goToFailed, { number: o.number })}
+            </button>
+          </div>
+        ))}
+        <div
+          role="status"
+          data-notes-status
+          style={{ display: "flex", gap: 6, fontSize: 11, opacity: 0.7 }}
+        >
+          <span style={{ flex: 1 }}>{t(NOTES.offAudience)}</span>
+          <span data-notes-saved>{status}</span>
+        </div>
       </div>
     );
   };

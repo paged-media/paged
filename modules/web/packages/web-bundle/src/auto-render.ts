@@ -68,6 +68,10 @@ import { resolveBindings, watchProviders } from "./bindings";
 import { onDocumentOpened } from "./document-opened";
 import { retainSceneFaces } from "./engine-inputs";
 import { loadWebEngine, type WebEngine } from "./engine-loader";
+import {
+  forgetPublicationResult,
+  recordPublicationResult,
+} from "./publication-result";
 import { loadWebSource, readWebLabel } from "./source-part";
 
 /** Why a pass runs. Only `change` may grow a frame. */
@@ -259,6 +263,13 @@ export function startAutoRender(
             .filter((_, i) => out.layers[i] != null)
             .map((fr) => fr.id);
           layerFrames.set(sid, got);
+          recordPublicationResult(host, sid, {
+            rendered: out.rendered,
+            frames: out.submittedCount,
+            overset: out.overset,
+            fontFallbacks: out.fontFallbacks,
+            messages: out.diagnostics.map((d) => d.message),
+          });
         } else {
           const width = size.get(sid)?.split("x")[0] ?? "";
           const growKey = `${f.label}|${width}`;
@@ -266,6 +277,14 @@ export function startAutoRender(
           grewFor.set(sid, growKey);
           const out = await bakeWebFrame(host, f.id, engine, { allowGrow });
           layerFrames.set(sid, out.submitted ? [sid] : []);
+          // What the Check tab offers after a save (Direct Layout 27.01).
+          recordPublicationResult(host, sid, {
+            rendered: out.rendered,
+            frames: out.submitted ? 1 : 0,
+            overset: out.overset,
+            fontFallbacks: out.fontFallbacks,
+            messages: out.diagnostics.map((d) => d.message),
+          });
         }
         // A grow resizes the frame: its key is recomputed on the pass the
         // resize triggers.
@@ -280,6 +299,7 @@ export function startAutoRender(
         renderedKey.delete(sid);
         layerFrames.delete(sid);
         grewFor.delete(sid);
+        forgetPublicationResult(host, sid);
       }
     }
     if (engine) {

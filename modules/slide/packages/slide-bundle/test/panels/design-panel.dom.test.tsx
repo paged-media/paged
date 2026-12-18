@@ -69,13 +69,26 @@ describe("the Design panel", () => {
     expect(current(view.container)).toContain("Office");
     expect(await swatch("Color/accent1")).toBe("#156082");
 
+    // A card previews; Apply to all slides writes it.
+    const apply = async () => {
+      const button = await waitFor(() => {
+        const b = view.container.querySelector<HTMLButtonElement>(
+          "[data-design-apply]",
+        );
+        expect(b).not.toBeNull();
+        return b!;
+      });
+      fireEvent.click(button);
+    };
     fireEvent.click(
       view.container.querySelector('[data-design-theme="paper"]')!,
     );
+    await apply();
     await waitFor(() => expect(current(view.container)).toContain("Paper"));
     expect(await swatch("Color/accent1")).toBe("#b5523b");
     // The variants of the theme shown; Dark swaps the light and dark slots.
     fireEvent.click(view.container.querySelector('[data-design-variant="1"]')!);
+    await apply();
     await waitFor(() => expect(current(view.container)).toContain("Dark"));
     expect(await swatch("Color/lt1")).toBe("#1b1b1b");
     expect(await swatch("Color/dk1")).toBe("#ffffff");

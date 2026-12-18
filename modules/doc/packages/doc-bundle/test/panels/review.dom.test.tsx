@@ -108,26 +108,42 @@ describe("the Review panel", () => {
       await store.refresh();
     });
     expect(
-      view.container.querySelector('[data-review-change="7"]'),
+      view.container.querySelector('[data-review-row="7"]'),
     ).not.toBeNull();
-    expect(
-      view.container.querySelector('[data-review-thread="0"]'),
-    ).not.toBeNull();
+    // The document-wide decision names its scope and count.
+    const bulk = view.container.querySelector(
+      '[data-review-bulk-action="accept"]',
+    )!;
+    expect(bulk.textContent).toBe("Accept the 1 change in the document");
     await act(async () => {
-      fireEvent.click(
-        view.container.querySelector("[data-review-accept-all]")!,
-      );
+      fireEvent.click(bulk);
     });
+    // Reject acts on the focused change; none is focused until a row is.
+    const reject = view.container.querySelector<HTMLButtonElement>(
+      '[data-review-decide="reject"]',
+    )!;
+    expect(reject.disabled).toBe(true);
     await act(async () => {
-      fireEvent.click(
-        view.container.querySelector('[data-review-reject="7"]')!,
-      );
+      fireEvent.focus(view.container.querySelector('[data-review-show="7"]')!);
+    });
+    expect(reject.disabled).toBe(false);
+    await act(async () => {
+      fireEvent.click(reject);
     });
     await act(async () => {
       fireEvent.change(view.container.querySelector("[data-review-view]")!, {
         target: { value: "none" },
       });
     });
+    // The threads are on the Comments tab.
+    await act(async () => {
+      fireEvent.click(
+        view.container.querySelector('[data-review-tab="comments"]')!,
+      );
+    });
+    expect(
+      view.container.querySelector('[data-review-thread="0"]'),
+    ).not.toBeNull();
     await act(async () => {
       fireEvent.click(
         view.container.querySelector('[data-review-resolve="0"]')!,

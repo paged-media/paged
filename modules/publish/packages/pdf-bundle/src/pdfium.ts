@@ -272,57 +272,97 @@ export async function rasterizePdf(
   bytes: Uint8Array,
   opts: RasterOptions = {},
 ): Promise<PdfPageRaster[]> {
-  const f = await loadPdfium();
-  if (!f) throw new Error("rasterizePdf: PDFium wasm failed to load");
   const scale = (opts.dpi ?? 150) / 72;
   const maxPages = opts.maxPages ?? 20;
+  return withPdfiumDocument(bytes, "rasterizePdf", async (f, doc) => {
+    const count = Math.min(f.PageCount(doc), maxPages);
+    const pages: PdfPageRaster[] = [];
+    for (let n = 0; n < count; n++) {
+      pages.push(await renderPage(f, doc, n, () => scale));
+    }
+    return pages;
+  });
+}
 
+/**
+ * One page of a PDF (or of an Illustrator file's PDF part) as a PNG at most
+ * `widthPx` wide: the source preview of place-as-vectors (publish ADR 658).
+ * `index` is 0-based; null when the page does not exist.
+ */
+export async function rasterizePdfPage(
+  bytes: Uint8Array,
+  index: number,
+  widthPx: number,
+): Promise<PdfPageRaster | null> {
+  return withPdfiumDocument(bytes, "rasterizePdfPage", async (f, doc) => {
+    if (!Number.isInteger(index) || index < 0 || index >= f.PageCount(doc))
+      return null;
+    return renderPage(f, doc, index, (widthPt) =>
+      widthPt > 0 ? widthPx / widthPt : 1,
+    );
+  });
+}
+
+/** Open `bytes` in PDFium for `use`, then close it whatever `use` does. */
+async function withPdfiumDocument<T>(
+  bytes: Uint8Array,
+  who: string,
+  use: (f: Fpdf, doc: number) => Promise<T>,
+): Promise<T> {
+  const f = await loadPdfium();
+  if (!f) throw new Error(`${who}: PDFium wasm failed to load`);
   const buf = f.malloc(bytes.length);
   f.M.HEAPU8.set(bytes, buf);
   const doc = f.LoadMemDocument(buf, bytes.length, 0);
   if (!doc) {
     f.free(buf);
-    throw new Error("rasterizePdf: PDFium could not open the document");
+    throw new Error(`${who}: PDFium could not open the document`);
   }
   try {
-    const count = Math.min(f.PageCount(doc), maxPages);
-    const pages: PdfPageRaster[] = [];
-    for (let n = 0; n < count; n++) {
-      const page = f.LoadPage(doc, n);
-      const widthPt = f.PageWidth(page);
-      const heightPt = f.PageHeight(page);
-      const w = Math.max(1, Math.round(widthPt * scale));
-      const h = Math.max(1, Math.round(heightPt * scale));
-      // alpha=1 → BGRA; fill opaque white, then render the page on top.
-      const bitmap = f.BitmapCreate(w, h, 1);
-      f.BitmapFillRect(bitmap, 0, 0, w, h, 0xffffffff);
-      // flags=0x10 FPDF_ANNOT off; use FPDF_LCD_TEXT(2)|FPDF_ANNOT(1)? keep 0.
-      f.RenderPageBitmap(bitmap, page, 0, 0, w, h, 0, 0);
-      const ptr = f.BitmapGetBuffer(bitmap);
-      const stride = f.BitmapGetStride(bitmap);
-      const heap = f.M.HEAPU8;
-      const rgba = new Uint8ClampedArray(w * h * 4);
-      for (let y = 0; y < h; y++) {
-        let src = ptr + y * stride;
-        let dst = y * w * 4;
-        for (let x = 0; x < w; x++) {
-          rgba[dst] = heap[src + 2]; // R ← B
-          rgba[dst + 1] = heap[src + 1]; // G
-          rgba[dst + 2] = heap[src]; // B ← R
-          rgba[dst + 3] = heap[src + 3]; // A
-          src += 4;
-          dst += 4;
-        }
-      }
-      f.BitmapDestroy(bitmap);
-      f.ClosePage(page);
-      pages.push({ widthPt, heightPt, pngBytes: await encodePng(rgba, w, h) });
-    }
-    return pages;
+    return await use(f, doc);
   } finally {
     f.CloseDoc(doc);
     f.free(buf);
   }
+}
+
+/** Render page `n` at `scaleOf(widthPt)` pixels per point, on white. */
+async function renderPage(
+  f: Fpdf,
+  doc: number,
+  n: number,
+  scaleOf: (widthPt: number) => number,
+): Promise<PdfPageRaster> {
+  const page = f.LoadPage(doc, n);
+  const widthPt = f.PageWidth(page);
+  const heightPt = f.PageHeight(page);
+  const scale = scaleOf(widthPt);
+  const w = Math.max(1, Math.round(widthPt * scale));
+  const h = Math.max(1, Math.round(heightPt * scale));
+  // alpha=1 → BGRA; fill opaque white, then render the page on top.
+  const bitmap = f.BitmapCreate(w, h, 1);
+  f.BitmapFillRect(bitmap, 0, 0, w, h, 0xffffffff);
+  // flags=0x10 FPDF_ANNOT off; use FPDF_LCD_TEXT(2)|FPDF_ANNOT(1)? keep 0.
+  f.RenderPageBitmap(bitmap, page, 0, 0, w, h, 0, 0);
+  const ptr = f.BitmapGetBuffer(bitmap);
+  const stride = f.BitmapGetStride(bitmap);
+  const heap = f.M.HEAPU8;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    let src = ptr + y * stride;
+    let dst = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      rgba[dst] = heap[src + 2]; // R ← B
+      rgba[dst + 1] = heap[src + 1]; // G
+      rgba[dst + 2] = heap[src]; // B ← R
+      rgba[dst + 3] = heap[src + 3]; // A
+      src += 4;
+      dst += 4;
+    }
+  }
+  f.BitmapDestroy(bitmap);
+  f.ClosePage(page);
+  return { widthPt, heightPt, pngBytes: await encodePng(rgba, w, h) };
 }
 
 /** How many pages the PDF has, or null when PDFium cannot open it. */

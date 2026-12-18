@@ -59,6 +59,7 @@ import type {
 
 import { useCanvasClient } from "../state/canvas-client-context";
 import { useContentSelection } from "../state/content-selection-context";
+import { useStoryRange } from "../state/story-range";
 import { useRegistries } from "../state/registries-context";
 import { useLive, type Listen } from "@paged-media/react-live";
 import { useSelection } from "../state/selection-context";
@@ -209,6 +210,8 @@ function SchemaListRow({
   const client = useCanvasClient();
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
+  // The text selection in story characters (`state/story-range.tsx`).
+  const contentRange = useStoryRange(contentSelection);
   // Tree expansion, held as the set of ids whose state DIFFERS from
   // the spec's default. Panel-local by design (see `SchemaTreeSpec`):
   // it does not survive a dock tab re-mount, and there is no published
@@ -312,18 +315,14 @@ function SchemaListRow({
         : { type: "text", value: rowId }
     ) as Value;
     if ((action.scope ?? "element") === "content") {
-      if (!contentSelection) return;
-      const id = {
-        kind: "storyRange",
-        id: {
-          story_id: contentSelection.storyId,
-          start: contentSelection.start,
-          end: contentSelection.end,
-        },
-      } as ElementId;
+      if (!contentRange) return;
       void mutateReported(client, {
         op: "setElementProperty",
-        args: { elementId: id, path: action.path as PropertyPath, value },
+        args: {
+          elementId: contentRange,
+          path: action.path as PropertyPath,
+          value,
+        },
       });
       return;
     }
@@ -348,7 +347,7 @@ function SchemaListRow({
       a.action.kind === "applyEntity" &&
       ((a.action.scope ?? "element") === "element"
         ? elementSelection.length === 0
-        : contentSelection == null);
+        : contentRange == null);
     const act = a.action;
     return {
       key,

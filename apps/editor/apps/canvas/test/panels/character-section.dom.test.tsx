@@ -57,9 +57,11 @@ const mount = () =>
 const text = (h: H) =>
   h.root.querySelector<HTMLTextAreaElement>('[data-canvas-surface="text"]')!;
 
-/** "Hello world" and "Second paragraph": four words, 0..28. */
+/** "Hello world" and "Second paragraph": four words, content offsets
+ *  0..28 (the break takes one), story characters 0..27. */
 const ALL = 28;
-const range = (h: H) => `storyRange:${h.scene.storyId}@0..${ALL}`;
+const CHARACTERS = 27;
+const range = (h: H) => `storyRange:${h.scene.storyId}@0..${CHARACTERS}`;
 
 /** A face no preset names, as an imported document carries. */
 const FACE = "Semibold Condensed";

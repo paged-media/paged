@@ -389,7 +389,14 @@
       "name": "publish / bun test",
       "workflow": "publish-ci.yml",
       "evidence": "(cd \"$d\" && bun run test",
-      "files": ["modules/publish/packages/**"]
+      "files": ["modules/publish/packages/**"],
+      "except": ["**/*.dom.test.*"]
+    },
+    {
+      "name": "publish / bun test:dom",
+      "workflow": "publish-ci.yml",
+      "evidence": "cd packages/pdf-bundle && bun run test:dom",
+      "files": ["modules/publish/packages/pdf-bundle/**/*.dom.test.*"]
     },
     {
       "name": "tooling / guard scripts",

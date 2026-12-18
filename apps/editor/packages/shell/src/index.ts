@@ -440,6 +440,13 @@ export {
   type PagePin,
   type TypingStyle,
 } from "./state/content-selection-context";
+export {
+  StoryRangeProvider,
+  unconvertedStoryRange,
+  useStoryRange,
+  type StoryRangeId,
+  type StoryRangeResolver,
+} from "./state/story-range";
 
 // ── Tool stack (Concept 1) ─────────────────────────────────────
 export {

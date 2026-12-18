@@ -643,6 +643,22 @@ function isBundledFace(face: string): boolean {
   return face === BUNDLED_FAMILY || face.startsWith(`${BUNDLED_FAMILY} `);
 }
 
+/** The faces the host drew in its default font that are a problem (the
+ *  protocol-68 submit reply), or null when the reply does not say (an older
+ *  host). The bundled face's fallback is left out as `faceDiagnostics`
+ *  says. */
+export function fontFallbacksOf(
+  reply: Partial<SceneLayerSubmitResult> | void | null | undefined,
+  host: object,
+): string[] | null {
+  const raw: unknown = reply?.fontFallbacks;
+  if (!Array.isArray(raw)) return null;
+  const bundledExpected = bundledShared.get(host) !== true;
+  return raw
+    .filter((f): f is string => typeof f === "string")
+    .filter((f) => !(bundledExpected && isBundledFace(f)));
+}
+
 /** The faces the host drew in its default font (the protocol-68 submit
  *  reply), as problems. Read defensively: an older host answers nothing.
  *  The bundled face's fallback is a problem only once `host` holds it in its
@@ -652,16 +668,9 @@ export function faceDiagnostics(
   reply: Partial<SceneLayerSubmitResult> | void | null | undefined,
   host: object,
 ): WebDiagnostic[] {
-  const raw: unknown = reply?.fontFallbacks;
-  const fallbacks = Array.isArray(raw)
-    ? raw.filter((f): f is string => typeof f === "string")
-    : [];
-  const bundledExpected = bundledShared.get(host) !== true;
-  return fallbacks
-    .filter((f) => !(bundledExpected && isBundledFace(f)))
-    .map((face) => ({
-      severity: "warning" as const,
-      message: t(M.missingFont, { face }),
-      source: "render" as const,
-    }));
+  return (fontFallbacksOf(reply, host) ?? []).map((face) => ({
+    severity: "warning" as const,
+    message: t(M.missingFont, { face }),
+    source: "render" as const,
+  }));
 }
