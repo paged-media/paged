@@ -22,15 +22,13 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import {
-  FieldOptionsPanel,
-  GuidesPanel,
-  TextVariablesPanel,
-} from "./object-options-panels";
+import { GuidesPanel } from "./object-options-panels";
 import {
   ConditionOptionsPanel,
   NumberingListOptionsPanel,
   ObjectOptionsPanel,
+  TextFieldsPanel,
+  TextVariablesPanel,
 } from "../lazy-panels";
 import {
   MasterDefinitionPanel,
@@ -92,7 +90,7 @@ export const OPTIONS_PANELS = {
     get title() {
       return t(M.textFields);
     },
-    component: FieldOptionsPanel,
+    component: TextFieldsPanel,
     defaultDock: "right",
     defaultGroup: "structure",
   },
