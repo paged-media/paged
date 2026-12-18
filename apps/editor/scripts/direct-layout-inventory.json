@@ -1815,7 +1815,7 @@
       "source": "platform/shared/panel-kit/src/labels.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "SelectLeaf/KitSelect/enumMemberLabel",
       "delta": "Unknown imported value stays visible: done (leaves.tsx ~806). Mixed shows \"—\", not \"Mixed\". No option descriptions."
     },
@@ -1984,7 +1984,7 @@
       "source": "apps/editor/packages/ui/src/inputs/SmartDialMicro.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "SmartDialMicro",
       "delta": "The wheel listener ignores focus (`SmartDialMicro.tsx:134-146`) and commits every tick."
     },
@@ -2049,7 +2049,7 @@
       "source": "apps/editor/packages/shell/src/catalog/bind-popover.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "verify",
+      "status": "done",
       "observed": "bind-popover.tsx (ADR 292)",
       "delta": "Verify the record survives a mode switch. At origin, bind-expr lives in `@paged-media/helpers`."
     },
@@ -2127,7 +2127,7 @@
       "source": "apps/editor/packages/ui/src/code/CodeEditor.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "missing",
+      "status": "done",
       "observed": "CodeEditor",
       "delta": "Diagnostics are `aria-hidden` dots with a title, not focusable actions."
     },
@@ -2153,7 +2153,7 @@
       "source": "apps/editor/packages/shell/src/catalog/property-field.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "PropertyField StructFields/ItemsField",
       "delta": "Stable item ids, mixed per member, keep unknown members."
     },
@@ -2179,7 +2179,7 @@
       "source": "platform/shared/panel-kit/src/feedback.tsx",
       "track": "FC",
       "phase": "B",
-      "status": "partial",
+      "status": "done",
       "observed": "Refusal, refusalText; shell `wordFeedback`",
       "delta": "Kit Refusal is plain text, not what/unchanged/remedy plus Details."
     },
