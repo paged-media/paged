@@ -237,6 +237,34 @@ describe("Color panel: controls", () => {
     expect(channelInputs(h)).toHaveLength(1);
   });
 
+  // Direct Layout 19.01, its first clause (not claimed: the acceptance's
+  // "the next text frame still uses Black" is not read here).
+  test("CMYK, then RGB, then CMYK again, then the headline deselected: all four percentages survive, and the new-object default is untouched", async () => {
+    covers("panel:paged.color");
+    const h = await mount();
+    await settleTimers(h);
+    const defaultsBefore = await h.get("doc", "defaultFillColor");
+    await h.selectText(h.scene.storyId, 0, 8);
+    await settleTimers(h);
+    const values = ["12", "34", "56", "7"];
+    for (const [i, v] of values.entries()) {
+      await h.typeInto(channelInputs(h)[i]!, v);
+      await settleTimers(h);
+    }
+    expect(channelInputs(h).map((i) => i.value)).toEqual(values);
+    await h.click(h.root.querySelector('[data-mixer-space="RGB"]')!);
+    await settleTimers(h);
+    expect(channelInputs(h)).toHaveLength(3);
+    await h.click(h.root.querySelector('[data-mixer-space="CMYK"]')!);
+    await settleTimers(h);
+    expect(channelInputs(h).map((i) => i.value)).toEqual(values);
+    await h.leaveText();
+    await h.select([]);
+    await settleTimers(h);
+    expect(channelInputs(h).map((i) => i.value)).toEqual(values);
+    expect(await h.get("doc", "defaultFillColor")).toEqual(defaultsBefore);
+  });
+
   test("hex: typing ff0000 makes the mixed colour RGB red, and Add to Swatches carries it", async () => {
     covers("panel:paged.color");
     const h = await mount();

@@ -3,10 +3,10 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1046,
+    "command": 1047,
     "keybinding": 221,
-    "menu": 744,
-    "panel": 150,
+    "menu": 745,
+    "panel": 147,
     "tool": 123
   },
   "features": [
@@ -4076,6 +4076,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.file.publicationSetup",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.file.saveAsIdml",
       "kind": "command",
       "owner": "editor"
@@ -7236,6 +7241,11 @@
       "owner": "editor"
     },
     {
+      "id": "menu:File/Publication setup…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
       "id": "menu:File/Save",
       "kind": "menu",
       "owner": "editor"
@@ -10386,16 +10396,6 @@
       "owner": "editor"
     },
     {
-      "id": "panel:paged.color-group-options",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.color-groups",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
       "id": "panel:paged.color-settings",
       "kind": "panel",
       "owner": "editor"
@@ -10752,11 +10752,6 @@
     },
     {
       "id": "panel:paged.style-options",
-      "kind": "panel",
-      "owner": "editor"
-    },
-    {
-      "id": "panel:paged.swatch-options",
       "kind": "panel",
       "owner": "editor"
     },
@@ -14458,6 +14453,18 @@
       "removeIn": "0.93.0"
     },
     {
+      "id": "panel:paged.color-group-options",
+      "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-groups",
+      "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
       "id": "panel:paged.outline",
       "replacement": "panel:paged.document-map",
       "deprecatedIn": "0.91.0",
@@ -14472,6 +14479,12 @@
     {
       "id": "panel:paged.spreads",
       "replacement": "panel:paged.pages",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.swatch-options",
+      "replacement": "panel:paged.swatches",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     }

@@ -20,20 +20,16 @@
 // ADR 323 — options panels for the document's named objects, as
 // schema-driven forms over their object-model addresses:
 //
-//   · Swatch Options   `swatch:<id>`        name, model, tint, alpha, ink
-//                                             settings — and the colour as
-//                                             ONE atomic write of the whole
-//                                             `color` struct (space, value,
-//                                             model together: setting
-//                                             `space` then `value` would
-//                                             convert through an
-//                                             intermediate colour);
 //   · Text Variables   `textVariable:<id>`  the variable's definition;
 //   · Section Options  `section:<id>`       prefix, numbering style, start;
 //   · Guides           `guide:<id>`         position.
 //
+// (Swatch options and Color group options are drawers of the Swatches
+// browser now: panels/color/swatch-definition.tsx and
+// color-group-drawer.tsx, Direct Layout 19.09 and 19.02.)
+//
 // Lists come from the document collections where the wire has one
-// (swatches, sections) and from `host.objects.query` otherwise (text
+// (sections) and from `host.objects.query` otherwise (text
 // variables and guides are addressable but have no collection). Every
 // field writes through `host.objects`, offers "Bind to data…" and shows
 // the binding badge.
@@ -41,24 +37,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
-  CockpitBtn,
   CockpitPanelHeader,
   CockpitRow,
-  ObjectFieldFrame,
   displayName,
   useCollection,
-  useCollectionRead,
   useContentSelection,
-  useObjectField,
   useObjectModel,
 } from "@paged-media/shell";
-import { FieldInput, FieldSelect, LoadFailed } from "@paged-media/panel-kit";
-import { formatAddress } from "@paged-media/plugin-sdk";
-import type {
-  GuideSummary,
-  SpreadSummary,
-  SwatchSummary,
-} from "@paged-media/client";
+import { FieldSelect, LoadFailed } from "@paged-media/panel-kit";
+import type { GuideSummary, SpreadSummary } from "@paged-media/client";
 
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
@@ -67,17 +54,9 @@ import { sectionsIn } from "./section-strings";
 import { CoreCommandButton } from "../../commands/core-command-dialog";
 
 const M = defineMessages("app.objectOptionsPanels", {
-  swatch: "Swatch",
   name: "Name",
   type: "Type",
-  tint: "Tint",
-  alpha: "Alpha",
-  alternate: "Alternate",
-  space: "Space",
   value: "Value",
-  ink: "Ink",
-  toProcess: "To process",
-  aliasTo: "Alias to",
   definition: "Definition",
   text: "Text",
   textBefore: "Text before",
@@ -90,15 +69,9 @@ const M = defineMessages("app.objectOptionsPanels", {
   midpoint: "Midpoint",
   guide: "Guide",
   position: "Position",
-  colorGroup: "Color group",
-  swatches: "Swatches",
   field: "Field",
-  applyColour: "Apply color",
-  swatchOptions: "Swatch Options",
-  noEditableSwatches: "This document has no editable swatches.",
   textVariables: "Text Variables",
   textVariable: "Text Variable",
-  pickColorGroup: "Color Group",
   noTextVariables: "This document has no text variables.",
   sharedDefinition:
     "Changing the shared definition updates every occurrence. Placing a variable in text, and its uses and value on each page, wait for the engine.",
@@ -112,8 +85,6 @@ const M = defineMessages("app.objectOptionsPanels", {
   horizontalGuide: "Horizontal guide at {at} pt, page {page}",
   guides: "Guides",
   noGuides: "No ruler guides (or this engine does not list them yet).",
-  colorGroupOptions: "Color Group Options",
-  noColorGroups: "This document has no color groups.",
   textFields: "Text Fields",
   textField: "Text Field",
   noTextFields: "No text fields (Insert ▸ Field adds a placeholder).",
@@ -264,190 +235,6 @@ function Empty({ children }: { children: string }) {
       data-options-empty=""
     >
       {children}
-    </div>
-  );
-}
-
-// ------------------------------------------------------ swatch options
-
-const SWATCH_SECTIONS: readonly SectionSpec[] = [
-  {
-    title: M.swatch,
-    fields: [
-      { path: "name", label: M.name },
-      { path: "model", label: M.type },
-      { path: "tint", label: M.tint },
-      { path: "alpha", label: M.alpha },
-    ],
-  },
-  {
-    title: M.alternate,
-    fields: [
-      { path: "alternateSpace", label: M.space },
-      { path: "alternateValue", label: M.value },
-    ],
-  },
-  {
-    title: M.ink,
-    fields: [
-      { path: "convertToProcess", label: M.toProcess },
-      { path: "inkAliasTo", label: M.aliasTo, collection: "swatches" },
-    ],
-  },
-];
-
-const SPACES = ["CMYK", "RGB", "LAB", "Gray"] as const;
-const COMPONENTS: Record<string, number> = { CMYK: 4, RGB: 3, LAB: 3, Gray: 1 };
-
-/** The whole colour (`swatch.color`) as ONE write: space + components
- *  (+ the model it carries) go together. */
-function SwatchColorEditor({ address }: { address: string }) {
-  const targets = [address];
-  const field = useObjectField({ path: "color", targets, schemaKind: address });
-  const current =
-    field.state.state === "value" &&
-    field.state.value &&
-    typeof field.state.value === "object"
-      ? (field.state.value as { space?: string; value?: number[] } & Record<
-          string,
-          unknown
-        >)
-      : null;
-  const [space, setSpace] = useState<string>("CMYK");
-  const [text, setText] = useState("");
-  // The draft follows the colour the document has: a new space or new
-  // channels replace it (set while rendering, React's "storing
-  // information from previous renders").
-  const shownKey = JSON.stringify([current?.space, current?.value]);
-  const [draftOf, setDraftOf] = useState<string | null>(null);
-  if (draftOf !== shownKey) {
-    setDraftOf(shownKey);
-    setSpace(current?.space ?? "CMYK");
-    setText(
-      (current?.value ?? [])
-        .map((n) => String(Math.round(n * 1000) / 1000))
-        .join(", "),
-    );
-  }
-  const parts = text
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .map(Number);
-  const valid =
-    parts.length === COMPONENTS[space] &&
-    parts.every((n) => Number.isFinite(n));
-  const commit = field.commit;
-  const strings = useStrings();
-  return (
-    <ObjectFieldFrame field={field} className="relative flex flex-col gap-1.5">
-      <CockpitRow label={strings.t(M.space)}>
-        <FieldSelect
-          data-swatch-color-space=""
-          className={SELECT}
-          value={space}
-          disabled={!commit}
-          onChange={(e) => setSpace(e.target.value)}
-        >
-          {SPACES.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </FieldSelect>
-      </CockpitRow>
-      <CockpitRow label={strings.t(M.value)}>
-        <FieldInput
-          data-swatch-color-value=""
-          className={`${SELECT} font-mono`}
-          value={text}
-          disabled={!commit}
-          aria-invalid={!valid}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </CockpitRow>
-      <div>
-        <CockpitBtn
-          sm
-          testId="swatch-color-apply"
-          disabled={!commit || !valid}
-          onClick={() =>
-            void commit?.({ ...(current ?? {}), space, value: parts })
-          }
-        >
-          {strings.t(M.applyColour)}
-        </CockpitBtn>
-      </div>
-    </ObjectFieldFrame>
-  );
-}
-
-const swatchAddress = (selfId: string): string =>
-  formatAddress({ kind: "swatch", name: selfId });
-
-export function SwatchOptionsPanel() {
-  const strings = useStrings();
-  const read = useCollectionRead<SwatchSummary>("swatches");
-  const swatches = read.error !== null ? null : read.items;
-  const [pick, setPick] = useState("");
-  // [None], [Registration] and [Black] are reserved, as in the Swatches
-  // grid and in InDesign, where Swatch Options cannot edit them (PN-165).
-  const editable = (swatches ?? []).filter(
-    (s) => s.kind !== "none" && s.kind !== "registration" && s.kind !== "black",
-  );
-  // A string, said so: the compiler cannot tell an element read off the
-  // collection is not mutated later, and would not memoize on it (ADR 229).
-  const selfId = String(
-    pick && editable.some((s) => s.selfId === pick)
-      ? pick
-      : (editable[0]?.selfId ?? ""),
-  );
-  const address = selfId ? swatchAddress(selfId) : null;
-  // One array per swatch, for the fields' effects below.
-  const targets = address ? [address] : [];
-  return (
-    <div
-      data-swatch-options-panel={
-        read.error !== null ? "failed" : swatches ? "ready" : "loading"
-      }
-      data-options-target={address ?? ""}
-    >
-      <CockpitPanelHeader title={strings.t(M.swatchOptions)} />
-      <div className="px-3.5 pb-2">
-        <CockpitRow label={strings.t(M.swatch)}>
-          <Picker
-            testId="swatch"
-            value={selfId}
-            options={editable.map((s) => ({
-              value: s.selfId,
-              label: displayName(s.name),
-            }))}
-            onChange={setPick}
-          />
-        </CockpitRow>
-      </div>
-      {address ? (
-        <>
-          <div className="px-3.5 pb-2">
-            <SwatchColorEditor key={address} address={address} />
-          </div>
-          <SchemaSections
-            key={address}
-            targets={targets}
-            sections={sectionsIn(strings, SWATCH_SECTIONS)}
-            testId="swatch"
-          />
-        </>
-      ) : read.error !== null ? (
-        <LoadFailed
-          message={strings.t(M.loadFailed, {
-            what: strings.t(M.swatchOptions),
-          })}
-          detail={read.error}
-          onRetry={read.retry}
-        />
-      ) : (
-        <Empty>{strings.t(M.noEditableSwatches)}</Empty>
-      )}
     </div>
   );
 }
@@ -716,44 +503,6 @@ export function GuidesPanel() {
       labelOf={labelOf}
       sections={GUIDE_SECTIONS}
       empty={M.noGuides}
-    />
-  );
-}
-
-// ------------------------------------------- named document objects
-//
-// ADR 323 §4 — the address kinds that had a schema but no panel: colour
-// groups, numbering lists, master spreads and text fields (Data Merge
-// placeholders); conditions have their details in Conditions
-// (../type/condition-details.tsx). Each is the same AddressListPanel: a picker
-// over `host.objects.query(<kind>)` and SchemaSections on the picked
-// address, so every row the kind's schema names (and any it gains) is a
-// PropertyField with "Bind to data…".
-
-const COLOR_GROUP_SECTIONS: readonly SectionSpec[] = [
-  {
-    title: M.colorGroup,
-    fields: [
-      { path: "name", label: M.name },
-      {
-        path: "members",
-        label: M.swatches,
-        collection: "swatches",
-        items: { newItem: "Color/Black" },
-      },
-    ],
-  },
-];
-
-export function ColorGroupOptionsPanel() {
-  return (
-    <AddressListPanel
-      title={M.colorGroupOptions}
-      picker={M.pickColorGroup}
-      testId="colorGroup"
-      selector="colorGroup"
-      sections={COLOR_GROUP_SECTIONS}
-      empty={M.noColorGroups}
     />
   );
 }

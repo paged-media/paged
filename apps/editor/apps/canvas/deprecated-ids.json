@@ -66,6 +66,24 @@
       "replacement": "panel:paged.pages",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-groups",
+      "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-group-options",
+      "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.swatch-options",
+      "replacement": "panel:paged.swatches",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

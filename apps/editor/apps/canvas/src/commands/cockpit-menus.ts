@@ -35,6 +35,7 @@ import { defineMessages } from "@paged-media/strings";
 
 import { PAGED_FILE_PRINT } from "../app/print-pdf";
 import { PACKAGE_COMMAND } from "../app/package/package-command";
+import { PAGED_FILE_PUBLICATION_SETUP } from "../app/publication-setup/publication-setup-command";
 import { CREATE_GUIDES_COMMAND } from "../panels/pages/create-guides-dialog";
 
 // The words of this file's menu rows; the shell's menu bar shows each
@@ -46,6 +47,7 @@ defineMessages("menu", {
   Close: "Close",
   "Package…": "Package…",
   "Package for handoff…": "Package for handoff…",
+  "Publication setup…": "Publication setup…",
   "Print…": "Print…",
   "Margins and columns…": "Margins and columns…",
   "Ruler guides…": "Ruler guides…",
@@ -89,6 +91,9 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   //    folder (Direct Layout 13.22, ADR 1248 DL-D5); File ▸ Print… was a
   //    seam until it printed (app/print-pdf.ts).
   placed(PACKAGE_COMMAND),
+  // File ▸ Publication setup… (Direct Layout 18.05), also the document
+  //    name in the breadcrumb.
+  placed(PAGED_FILE_PUBLICATION_SETUP),
   placed(PAGED_FILE_PRINT),
   // ── Layout ── (pages are real, from commands/insert). UX audit F-15
   //    (editor ADR 1221): three of these were "soon" seams while Window ▸

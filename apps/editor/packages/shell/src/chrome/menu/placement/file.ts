@@ -159,6 +159,14 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
     group: "produce",
   },
   {
+    // Direct Layout 18.05: the document's own settings in one dialog.
+    command: "paged.file.publicationSetup",
+    path: "File",
+    label: "Publication setup…",
+    order: 55,
+    group: "document",
+  },
+  {
     command: "paged.file.package",
     path: "File",
     label: "Package for handoff…",
