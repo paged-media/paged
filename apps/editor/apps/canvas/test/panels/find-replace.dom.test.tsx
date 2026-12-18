@@ -105,6 +105,51 @@ describe("paged.find-results", () => {
     expect(hits[2]!.getAttribute("aria-current")).toBe("true");
   });
 
+  test("the scope: Selection searches the range kept when it was chosen; This story without a caret says so", async () => {
+    covers("panel:paged.find-results");
+    const h = await mountPanel(FindResultsPanel, {
+      id: FIND_RESULTS_PANEL,
+      scene: textScene,
+    });
+    const field = q(h, "[data-find-search]");
+    const scope = q(h, "[data-find-scope]") as HTMLSelectElement;
+    const search = async () => {
+      await h.act(() => {
+        fireEvent.keyDown(field, { key: "Enter" });
+      });
+      await h.settle();
+    };
+    // No caret: This story has nothing to search, and says so.
+    await h.choose(scope, "story");
+    await type(h, field, "o");
+    await search();
+    expect(q(h, "[data-find-count]").textContent).toBe(
+      "Place a text caret in a story to search it.",
+    );
+    expect(document.querySelectorAll("[data-find-hit]")).toHaveLength(0);
+    // "Hello world" selected: Selection searches it alone.
+    await h.selectText(h.scene.storyId, 0, 11);
+    await h.choose(scope, "selection");
+    await search();
+    let hits = document.querySelectorAll("[data-find-hit]");
+    expect(hits).toHaveLength(2);
+    // Going to a hit moves the selection; the scope stays the kept range.
+    await h.click(hits[1]!);
+    await type(h, field, "l");
+    await search();
+    hits = document.querySelectorAll("[data-find-hit]");
+    expect(hits).toHaveLength(3);
+    // Publication: "Hello world" has no a, "Second paragraph" three.
+    await h.choose(scope, "publication");
+    await type(h, field, "a");
+    await search();
+    expect(document.querySelectorAll("[data-find-hit]")).toHaveLength(3);
+    // What the list cannot say yet is said under it.
+    expect(q(h, "[data-find-gated]").textContent).toContain(
+      "Grouping them by page",
+    );
+  });
+
   test("match case and whole word narrow the hits; the hits follow edits", async () => {
     covers("panel:paged.find-results");
     const h = await mountPanel(FindResultsPanel, {

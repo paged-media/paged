@@ -70,3 +70,19 @@ it is one Back step; nothing moves while the label is ambiguous. Pages before th
 the document names count as the document's first section. Tests:
 `apps/canvas/test/panels/go-to-page.dom.test.tsx` (DL-13.06) and
 `apps/canvas/test/unit/find/find-model.test.ts`.
+
+## Amendment (2026-12-18): a visible scope, and what the results cannot say yet
+
+Amended 2026-12-18: Find gets a visible scope, see [ADR 1248](1248-direct-layout-decisions.md)
+(study 17.06). The results panel and the dialog share one **Scope** selector: This story (the
+caret's story, the old "Current story only"), Selection (the text range selected when Selection
+was chosen, sent as `FindSpec.storyId` and `range`; going to a hit moves the selection, the scope
+stays) and Publication. A scope with nothing to search (no caret for This story, no kept range for
+Selection) says so (`FindStatus` `noScope`) and never silently searches the publication; Replace
+all does nothing then. `FindOptions.storyOnly` is gone, replaced by `scope` and `scopeRange`.
+
+Not built, waiting for the engine (protocol 92): a hit carries no page or frame, so the results are
+in story order, not grouped by page, and Replace all cannot tell locked, hidden and overset
+matches apart or count the eligible ones before the batch runs; the panel says so under its list.
+Tests: `apps/canvas/test/panels/find-replace.dom.test.tsx` and
+`apps/canvas/test/unit/find/find-model.test.ts`.

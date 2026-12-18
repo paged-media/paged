@@ -49,13 +49,13 @@ import {
   useCollection,
   useCollectionRead,
   useDocument,
+  useContentSelection,
   useObjectField,
   useObjectModel,
 } from "@paged-media/shell";
 import { FieldInput, FieldSelect, LoadFailed } from "@paged-media/panel-kit";
 import { formatAddress } from "@paged-media/plugin-sdk";
 import type {
-  ConditionSummary,
   GuideSummary,
   SectionSummary,
   SpreadSummary,
@@ -101,11 +101,6 @@ const M = defineMessages("app.objectOptionsPanels", {
   position: "Position",
   colorGroup: "Color group",
   swatches: "Swatches",
-  numberingList: "Numbering list",
-  continueAcrossStories: "Continue across stories",
-  continueAcrossDocuments: "Continue across documents",
-  condition: "Condition",
-  visible: "Visible",
   master: "Master",
   field: "Field",
   applyColour: "Apply color",
@@ -114,8 +109,9 @@ const M = defineMessages("app.objectOptionsPanels", {
   textVariables: "Text Variables",
   textVariable: "Text Variable",
   pickColorGroup: "Color Group",
-  pickNumberingList: "Numbering List",
-  noTextVariables: "No text variables (or this engine does not list them yet).",
+  noTextVariables: "This document has no text variables.",
+  sharedDefinition:
+    "Changing the shared definition updates every occurrence. Placing a variable in text, and its uses and value on each page, wait for the engine.",
   new: "New…",
   delete: "Delete",
   newVariable: "New variable",
@@ -132,10 +128,6 @@ const M = defineMessages("app.objectOptionsPanels", {
   noGuides: "No ruler guides (or this engine does not list them yet).",
   colorGroupOptions: "Color Group Options",
   noColorGroups: "This document has no color groups.",
-  numberingListOptions: "Numbering List Options",
-  noNumberingLists: "This document has no numbering lists.",
-  conditionOptions: "Condition Options",
-  noConditions: "This document has no conditions.",
   masterOptions: "Master Options",
   noMasters: "This document has no master spreads.",
   rename: "Rename…",
@@ -145,6 +137,8 @@ const M = defineMessages("app.objectOptionsPanels", {
   loadFailed: "{what}: the document's list could not be read.",
   insert: "Insert…",
   setValue: "Set value…",
+  insertAtCaret:
+    "Insert places a field at a text caret. A value set here applies to the field at this position in its story.",
 });
 
 // Section titles and field labels below are message keys (`sectionsIn`).
@@ -504,6 +498,7 @@ function AddressListPanel({
   actions,
   namePath = "name",
   labelOf,
+  note,
 }: {
   /** The panel's title, the picker's label and the empty state: message
    *  keys, in the editor's locale when shown. */
@@ -522,6 +517,8 @@ function AddressListPanel({
   /** Create / delete / … buttons over typed core commands (the picked
    *  address, or null when the list is empty). */
   actions?: (address: string | null) => ReactNode;
+  /** One line under the actions: what the panel's edits reach. */
+  note?: string;
 }) {
   const strings = useStrings();
   const query = useQuery(selector);
@@ -548,6 +545,15 @@ function AddressListPanel({
           {actions(address)}
         </div>
       )}
+      {note ? (
+        <div
+          className="pg-ui-xs px-3.5 pb-2"
+          data-options-note={testId}
+          style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
+        >
+          {strings.t(note)}
+        </div>
+      ) : null}
       {address ? (
         <>
           <div className="px-3.5 pb-2">
@@ -594,6 +600,7 @@ export function TextVariablesPanel() {
       namePath="textVariableName"
       sections={TEXT_VARIABLE_SECTIONS}
       empty={M.noTextVariables}
+      note={M.sharedDefinition}
       actions={(address) => (
         <>
           <CoreCommandButton
@@ -812,8 +819,9 @@ export function GuidesPanel() {
 // ------------------------------------------- named document objects
 //
 // ADR 323 §4 — the address kinds that had a schema but no panel: colour
-// groups, numbering lists, conditions, master spreads and text fields
-// (Data Merge placeholders). Each is the same AddressListPanel: a picker
+// groups, numbering lists, master spreads and text fields (Data Merge
+// placeholders); conditions have their details in Conditions
+// (../type/condition-details.tsx). Each is the same AddressListPanel: a picker
 // over `host.objects.query(<kind>)` and SchemaSections on the picked
 // address, so every row the kind's schema names (and any it gains) is a
 // PropertyField with "Bind to data…".
@@ -846,51 +854,8 @@ export function ColorGroupOptionsPanel() {
   );
 }
 
-const NUMBERING_LIST_SECTIONS: readonly SectionSpec[] = [
-  {
-    title: M.numberingList,
-    fields: [
-      { path: "name", label: M.name },
-      { path: "continueAcrossStories", label: M.continueAcrossStories },
-      { path: "continueAcrossDocuments", label: M.continueAcrossDocuments },
-    ],
-  },
-];
-
-export function NumberingListOptionsPanel() {
-  return (
-    <AddressListPanel
-      title={M.numberingListOptions}
-      picker={M.pickNumberingList}
-      testId="numberingList"
-      selector="numberingList"
-      sections={NUMBERING_LIST_SECTIONS}
-      empty={M.noNumberingLists}
-    />
-  );
-}
-
-const CONDITION_SECTIONS: readonly SectionSpec[] = [
-  { title: M.condition, fields: [{ path: "visible", label: M.visible }] },
-];
-
-export function ConditionOptionsPanel() {
-  // A condition's name lives in its collection (the kind has no name path).
-  const conditions = useCollection<ConditionSummary>("conditions");
-  const labelOf = (address: string) =>
-    conditions?.find((c) => c.selfId === idOf(address))?.name || undefined;
-  return (
-    <AddressListPanel
-      title={M.conditionOptions}
-      picker={M.condition}
-      testId="condition"
-      selector="condition"
-      labelOf={labelOf}
-      sections={CONDITION_SECTIONS}
-      empty={M.noConditions}
-    />
-  );
-}
+// Numbering List Options moved to Named lists (panels/type/named-lists.tsx):
+// a staged editor under Bullets and numbering (ADR 1248).
 
 const MASTER_SECTIONS: readonly SectionSpec[] = [
   { title: M.master, fields: [{ path: "name", label: M.name }] },
@@ -941,6 +906,10 @@ const FIELD_SECTIONS: readonly SectionSpec[] = [
 
 export function FieldOptionsPanel() {
   const strings = useStrings();
+  // Insert places a field at a plain caret (the brief's 17.15): with no
+  // caret, or a selection, there is nowhere to put one.
+  const { contentSelection: sel } = useContentSelection();
+  const caret = sel && sel.start === sel.end ? sel : null;
   return (
     <AddressListPanel
       title={M.textFields}
@@ -949,6 +918,7 @@ export function FieldOptionsPanel() {
       selector="field"
       sections={FIELD_SECTIONS}
       empty={M.noTextFields}
+      note={M.insertAtCaret}
       actions={(address) => {
         // `field:<story>@<offset>` — the command addresses the marker by
         // its story and offset.
@@ -959,7 +929,11 @@ export function FieldOptionsPanel() {
               op="insertField"
               label={strings.t(M.insert)}
               testId="field-insert"
+              disabled={!caret}
               prefill={{
+                ...(caret
+                  ? { storyId: `story:${caret.storyId}`, offset: caret.start }
+                  : {}),
                 field: {
                   placeholder: {
                     plugin: "media.paged.data",

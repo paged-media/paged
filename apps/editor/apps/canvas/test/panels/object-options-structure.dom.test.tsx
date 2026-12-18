@@ -18,8 +18,8 @@
  */
 
 // The structure options panels of object-options-panels.tsx: Text
-// Variables, Condition Options, Master Options, Text Fields, Numbering &
-// Section Options and Guides. Each is a picker over the document's
+// Variables, Master Options, Text Fields, Numbering & Section Options and
+// Guides (Condition Options: condition-options.dom.test.tsx). Each is a picker over the document's
 // objects of one kind and schema-driven fields on the picked address;
 // some carry typed core-command buttons (New…, Delete, Rename…). Each
 // control: the exact message sent, the model reading it back, the panel
@@ -32,7 +32,6 @@ import type { ComponentType } from "react";
 
 import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import {
-  ConditionOptionsPanel,
   FieldOptionsPanel,
   GuidesPanel,
   MasterOptionsPanel,
@@ -41,7 +40,7 @@ import {
 } from "../../src/panels/options/object-options-panels";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { conditionsIdml, fieldScene } from "./support/options";
+import { fieldScene } from "./support/options";
 
 afterEach(unmountAll);
 
@@ -116,7 +115,7 @@ describe("Text Variables (paged.text-variables)", () => {
       id: "paged.text-variables",
       document: "blank",
     });
-    expect(empty(h)).toContain("No text variables");
+    expect(empty(h)).toBe("This document has no text variables.");
     expect(action(h, "text-variable-new").disabled).toBe(false);
     expect(action(h, "text-variable-delete").disabled).toBe(true);
     expect(h.hasField("textVariableName")).toBe(false);
@@ -160,6 +159,10 @@ describe("Text Variables (paged.text-variables)", () => {
     expect(shown(h, "textVariableType")).toBe("CustomTextType");
     expect(shown(h, "textVariableContents")).toBe("ACME");
     expect(action(h, "text-variable-delete").disabled).toBe(false);
+    // Editing here is the shared definition, and the panel says so.
+    expect(
+      h.root.querySelector('[data-options-note="textVariable"]')?.textContent,
+    ).toContain("Changing the shared definition updates every occurrence.");
   });
 
   test("Text: typing Globex sets the variable's contents", async () => {
@@ -206,7 +209,7 @@ describe("Text Variables (paged.text-variables)", () => {
     await h.click(action(h, "text-variable-delete"));
     const ops = h.mutations(from).map((m) => (m as { op: string }).op);
     expect(ops).toEqual(["deleteTextVariable"]);
-    expect(empty(h)).toContain("No text variables");
+    expect(empty(h)).toBe("This document has no text variables.");
     expect(
       action(h, "text-variable-delete").getAttribute("data-command-error"),
     ).toBe(null);
@@ -239,65 +242,6 @@ describe("Text Variables (paged.text-variables)", () => {
     covers("panel:paged.text-variables");
     const h = await mount();
     expect(pickerLabels(h, "textVariable")).toEqual(["Client"]);
-  });
-});
-
-// ------------------------------------------------------ condition options
-
-describe("Condition Options (paged.condition-options)", () => {
-  const mount = () =>
-    mountPanel(ConditionOptionsPanel, {
-      id: "paged.condition-options",
-      document: conditionsIdml(),
-    });
-
-  test("a document without conditions: says so, no fields", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mountPanel(ConditionOptionsPanel, {
-      id: "paged.condition-options",
-      document: "blank",
-    });
-    expect(empty(h)).toBe("This document has no conditions.");
-    expect(h.hasField("visible")).toBe(false);
-  });
-
-  test("both conditions listed; the first's visibility read from the model", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mount();
-    expect([...picker(h, "condition")!.options].map((o) => o.value)).toEqual([
-      "condition:Condition/Draft",
-      "condition:Condition/Print",
-    ]);
-    expect(shown(h, "visible")).toBe("true");
-    await h.choose(picker(h, "condition")!, "condition:Condition/Print");
-    expect(shown(h, "visible")).toBe("false");
-  });
-
-  test("Visible: the switch hides the condition", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mount();
-    const from = h.mark();
-    await h.click(h.field("visible").querySelector('[role="switch"]')!);
-    expect(h.mutations(from)).toEqual([
-      set("condition:Condition/Draft", "visible", {
-        type: "bool",
-        value: false,
-      }),
-    ] as never);
-    const conditions = (await h.client.collection("conditions")) as Array<{
-      selfId: string;
-      visible: boolean;
-    }>;
-    expect(
-      conditions.find((c) => c.selfId === "Condition/Draft")!.visible,
-    ).toBe(false);
-    expect(shown(h, "visible")).toBe("false");
-  });
-
-  test("PN-206 (UX F-22): the condition picker names them Draft and Print-only", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mount();
-    expect(pickerLabels(h, "condition")).toEqual(["Draft", "Print-only"]);
   });
 });
 
@@ -394,15 +338,27 @@ describe("Master Options (paged.master-options)", () => {
 // ------------------------------------------------------------ text fields
 
 describe("Text Fields (paged.text-fields)", () => {
-  test("no field: says how to add one; Insert… offered, Set value… not", async () => {
+  test("no field and no caret: says how to add one; neither Insert… nor Set value… is offered", async () => {
     covers("panel:paged.text-fields");
     const h = await mountPanel(FieldOptionsPanel, {
       id: "paged.text-fields",
       document: "blank",
     });
     expect(empty(h)).toContain("Insert ▸ Field");
-    expect(action(h, "field-insert").disabled).toBe(false);
+    expect(action(h, "field-insert").disabled).toBe(true);
     expect(action(h, "field-set-value").disabled).toBe(true);
+  });
+
+  test("Insert… is offered at a plain caret, not over a selection", async () => {
+    covers("panel:paged.text-fields");
+    const h = await mountPanel(FieldOptionsPanel, {
+      id: "paged.text-fields",
+      scene: fieldScene,
+    });
+    await h.selectText(h.scene.storyId, 1, 3);
+    expect(action(h, "field-insert").disabled).toBe(true);
+    await h.caret(h.scene.storyId, 1);
+    expect(action(h, "field-insert").disabled).toBe(false);
   });
 
   test("a placeholder field: its value read; typing sets it", async () => {
@@ -426,15 +382,18 @@ describe("Text Fields (paged.text-fields)", () => {
     });
   });
 
-  test("Insert… opens the typed form with a paged.data placeholder", async () => {
+  test("Insert… opens the typed form at the caret with a paged.data placeholder", async () => {
     covers("panel:paged.text-fields", "command:paged.core.insertField");
     const h = await mountPanel(withDialog(FieldOptionsPanel), {
       id: "paged.text-fields",
-      document: "blank",
+      scene: fieldScene,
     });
+    await h.caret(h.scene.storyId, 1);
     await h.click(action(h, "field-insert"));
     const form = await dialog(h, "insertField");
     expect(arg(form, "field").value).toContain("media.paged.data");
+    expect(arg(form, "storyId").value).toBe(`story:${h.scene.storyId}`);
+    expect(arg(form, "offset").value).toBe("1");
   });
 
   test("Set value… opens the form on the field's story and offset", async () => {

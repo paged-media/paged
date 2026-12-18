@@ -40,12 +40,14 @@ import {
   FocusScope,
   useCanvasClient,
   useCollection,
+  useContentSelection,
   useEditorScope,
   useOptionalPaged,
   type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
 import { color, radius } from "@paged-media/panel-kit";
+import { KitSelect } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { pageDoorsOf } from "../plugins/plugin-pages";
@@ -58,6 +60,7 @@ import {
   type GoToSectionRow,
   type CaretRange,
   type FindOptions,
+  type FindScope,
 } from "./find-model";
 import {
   findNext,
@@ -83,7 +86,14 @@ export const M = defineMessages("app.find", {
   literal: "Text",
   wildcards: "Use wildcards",
   regex: "Regular expression",
-  storyOnly: "Current story only",
+  scope: "Scope",
+  scopeStory: "This story",
+  scopeSelection: "Selection",
+  scopePublication: "Publication",
+  noScopeStory: "Place a text caret in a story to search it.",
+  noScopeSelection: "Select text first to search within it.",
+  resultsGated:
+    "Matches are listed in story order. Grouping them by page, and telling locked, hidden and overset matches apart, wait for the engine.",
   findStyle: "Find style",
   replaceStyle: "Replace with style",
   paragraphStyle: "Paragraph style",
@@ -184,7 +194,53 @@ function statusText(
       return strings.t(M.replaced, { count: status.count });
     case "error":
       return strings.t(M.error, { message: status.message });
+    case "noScope":
+      return strings.t(
+        status.scope === "story" ? M.noScopeStory : M.noScopeSelection,
+      );
   }
+}
+
+/** Where the search looks (the brief's 17.06): This story, Selection or
+ *  Publication. Choosing Selection keeps the text range selected now, so
+ *  going to a hit (which moves the selection) does not narrow the scope;
+ *  without a range to keep, Selection cannot be chosen. */
+function ScopePick({
+  options,
+  set,
+}: {
+  options: FindOptions;
+  set: (patch: Partial<FindOptions>) => void;
+}) {
+  const strings = useStrings();
+  const { contentSelection: sel } = useContentSelection();
+  const range =
+    sel && !sel.cell && sel.end > sel.start
+      ? { storyId: sel.storyId, start: sel.start, end: sel.end }
+      : null;
+  return (
+    <label style={inline}>
+      <span style={labelText}>{strings.t(M.scope)}</span>
+      <KitSelect
+        data-find-scope=""
+        value={options.scope}
+        onChange={(e) => {
+          const scope = e.target.value as FindScope;
+          set(
+            scope === "selection"
+              ? { scope, scopeRange: range ?? options.scopeRange }
+              : { scope, scopeRange: null },
+          );
+        }}
+      >
+        <option value="story">{strings.t(M.scopeStory)}</option>
+        <option value="selection" disabled={!range && !options.scopeRange}>
+          {strings.t(M.scopeSelection)}
+        </option>
+        <option value="publication">{strings.t(M.scopePublication)}</option>
+      </KitSelect>
+    </label>
+  );
 }
 
 /** Stop the editor's keys from acting on a key typed into a field here
@@ -288,12 +344,7 @@ function FindReplaceForm() {
             on={o.wholeWord}
             set={(v) => set({ wholeWord: v })}
           />
-          <Check
-            id="storyOnly"
-            label={strings.t(M.storyOnly)}
-            on={o.storyOnly}
-            set={(v) => set({ storyOnly: v })}
-          />
+          <ScopePick options={o} set={set} />
         </div>
         <div style={optionsRow}>
           <label style={inline}>
@@ -718,6 +769,7 @@ export function FindResultsPanel() {
           on={o.wholeWord}
           set={(v) => setFindOptions(store, { wholeWord: v })}
         />
+        <ScopePick options={o} set={(patch) => setFindOptions(store, patch)} />
         <button
           type="button"
           data-find-open-replace=""
@@ -730,9 +782,11 @@ export function FindResultsPanel() {
       <div data-find-count={hits.length} style={status}>
         {state.searchedFor === null
           ? strings.t(M.typeToSearch)
-          : hits.length === 0
-            ? strings.t(M.noResults)
-            : strings.t(M.results, { count: hits.length })}
+          : state.status?.kind === "noScope"
+            ? statusText(strings, state.status)
+            : hits.length === 0
+              ? strings.t(M.noResults)
+              : strings.t(M.results, { count: hits.length })}
       </div>
       <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {hits.map((hit, i) => {
@@ -760,6 +814,11 @@ export function FindResultsPanel() {
           );
         })}
       </ol>
+      {hits.length > 0 ? (
+        <div data-find-gated="" style={status}>
+          {strings.t(M.resultsGated)}
+        </div>
+      ) : null}
     </div>
   );
 }

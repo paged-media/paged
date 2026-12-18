@@ -17,8 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Glyphs (paged.glyphs): the glyph grid inserts at the text caret through
-// `insertText`; the font scope and the character map are honest seams.
+// Glyphs (paged.glyphs; the brief's 17.08): Common characters, found by
+// name, code point or the character; the focused one shown with its
+// Unicode name and code point; Insert at the text caret through
+// `insertText`, Copy with or without one; arrow keys through the grid.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -37,7 +39,22 @@ const mount = () =>
 const glyph = (h: H, g: string, grid = "all") =>
   h.root.querySelector<HTMLButtonElement>(
     `[data-glyph-grid="${grid}"] [data-glyph="${g}"]`,
-  ) ?? h.root.querySelector<HTMLButtonElement>(`[data-glyph="${g}"]`)!;
+  )!;
+
+const $ = <E extends Element = HTMLElement>(h: H, sel: string) =>
+  h.root.querySelector<E>(sel)!;
+
+const focused = (h: H) => [
+  $(h, "[data-glyph-focused]").getAttribute("data-glyph-focused"),
+  $(h, "[data-glyph-name]").textContent,
+  $(h, "[data-glyph-code]").textContent,
+];
+
+/** Insert `g`: focus it, then Insert. */
+async function insert(h: H, g: string): Promise<void> {
+  await h.click(glyph(h, g));
+  await h.click($(h, "[data-glyphs-insert]"));
+}
 
 /** The story's text as the model holds it. */
 async function storyText(h: H): Promise<string> {
@@ -54,47 +71,102 @@ async function storyText(h: H): Promise<string> {
     .join("\n");
 }
 
+/** A clipboard that records what is written to it. */
+function clipboard(): string[] {
+  const copied: string[] = [];
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (t: string) => void copied.push(t) },
+  });
+  return copied;
+}
+
 describe("Glyphs: states", () => {
-  test("no caret: the grid is disabled and says why", async () => {
+  test("no caret: Insert is disabled and says why; Copy stays", async () => {
     covers("panel:paged.glyphs");
     const h = await mount();
-    expect(h.root.querySelector("[data-glyphs-hint]")!.textContent).toBe(
-      "Place a text caret to insert glyphs.",
+    expect($(h, "[data-glyphs-hint]").textContent).toBe(
+      "Insert needs a text caret: click into text with the Type tool. Copy works without one.",
     );
-    const buttons = h.root.querySelectorAll<HTMLButtonElement>("[data-glyph]");
-    expect(buttons.length).toBe(32);
-    for (const b of buttons) expect(b.disabled).toBe(true);
+    expect($<HTMLButtonElement>(h, "[data-glyphs-insert]").disabled).toBe(true);
+    expect($<HTMLButtonElement>(h, "[data-glyphs-copy]").disabled).toBe(false);
     const from = h.mark();
     await h.click(glyph(h, "—"));
+    await h.click($(h, "[data-glyphs-insert]"));
     expect(h.mutations(from)).toEqual([]);
   });
 
-  test("the seams: Show, the font (no document fonts listed) and the style are disabled", async () => {
+  test("the grid is Common characters, a subset with no seams", async () => {
     covers("panel:paged.glyphs");
     const h = await mount();
-    const seams =
-      h.root.querySelectorAll<HTMLSelectElement>("select[data-seam]");
-    expect(seams.length).toBe(3);
-    for (const s of seams) expect(s.disabled).toBe(true);
+    expect($(h, '[data-glyph-grid="all"]').getAttribute("aria-label")).toBe(
+      "Common characters",
+    );
+    expect(h.root.querySelectorAll("[data-glyph]").length).toBe(50);
+    expect(h.root.querySelectorAll("[data-seam]").length).toBe(0);
+    expect(h.root.textContent).not.toContain("Entire Font");
   });
 
-  test("a caret: the grid is live, each glyph named for what it inserts", async () => {
+  test("the font select lists the document's families", async () => {
     covers("panel:paged.glyphs");
     const h = await mount();
-    await h.caret(h.scene.storyId, 2);
-    expect(h.root.querySelector("[data-glyphs-hint]")).toBe(null);
-    expect(glyph(h, "©").disabled).toBe(false);
-    expect(glyph(h, "©").title).toBe("Insert ©");
+    const select = $<HTMLSelectElement>(h, "select[data-glyphs-font]");
+    expect(select.disabled).toBe(false);
+    expect([...select.options][0]!.text).toBe("Document font");
+  });
+
+  test("a focused character shows its name and code point", async () => {
+    covers("panel:paged.glyphs");
+    const h = await mount();
+    await h.click(glyph(h, "©"));
+    expect(focused(h)).toEqual(["©", "Copyright sign", "U+00A9"]);
+  });
+
+  test("arrow keys move through the grid", async () => {
+    covers("panel:paged.glyphs");
+    const h = await mount();
+    await h.click(glyph(h, "–"));
+    await h.user.keyboard("{ArrowRight}");
+    expect(focused(h)[0]).toBe("—");
+    await h.user.keyboard("{ArrowDown}");
+    // Eight to a row: the character below Em dash.
+    expect(focused(h)[0]).toBe("„");
+    expect(document.activeElement?.getAttribute("data-glyph")).toBe("„");
+    await h.user.keyboard("{ArrowLeft}{ArrowUp}");
+    expect(focused(h)[0]).toBe("–");
+  });
+
+  test("Find: by code point, by the character, and nothing found says so", async () => {
+    covers("panel:paged.glyphs");
+    const h = await mount();
+    const find = $<HTMLInputElement>(h, "[data-glyphs-find]");
+    expect(find.placeholder).toBe("Find character or Unicode value");
+    await h.user.type(find, "U+00B6");
+    expect(
+      [...h.root.querySelectorAll('[data-glyph-grid="all"] [data-glyph]')].map(
+        (b) => b.getAttribute("data-glyph"),
+      ),
+    ).toEqual(["¶"]);
+    await h.user.clear(find);
+    await h.user.type(find, "€");
+    expect(focused(h)[0]).toBe("€");
+    await h.user.clear(find);
+    await h.user.type(find, "snowman");
+    expect($(h, "[data-glyphs-no-match]").textContent).toBe(
+      "No common character matches “snowman”.",
+    );
   });
 });
 
 describe("Glyphs: inserting", () => {
-  test("a glyph goes in at the caret, and joins Recently used", async () => {
+  test("a character goes in at the caret, and joins Recently used", async () => {
     covers("panel:paged.glyphs");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
+    expect($(h, "[data-glyphs-hint]")).toBe(null);
+    expect($(h, "[data-glyphs-insert]").textContent).toBe("Insert –");
     const from = h.mark();
-    await h.click(glyph(h, "—"));
+    await insert(h, "—");
     expect(h.mutations(from)).toEqual([
       {
         op: "insertText",
@@ -112,9 +184,9 @@ describe("Glyphs: inserting", () => {
     covers("panel:paged.glyphs");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
-    await h.click(glyph(h, "—"));
-    await h.click(glyph(h, "©"));
-    await h.click(glyph(h, "—"));
+    await insert(h, "—");
+    await insert(h, "©");
+    await insert(h, "—");
     const recent = h.root.querySelectorAll(
       "[data-glyph-grid=recent] [data-glyph]",
     );
@@ -125,13 +197,13 @@ describe("Glyphs: inserting", () => {
   });
 
   // Finding PN-210 (fixed): a glyph moves the caret past itself, as a typed
-  // character does, so two clicks land in the order clicked.
-  test("PN-210: two glyphs clicked in a row land in the order clicked", async () => {
+  // character does, so two inserts land in the order made.
+  test("PN-210: two glyphs inserted in a row land in the order inserted", async () => {
     covers("panel:paged.glyphs");
     const h = await mount();
     await h.caret(h.scene.storyId, 2);
-    await h.click(glyph(h, "—"));
-    await h.click(glyph(h, "©"));
+    await insert(h, "—");
+    await insert(h, "©");
     expect(await storyText(h)).toBe(`He—©${TEXT.slice(2)}`);
   });
 
@@ -141,7 +213,55 @@ describe("Glyphs: inserting", () => {
     covers("panel:paged.glyphs");
     const h = await mount();
     await h.selectText(h.scene.storyId, 0, 5);
-    await h.click(glyph(h, "©"));
+    await insert(h, "©");
     expect(await storyText(h)).toBe(`©${TEXT.slice(5)}`);
+  });
+
+  test("Enter in the grid inserts the focused character", async () => {
+    covers("panel:paged.glyphs");
+    const h = await mount();
+    await h.caret(h.scene.storyId, 2);
+    await h.click(glyph(h, "§"));
+    await h.user.keyboard("{Enter}");
+    await h.settle();
+    expect(await storyText(h)).toBe(`He§${TEXT.slice(2)}`);
+  });
+});
+
+describe("Glyphs: the brief's acceptance", () => {
+  test("DL-17.08 — U+FB01 found by name goes in at the caret, the caret follows one character; with no caret Copy leaves the story unchanged", async () => {
+    covers("panel:paged.glyphs");
+    const h = await mount();
+    const story = h.scene.storyId;
+    await h.caret(story, 2);
+    await h.user.type($(h, "[data-glyphs-find]"), "ligature fi");
+    expect(
+      [...h.root.querySelectorAll('[data-glyph-grid="all"] [data-glyph]')].map(
+        (b) => b.getAttribute("data-glyph"),
+      ),
+    ).toEqual(["ﬁ"]);
+    expect(focused(h)).toEqual(["ﬁ", "Latin small ligature fi", "U+FB01"]);
+    const from = h.mark();
+    await h.click($(h, "[data-glyphs-insert]"));
+    expect(h.mutations(from)).toEqual([
+      { op: "insertText", args: { storyId: story, offset: 2, text: "ﬁ" } },
+    ] as never);
+    expect((await storyText(h)).split("\n")[0]).toBe(`Heﬁ${TEXT.slice(2, 11)}`);
+    // The caret is past the one character: U+FB01 is three bytes of UTF-8.
+    expect($(h, "[data-glyphs-panel]").getAttribute("data-glyphs-caret")).toBe(
+      `${story}@5..5`,
+    );
+
+    // No caret: Copy works, the story stays as it is.
+    await h.leaveText();
+    const copied = clipboard();
+    const text = await storyText(h);
+    const quiet = h.mark();
+    expect($<HTMLButtonElement>(h, "[data-glyphs-insert]").disabled).toBe(true);
+    await h.click($(h, "[data-glyphs-copy]"));
+    expect(copied).toEqual(["ﬁ"]);
+    expect($(h, "[data-glyphs-copied]").textContent).toBe("Copied ﬁ.");
+    expect(h.mutations(quiet)).toEqual([]);
+    expect(await storyText(h)).toBe(text);
   });
 });

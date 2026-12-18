@@ -24,17 +24,17 @@
 import type { PanelContribution } from "@paged-media/shell";
 import {
   ColorGroupOptionsPanel,
-  ConditionOptionsPanel,
   FieldOptionsPanel,
   GradientOptionsPanel,
   GuidesPanel,
   MasterOptionsPanel,
-  NumberingListOptionsPanel,
   SectionOptionsPanel,
   SwatchOptionsPanel,
   TextVariablesPanel,
 } from "./object-options-panels";
 import { ObjectOptionsPanel } from "./object-options-panel";
+import { ConditionOptionsPanel } from "../type/condition-details";
+import { NumberingListOptionsPanel } from "../type/named-lists";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

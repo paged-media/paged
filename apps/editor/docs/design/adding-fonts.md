@@ -2,6 +2,11 @@
 
 October 2026. Proposal, not built. Where it is built, an ADR decides the details.
 
+2026-12-18: item 2 is built in part. The Fonts panel lists a substituted face under Needs
+attention, and its Load face… registers the chosen file as a document face for that family and
+style (`registerDocumentFont`), the font name in the text unchanged (Direct Layout 17.07, see
+ADR 1248).
+
 ## The gap
 
 The editor cannot be given a font. The engine resolves a run's `AppliedFont` against faces that

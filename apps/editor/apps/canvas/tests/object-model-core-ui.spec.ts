@@ -488,13 +488,13 @@ test.describe("ADR 323 §4 — core UI closure: typed commands and schema fields
     const nl = page.locator('[data-object-options-panel="numberingList"]');
     const list = (await nl.getAttribute("data-options-target"))!;
     expect(list).toMatch(/^numberingList:/);
-    for (const p of [
-      "name",
-      "continueAcrossStories",
-      "continueAcrossDocuments",
-    ]) {
-      await expect(fieldOf(nl, p)).toHaveAttribute("data-value-type", /.+/);
-    }
+    // The staged Named lists editor (ADR 1248): name and continuity are a
+    // draft saved as one edit; book continuation is unavailable here.
+    await expect(nl.locator("[data-named-list-name]")).toBeVisible();
+    await expect(nl.locator("[data-named-list-across-stories]")).toBeVisible();
+    await expect(
+      nl.locator("[data-named-list-across-documents]"),
+    ).toBeDisabled();
 
     await openPanel(page, "paged.master-options");
     const ms = page.locator('[data-object-options-panel="master"]');
