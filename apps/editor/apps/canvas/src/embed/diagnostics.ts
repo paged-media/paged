@@ -72,9 +72,16 @@ export function diagnostic(
 }
 
 /** How an embedded editor is set up, checked before a customer sees it
- *  (`EditorHandle.diagnose`). */
+ *  (`EditorHandle.diagnose`; a framed editor sends it to its host as it
+ *  becomes ready, the `paged:report` message). */
 export interface IntegrationReport {
   readonly transport: "direct" | "iframe";
+  /** Whose messages the editor hears: `direct`, a mount on the host's own
+   *  page, takes none; `originChecked`, a frame, hears its parent window
+   *  on `parentOrigin` only, never a sibling frame on the same origin. */
+  readonly messages: "direct" | "originChecked";
+  /** The origin of the page that drives a framed editor. */
+  readonly parentOrigin?: string;
   readonly crossOriginIsolated: boolean;
   /** The engine, its worker and its fonts answered. */
   readonly engine: "ready" | "failed";
@@ -103,6 +110,13 @@ type Entry =
       readonly id?: string;
       readonly items?: readonly Entry[];
     };
+
+/** What the customer reads on a host command's button. */
+const HOST_COMMAND_TITLES: Readonly<Record<string, string>> = {
+  submit: "Submit",
+  close: "Close",
+  back: "Back",
+};
 
 /**
  * The host commands (`paged.host.submit`, …) a profile's regions place for
@@ -134,10 +148,11 @@ export function missingHandlers(
       seen.add(item);
       const action = m[1]!;
       if (typeof actions[action] === "function") continue;
+      const title = HOST_COMMAND_TITLES[action] ?? action;
       out.push(
         diagnostic(
           "missingHandler",
-          `The ${region} region shows ${item}, but the host has no "${action}" action: customers cannot finish this configuration.`,
+          `${title} has no host handler: the ${region} region shows ${item}, but the host gave no "${action}" action. Customers cannot finish this configuration.`,
           { region, command: item, action },
         ),
       );
@@ -148,4 +163,45 @@ export function missingHandlers(
     walk(region, spec.kind === "list" ? spec.items : spec.append);
   }
   return out;
+}
+
+/** What the report is made from: the editor's set-up as it runs. */
+export interface ReportInput {
+  readonly framed: boolean;
+  readonly crossOriginIsolated: boolean;
+  readonly engineFailed: boolean;
+  readonly profile: string;
+  readonly role: string;
+  readonly storage: IntegrationReport["storage"];
+  readonly regions: Parameters<typeof missingHandlers>[0];
+  readonly actions: Readonly<Record<string, unknown>>;
+  /** What the host's permissions report (an unknown permission). */
+  readonly permissions: readonly Diagnostic[];
+}
+
+/** The integration report of an editor set up as `input` says. A framed
+ *  editor's bridge adds the parent's origin before it is sent. */
+export function integrationReport(input: ReportInput): IntegrationReport {
+  const has = (name: string) => typeof input.actions[name] === "function";
+  return {
+    transport: input.framed ? "iframe" : "direct",
+    messages: input.framed ? "originChecked" : "direct",
+    crossOriginIsolated: input.crossOriginIsolated,
+    engine: input.engineFailed ? "failed" : "ready",
+    profile: input.profile,
+    role: input.role,
+    storage: input.storage,
+    handlers: {
+      save: has("save"),
+      submit: has("submit"),
+      submitStatus: has("submitStatus"),
+      close: has("close"),
+      back: has("back"),
+      restart: has("restart"),
+    },
+    diagnostics: [
+      ...input.permissions,
+      ...missingHandlers(input.regions, input.actions),
+    ],
+  };
 }

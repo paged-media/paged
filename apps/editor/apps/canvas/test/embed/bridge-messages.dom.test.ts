@@ -26,6 +26,9 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { resolveProfile } from "@paged-media/shell";
+
+import { hostCommands } from "../../src/app/instance";
 import { serveBridge } from "../../src/embed/bridge";
 import { connectEditor } from "../../src/embed/connect";
 import type {
@@ -33,7 +36,11 @@ import type {
   EditorEvent,
   EditorHandle,
 } from "../../src/embed/create-editor";
-import type { Diagnostic } from "../../src/embed/diagnostics";
+import {
+  integrationReport,
+  type Diagnostic,
+} from "../../src/embed/diagnostics";
+import { PRESETS } from "../../src/profiles/presets";
 import { checkFrameMessage, checkHostMessage } from "../../src/embed/protocol";
 
 const HOST = "https://host.example";
@@ -355,5 +362,142 @@ describe("two framed editors on one page", () => {
     expect(heardA).toHaveLength(1);
     ha.dispose();
     hb.dispose();
+  });
+});
+
+/** A card shop's profile: the form, with the customer's completion action
+ *  (`paged.host.submit`) on the actions bar, as the business-card demo
+ *  places it. */
+const SHOP_PROFILE = {
+  extends: "template-fill",
+  regions: {
+    "actions-bar": { items: [{ kind: "spacer" }, "paged.host.submit"] },
+  },
+} as const;
+
+/** A framed card-shop editor: its report is the real one, over the shop's
+ *  resolved profile and the actions its host gave, and its customer's
+ *  Review is the real completion action (`paged.host.submit`), which asks
+ *  the host through the bridge. */
+function shopFrame(config: Parameters<typeof connectEditor>[1]) {
+  const { profile } = resolveProfile(SHOP_PROFILE as never, PRESETS);
+  let rig!: ReturnType<typeof frame>;
+  const actions = () => rig.made[0]?.actions ?? {};
+  rig = frame(
+    {
+      diagnose: () =>
+        integrationReport({
+          framed: true,
+          crossOriginIsolated: true,
+          engineFailed: false,
+          profile: "template-fill",
+          role: profile.role,
+          storage: "memory",
+          regions: profile.regions,
+          actions: actions() as Record<string, unknown>,
+          permissions: [],
+        }),
+    },
+    { profile: SHOP_PROFILE as never, ...config },
+  );
+  return {
+    ...rig,
+    /** The customer presses the actions bar's completion button. */
+    async review() {
+      const submit = hostCommands(actions()).find(
+        (c) => c.id === "paged.host.submit",
+      );
+      if (!submit) throw new Error("no completion action");
+      await submit.handler(null as never, undefined);
+    },
+  };
+}
+
+describe("testing a host integration", () => {
+  test("DL-14.11 — a missing Review handler is reported before launch; connected, a message from another frame on the same origin is ignored and one Review reaches its own parent", async () => {
+    // Without a handler: the frame reports, before the host is told it is
+    // ready, that customers cannot finish. The report names the parent it
+    // hears and says its messages are origin checked.
+    const early: Diagnostic[] = [];
+    const before = shopFrame({ onDiagnostic: (d) => void early.push(d) });
+    const unready = await before.connected;
+    expect(early).toEqual([
+      expect.objectContaining({
+        code: "missingHandler",
+        scope: "host",
+        severity: "error",
+        message: expect.stringMatching(
+          /^Submit has no host handler: .*Customers cannot finish this configuration\.$/,
+        ),
+      }),
+    ]);
+    const report = unready.report()!;
+    expect(report.transport).toBe("iframe");
+    expect(report.messages).toBe("originChecked");
+    expect(report.parentOrigin).toBe(HOST);
+    expect(report.handlers.submit).toBe(false);
+    expect(await unready.diagnose()).toEqual(report);
+    unready.dispose();
+
+    // The handler connected: two shop frames side by side on one page,
+    // each with its own parent handler. Nothing needs attention.
+    const sent = { a: 0, b: 0 };
+    const reports: Diagnostic[] = [];
+    const a = shopFrame({ actions: { submit: () => void (sent.a += 1) } });
+    const b = shopFrame({
+      actions: { submit: () => void (sent.b += 1) },
+      onDiagnostic: (d) => void reports.push(d),
+    });
+    const [ha, hb] = [await a.connected, await b.connected];
+    expect(hb.report()?.handlers.submit).toBe(true);
+    expect(hb.report()?.diagnostics).toEqual([]);
+    expect(reports).toEqual([]);
+
+    // A message from a different frame on the same origin, dressed as a
+    // request for Review: no parent answers it, and nothing is reported.
+    window.dispatchEvent(
+      Object.assign(new Event("message"), {
+        data: { type: "paged:action", id: 1, action: "submit" },
+        origin: FRAME,
+        source: { postMessage: () => {} },
+      }),
+    );
+    await tick();
+    await tick();
+    expect(sent).toEqual({ a: 0, b: 0 });
+    expect(reports).toEqual([]);
+
+    // The customer's Review in B: one request, to B's parent only.
+    await b.review();
+    await tick();
+    expect(sent).toEqual({ a: 0, b: 1 });
+    expect(b.toHost.filter((m) => m.type === "paged:action")).toHaveLength(1);
+    expect(a.toHost.filter((m) => m.type === "paged:action")).toHaveLength(0);
+    ha.dispose();
+    hb.dispose();
+  });
+
+  test("the report reaches the host before it is told the editor is ready", async () => {
+    const early: Diagnostic[] = [];
+    const r = shopFrame({ onDiagnostic: (d) => void early.push(d) });
+    let atReady = -1;
+    const handle = await r.connected.then((h) => {
+      atReady = early.length;
+      return h;
+    });
+    expect(atReady).toBe(1);
+    expect(r.toHost.map((m) => m.type).slice(0, 3)).toEqual([
+      "paged:loaded",
+      "paged:report",
+      "paged:ready",
+    ]);
+    // A report that does not fit its shape is refused like any message.
+    const refused: Diagnostic[] = [];
+    handle.onDiagnostic((d) => void refused.push(d));
+    r.fromFrame({ type: "paged:report", report: { transport: "iframe" } });
+    await tick();
+    expect(refused.map((d) => d.code)).toEqual(["malformedMessage"]);
+    expect(handle.report()?.diagnostics).toHaveLength(1);
+    handle.dispose();
   });
 });

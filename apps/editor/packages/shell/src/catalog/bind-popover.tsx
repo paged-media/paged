@@ -147,11 +147,15 @@ export function BindPopover({
   target,
   onClose,
   onBound,
+  returnFocus,
 }: {
   service: DataService;
   target: BindTarget | null;
   onClose: () => void;
   onBound?: (id: string) => void;
+  /** Where focus goes once the popover closes: the field it binds
+   *  (Direct Layout 22.09), not the menu that opened it, which is gone. */
+  returnFocus?: () => HTMLElement | null;
 }) {
   const { t } = useStrings();
   const revision = useDataRevision();
@@ -287,6 +291,12 @@ export function BindPopover({
         data-bind-path={target?.path}
         data-bind-selector={target?.selector}
         className="max-w-lg"
+        onCloseAutoFocus={(event) => {
+          const back = returnFocus?.();
+          if (!back) return;
+          event.preventDefault();
+          back.focus();
+        }}
       >
         <DialogHeader>
           <DialogTitle>

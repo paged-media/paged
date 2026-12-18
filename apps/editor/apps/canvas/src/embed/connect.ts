@@ -28,7 +28,7 @@
 
 import type { EditorEvent, EditorHandle } from "./create-editor";
 import type { HostActions } from "../app/instance";
-import type { Diagnostic } from "./diagnostics";
+import type { Diagnostic, IntegrationReport } from "./diagnostics";
 import { editorError, type EditorErrorCode } from "./errors";
 import type { JobTag } from "./job";
 import {
@@ -62,11 +62,20 @@ export type RemoteEditorHandle = {
   onDiagnostic(listener: (diagnostic: Diagnostic) => void): () => void;
   /** The job and revision of the editor's latest answer or event. */
   job(): JobTag | null;
+  /** The editor's set-up as the frame reported it when it became ready
+   *  (the brief's 14.11): transport, isolation, engine, profile and role,
+   *  storage, the host actions it has, and what needs the integrator's
+   *  attention. Null from a frame that sent none. */
+  report(): IntegrationReport | null;
   dispose(): void;
 };
 
 export interface ConnectConfig extends Omit<FrameConfig, "actions"> {
   actions?: HostActions;
+  /** Hears what the bridge refused or the editor reported for the
+   *  integrator from the start: the report's findings (a missing handler,
+   *  an unknown permission) arrive before `connectEditor` resolves. */
+  onDiagnostic?: (diagnostic: Diagnostic) => void;
   /** The frame's origin; else the iframe's `src` origin. */
   origin?: string;
   /** How long to wait for the frame, in ms (default 60 s). */
@@ -100,6 +109,7 @@ export function connectEditor(
     origin: given,
     timeout = 60_000,
     transferBuffers = false,
+    onDiagnostic,
     ...rest
   } = config;
   const origin = given ?? new URL(iframe.src, location.href).origin;
@@ -130,9 +140,11 @@ export function connectEditor(
   >();
   const listeners = new Set<(event: EditorEvent) => void>();
   const diagnosticListeners = new Set<(d: Diagnostic) => void>();
+  if (onDiagnostic) diagnosticListeners.add(onDiagnostic);
   const diagnose = (d: Diagnostic) => {
     for (const l of [...diagnosticListeners]) l(d);
   };
+  let report: IntegrationReport | null = null;
   // The newest job and revision the editor has named. An event about an
   // older revision of the same job, or about a job the editor has since
   // replaced, is stale and dropped (editor ADR 1253).
@@ -216,6 +228,10 @@ export function connectEditor(
         case "paged:diagnostic":
           diagnose(msg.diagnostic);
           return;
+        case "paged:report":
+          report = msg.report;
+          for (const d of msg.report.diagnostics) diagnose(d);
+          return;
         case "paged:action": {
           const answer = () => {
             switch (msg.action) {
@@ -280,6 +296,7 @@ export function connectEditor(
         return () => diagnosticListeners.delete(listener);
       },
       job: () => latest,
+      report: () => report,
       dispose() {
         window.removeEventListener("message", onMessage);
         listeners.clear();

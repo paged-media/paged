@@ -59,15 +59,38 @@ function isDensity(value: unknown): value is number {
   );
 }
 
-/** Kept as `{ "devicePxPerInch": n }`; never calibrated, by the key's
- *  absence. */
+/** The display a measurement belongs to: its size in device pixels
+ *  (CSS px × the device pixel ratio, so the browser's zoom does not change
+ *  it). Null where there is no screen to ask (a worker, a test without
+ *  one). */
+export function currentDisplay(): string | null {
+  const screen = globalThis.screen as Screen | undefined;
+  const dpr = globalThis.devicePixelRatio || 1;
+  if (!screen || !(screen.width > 0) || !(screen.height > 0)) return null;
+  return `${Math.round(screen.width * dpr)}x${Math.round(screen.height * dpr)}`;
+}
+
+/** Kept as `{ "devicePxPerInch": n, "display": "2560x1440" }`, the display
+ *  it was measured on (the configuration inventory: the record names its
+ *  display). On another display it does not apply, and Calibrated size
+ *  asks for a measurement there. A record without a display (an older
+ *  one) applies anywhere. Never calibrated, by the key's absence. */
 const CALIBRATION_CODEC: SettingCodec<ScreenCalibration> = {
   decode(raw) {
     const stored = parseStored(raw);
-    return isRecord(stored) ? stored.devicePxPerInch : undefined;
+    if (!isRecord(stored)) return undefined;
+    const display = stored.display;
+    if (typeof display === "string" && display !== currentDisplay())
+      return undefined;
+    return stored.devicePxPerInch;
   },
-  encode: (devicePxPerInch) =>
-    devicePxPerInch === null ? null : JSON.stringify({ devicePxPerInch }),
+  encode: (devicePxPerInch) => {
+    if (devicePxPerInch === null) return null;
+    const display = currentDisplay();
+    return JSON.stringify(
+      display === null ? { devicePxPerInch } : { devicePxPerInch, display },
+    );
+  },
 };
 
 /** This screen's density as remembered (storage unavailable, or an

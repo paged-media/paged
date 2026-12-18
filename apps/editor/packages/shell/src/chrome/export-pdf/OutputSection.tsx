@@ -68,6 +68,7 @@ export function OutputSection({
       <Row label={strings.t(EXPORT_PDF.conformance)}>
         <KitSelect
           data-export-standard
+          aria-label={strings.t(EXPORT_PDF.conformance)}
           value={form.standard}
           disabled={exporting}
           onChange={(e) =>
@@ -81,6 +82,7 @@ export function OutputSection({
       <Row label={strings.t(EXPORT_PDF.outputIntent)}>
         <KitSelect
           data-export-profile
+          aria-label={strings.t(EXPORT_PDF.outputIntent)}
           value={form.outputIntentProfile}
           disabled={exporting}
           onChange={(e) => set("outputIntentProfile", e.target.value)}
@@ -102,6 +104,7 @@ export function OutputSection({
       <Row label={strings.t(EXPORT_PDF.color)}>
         <KitSelect
           data-export-policy
+          aria-label={strings.t(EXPORT_PDF.color)}
           value={form.colorPolicy}
           disabled={exporting}
           onChange={(e) =>
@@ -253,6 +256,7 @@ export function OutputSection({
       <Row label={strings.t(EXPORT_PDF.downsample)}>
         <KitSelect
           data-export-downsample
+          aria-label={strings.t(EXPORT_PDF.downsample)}
           value={form.downsample}
           disabled={exporting}
           onChange={(e) =>

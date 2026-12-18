@@ -25,7 +25,7 @@
 
 import { act, fireEvent, render } from "@testing-library/react";
 import { expect } from "bun:test";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 
 import { CanvasClient, type Camera, type ElementId } from "@paged-media/client";
 import {
@@ -199,11 +199,11 @@ export function disposeFileShell(): void {
 /** The platform's open picker, answering `next()`; happy-dom reports
  *  automation, under which the shell never calls a native picker, so the
  *  test says it is a person's browser. */
-function stubOpenPicker(next: () => PickerAnswer): void {
+function stubOpenPicker(next: (options: unknown) => PickerAnswer): void {
   const g = globalThis as { showOpenFilePicker?: unknown };
   const before = g.showOpenFilePicker;
-  g.showOpenFilePicker = async () => {
-    const answer = next();
+  g.showOpenFilePicker = async (options: unknown) => {
+    const answer = next(options);
     if (answer === "abort")
       throw new DOMException("The user aborted a request.", "AbortError");
     if (answer === "unusable")
@@ -243,7 +243,12 @@ function stubSavePicker(
   });
 }
 
-export async function mountFileShell() {
+export async function mountFileShell(
+  options: {
+    /** More of the app, mounted inside the shell (a dialog). */
+    children?: ReactNode;
+  } = {},
+) {
   const { worker } = await headlessEngine();
   const engine = new EngineWorker(worker);
   const client = new CanvasClient({
@@ -308,6 +313,7 @@ export async function mountFileShell() {
           onRegistries={(r) => (registries = r)}
           onProbe={(p) => Object.assign(probe, p)}
         />
+        {options.children}
       </PagedShell>,
     );
   });
@@ -316,7 +322,12 @@ export async function mountFileShell() {
   const r: ShellRegistries = registries;
 
   let answer: PickerAnswer = "abort";
-  stubOpenPicker(() => answer);
+  /** What each open picker was asked with. */
+  const picks: unknown[] = [];
+  stubOpenPicker((options) => {
+    picks.push(options);
+    return answer;
+  });
 
   const query = <T extends Element = HTMLElement>(id: string) =>
     document.querySelector<T>(`[data-testid="${id}"]`);
@@ -344,6 +355,11 @@ export async function mountFileShell() {
           return choose!(name);
         });
       choose = next;
+    },
+    picks,
+    /** What the platform's open picker answers from now on. */
+    answerOpenPicker(next: PickerAnswer) {
+      answer = next;
     },
     /** File ▸ Open…, the picker answering `next`; resolves once the open
      *  is over. Its replace question is answered by `whileOpen`. */

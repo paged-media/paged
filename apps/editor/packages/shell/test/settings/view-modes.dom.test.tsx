@@ -25,13 +25,20 @@
 //     (formatting-affects-context.tsx): the fill/stroke cluster's
 //     "formatting affects container / text" switch and its active well.
 //
-// None of them is persisted: a new provider (a reload) starts from the
-// defaults, and nothing reaches localStorage.
+// None of them is persisted: a new editor (a reload) starts from the
+// defaults, and nothing reaches localStorage. The screen mode is the
+// editor's (its scope), so the Settings directory reaches it too.
 
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
+import type { PropsWithChildren } from "react";
+
+import {
+  createEditorScope,
+  EditorScopeProvider,
+} from "../../src/state/editor-scope";
 
 import {
   SCREEN_MODES,
@@ -49,8 +56,14 @@ beforeEach(() => localStorage.clear());
 afterEach(() => cleanup());
 
 describe("setting view.screenMode", () => {
-  const mount = () =>
-    renderHook(() => useScreenMode(), { wrapper: ScreenModeProvider });
+  const mount = (scope = createEditorScope()) =>
+    renderHook(() => useScreenMode(), {
+      wrapper: ({ children }: PropsWithChildren) => (
+        <EditorScopeProvider scope={scope}>
+          <ScreenModeProvider>{children}</ScreenModeProvider>
+        </EditorScopeProvider>
+      ),
+    });
 
   test("defaults to normal; the five modes are declared in order", () => {
     covers("setting:view.screenMode");
@@ -77,7 +90,7 @@ describe("setting view.screenMode", () => {
     expect(result.current.screenMode).toBe("preview");
   });
 
-  test("not persisted: a new provider starts at normal, storage untouched", () => {
+  test("not persisted: a new editor starts at normal, storage untouched", () => {
     covers("setting:view.screenMode");
     const first = mount();
     act(() => first.result.current.setScreenMode("slug"));

@@ -21,14 +21,16 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
 
 import { scopedChromeKey } from "./chrome-storage-scope";
 import { useEditorScope } from "./editor-scope";
-import { storedSetting, TEXT_CODEC } from "./stored-setting";
+import { bindStoredSetting, storedSetting, TEXT_CODEC } from "./stored-setting";
 
 // Design system (publishing cockpit) — the workflow mode. One
 // product, six purpose-built experiences: each mode re-skins the
@@ -62,6 +64,11 @@ export const WORKFLOW_MODE_SETTING = storedSetting<WorkflowMode>(
   { codec: TEXT_CODEC, keyIn: scopedChromeKey },
 );
 
+// Settings ▸ Stored choices lists it; the workspace reset forgets it, and
+// the provider below follows (the first registered mode when the default
+// is not one of this editor's, `useWorkflowModes`).
+bindStoredSetting(WORKFLOW_MODE_SETTING);
+
 interface WorkflowModeValue {
   mode: WorkflowMode;
   setMode: (m: WorkflowMode) => void;
@@ -90,14 +97,27 @@ export function WorkflowModeProvider({
   const [mode, setModeState] = useState<WorkflowMode>(
     () => initialMode ?? WORKFLOW_MODE_SETTING.read(scope),
   );
+  // Its own writes are not news to it (a storage that refuses would read
+  // back the default).
+  const writing = useRef(false);
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const setMode = useCallback(
     (m: WorkflowMode) => {
       setModeState(m);
+      writing.current = true;
       WORKFLOW_MODE_SETTING.write(scope, m);
+      writing.current = false;
     },
     [scope],
   );
+  // A choice changed elsewhere (a reset in Settings) is the mode now. A
+  // forced start (solo) reads nothing stored and follows nothing.
+  useEffect(() => {
+    if (initialMode !== undefined) return;
+    return WORKFLOW_MODE_SETTING.subscribe(scope, () => {
+      if (!writing.current) setModeState(WORKFLOW_MODE_SETTING.read(scope));
+    });
+  }, [scope, initialMode]);
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const value = useMemo<WorkflowModeValue>(
     () => ({ mode, setMode }),

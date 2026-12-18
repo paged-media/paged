@@ -90,4 +90,29 @@ describe("a library push reports to the save status", () => {
     }));
     expect(store.get()).toBe(before);
   });
+
+  // Direct Layout 15.08 — the library did not keep the last save: its
+  // versions, and so the server's, are older than what was saved.
+  test("a push after a save the library did not keep claims neither copy", async () => {
+    const { scope, store } = openScope();
+    store.dispatch({ type: "save-started", at: 2, revision: null });
+    store.dispatch({
+      type: "note",
+      note: { kind: "library-failed", detail: "storage disconnected" },
+    });
+    store.dispatch({
+      type: "stored",
+      destination: { kind: "download", name: "annual.paged" },
+    });
+    store.dispatch({ type: "save-finished", at: 3 });
+    const before = store.get();
+    let pushed = false;
+    await pushReported(scope, DOC, REMOTE, async () => {
+      pushed = true;
+      return { sent: 1, bytes: 10 };
+    });
+    expect(pushed).toBe(true);
+    expect(store.get()).toBe(before);
+    expect(store.get().saved?.where.map((d) => d.kind)).toEqual(["download"]);
+  });
 });

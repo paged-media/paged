@@ -43,22 +43,20 @@ import {
   CockpitPanelHeader,
   CockpitSection,
   Icon,
+  itemKey,
   StatusPill,
-  notifyExportPdfDialog,
   useEditorScope,
   printOutputFacts,
   useCanvasClient,
   useCollection,
   useDocument,
   useDocumentMeta,
-  useRegistries,
-  useRegistryView,
   type PanelProps,
   type PrintOutputFacts,
 } from "@paged-media/shell";
 
 import {
-  EXPORT_TARGETS,
+  SHOWN_TARGETS,
   exportTargetById,
   exportReadiness,
   imageExportPlan,
@@ -70,16 +68,41 @@ import {
   useSelectedExportTarget,
   type ExportTarget,
 } from "./export-targets";
+import { PdfSettingsBody } from "./export-center/pdf-settings";
+import { PngSources, RecentJobs } from "./export-center/outputs-sources";
+import { useOfferedExporters } from "./export-center/sources";
+import {
+  pixelsAt,
+  runObjectImage,
+  useImageSource,
+  type ImageSource,
+} from "./export-center/image-source";
+import { useObjectNames } from "./object-names";
+
+/** The file extensions each target writes (the search finds them). */
+const TARGET_EXTENSIONS: Record<string, readonly string[]> = {
+  "pdf-x4": [".pdf"],
+  image: [".png", ".jpg", ".jpeg"],
+  web: [".html"],
+  social: [".png", ".jpg"],
+  package: [".zip"],
+};
+
+const groupKicker = {
+  padding: "6px 10px 2px",
+  color: "var(--pg-muted-fg)",
+  textTransform: "uppercase",
+  letterSpacing: "0.04em",
+  fontSize: 10.5,
+} as const;
 
 const M = defineMessages("app.cockpitExportViews", {
   outputs: "Outputs",
+  find: "Find a format or file extension",
+  allFormats: "All formats",
   pluginExports: "Plugin exports",
   rangeNamesNoPage: `"{range}" names no page in this {count}-page document.`,
   settings: "Settings",
-  dialogSettings:
-    "Standard, bleed, marks and image downsampling are set in the " +
-    "export dialog — one place, applied per run.",
-  exportTarget: "Export {target}",
   resolution: "Resolution",
   dpiScreen: "72 ppi (screen)",
   dpiProof: "150 ppi (proof)",
@@ -104,6 +127,8 @@ const M = defineMessages("app.cockpitExportViews", {
   source: "Source",
   namesRefused: "Two pages would write the same file name.",
   wholePages: "Whole pages",
+  objectSource: "{name} alone",
+  selectedObject: "Selected object",
   pageSize: "Page size",
   pageSizePx: "{w} × {h} px",
   pageSizesMixed: "{count} sizes, {w} × {h} px first",
@@ -146,12 +171,26 @@ export function OutputsPanel(_props: PanelProps) {
   // K-2 / S-06 — plugin-registered exporters surface as one-click
   // outputs here (the host owns blob→download). The Export Center is the
   // one place documents AND plugin-contributed outputs are exported.
-  const exporters = useRegistryView(useRegistries().exporters);
-  const pluginExporters = exporters.list();
+  // A source document's write-back (a workbook's .xlsx) is offered once
+  // one was opened here (the brief's 21.03).
+  const offered = useOfferedExporters();
+  const pluginExporters = [...offered.publication, ...offered.sources];
   const [exportPhase, setExportPhase] = useState<{
     id: string;
     kind: "running" | "done" | "error";
   } | null>(null);
+  // The brief's 21.08: find a format by its name or file extension.
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase().replace(/^\./, "");
+  const matches = (...words: string[]) =>
+    q === "" ||
+    words.some((w) => w.toLowerCase().replace(/^\./, "").includes(q));
+  const targets = SHOWN_TARGETS.filter((t) =>
+    matches(t.title, t.note, ...(TARGET_EXTENSIONS[t.id] ?? [])),
+  );
+  const exportersShown = pluginExporters.filter((e) =>
+    matches(e.title, e.extension),
+  );
 
   const onRunExporter = async (id: string) => {
     const exporter = pluginExporters.find((e) => e.id === id);
@@ -175,8 +214,21 @@ export function OutputsPanel(_props: PanelProps) {
     >
       <CockpitPanelHeader title={strings.t(M.outputs)} />
       <div style={{ flex: 1, overflowY: "auto", padding: "2px 8px" }}>
+        <input
+          data-outputs-search
+          type="search"
+          aria-label={strings.t(M.find)}
+          placeholder={strings.t(M.find)}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2.5 text-[12.5px]"
+          style={{ margin: "4px 0 8px" }}
+        />
+        {q === "" && <RecentJobs />}
+        {q === "" && <PngSources />}
+        <div style={groupKicker}>{strings.t(M.allFormats)}</div>
         <ChoiceGroup label={strings.t(M.outputs)}>
-          {EXPORT_TARGETS.map((t) => {
+          {targets.map((t) => {
             const sel = selected === t.id;
             const r = readiness(t, loaded, facts);
             const dot =
@@ -236,7 +288,7 @@ export function OutputsPanel(_props: PanelProps) {
           })}
         </ChoiceGroup>
 
-        {pluginExporters.length > 0 && (
+        {exportersShown.length > 0 && (
           <div data-plugin-exports style={{ marginTop: 10 }}>
             <div
               className="pg-ui-xs"
@@ -250,7 +302,7 @@ export function OutputsPanel(_props: PanelProps) {
             >
               {strings.t(M.pluginExports)}
             </div>
-            {pluginExporters.map((e) => {
+            {exportersShown.map((e) => {
               const phase = exportPhase?.id === e.id ? exportPhase.kind : null;
               return (
                 <div
@@ -332,14 +384,18 @@ async function imageExportPhase(
   handle: { pageIds: string[]; pageSizesPt: [number, number][] },
   image: Parameters<typeof runImageExport>[1]["settings"],
   baseName: string | undefined,
+  source: ImageSource,
 ): Promise<ImagePhase> {
   try {
-    const { files, refused } = await runImageExport(client, {
-      pageIds: handle.pageIds,
-      pageSizesPt: handle.pageSizesPt,
-      settings: image,
-      baseName,
-    });
+    const { files, refused } =
+      source.kind === "object"
+        ? await runObjectImage(client, source, image, baseName)
+        : await runImageExport(client, {
+            pageIds: handle.pageIds,
+            pageSizesPt: handle.pageSizesPt,
+            settings: image,
+            baseName,
+          });
     if (refused === "names")
       return { kind: "error", message: t(M.namesRefused) };
     if (refused === "range") {
@@ -382,25 +438,36 @@ export function ExportInspectorPanel(_props: PanelProps) {
   // What the batch will write, before it starts (the brief's 09.74): the
   // pages, their pixel size and unique names; a name two pages share
   // refuses the batch and is named.
-  const plan = handle
-    ? imageExportPlan({
-        pageIds: handle.pageIds,
-        pageSizesPt: handle.pageSizesPt,
-        settings: image,
-        activePageIndex: Math.max(
-          0,
-          meta?.activePage ? handle.pageIds.indexOf(meta.activePage) : 0,
-        ),
-        baseName: meta?.documentName,
-        pageNames: pages
-          ? handle.pageIds.map((id) => {
-              const p = pages.find((page) => page.selfId === id);
-              return p ? artboardNameOf(p) : null;
-            })
-          : null,
-      })
-    : null;
-  const planned = plan?.files ?? [];
+  // The brief's 21.08: the source Outputs chose — whole pages, or one
+  // page object alone, one file of its own pixel size.
+  const source = useImageSource();
+  const sourceNames = useObjectNames([
+    source.kind === "object" ? source.item : null,
+  ]);
+  const objectPx =
+    source.kind === "object"
+      ? pixelsAt(source.region.width, source.region.height, image.dpi)
+      : null;
+  const plan =
+    handle && source.kind === "page"
+      ? imageExportPlan({
+          pageIds: handle.pageIds,
+          pageSizesPt: handle.pageSizesPt,
+          settings: image,
+          activePageIndex: Math.max(
+            0,
+            meta?.activePage ? handle.pageIds.indexOf(meta.activePage) : 0,
+          ),
+          baseName: meta?.documentName,
+          pageNames: pages
+            ? handle.pageIds.map((id) => {
+                const p = pages.find((page) => page.selfId === id);
+                return p ? artboardNameOf(p) : null;
+              })
+            : null,
+        })
+      : null;
+  const planned = objectPx ? [objectPx] : (plan?.files ?? []);
   const sizes = new Set(planned.map((f) => `${f.widthPx}x${f.heightPx}`));
   // IDML export moved to the paged.publish plugin exporter (ADR-022 Phase 5) —
   // it renders in the plugin-exporters section below, no longer a built-in target.
@@ -414,6 +481,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
       handle,
       image,
       meta?.documentName,
+      source,
     );
     // The run's controls are here, so its result is said here, inline
     // (UXI-FBK-001); the Export Center's row has no place of its own and
@@ -437,27 +505,7 @@ export function ExportInspectorPanel(_props: PanelProps) {
         </StatusPill>
       </div>
 
-      {target.action === "dialog" && (
-        <>
-          <CockpitSection title={strings.t(M.settings)}>
-            <span className="pg-ui-xs" style={{ lineHeight: 1.45 }}>
-              {strings.t(M.dialogSettings)}
-            </span>
-          </CockpitSection>
-          <div style={{ padding: 14 }}>
-            <CockpitBtn
-              full
-              primary
-              disabled={!loaded}
-              testId="export-inspector-run"
-              onClick={() => notifyExportPdfDialog(scope, "open")}
-            >
-              <Icon name="ui-export" size={15} />{" "}
-              {strings.t(M.exportTarget, { target: target.title })}
-            </CockpitBtn>
-          </div>
-        </>
-      )}
+      {target.action === "dialog" && <PdfSettingsBody loaded={loaded} />}
 
       {target.action === "image" && (
         <>
@@ -516,25 +564,27 @@ export function ExportInspectorPanel(_props: PanelProps) {
                   </KitSelect>
                 </SettingRow>
               ) : null}
-              <SettingRow label={strings.t(M.pages)}>
-                <KitSelect
-                  data-export-image-scope
-                  value={image.scope}
-                  disabled={!loaded}
-                  onChange={(e) =>
-                    setImageSettings(scope, {
-                      scope: e.target.value as "all" | "current" | "range",
-                    })
-                  }
-                >
-                  <option value="all">
-                    {strings.t(M.allPages)} ({loaded ? meta.pageCount : 0})
-                  </option>
-                  <option value="current">{strings.t(M.currentPage)}</option>
-                  <option value="range">{strings.t(M.rangeOption)}</option>
-                </KitSelect>
-              </SettingRow>
-              {image.scope === "range" ? (
+              {source.kind === "page" && (
+                <SettingRow label={strings.t(M.pages)}>
+                  <KitSelect
+                    data-export-image-scope
+                    value={image.scope}
+                    disabled={!loaded}
+                    onChange={(e) =>
+                      setImageSettings(scope, {
+                        scope: e.target.value as "all" | "current" | "range",
+                      })
+                    }
+                  >
+                    <option value="all">
+                      {strings.t(M.allPages)} ({loaded ? meta.pageCount : 0})
+                    </option>
+                    <option value="current">{strings.t(M.currentPage)}</option>
+                    <option value="range">{strings.t(M.rangeOption)}</option>
+                  </KitSelect>
+                </SettingRow>
+              )}
+              {source.kind === "page" && image.scope === "range" ? (
                 <SettingRow label={strings.t(M.range)}>
                   <input
                     data-export-image-range
@@ -551,7 +601,16 @@ export function ExportInspectorPanel(_props: PanelProps) {
               ) : null}
               <div data-export-image-plan="" className="pg-ui-xs pg-value">
                 <SettingRow label={strings.t(M.source)}>
-                  <span>{strings.t(M.wholePages)}</span>
+                  <span data-export-image-source={source.kind}>
+                    {source.kind === "object"
+                      ? strings.t(M.objectSource, {
+                          name:
+                            sourceNames.get(itemKey(source.item)) ??
+                            source.name ??
+                            strings.t(M.selectedObject),
+                        })
+                      : strings.t(M.wholePages)}
+                  </span>
                 </SettingRow>
                 {planned.length > 0 && (
                   <SettingRow label={strings.t(M.pageSize)}>

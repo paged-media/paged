@@ -78,6 +78,113 @@ export interface PublicationContract {
   /** Required template fields are filled and the data has no issue. */
   dataComplete?: boolean;
   approval: ContractApproval;
+  /** A contract proposed from a document (the brief's 21.10): each rule
+   *  group is reviewed before approval. Absent on a contract written by
+   *  hand, whose rules were chosen one by one. */
+  review?: ContractReview;
+  /** Checks the reviewers decided to let pass, each explicitly, with who,
+   *  when and why. None unless someone records one. */
+  exceptions?: ContractException[];
+}
+
+/** The rule groups a proposed contract is reviewed by. */
+export type RuleGroup = "print" | "images" | "fonts" | "data";
+export const RULE_GROUPS: readonly RuleGroup[] = [
+  "print",
+  "images",
+  "fonts",
+  "data",
+];
+
+export interface ContractReview {
+  /** The document the rules were proposed from, and when. */
+  derivedFrom: string;
+  at: number;
+  /** Each confirmed group's rules as they were confirmed (the previous
+   *  draft Compare reads), by group. */
+  confirmed: Partial<Record<RuleGroup, GroupRules>>;
+}
+
+export interface ContractException {
+  /** The check it lets pass (`ContractCheck.id`). */
+  check: string;
+  /** What the check said when the exception was made. */
+  text: string;
+  reason: string;
+  by: string;
+  at: number;
+}
+
+/** The rules of one group, as data (what a confirmation keeps). */
+export type GroupRules = Readonly<Record<string, unknown>>;
+
+/** The fields of a contract each group holds. */
+export const GROUP_FIELDS: Readonly<
+  Record<RuleGroup, readonly (keyof PublicationContract)[]>
+> = {
+  print: ["standard", "page", "bleedPt", "outputIntent"],
+  images: ["minImagePpi", "noRgbImages"],
+  fonts: ["fonts"],
+  data: ["dataComplete"],
+};
+
+/** `contract`'s rules of `group`: every field, absent ones as null. */
+export function groupRules(
+  contract: PublicationContract,
+  group: RuleGroup,
+): GroupRules {
+  return Object.fromEntries(
+    GROUP_FIELDS[group].map((f) => [f, contract[f] ?? null]),
+  );
+}
+
+/** `v` as JSON with every object's keys in order: the engine writes the
+ *  label back (a sign-off) with its keys sorted. */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(",")}]`;
+  if (isRecord(v))
+    return `{${Object.keys(v)
+      .filter((k) => v[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`)
+      .join(",")}}`;
+  return JSON.stringify(v ?? null);
+}
+
+const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+
+/** Where a group of a proposed contract stands: confirmed as it is,
+ *  changed since it was confirmed, or not reviewed yet. A contract written
+ *  by hand has every group confirmed. */
+export function groupState(
+  contract: PublicationContract,
+  group: RuleGroup,
+): "confirmed" | "changed" | "to-review" {
+  if (!contract.review) return "confirmed";
+  const at = contract.review.confirmed[group];
+  if (!at) return "to-review";
+  return same(at, groupRules(contract, group)) ? "confirmed" : "changed";
+}
+
+/** The groups still to review before approval. */
+export function groupsToReview(contract: PublicationContract): RuleGroup[] {
+  return RULE_GROUPS.filter((g) => groupState(contract, g) !== "confirmed");
+}
+
+/** What changed in `group` since it was confirmed: each field's value
+ *  then and now. Empty when it was not confirmed or nothing changed. */
+export function groupChanges(
+  contract: PublicationContract,
+  group: RuleGroup,
+): { field: string; before: unknown; after: unknown }[] {
+  const at = contract.review?.confirmed[group];
+  if (!at) return [];
+  const now = groupRules(contract, group);
+  return GROUP_FIELDS[group].flatMap((f) =>
+    same(at[f] ?? null, now[f])
+      ? []
+      : [{ field: f, before: at[f] ?? null, after: now[f] }],
+  );
 }
 
 const STATUSES: readonly ApprovalStatus[] = [
@@ -177,6 +284,49 @@ export function readContract(
     if (a.secondPerson === true) out.approval.secondPerson = true;
     const signatures = readSignatures(a.signatures);
     if (signatures.length) out.approval.signatures = signatures;
+  }
+  if (
+    isRecord(d.review) &&
+    typeof d.review.derivedFrom === "string" &&
+    typeof d.review.at === "number" &&
+    Number.isFinite(d.review.at)
+  ) {
+    const confirmed: Partial<Record<RuleGroup, GroupRules>> = {};
+    const c = isRecord(d.review.confirmed) ? d.review.confirmed : {};
+    for (const g of RULE_GROUPS) {
+      const rules = c[g];
+      if (isRecord(rules))
+        confirmed[g] = Object.fromEntries(
+          GROUP_FIELDS[g].map((f) => [f, rules[f] ?? null]),
+        );
+    }
+    out.review = {
+      derivedFrom: d.review.derivedFrom.slice(0, 260),
+      at: d.review.at,
+      confirmed,
+    };
+  }
+  if (Array.isArray(d.exceptions)) {
+    const exceptions = d.exceptions.slice(0, 64).flatMap((e: unknown) =>
+      isRecord(e) &&
+      typeof e.check === "string" &&
+      typeof e.reason === "string" &&
+      e.reason.trim() !== "" &&
+      typeof e.by === "string" &&
+      e.by.trim() !== "" &&
+      typeof e.at === "number"
+        ? [
+            {
+              check: e.check.slice(0, 120),
+              text: typeof e.text === "string" ? e.text.slice(0, 500) : "",
+              reason: e.reason.trim().slice(0, 500),
+              by: e.by.trim().slice(0, 120),
+              at: e.at,
+            },
+          ]
+        : [],
+    );
+    if (exceptions.length) out.exceptions = exceptions;
   }
   return out;
 }

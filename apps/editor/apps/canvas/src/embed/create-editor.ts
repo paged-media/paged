@@ -73,7 +73,7 @@ import {
 } from "./errors";
 import {
   diagnostic as makeDiagnostic,
-  missingHandlers,
+  integrationReport,
   type Diagnostic,
   type IntegrationReport,
 } from "./diagnostics";
@@ -510,9 +510,6 @@ export async function createEditor(
   session = jobs;
   setJobSession(mounted.instance.scope, jobs);
   const report = (): IntegrationReport => {
-    const actions = config.actions ?? {};
-    const has = (name: keyof HostActions) =>
-      typeof actions[name] === "function";
     let framed = false;
     try {
       framed = globalThis.top !== globalThis.self;
@@ -520,31 +517,19 @@ export async function createEditor(
       framed = true;
     }
     const resolved = mounted.instance.profile;
-    return {
-      transport: framed ? "iframe" : "direct",
+    return integrationReport({
+      framed,
       crossOriginIsolated:
         (globalThis as { crossOriginIsolated?: unknown })
           .crossOriginIsolated === true,
-      engine: client.failure ? "failed" : "ready",
+      engineFailed: client.failure !== null,
       profile: resolved.title ?? resolved.chain.at(-1) ?? "full",
       role: mounted.instance.role.get(),
       storage: storageKind(config.storage),
-      handlers: {
-        save: has("save"),
-        submit: has("submit"),
-        submitStatus: has("submitStatus"),
-        close: has("close"),
-        back: has("back"),
-        restart: has("restart"),
-      },
-      diagnostics: [
-        ...permissionDenials(config.permissions).diagnostics,
-        ...missingHandlers(
-          resolved.regions,
-          actions as Record<string, unknown>,
-        ),
-      ],
-    };
+      regions: resolved.regions,
+      actions: (config.actions ?? {}) as Record<string, unknown>,
+      permissions: permissionDenials(config.permissions).diagnostics,
+    });
   };
   jobs.ready();
   const tag = () => jobs.tag();
