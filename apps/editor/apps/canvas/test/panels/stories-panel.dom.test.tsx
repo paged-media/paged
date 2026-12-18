@@ -64,9 +64,11 @@ const choice = (h: H, id: string) =>
     `[data-stories-filter-choice="${id}"]`,
   )!;
 
-/** Wait until the rows have read their stories (`what` holds). */
+/** Wait until the rows have read their stories (`what` holds). The
+ *  bound allows for a lazy chunk (the detail) compiled on first import
+ *  while the whole suite runs. */
 async function until(h: H, ok: () => boolean, what: string) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 400; i++) {
     await h.settle();
     if (ok()) return;
     await h.act(() => new Promise((r) => setTimeout(r, 20)));
@@ -245,6 +247,8 @@ describe("Stories panel: a story's detail", () => {
       h.root.querySelector<HTMLInputElement>("[data-stories-search]")!,
       "word",
     );
+    // The search re-renders the rows: click the row it leaves.
+    await h.settle();
     await h.click(storyRow(h.root));
     await until(h, () => detail(h) !== null, "the detail");
     expect(h.root.querySelector("[data-story-list]")).toBeNull();
