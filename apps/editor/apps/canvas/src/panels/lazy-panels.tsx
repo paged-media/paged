@@ -245,6 +245,45 @@ export function StoriesPanel() {
   );
 }
 
+const Appearance = lazy(() =>
+  import("./appearance/appearance-panel").then((m) => ({
+    default: m.AppearancePanel,
+  })),
+);
+export function AppearancePanel() {
+  return (
+    <Deferred>
+      <Appearance />
+    </Deferred>
+  );
+}
+
+const Effects = lazy(() =>
+  import("./appearance/effects-panel").then((m) => ({
+    default: m.EffectsPanel,
+  })),
+);
+export function EffectsPanel() {
+  return (
+    <Deferred>
+      <Effects />
+    </Deferred>
+  );
+}
+
+const Transparency = lazy(() =>
+  import("./appearance/transparency-panel").then((m) => ({
+    default: m.TransparencyPanel,
+  })),
+);
+export function TransparencyPanel() {
+  return (
+    <Deferred>
+      <Transparency />
+    </Deferred>
+  );
+}
+
 const PictureAdjustments = lazy(() =>
   import("./appearance/picture-adjustments-panel").then((m) => ({
     default: m.PictureAdjustmentsPanel,
