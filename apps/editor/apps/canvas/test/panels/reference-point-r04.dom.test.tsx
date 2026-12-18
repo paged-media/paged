@@ -24,7 +24,8 @@
 // 4.555 in. Then all nine origins, turned, mirrored and with linked
 // proportions: the chosen point stays where it was on the page, the width
 // is 4.8 in in the frame's own axes, and the bar and the inspector agree
-// to the point. One reference point serves both (editor ADR 1254).
+// to the point. Each edit is one undo step, and undoing it puts the frame
+// back. One reference point serves both (editor ADR 1254).
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { activeStrings } from "@paged-media/strings";
@@ -34,7 +35,6 @@ import {
   leafReadout,
   REFERENCE_ORIGINS,
   referencePointOf,
-  setLinkedProportions,
   setReferenceOrigin,
   type ReferenceOrigin,
 } from "@paged-media/shell";
@@ -152,18 +152,6 @@ async function undoAll(h: H, steps: number): Promise<void> {
   await h.settle();
 }
 
-/** Resize through one surface and read what landed; then undo it. */
-async function resizeThrough(
-  h: H,
-  field: (h: H) => HTMLInputElement,
-  text: string,
-): Promise<Placed> {
-  await h.typeInto(field(h), text);
-  const out = await placed(h);
-  await undoAll(h, 1);
-  return out;
-}
-
 const close = (a: number, b: number, digits = 2) =>
   expect(a).toBeCloseTo(b, digits);
 
@@ -172,6 +160,37 @@ function samePlaced(a: Placed, b: Placed): void {
   const ta = a.transform ?? [1, 0, 0, 1, 0, 0];
   const tb = b.transform ?? [1, 0, 0, 1, 0, 0];
   ta.forEach((v, i) => close(v, tb[i]!, 4));
+}
+
+const undoDepth = async (h: H) => (await h.client.undoLog(0)).undoLen;
+
+/** Resize through one surface and read what landed. The edit is one undo
+ *  step: the stack grows by one, and one undo puts `before` back. */
+async function resizeThrough(
+  h: H,
+  field: (h: H) => HTMLInputElement,
+  text: string,
+  before: Placed,
+): Promise<Placed> {
+  const depth = await undoDepth(h);
+  await h.typeInto(field(h), text);
+  expect(await undoDepth(h)).toBe(depth + 1);
+  const out = await placed(h);
+  await undoAll(h, 1);
+  expect(await undoDepth(h)).toBe(depth);
+  samePlaced(await placed(h), before);
+  return out;
+}
+
+/** Link W and H through the bar's Link control (the inspector reads the
+ *  same link). */
+async function link(h: H, on: boolean): Promise<void> {
+  const button = h.root.querySelector<HTMLButtonElement>(
+    '[data-test-bar] [data-control-field="link"]',
+  )!;
+  if ((button.getAttribute("aria-pressed") === "true") !== on)
+    await h.click(button);
+  expect(referencePointOf(h.scope).get().linked).toBe(on);
 }
 
 const mount = () =>
@@ -186,8 +205,14 @@ describe("DL-R04 — one reference point: the bar and the inspector resize the s
     await setUp(h, { deg: 0, flipH: false });
     setReferenceOrigin(referencePointOf(h.scope), 4);
     await h.settle();
-    const viaBar = await resizeThrough(h, barWidth, "4.8 in");
-    const viaInspector = await resizeThrough(h, inspectorWidth, "4.8 in");
+    const before = await placed(h);
+    const viaBar = await resizeThrough(h, barWidth, "4.8 in", before);
+    const viaInspector = await resizeThrough(
+      h,
+      inspectorWidth,
+      "4.8 in",
+      before,
+    );
     for (const p of [viaBar, viaInspector]) {
       close(p.bounds[1] / IN, 4.555, 4);
       close((p.bounds[3] - p.bounds[1]) / IN, 4.8, 4);
@@ -212,50 +237,38 @@ describe("DL-R04 — one reference point: the bar and the inspector resize the s
     ["turned 120° and mirrored", { deg: 120, flipH: true }],
   ];
 
-  for (const [name, pose] of poses) {
-    test(`all nine origins, ${name}: the point stays, the width is 4.8 in, bar and inspector agree`, async () => {
-      const h = await mount();
-      await setUp(h, pose);
-      const before = await placed(h);
-      for (const origin of REFERENCE_ORIGINS) {
-        setReferenceOrigin(referencePointOf(h.scope), origin);
-        await h.settle();
-        const want = readout(before, origin);
-        const viaBar = await resizeThrough(h, barWidth, "4.8 in");
-        const viaInspector = await resizeThrough(h, inspectorWidth, "4.8 in");
-        for (const p of [viaBar, viaInspector]) {
-          const got = readout(p, origin);
-          close(got.x, want.x);
-          close(got.y, want.y);
-          close(got.width / IN, 4.8, 4);
-          close(got.height / IN, 2, 4);
+  for (const [name, pose] of poses)
+    for (const linked of [false, true]) {
+      const how = linked ? "linked" : "free";
+      test(`all nine origins, ${name}, ${how}: the point stays, the width is 4.8 in, bar and inspector agree, one undo step each`, async () => {
+        const h = await mount();
+        await setUp(h, pose);
+        await link(h, linked);
+        const before = await placed(h);
+        // Linked, the height follows the width's ratio; free, it stays.
+        const height = linked ? (2 * 4.8) / 6.8 : 2;
+        for (const origin of REFERENCE_ORIGINS) {
+          setReferenceOrigin(referencePointOf(h.scope), origin);
+          await h.settle();
+          const want = readout(before, origin);
+          const viaBar = await resizeThrough(h, barWidth, "4.8 in", before);
+          const viaInspector = await resizeThrough(
+            h,
+            inspectorWidth,
+            "4.8 in",
+            before,
+          );
+          for (const p of [viaBar, viaInspector]) {
+            const got = readout(p, origin);
+            close(got.x, want.x);
+            close(got.y, want.y);
+            close(got.width / IN, 4.8, 4);
+            close(got.height / IN, height, 4);
+          }
+          samePlaced(viaBar, viaInspector);
         }
-        samePlaced(viaBar, viaInspector);
-      }
-    });
-  }
-
-  test("linked proportions: the height follows, about the chosen point, either way", async () => {
-    const h = await mount();
-    await setUp(h, { deg: 30, flipH: true });
-    const before = await placed(h);
-    setLinkedProportions(referencePointOf(h.scope), true);
-    for (const origin of [0, 4, 8] as const) {
-      setReferenceOrigin(referencePointOf(h.scope), origin);
-      await h.settle();
-      const want = readout(before, origin);
-      const viaBar = await resizeThrough(h, barWidth, "4.8 in");
-      const viaInspector = await resizeThrough(h, inspectorWidth, "4.8 in");
-      for (const p of [viaBar, viaInspector]) {
-        const got = readout(p, origin);
-        close(got.x, want.x);
-        close(got.y, want.y);
-        close(got.width / IN, 4.8, 4);
-        close(got.height / IN, (2 * 4.8) / 6.8, 4);
-      }
-      samePlaced(viaBar, viaInspector);
+      });
     }
-  });
 
   test("the bar's grid and the inspector's grid are the same point", async () => {
     const h = await mount();
