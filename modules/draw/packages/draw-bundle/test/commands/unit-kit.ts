@@ -46,7 +46,10 @@ import type {
   PathAnchorsResult,
   PluginMetadataEnvelope,
 } from "@paged-media/plugin-api";
-import { createBundleHost } from "@paged-media/plugin-sdk";
+import {
+  createBundleHost,
+  inMemoryToolSettings,
+} from "@paged-media/plugin-sdk";
 import {
   createFakeEditor,
   flattenMutation,
@@ -195,6 +198,10 @@ export function unitRig(
     zoom?: number;
     /** What `collection(name)` answers (`stories`, …). */
     collections?: Partial<Record<string, readonly unknown[]>>;
+    /** The editor's tool-options store: a tool's `onActivate` handle
+     *  carries it (`PagedEditor.toolSettings`) and `host.tools` reads it
+     *  back and hears it change, as in the editor. */
+    toolSettings?: ReturnType<typeof inMemoryToolSettings>;
     /** The engine's decoder (`PagedEditor.decodeImage`) the rig's host
      *  offers (`assets.decodeImage@1`); none by default. */
     decodeImage?: (
@@ -588,6 +595,7 @@ export function unitRig(
       removeItem: (k: string) => void storage.delete(k),
       keys: () => [...storage.keys()],
     },
+    ...(options.toolSettings ? { toolSettings: options.toolSettings } : {}),
     ...(options.shell
       ? {
           shell: {
@@ -602,6 +610,16 @@ export function unitRig(
   // (a timer, not the command's own promise), so in a rig that counts a
   // command's exact writes it is a race: off here. Its own spec runs it on
   // the engine (test/headless/recipe-auto-update.spec.ts).
+  if (options.toolSettings) {
+    const settings = options.toolSettings;
+    Object.assign(fake.editor, {
+      toolSettings: {
+        getValue: (tool: string, key: string) => settings.get(tool)[key],
+        set: (tool: string, key: string, value: number | string | boolean) =>
+          settings.set(tool, key, value),
+      },
+    });
+  }
   setRecipeAutoUpdate(host, false);
   // The appearance migration on open (draw ADR 367) is background work
   // too: it would move a seeded metadata stack before the command under

@@ -133,6 +133,8 @@ export interface SelectionMachine {
    *  without keeping its own copy of the trail — two copies of the same
    *  list is how they drift. Null when no polygon is in progress. */
   polygonFirstVertex(): [number, number] | null;
+  /** How many vertices the polygon in progress has (0 when none). */
+  polygonPoints(): number;
   dragging(): boolean;
   /** The IN-GESTURE outline (image-px polyline, closed): the live
    *  marquee rect / ellipse approximation / lasso trail. Null when idle. */
@@ -432,6 +434,9 @@ export function createSelectionMachine(
         ? active.trail[0]
         : null,
 
+    polygonPoints: () =>
+      active && active.kind === "polygon" ? active.trail.length : 0,
+
     wand(point, mode) {
       const { tolerance, contiguous } = wandOptions();
       try {
@@ -506,12 +511,17 @@ export function createSelectionMachine(
  *  (documented on every selection tool): shift = add, alt = subtract,
  *  shift+alt = intersect, none = replace. Exported for the tools AND the
  *  tests (the one place the convention lives). */
-export function modeFromModifiers(mods: {
-  shift: boolean;
-  alt: boolean;
-}): SelectionMode {
+export function modeFromModifiers(
+  mods: {
+    shift: boolean;
+    alt: boolean;
+  },
+  /** What no modifier means: the bar's Combine choice (Direct Layout
+   *  09.48), Replace unless one was made. */
+  base: SelectionMode = "replace",
+): SelectionMode {
   if (mods.shift && mods.alt) return "intersect";
   if (mods.shift) return "add";
   if (mods.alt) return "subtract";
-  return "replace";
+  return base;
 }
