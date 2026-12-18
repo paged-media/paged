@@ -75,6 +75,8 @@ export interface DeckHarness {
 export interface DeckOptions {
   /** A shell backend (a file picker, say); none by default. */
   shell?: NonNullable<Parameters<typeof createHeadlessHost>[0]>["shell"];
+  /** The deck's bytes, when it is not a conformance fixture named `name`. */
+  bytes?: Uint8Array;
 }
 
 export async function openDeck(
@@ -114,7 +116,7 @@ export async function openDeck(
     },
   });
   const out = (await h.objects.invoke(IMPORT_PPTX_COMMAND, {
-    bytes: deckBytes(name),
+    bytes: options.bytes ?? deckBytes(name),
     name: `${name}.pptx`,
   })) as { slides: string[] };
   const pageIds = async () =>

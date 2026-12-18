@@ -22,9 +22,9 @@
 // it): point 1.1 gets a line break (PowerPoint's, within the point) and
 // is saved; point 1.2 is edited and
 // Escape puts it back; only the first changes. The focused point's shape
-// is outlined on the slide and its keys are said beside it. (Not a
-// DL-28.11 claim: no deck here has a point its layout hides, so the
-// hidden point's read-only reason is checked on its own below.)
+// is outlined on the slide and its keys are said beside it. The study's
+// claim, with a point the layout hides, is smartart-hidden-point.dom.test.tsx
+// (no PowerPoint-recorded deck here has one).
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
@@ -153,8 +153,8 @@ describe("the SmartArt text panel (Direct Layout 28.11)", () => {
 
   it("says why a point the layout hides is read-only", async () => {
     covers("panel:media.paged.slide.panel.smartart");
-    // A store whose diagram has a point no shape shows (no deck here has
-    // one): the panel's rendering of it, not the engine's.
+    // A store whose diagram has a point no shape shows: the panel's
+    // rendering of it alone (smartart-hidden-point.dom.test.tsx imports one).
     const art = {
       group: OUTLINE,
       points: [
