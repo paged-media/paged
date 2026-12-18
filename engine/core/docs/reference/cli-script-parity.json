@@ -525,6 +525,19 @@
       }
     },
     {
+      "command": "read ink-at",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.inkAt",
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
       "command": "read lookup",
       "counterpart": {
         "conformance": null,
@@ -1430,6 +1443,18 @@
             "transparent"
           ],
           "flag": "transparent"
+        },
+        {
+          "fields": [
+            "plates"
+          ],
+          "flag": "plates"
+        },
+        {
+          "fields": [
+            "plateMode"
+          ],
+          "flag": "plate-mode"
         }
       ],
       "flags": "render",
@@ -2422,8 +2447,8 @@
   "summary": {
     "capabilities": 35,
     "capabilitiesWithACommand": 29,
-    "commands": 86,
-    "pairs": 62,
+    "commands": 87,
+    "pairs": 63,
     "pending": 2,
     "process": 22
   }

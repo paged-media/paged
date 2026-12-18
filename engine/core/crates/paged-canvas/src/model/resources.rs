@@ -760,9 +760,19 @@ impl CanvasModel {
         // or without a CMYK profile, so the ink lane always exists: the
         // plates are the document's numbers, which no profile changes.
         let separation_available = true;
+        // Engine ADR 1391 — the plates as the Ink Manager routes them: a
+        // converted spot on the process plates, an aliased one on its
+        // target's (Concept 2's acceptance: two aliased reds, one plate).
+        let routing = self.ink_routing();
+        let alternates = self.spot_alternates();
         let mut rows = Vec::with_capacity(self.built.pages.len());
         for (index, page) in self.built.pages.iter().enumerate() {
-            let separation = paged_renderer::separate_built_page(page, INK_COVERAGE_DPI);
+            let separation = paged_renderer::separate_built_page_routed(
+                page,
+                INK_COVERAGE_DPI,
+                &routing,
+                &alternates,
+            );
             let report = separation.ink_coverage(INK_COVERAGE_LIMIT_PCT);
             let plates = report
                 .plates

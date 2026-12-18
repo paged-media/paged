@@ -22,9 +22,9 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { ZoomNavigatorPanel } from "./zoom-navigator-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
+import { ZoomNavigatorPanel } from "../lazy-panels";
 
 export const VIEW_PANELS = {
   navigator: {

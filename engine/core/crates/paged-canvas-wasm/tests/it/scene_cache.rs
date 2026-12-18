@@ -128,3 +128,19 @@ fn a_page_with_pictures_is_rebuilt_per_octave_of_zoom() {
         SceneView::Outline(_)
     ));
 }
+
+#[test]
+#[allow(non_snake_case)]
+fn a_plate_view_is_its_own_scene_keyed_by_its_plates__feat__editor_shell_panels_separations() {
+    // Engine ADR 1391 — a plate view never serves the composite's scene,
+    // nor another plate view's.
+    let a = SceneView::plates(1, false, 2.0);
+    assert_ne!(a, SceneView::Knockout);
+    assert_ne!(a, SceneView::plates(2, false, 2.0));
+    // Without pictures the scale does not matter; with them, the octave does.
+    assert_eq!(a, SceneView::plates(1, false, 7.0));
+    assert_eq!(a.scale(), None);
+    let pictures = SceneView::plates(1, true, 3.0);
+    assert_eq!(pictures.scale(), Some(picture_octave(3.0)));
+    assert_ne!(pictures, SceneView::plates(1, true, 9.0));
+}

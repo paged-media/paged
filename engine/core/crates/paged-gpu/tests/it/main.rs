@@ -6,6 +6,7 @@
 mod appearance_parity;
 mod glyph_stems;
 mod image_store;
+mod plate_view;
 mod scene_layer_parity;
 mod screen_parity;
 mod svg_reference;

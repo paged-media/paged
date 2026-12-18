@@ -1820,6 +1820,13 @@ pub struct ImageArgs {
     /// A PNG's uncovered pixels transparent instead of paper white.
     #[arg(long)]
     pub transparent: bool,
+    /// Separations plates instead of the composite, as the press prints
+    /// them: `cyan,magenta,yellow,black` or spot swatch ids (`Color/<id>`).
+    #[arg(long, value_name = "LIST", value_delimiter = ',')]
+    pub plates: Option<Vec<String>>,
+    /// How the plates show: `color` (each in its ink, the default) or `gray`.
+    #[arg(long, value_name = "MODE")]
+    pub plate_mode: Option<String>,
 }
 
 impl ImageArgs {
@@ -1838,6 +1845,8 @@ impl ImageArgs {
             anti_alias: self.no_anti_alias.then_some(false),
             bleed: self.bleed,
             transparent: self.transparent,
+            plates: self.plates.clone(),
+            plate_mode: self.plate_mode.clone(),
         }
     }
 }
