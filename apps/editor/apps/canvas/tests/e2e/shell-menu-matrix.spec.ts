@@ -264,10 +264,11 @@ const HOST_MENU = [
   "File/Open recent…",
   "File/Close",
   "File/Automate/Batch…",
-  // Direct Layout 13.11 — Save a working copy; File ▸ Package… left the
-  // menus until it works (13.22).
+  // Direct Layout 13.11 — Save a working copy; 13.22 — Package for
+  // handoff, at chapter 33's address.
   "File/Save a copy…",
   "File/Print…",
+  "File/Package for handoff…",
   "Layout/Margins and columns",
   "Layout/Ruler guides",
   "Layout/Create guides…",
@@ -644,7 +645,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Close",
         "menu:File/Save a copy…",
         "menu:File/Print…",
-        "menu:File/Package…",
+        "menu:File/Package for handoff…",
         "menu:Layout/Margins and columns",
         "menu:Layout/Ruler guides",
         "menu:Layout/Create guides…",
@@ -910,7 +911,7 @@ test.describe("the host menu bar", () => {
       "menu:File/Close",
       "menu:File/Save a copy…",
       "menu:File/Print…",
-      "menu:File/Package…",
+      "menu:File/Package for handoff…",
       "menu:Layout/Margins and columns",
       "menu:Layout/Ruler guides",
       "menu:Layout/Create guides…",
@@ -1113,7 +1114,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Close",
         "menu:File/Save a copy…",
         "menu:File/Print…",
-        "menu:File/Package…",
+        "menu:File/Package for handoff…",
         "menu:Layout/Margins and columns",
         "menu:Layout/Ruler guides",
         "menu:Layout/Create guides…",

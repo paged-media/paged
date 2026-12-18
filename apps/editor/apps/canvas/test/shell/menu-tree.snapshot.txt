@@ -26,7 +26,7 @@
     SVG selection…  (when)  {paged.file.exportSvgSelection, order 55.01, group produce}
     Asset export…  (when)  {paged.file.assetExport, order 55.02, group produce}
   Export center  {paged.panel.show.paged.export-center, order 56, group produce}
-  Package…  {paged.file.package, order 60, group produce}
+  Package for handoff…  {paged.file.package, order 60, group produce}
   Print…  {paged.file.print, order 61, group produce}
   ---
   > Automate  {order 70, group automate}
@@ -522,7 +522,7 @@
     SVG-Auswahl…  (when)  {paged.file.exportSvgSelection, order 55.01, group produce}
     Export von Elementen…  (when)  {paged.file.assetExport, order 55.02, group produce}
   Exportzentrale  {paged.panel.show.paged.export-center, order 56, group produce}
-  Verpacken…  {paged.file.package, order 60, group produce}
+  Für die Übergabe verpacken…  {paged.file.package, order 60, group produce}
   Drucken…  {paged.file.print, order 61, group produce}
   ---
   > Automatisieren  {order 70, group automate}

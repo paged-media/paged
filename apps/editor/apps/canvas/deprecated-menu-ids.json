@@ -2946,6 +2946,12 @@
       "replacement": "menu:Type/Stories/Story view",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:File/Package…",
+      "replacement": "menu:File/Package for handoff…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     }
   ]
 }

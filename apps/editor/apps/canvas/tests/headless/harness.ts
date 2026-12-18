@@ -1227,10 +1227,10 @@ export async function createHeadlessEditor(
       ),
       ...reflectCommands,
       ...buildBatchCommands(),
-      // Direct Layout DG — Layout ▸ Create guides… and File ▸ Package… open
-      // their dialogs; File ▸
-      // Print… hands the PDF to a print frame (recorded here); File ▸ Save a
-      // copy… asks for a destination with the browser's picker (recorded).
+      // Direct Layout DG — Layout ▸ Create guides… and File ▸ Package for
+      // handoff… open their dialogs; File ▸ Print… hands the PDF to a print
+      // frame (recorded here); File ▸ Save a copy… asks for a destination
+      // with the browser's picker (recorded).
       ...buildCreateGuidesCommands(),
       ...buildPackageCommands(),
       ...buildPrintCommands({

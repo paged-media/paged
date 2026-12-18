@@ -45,6 +45,7 @@ defineMessages("menu", {
   "Open recent…": "Open recent…",
   Close: "Close",
   "Package…": "Package…",
+  "Package for handoff…": "Package for handoff…",
   "Print…": "Print…",
   "Margins and columns…": "Margins and columns…",
   "Ruler guides…": "Ruler guides…",

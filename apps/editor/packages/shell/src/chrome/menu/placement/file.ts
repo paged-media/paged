@@ -161,9 +161,10 @@ export const FILE_ROUTES: readonly RoutePlacement[] = [
   {
     command: "paged.file.package",
     path: "File",
-    label: "Package…",
+    label: "Package for handoff…",
     order: 60,
     group: "produce",
+    formerPaths: ["File/Package…"],
   },
   {
     command: "paged.file.print",
