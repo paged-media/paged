@@ -500,5 +500,7 @@
   "slide.deckBar.openNotes": "Notizen öffnen",
   "slide.deckBar.show": "Bildschirmpräsentation",
   "slide.deckBar.fromSlide": "Ab Folie {at}",
-  "slide.deckBar.showTitle": "Die Bildschirmpräsentation auf dieser Folie beginnen; danach steht der Editor auf der Folie, auf der sie endet"
+  "slide.deckBar.showTitle": "Die Bildschirmpräsentation auf dieser Folie beginnen; danach steht der Editor auf der Folie, auf der sie endet",
+  "slide.deckBar.placeholder": "Platzhalter",
+  "slide.deckBar.noPlaceholder": "Kein Platzhalter ausgewählt"
 }

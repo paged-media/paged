@@ -39,6 +39,8 @@ import type {
   PresentationContext,
 } from "@paged-media/plugin-api";
 
+import { parseAddress, toElementId } from "@paged-media/plugin-sdk";
+
 import { NEW_SLIDE_COMMAND } from "../../src/object-model";
 import { PREVIEW_BEAT_MS } from "../../src/show/contribute";
 import { parseState } from "../../src/slides-model";
@@ -106,6 +108,7 @@ describe("the deck's control bar (09.67)", () => {
       `${NS}.transition`,
       `${NS}.notes`,
       `${NS}.show`,
+      `${NS}.placeholder`,
     ]);
   });
 
@@ -199,6 +202,60 @@ describe("the deck's control bar (09.67)", () => {
     expect(now[4].state.transition?.kind).toBe("push");
     expect(now[4].state.transition?.durationMs).toBe(750);
   }, 60_000);
+
+  it("the placeholder group names the selected placeholder's role and layout, and offers the host's picture commands", async () => {
+    const P = "plugin:media.paged.slide";
+    const role = control("placeholder.role");
+    const readout = () =>
+      role.container.querySelector<HTMLElement>(
+        '[data-deck-bar="placeholder"]',
+      )!;
+    expect(readout().textContent).toBe("No placeholder selected");
+    // The title placeholder of the second slide, selected as a click does.
+    const second = d.slides[1]!;
+    let title: { item: string; type: unknown } | null = null;
+    for (const ph of await d.h.objects.query(`${P}/placeholder`)) {
+      const [item] = await d.h.objects.query(`frame:${ph.split("/").pop()}`);
+      if (!item) continue;
+      const [slide] = await d.h.objects.query(`${item} > ${P}/slide`);
+      const type = await d.h.objects.get(ph, "type");
+      if (
+        slide === second &&
+        type.kind === "value" &&
+        /itle/.test(String(type.value))
+      )
+        title = { item, type: type.value };
+    }
+    expect(title).not.toBeNull();
+    const layout = await d.h.objects.get(second, "layout");
+    const layoutName =
+      layout.kind === "value"
+        ? await d.h.objects.get(String(layout.value), "name")
+        : null;
+    await drive(() =>
+      d.host.selection.set([toElementId(parseAddress(title!.item)!)!]),
+    );
+    await waitFor(() =>
+      expect(readout().dataset.placeholderRole).toBe("Title"),
+    );
+    expect(readout().textContent).toBe(
+      `Title · From the layout ${layoutName?.kind === "value" ? layoutName.value : ""}`,
+    );
+    expect(readout().dataset.placeholderPicture).toBeUndefined();
+    // Replace image and Crop are the host's commands on the selected picture.
+    const commands = d.h
+      .controlsContributed()
+      .filter((c) => c.group === `${NS}.placeholder` && c.type === "action")
+      .map((c) => [c.id, c.command]);
+    expect(commands).toEqual([
+      [`${NS}.placeholder.replace`, "paged.picture.replace"],
+      [`${NS}.placeholder.crop`, "paged.picture.crop"],
+    ]);
+    await drive(() => d.host.selection.set([]));
+    await waitFor(() =>
+      expect(readout().textContent).toBe("No placeholder selected"),
+    );
+  });
 
   it("the first slide has nothing before it to preview from", async () => {
     const ids = await d.pageIds();

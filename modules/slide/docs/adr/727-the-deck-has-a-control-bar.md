@@ -1,7 +1,7 @@
 # ADR 727 — The deck has a control bar: the slide in view, its transition and a preview of it
 
-- **Status:** Accepted 2026-12-18 (Direct Layout 09.67).
-- **Scope:** `packages/slide-bundle/src/bar/deck-bar.tsx` (the controls), `src/show/contribute.ts`
+- **Status:** Accepted 2026-12-18 (Direct Layout 09.67; the placeholder group for 09.68).
+- **Scope:** `packages/slide-bundle/src/bar/deck-bar.tsx` (the controls), `src/bar/placeholder-bar.tsx`, `src/show/contribute.ts`
   (the transition preview), `src/activate.ts` (the registration), `src/messages.ts` and
   `locales/de.json`. On extensions ADR 348, amendment 2 (controls and groups of the host's bar) and
   editor ADR 1254 (the Direct Layout control bar).
@@ -28,11 +28,18 @@ as it was.
    screen from the preceding slide (`ShowOptions.previewOf`), moves into the slide after a beat
    (`PREVIEW_BEAT_MS`), and when it ends the editor is on the previewed slide, wherever the show
    was. It writes nothing; on the first slide it is unavailable and says why.
-4. **No Return.** A deck opened as the document has no layout to return to; the sorter and the
+4. **The selected placeholder** (Direct Layout 09.68): a Placeholder group after the slide names
+   what the selected item is to its layout (its role and "From the layout …", read from the
+   bindings the Placeholder panel reads) and carries the host's Replace image and Crop, which
+   act on the selected picture in its own frame. A picture placeholder is one only where the
+   import keeps a filled `p:pic`'s `p:ph` (slide ADR 712); until then a slide's picture reads as
+   no placeholder.
+5. **No Return.** A deck opened as the document has no layout to return to; the sorter and the
    master view keep their own way back.
 
 ## Consequences
 
 - Evidence: `test/panels/deck-bar.dom.test.tsx` (DL-09.67): the groups and contexts; the effect
   written to slide 4 alone and undone in one step; the preview from slide 3 into slide 4, Esc,
-  and the editor back on slide 4 with every slide's state unchanged.
+  and the editor back on slide 4 with every slide's state unchanged; the placeholder group naming a
+  selected title placeholder and its layout.

@@ -43,6 +43,7 @@ import { CONTENT_CMD } from "../content-commands.js";
 import { DECK_BAR as M } from "../messages.js";
 import { SLIDE_SCHEMA, slideAddress } from "../object-model.js";
 import type { SlidesStore } from "../slides-model.js";
+import { placeholderBar } from "./placeholder-bar.js";
 
 const NS = "media.paged.slide.bar";
 
@@ -356,9 +357,15 @@ export function contributeDeckBar(
 ): Disposable {
   if (!host.supports("contribute.control@1")) return { dispose() {} };
   const bar = deckBar(host, deps);
+  // Direct Layout 09.68 — the selected placeholder, after the slide.
+  const placeholder = placeholderBar(host);
   const handles: Disposable[] = [
-    ...bar.groups.map((g) => host.contribute.controlGroup(g)),
-    ...bar.controls.map((c) => host.contribute.control(c)),
+    ...[...bar.groups, placeholder.group].map((g) =>
+      host.contribute.controlGroup(g),
+    ),
+    ...[...bar.controls, ...placeholder.controls].map((c) =>
+      host.contribute.control(c),
+    ),
   ];
   return {
     dispose() {

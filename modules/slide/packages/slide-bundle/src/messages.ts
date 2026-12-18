@@ -673,4 +673,6 @@ export const DECK_BAR = defineMessages("slide.deckBar", {
   fromSlide: "From slide {at}",
   showTitle:
     "Start the slide show on this slide; the editor comes back to the slide it ends on",
+  placeholder: "Placeholder",
+  noPlaceholder: "No placeholder selected",
 });
