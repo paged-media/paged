@@ -118,3 +118,17 @@ API ran a command a host had withheld.
   (14.05), and a field with several targets with independent fit checks (14.01): those need
   the engine's multi-target fields and remedy metadata (the plan's EN-3), as does an export
   permission the engine holds.
+
+## Amendment
+
+Amended 2026-12-17 by Direct Layout track DG (13.25), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **An embedded editor that keeps no recovery copy says so.** When its engine stops, the notice
+  names no recovery point it does not have ("This editor keeps no recovery copy"), says the
+  edits since the last save are not kept, and names the session's last save instead: where it
+  went (the host, for an editor whose host stores the document), when, and the revision its
+  bytes hold, or "Not saved since it was opened". The restart route is the host's
+  (`actions.restart`), and Copy report carries the save beside the recovery point.
+
+Test: `packages/shell/test/chrome/engine-failure-notice.dom.test.tsx`.

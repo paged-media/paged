@@ -59,6 +59,19 @@ const FIELDS = [
 /** Open a review of `style` (an ADR 131 style address) from the view the
  *  user is in; it becomes the editor's open review. */
 export function useEditStyle(): (style: string) => StyleEditReview {
+  const open = useOpenStyleReview();
+  return (style) => open(style).review;
+}
+
+/** An open review, and the way back to where it was opened from with the
+ *  review left open (13.15: a reviewed page, then the selection again). */
+export interface OpenedStyleReview {
+  readonly review: StyleEditReview;
+  back(): Promise<void>;
+}
+
+/** {@link useEditStyle}, with the way back. */
+export function useOpenStyleReview(): (style: string) => OpenedStyleReview {
   const scope = useEditorScope();
   const client = useCanvasClient();
   const paged = usePaged();
@@ -79,9 +92,10 @@ export function useEditStyle(): (style: string) => StyleEditReview {
       // An editor with no root element is the page's only one.
       root: () => live.current.root ?? document.body,
     });
+    const origin = host.capture();
     const review = openStyleEditReview(client, host, { style });
     setActiveStyleReview(scope, review);
-    return review;
+    return { review, back: async () => host.restore(origin) };
   };
 }
 

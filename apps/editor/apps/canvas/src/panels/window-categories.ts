@@ -100,8 +100,6 @@ export const WINDOW_CATEGORY: Readonly<Record<string, WindowCategory>> = {
   "paged.document-setup": "Pages and layout",
   "paged.margins-columns": "Pages and layout",
   "paged.guides": "Pages and layout",
-  "paged.pages-list": "Pages and layout",
-  "paged.spreads": "Pages and layout",
   "paged.artboards": "Pages and layout",
   "paged.master-pages": "Pages and layout",
   "paged.master-options": "Pages and layout",

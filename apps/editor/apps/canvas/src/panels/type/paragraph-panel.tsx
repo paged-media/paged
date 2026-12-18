@@ -64,6 +64,11 @@ import type { ParagraphRuleSpec } from "@paged-media/client";
 
 import { appCatalogRegistry } from "../catalog-registry";
 import { paragraphComposition } from "./paragraph.composition";
+import {
+  CheckBreaks,
+  IndentDiagram,
+  ParagraphStyleRow,
+} from "./paragraph-extras";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.paragraphPanel", {
@@ -189,28 +194,44 @@ function RuleRow({
   );
 }
 
-export function ParagraphPanel() {
+/** The Paragraph section (Direct Layout 17.11): the style first, then
+ *  alignment and spacing, the indents with their diagram, the compact
+ *  summaries of keeps, span and rules, and "Check breaks". The Paragraph
+ *  panel and the Properties inspector's Paragraph section render this one
+ *  section (inside a catalog registry). */
+export function ParagraphSection() {
   const strings = useStrings();
   return (
+    <div className="flex flex-col gap-[9px]" data-paragraph-section="">
+      <ParagraphStyleRow />
+      <CompositionRenderer composition={paragraphComposition(strings)} />
+      <IndentDiagram />
+      <div
+        className="-mx-3 border-t border-input px-3 pt-2"
+        data-section="Paragraph rules"
+      >
+        <div className="pg-label mb-1">{strings.t(M.rules)}</div>
+        <RuleRow
+          name={strings.t(M.ruleAbove)}
+          testId="rule-above"
+          path="paragraphRuleAbove"
+        />
+        <RuleRow
+          name={strings.t(M.ruleBelow)}
+          testId="rule-below"
+          path="paragraphRuleBelow"
+        />
+      </div>
+      <CheckBreaks />
+    </div>
+  );
+}
+
+export function ParagraphPanel() {
+  return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
-      <div className="p-3 flex flex-col gap-[9px]" data-paragraph-panel="ready">
-        <CompositionRenderer composition={paragraphComposition(strings)} />
-        <div
-          className="-mx-3 border-t border-input px-3 pt-2"
-          data-section="Paragraph rules"
-        >
-          <div className="pg-label mb-1">{strings.t(M.rules)}</div>
-          <RuleRow
-            name={strings.t(M.ruleAbove)}
-            testId="rule-above"
-            path="paragraphRuleAbove"
-          />
-          <RuleRow
-            name={strings.t(M.ruleBelow)}
-            testId="rule-below"
-            path="paragraphRuleBelow"
-          />
-        </div>
+      <div className="p-3" data-paragraph-panel="ready">
+        <ParagraphSection />
       </div>
     </CatalogRegistryProvider>
   );

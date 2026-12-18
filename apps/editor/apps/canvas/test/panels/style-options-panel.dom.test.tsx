@@ -19,9 +19,11 @@
 
 // Style Options (paged.style-options): the paragraph, character, object,
 // cell and table style DEFINITIONS as schema-driven forms over the style's
-// address (`style:<family>/<self id>`). Every field is a set on that
-// address (one edit, one undo step); the family buttons and the style
-// picker choose the target. The style panels open it through
+// address (`style:<family>/<self id>`). A field edit is a DRAFT: nothing
+// is written until Update style, which writes every drafted change on that
+// address in one step (one undo step; Direct Layout 16.06, the shared
+// Edit style… review); the family buttons and the style picker choose the
+// target. The style panels open it through
 // "Style Options…" (asserted in their own files).
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -56,6 +58,24 @@ const set = (address: string, path: string, value: unknown) => ({
   op: "set",
   args: { address, path, value },
 });
+
+/** Update style: the drafted changes, written at once. */
+async function update(h: H) {
+  await h.click(
+    h.root.querySelector('[data-cockpit-action="style-review-update"]')!,
+  );
+  await h.settle();
+}
+
+/** The writes since `from`, a batch's ops one by one. */
+function writes(h: H, from: ReturnType<H["mark"]>) {
+  return (
+    h.mutations(from) as unknown as Array<{
+      op: string;
+      args: { ops?: unknown[] };
+    }>
+  ).flatMap((m) => (m.op === "batch" ? (m.args.ops ?? []) : [m]));
+}
 
 describe("Style Options panel: states", () => {
   test("paragraph family: the first editable style (not the root) with its name and parent", async () => {
@@ -155,7 +175,9 @@ describe("Style Options panel: controls", () => {
     const address = target(h)!;
     const from = h.mark();
     await h.typeInto("paragraphSpaceBefore", "6");
-    const sent = h.mutations(from) as unknown as Array<{
+    expect(h.mutations(from)).toEqual([]);
+    await update(h);
+    const sent = writes(h, from) as unknown as Array<{
       op: string;
       args: { address: string; path: string; value: { value: number } };
     }>;
@@ -176,7 +198,9 @@ describe("Style Options panel: controls", () => {
     const address = target(h)!;
     const from = h.mark();
     await h.choose("paragraphJustification", "CenterAlign");
-    const sent = h.mutations(from) as unknown as Array<{
+    expect(h.mutations(from)).toEqual([]);
+    await update(h);
+    const sent = writes(h, from) as unknown as Array<{
       args: { path: string; value: { value: unknown } };
     }>;
     expect(sent).toHaveLength(1);
@@ -197,7 +221,9 @@ describe("Style Options panel: controls", () => {
     expect(sw.getAttribute("data-on")).toBe("true");
     const from = h.mark();
     await h.click(sw);
-    const sent = h.mutations(from) as unknown as Array<{
+    expect(h.mutations(from)).toEqual([]);
+    await update(h);
+    const sent = writes(h, from) as unknown as Array<{
       args: { path: string; value: { value: unknown } };
     }>;
     expect(sent).toHaveLength(1);
@@ -219,7 +245,9 @@ describe("Style Options panel: controls", () => {
     const h = await mount();
     const from = h.mark();
     await h.choose("paragraphStyleNextStyle", h.scene.paragraphStyle);
-    const sent = h.mutations(from) as unknown as Array<{
+    expect(h.mutations(from)).toEqual([]);
+    await update(h);
+    const sent = writes(h, from) as unknown as Array<{
       args: { path: string; value: { value: unknown } };
     }>;
     expect(sent).toHaveLength(1);
@@ -235,7 +263,9 @@ describe("Style Options panel: controls", () => {
     const from = h.mark();
     await h.typeInto("characterFontSize", "14");
     await h.choose("characterFillColor", h.scene.red);
-    const sent = h.mutations(from) as unknown as Array<{
+    expect(h.mutations(from)).toEqual([]);
+    await update(h);
+    const sent = writes(h, from) as unknown as Array<{
       args: { address: string; path: string; value: { value: unknown } };
     }>;
     expect(
@@ -264,13 +294,20 @@ describe("Style Options panel: controls", () => {
     ).toBe(target(h));
   });
 
-  test("one undo takes a field edit back", async () => {
+  test("one undo takes the updated changes back", async () => {
     covers("panel:paged.style-options");
     const h = await mount();
     const address = target(h)!;
     const before = await h.get(address, "paragraphSpaceAfter");
+    const beforeBefore = await h.get(address, "paragraphSpaceBefore");
     await h.typeInto("paragraphSpaceAfter", "9");
+    await h.typeInto("paragraphSpaceBefore", "4");
+    await update(h);
+    expect(await h.get(address, "paragraphSpaceAfter")).toMatchObject({
+      value: 9,
+    });
     await h.act(() => h.client.undo());
+    expect(await h.get(address, "paragraphSpaceBefore")).toEqual(beforeBefore);
     expect(await h.get(address, "paragraphSpaceAfter")).toEqual(before);
   });
 });
@@ -284,7 +321,9 @@ describe("Style Options panel: findings", () => {
     const address = target(h)!;
     const from = h.mark();
     await h.typeInto("name", "Title");
-    expect(h.mutations(from)).toEqual([
+    expect(h.mutations(from)).toEqual([]);
+    await update(h);
+    expect(writes(h, from)).toEqual([
       set(address, "name", { type: "text", value: "Title" }),
     ] as never);
     expect((await rowsByName(h, "paragraphStyles")).get("Title")).toBe(

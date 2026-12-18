@@ -65,6 +65,7 @@ import { openViewPreferences } from "../panels/view/view-preferences-dialog";
 import { buildTransformEachDialogCommands } from "../panels/geometry/transform-each-dialog";
 import { buildCreateGuidesCommands } from "../panels/pages/create-guides-dialog";
 import { buildPrintCommands } from "./print-pdf";
+import { buildPackageCommands } from "./package/package-command";
 import { exportIdmlCopy, workingFileOf } from "./idml-copy";
 import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
@@ -138,6 +139,8 @@ import { buildAssetExportCommands } from "../asset-export/commands";
 import { buildVerbCommands } from "../commands/verb-commands";
 import {
   addPage,
+  appendPage,
+  insertOptionsOf,
   buildInsertCommands,
   INSERT_DIAGNOSTIC_SOURCE,
   INSERT_KEYBINDINGS,
@@ -731,7 +734,14 @@ export function registerCanvasCommands({
         report: insertReport,
       })(p, payload);
     },
-    newPage: freshInsert((p) => addPage(p, insertReport)),
+    newPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return addPage(p, insertReport, insertOptionsOf(payload));
+    },
+    appendPage: (p, payload) => {
+      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+      return appendPage(p, insertReport, insertOptionsOf(payload));
+    },
     facingPages: (p, facing) => {
       problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
       return setFacingPages(p, insertReport, facing);
@@ -747,6 +757,8 @@ export function registerCanvasCommands({
   const printCommands = buildPrintCommands({
     sourceName: () => sourceName ?? null,
   });
+  // File ▸ Package… (Direct Layout 13.22).
+  const packageCommands = buildPackageCommands();
   const saveCopy = saveCopyCommands(saveDoors);
   const transformEachDialogCommands = buildTransformEachDialogCommands(
     (paged) =>
@@ -951,6 +963,7 @@ export function registerCanvasCommands({
     ...transformEachDialogCommands,
     ...createGuidesCommands,
     ...printCommands,
+    ...packageCommands,
     ...reflectCommands,
     ...buildBatchCommands(),
     ...viewCommands,

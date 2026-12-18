@@ -18,8 +18,9 @@
  */
 
 // The structure options panels of object-options-panels.tsx: Text
-// Variables, Condition Options, Master Options, Text Fields, Numbering &
-// Section Options and Guides. Each is a picker over the document's
+// Variables, Text Fields and Guides (Condition Options: condition-options.dom.test.tsx;
+// Master Options and Numbering & Section Options are the Pages module's:
+// pages-module tests). Each is a picker over the document's
 // objects of one kind and schema-driven fields on the picked address;
 // some carry typed core-command buttons (New…, Delete, Rename…). Each
 // control: the exact message sent, the model reading it back, the panel
@@ -32,16 +33,13 @@ import type { ComponentType } from "react";
 
 import { CoreCommandDialog } from "../../src/commands/core-command-dialog";
 import {
-  ConditionOptionsPanel,
   FieldOptionsPanel,
   GuidesPanel,
-  MasterOptionsPanel,
-  SectionOptionsPanel,
   TextVariablesPanel,
 } from "../../src/panels/options/object-options-panels";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
-import { conditionsIdml, fieldScene } from "./support/options";
+import { fieldScene } from "./support/options";
 
 afterEach(unmountAll);
 
@@ -116,7 +114,7 @@ describe("Text Variables (paged.text-variables)", () => {
       id: "paged.text-variables",
       document: "blank",
     });
-    expect(empty(h)).toContain("No text variables");
+    expect(empty(h)).toBe("This document has no text variables.");
     expect(action(h, "text-variable-new").disabled).toBe(false);
     expect(action(h, "text-variable-delete").disabled).toBe(true);
     expect(h.hasField("textVariableName")).toBe(false);
@@ -160,6 +158,10 @@ describe("Text Variables (paged.text-variables)", () => {
     expect(shown(h, "textVariableType")).toBe("CustomTextType");
     expect(shown(h, "textVariableContents")).toBe("ACME");
     expect(action(h, "text-variable-delete").disabled).toBe(false);
+    // Editing here is the shared definition, and the panel says so.
+    expect(
+      h.root.querySelector('[data-options-note="textVariable"]')?.textContent,
+    ).toContain("Changing the shared definition updates every occurrence.");
   });
 
   test("Text: typing Globex sets the variable's contents", async () => {
@@ -206,7 +208,7 @@ describe("Text Variables (paged.text-variables)", () => {
     await h.click(action(h, "text-variable-delete"));
     const ops = h.mutations(from).map((m) => (m as { op: string }).op);
     expect(ops).toEqual(["deleteTextVariable"]);
-    expect(empty(h)).toContain("No text variables");
+    expect(empty(h)).toBe("This document has no text variables.");
     expect(
       action(h, "text-variable-delete").getAttribute("data-command-error"),
     ).toBe(null);
@@ -242,167 +244,30 @@ describe("Text Variables (paged.text-variables)", () => {
   });
 });
 
-// ------------------------------------------------------ condition options
-
-describe("Condition Options (paged.condition-options)", () => {
-  const mount = () =>
-    mountPanel(ConditionOptionsPanel, {
-      id: "paged.condition-options",
-      document: conditionsIdml(),
-    });
-
-  test("a document without conditions: says so, no fields", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mountPanel(ConditionOptionsPanel, {
-      id: "paged.condition-options",
-      document: "blank",
-    });
-    expect(empty(h)).toBe("This document has no conditions.");
-    expect(h.hasField("visible")).toBe(false);
-  });
-
-  test("both conditions listed; the first's visibility read from the model", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mount();
-    expect([...picker(h, "condition")!.options].map((o) => o.value)).toEqual([
-      "condition:Condition/Draft",
-      "condition:Condition/Print",
-    ]);
-    expect(shown(h, "visible")).toBe("true");
-    await h.choose(picker(h, "condition")!, "condition:Condition/Print");
-    expect(shown(h, "visible")).toBe("false");
-  });
-
-  test("Visible: the switch hides the condition", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mount();
-    const from = h.mark();
-    await h.click(h.field("visible").querySelector('[role="switch"]')!);
-    expect(h.mutations(from)).toEqual([
-      set("condition:Condition/Draft", "visible", {
-        type: "bool",
-        value: false,
-      }),
-    ] as never);
-    const conditions = (await h.client.collection("conditions")) as Array<{
-      selfId: string;
-      visible: boolean;
-    }>;
-    expect(
-      conditions.find((c) => c.selfId === "Condition/Draft")!.visible,
-    ).toBe(false);
-    expect(shown(h, "visible")).toBe("false");
-  });
-
-  test("PN-206 (UX F-22): the condition picker names them Draft and Print-only", async () => {
-    covers("panel:paged.condition-options");
-    const h = await mount();
-    expect(pickerLabels(h, "condition")).toEqual(["Draft", "Print-only"]);
-  });
-});
-
-// --------------------------------------------------------- master options
-
-describe("Master Options (paged.master-options)", () => {
-  const mount = () =>
-    mountPanel<RichScene>(withDialog(MasterOptionsPanel), {
-      id: "paged.master-options",
-      scene: richScene,
-    });
-
-  test("the document's master, by name; Rename… and Delete offered", async () => {
-    covers("panel:paged.master-options");
-    const h = await mount();
-    expect(pickerLabels(h, "master")).toEqual(["A"]);
-    expect(shown(h, "name")).toBe("A");
-    expect(action(h, "master-rename").disabled).toBe(false);
-    expect(action(h, "master-delete").disabled).toBe(false);
-  });
-
-  test("Name: typing Body renames the master", async () => {
-    covers("panel:paged.master-options");
-    const h = await mount();
-    const from = h.mark();
-    await h.typeInto("name", "Body");
-    expect(h.mutations(from)).toEqual([
-      set("master:um", "name", { type: "text", value: "Body" }),
-    ] as never);
-    expect(await h.get("master:um", "name")).toEqual({
-      type: "text",
-      value: "Body",
-    });
-    expect(shown(h, "name")).toBe("Body");
-  });
-
-  // The picker's labels are fetched once per LIST of addresses
-  // (useObjectNames keys on the list), so a rename that keeps the list
-  // leaves the old name in the picker.
-  test("PN-208: after a rename the picker shows the new name", async () => {
-    covers("panel:paged.master-options");
-    const h = await mount();
-    await h.typeInto("name", "Body");
-    expect(pickerLabels(h, "master")).toEqual(["Body"]);
-  });
-
-  test("New… opens the form sized to the page; running it adds a master", async () => {
-    covers("panel:paged.master-options", "command:paged.core.createMaster");
-    const h = await mount();
-    await h.click(action(h, "master-new"));
-    const form = await dialog(h, "createMaster");
-    expect(arg(form, "name").value).toBe("B-Master");
-    expect(arg(form, "widthPt").value).toBe("612");
-    expect(arg(form, "heightPt").value).toBe("792");
-    const from = h.mark();
-    await h.click(form.querySelector("[data-core-command-run]")!);
-    expect(h.mutations(from).map((m) => (m as { op: string }).op)).toEqual([
-      "createMaster",
-    ]);
-    const masters = (await h.client.collection("masterPages")) as unknown[];
-    expect(masters).toHaveLength(2);
-    expect(pickerLabels(h, "master")).toHaveLength(2);
-  });
-
-  test("Rename… opens the form on the picked master", async () => {
-    covers("panel:paged.master-options", "command:paged.core.renameMaster");
-    const h = await mount();
-    await h.click(action(h, "master-rename"));
-    const form = await dialog(h, "renameMaster");
-    expect(arg(form, "master").value).toBe("master:um");
-  });
-
-  test("Delete sends deleteMaster for the picked master", async () => {
-    covers("panel:paged.master-options", "command:paged.core.deleteMaster");
-    const h = await mount();
-    await h.mutate({
-      op: "createMaster",
-      args: { master: "ub2", name: "B-Master", widthPt: 612, heightPt: 792 },
-    } as never);
-    await h.choose(picker(h, "master")!, "master:ub2");
-    const from = h.mark();
-    await h.click(action(h, "master-delete"));
-    expect(h.mutations(from).map((m) => (m as { op: string }).op)).toEqual([
-      "deleteMaster",
-    ]);
-    expect(
-      (
-        (await h.client.collection("masterPages")) as Array<{ selfId: string }>
-      ).map((m) => m.selfId),
-    ).toEqual(["um"]);
-  });
-});
-
 // ------------------------------------------------------------ text fields
 
 describe("Text Fields (paged.text-fields)", () => {
-  test("no field: says how to add one; Insert… offered, Set value… not", async () => {
+  test("no field and no caret: says how to add one; neither Insert… nor Set value… is offered", async () => {
     covers("panel:paged.text-fields");
     const h = await mountPanel(FieldOptionsPanel, {
       id: "paged.text-fields",
       document: "blank",
     });
     expect(empty(h)).toContain("Insert ▸ Field");
-    expect(action(h, "field-insert").disabled).toBe(false);
+    expect(action(h, "field-insert").disabled).toBe(true);
     expect(action(h, "field-set-value").disabled).toBe(true);
+  });
+
+  test("Insert… is offered at a plain caret, not over a selection", async () => {
+    covers("panel:paged.text-fields");
+    const h = await mountPanel(FieldOptionsPanel, {
+      id: "paged.text-fields",
+      scene: fieldScene,
+    });
+    await h.selectText(h.scene.storyId, 1, 3);
+    expect(action(h, "field-insert").disabled).toBe(true);
+    await h.caret(h.scene.storyId, 1);
+    expect(action(h, "field-insert").disabled).toBe(false);
   });
 
   test("a placeholder field: its value read; typing sets it", async () => {
@@ -426,15 +291,18 @@ describe("Text Fields (paged.text-fields)", () => {
     });
   });
 
-  test("Insert… opens the typed form with a paged.data placeholder", async () => {
+  test("Insert… opens the typed form at the caret with a paged.data placeholder", async () => {
     covers("panel:paged.text-fields", "command:paged.core.insertField");
     const h = await mountPanel(withDialog(FieldOptionsPanel), {
       id: "paged.text-fields",
-      document: "blank",
+      scene: fieldScene,
     });
+    await h.caret(h.scene.storyId, 1);
     await h.click(action(h, "field-insert"));
     const form = await dialog(h, "insertField");
     expect(arg(form, "field").value).toContain("media.paged.data");
+    expect(arg(form, "storyId").value).toBe(`story:${h.scene.storyId}`);
+    expect(arg(form, "offset").value).toBe("1");
   });
 
   test("Set value… opens the form on the field's story and offset", async () => {
@@ -447,104 +315,6 @@ describe("Text Fields (paged.text-fields)", () => {
     const form = await dialog(h, "setFieldValue");
     expect(arg(form, "offset").value).toBe("0");
     expect(arg(form, "storyId").value).toBe(`story:${h.scene.storyId}`);
-  });
-});
-
-// -------------------------------------------------------- section options
-
-describe("Numbering & Section Options (paged.section-options)", () => {
-  const mount = () =>
-    mountPanel(SectionOptionsPanel, {
-      id: "paged.section-options",
-      scene: richScene,
-    });
-
-  test("a document without sections: says so", async () => {
-    covers("panel:paged.section-options");
-    const h = await mountPanel(SectionOptionsPanel, {
-      id: "paged.section-options",
-      document: "blank",
-    });
-    expect(empty(h)).toBe("This document has no numbering sections.");
-  });
-
-  test("sections that cannot be read: not the empty state, but what failed and Retry", async () => {
-    covers("panel:paged.section-options");
-    const h = await mount();
-    const client = h.client as unknown as {
-      collection(name: string): Promise<unknown[]>;
-    };
-    const real = client.collection.bind(h.client);
-    let failing = true;
-    client.collection = (name: string) =>
-      failing && name === "sections"
-        ? Promise.reject(new Error("the engine is not answering"))
-        : real(name);
-    await h.mutate({
-      op: "insertTextFrame",
-      args: { pageId: h.handle!.pageIds[0], bounds: [300, 300, 380, 380] },
-    } as never);
-    await h.settle();
-    expect(empty(h)).toBeNull();
-    expect(
-      h.root.querySelector("[data-panel-load-failed]")?.textContent,
-    ).toContain(
-      "Numbering & Section Options: the document's list could not be read.",
-    );
-    failing = false;
-    await h.click(h.root.querySelector("[data-panel-retry]")!);
-    expect(h.root.querySelector("[data-panel-load-failed]")).toBeNull();
-    expect(pickerLabels(h, "section")).toEqual(["1. B-"]);
-  });
-
-  test("the section, by number and prefix; its numbering read", async () => {
-    covers("panel:paged.section-options");
-    const h = await mount();
-    expect(pickerLabels(h, "section")).toEqual(["1. B-"]);
-    expect(shown(h, "prefix")).toBe("B-");
-    expect(shown(h, "numberingStyle")).toBe("Arabic");
-  });
-
-  test("Prefix, style and start: each writes the section", async () => {
-    covers("panel:paged.section-options");
-    const h = await mount();
-    const address = `section:${h.scene.section}`;
-    let from = h.mark();
-    await h.typeInto("prefix", "C-");
-    expect(h.mutations(from)).toEqual([
-      set(address, "prefix", { type: "text", value: "C-" }),
-    ] as never);
-    from = h.mark();
-    await h.choose("numberingStyle", "UpperRoman");
-    expect(h.mutations(from)).toEqual([
-      set(address, "numberingStyle", { type: "text", value: "UpperRoman" }),
-    ] as never);
-    from = h.mark();
-    await h.typeInto("startAt", "5");
-    const start = h.mutations(from) as unknown as Array<{
-      args: { path: string; value: { value: number } };
-    }>;
-    expect(start).toHaveLength(1);
-    expect(start[0].args.path).toBe("startAt");
-    expect(start[0].args.value.value).toBe(5);
-    const sections = (await h.client.collection("sections")) as Array<{
-      prefix: string;
-      labelStyle: string;
-    }>;
-    expect(sections[0].prefix).toBe("C-");
-    expect(pickerLabels(h, "section")).toEqual(["1. C-"]);
-  });
-
-  test("Delete section removes it", async () => {
-    covers("panel:paged.section-options", "command:paged.core.deleteSection");
-    const h = await mount();
-    const from = h.mark();
-    await h.click(action(h, "section-delete"));
-    expect(h.mutations(from).map((m) => (m as { op: string }).op)).toEqual([
-      "deleteSection",
-    ]);
-    expect(await h.client.collection("sections")).toEqual([]);
-    expect(empty(h)).toBe("This document has no numbering sections.");
   });
 });
 

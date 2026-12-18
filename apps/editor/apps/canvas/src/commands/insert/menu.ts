@@ -22,6 +22,7 @@
 import type { RouteContribution } from "@paged-media/shell";
 import { placed } from "@paged-media/shell";
 import {
+  PAGED_INSERT_APPEND_PAGE,
   PAGED_INSERT_DELETE_PAGE,
   PAGED_INSERT_ELLIPSE,
   PAGED_INSERT_LINE,
@@ -31,6 +32,7 @@ import {
   PAGED_INSERT_TEXT_FRAME,
 } from "./ids";
 import { insertApplies } from "./guards";
+import { deletePageApplies, insertAfterLabel } from "./pages";
 import { PLUGIN_INSERT_COMMANDS, pluginInsert } from "./plugin-inserts";
 
 /** Menu projection. The inserts sit in Insert (the brief's 08.03); Place
@@ -49,8 +51,17 @@ export const INSERT_MENU_ITEMS: RouteContribution[] = [
   placed(PAGED_INSERT_PLACE_IMAGE, { when: insertApplies }),
   // The brief's 08.03: Insert ▸ Place image…, a second route to File's.
   placed(PAGED_INSERT_PLACE_IMAGE, { when: insertApplies }, "insert"),
-  placed(PAGED_INSERT_NEW_PAGE, { when: insertApplies }),
-  placed(PAGED_INSERT_DELETE_PAGE, { when: insertApplies }),
+  // Direct Layout 15.01 — "Insert page after 7": the row names the page
+  // it acts on, the one the Pages module's footer and the key act on.
+  placed(PAGED_INSERT_NEW_PAGE, {
+    when: insertApplies,
+    labelFor: insertAfterLabel,
+  }),
+  placed(PAGED_INSERT_APPEND_PAGE, { when: insertApplies }),
+  // Direct Layout 18.18 — unavailable in a one-page document.
+  placed(PAGED_INSERT_DELETE_PAGE, {
+    when: (state) => insertApplies(state) && deletePageApplies(state),
+  }),
   ...PLUGIN_INSERT_COMMANDS.map((command) =>
     placed(command, { when: pluginInsert(command) }),
   ),

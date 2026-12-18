@@ -159,9 +159,10 @@ export function outputJobName(job: OutputJob): string {
  *  state. Null when its page range names no page of the document. */
 export function outputCheckJob(
   job: OutputJob,
-  doc: Pick<PdfDocumentFacts, "pageCount" | "currentPage" | "print" | "links">,
+  doc: Pick<PdfDocumentFacts, "pageCount" | "currentPage" | "print" | "links"> &
+    Partial<Pick<PdfDocumentFacts, "pages">>,
 ): CheckJobSpec | null {
-  const span = pageSpan(job.form, doc.pageCount, doc.currentPage);
+  const span = pageSpan(job.form, doc.pageCount, doc.currentPage, doc.pages);
   if (!span) return null;
   const all = span.from === 0 && span.to === doc.pageCount - 1;
   const profile =
@@ -185,9 +186,10 @@ export function outputCheckOptions(
   doc: Pick<
     PdfDocumentFacts,
     "pageCount" | "currentPage" | "print" | "documentName"
-  >,
+  > &
+    Partial<Pick<PdfDocumentFacts, "pages">>,
 ): ExportPdfWireOptions | null {
-  const span = pageSpan(job.form, doc.pageCount, doc.currentPage);
+  const span = pageSpan(job.form, doc.pageCount, doc.currentPage, doc.pages);
   if (!span) return null;
   return pdfWireOptions(
     job.form,

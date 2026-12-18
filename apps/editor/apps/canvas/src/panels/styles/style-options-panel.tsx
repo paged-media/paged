@@ -20,9 +20,16 @@
 // ADR 323 — Style Options: the paragraph, character, object, cell and
 // table style DEFINITIONS as schema-driven forms. The target is a style
 // address, `style:<family>/<self id>`; every field is a `PropertyField`
-// on it, so an edit is a `set` on that address (core's `Set` resolves a
-// style path to `setStyleProperty`), one edit = one undo step, and every
-// field offers "Bind to data…".
+// on it, and every field offers "Bind to data…".
+//
+// A change of the definition is STAGED (the brief's 16.06; editor ADR
+// 1248): a field drafts into the editor's open "Edit
+// style…" review (staged-style-model.tsx), the review counts the uses and
+// checks the pages the draft moves, and Update style writes the whole
+// draft as one batch (core's `Set` resolves a style path to
+// `setStyleProperty`), one undo step; Cancel writes nothing. A search
+// over every setting and a category index replace scrolling one long
+// column.
 //
 // The sections mirror InDesign's Style Options dialog. They only LAY OUT
 // paths; each field's type, range and widget come from the style's
@@ -52,6 +59,10 @@ import {
   useEditorScope,
   type EditorScope,
   displayName,
+  matchesQuery,
+  normalizeSearch,
+  StyleReviewPanel,
+  useActiveStyleReview,
   useCanvasClient,
   useCollection,
 } from "@paged-media/shell";
@@ -64,6 +75,10 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { SchemaSections, type SectionSpec } from "../options/schema-sections";
 import { sectionsIn } from "../options/section-strings";
 import { mutateReported } from "@paged-media/shell";
+
+import { useEditStyle } from "../../style-review/edit-style";
+import { DraftLines, labelOfPath } from "./style-draft-lines";
+import { StagedStyleModel } from "./staged-style-model";
 
 export type StyleFamily =
   "paragraph" | "character" | "object" | "cell" | "table";
@@ -201,6 +216,11 @@ const M = defineMessages("app.styleOptionsPanel", {
   emptyTable: "This document has no table styles.",
   openOptions: "Style Options…",
   options: "Options…",
+  searchSettings: "Search all style settings",
+  categories: "Categories",
+  noSettings: "No setting matches “{query}”.",
+  staged:
+    "Changes to this style are drafted: Update style applies them to every use at once.",
 });
 
 /** A family's empty state, by family. */
@@ -581,6 +601,27 @@ interface StyleRow {
   basedOn?: string | null;
 }
 
+/** The sections a search shows: a section whose title matches whole, else
+ *  only its fields whose label matches; none dropped without a query. */
+export function filterSections(
+  sections: readonly SectionSpec[],
+  query: string,
+): SectionSpec[] {
+  if (normalizeSearch(query) === "") return [...sections];
+  const out: SectionSpec[] = [];
+  for (const section of sections) {
+    if (matchesQuery(query, [section.title])) {
+      out.push(section);
+      continue;
+    }
+    const fields = section.fields.filter((f) =>
+      matchesQuery(query, [f.label, f.path]),
+    );
+    if (fields.length > 0) out.push({ ...section, fields });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------- panel
 
 export function StyleOptionsPanel() {
@@ -619,6 +660,22 @@ export function StyleOptionsPanel() {
     ? styles?.find((s) => s.selfId === row.basedOn)
     : null;
 
+  // Staging: a field's change opens (or joins) the editor's review of the
+  // style; a review of another style is cancelled first (one at a time).
+  const edit = useEditStyle();
+  const active = useActiveStyleReview();
+  const start = (style: string) => {
+    if (active?.state.status === "open") void active.review.cancel();
+    return edit(style);
+  };
+  const draftOpen =
+    active?.state.status === "open" && active.state.style === address;
+
+  // Search all style settings, or one category of them.
+  const [query, setQuery] = useState("");
+  const allSections = sectionsIn(strings, STYLE_SECTIONS[family]);
+  const shown = filterSections(allSections, query);
+
   return (
     <div
       data-style-options-panel={styles ? "ready" : "loading"}
@@ -626,14 +683,21 @@ export function StyleOptionsPanel() {
       data-style-target={address ?? ""}
     >
       <CockpitPanelHeader title={strings.t(M.panelTitle)} />
-      <div className="flex flex-wrap gap-1 px-3.5 pb-2" role="tablist">
+      <div
+        className="flex gap-1 overflow-x-auto px-3.5 pb-2"
+        role="tablist"
+        style={{ scrollbarWidth: "none" }}
+      >
         {FAMILIES.map((f) => (
           <Tab
             key={f.family}
             selected={f.family === family}
             data-cockpit-action={`style-family-${f.family}`}
             style={familyTab(f.family === family)}
-            onClick={() => setStyleOptionsTarget(scope, f.family, null)}
+            onClick={() => {
+              setQuery("");
+              setStyleOptionsTarget(scope, f.family, null);
+            }}
           >
             {strings.t(f.title)}
           </Tab>
@@ -645,7 +709,10 @@ export function StyleOptionsPanel() {
             data-style-options-select=""
             className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
             value={selfId ?? ""}
-            onChange={(e) => setPicked(e.target.value || null)}
+            onChange={(e) => {
+              setQuery("");
+              setPicked(e.target.value || null);
+            }}
           >
             {(styles ?? []).map((s) => (
               <option key={s.selfId} value={s.selfId}>
@@ -656,12 +723,14 @@ export function StyleOptionsPanel() {
         </CockpitRow>
         {address ? (
           <>
-            <PropertyField
-              path="name"
-              label={strings.t(M.name)}
-              targets={targets}
-              schemaKind={address}
-            />
+            <StagedStyleModel address={address} start={start}>
+              <PropertyField
+                path="name"
+                label={strings.t(M.name)}
+                targets={targets}
+                schemaKind={address}
+              />
+            </StagedStyleModel>
             <CockpitRow label={strings.t(M.basedOn)}>
               {/* Engine ADR 1018 — Based on is editable: one
                   `setStyleBasedOn`, one undo step; the engine refuses a
@@ -703,14 +772,95 @@ export function StyleOptionsPanel() {
           </div>
         )}
       </div>
+      {address && draftOpen && (
+        <div data-style-options-draft="">
+          <StyleReviewPanel
+            fields={[]}
+            labelOf={(path) => labelOfPath(allSections, path)}
+          />
+          <DraftLines
+            address={address}
+            sections={allSections}
+            draft={active!.state.status === "open" ? active!.state.draft : []}
+          />
+        </div>
+      )}
+      {address && !draftOpen && (
+        <div
+          className="px-3.5 pb-2 text-[11px]"
+          style={{ color: "var(--pg-muted-fg)" }}
+          data-style-options-staged=""
+        >
+          {strings.t(M.staged)}
+        </div>
+      )}
       {address && (
-        <SchemaSections
-          key={address}
-          targets={targets}
-          sections={sectionsIn(strings, STYLE_SECTIONS[family])}
-          family={family}
-          testId={`style:${family}`}
-        />
+        <div className="flex flex-col gap-1.5 px-3.5 pb-2">
+          <input
+            type="search"
+            value={query}
+            placeholder={strings.t(M.searchSettings)}
+            aria-label={strings.t(M.searchSettings)}
+            data-style-options-search=""
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query !== "") {
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
+            className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+          />
+          <div
+            className="flex flex-wrap gap-1"
+            role="group"
+            aria-label={strings.t(M.categories)}
+            data-style-options-categories=""
+          >
+            {allSections.map((section) => {
+              const on =
+                normalizeSearch(query) === normalizeSearch(section.title);
+              return (
+                <button
+                  key={section.title}
+                  type="button"
+                  aria-pressed={on}
+                  data-style-options-category={section.title}
+                  onClick={() => setQuery(on ? "" : section.title)}
+                  className="rounded-[4px] border px-1.5 py-0.5 text-[11px]"
+                  style={{
+                    borderColor: on ? "var(--pg-focus)" : "var(--pg-border)",
+                    color: on ? "var(--pg-link)" : "var(--pg-fg)",
+                    background: "transparent",
+                  }}
+                >
+                  {section.title}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {address && shown.length === 0 && (
+        <div
+          className="px-3.5 pb-2 text-xs"
+          style={{ color: "var(--pg-muted-fg)" }}
+          data-style-options-no-match=""
+        >
+          {strings.t(M.noSettings, { query })}
+        </div>
+      )}
+      {address && (
+        <StagedStyleModel address={address} start={start}>
+          <SchemaSections
+            key={address}
+            targets={targets}
+            sections={shown}
+            family={family}
+            more={normalizeSearch(query) === ""}
+            testId={`style:${family}`}
+          />
+        </StagedStyleModel>
       )}
     </div>
   );

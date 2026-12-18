@@ -17,57 +17,121 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// SDK Phase 5 / panel-gallery pass — Fonts panel.
+// Check → Fonts (`paged.fonts`; the brief's 17.07). The faces the text
+// asks for, as the engine resolves them (v91, engine ADR 1389): a face the
+// document lacks is set in a temporary substitute and listed first, under
+// Needs attention, with what stands in for it and how many runs it sets;
+// every other face under Resolved faces. The one remedy the host has is
+// offered: Load face…, which gives the document the missing face's bytes
+// (`registerDocumentFont`) without touching the font name the text asks
+// for; Recheck reads the faces again. An unreadable inventory says so and
+// offers Retry: it never reads as a document without fonts.
 //
-// Gallery shape: All / In use / Missing filter tabs over the
-// fonts-in-use registry. The parse layer doesn't carry a font
-// registry — fonts are referenced from runs + style defaults and the
-// accessor dedups — so "All" ≡ "In use" today.
-//
-// W2.12 — "Missing" is now REAL: it filters on `FontSummary.isMissing`
-// (true when the worker's font registry couldn't resolve the family
-// to face bytes and the renderer substituted a fallback). Each row
-// carries a status dot — green when resolved, red when missing — and
-// the Replace action stays a seam until a substitute-font Operation
-// ships.
+// Not shown: the pages a missing face sets text on and its first use.
+// The engine does not attribute faces to pages in this version; the
+// panel names the runs instead.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
+  CockpitBtn,
+  CockpitSection,
   ListRows,
+  useCanvasClient,
   useCollectionRead,
   type ListRowSpec,
 } from "@paged-media/shell";
 import type { FontSummary } from "@paged-media/client";
-import { LoadFailed, Segment } from "@paged-media/panel-kit";
+import { LoadFailed, Segment, StatusLine } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-type FontFilter = "All" | "In use" | "Missing";
+type FontFilter = "used" | "substituted";
 
 const M = defineMessages("app.fontsPanel", {
   loading: "Loading fonts…",
-  refs: "{count, plural, one {# ref} other {# refs}}",
-  refsSubstituted: "{count, plural, one {# ref} other {# refs}} · substituted",
-  missingBadge: "missing",
-  all: "All",
-  inUse: "In use",
-  missing: "Missing",
+  used: "Used",
+  substituted: "Substituted",
+  find: "Find a family or face",
   empty: "No fonts in use.",
+  noMatch: "No family or face matches “{query}”.",
   loadFailed: "The document's fonts could not be read.",
-  noneMissing: "No missing fonts — every referenced family resolved.",
+  noneSubstituted:
+    "No substituted faces: every face the text asks for resolved.",
+  needsAttention: "Needs attention",
+  resolvedFaces: "Resolved faces",
+  unavailable: "Unavailable",
+  runs: "{count, plural, one {# run} other {# runs}}",
+  uses: "{count, plural, one {# use} other {# uses}}",
+  substitute: "Temporary substitute · {face}",
+  noSubstitute: "No substitute face: the text is not set.",
+  loadFace: "Load face…",
+  recheck: "Recheck",
+  loadNote:
+    "Loading the face keeps the font name the text asks for. Check line endings where the text runs after loading it.",
+  loaded: "{face} loaded.",
+  loadRefused: "{face} could not be loaded: {reason}",
 });
 
 const FILTER_LABEL: Record<FontFilter, string> = {
-  All: M.all,
-  "In use": M.inUse,
-  Missing: M.missing,
+  used: M.used,
+  substituted: M.substituted,
 };
+
+/** One face the text asks for. */
+interface Face {
+  family: string;
+  style: string | null;
+  substituted: boolean;
+  substitute: string | null;
+  /** Runs set in it; null when only the family's reference count is
+   *  known. */
+  runs: number | null;
+  references: number;
+}
+
+const faceName = (family: string, style: string | null) =>
+  style ? `${family} ${style}` : family;
+
+/** Each family's faces; a family without face facts is one face. */
+function facesOf(fonts: readonly FontSummary[]): Face[] {
+  return fonts.flatMap((f): Face[] =>
+    f.faces && f.faces.length > 0
+      ? f.faces.map((r) => ({
+          family: f.family,
+          style: r.requestedStyle,
+          substituted: r.substituted,
+          substitute: r.resolvedFamily
+            ? faceName(r.resolvedFamily, r.resolvedStyle)
+            : null,
+          runs: r.runs,
+          references: f.referenceCount,
+        }))
+      : [
+          {
+            family: f.family,
+            style: null,
+            substituted: f.isMissing === true,
+            substitute: null,
+            runs: null,
+            references: f.referenceCount,
+          },
+        ],
+  );
+}
 
 export function FontsPanel() {
   const strings = useStrings();
+  const client = useCanvasClient();
   const read = useCollectionRead<FontSummary>("fonts");
   const items = read.items;
-  const [filter, setFilter] = useState<FontFilter>("All");
+  const [filter, setFilter] = useState<FontFilter>("used");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState<Face | null>(null);
+  const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(
+    null,
+  );
+  const fileRef = useRef<HTMLInputElement>(null);
+
   // A read that failed is no empty list: "No fonts in use" would be false.
   if (read.error !== null) {
     return (
@@ -91,30 +155,114 @@ export function FontsPanel() {
     );
   }
 
-  const missingCount = items.filter((f) => f.isMissing).length;
-  const filtered =
-    filter === "Missing" ? items.filter((f) => f.isMissing) : items;
+  const faces = facesOf(items);
+  const needle = query.trim().toLowerCase();
+  const found = needle
+    ? faces.filter((f) =>
+        faceName(f.family, f.style).toLowerCase().includes(needle),
+      )
+    : faces;
+  const missing = found.filter((f) => f.substituted);
+  const resolved = filter === "used" ? found.filter((f) => !f.substituted) : [];
+  const substitutedCount = faces.filter((f) => f.substituted).length;
+  const count = (f: Face) =>
+    f.runs !== null
+      ? strings.t(M.runs, { count: f.runs })
+      : strings.t(M.uses, { count: f.references });
 
-  const rows: ListRowSpec[] = filtered.map((f) => ({
-    key: f.family,
-    // The leading dot reads the resolution outcome: green = at least
-    // one style resolved to face bytes, red = substituted fallback.
-    // ("ready" maps to --status-approved in the kit's tone table.)
-    dot: f.isMissing ? "error" : "ready",
+  const onFile = async (file: File) => {
+    const face = loading;
+    if (!face) return;
+    const name = faceName(face.family, face.style);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const reply = await client
+      .registerDocumentFont(face.family, bytes, face.style)
+      .catch((err: unknown) => ({
+        kind: "failed",
+        payload: { error: err instanceof Error ? err.message : String(err) },
+      }));
+    setLoading(null);
+    if (reply.kind === "fontRegistered") {
+      setOutcome({ ok: true, text: strings.t(M.loaded, { face: name }) });
+      read.retry();
+    } else {
+      const error = (reply as { payload?: { error?: unknown } }).payload?.error;
+      setOutcome({
+        ok: false,
+        text: strings.t(M.loadRefused, {
+          face: name,
+          reason: typeof error === "string" ? error : reply.kind,
+        }),
+      });
+    }
+  };
+
+  const missingRows = missing.map((f) => (
+    <div
+      key={`${f.family}|${f.style ?? ""}`}
+      className="flex flex-col gap-1 py-1.5 text-xs"
+      data-font-face-missing={faceName(f.family, f.style)}
+    >
+      <div className="flex items-baseline gap-2">
+        <span
+          aria-hidden
+          className="inline-block h-[7px] w-[7px] shrink-0 rounded-full"
+          style={{ background: "var(--status-error)" }}
+        />
+        <span className="flex-1 font-semibold">
+          {faceName(f.family, f.style)}
+        </span>
+        <span style={{ color: "var(--status-error)" }}>
+          {strings.t(M.unavailable)}
+        </span>
+        <span className="pg-value text-muted-foreground">{count(f)}</span>
+      </div>
+      <div className="pl-[15px] text-muted-foreground" data-font-substitute="">
+        {f.substitute
+          ? strings.t(M.substitute, { face: f.substitute })
+          : strings.t(M.noSubstitute)}
+      </div>
+      <div className="pl-[15px]">
+        <CockpitBtn
+          sm
+          tone="soft"
+          onClick={() => {
+            setOutcome(null);
+            setLoading(f);
+            fileRef.current?.click();
+          }}
+          testId={`font-load-face:${faceName(f.family, f.style)}`}
+        >
+          {strings.t(M.loadFace)}
+        </CockpitBtn>
+      </div>
+    </div>
+  ));
+
+  const resolvedRows: ListRowSpec[] = resolved.map((f) => ({
+    key: `${f.family}|${f.style ?? ""}`,
+    dot: "ready",
     icon: "panel-fonts",
-    primary: f.family,
-    secondary: strings.t(f.isMissing ? M.refsSubstituted : M.refs, {
-      count: f.referenceCount,
-    }),
-    badge: f.isMissing
-      ? { label: strings.t(M.missingBadge), tone: "error" }
-      : undefined,
+    primary: faceName(f.family, f.style),
+    secondary: count(f),
   }));
 
   return (
     <div data-fonts-panel="ready">
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
+        hidden
+        data-font-file=""
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void onFile(file);
+        }}
+      />
       <div className="flex gap-1 px-3 pt-3">
-        {(["All", "In use", "Missing"] as FontFilter[]).map((f) => (
+        {(["used", "substituted"] as FontFilter[]).map((f) => (
           <Segment
             key={f}
             pressed={filter === f}
@@ -130,33 +278,95 @@ export function FontsPanel() {
             }}
           >
             {strings.t(FILTER_LABEL[f])}
-            {f === "Missing" && missingCount > 0 && (
+            {f === "substituted" && substitutedCount > 0 && (
               <span
                 data-missing-count
                 className="text-[9.5px] font-semibold"
                 style={{ color: "var(--status-error)" }}
               >
-                {missingCount}
+                {substitutedCount}
               </span>
             )}
           </Segment>
         ))}
       </div>
+      {items.length > 0 && (
+        <div className="px-3 pt-2">
+          <input
+            type="search"
+            className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
+            placeholder={strings.t(M.find)}
+            aria-label={strings.t(M.find)}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            data-font-find=""
+          />
+        </div>
+      )}
       {items.length === 0 ? (
         <div className="p-3 text-xs text-muted-foreground" data-empty-fonts>
           {strings.t(M.empty)}
         </div>
-      ) : filter === "Missing" && missingCount === 0 ? (
-        <div
-          className="p-3 text-xs text-muted-foreground italic"
-          data-fonts-missing-empty
-        >
-          {strings.t(M.noneMissing)}
+      ) : found.length === 0 ? (
+        <div className="p-3 text-xs text-muted-foreground" data-font-no-match>
+          {strings.t(M.noMatch, { query })}
         </div>
       ) : (
-        <div data-font-list>
-          <ListRows rows={rows} />
-        </div>
+        <>
+          {missing.length > 0 && (
+            <CockpitSection title={strings.t(M.needsAttention)}>
+              <div data-fonts-needs-attention="">
+                {missingRows}
+                <div className="py-1 text-xs text-muted-foreground">
+                  {strings.t(M.loadNote)}
+                </div>
+                {outcome && (
+                  <StatusLine
+                    tone={outcome.ok ? "ok" : "error"}
+                    attr="data-font-load-outcome"
+                  >
+                    {outcome.text}
+                  </StatusLine>
+                )}
+                <div className="pb-2">
+                  <CockpitBtn
+                    sm
+                    tone="soft"
+                    onClick={read.retry}
+                    testId="fonts-recheck"
+                  >
+                    {strings.t(M.recheck)}
+                  </CockpitBtn>
+                </div>
+              </div>
+            </CockpitSection>
+          )}
+          {filter === "substituted" && missing.length === 0 && (
+            <div
+              className="p-3 text-xs text-muted-foreground"
+              data-fonts-missing-empty
+            >
+              {strings.t(M.noneSubstituted)}
+            </div>
+          )}
+          {missing.length === 0 && outcome && (
+            <div className="px-3">
+              <StatusLine
+                tone={outcome.ok ? "ok" : "error"}
+                attr="data-font-load-outcome"
+              >
+                {outcome.text}
+              </StatusLine>
+            </div>
+          )}
+          {resolvedRows.length > 0 && (
+            <CockpitSection title={strings.t(M.resolvedFaces)}>
+              <div data-font-list>
+                <ListRows rows={resolvedRows} />
+              </div>
+            </CockpitSection>
+          )}
+        </>
       )}
     </div>
   );

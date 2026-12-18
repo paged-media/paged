@@ -31,6 +31,7 @@ import {
   windowMenuGroup,
   windowMenuItem,
 } from "../../../src/shell/registration/window-menu";
+import { buildPanelToggleCommands } from "../../../src/state/commands/built-in-commands";
 
 const panel = (
   id: string,
@@ -195,5 +196,20 @@ describe("windowMenuItem", () => {
     expect(offered("paged.sheet.grid", editorIn(null, contexts))).toBe(true);
     // A panel no context claims is offered everywhere.
     expect(offered("paged.layers", editorIn("sheet", contexts))).toBe(true);
+  });
+});
+
+// Direct Layout PN-2: a panel that absorbed retired ones keeps their names
+// as aliases, carried by its show command's keywords, so the command
+// palette and the panel picker find it by an old name.
+describe("a merged panel's aliases", () => {
+  test("ride the show command as keywords; a panel without aliases has none", () => {
+    const [show] = buildPanelToggleCommands(
+      panel("paged.pages", "Pages", { aliases: ["Page list", "Spreads"] }),
+    );
+    expect(show.id).toBe("paged.panel.show.paged.pages");
+    expect(show.keywords).toBe("Page list, Spreads");
+    const [plain] = buildPanelToggleCommands(panel("paged.layers", "Layers"));
+    expect(plain.keywords).toBeUndefined();
   });
 });

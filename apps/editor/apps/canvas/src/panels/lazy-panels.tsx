@@ -364,3 +364,112 @@ export function InfoPanel() {
     </Deferred>
   );
 }
+
+const Conditions = lazy(() =>
+  import("./type/conditions-panel").then((m) => ({
+    default: m.ConditionsPanel,
+  })),
+);
+export function ConditionsPanel() {
+  return (
+    <Deferred>
+      <Conditions />
+    </Deferred>
+  );
+}
+
+const ConditionSets = lazy(() =>
+  import("./type/condition-sets-panel").then((m) => ({
+    default: m.ConditionSetsPanel,
+  })),
+);
+export function ConditionSetsPanel() {
+  return (
+    <Deferred>
+      <ConditionSets />
+    </Deferred>
+  );
+}
+
+const TextFrameOptions = lazy(() =>
+  import("./type/text-frame-options-panel").then((m) => ({
+    default: m.TextFrameOptionsPanel,
+  })),
+);
+export function TextFrameOptionsPanel() {
+  return (
+    <Deferred>
+      <TextFrameOptions />
+    </Deferred>
+  );
+}
+
+const ConditionOptions = lazy(() =>
+  import("./type/condition-details").then((m) => ({
+    default: m.ConditionOptionsPanel,
+  })),
+);
+export function ConditionOptionsPanel() {
+  return (
+    <Deferred>
+      <ConditionOptions />
+    </Deferred>
+  );
+}
+
+const NumberingListOptions = lazy(() =>
+  import("./type/named-lists").then((m) => ({
+    default: m.NumberingListOptionsPanel,
+  })),
+);
+export function NumberingListOptionsPanel() {
+  return (
+    <Deferred>
+      <NumberingListOptions />
+    </Deferred>
+  );
+}
+
+const Fonts = lazy(() =>
+  import("./type/fonts-panel").then((m) => ({ default: m.FontsPanel })),
+);
+export function FontsPanel() {
+  return (
+    <Deferred>
+      <Fonts />
+    </Deferred>
+  );
+}
+
+const Glyphs = lazy(() =>
+  import("./type/glyphs-panel").then((m) => ({ default: m.GlyphsPanel })),
+);
+export function GlyphsPanel() {
+  return (
+    <Deferred>
+      <Glyphs />
+    </Deferred>
+  );
+}
+
+const Index = lazy(() =>
+  import("./type/index-panel").then((m) => ({ default: m.IndexPanel })),
+);
+export function IndexPanel() {
+  return (
+    <Deferred>
+      <Index />
+    </Deferred>
+  );
+}
+
+const Tabs = lazy(() =>
+  import("./type/tabs-panel").then((m) => ({ default: m.TabsPanel })),
+);
+export function TabsPanel() {
+  return (
+    <Deferred>
+      <Tabs />
+    </Deferred>
+  );
+}

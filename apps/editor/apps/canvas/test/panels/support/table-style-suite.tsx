@@ -17,10 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Cell Styles and Table Styles share one shape: a read-only list of the
-// family's styles with the applied select as a disabled seam (applying
-// lives in the Table panel), an "Options…" per row, Delete per row
-// through the typed core command, and New through the typed core command
+// Cell Styles and Table Styles share one shape: a list of the family's
+// styles that applies to the selected cell or table (and says what to
+// select without one; no disabled seam), an "Options…" per row, Delete
+// per row through the typed core command, and New through the typed core command
 // form. Each panel's file calls this with its family and a `tag` holding
 // its literal `covers()` (the panel and the two core commands).
 
@@ -34,7 +34,7 @@ import { CoreCommandDialog } from "../../../src/commands/core-command-dialog";
 import { StyleOptionsPanel } from "../../../src/panels/styles/style-options-panel";
 import { richScene, type RichScene } from "../fixtures";
 import { mountPanel, type PanelHarness } from "../harness";
-import { applySelect, rowsByName, runCoreCommand } from "./styles";
+import { rowsByName, runCoreCommand } from "./styles";
 
 type H = PanelHarness<RichScene>;
 
@@ -109,16 +109,19 @@ export function tableStyleSuite(c: TableStyleCase): void {
       );
     });
 
-    test("the applied select is a disabled seam that sends nothing (apply lives in the Table panel)", async () => {
+    test("no disabled seam: without a cell selected nothing offers to apply, and the panel says what to select", async () => {
       c.tag();
       const h = await mount();
       await h.select([h.scene.tableFrame]);
-      const select = applySelect(h);
-      expect(select.disabled).toBe(true);
-      const from = h.mark();
-      await h.user.click(select);
-      await h.settle();
-      expect(h.mutations(from)).toEqual([]);
+      expect(h.root.querySelector("[data-apply-select]")).toBeNull();
+      expect(
+        h.root.querySelector(
+          `[data-apply-${c.family}-style], button[disabled][data-style-id]`,
+        ),
+      ).toBeNull();
+      expect(
+        h.root.querySelector(`[data-${c.family}-style-target]`)?.textContent,
+      ).toContain("Select a table cell");
     });
   });
 

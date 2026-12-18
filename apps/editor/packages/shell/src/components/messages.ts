@@ -76,14 +76,11 @@ export const PANEL_STATUS_TEXT = defineMessages("shell.panelStatus", {
 });
 
 export const APPLY_LIST = defineMessages("shell.applyList", {
-  appliedStyle: "Applied style",
-  mixed: "(Mixed)",
-  none: "[None]",
-  clearOverride: "Clear override — awaiting engine support",
+  mixed: "The selection has more than one style.",
   next: "Next:",
-  overrides: "Overrides",
+  overrides: "Local differences from the style",
   newStyle: "New style",
-  redefineStyle: "Redefine style from selection — awaiting engine support",
+  redefineFromSelection: "Redefine style from selection…",
   deleteStyle: "Delete style",
 });
 

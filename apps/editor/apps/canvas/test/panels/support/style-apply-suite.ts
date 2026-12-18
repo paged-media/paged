@@ -32,14 +32,7 @@ import { cockpitActionsOf } from "@paged-media/shell";
 import { StyleOptionsPanel } from "../../../src/panels/styles/style-options-panel";
 import { richScene, type RichScene } from "../fixtures";
 import { mountPanel, type PanelHarness } from "../harness";
-import {
-  applyAction,
-  applyItem,
-  appliedItem,
-  applySelect,
-  optionLabels,
-  rowsByName,
-} from "./styles";
+import { applyAction, applyItem, appliedItem, rowsByName } from "./styles";
 
 type H = PanelHarness<RichScene>;
 
@@ -86,35 +79,34 @@ export function styleApplySuite(c: StyleApplyCase): void {
       c.tag();
       const h = await mountPanel(c.panel, { id: c.id, document: "none" });
       expect(h.root.querySelectorAll("[data-apply-item]")).toHaveLength(0);
-      expect(applySelect(h).disabled).toBe(true);
-      expect(applyAction(h, "delete").disabled).toBe(true);
+      // Delete is left out, never shown disabled (ADR 1248, DL-D6).
+      expect(h.root.querySelector('[data-apply-action="delete"]')).toBeNull();
       expect(h.engine.errors).toEqual([]);
     });
 
     test("nothing selected: the styles are listed by display name, none can be applied", async () => {
       c.tag();
       const h = await mount();
-      const labels = optionLabels(applySelect(h));
-      expect(labels[0]).toBe("[None]");
+      const rows = [
+        ...h.root.querySelectorAll<HTMLButtonElement>("[data-apply-item]"),
+      ];
+      const labels = rows.map((r) => r.textContent ?? "");
       expect(labels).toContain(c.rootLabel);
       expect(labels.some((l) => l.startsWith("$ID/"))).toBe(false);
-      expect(applySelect(h).disabled).toBe(true);
-      for (const row of h.root.querySelectorAll<HTMLButtonElement>(
-        "[data-apply-item]",
-      )) {
-        expect(row.disabled).toBe(true);
-      }
+      for (const row of rows) expect(row.disabled).toBe(true);
       expect(applyAction(h, "new").disabled).toBe(false);
-      expect(applyAction(h, "delete").disabled).toBe(true);
+      expect(h.root.querySelector('[data-apply-action="delete"]')).toBeNull();
     });
 
     test("with a target: the rows apply, and the applied style is marked", async () => {
       c.tag();
       const h = await mount();
-      await target(c, h);
-      expect(applySelect(h).disabled).toBe(false);
+      const address = await target(c, h);
       expect(applyItem(h, c.styleOf(h.scene)).disabled).toBe(false);
-      expect(appliedItem(h)).toBe(applySelect(h).value || null);
+      const applied = (await h.get(address, c.path)) as {
+        value?: string;
+      } | null;
+      expect(appliedItem(h)).toBe(applied?.value || null);
     });
   });
 
@@ -141,27 +133,28 @@ export function styleApplySuite(c: StyleApplyCase): void {
         value: style,
       });
       expect(appliedItem(h)).toBe(style);
-      expect(applySelect(h).value).toBe(style);
     });
 
-    test("the applied select applies the chosen style the same way", async () => {
+    test("the search narrows the list to the styles it matches", async () => {
       c.tag();
       const h = await mount();
-      const address = await target(c, h);
       const style = c.styleOf(h.scene);
-      const from = h.mark();
-      await h.choose(applySelect(h), style);
-      expect(h.mutations(from)).toEqual([
-        {
-          op: "set",
-          args: {
-            address,
-            path: c.path,
-            value: { type: "text", value: style },
-          },
-        },
-      ] as never);
-      expect(appliedItem(h)).toBe(style);
+      const name = applyItem(h, style).textContent ?? "";
+      const search = h.root.querySelector<HTMLInputElement>(
+        "[data-style-search]",
+      )!;
+      const rows = () =>
+        [...h.root.querySelectorAll<HTMLElement>("[data-apply-item]")].map(
+          (r) => r.getAttribute("data-apply-item"),
+        );
+      await h.user.type(search, name);
+      await h.settle();
+      expect(rows()).toContain(style);
+      await h.user.clear(search);
+      await h.user.type(search, "zzqx");
+      await h.settle();
+      expect(rows()).toEqual([]);
+      expect(h.root.querySelector("[data-style-search-empty]")).not.toBeNull();
     });
 
     test("one undo takes the applied style back", async () => {
@@ -206,17 +199,18 @@ export function styleApplySuite(c: StyleApplyCase): void {
       ).toBeNull();
     });
 
-    test("Redefine and Clear override are disabled seams that send nothing", async () => {
+    test("no disabled seams: no Redefine, no Clear override, no applied-style select", async () => {
       c.tag();
       const h = await mount();
       await target(c, h);
-      for (const action of ["redefine", "clear-override"]) {
-        const btn = applyAction(h, action);
-        expect(btn.disabled).toBe(true);
-        const from = h.mark();
-        await h.click(btn);
-        expect(h.mutations(from)).toEqual([]);
-      }
+      for (const action of ["redefine", "clear-override"])
+        expect(
+          h.root.querySelector(`[data-apply-action="${action}"]`),
+        ).toBeNull();
+      expect(h.root.querySelector("[data-apply-select]")).toBeNull();
+      expect(
+        h.root.querySelector("button[disabled][data-apply-action]"),
+      ).toBeNull();
     });
 
     test("Style Options… brings up the Style Options panel on the applied style", async () => {

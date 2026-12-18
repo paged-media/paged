@@ -213,9 +213,12 @@ if (lost.length)
   fail(
     `${lost.length} id(s) left the editor without a deprecation entry in apps/canvas/deprecated-ids.json (PM-0013, amendment 2):\n  ${lost.join("\n  ")}`,
   );
+// An alias that is a live id again (its feature came back) keeps more
+// than its promise: only one that went nowhere is dropped early.
 const dropped = (ledger.deprecated ?? []).filter(
   (d) =>
     !deprecatedIds.has(d.id) &&
+    !byId.has(d.id) &&
     compare(building, release(d.removeIn, `feature-ids.json ${d.id}`)) < 0,
 );
 if (dropped.length)

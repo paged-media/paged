@@ -560,7 +560,12 @@ test.describe("E2E paragraph flow (protocol 64) — Paragraph panel", () => {
     await sandwich(page, {
       at: P0,
       apply: async () => {
-        await fillClusterMetric(page, PARA, "Space after", 12);
+        await fillClusterMetric(
+          page,
+          `${PARA} [data-section="Span columns"]`,
+          "Space after",
+          12,
+        );
       },
       expectModel: async () => {
         expect(
@@ -601,7 +606,12 @@ test.describe("E2E paragraph flow (protocol 64) — Paragraph panel", () => {
     await sandwich(page, {
       at: P1,
       apply: async () => {
-        await fillClusterMetric(page, PARA, "Space before", 18);
+        await fillClusterMetric(
+          page,
+          `${PARA} [data-section="Span columns"]`,
+          "Space before",
+          18,
+        );
       },
       expectModel: async () => {
         expect(

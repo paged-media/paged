@@ -78,6 +78,7 @@
 
 export {
   INSERT_DIAGNOSTIC_SOURCE,
+  PAGED_INSERT_APPEND_PAGE,
   PAGED_INSERT_DELETE_PAGE,
   PAGED_INSERT_ELLIPSE,
   PAGED_INSERT_FACING_PAGES,
@@ -139,8 +140,10 @@ export {
 export {
   addPage,
   addPageAfter,
+  appendPage,
   deleteCurrentPage,
   facingOf,
+  insertOptionsOf,
   setFacingPages,
 } from "./pages";
 export { type InsertCommandHandlers, buildInsertCommands } from "./commands";

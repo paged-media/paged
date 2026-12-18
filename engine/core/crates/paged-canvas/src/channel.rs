@@ -40,7 +40,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::model::{DocumentHandle, DocumentStats};
 
 mod export_wire;
-pub use export_wire::ExportPdfWireOptions;
+pub use export_wire::{ExportPdfWireOptions, ExportedLinkWire};
 mod story_grow;
 pub use story_grow::StoryGrowRule;
 pub mod protocol_history;
@@ -75,7 +75,7 @@ export type WorkerToMain = WorkerToMainKind & {
 /// loud than to silently desync.
 ///
 /// What each bump changed: [`protocol_history`].
-pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(91);
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(92);
 
 mod idml_losses;
 use idml_losses::read_idml_losses;
@@ -240,28 +240,6 @@ impl From<crate::model::UndoLogEntry> for UndoLogEntryWire {
             key: e.label.key,
         }
     }
-}
-
-/// Concept 3 — PDF export options as the dialog sends them. Every
-/// field is optional/defaulted so the wire stays forward-compatible;
-/// the worker maps it onto `paged_export_pdf::ExportOptions`.
-/// One file an IDML export's image links point at — the wire form of
-/// `idml_export::ExportedLink` (see `IdmlExported.links`).
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct ExportedLinkWire {
-    /// The basename the `<Link>` was written with (decoded: the name on
-    /// disk).
-    pub file_name: String,
-    /// The URI the model held for the asset — empty for an image that
-    /// existed only as bytes (its name was minted from the frame id).
-    pub source_uri: String,
-    /// Whether `bytes` carries the image's encoded file. `false` for a
-    /// link-only frame: the host copies the file from `source_uri`.
-    pub has_bytes: bool,
-    #[tsify(type = "number[]")]
-    pub bytes: ByteBuf,
 }
 
 /// panels.md gap 20 — one structured PDF-export preflight finding for
@@ -1460,6 +1438,9 @@ pub enum MainToWorkerKind {
     /// closed and a later `ComposeNext` has nothing to compose. A load that
     /// finished, or no load, is left alone. Reply: `LoadCancelled`.
     CancelLoad,
+    /// v92 (engine ADR 1392) — the package of the open document, every
+    /// file by its path and the report. A read. Reply: `PackagePlan`.
+    RequestPackagePlan(Box<crate::package_plan::PackagePlanQuery>),
 }
 
 /// Which runtime budget a script exhausted (B-09 / W-08). The typed
@@ -2553,6 +2534,8 @@ pub enum WorkerToMainKind {
         cancelled: bool,
         doc_id: Option<String>,
     },
+    /// v92 (engine ADR 1392) — `RequestPackagePlan` reply.
+    PackagePlan(Box<crate::package_plan::PackagePlan>),
 }
 
 impl From<crate::hit::HitTestResult> for HitResult {

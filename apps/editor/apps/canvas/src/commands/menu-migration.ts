@@ -134,12 +134,7 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "media.paged.slide.command.export",
     "File/Other formats/Export presentation…",
   ),
-  row(
-    "File/Package…",
-    "paged.soon.file-package-",
-    "File/Package for handoff…",
-    { reserved: true },
-  ),
+  row("File/Package…", "paged.file.package", "File/Package for handoff…"),
   row("File/Print…", "paged.file.print", "File/Print…"),
   row(
     "File/Save as template…",
@@ -991,15 +986,17 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
     "paged.panel.show.paged.section-options",
     "Window/Pages and layout/Numbering and section options",
   ),
+  // Page list and Spreads are views of the Pages module (Direct Layout
+  // PN-2; their panel ids are aliases of `paged.pages`).
   row(
     "Window/Object & Layout/Page list",
-    "paged.panel.show.paged.pages-list",
-    "Window/Pages and layout/Page list",
+    "paged.panel.show.paged.pages",
+    "Window/Pages",
   ),
   row(
     "Window/Object & Layout/Spreads",
-    "paged.panel.show.paged.spreads",
-    "Window/Pages and layout/Spreads",
+    "paged.panel.show.paged.pages",
+    "Window/Pages",
   ),
   row(
     "Window/Object & Layout/Align",
@@ -1143,9 +1140,10 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
     "View/Go to object tree",
     { also: ["Window/Document map/Objects"] },
   ),
+  // The Outline is the Document map's Headings (Direct Layout PN-2).
   row(
     "Window/Utilities/Outline",
-    "paged.panel.show.paged.outline",
+    "paged.panel.show.paged.document-map",
     "Window/Document map/Headings",
     { terms: ["Outline", "structure", "headings"] },
   ),
@@ -1342,6 +1340,8 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
   ),
   // Direct Layout 13.11 — Save a working copy; the studies call it "Save a copy…".
   row("File/Save a copy…", "paged.file.saveCopy", "File/Save a copy…"),
+  // Direct Layout 15.01 — the Thumbnails' Append, beside Add page.
+  row("Layout/Append page", "paged.insert.appendPage", "Layout/Append page"),
 ];
 
 /** The whole table: the entries, the details, the group tables' new

@@ -31,8 +31,11 @@
 //
 // The notice stays until the editor is started again, and names the last
 // recovery copy the journal confirmed (time and changes), or says plainly
-// that none could be confirmed (Direct Layout 13.25). Copy report puts what
-// happened on the clipboard for a support request.
+// that none could be confirmed or that this editor keeps none, beside the
+// last save of the session (where, when, which revision): in an embedded
+// editor with no journal that is the host's save, the only copy there is
+// (Direct Layout 13.25). Copy report puts what happened on the clipboard
+// for a support request.
 
 import { useState, useSyncExternalStore } from "react";
 import { useStrings } from "@paged-media/strings";
@@ -46,6 +49,7 @@ import {
   type EditorScope,
 } from "../state/editor-scope";
 import { recoveryPoint } from "../state/recovery";
+import { useSaveState } from "../state/save-status";
 import { ENGINE_FAILURE } from "./messages";
 
 const RESTART = scoped("engineRestart", () => ({
@@ -108,6 +112,7 @@ export function EngineFailureNotice() {
     points.current,
     points.current,
   );
+  const saved = useSaveState().saved;
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   if (!failure) return null;
   const recovery =
@@ -127,6 +132,30 @@ export function EngineFailureNotice() {
             time: time(point.at),
             changes: strings.t(ENGINE_FAILURE.changes, { count: point.edits }),
           });
+  const savedText = (() => {
+    if (!saved) return strings.t(ENGINE_FAILURE.notSaved);
+    const where = saved.where
+      .map((w) =>
+        w.kind === "host"
+          ? strings.t(ENGINE_FAILURE.whereHost)
+          : w.kind === "library"
+            ? strings.t(ENGINE_FAILURE.whereLibrary)
+            : w.kind === "download"
+              ? strings.t(ENGINE_FAILURE.whereDownload, { name: w.name })
+              : w.kind === "file"
+                ? w.name
+                : w.repo,
+      )
+      .join(", ");
+    return saved.revision === null
+      ? strings.t(ENGINE_FAILURE.saved, { where, time: time(saved.at) })
+      : strings.t(ENGINE_FAILURE.savedRevision, {
+          where,
+          time: time(saved.at),
+          revision: saved.revision,
+        });
+  })();
+  const confirmed = typeof point === "object";
   const copyReport = () => {
     const report = [
       strings.t(ENGINE_FAILURE.reportTitle),
@@ -135,6 +164,7 @@ export function EngineFailureNotice() {
       }),
       strings.t(ENGINE_FAILURE.reportError, { message: failure.message }),
       strings.t(ENGINE_FAILURE.reportRecovery, { point: pointText }),
+      strings.t(ENGINE_FAILURE.reportSaved, { saved: savedText }),
       strings.t(ENGINE_FAILURE.reportAgent, {
         agent: typeof navigator === "undefined" ? "" : navigator.userAgent,
       }),
@@ -156,20 +186,22 @@ export function EngineFailureNotice() {
       <span style={{ flex: 1 }}>
         {strings.t(
           recovery?.kind === "reload"
-            ? typeof point === "object"
+            ? confirmed
               ? ENGINE_FAILURE.body
               : ENGINE_FAILURE.bodyNoCopy
             : recovery
-              ? ENGINE_FAILURE.bodyRestart
-              : ENGINE_FAILURE.bodyHost,
+              ? confirmed
+                ? ENGINE_FAILURE.bodyRestart
+                : ENGINE_FAILURE.bodyRestartNoCopy
+              : confirmed
+                ? ENGINE_FAILURE.bodyHost
+                : ENGINE_FAILURE.bodyHostNoCopy,
         )}{" "}
-        <span
-          data-engine-recovery-point={
-            typeof point === "object" ? "confirmed" : point
-          }
-        >
+        <span data-engine-recovery-point={confirmed ? "confirmed" : point}>
           {pointText}
         </span>
+        {" · "}
+        <span data-engine-saved={saved ? "saved" : "none"}>{savedText}</span>
       </span>
       <Button
         size="sm"

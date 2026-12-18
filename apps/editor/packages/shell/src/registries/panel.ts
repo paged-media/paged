@@ -78,6 +78,12 @@ export interface PanelContribution extends Api.PanelContribution {
    *  for it, and search finds it by its title (the Direct Layout brief's
    *  migration of the former Window ▸ Utilities; editor ADR 1248). */
   pointOfUse?: boolean;
+  /** Other names a search finds the panel by: the names of the panels it
+   *  replaced (Direct Layout PN-2; their ids are deprecated aliases of
+   *  this one), in the editor's language. Its show command carries them
+   *  as keywords, so the command palette and the panel picker both find
+   *  "Page list" as Pages. */
+  aliases?: readonly string[];
 }
 
 /** The Window menu's sections, in their order: the direct panels, then a

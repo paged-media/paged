@@ -42,6 +42,8 @@ import {
 
 import {
   addPage,
+  appendPage,
+  insertOptionsOf,
   buildInsertCommands,
   setFacingPages,
   deleteCurrentPage,
@@ -162,7 +164,8 @@ function inserts(
     placeImage: (p, dropped) => placeImage(p, report, dropped),
     // Generate Image has its own suite (panels/generate-image-panel).
     generateImage: () => undefined,
-    newPage: (p) => addPage(p, report),
+    newPage: (p, payload) => addPage(p, report, insertOptionsOf(payload)),
+    appendPage: (p, payload) => appendPage(p, report, insertOptionsOf(payload)),
     facingPages: (p, facing) => setFacingPages(p, report, facing),
   }))
     registry.register(c);
@@ -691,6 +694,16 @@ describe("pages: Add page, Delete page", () => {
     expectOneCommit(h.fake);
   });
 
+  test("Append page inserts after the last page, whatever is in view", async () => {
+    covers("command:paged.insert.appendPage");
+    const h = inserts({ pages: 3, onPage: 0 });
+    await h.invoke("paged.insert.appendPage");
+    expect(h.fake.mutations()).toEqual([
+      { op: "insertPage", args: { afterPageId: "p3", masterId: null } },
+    ]);
+    expectOneCommit(h.fake);
+  });
+
   test("Delete page deletes the page in view", async () => {
     covers("command:paged.insert.deletePage");
     const h = inserts({ pages: 3, onPage: 2 });
@@ -701,10 +714,19 @@ describe("pages: Add page, Delete page", () => {
     expectOneCommit(h.fake);
   });
 
-  test("Delete page refuses the only page, in words", async () => {
+  // Direct Layout 18.18: in a one-page document Delete page is unavailable
+  // (the registry's gate), and a runner reached past it still refuses in
+  // words.
+  test("Delete page is unavailable on the only page, and its runner refuses in words", async () => {
     covers("command:paged.insert.deletePage");
     const h = inserts({ pages: 1 });
-    await h.invoke("paged.insert.deletePage");
+    expect(await h.invoke("paged.insert.deletePage")).toBeUndefined();
+    expect(h.fake.mutations()).toEqual([]);
+    expect(h.reports).toEqual([]);
+    await deleteCurrentPage(
+      h.paged as never,
+      (s, m) => void h.reports.push([s, m]),
+    );
     expect(h.fake.mutations()).toEqual([]);
     expect(h.reports[0]?.[1]).toMatch(
       /^Delete page refused: this is the document's only page/,

@@ -57,10 +57,10 @@ import {
   useOptionalThreading,
 } from "@paged-media/shell";
 import { appCatalogRegistry } from "../catalog-registry";
-import { characterComposition } from "../type/character.composition";
+import { CharacterSection } from "../type/character-panel";
 import { frameFittingComposition } from "../geometry/frame-fitting.composition";
 import { objectTransformComposition } from "../geometry/object-transform.composition";
-import { paragraphComposition } from "../type/paragraph.composition";
+import { ParagraphSection } from "../type/paragraph-panel";
 import { strokeComposition } from "../appearance/stroke.composition";
 import { AnchorPointsSection } from "./anchor-points-section";
 import {
@@ -228,7 +228,8 @@ export function PropertiesPanel() {
         group: "text",
         level: "common",
         title: strings.t(M.sectionCharacter),
-        composition: characterComposition(strings),
+        // The Character panel's own section (Direct Layout 17.02).
+        body: <CharacterSection />,
         keywords: strings.t(M.kwCharacter),
       },
       {
@@ -236,7 +237,8 @@ export function PropertiesPanel() {
         group: "text",
         level: "common",
         title: strings.t(M.sectionParagraph),
-        composition: paragraphComposition(strings),
+        // The Paragraph panel's own section (Direct Layout 17.11).
+        body: <ParagraphSection />,
         keywords: strings.t(M.kwParagraph),
       },
     );

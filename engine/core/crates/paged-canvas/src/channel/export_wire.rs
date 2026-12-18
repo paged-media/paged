@@ -167,3 +167,22 @@ pub struct ExportPdfWireOptions {
     #[serde(default)]
     pub tagged: bool,
 }
+
+/// One file an IDML export's image links point at — the wire form of
+/// `idml_export::ExportedLink` (see `IdmlExported.links`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportedLinkWire {
+    /// The basename the `<Link>` was written with (decoded: the name on
+    /// disk).
+    pub file_name: String,
+    /// The URI the model held for the asset — empty for an image that
+    /// existed only as bytes (its name was minted from the frame id).
+    pub source_uri: String,
+    /// Whether `bytes` carries the image's encoded file. `false` for a
+    /// link-only frame: the host copies the file from `source_uri`.
+    pub has_bytes: bool,
+    #[tsify(type = "number[]")]
+    pub bytes: super::ByteBuf,
+}

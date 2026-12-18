@@ -27,21 +27,37 @@ import {
   DocumentSetupPanel,
   MarginsColumnsPanel,
 } from "./document-setup-panel";
-import { MasterPagesPanel } from "./master-pages-panel";
-import { NavigatorPanel } from "./navigator-panel";
-import { PagesListPanel } from "./pages-list-panel";
-import { SpreadsPanel } from "./spreads-panel";
-import { ArtboardsPanel, VariantsPanel } from "../lazy-panels";
+import {
+  MastersPanel,
+  PagesArtboardsPanel,
+  PagesPanel,
+  PagesVariantsPanel,
+} from "./module/panels";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 
+// Direct Layout PN-2 (ADR 1248): the Pages module is the one page
+// navigation surface. The Page list, Spreads and Outline panels it
+// replaced are retired; their ids are aliases (`deprecated-ids.json`).
 export const PAGES_PANELS = {
   pages: {
     id: "paged.pages",
     get title() {
       return t(M.pages);
     },
-    component: NavigatorPanel,
+    component: PagesPanel,
+    // The panels it replaced, by their names (English and the editor's).
+    get aliases() {
+      return [
+        ...new Set([
+          "Page list",
+          "Spreads",
+          "Thumbnails",
+          t(M.pagesList),
+          t(M.spreads),
+        ]),
+      ];
+    },
     defaultDock: "left",
     defaultGroup: "structure",
   },
@@ -51,6 +67,10 @@ export const PAGES_PANELS = {
       return t(M.documentMap);
     },
     component: DocumentMapPanel,
+    // The Outline panel it replaced: its Structure lens holds the headings.
+    get aliases() {
+      return [...new Set(["Outline", t(M.outline)])];
+    },
     defaultDock: "left",
     defaultGroup: "cockpit",
     icon: "panel-pages",
@@ -73,15 +93,6 @@ export const PAGES_PANELS = {
     defaultDock: "right",
     defaultGroup: "structure",
   },
-  pagesList: {
-    id: "paged.pages-list",
-    get title() {
-      return t(M.pagesList);
-    },
-    component: PagesListPanel,
-    defaultDock: "left",
-    defaultGroup: "structure",
-  },
   // Engine ADR 1011 — pages as artboards placed on the canvas: list,
   // rename, reorder, options, rearrange, export per artboard.
   artboards: {
@@ -89,26 +100,17 @@ export const PAGES_PANELS = {
     get title() {
       return t(M.artboards);
     },
-    component: ArtboardsPanel,
+    component: PagesArtboardsPanel,
     defaultDock: "left",
     defaultGroup: "structure",
     icon: "tool-artboard",
-  },
-  spreads: {
-    id: "paged.spreads",
-    get title() {
-      return t(M.spreads);
-    },
-    component: SpreadsPanel,
-    defaultDock: "left",
-    defaultGroup: "structure",
   },
   masterPages: {
     id: "paged.master-pages",
     get title() {
       return t(M.masterPages);
     },
-    component: MasterPagesPanel,
+    component: MastersPanel,
     defaultDock: "left",
     defaultGroup: "structure",
   },
@@ -118,7 +120,7 @@ export const PAGES_PANELS = {
     get title() {
       return t(M.variants);
     },
-    component: VariantsPanel,
+    component: PagesVariantsPanel,
     defaultDock: "right",
   },
 } satisfies Record<string, PanelContribution>;

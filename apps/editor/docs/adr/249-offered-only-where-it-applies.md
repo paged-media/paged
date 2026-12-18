@@ -56,9 +56,10 @@ use, and an entry that does not apply stays greyed but tells why (its tooltip in
 Amended 2026-12-17: the menus of the brief's chapter 33, see
 [ADR 1248](1248-direct-layout-decisions.md). A row the chapter names whose command does not exist
 yet is not offered as if it did (ADR 207 as amended): no route, no seam that looks enabled. The
-row keeps its old place until its command does: File ▸ Package for handoff… stays out of the
-menus, and Layout ▸ Delete page and Object ▸ Generate image… are the moves the migration table
-still lists (`apps/canvas/src/commands/menu-migration.ts`, `hostMenuMoves`). A context-menu row
+row keeps its old place until its command does: Layout ▸ Delete page and Object ▸ Generate
+image… are the moves the migration table still lists
+(`apps/canvas/src/commands/menu-migration.ts`, `hostMenuMoves`). File ▸ Package… came back once
+its command worked (`paged.file.package`, the Package for handoff dialog of the brief's 13.22). A context-menu row
 whose command is not registered is left out (ADR 232 §1), so a target's menu names only what
 runs. The rows chapter 08 names that wait on engine or editor support are not offered:
 

@@ -1,6 +1,9 @@
 # ADR 315 — Footnotes, destinations, cross-references and index entries are host commands
 
-- **Status:** Accepted 2026-11-11.
+- **Status:** Accepted 2026-11-11. Amended 2026-12-18: the Index panel's form is a topic path, one
+  field per level (Main topic, Subtopic, up to four), and "Mark reference" calls the same
+  `insertReference` over the same door; Generate updates an existing generated index instead of
+  making a second one, see ADR 1248.
 - **Scope:** `apps/canvas/src/reference-commands.ts` (the commands, the Type menu rows, the door
   over the live text selection), the typed twins registered in `apps/canvas/src/app/mount.tsx`, the
   Cross-References and Index panels' forms; the shared insert in `platform/shared/helpers`
