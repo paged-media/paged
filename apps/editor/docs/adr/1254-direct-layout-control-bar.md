@@ -228,3 +228,47 @@ More and its draft, Customize with Fractions, the pin door, the boundary, the ta
 
 Evidence: `apps/canvas/test/control-bar/object-contexts.dom.test.tsx` (DL-09.06, 09.07,
 09.08, 09.09, 09.10, 09.11, 09.12, 09.23, 09.24, 09.26, 09.77).
+
+## Amendment 2026-12-18 (CB-2b: the text contexts)
+
+- **One module per text context.** The host's text controls leave the one contribution list
+  for `apps/canvas/src/control-bar/text/`: a caret or a range (`range.tsx`, with `styles.tsx`,
+  `font.tsx`, `ink.tsx`, `leading.tsx` and the shared `select.tsx`), one text frame and its
+  overset (`frame.tsx`) and a loaded thread (`thread.tsx`), built with the object contexts'
+  builders. The opening bar is `apps/canvas/src/control-bar/opening.tsx`. They register with
+  the host's controls, on demand. The cockpit's one-row bar draws the same paragraph style,
+  character style and family pickers.
+- **Contexts.** `paged.layout.caret` follows `text` at a caret: Next text (the style held
+  for the typing, `useCharacterStyleProperty`) takes the character style's place, which is a
+  range's only. `paged.layout.overset` follows `textFrame` when the frame's story runs past
+  it (the engine's flow facts, `useFrameFlow`). `paged.layout.thread` is the whole bar while
+  a story's out-port is loaded, with `document` after it so Pages stays.
+- **Three readings, kept apart.** A bar field reads unresolved ("…", read-only, nothing
+  written) while its target or value is still being read, Mixed when the runs differ (by
+  the field's read or the provenance read: a range whose runs differ reads null from the
+  engine), and Auto when the value is computed. A local override carries a Local badge that
+  clears that one property (`clearProperty`); the bar's fixed part names every local
+  override however narrow the bar is, and a group shrunk to its label reads its values
+  ("112 / 106 pt").
+- **Leading's bracket.** While leading is focused, an overlay (`paged.layout.baselineBracket`)
+  brackets the two baselines it spaces, from the engine's line evidence, naming the
+  inherited value of a local override.
+- **A missing font** is named as the text asks for it, never as its stand-in, with the face
+  the engine sets it in meanwhile (`FontSummary.faces`) and Review uses (Fonts).
+- **Into a frame's text.** Edit text and the target's Text level put the caret at the start
+  of that frame's own text (`frameTextRange`, shared with the Character panel), not at the
+  story's start.
+- **Opening.** The loading state counts the font alerts of its own load and, while the
+  composition runs, offers `cancelDocumentLoad`: the engine stops (`cancelLoad`) and the
+  editor forgets the document; a step of another document is not the load's.
+- **A loaded thread's destination.** While loaded, the threading controller hit-tests the
+  canvas under the pointer and publishes whether the frame there can take the story (not
+  its source, not one that continues a story, not one with text of its own).
+- **Not built here.** Replacing a missing font waits for the engine's `replace_font` op;
+  Review uses opens Fonts. The engine names no fallback face for a document opened without
+  a default font (`FontFaceResolution.resolvedFamily` is null): the bar then says the
+  fallback is not named. Preview — First spread on the opening bar is not built.
+
+Evidence: `apps/canvas/test/control-bar/text-contexts.dom.test.tsx` (DL-09.13, 09.14, 09.16,
+09.17, 09.18, 09.19, 09.75), `packages/shell/test/stores/document-load-cancel.test.ts`
+(DL-09.02), `packages/shell/test/cockpit/loaded-thread.dom.test.tsx` (DL-09.15).
