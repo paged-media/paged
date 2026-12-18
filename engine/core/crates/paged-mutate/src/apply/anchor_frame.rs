@@ -82,7 +82,7 @@ fn anchored_copy(doc: &Document, node: &NodeId) -> Result<AnchoredFrame, Operati
                 serde_json::to_value(f),
                 AnchoredFrameKind::TextFrame,
                 f.bounds,
-                f.text_wrap.clone(),
+                f.text_wrap,
                 f.inset_spacing,
             )
         }
@@ -109,7 +109,7 @@ fn anchored_copy(doc: &Document, node: &NodeId) -> Result<AnchoredFrame, Operati
                 serde_json::to_value(f),
                 AnchoredFrameKind::Rectangle,
                 f.bounds,
-                f.text_wrap.clone(),
+                f.text_wrap,
                 None,
             )
         }

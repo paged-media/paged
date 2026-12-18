@@ -353,7 +353,7 @@ pub(super) fn apply_set_bookmark_destination(
         }
     };
     let dm = &mut doc.designmap;
-    let old = std::mem::replace(&mut dm.bookmarks[i].destination, Some(target));
+    let old = dm.bookmarks[i].destination.replace(target);
     // The page destination it went to, when nothing else goes there now.
     if let Some(old) = old {
         let used = dm
