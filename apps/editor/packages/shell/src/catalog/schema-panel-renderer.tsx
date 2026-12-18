@@ -70,9 +70,14 @@ import type {
   ListLeafRename,
   ListLeafReorder,
   ListLeafTree,
-} from "./leaves";
+} from "./list-leaf";
 import { CompositionRenderer } from "./render";
 import { resolveGate } from "./schema-gate";
+import { arrangeSections, resolveText, sectionKey } from "./schema-arrange";
+import { SchemaCommandRow } from "./schema-command-row";
+import { hasSchemaTop, SchemaPanelTop } from "./schema-panel-top";
+import { isV2PropertyRow, SchemaPropertyRowV2 } from "./schema-property-v2";
+import { SchemaSectionFrame, type SchemaView } from "./schema-section";
 import type {
   BindingsSurface,
   PanelSchema,
@@ -111,13 +116,25 @@ function toCatalogBinding(b: WidgetValueBinding): Binding {
 /** A schema row → a catalog `CompositionNode`. The widget id is the
  *  catalog id; the value binding (if any) is the node's primary
  *  `"value"` binding. */
-function rowToNode(row: PanelSchemaWidgetRow): CompositionNode {
+function rowToNode(
+  row: PanelSchemaWidgetRow,
+  bindings: BindingsSurface,
+): CompositionNode {
   return {
     catalogId: row.widget,
-    props: { ...(row.props ?? {}) },
+    // v1.3 — a `text` read off a published binding is the leaf's text.
+    props: {
+      ...(row.props ?? {}),
+      ...(row.text !== undefined
+        ? { text: resolveText(row.text, (n) => bindings.get(n)) }
+        : {}),
+    },
     bindings: row.value ? { value: toCatalogBinding(row.value) } : {},
   };
 }
+
+/** The command row's widget id (plugin-api schema v1.3). */
+const COMMAND_WIDGET = "paged.command";
 
 /** The bundle's published bindings as a value that changes with them
  *  (state/live.ts, ADR 229). Every gate below reads through it, so a
@@ -503,10 +520,20 @@ function SchemaListRow({
       }
     : undefined;
 
+  // v1.3 — the action Enter runs: the first whose `primary` gate holds.
+  const primaryIndex = (spec.actions ?? []).findIndex(
+    (a) => a.primary !== undefined && gate(a.primary, bindings),
+  );
+  const primaryAction =
+    primaryIndex >= 0 ? (actions[primaryIndex]?.key ?? null) : null;
+
   const node: CompositionNode = {
     catalogId: row.widget || PAGED_LIST,
     props: {
       ...(row.props ?? {}),
+      ...(spec.search ? { search: spec.search } : {}),
+      ...(spec.filter ? { filter: spec.filter } : {}),
+      ...(primaryAction ? { primaryAction } : {}),
       // The leaf renders exactly the rows the tree says are visible —
       // a collapsed subtree costs no rows, which is what keeps the
       // render window meaningful over a deep tree.
@@ -542,14 +569,34 @@ function SchemaRow({
   // ADR 323 — an object-model property row: the shared PropertyField
   // over host.objects (it owns its disabled chrome).
   if (isPropertyRow(row)) {
+    // v1.3 — a read-only, duration, "never" or thumbnails row.
+    if (isV2PropertyRow(row)) {
+      return (
+        <SchemaPropertyRowV2
+          row={row}
+          bindings={bindings}
+          disabled={!enabled}
+        />
+      );
+    }
     return (
       <SchemaPropertyRow row={row} bindings={bindings} disabled={!enabled} />
+    );
+  }
+  // v1.3 — a command row owns its disabled state (the button's).
+  if (row.widget === COMMAND_WIDGET && row.command) {
+    return (
+      <SchemaCommandRow
+        spec={row.command}
+        bindings={bindings}
+        disabled={!enabled}
+      />
     );
   }
   const rendered = row.list ? (
     <SchemaListRow row={row} bindings={bindings} />
   ) : (
-    <CompositionRenderer composition={rowToNode(row)} />
+    <CompositionRenderer composition={rowToNode(row, bindings)} />
   );
   if (enabled) return rendered;
   // Disabled gate — neutralise pointer + dim. The leaf's own
@@ -567,16 +614,19 @@ function SchemaRow({
 function SchemaSection({
   section,
   bindings,
+  query,
+  view,
 }: {
   section: PanelSchemaSection;
   bindings: BindingsSurface;
+  query: string;
+  view: SchemaView;
 }) {
   if (!gate(section.visible, bindings)) return null;
   // Each row is gated INDIVIDUALLY (its own visible/enabled), so we
   // render rows directly rather than handing them to the catalog
-  // section leaf's own walk — but we wrap them in the same section
-  // chrome the catalog leaf uses (kicker title above a hairline) so a
-  // schema section reads identical to a native one.
+  // section leaf's own walk — inside the section frame (renderer v2): a
+  // kicker title above a hairline, or a disclosure for a collapsible one.
   const rows = section.rows.map((row, i) => (
     <SchemaRow
       key={`${isPropertyRow(row) ? `property:${row.path}` : row.widget}-${i}`}
@@ -584,25 +634,15 @@ function SchemaSection({
       bindings={bindings}
     />
   ));
-  if (section.title === undefined) {
-    return (
-      <div className="flex flex-col gap-[9px]" data-schema-section="">
-        {rows}
-      </div>
-    );
-  }
   return (
-    <div
-      className="-mx-3 border-t border-input px-3 pt-2"
-      data-schema-section={section.title}
+    <SchemaSectionFrame
+      section={section}
+      bindings={bindings}
+      query={query}
+      view={view}
     >
-      <div className="pg-label mb-2">{section.title}</div>
-      {/* `data-schema-rows` + :empty (globals.css) says "nothing to edit"
-          when every row resolved to no target. */}
-      <div className="flex flex-col gap-[9px]" data-schema-rows="">
-        {rows}
-      </div>
-    </div>
+      {rows}
+    </SchemaSectionFrame>
   );
 }
 
@@ -621,10 +661,33 @@ export function SchemaPanelRenderer({
   bindings: BindingsSurface;
 }) {
   const live = useBindingsView(bindings);
+  // v1.3 — the arrangement: changed-first order, the Changed / All view
+  // (it starts on Changed) and the panel search. Panel-local UI state.
+  const [view, setView] = useState<SchemaView>("changed");
+  const [query, setQuery] = useState("");
+  const arranged = arrangeSections(schema.sections, schema.arrange, (n) =>
+    live.get(n),
+  );
   return (
     <div className="flex flex-col gap-[9px] p-3" data-schema-panel={schema.id}>
-      {schema.sections.map((section, i) => (
-        <SchemaSection key={`section-${i}`} section={section} bindings={live} />
+      {hasSchemaTop(schema) && (
+        <SchemaPanelTop
+          schema={schema}
+          bindings={live}
+          view={view}
+          onView={setView}
+          query={query}
+          onQuery={setQuery}
+        />
+      )}
+      {arranged.map(({ section, index }) => (
+        <SchemaSection
+          key={sectionKey(section, index)}
+          section={section}
+          bindings={live}
+          query={query}
+          view={schema.arrange?.views ? view : "all"}
+        />
       ))}
     </div>
   );

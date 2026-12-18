@@ -337,7 +337,8 @@ export function SchemaPropertyRow({
       path={row.path}
       kind={row.kind}
       label={row.label}
-      style={row.style}
+      // A thumbnails row renders through the renderer v2's own field.
+      style={row.style === "thumbnails" ? undefined : row.style}
       options={row.options}
       bindable={row.bindable}
       fields={row.fields}
