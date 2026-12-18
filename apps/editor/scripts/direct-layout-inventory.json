@@ -195,7 +195,7 @@
       "source": "apps/editor/packages/shell/src/chrome/FrameLevelControl.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "FrameLevelControl, prior-tool restore, D-05 explicit Edit image.",
       "delta": "Chooser text + original link. Camera snapshot on entry, restored on exit. \"Return to layout\". Brush-armed entry flag."
     },
@@ -959,7 +959,7 @@
       "source": "modules/draw/packages/draw-bundle/src/edit-context.ts",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`draw-bundle/src/edit-context.ts:51`",
       "delta": "Entry focuses Add Anchor (`toolIds[0]`). Needs an Inspect default."
     },
@@ -1089,7 +1089,7 @@
       "source": "apps/editor/packages/shell/src/state/edit-context-controller.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "image glue `activate.ts:2275`",
       "delta": "Entry arms Brush on purpose. Add Inspect default and say whether exit will commit."
     },
@@ -1232,7 +1232,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/toolbars.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "toolbars.tsx ContentToolbar",
       "delta": "Add Choose story, count, Find, navigation."
     },
@@ -1245,7 +1245,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "toolbars.tsx",
       "delta": "Show the Direct Layout text group as is, plus Story fit."
     },
@@ -1271,7 +1271,7 @@
       "source": "modules/doc/packages/doc-bundle/src/word/review.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "`doc-bundle/src/word/review.tsx` (panel)",
       "delta": "Add a Review bar group."
     },
@@ -1284,7 +1284,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/toolbars.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "toolbars.tsx ReviewToolbar",
       "delta": "Review mode is a placeholder with Soon chips. Add thread navigation, Show pin, Resolve."
     },
@@ -1297,7 +1297,7 @@
       "source": "modules/sheet/packages/sheet-bundle/src/panels/grid-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`sheet-bundle/src/panels/grid-panel.tsx:354`",
       "delta": "Formula bar is only in the panel."
     },
@@ -1310,7 +1310,7 @@
       "source": "modules/sheet/packages/sheet-bundle/src/panels/properties-panel.ts",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`sheet-bundle/src/panels/properties-panel.ts:204`",
       "delta": "Add range format group."
     },
@@ -1323,7 +1323,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/toolbars.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "partial",
+      "status": "done",
       "observed": "toolbars.tsx DataToolbar",
       "delta": "Only one chip."
     },
@@ -1336,7 +1336,7 @@
       "source": "modules/data/packages/data-bundle/src/panels/workspace-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`data-bundle/src/panels/workspace-panel.tsx:105`",
       "delta": "Add record browsing and per-record issues."
     },
@@ -1349,7 +1349,7 @@
       "source": "modules/slide/packages/slide-bundle/src/activate.ts",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`slide-bundle/src/activate.ts:580`",
       "delta": "No group."
     },
@@ -1374,7 +1374,7 @@
       "source": "modules/web/packages/web-bundle/src/panels/web-source-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`web-bundle/src/panels/web-source-panel.tsx`",
       "delta": "Add draft vs saved state, Save."
     },
@@ -1387,7 +1387,7 @@
       "source": "modules/publish/packages/pdf-bundle/src/vectors/import-panel.tsx",
       "track": "MC",
       "phase": "E",
-      "status": "missing",
+      "status": "done",
       "observed": "`pdf-bundle/src/vectors/import-panel.tsx`"
     },
     {
@@ -2828,7 +2828,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ContextExitPrompt.tsx",
       "track": "DG",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`ContextExitPrompt.tsx`; `confirmReplace` resolves contexts first",
       "delta": "List the unfinished adjustments; Escape returns to the exact crop and zoom."
     },
@@ -5306,7 +5306,7 @@
       "chapter": "06",
       "track": "MC",
       "phase": "E",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-R09",

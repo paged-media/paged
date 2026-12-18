@@ -70,6 +70,12 @@ import { operationFeedbackOf } from "../../state/operation-feedback";
 import { useRegistries } from "../../state/registries-context";
 import { useWorkflowMode } from "../../state/workflow-mode-context";
 import { NOTHING_HIDDEN, sameAllocation, type Allocation } from "./allocator";
+import { openAtHome, widenForPanel } from "./panel-home";
+import {
+  restoreTabSnapshot,
+  tabSnapshotOf,
+  type TabSnapshot,
+} from "./tab-snapshot";
 import type { DockSide } from "./composition";
 import {
   activateTab,
@@ -84,7 +90,6 @@ import {
   isNamed,
   isNoMove,
   locate,
-  openTab,
   renameNamedWorkspace,
   resetArrangement,
   saveNamedWorkspace,
@@ -495,7 +500,13 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
       // Opened behind the tab on show (ADR 023's lane): a panel already
       // open stays as it is, a new one joins without being raised.
       if (!raise && locate(ws, id)) return ws;
-      const opened = openTab(ws, id, side);
+      // Extensions ADR 1116: a panel's home names the group it joins, and
+      // its minimum width widens the dock that shows it.
+      const opened = widenForPanel(
+        openAtHome(ws, id, panel.home, side),
+        id,
+        panel.minWidth,
+      );
       if (raise) return opened;
       const at = locate(opened, id);
       const shown = at
@@ -528,6 +539,9 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
   const live = {
     openPanel,
     close,
+    tabSnapshot: () => tabSnapshotOf(workspaceOf(layout, name)),
+    restoreTabs: (snapshot: TabSnapshot) =>
+      change((ws) => restoreTabSnapshot(ws, snapshot), null),
     undo,
     redo,
     lastShown,
@@ -543,6 +557,8 @@ export function DirectLayoutProvider({ children }: PropsWithChildren) {
         openPanel: (id, options) => latest.current.openPanel(id, options),
         closeTab: (id) => latest.current.close(id),
         activeTab: () => latest.current.lastShown,
+        tabSnapshot: () => latest.current.tabSnapshot(),
+        restoreTabs: (snapshot) => latest.current.restoreTabs(snapshot),
       }),
     [scope, latest],
   );

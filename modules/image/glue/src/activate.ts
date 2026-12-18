@@ -100,7 +100,7 @@ import {
   BRUSH_SETTINGS_PANEL_ID,
   makeBrushSettingsPanel,
 } from "./panels/brush-settings-panel";
-import { contextHistory } from "./context-history";
+import { rasterImageContext } from "./raster-context";
 import {
   BRUSH_PRESETS_PANEL_ID,
   makeBrushPresetsPanel,
@@ -2224,54 +2224,17 @@ export function activate(host: BundleHost): BundleHandle {
       })
     : null;
 
-  host.contribute.editContext({
-    // Extensions ADR 1110 — the image's own Transform, Version and Export
-    // (editor ADR 1242's verbs): Free Transform, a snapshot, Export As.
+  // The context that edits a placed picture's pixels, as a draft
+  // (raster-context.ts; extensions ADR 1116). No tool is armed on entry.
+  const raster = rasterImageContext({
+    host,
+    session,
+    label: t(CMD.contextLabel),
     verbs: {
       transform: "media.paged.image.command.freeTransform",
       version: "media.paged.image.command.newSnapshot",
       export: "media.paged.image.command.exportAs",
     },
-    // The Edit menu reads "Undo <step>".
-    undoLabel: () => session.state().history?.undoLabel ?? null,
-    redoLabel: () => session.state().history?.redoLabel ?? null,
-    // Editor ADR 285 — the host's History panel lists the image's own
-    // journal while the context is active (pixel steps, which the
-    // document's timeline does not see), and a click walks it.
-    historySteps: () => contextHistory(session),
-    onDidChangeHistory: (listener: () => void) => {
-      const sub = session.onDidChange(listener);
-      return () => sub.dispose();
-    },
-    type: "rasterImage",
-    entry: "doubleClick",
-    // Extensions ADR 1106 — the breadcrumb's name (F-45); leaving hands
-    // the pixels to the document whichever way (onExit commits), so the
-    // host never asks; and this is the context that edits a placed image's
-    // pixels: the host offers it as a picture frame's explicit "Edit
-    // image" level (D-05).
-    label: t(CMD.contextLabel),
-    exitPolicy: "commit-if-safe",
-    editsPlacedImages: true,
-    // Claimed by OUR OWN METADATA, never by kind. The candidate is a
-    // pure snapshot (id / kind / groupChain / this plugin's envelope)
-    // and cannot be asked "does this rectangle hold placed raster
-    // bytes?" — so matching on kind would claim every rectangle in
-    // the document and steal a gesture that belongs to the host. The
-    // marker is written at ingest (session `stampOwnership`).
-    matches: (c) => c.metadata !== null,
-    // THE SURFACE FOLLOWS THE CONTEXT. Inside a raster frame the
-    // editing surface should be the RASTER one — its tools, its
-    // panel, and (through the binding providers below) its layers.
-    // A context that changes what you are editing without changing
-    // what you are editing it WITH is only half a context.
-    //
-    // This is not a trap: the rail treats a non-context tool as an
-    // EXIT rather than a dead end (ToolRail commits the context, then
-    // activates), so picking the host's pointer walks you back out.
-    // Order matters — `toolIds[0]` is the tool the shell focuses on
-    // entry, and brush is the one a user who just double-clicked an
-    // image almost always wants.
     toolIds: [
       BRUSH_TOOL_ID,
       PENCIL_TOOL_ID,
@@ -2312,60 +2275,20 @@ export function activate(host: BundleHost): BundleHandle {
       RECT_SHAPE_TOOL_ID,
       ...WORKSPACE_TOOL_IDS,
     ],
-    // The context's OWN panel. Deliberately NOT the host panels it
-    // serves (Layers, Character) — naming those here would put host
-    // panel IDs in plugin code, the exact coupling ADR-023 removed
-    // from the value lane, and the host already infers "serves" from
-    // `provides` to decide whether to withhold a raise.
     panelIds: [PANEL_ID],
-    onEnter: (ctx) => {
-      host.log.debug("rasterImage context entered");
+    entered: (id) => {
       workspaceSub.setContextActive(true);
-      // D-05 (editor ADR 1215) — the host's "Edit image" enters this
-      // context on any frame holding a picture, also one this session has
-      // not taken in (no marker of ours yet): take it in now, as Adjust
-      // image does. The host selected the frame before entering.
-      const source = session.sourceElement() as { id?: unknown } | null;
-      const entered = ctx.id as unknown as { id?: unknown };
-      if (source?.id !== entered.id) void session.ingestSelection();
-      taskBar.setEnteredFrame(elementIdOf(ctx.id));
+      taskBar.setEnteredFrame(elementIdOf(id));
     },
-    onExit: () => {
-      host.log.debug("rasterImage context exited");
-      // The selection's task bar is the context's: it goes with it, and
-      // focus in its prompt goes back to the canvas (image ADR 486).
+    left: () => {
+      // The task bar goes with the context (image ADR 486); an open
+      // transform box does not outlive it.
       taskBar.setEnteredFrame(null);
-      // An open transform box does not outlive the context.
       host.transformBox.active()?.cancel();
       workspaceSub.setContextActive(false);
-      // Leaving the image hands its edits to the document.
-      if (session.state().uncommitted) void session.commitToDocument();
-    },
-    onCommit: () => {
-      if (session.state().uncommitted) void session.commitToDocument();
-    },
-    // HOST UNDO (ADR 012, the in-context tier). While the context is
-    // active, Cmd+Z / Shift+Cmd+Z and Edit ▸ Undo/Redo step the image's
-    // OWN journal instead of the document's — the document has not
-    // changed, the pixels have. The host does NOT fall through to the
-    // document's undo mid-session (ADR 012: the boundary is entering
-    // and leaving the context), so `onCanUndo` answering false greys
-    // Undo out rather than reaching the document; leaving the image
-    // (which commits it) is what hands undo back. The step itself is
-    // async (a recomposite); the hook only has to say it took it.
-    onCanUndo: () => session.state().history?.canUndo ?? false,
-    onCanRedo: () => session.state().history?.canRedo ?? false,
-    onUndo: () => {
-      if (!session.state().history?.canUndo) return false;
-      void session.undo();
-      return true;
-    },
-    onRedo: () => {
-      if (!session.state().history?.canRedo) return false;
-      void session.redo();
-      return true;
     },
   });
+  host.contribute.editContext(raster.contribution);
 
   // Image ADR 487 — what the next edit changes, beside the tool in hand
   // in the context toolbar: pixels, the mask, or a non-destructive layer.
@@ -2493,6 +2416,7 @@ export function activate(host: BundleHost): BundleHandle {
       objectModel.objects.dispose();
       providerInvalidate?.dispose();
       willSave?.dispose();
+      raster.subscription.dispose();
       toolSettingsSub?.dispose();
       retouchSettingsSub?.dispose();
       menuSub.dispose();

@@ -69,6 +69,8 @@ import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
 import { boundaryNear, cellRect, rangeRect, trackAt } from "./grid-geometry";
 import { DataCards } from "./data-cards";
 import { EditCellsStrip } from "./edit-cells-strip";
+import { formulaShown } from "./formula-shown";
+import { onExpandRequest } from "../bar/expand-request";
 import { SURFACE } from "../messages";
 import { useStrings } from "@paged-media/strings";
 import { usePictureImages } from "./picture-images";
@@ -1962,6 +1964,12 @@ function SheetBarView({
     if (el && document.activeElement !== el && el.value !== view.input)
       el.value = view.input;
   }, [view.input]);
+  // The control bar's Expand grid (Direct Layout 09.63) asks for this ⤢.
+  const present = props.requestPresentation;
+  useEffect(
+    () => onExpandRequest(session, () => present("fullscreen")),
+    [session, present],
+  );
 
   const bar: CSSProperties = {
     display: "flex",
@@ -2221,18 +2229,6 @@ function SheetBarView({
       ) : null}
     </div>
   );
-}
-
-/** The bar's formula: the cell's input, or nothing for a hidden formula on
- *  a protected sheet (sheet ADR 517). */
-function formulaShown(
-  session: FrameSurfaceSession,
-  row: number,
-  col: number,
-): string {
-  const p = session.cellProtectionAt(row, col);
-  if (p?.sheetProtected && p.formulaHidden) return "";
-  return session.cellInputAt(row, col);
 }
 
 /** The header text of the column the filter menu is open on. */

@@ -220,7 +220,10 @@ fn a_spot_set_to_convert_to_process_lands_on_the_process_plates() {
     // Its own plate by default; the process plates stay blank.
     let own = InkRouting::default();
     assert_eq!(plates_of_list(&list, &own).len(), 5);
-    let g = raster(&list, &view(&[gold.clone()], PlateMode::Gray, own.clone()));
+    let g = raster(
+        &list,
+        &view(std::slice::from_ref(&gold), PlateMode::Gray, own.clone()),
+    );
     assert!(near(tint(&g, 20, 20), 1.0), "on the Gold plate");
     let y = raster(&list, &view(&[Plate::Yellow], PlateMode::Gray, own));
     assert!(near(tint(&y, 20, 20), 0.0), "not on yellow");

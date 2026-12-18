@@ -57,6 +57,7 @@ export {
 export {
   BAR_CONTEXT,
   LAYOUT_CONTEXT,
+  modeContext,
   resolveBarContexts,
   toolContext,
   useBarContexts,

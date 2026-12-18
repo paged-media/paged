@@ -403,7 +403,34 @@ export interface PanelContribution {
    *  command, so the command palette and the panel picker find the panel
    *  by them. Additive: older editors ignore it. */
   aliases?: readonly string[];
+  /** Extensions ADR 1116 (Direct Layout C3) — the edit-context types this
+   *  panel serves. Entering one opens it, shown where the user already has
+   *  it (a pinned tab is revealed, never duplicated), else as a temporary
+   *  tab in its {@link home}; leaving closes a temporary tab the user did
+   *  not pin. Absent ⇒ no context opens it. */
+  contexts?: readonly string[];
+  /** Extensions ADR 1116 — where the panel lives when the host opens it:
+   *  a place the HOST owns and arranges (ADR 023/024), named by its role,
+   *  never by a host panel or group id. Absent ⇒ `defaultDock` decides. */
+  home?: PanelHome;
+  /** Extensions ADR 1116 — among the panels a context opens at once, the
+   *  one with the highest priority is shown; the others open behind it.
+   *  Absent ⇒ 0. */
+  priority?: number;
+  /** Extensions ADR 1116 — the narrowest width the panel is usable at, in
+   *  CSS px. A host that sizes its docks widens the dock that shows the
+   *  panel to it where the window has room; it never narrows a dock for
+   *  it. Absent ⇒ any width. */
+  minWidth?: number;
 }
+
+/** Extensions ADR 1116 — the host-owned homes of a panel
+ *  ({@link PanelContribution.home}): `pages` (pages and masters),
+ *  `structure` (layers and stories), `styles` (styles and libraries),
+ *  `properties` (the selection's own settings), `paint` (swatches, colour
+ *  and stroke) and `output` (checks, links and data). */
+export type PanelHome =
+  "pages" | "structure" | "styles" | "properties" | "paint" | "output";
 
 // ------------------------------------------------------------- overlays
 

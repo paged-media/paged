@@ -424,6 +424,32 @@ export const REVIEW = defineMessages("doc.review", {
     "Reject {count, plural, one {the # change} other {all # changes}} in the document",
 });
 
+/** Doc ADR 613, amendment (Direct Layout 09.60, 09.61) — the Word bar's
+ *  groups inside a Word document: Review, Save and Return. */
+export const WORD_BAR = defineMessages("doc.bar", {
+  on: "On",
+  off: "Off",
+  change: "Change",
+  changeOf: "{index} of {count}",
+  noChange: "None",
+  navigate: "Navigate",
+  decision: "Decision",
+  alternative: "Alternative",
+  bulk: "By author",
+  decideAll: "Decide {count, plural, one {# change} other {# changes}}…",
+  cancel: "Cancel",
+  save: "Save",
+  exportWord: "Export Word file…",
+  saveRoute:
+    "Save keeps your edits in the publication. Export Word file writes them into the original .docx: only the edited paragraphs change, every other part stays as it was.",
+  exportFailed: "The Word file was not written",
+  returnLabel: "Return",
+  layout: "Layout",
+  returnTitle: "Leave the Word document and return to the layout",
+  returnOpen:
+    "This Word document is the whole document: there is no layout to return to.",
+});
+
 /** Doc ADR 630 — the Story view and the Story Map. */
 export const STORY = defineMessages("doc.story", {
   viewTitle: "Story view",

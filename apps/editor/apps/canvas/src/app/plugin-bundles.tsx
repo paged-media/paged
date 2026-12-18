@@ -305,8 +305,8 @@ export function PluginBundles() {
       },
       // Extensions ADR 348 amendment 4: the list row the focus returns to.
       panelFocus: (panelId, focus) => requestListFocus(scope, panelId, focus),
-      enterEditContext: (type, elementId) =>
-        enterContextRef.current(type, elementId),
+      enterEditContext: (type, elementId, options) =>
+        enterContextRef.current(type, elementId, options),
       exitEditContext: (type, opts) =>
         exitEditContextAsked(scope, () => liveExitStack(), type, opts),
       widgets: {

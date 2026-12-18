@@ -396,6 +396,12 @@ export function createEditorHostOptions(
     // Extensions ADR 1106 — the shell leaves a context through one exit
     // resolver that reads its `exitPolicy` (state/context-exit.ts).
     editContextExitPolicy: true,
+    // Extensions ADR 1116 — the store applies a draft and keeps it on a
+    // failed apply, the question offers its copy and lists its pending
+    // work (state/edit-context-store.ts); the controller starts a context
+    // by its `entryMode` and arms a requested tool.
+    editContextDraft: true,
+    editContextEntryMode: true,
   };
   return {
     shared,

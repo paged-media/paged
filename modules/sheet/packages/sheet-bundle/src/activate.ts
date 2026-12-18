@@ -37,6 +37,7 @@ import type {
   ContentWheelEvent,
 } from "@paged-media/plugin-api";
 import { contributeMenu } from "./menu";
+import { contributeSheetBar } from "./bar/sheet-bar";
 import {
   contributePanel,
   contributeSchemaPanel,
@@ -926,6 +927,8 @@ export function activate(host: BundleHost): BundleHandle {
   // F1 — the menu bar. Before plugin-api 0.2.33 there was no menu door,
   // so every command in this bundle lived behind Cmd+K and nowhere else.
   const menuSub = contributeMenu(host);
+  // Direct Layout 09.63, 09.64 — the bar of the entered frame's cells.
+  const disposeBar = contributeSheetBar(host, session, GRID_PANEL_ID);
 
   return {
     dispose() {
@@ -935,6 +938,7 @@ export function activate(host: BundleHost): BundleHandle {
       swatchesProviderHandle = null;
       textProviderHandle?.dispose();
       menuSub.dispose();
+      disposeBar();
       commentAnchorSub?.dispose();
       textProviderHandle = null;
       documentOpenedSub.dispose();

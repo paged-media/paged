@@ -344,3 +344,10 @@ uniform: double-click the frame.
 The editor's structural copy of the contribution type still accepts `entry: "command"`
 (`packages/shell/src/registries/edit-context.ts:70`); the double-click router skips any other
 value (`:274`), and that is the only place the editor's source reads the field.
+
+## Amendment 2026-12-18 — inspect first, see ADR 1256
+
+Entering a context no longer arms its first tool. The tool in hand stays, so the first click
+inspects; a context entered to type (a Word story) declares `entryMode: "tool"`, and an entry
+may name a tool of the context's set (extensions ADR 1116). Leaving puts back the selection,
+the camera and the docks the context was entered from (ADR 1256).

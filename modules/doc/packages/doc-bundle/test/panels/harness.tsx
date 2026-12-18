@@ -73,6 +73,12 @@ export interface DocHarness {
   host: BundleHost;
   /** What the next pick answers (the shell's picker), when there is one. */
   nextPick: Array<{ name: string; bytes: Uint8Array }>;
+  /** Files the bundle handed the shell to save, and the edit contexts it
+   *  left, when the harness was asked for the shell's doors. */
+  saved: Array<{ suggestedName: string; bytes: Uint8Array }>;
+  exits: Array<{ type: string; commit: boolean }>;
+  /** The document context the bundle holds (`null`: none). */
+  documentContext: string | null;
   /** Panels the bundle asked the shell to open. */
   opened: string[];
   /** What the bundle told the user through `host.notify`, in order. */
@@ -126,7 +132,7 @@ const INTER = new URL(
 );
 
 export async function docHost(
-  options: { picker?: boolean; editor?: boolean } = {},
+  options: { picker?: boolean; editor?: boolean; doors?: boolean } = {},
 ): Promise<DocHarness> {
   const h = await createHeadlessHost({
     resolveFrom: ENGINE_ANCHOR,
@@ -139,6 +145,9 @@ export async function docHost(
   const nextPick: Array<{ name: string; bytes: Uint8Array }> = [];
   const opened: string[] = [];
   const notified: Notification[] = [];
+  const saved: Array<{ suggestedName: string; bytes: Uint8Array }> = [];
+  const exits: Array<{ type: string; commit: boolean }> = [];
+  let documentContext: string | null = null;
   // The schema panels the bundle registers, verbatim (the host adapter's
   // registration hook; the headless harness uses the same one).
   const schemaPanels: SchemaPanelContribution[] = [];
@@ -147,6 +156,21 @@ export async function docHost(
     closePanel: () => {},
     pickFile: async () =>
       nextPick.splice(0).map((f) => ({ ...f, mimeType: DOCX_MIME })),
+    // The doors Direct Layout's Word bar uses (09.60), when asked for.
+    ...(options.doors
+      ? {
+          saveFile: async (f: { suggestedName: string; bytes: Uint8Array }) => {
+            saved.push({ suggestedName: f.suggestedName, bytes: f.bytes });
+            return true;
+          },
+          // The active context is the Word document's.
+          exitEditContext: async (type: string, o: { commit: boolean }) => {
+            if (type !== "wordDocument") return false;
+            exits.push({ type, commit: o.commit });
+            return true;
+          },
+        }
+      : {}),
   } as unknown as ShellBackend;
   const selectionListeners = new Set<() => void>();
   const pageListeners = new Set<(pageId: string | null) => void>();
@@ -207,7 +231,17 @@ export async function docHost(
       console: silent,
       onSchemaPanelRegistered: (c) => void schemaPanels.push(c),
       notifySink: { notify: (_bundle, n) => void notified.push(n) },
-      ...(options.picker ? { shell } : {}),
+      ...(options.picker || options.doors ? { shell } : {}),
+      ...(options.doors
+        ? {
+            documentContext: {
+              set: (_plugin: string, type: string | null) => {
+                documentContext = type;
+                return true;
+              },
+            },
+          }
+        : {}),
       ...editorBackends,
       nativeDocument: {
         readModel: async () => null,
@@ -229,6 +263,11 @@ export async function docHost(
     nextPick,
     opened,
     notified,
+    saved,
+    exits,
+    get documentContext() {
+      return documentContext;
+    },
     async open(name) {
       const importer = h
         .importersContributed()
