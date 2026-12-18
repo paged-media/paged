@@ -119,3 +119,28 @@ Tests: `apps/canvas/test/panels/create-guides-dialog.dom.test.tsx`,
 (Cancel while page 36 is written: 36 pages written, the session cancelled, no download, the
 preset kept), `packages/shell/test/chrome/export-pdf-guided.dom.test.tsx` and the menu-tree
 snapshot.
+
+## Amendment (2026-12-18): one output job, edited by the dialog and the output workspace
+
+Amended 2026-12-18 by Direct Layout track PN-2f (21.03, 21.04, 21.08), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+- **Export settings** (`paged.export-inspector`) is the PDF settings body of the output job
+  (`packages/shell/src/state/output-job.ts`). It does not copy the Export PDF dialog: the shell's
+  `usePdfJobForm` and `PdfJobSettings` (`packages/shell/src/export-pdf.ts`) are the dialog's form,
+  and both surfaces show them on the one job. A range picked and confirmed in the dialog is the
+  range of the form, the preview and the download summary when the output workspace is opened
+  again. Saving a preset makes it the job under its name.
+- **Outputs** (`paged.outputs`) chooses a format with Recent presets above the full list and a
+  search by format or file extension. The chosen source (a page image, an adjusted image) shows
+  its own preview and pixels, and stays chosen for the editor's session.
+- **Export center** (`paged.export-center`) leads with the job last used: its name, standard,
+  scope, output intent, check findings and file. When a blocker is open, Review issue is the next
+  action. Under it come Publication, Assets and Source. Source offers a module's write-back
+  exporter only once a file of that kind has been opened. Targets that are not built yet are hidden
+  in production builds. File ▸ Export PDF… opens the dialog on the same job, and Window opens the
+  Export center.
+
+Code: `apps/canvas/src/panels/output/export-center/`, `export-center-panel.tsx`,
+`export-views.tsx`. Tests: `apps/canvas/test/panels/export-settings-job.dom.test.tsx`
+(DL-21.04), `outputs-sources.dom.test.tsx` (DL-21.08), `export-center-job.dom.test.tsx`.

@@ -18,7 +18,11 @@
  */
 
 // Editor ADR 288 — the Asset Export panel (`paged.object-export`):
-// Illustrator's Asset Export, over the engine's own export doors.
+// Illustrator's Asset Export, over the engine's own export doors. With no
+// asset it leads with what collects one (the brief's 21.01); the settings
+// follow, and the files they will create are listed — scale, name, final
+// pixels — before anything is written. Two files under one name block the
+// export until the names are unique.
 //
 //   - ASSETS: page items, artboards and pages, collected by "Add
 //     selection" (one asset each, or all as one), "Add pages", or by
@@ -47,6 +51,7 @@ import { KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
+  archiveName,
   collectItems,
   collectPages,
   collectSelection,
@@ -63,6 +68,7 @@ import {
   addSetting,
   clampScale,
   formatScale,
+  nameClashes,
   patchSetting,
   planFiles,
   removeAssets,
@@ -73,6 +79,8 @@ import {
   type AssetKind,
   type ExportSetting,
 } from "../../asset-export/model";
+import { FilesToCreate } from "./asset-export/files-to-create";
+import { pixelsAt, useAssetSizes } from "./asset-export/sizes";
 
 const M = defineMessages("app.assetExportPanel", {
   assets: "Assets",
@@ -82,6 +90,10 @@ const M = defineMessages("app.assetExportPanel", {
   remove: "Remove selected assets",
   empty:
     "No assets yet. Add the selection or the pages, or drag objects from the Layers panel here.",
+  leadSelection: "Add selection",
+  leadCombined: "One combined asset",
+  leadPages: "Add pages",
+  assetSize: "{w} × {h} px at 1×",
   dropHere: "Drop to collect for export",
   object: "Object",
   artboard: "Artboard",
@@ -103,9 +115,18 @@ const M = defineMessages("app.assetExportPanel", {
   exportAll: "Export all",
   exporting: "Exporting {done} of {total}…",
   vectorNote: "SVG and PDF ignore the scale.",
-  clash:
-    "{count, plural, one {# name clashes} other {# names clash}}, counted up: {names}",
+  vector: "Vector",
 });
+
+/** Formats that keep a transparent ground (JPEG and BMP have no alpha). */
+const ALPHA_FORMATS: ReadonlySet<AssetFormat> = new Set([
+  "png",
+  "webp",
+  "tiff",
+  "gif",
+  "tga",
+  "jxl",
+]);
 
 const FORMAT_LABEL: Record<AssetFormat, string> = {
   png: "PNG",
@@ -202,10 +223,18 @@ export function AssetExportPanel() {
     planFiles(list, state.settings).length;
 
   const usesJpeg = state.settings.some((s) => s.format === "jpeg");
-  // A clash is said before the export runs, never only renumbered.
-  const clashes = planFiles(state.assets, state.settings).filter(
-    (f) => f.clashesWith !== undefined,
-  );
+  // A clash is said before the export runs, and blocks it.
+  const plan = planFiles(state.assets, state.settings);
+  const blockedAll = nameClashes(plan).length > 0;
+  const blockedChosen =
+    nameClashes(planFiles(chosen, state.settings)).length > 0;
+  const sizes = useAssetSizes(state.assets);
+  // A transparent ground applies to a page or an artboard in a format
+  // that keeps one.
+  const transparencyApplies =
+    state.assets.some((a) => a.kind !== "object") &&
+    state.settings.some((s) => ALPHA_FORMATS.has(s.format));
+  const canCollect = hasDocument && paged.selection.elementSelection.length > 0;
 
   return (
     <div data-asset-export-panel="ready" className="flex flex-col">
@@ -266,8 +295,39 @@ export function AssetExportPanel() {
         }}
       >
         {state.assets.length === 0 ? (
-          <div className="p-3 pg-ui-xs text-muted-foreground" data-asset-empty>
-            {strings.t(dropping ? M.dropHere : M.empty)}
+          <div className="flex flex-col gap-2 p-3 pg-ui-xs" data-asset-empty>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-asset-lead="selection"
+                disabled={!canCollect}
+                className={LEAD_BUTTON}
+                onClick={() => void collectSelection(paged, false)}
+              >
+                {strings.t(M.leadSelection)}
+              </button>
+              <button
+                type="button"
+                data-asset-lead="combined"
+                disabled={!canCollect}
+                className={LEAD_BUTTON}
+                onClick={() => void collectSelection(paged, true)}
+              >
+                {strings.t(M.leadCombined)}
+              </button>
+              <button
+                type="button"
+                data-asset-lead="pages"
+                disabled={!hasDocument}
+                className={LEAD_BUTTON}
+                onClick={() => void collectPages(paged)}
+              >
+                {strings.t(M.leadPages)}
+              </button>
+            </div>
+            <div className="text-muted-foreground">
+              {strings.t(dropping ? M.dropHere : M.empty)}
+            </div>
           </div>
         ) : (
           <div role="listbox" aria-multiselectable="true">
@@ -310,107 +370,104 @@ export function AssetExportPanel() {
                     }
                   }}
                 />
+                <AssetSizeLabel size={sizes.sizes.get(a.id)} />
               </div>
             ))}
           </div>
         )}
       </section>
-      <section
-        className="flex flex-col gap-2 px-[14px] py-2"
-        aria-label={strings.t(M.settings)}
-        data-asset-settings
-      >
-        <div className="pg-ui-xs font-medium">{strings.t(M.settings)}</div>
-        {state.settings.map((s) => (
-          <SettingRow
-            key={s.id}
-            setting={s}
-            canRemove={state.settings.length > 1}
-            onPatch={(patch) => update((st) => patchSetting(st, s.id, patch))}
-            onRemove={() => update((st) => removeSetting(st, s.id))}
-          />
-        ))}
-        <button
-          type="button"
-          data-asset-add-scale
-          className="h-[26px] rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs"
-          onClick={() => update(addSetting)}
+      {state.assets.length > 0 ? (
+        <section
+          className="flex flex-col gap-2 px-[14px] py-2"
+          aria-label={strings.t(M.settings)}
+          data-asset-settings
         >
-          {strings.t(M.addScale)}
-        </button>
-        {state.settings.some((s) => !RASTER_FORMATS.has(s.format)) ? (
-          <div
-            className="pg-ui-xs text-muted-foreground"
-            data-asset-vector-note
+          <div className="pg-ui-xs font-medium">{strings.t(M.settings)}</div>
+          {state.settings.map((s) => (
+            <SettingRow
+              key={s.id}
+              setting={s}
+              canRemove={state.settings.length > 1}
+              onPatch={(patch) => update((st) => patchSetting(st, s.id, patch))}
+              onRemove={() => update((st) => removeSetting(st, s.id))}
+            />
+          ))}
+          <button
+            type="button"
+            data-asset-add-scale
+            className="h-[26px] rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs"
+            onClick={() => update(addSetting)}
           >
-            {strings.t(M.vectorNote)}
-          </div>
-        ) : null}
-        {usesJpeg ? (
-          <div className="flex items-center gap-2 pg-ui-xs">
-            <span className="w-24">{strings.t(M.quality)}</span>
-            <span className="flex-1" data-asset-quality>
-              <NumberInput
-                aria-label={strings.t(M.quality)}
-                value={state.quality}
-                min={1}
-                max={100}
-                precision={0}
-                onChange={(v) =>
-                  update((st) => ({
-                    ...st,
-                    quality: Math.min(100, Math.max(1, Math.round(v))),
-                  }))
-                }
+            {strings.t(M.addScale)}
+          </button>
+          {state.settings.some((s) => !RASTER_FORMATS.has(s.format)) ? (
+            <div
+              className="pg-ui-xs text-muted-foreground"
+              data-asset-vector-note
+            >
+              {strings.t(M.vectorNote)}
+            </div>
+          ) : null}
+          {usesJpeg ? (
+            <div className="flex items-center gap-2 pg-ui-xs">
+              <span className="w-24">{strings.t(M.quality)}</span>
+              <span className="flex-1" data-asset-quality>
+                <NumberInput
+                  aria-label={strings.t(M.quality)}
+                  value={state.quality}
+                  min={1}
+                  max={100}
+                  precision={0}
+                  onChange={(v) =>
+                    update((st) => ({
+                      ...st,
+                      quality: Math.min(100, Math.max(1, Math.round(v))),
+                    }))
+                  }
+                />
+              </span>
+            </div>
+          ) : null}
+          {transparencyApplies ? (
+            <label className="flex items-center gap-2 pg-ui-xs">
+              <input
+                type="checkbox"
+                data-asset-transparent
+                checked={state.transparentPages}
+                onChange={(e) => {
+                  const on = e.currentTarget.checked;
+                  update((st) => ({ ...st, transparentPages: on }));
+                }}
               />
-            </span>
-          </div>
-        ) : null}
-        <label className="flex items-center gap-2 pg-ui-xs">
-          <input
-            type="checkbox"
-            data-asset-transparent
-            checked={state.transparentPages}
-            onChange={(e) => {
-              const on = e.currentTarget.checked;
-              update((st) => ({ ...st, transparentPages: on }));
-            }}
+              {strings.t(M.transparent)}
+            </label>
+          ) : null}
+          <label className="flex items-center gap-2 pg-ui-xs">
+            <input
+              type="checkbox"
+              data-asset-zip
+              checked={state.zip}
+              onChange={(e) => {
+                const on = e.currentTarget.checked;
+                update((st) => ({ ...st, zip: on }));
+              }}
+            />
+            {strings.t(M.zip)}
+          </label>
+          <FilesToCreate
+            plan={plan}
+            sizes={sizes}
+            zip={state.zip}
+            archive={archiveName(paged)}
           />
-          {strings.t(M.transparent)}
-        </label>
-        <label className="flex items-center gap-2 pg-ui-xs">
-          <input
-            type="checkbox"
-            data-asset-zip
-            checked={state.zip}
-            onChange={(e) => {
-              const on = e.currentTarget.checked;
-              update((st) => ({ ...st, zip: on }));
-            }}
-          />
-          {strings.t(M.zip)}
-        </label>
-      </section>
+        </section>
+      ) : null}
       <section className="flex flex-col gap-2 px-[14px] pb-3">
-        {clashes.length > 0 ? (
-          <div
-            className="pg-ui-xs"
-            data-asset-name-clash={clashes.length}
-            style={{ color: "var(--status-review)" }}
-          >
-            {strings.t(M.clash, {
-              count: clashes.length,
-              names: clashes
-                .map((f) => `${f.clashesWith} → ${f.fileName}`)
-                .join(", "),
-            })}
-          </div>
-        ) : null}
         <div className="flex gap-2">
           <button
             type="button"
             data-asset-export-selected
-            disabled={busy || chosen.length === 0}
+            disabled={busy || chosen.length === 0 || blockedChosen}
             className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
             onClick={() => void run(false)}
           >
@@ -422,7 +479,7 @@ export function AssetExportPanel() {
           <button
             type="button"
             data-asset-export-all
-            disabled={busy || state.assets.length === 0}
+            disabled={busy || state.assets.length === 0 || blockedAll}
             className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
             onClick={() => void run(true)}
           >
@@ -455,6 +512,28 @@ export function AssetExportPanel() {
   );
 }
 
+const LEAD_BUTTON =
+  "h-[26px] rounded-[6px] border border-input bg-background px-2 hover:bg-muted/60 pg-ui-xs disabled:opacity-50";
+
+/** An asset's size at 1×, once it is known. */
+function AssetSizeLabel({
+  size,
+}: {
+  size: { widthPt: number; heightPt: number } | undefined;
+}) {
+  const strings = useStrings();
+  if (!size) return null;
+  const px = pixelsAt(size, 1);
+  return (
+    <span
+      className="shrink-0 pg-ui-xs text-muted-foreground pg-value"
+      data-asset-size
+    >
+      {strings.t(M.assetSize, { w: px.width, h: px.height })}
+    </span>
+  );
+}
+
 function SettingRow({
   setting,
   canRemove,
@@ -476,26 +555,35 @@ function SettingRow({
       className="flex items-center gap-1 pg-ui-xs"
       data-asset-setting={setting.id}
     >
-      <span className="w-[72px] shrink-0" data-asset-scale>
-        <KitSelect
-          aria-label={strings.t(M.scale)}
-          value={preset}
-          disabled={vector}
-          onChange={(e) => {
-            const v = e.target.value;
-            if (v === "custom") return;
-            onPatch({ scale: Number(v) });
-          }}
+      {vector ? (
+        // A vector file has no pixels to scale.
+        <span
+          className="w-[72px] shrink-0 text-muted-foreground"
+          data-asset-scale="vector"
         >
-          {SCALE_PRESETS.map((p) => (
-            <option key={p} value={String(p)}>
-              {`${formatScale(p)}x`}
-            </option>
-          ))}
-          <option value="custom">{strings.t(M.custom)}</option>
-        </KitSelect>
-      </span>
-      {preset === "custom" ? (
+          {strings.t(M.vector)}
+        </span>
+      ) : (
+        <span className="w-[72px] shrink-0" data-asset-scale>
+          <KitSelect
+            aria-label={strings.t(M.scale)}
+            value={preset}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "custom") return;
+              onPatch({ scale: Number(v) });
+            }}
+          >
+            {SCALE_PRESETS.map((p) => (
+              <option key={p} value={String(p)}>
+                {`${formatScale(p)}x`}
+              </option>
+            ))}
+            <option value="custom">{strings.t(M.custom)}</option>
+          </KitSelect>
+        </span>
+      )}
+      {!vector && preset === "custom" ? (
         <span className="w-[56px] shrink-0" data-asset-custom-scale>
           <NumberInput
             aria-label={strings.t(M.customScale)}

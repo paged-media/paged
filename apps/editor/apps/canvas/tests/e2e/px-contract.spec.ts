@@ -75,6 +75,13 @@ test.describe("PX8 — the living publication contract", () => {
     );
     if ((await fonts.count()) > 0)
       await panel.locator("[data-contract-fonts]").uncheck();
+    // Proposed rules are reviewed group by group before approval.
+    const confirm = panel.locator("[data-contract-confirm]");
+    while ((await confirm.count()) > 0) {
+      const before = await confirm.count();
+      await confirm.first().click();
+      await expect(confirm).toHaveCount(before - 1);
+    }
     await expect(
       panel.locator('[data-contract-check="page-size"]'),
     ).toHaveAttribute("data-level", "ok");

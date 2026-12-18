@@ -40,8 +40,8 @@ const M = defineMessages("app.cockpitModes", {
   designBlurb: "Composition, typography, grids, components",
   content: "Content",
   contentBlurb: "Safe text editing, stories, review flow",
-  prepress: "Prepress",
-  prepressBlurb: "Preflight, bleed, color, output readiness",
+  check: "Check",
+  checkBlurb: "Issues, findings, rules, plates, inks and the import report",
   dataLayout: "Data layout",
   dataLayoutBlurb: "Structured data → repeatable pages",
   review: "Review",
@@ -103,16 +103,18 @@ export const COCKPIT_MODES: ModeContribution[] = [
   {
     id: "prepress",
     toolbarLeft: PrepressToolbar,
+    // Direct Layout PN-2: the Check workspace replaces Prepress (its id
+    // stays, so a stored mode and `setMode("prepress")` still reach it).
     get title() {
-      return t(M.prepress);
+      return t(M.check);
     },
-    icon: "ui-target",
+    icon: "ui-shield",
     order: 30,
     get blurb() {
-      return t(M.prepressBlurb);
+      return t(M.checkBlurb);
     },
     slots: {
-      left: "paged.preflight",
+      left: "paged.check",
       inspector: "paged.output-readiness",
     },
   },
