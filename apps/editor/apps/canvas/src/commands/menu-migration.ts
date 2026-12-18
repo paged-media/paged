@@ -1348,6 +1348,12 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
     "paged.file.publicationSetup",
     "File/Publication setup…",
   ),
+  // Direct Layout 08.05 — the text's own values back to its styles'.
+  row(
+    "Type/Clear local overrides",
+    "paged.text.clearLocalOverrides",
+    "Type/Clear local overrides",
+  ),
 ];
 
 /** The whole table: the entries, the details, the group tables' new

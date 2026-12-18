@@ -66,6 +66,14 @@ describe("strings", () => {
     expect(format("{n, plural, other {# Felder}}", { n: 1200 }, "de")).toBe(
       "1.200 Felder",
     );
+    // A form with parameters of its own.
+    expect(
+      format(
+        "{count, plural, one {Delete page {range}?} other {Delete pages {range}?}}",
+        { count: 2, range: "6–7" },
+        "en",
+      ),
+    ).toBe("Delete pages 6–7?");
   });
 
   test("the same key defined with other text is a mistake", () => {

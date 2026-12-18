@@ -71,3 +71,11 @@ runs. The rows chapter 08 names that wait on engine or editor support are not of
 
 A panel's row at its point of use applies where the panel does, and a Window row of the same
 panel stays one click from Find panel….
+
+## Amendment (2026-12-18): Layout ▸ Delete pages…
+
+Amended 2026-12-18: Layout ▸ Delete page moved to Layout ▸ Delete pages… (the brief's 08.06), see
+[ADR 1248](1248-direct-layout-decisions.md). Its command, `paged.insert.deletePage`, now acts on
+the pages highlighted in the Pages panel, else the page in view; the row names them ("Delete pages
+6–7…") and the Pages panel's confirmation asks about exactly those pages before anything is
+deleted. An editor that mounts no confirmation (a headless one, a script's) deletes at once.

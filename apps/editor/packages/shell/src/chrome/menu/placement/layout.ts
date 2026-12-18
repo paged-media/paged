@@ -104,15 +104,16 @@ export const LAYOUT_ROUTES: readonly RoutePlacement[] = [
     formerPaths: ["Layout/Move page…"],
   },
   {
-    // It deletes the page in view, which its label names ("Delete page 6");
-    // the brief's "Delete pages 6–7…", the highlighted pages behind a
-    // confirmation, waits for a page-selection delete.
+    // The highlighted pages, else the page in view, behind a confirmation
+    // that names them; the label names them too ("Delete pages 6–7…", a
+    // `labelFor` of the command's module).
     command: "paged.insert.deletePage",
     path: "Layout",
-    label: "Delete page",
+    label: "Delete pages…",
     order: 12,
     group: "pages",
     icon: "ui-minus",
+    formerPaths: ["Layout/Delete page"],
   },
   {
     command: "paged.panel.show.paged.master-pages",
