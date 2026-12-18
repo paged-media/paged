@@ -1974,6 +1974,7 @@
   "app.objectOptionsPanel.colour": "Farbe",
   "app.objectOptionsPanel.content": "Inhalt",
   "app.objectOptionsPanel.cornerOptions": "Eckenoptionen",
+  "app.objectOptionsPanel.corners": "Ecken",
   "app.objectOptionsPanel.dashes": "Striche",
   "app.objectOptionsPanel.end": "Ende",
   "app.objectOptionsPanel.feather": "Weiche Kante",
@@ -4658,5 +4659,14 @@
   "app.outputSection.previewOverprint": "Überdrucken-Vorschau",
   "app.outputSection.printAndExport": "Drucken und exportieren",
   "app.outputSection.reversePath": "Pfadrichtung umkehren",
-  "app.outputSection.strokeOverprints": "Diese Konturen drucken über die Farbe darunter."
+  "app.outputSection.strokeOverprints": "Diese Konturen drucken über die Farbe darunter.",
+  "app.cornerOptions.apply": "Ecken anwenden",
+  "app.cornerOptions.cancel": "Abbrechen",
+  "app.cornerOptions.editCorner": "Ecke bearbeiten",
+  "app.cornerOptions.linkCorners": "Ecken verknüpfen",
+  "app.cornerOptions.linkNote": "Beim Verknüpfen wird {radius} auf die anderen drei Ecken übertragen.",
+  "app.cornerOptions.linkNoteType": "Beim Verknüpfen wird {type} mit {radius} auf die anderen drei Ecken übertragen.",
+  "app.cornerOptions.noFrame": "Wählen Sie einen Rahmen, um seine Ecken zu bearbeiten.",
+  "app.cornerOptions.radius": "Radius",
+  "app.cornerOptions.type": "Typ"
 }
