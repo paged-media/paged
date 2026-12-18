@@ -130,6 +130,16 @@ export const ICONS_MSG = defineMessages("slide.icons", {
   insert: "Insert the {name} icon",
   fromFile: "From a file…",
   licence: "These icons are paged's own, dedicated to the public domain (CC0).",
+  // Direct Layout 28.08: search, the focused icon, the placement target.
+  find: "Find an icon",
+  foundBy: "Also found by “{word}”",
+  noMatch: "No icon matches “{query}”.",
+  placeAt: "Place at",
+  slideCenter: "Center of slide",
+  selectionCenter: "Center of the selection",
+  noSelection:
+    "Nothing is selected on this slide; the icon goes to the center of the slide.",
+  inserted: "Inserted the {name} icon.",
 });
 
 export const SHAPES = defineMessages("slide.shapes", {

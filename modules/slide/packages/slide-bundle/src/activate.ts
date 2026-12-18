@@ -786,8 +786,8 @@ export function activate(host: BundleHost): BundleHandle {
         host.contribute.panel({
           id: ICONS_PANEL_ID,
           title: t(ICONS_MSG.title),
-          component: makeIconsPanel(host, store, slideEngine, () =>
-            pickAndPlace(host, content, true).catch((e: unknown) =>
+          component: makeIconsPanel(host, store, slideEngine, (at) =>
+            pickAndPlace(host, content, true, at).catch((e: unknown) =>
               host.log.warn(`paged.slide icons: ${String(e)}`),
             ),
           ),

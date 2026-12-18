@@ -71,7 +71,16 @@ export interface DeckHarness {
   dispose(): void;
 }
 
-export async function openDeck(name = "placeholders"): Promise<DeckHarness> {
+/** What a test may add to the headless host. */
+export interface DeckOptions {
+  /** A shell backend (a file picker, say); none by default. */
+  shell?: NonNullable<Parameters<typeof createHeadlessHost>[0]>["shell"];
+}
+
+export async function openDeck(
+  name = "placeholders",
+  options: DeckOptions = {},
+): Promise<DeckHarness> {
   let active: string | null = null;
   const listeners = new Set<(id: string | null) => void>();
   const wentTo: string[] = [];
@@ -82,6 +91,7 @@ export async function openDeck(name = "placeholders"): Promise<DeckHarness> {
   const h = await createHeadlessHost({
     resolveFrom: ENGINE_ANCHOR,
     console: { debug() {}, info() {}, warn() {}, error() {} },
+    ...(options.shell ? { shell: options.shell } : {}),
     pages: {
       goToPage(pageId) {
         wentTo.push(pageId);
