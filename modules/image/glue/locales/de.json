@@ -3270,5 +3270,6 @@
   "image.pixelView.resolution": "{ppi} ppi im Layout",
   "image.pixelView.at": "x {x}, y {y}",
   "image.pixelView.note": "Die eigenen Pixel des Bildes, eines pro Bildschirmpixel bei 100 %, um den Zeiger, solange er über dem Bild ist. Es wird nichts geändert.",
-  "image.pixelView.empty": "Öffnen oder platzieren Sie ein Bild, um seine Pixel zu sehen."
+  "image.pixelView.empty": "Öffnen oder platzieren Sie ein Bild, um seine Pixel zu sehen.",
+  "image.tool.familyInspectAndSlice": "Image · Prüfen und Slicen"
 }
