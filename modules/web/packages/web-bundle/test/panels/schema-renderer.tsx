@@ -58,6 +58,7 @@ import type {
   SchemaPanelContribution,
   SchemaPanelRenderer,
 } from "@paged-media/plugin-api";
+import { Checkbox } from "@paged-media/panel-kit";
 import {
   fromElementId,
   isPropertyRow,
@@ -173,11 +174,11 @@ function PropertyRow({
     );
   else if (typeof current === "boolean")
     field = (
-      <input
-        {...common}
-        type="checkbox"
+      <Checkbox
+        label={row.label ?? row.path}
         checked={current}
-        onChange={(e) => void write(e.target.checked)}
+        onChange={(on) => void write(on)}
+        inputProps={common}
       />
     );
   else if (typeof current === "number" || typeof current === "string")

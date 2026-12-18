@@ -359,8 +359,7 @@
         "modules/sheet/packages/sheet-bundle/src/panels/grid-panel.tsx",
         "modules/sheet/packages/sheet-bundle/src/panels/workbook-panel.tsx",
         "modules/sheet/packages/sheet-bundle/src/surface/data-cards.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx",
-        "modules/web/packages/web-bundle/test/panels/schema-renderer.tsx"
+        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx"
       ]
     },
     {
@@ -414,8 +413,7 @@
         "modules/sheet/packages/sheet-bundle/src/panels/format-section.tsx",
         "modules/sheet/packages/sheet-bundle/src/panels/workbook-panel.tsx",
         "modules/sheet/packages/sheet-bundle/src/surface/data-cards.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx",
-        "modules/web/packages/web-bundle/src/panels/web-source-panel.tsx"
+        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx"
       ]
     },
     {
@@ -459,9 +457,7 @@
         "modules/image/glue/src/panels/sections/workspace-section.tsx",
         "modules/image/glue/src/type-overlay.tsx",
         "modules/sheet/packages/sheet-bundle/src/surface/data-cards.tsx",
-        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx",
-        "modules/web/packages/web-bundle/src/panels/editor-lane.tsx",
-        "modules/web/packages/web-bundle/src/panels/web-source-panel.tsx"
+        "modules/sheet/packages/sheet-bundle/src/surface/sheet-frame-surface.tsx"
       ]
     },
     {
