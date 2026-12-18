@@ -156,7 +156,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "MoreChip opens Properties (ADR 1217). The bar clips.",
       "delta": "More popover with count + search. Overflowed fields keep their identity, so the draft and focus move with them. Escape reverts with no undo step."
     },
@@ -169,7 +169,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "None.",
       "delta": "Per-context order and pins (`paged.bar.v1` in the layout). Drag + Move up/down. Target and warning slots locked. Reset per context."
     },
@@ -494,7 +494,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:253",
       "delta": "Only a hint string. Proof chip still shows with no document (control-bar.tsx:246). Add Create/Open/Library/Recent/Import/Help; focus returns to Open."
     },
@@ -520,7 +520,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "control-bar.tsx:271",
       "delta": "‹n/N› is a readout only. Add a Go-to field reusing ADR 1218's page resolver (`app-commands.ts:184`), Folio, size→Page setup, View menu."
     },
@@ -5270,7 +5270,7 @@
       "chapter": "06",
       "track": "FC",
       "phase": "B",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-R05",
