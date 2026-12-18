@@ -37,11 +37,7 @@ import { BAR_CONTEXT, ControlBar } from "@paged-media/shell/control-bar-ui";
 import { useEffect } from "react";
 
 import { registerHostControls } from "../../src/control-bar/contributions";
-import {
-  columnName,
-  edgesOf,
-  rangeName,
-} from "../../src/control-bar/contexts/cell-range";
+import { edgesOf, rangeName } from "../../src/control-bar/contexts/cell-range";
 import {
   apply,
   newestStory,
@@ -177,14 +173,10 @@ const AROUND = [
 ] as const;
 
 describe("DL-09.22 — Cell range: table cells selected as cells have their own bar; every edit is one batch over the range", () => {
-  test("names: A1 columns and ranges; which edges a border choice takes", () => {
-    expect([0, 1, 25, 26, 27].map(columnName)).toEqual([
-      "A",
-      "B",
-      "Z",
-      "AA",
-      "AB",
-    ]);
+  test("names: A1 ranges; which edges a border choice takes", () => {
+    expect(rangeName({ top: 0, left: 26, bottom: 1, right: 27 })).toBe(
+      "AA1–AB2",
+    );
     expect(rangeName({ top: 2, left: 1, bottom: 3, right: 3 })).toBe("B3–D4");
     expect(rangeName({ top: 0, left: 0, bottom: 0, right: 0 })).toBe("A1");
     const r = { top: 2, left: 1, bottom: 3, right: 3 };

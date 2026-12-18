@@ -53,6 +53,7 @@ import {
 import { BAR_CONTEXT } from "@paged-media/shell/control-bar-ui";
 import { t, useStrings } from "@paged-media/strings";
 
+import { tableCellLabel } from "../../commands/target-commands/table";
 import { useAddressOfElement } from "../../document/object-model";
 import {
   mergeMutation,
@@ -72,21 +73,8 @@ import { barContribution, type BarContribution } from "./types";
 
 const CELLS = [BAR_CONTEXT.cellRange] as const;
 
-/** A column's letters, counted from A (0 → A, 25 → Z, 26 → AA). */
-export function columnName(col: number): string {
-  let n = col + 1;
-  let out = "";
-  while (n > 0) {
-    const m = (n - 1) % 26;
-    out = String.fromCharCode(65 + m) + out;
-    n = Math.floor((n - 1) / 26);
-  }
-  return out;
-}
-
-/** A cell's name, "B3". */
-export const cellName = (c: CellAt): string =>
-  `${columnName(c.col)}${c.row + 1}`;
+/** A cell's name, "B3": the table commands' one A1 label. */
+const cellName = (c: CellAt): string => tableCellLabel(c).cell;
 
 /** A range's name, "B3–D4", or the one cell's. */
 export function rangeName(r: CellRange): string {
