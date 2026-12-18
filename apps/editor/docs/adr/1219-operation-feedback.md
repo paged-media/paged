@@ -1,6 +1,6 @@
 # ADR 1219 — Operation feedback
 
-- **Status:** Accepted 2026-11-13. Amended 2026-12-17 (a result names its revision; a later success clears a refusal; see the amendment). Amended 2026-12-18 (a locked layer refuses in the engine; a master's hold; see the second amendment). Amended 2026-12-18 again (a reversible result offers Undo; see the third amendment).
+- **Status:** Accepted 2026-11-13. Amended 2026-12-17 (a result names its revision; a later success clears a refusal; see the amendment). Amended 2026-12-18 (a locked layer refuses in the engine; a master's hold; see the second amendment). Amended 2026-12-18 again (Retry on a refusal; a reversible result offers Undo; see the last two amendments).
 - **Scope:** `packages/shell/src/state/operation-feedback.ts` (new: the outcomes, the wording,
   the routing, one store per editor), `chrome/FeedbackToasts.tsx` (new: the one toast channel),
   `PagedShell.tsx` (the shell's warnings list goes; its flows report here; remedies run as
@@ -108,6 +108,20 @@ Amended 2026-12-18 by Direct Layout track FC (11.33, 11.22):
   offered only where the editor allows it.
 - Tests: `apps/canvas/test/panels/refused-action.dom.test.tsx` (`DL-11.33`, two editors, the
   layer locked, Show in Layers, unlocked, one retry clears the warning).
+
+## Amendment 2026-12-18: Retry on a refusal, and a refused fit
+
+Direct Layout track PN (PN-2, the brief's 22.15), see
+[ADR 1248](1248-direct-layout-decisions.md). A report may carry `retry` (`RetryRequest`: a
+command, its arguments, and the objects it acted on). Activity and errors offers Retry on that
+refusal while every one of those objects still exists and none is locked, as the engine explains
+them, re-read when the document changes; Retry dismisses the row and runs the command on the
+same objects. Fit image and Fill frame report a refusal this way: the script's
+`paged.fitFrame` answers false for a write the document refused, which was a silent success
+before, and a lock names whose (`lockRefusalOf`) with its remedy. The Preflight link names
+overset stories beside its count, so a dismissed refusal never reads as a clean publication.
+
+- Tests: `apps/canvas/test/panels/problems-panel.dom.test.tsx` (`DL-22.15`).
 
 ## Amendment (2026-12-18): a completed change offers Undo (Direct Layout §32, Completed)
 
