@@ -22,15 +22,19 @@
 // The shared style-manager surface (style-apply.tsx → shell
 // ApplyList): applied select + style rows apply through the
 // `(StoryRange, AppliedParagraphStyle)` arm; New/Delete ride
-// createParagraphStyle / deleteParagraphStyle. Redefine, style
-// groups, override "+" markers and next-style chaining are
-// honest seams until their engine surfaces land (style-infra
-// roadmap).
+// createParagraphStyle / deleteParagraphStyle. Redefine takes the
+// selected words' local values into the style ("Apply style changes?",
+// 13.15). Style groups, override "+" markers and next-style chaining are
+// honest seams until their engine surfaces land (style-infra roadmap).
 
-import { useObjectField } from "@paged-media/shell";
+import {
+  useObjectField,
+  useOptionalContentSelection,
+} from "@paged-media/shell";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { useRedefineStyle } from "../../style-review/apply-style-changes";
 import { EditStyleSection } from "../../style-review/edit-style";
 import { StyleApplyPanel } from "./style-apply";
 
@@ -48,6 +52,13 @@ export function ParagraphStylesPanel() {
   // "Edit style…" reviews the applied style's shared definition (16.05).
   const appliedId =
     applied.value?.type === "text" ? (applied.value.value as string) : "";
+  // Redefine from the selected words (13.15): "Apply style changes?".
+  const redefine = useRedefineStyle();
+  const words = useOptionalContentSelection()?.contentSelection ?? null;
+  const range =
+    words && !words.cell && words.end > words.start
+      ? `storyRange:${words.storyId}@${words.start}..${words.end}`
+      : null;
   return (
     <div className="p-0" data-paragraph-styles-panel="ready">
       <EditStyleSection
@@ -62,6 +73,7 @@ export function ParagraphStylesPanel() {
         createOp="createParagraphStyle"
         deleteOp="deleteParagraphStyle"
         newName={strings.t(M.newStyle)}
+        onRedefine={range ? () => void redefine(range) : null}
       />
     </div>
   );

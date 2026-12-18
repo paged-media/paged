@@ -84,6 +84,7 @@ export const APPLY_LIST = defineMessages("shell.applyList", {
   overrides: "Overrides",
   newStyle: "New style",
   redefineStyle: "Redefine style from selection — awaiting engine support",
+  redefineFromSelection: "Redefine style from selection…",
   deleteStyle: "Delete style",
 });
 

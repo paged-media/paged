@@ -23,9 +23,10 @@
 // wire: items from the named collection, the applied style from
 // the `applied*Style` binding, apply through the same
 // SetElementProperty arm the old collection-select used, and
-// New / Delete through the collection-mutation ops. Redefine is
-// an honest seam (no engine op yet) — ApplyList renders the
-// handlerless button disabled.
+// New / Delete through the collection-mutation ops. Redefine is the
+// family panel's (`onRedefine`; Paragraph Styles redefines from the
+// selection, 13.15); without one ApplyList renders the handlerless button
+// disabled.
 //
 // ADR 323 — the applied style is an object-model field: read/written
 // through `host.objects` (`appliedParagraphStyle` / `…Character…` /
@@ -88,6 +89,9 @@ export interface StyleApplyPanelProps {
    *  given, choosing a style hands it to `caret.hold` instead of writing
    *  an empty range, and `caret.held` is the style the list marks. */
   caret?: { held: string | null; hold: (selfId: string) => void } | null;
+  /** Redefine the applied style from the selection (13.15); without it
+   *  the list's Redefine stays the disabled seam. */
+  onRedefine?: (() => void) | null;
 }
 
 function unwrapAppliedId(v: Value | null): string {
@@ -106,6 +110,7 @@ export function StyleApplyPanel({
   deleteOp,
   newName,
   caret,
+  onRedefine,
 }: StyleApplyPanelProps) {
   const scope = useEditorScope();
   const strings = useStrings();
@@ -162,6 +167,7 @@ export function StyleApplyPanel({
         collection={collection}
         onApply={apply}
         onNew={onNew}
+        onRedefine={onRedefine ?? undefined}
         onDelete={onDelete}
         testId={testId}
       />
