@@ -334,7 +334,9 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
         "command",
         "command",
         "command",
-        // G4 — the width profile and the linked-recipe update.
+        // G4 — the width profile and the linked-recipe update; Draw
+        // settings' "Open in …" (Direct Layout 24.01).
+        "command",
         "command",
         "command",
         // Phase 9 (Tier B) — Select-same (Fill / Stroke / Stroke weight).
