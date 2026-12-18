@@ -16,10 +16,10 @@ import type {
   ToolOptionField,
   ToolSettingValue,
 } from "@paged-media/plugin-api";
-import { contributeTool } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { ImageSession } from "./session";
+import { contributeTool } from "./tool-families";
 import {
   makeDirectSelectGesture,
   makeFreeformPenGesture,
@@ -305,7 +305,6 @@ export function contributeVectors(
     id: string,
     title: string,
     icon: string,
-    group: string,
     make: () => ReturnType<typeof makePenGesture>,
     fields?: ToolOptionField[],
   ) =>
@@ -314,8 +313,6 @@ export function contributeVectors(
         id,
         title: t(title),
         icon,
-        group,
-        section: "drawType",
         ...(fields ? { options: { toolId: id, fields } } : {}),
         gesture: withSettings(id, make),
       }),
@@ -324,7 +321,6 @@ export function contributeVectors(
     PEN_TOOL_ID,
     TOOL.pen,
     "tool-pen",
-    PEN_TOOL_ID,
     () => makePenGesture(host, session),
     penOptionFields(),
   );
@@ -332,29 +328,19 @@ export function contributeVectors(
     FREEFORM_PEN_TOOL_ID,
     TOOL.freeformPen,
     "tool-pencil",
-    PEN_TOOL_ID,
     () => makeFreeformPenGesture(host, session),
     penOptionFields(),
   );
-  tool(
-    PATH_SELECT_TOOL_ID,
-    TOOL.pathSelect,
-    "tool-select",
-    PATH_SELECT_TOOL_ID,
-    () => makePathSelectGesture(host, session),
+  tool(PATH_SELECT_TOOL_ID, TOOL.pathSelect, "tool-select", () =>
+    makePathSelectGesture(host, session),
   );
-  tool(
-    DIRECT_SELECT_TOOL_ID,
-    TOOL.directSelect,
-    "tool-directSelect",
-    PATH_SELECT_TOOL_ID,
-    () => makeDirectSelectGesture(host, session),
+  tool(DIRECT_SELECT_TOOL_ID, TOOL.directSelect, "tool-directSelect", () =>
+    makeDirectSelectGesture(host, session),
   );
   tool(
     RECT_SHAPE_TOOL_ID,
     TOOL.rectangleShape,
     "tool-rectangle",
-    RECT_SHAPE_TOOL_ID,
     () => makeShapeGesture(host, session, "rectangle"),
     rectangleOptionFields(),
   );
@@ -362,7 +348,6 @@ export function contributeVectors(
     ELLIPSE_SHAPE_TOOL_ID,
     TOOL.ellipseShape,
     "tool-ellipse",
-    RECT_SHAPE_TOOL_ID,
     () => makeShapeGesture(host, session, "ellipse"),
     ellipseOptionFields(),
   );
@@ -370,7 +355,6 @@ export function contributeVectors(
     POLYGON_SHAPE_TOOL_ID,
     TOOL.polygonShape,
     "tool-polygon",
-    RECT_SHAPE_TOOL_ID,
     () => makeShapeGesture(host, session, "polygon"),
     polygonOptionFields(),
   );
@@ -378,7 +362,6 @@ export function contributeVectors(
     LINE_SHAPE_TOOL_ID,
     TOOL.lineShape,
     "tool-line",
-    RECT_SHAPE_TOOL_ID,
     () => makeShapeGesture(host, session, "line"),
     lineOptionFields(),
   );
@@ -386,7 +369,6 @@ export function contributeVectors(
     CUSTOM_SHAPE_TOOL_ID,
     TOOL.customShape,
     "tool-shapeBuilder",
-    RECT_SHAPE_TOOL_ID,
     () => makeShapeGesture(host, session, "custom"),
     customShapeOptionFields(),
   );

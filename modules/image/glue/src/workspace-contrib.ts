@@ -17,13 +17,12 @@ import type {
   Disposable,
   GestureHandler,
   OverlayLayer,
-  ToolContribution,
 } from "@paged-media/plugin-api";
-import { contributeTool } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { withCanvasCapture } from "./canvas-capture";
 import type { ImageSession } from "./session";
+import { contributeTool, type ImageToolSpec } from "./tool-families";
 import type { RulerUnit } from "./workspace";
 import {
   makeCountGesture,
@@ -68,10 +67,6 @@ const CMD = defineMessages("image.command", {
 });
 
 const TOOL = defineMessages("image.tool", {
-  // Direct Layout 10.21: the Eyedropper slot's image tools name their
-  // family, so the core card lists them apart; they keep the slot until
-  // Image's own families are built.
-  familyInspectAndSlice: "Image · Inspect and slice",
   ruler: "Ruler",
   count: "Count",
   note: "Note",
@@ -131,16 +126,11 @@ export function trackCursor(
 export function contributeImageTool(
   host: BundleHost,
   session: ImageSession,
-  c: ToolContribution,
+  c: ImageToolSpec,
 ): Disposable {
   const gesture = c.gesture;
   return contributeTool(host, {
     ...c,
-    // The image tools in the host Eyedropper's slot name their family
-    // (Direct Layout 10.21), so the core card lists them apart.
-    ...(c.group === "eyedropper" && !c.family
-      ? { family: t(TOOL.familyInspectAndSlice) }
-      : {}),
     ...(gesture
       ? {
           gesture: trackCursor(session, () =>
@@ -166,40 +156,32 @@ export function contributeWorkspace(
   const ws = () => session.workspace();
   const openPanel = () => host.shell.openPanel(panelId);
 
-  // ── tools: Ruler / Count / Note in the Eyedropper's flyout, Slice in
-  // the Crop tool's (Photoshop's slots); no keys.
-  const tool = (c: ToolContribution) =>
+  // ── tools: Ruler, Count and Note in Inspect and slice, with Slice under
+  // its Image output (tool-families.ts); no keys.
+  const tool = (c: ImageToolSpec) =>
     subs.push(contributeImageTool(host, session, c));
   tool({
     id: RULER_TOOL_ID,
     title: t(TOOL.ruler),
     icon: "tool-measure",
-    group: "eyedropper",
-    section: "modNav",
     gesture: () => makeRulerGesture(host, session),
   });
   tool({
     id: COUNT_TOOL_ID,
     title: t(TOOL.count),
     icon: "tool-eyedropper",
-    group: "eyedropper",
-    section: "modNav",
     gesture: () => makeCountGesture(host, session),
   });
   tool({
     id: NOTE_TOOL_ID,
     title: t(TOOL.note),
     icon: "tool-note",
-    group: "eyedropper",
-    section: "modNav",
     gesture: () => makeNoteGesture(host, session, openPanel),
   });
   tool({
     id: SLICE_TOOL_ID,
     title: t(TOOL.slice),
     icon: "tool-crop",
-    group: "media.paged.image.tool.crop",
-    section: "transform",
     gesture: () => makeSliceGesture(host, session),
   });
 
