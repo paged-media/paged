@@ -87,8 +87,9 @@ export function ListRows({
   /** Shown when there are no rows (post-filter). */
   emptyText?: string;
   testId?: string;
-  /** The list's name, for a list whose rows can be picked. */
-  label?: string;
+  /** The list's name: a list whose rows can be picked is a listbox, and a
+   *  listbox without a name is one a screen reader cannot tell apart. */
+  label: string;
 }) {
   const strings = useStrings();
   const [query, setQuery] = useState("");

@@ -345,6 +345,7 @@ export function IndexPanel() {
     return (
       <div data-index-topic-list="">
         <ListRows
+          label={strings.t(M.topics)}
           search={items.length > 8}
           searchPlaceholder={strings.t(M.filter)}
           rows={items.map((t) => ({

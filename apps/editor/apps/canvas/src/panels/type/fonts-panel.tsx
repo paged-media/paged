@@ -379,7 +379,10 @@ export function FontsPanel() {
           {resolvedRows.length > 0 && (
             <CockpitSection title={strings.t(M.resolvedFaces)}>
               <div data-font-list>
-                <ListRows rows={resolvedRows} />
+                <ListRows
+                  rows={resolvedRows}
+                  label={strings.t(M.resolvedFaces)}
+                />
               </div>
             </CockpitSection>
           )}

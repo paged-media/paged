@@ -376,7 +376,11 @@ export function StoriesView(props: {
             </button>
           )}
           <div data-story-list>
-            <ListRows rows={rows} emptyText={strings.t(M.none)} />
+            <ListRows
+              rows={rows}
+              label={strings.t(M.stories)}
+              emptyText={strings.t(M.none)}
+            />
           </div>
         </>
       )}
