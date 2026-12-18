@@ -571,17 +571,16 @@ test.describe("RC5 — the bar fits and keeps its keys", () => {
       caret: true,
     },
     {
-      // 640 × 360 CSS pixels: every menu nests under Menu. With a document
-      // open, the Direct Layout body's two docks leave the canvas no width
-      // there, so there is no caret to go back to; the bar and its keys
-      // are checked.
+      // 640 × 360 CSS pixels: every menu nests under Menu, and the docks
+      // become drawers so the canvas keeps its floor (ADR 1208, amendment
+      // of 2026-12-18), with a caret to go back to.
       id: "enlarged text (200 %) in German",
       options: matrix.compose(
         matrix.browserZoom(200, "1280x720"),
         matrix.locale("de-AT"),
       ),
       locale: "de-AT",
-      caret: false,
+      caret: true,
     },
     {
       // An editor as narrow as an embed beside other content.

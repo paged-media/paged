@@ -33,6 +33,8 @@ import { describe, expect, test } from "bun:test";
 
 import {
   allocateWorkspace,
+  CANVAS_FLOOR_PX,
+  DOCK_STRIP_PX,
   groupMinHeight,
   NOTHING_HIDDEN,
   type AllocatorDock,
@@ -373,6 +375,66 @@ describe("the rules", () => {
       }),
     );
     expect(kept.drawerDocks).toEqual(["right"]);
+  });
+
+  test("the least essential dock goes first: one holding the focus or a pinned group stays longer", () => {
+    // At 1100 px one dock must go: the left by default …
+    expect(allocateWorkspace(input(1100, 900)).drawerDocks).toEqual(["left"]);
+    // … the right when the left holds the focus (the active edit) …
+    const focused = DOCKS.map((d) =>
+      d.side === "left"
+        ? {
+            ...d,
+            groups: d.groups.map((g, i) =>
+              i === 0 ? { ...g, keep: true } : g,
+            ),
+          }
+        : d,
+    );
+    expect(
+      allocateWorkspace(input(1100, 900, "en", { docks: focused })).drawerDocks,
+    ).toEqual(["right"]);
+    // … or a pinned group, while the right has none.
+    const pinned = DOCKS.map((d) =>
+      d.side === "left"
+        ? {
+            ...d,
+            groups: d.groups.map((g, i) =>
+              i === 1 ? { ...g, pinned: true } : g,
+            ),
+          }
+        : d,
+    );
+    expect(
+      allocateWorkspace(input(1100, 900, "en", { docks: pinned })).drawerDocks,
+    ).toEqual(["right"]);
+    // Narrower still, both go, the more essential last.
+    expect(
+      allocateWorkspace(input(800, 900, "en", { docks: pinned })).drawerDocks,
+    ).toEqual(["right", "left"]);
+  });
+
+  test("adaptation off hides nothing but keeps the canvas at its floor: at 640 px the docks become drawers, never a canvas of no width", () => {
+    const wide = allocateWorkspace(input(1100, 900, "en", { adaptive: false }));
+    // 1100 − 54 − 246 − 314 = 486 px of canvas: above the floor, so nothing.
+    expect(wide).toEqual({ ...NOTHING_HIDDEN });
+    // 640 × 360 (1280 × 720 at 200 %): the docks would leave 26 px.
+    const narrow = allocateWorkspace(
+      input(640, 360, "en", { adaptive: false }),
+    );
+    expect(narrow.drawerDocks).toEqual(["left", "right"]);
+    expect(narrow.autoCollapsed).toEqual(["dock.left", "dock.right"]);
+    // Nothing of the bar, the groups or the file switcher.
+    expect(narrow.samplesHidden).toEqual([]);
+    expect(narrow.barMore).toEqual([]);
+    expect(narrow.collapsedGroups).toEqual([]);
+    expect(narrow.documentTabs).toBe("full");
+    const left = 640 - 54 - 2 * DOCK_STRIP_PX;
+    expect(left).toBeGreaterThanOrEqual(CANVAS_FLOOR_PX);
+    // One dock is enough at 900 px: 900 − 54 − 314 − 32 = 500.
+    expect(
+      allocateWorkspace(input(900, 720, "en", { adaptive: false })).drawerDocks,
+    ).toEqual(["left"]);
   });
 
   test("restore only what was hidden: growing back returns nothing the user closed", () => {
