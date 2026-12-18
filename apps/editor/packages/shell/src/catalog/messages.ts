@@ -36,6 +36,7 @@ export const FIELD = defineMessages("shell.field", {
   type: "Type",
   close: "Close",
   mixed: "Mixed",
+  unavailable: "Unavailable",
 });
 
 /** The bind popover (editor ADR 292). */

@@ -35,10 +35,13 @@ import {
   type Explanation,
 } from "@paged-media/client";
 import {
+  Icon,
+  ReadoutValue,
   useCanvasClient,
   useRegistries,
   useRegistryView,
   useSelection,
+  type ReadoutState,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -49,7 +52,6 @@ export const SOURCE_FACTS = defineMessages("app.sourceFacts", {
   actual: "Actual resolution",
   ppi: "{ppi} ppi",
   colorSpace: "Color space",
-  unknown: "Unknown",
   unassigned: "Unassigned",
   locked: "Frame position locked",
   byItem: "Locked",
@@ -131,36 +133,53 @@ export function SourceFactsSection() {
   const link = x?.link ?? null;
   const lock = x?.lock.locked ? x.lock.reasons[0] : null;
   const master = lock?.kind === "master" ? lock : null;
-  const facts: [string, string, string][] = link
+  // A fact the engine does not know is Unavailable, never a value
+  // (Direct Layout 11.22).
+  const unknown: ReadoutState = { state: "unavailable" };
+  const facts: [string, string, ReadoutState][] = link
     ? [
         [
           "size",
           t(SOURCE_FACTS.imageSize),
           link.pixelSize
-            ? t(SOURCE_FACTS.pixels, {
-                width: link.pixelSize[0],
-                height: link.pixelSize[1],
-              })
-            : t(SOURCE_FACTS.unknown),
+            ? {
+                state: "value",
+                text: t(SOURCE_FACTS.pixels, {
+                  width: link.pixelSize[0],
+                  height: link.pixelSize[1],
+                }),
+              }
+            : unknown,
         ],
         [
           "effective",
           t(SOURCE_FACTS.effective),
           link.effectivePpi
-            ? t(SOURCE_FACTS.ppi, { ppi: Math.round(link.effectivePpi) })
-            : t(SOURCE_FACTS.unknown),
+            ? {
+                state: "value",
+                text: t(SOURCE_FACTS.ppi, {
+                  ppi: Math.round(link.effectivePpi),
+                }),
+              }
+            : unknown,
         ],
         [
           "actual",
           t(SOURCE_FACTS.actual),
           link.actualPpi
-            ? t(SOURCE_FACTS.ppi, { ppi: Math.round(link.actualPpi) })
-            : t(SOURCE_FACTS.unknown),
+            ? {
+                state: "value",
+                text: t(SOURCE_FACTS.ppi, { ppi: Math.round(link.actualPpi) }),
+              }
+            : unknown,
         ],
         [
           "colorSpace",
           t(SOURCE_FACTS.colorSpace),
-          link.colorspace ?? t(SOURCE_FACTS.unassigned),
+          {
+            state: "value",
+            text: link.colorspace ?? t(SOURCE_FACTS.unassigned),
+          },
         ],
       ]
     : [];
@@ -175,11 +194,8 @@ export function SourceFactsSection() {
           {facts.map(([id, label, value]) => (
             <div key={id} className="contents" data-source-fact={id}>
               <dt style={{ color: "var(--pg-muted-fg)" }}>{label}</dt>
-              <dd
-                className="m-0 select-text"
-                style={{ fontVariantNumeric: "tabular-nums" }}
-              >
-                {value}
+              <dd className="m-0 select-text">
+                <ReadoutValue readout={value} />
               </dd>
             </div>
           ))}
@@ -191,6 +207,16 @@ export function SourceFactsSection() {
           data-source-lock={lock?.kind ?? "item"}
         >
           <span className="flex-1 select-text">
+            <span
+              style={{
+                display: "inline-flex",
+                verticalAlign: "-1px",
+                marginRight: 4,
+                color: "var(--pg-text-secondary)",
+              }}
+            >
+              <Icon name="ui-lock" size={10} />
+            </span>
             {t(SOURCE_FACTS.locked)} · {lockWords(lock ?? undefined, t)}
           </span>
           {master && canShowMaster ? (

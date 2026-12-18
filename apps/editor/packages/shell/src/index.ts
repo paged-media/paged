@@ -1425,6 +1425,7 @@ export {
 
 // ── SDK Phase 3 — declarative catalog renderer + primitive leaves
 export { CompositionRenderer, CatalogRegistryProvider } from "./catalog/render";
+export { ReadoutValue, type ReadoutState } from "./catalog/readout";
 export {
   PropertySearchProvider,
   usePropertySearchQuery,

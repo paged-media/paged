@@ -76,7 +76,7 @@ describe("Source facts (Direct Layout 11.22)", () => {
     await h.settle();
     expect(facts(h)).not.toBeNull();
     expect(fact(h, "size")).toBe("24 × 36 px");
-    expect(fact(h, "effective")).toMatch(/^\d+ ppi$|^Unknown$/);
+    expect(fact(h, "effective")).toMatch(/^\d+ ppi$|^Unavailable$/);
     expect(fact(h, "colorSpace")).not.toBeNull();
     // Nothing to type into: the facts are what the source is.
     expect(facts(h)!.querySelectorAll("input, select, textarea")).toHaveLength(
