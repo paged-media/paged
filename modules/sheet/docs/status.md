@@ -188,10 +188,12 @@ each published canary added is under [Releases](#releases).
   workbook over an open one and filling a workbook from a dataset over an open one ask for a
   second click.
 - **Sheet properties panel.** A schema panel of property rows that the host renders with its
-  `PropertyField` over `host.objects` (`src/panels/properties-panel.ts`): Cell (the grid's
-  active cell), Selected range (values and inputs edited row by row at the range's shape,
-  formula fill, and the format rows across the range), Sheet, Workbook, Named range and Chart
-  (each of Sheet, Named range and Chart picked from a list first). A chart's series are a list
+  `PropertyField` over `host.objects` (`src/panels/properties-panel.ts`), by scope, the
+  narrowest first, under a header naming the sheet and the selection ("D2:D25 · 24 cells"):
+  Selection (while more than one cell is selected: values and inputs edited row by row at the
+  range's shape, formula fill, and the format rows across the range), Active cell, Sheet,
+  Workbook, Named range and Chart (each of Sheet, Named range and Chart picked from a list
+  first). A chart's series are a list
   of items (name, values, categories, colour) that can be added, removed and reordered. Every
   writable row of every kind is a field (a spec holds the panel to the schemas); each commit is
   one undo step, and each field offers the host's "Bind to data…".
