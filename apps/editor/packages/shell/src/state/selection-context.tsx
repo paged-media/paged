@@ -424,6 +424,22 @@ export function SelectionPinned(props: {
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
 }
 
+/**
+ * The selection a dock tab's panel reads, given anew each time the tab
+ * shows. A tab that is not the active one sits in a hidden <Activity>
+ * (ADR 240), and a selection made while it is hidden can fail to reach
+ * the fields below it: shown again, they kept the selection they last
+ * rendered with (the Slide panel stayed empty after a placeholder was
+ * selected under another tab). Shown, the value is a fresh object, so
+ * every reader below renders with the selection as it is now; hidden, the
+ * editor's own passes through.
+ */
+export function SelectionShown(props: { shown: boolean; children: ReactNode }) {
+  const ctx = useSelection();
+  const value = props.shown ? { ...ctx } : ctx;
+  return <Context.Provider value={value}>{props.children}</Context.Provider>;
+}
+
 export function useSelection(): SelectionContextValue {
   const ctx = useContext(Context);
   if (!ctx) {
