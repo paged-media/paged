@@ -39,7 +39,13 @@
 // shape, so a bespoke panel calls it once per entry and wraps its
 // controls in frames.
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import type { ElementId, Value } from "@paged-media/client";
 import {
@@ -521,8 +527,10 @@ export function ObjectFieldFrame({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const canBind = canBindField(field, bindable);
   const s = field.state;
+  const frame = useRef<HTMLDivElement>(null);
   return (
     <div
+      ref={frame}
       className={className}
       data-property-field={field.path}
       data-control={field.path}
@@ -567,8 +575,19 @@ export function ObjectFieldFrame({
           service={bind.service}
           target={bind.popover}
           onClose={bind.closePopover}
+          returnFocus={() => controlOf(frame.current)}
         />
       )}
     </div>
+  );
+}
+
+/** The field's own control (its input, select or switch): where focus
+ *  goes back to after the record picker. */
+function controlOf(frame: HTMLElement | null): HTMLElement | null {
+  return (
+    frame?.querySelector<HTMLElement>(
+      "input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='switch'], button:not([disabled])",
+    ) ?? null
   );
 }
