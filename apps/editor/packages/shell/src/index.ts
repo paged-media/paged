@@ -877,11 +877,6 @@ export {
 export { SaveStateController } from "./state/save-state-controller";
 export { SaveStatus, saveStatusLabel } from "./chrome/SaveStatus";
 export { openLibraryDocument } from "./state/open-library-document";
-// Editor ADR 1235 — the layout variant the open document is.
-export {
-  currentLibraryRef,
-  setCurrentLibraryRef,
-} from "./state/library-document";
 // Editor ADR 1236 — the publication's readiness against its contract.
 export {
   publicationReadinessOf,
@@ -967,11 +962,6 @@ export {
   issueMarkersOf,
   type IssueMarker,
 } from "./overlays/issue-markers";
-export {
-  onDocumentLoadLosses,
-  openFailureKey,
-  type DocumentLoadLosses,
-} from "./state/document-loader";
 // Editor ADR 1205 — what a dropped file will do, said before the drop.
 export {
   carriesFiles,
@@ -1104,6 +1094,9 @@ export {
   fetchDefaultFontFaces,
   setDefaultFontUrls,
   DEFAULT_FONT_FAMILY,
+  onDocumentLoadLosses,
+  openFailureKey,
+  type DocumentLoadLosses,
   type DocumentLoaderCallbacks,
 } from "./state/document-loader";
 export {
@@ -1822,12 +1815,16 @@ export {
   type IdentifiableFileHandle,
 } from "./state/document-source";
 
+// Editor ADR 1235: the layout variant the open document is
+// (`currentLibraryRef`).
 export {
   commitSave,
   currentLibraryDocument,
+  currentLibraryRef,
   getLibrary,
   libraryVersion,
   setCurrentLibraryDocument,
+  setCurrentLibraryRef,
   setLibrary,
   subscribeLibrary,
 } from "./state/library-document";

@@ -145,7 +145,8 @@ afterEach(() => {
 
 describe("Package for handoff", () => {
   test("DL-13.22 — a package collects each link; unpacked elsewhere, the document resolves every collected link without the source folder", async () => {
-    covers(`command:${PACKAGE_COMMAND}`);
+    covers("command:paged.file.package");
+    expect(PACKAGE_COMMAND).toBe("paged.file.package");
     // The source folder holds the logo the document links to; the
     // package goes into a new, empty folder.
     const source = memoryFolder("Art");
