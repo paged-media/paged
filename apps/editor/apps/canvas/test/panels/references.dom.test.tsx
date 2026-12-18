@@ -22,6 +22,8 @@
 // one tab row over them.
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { covers } from "@paged-media/test-kit";
 import type {
   BookmarkSummary,
@@ -140,6 +142,65 @@ const storyText = async (h: H, storyId: string) => {
   return reply.payload.content.paragraphs
     .map((p) => p.runs.map((r) => r.text).join(""))
     .join("\n");
+};
+
+const inter = new Uint8Array(
+  readFileSync(join(import.meta.dir, "../../public/fonts/Inter.ttf")),
+);
+
+/** Ten pages with a face, so the text lays out and each paragraph has its
+ *  page: a "Feature title" heading, "The shape of paper", on page 6, and
+ *  on page 3 the sentence a reference to it goes into. */
+const foldReferenceScene: SceneBuilder<{
+  pages: string[];
+  heading: string;
+  source: string;
+}> = async (ctx) => {
+  const { client } = ctx;
+  const { pages } = await pagesScene(10)(ctx);
+  await client.registerFont("Inter", inter);
+  await apply(client, {
+    op: "createParagraphStyle",
+    args: { selfId: "ParagraphStyle/Feature title", name: "Feature title" },
+  } as Mutation);
+  const frame = async (page: string, text: string) => {
+    const made = await apply(client, {
+      op: "insertTextFrame",
+      args: { pageId: page, bounds: [72, 72, 300, 500] },
+    } as Mutation);
+    const frameId = (made.createdId as { id: string }).id;
+    const stories = (await client.collection("stories")) as Array<{
+      selfId: string;
+      frames: string[];
+    }>;
+    const storyId = stories.find((x) => x.frames.includes(frameId))!.selfId;
+    await apply(client, {
+      op: "insertText",
+      args: { storyId, offset: 0, text },
+    } as Mutation);
+    await apply(client, {
+      op: "set",
+      args: {
+        address: `storyRange:${storyId}@0..${text.length}`,
+        path: "characterFontFamily",
+        value: { type: "text", value: "Inter" },
+      },
+    } as Mutation);
+    return storyId;
+  };
+  const heading = await frame(pages[5]!, "The shape of paper\nBody text.");
+  await apply(client, {
+    op: "applyStyle",
+    args: {
+      storyId: heading,
+      start: 0,
+      end: 5,
+      style: "ParagraphStyle/Feature title",
+      scope: "paragraph",
+    },
+  } as Mutation);
+  const source = await frame(pages[2]!, "Read about the fold (), then begin.");
+  return { pages, heading, source };
 };
 
 /** Every way the page could reach the network, counted. */
@@ -805,6 +866,97 @@ describe("Cross-references", () => {
     expect(q(h, "[data-xref-back]")).toBeNull();
   });
 
+  test("DL-20.03 — Preview page 6, insert at page 3 and repaginate the heading to page 8: Refresh changes the rendered number to 8 and keeps the prefix and the surrounding text", async () => {
+    covers("panel:paged.cross-references");
+    const h = await mountPanel(CrossReferencesPanel, {
+      id: "paged.cross-references",
+      scene: foldReferenceScene,
+    });
+    const { pages, source } = h.scene as {
+      pages: string[];
+      source: string;
+    };
+    const went: string[] = [];
+    const revealed: unknown[] = [];
+    pageDoorsOf(h.scope).setPageGoTo((id) => {
+      went.push(id);
+      return true;
+    });
+    pageDoorsOf(h.scope).setTextReveal(async (range, select) => {
+      revealed.push([range, select]);
+      return true;
+    });
+    const heading = () =>
+      [...h.root.querySelectorAll<HTMLElement>("[data-xref-target]")].find(
+        (t) => t.textContent?.startsWith("The shape of paper"),
+      ) ?? null;
+    await waitFor(h, () => heading() !== null);
+    expect(heading()!.textContent).toBe("The shape of paperHeading · page 6");
+
+    // The insertion point on page 3, inside the brackets.
+    const at = "Read about the fold (".length;
+    await h.caret(source, at);
+    await waitFor(h, () => q(h, "[data-kept-insertion]") !== null);
+    await h.click(heading()!);
+    expect(q(h, "[data-xref-preview]")!.textContent).toBe("Reads: see page 6");
+    // Preview page 6 and come back: the insertion point is kept.
+    await h.click(q(h, "[data-xref-visit]")!);
+    expect(went).toEqual([pages[5]!]);
+    await h.leaveText();
+    await h.click(q(h, "[data-xref-back]")!);
+    expect(revealed).toEqual([[{ storyId: source, start: at, end: at }, true]]);
+    await h.click(q(h, "[data-insert-cross-reference]")!);
+    expect(await storyText(h, source)).toBe(
+      "Read about the fold (see page 6), then begin.",
+    );
+    const reference = () =>
+      rows(h.root).find((r) => r.primary === "Page of The shape of paper") ??
+      null;
+    await waitFor(h, () => reference() !== null);
+    expect(reference()).toMatchObject({
+      secondary: "Reads “6” · page 3 · to The shape of paper, page 6",
+      badge: null,
+    });
+
+    // Repaginate: the heading's page goes to position 8.
+    await h.mutate({
+      op: "movePage",
+      args: { page: pages[5]!, after: pages[7]! },
+    } as Mutation);
+    await waitFor(h, () => reference()?.badge === "Out of date");
+    expect(reference()!.secondary).toBe(
+      "Reads “6” · page 3 · to The shape of paper, page 8",
+    );
+    expect(await storyText(h, source)).toBe(
+      "Read about the fold (see page 6), then begin.",
+    );
+
+    // Refresh: the number the page prints is 8; the prefix and the words
+    // around it stay.
+    const undoBefore = (await h.client.undoLog()).undoLen;
+    await h.click(q(h, "[data-update-cross-references]")!);
+    await waitFor(h, () => q(h, "[data-reference-outcome]") !== null);
+    expect(q(h, "[data-reference-outcome]")!.textContent).toBe(
+      "The cross-references were updated.",
+    );
+    expect(await storyText(h, source)).toBe(
+      "Read about the fold (see page 8), then begin.",
+    );
+    const fields = await h.client.lookup({
+      kind: "textFields",
+      storyId: source,
+    });
+    expect(
+      fields.kind === "textFields" ? fields.answer.map((f) => f.printed) : null,
+    ).toEqual([[{ pageId: pages[2]!, value: "8" }]]);
+    await waitFor(h, () => reference()?.badge === null);
+    expect(reference()!.secondary).toBe(
+      "Reads “8” · page 3 · to The shape of paper, page 8",
+    );
+    // One undo step.
+    expect((await h.client.undoLog()).undoLen).toBe(undoBefore + 1);
+  });
+
   test("Update cross-references rewrites the sources from their destinations", async () => {
     covers("panel:paged.cross-references");
     const h = await mountPanel(CrossReferencesPanel, {
@@ -814,9 +966,12 @@ describe("Cross-references", () => {
     await waitFor(h, () => q(h, "[data-update-cross-references]") !== null);
     const from = h.mark();
     await h.click(q(h, "[data-update-cross-references]")!);
-    expect(h.mutations(from)).toEqual([
-      { op: "updateCrossReferences", args: {} },
-    ] as never);
+    // Its writes share one coalesce key: one undo step.
+    expect(
+      h
+        .sent("mutateCoalesced", from)
+        .map((m) => (m.payload as { mutation: unknown }).mutation),
+    ).toEqual([{ op: "updateCrossReferences", args: {} }]);
     await waitFor(h, () => q(h, "[data-reference-outcome]") !== null);
   });
 });

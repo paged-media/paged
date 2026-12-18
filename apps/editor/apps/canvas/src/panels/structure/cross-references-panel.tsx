@@ -29,8 +29,12 @@
 // the reference go in as one undo step. Mark destination here names the
 // place at the text cursor as a destination (the host's
 // `paged.insert.bookmark`, which paged.doc's References dialog calls too).
-// The document's cross-reference sources are listed with their format;
-// Update cross-references rewrites their text from their destinations.
+// The document's cross-references are listed with what each says now,
+// where it stands and where it goes, and which an update would change
+// (engine ADR 1394's `crossReferences` lookup for an InDesign source, the
+// `textFields` lookup for a reference made here, a Word field); Update
+// cross-references rewrites them all from their destinations as one undo
+// step (references/cross-reference-sources.tsx).
 
 import { useState } from "react";
 
@@ -70,13 +74,18 @@ import {
   section,
 } from "./references/shared";
 import { useTextAnchors } from "./references/text-anchors";
+import {
+  fieldReferences,
+  sourceRows,
+  updateCrossReferences,
+} from "./references/cross-reference-sources";
+import { useLookup } from "../../document/use-engine-read";
 
 const M = defineMessages("app.crossReferencesPanel", {
   loading: "Loading cross-references…",
   failed: "The cross-references could not be read.",
   empty: "No cross-references in this document.",
   update: "Update cross-references",
-  updated: "The cross-references were updated.",
   referTo: "Refer to…",
   search: "Search headings and destinations",
   noTargets: "No headings or named destinations match.",
@@ -134,15 +143,19 @@ function useTargets(): Target[] {
       },
     ];
   });
-  const named: Target[] = anchors.map((a) => ({
-    key: `a:${a.selfId}`,
-    label: a.name,
-    kind: "anchor",
-    level: 0,
-    target: { bookmark: a.name },
-    // An anchor in a heading is on the heading's page.
-    pageId: numbering[`h:${a.storyId}:${a.paragraph}`]?.pageId ?? null,
-  }));
+  // A bookmark whose name starts with "_" is hidden, as Word hides it (the
+  // `_Ref` one a heading reference makes): no target of its own.
+  const named: Target[] = anchors
+    .filter((a) => !a.name.startsWith("_"))
+    .map((a) => ({
+      key: `a:${a.selfId}`,
+      label: a.name,
+      kind: "anchor",
+      level: 0,
+      target: { bookmark: a.name },
+      // An anchor in a heading is on the heading's page.
+      pageId: numbering[`h:${a.storyId}:${a.paragraph}`]?.pageId ?? null,
+    }));
   return [...headings, ...named];
 }
 
@@ -424,26 +437,20 @@ function MarkDestination() {
 export function CrossReferencesPanel() {
   const strings = useStrings();
   const client = useCanvasClient();
+  const { resolution, handle } = useDocument();
   const read = useCollectionRead<CrossReferenceSummary>("crossReferences");
   const pagesRead = useCollectionRead<PageSummary>("pages");
   const pages = pageIndex(pagesRead.items);
+  const results = useLookup(handle ? { kind: "crossReferences" } : null);
+  const fields = useLookup(handle ? { kind: "textFields" } : null);
+  const anchors = useTextAnchors() ?? [];
+  const references = fieldReferences(fields.value ?? []);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
-  const update = async () => {
-    const reply = await client.mutate({
-      op: "updateCrossReferences",
-      args: {},
-    } as Mutation);
-    setOutcome(
-      reply.kind === "mutationFailed"
-        ? {
-            ok: false,
-            text: refusalText(reply.payload.error, "Cross-reference"),
-          }
-        : { ok: true, text: strings.t(M.updated) },
-    );
-  };
+  const folioOf = (pageId: string) => pages.get(pageId)?.folio;
+  // The lookups' failure is the list's: never read as "no references".
+  const lookupError = results.error ?? fields.error;
   return (
     <div className="flex flex-col">
       <FamilyTabs
@@ -451,52 +458,76 @@ export function CrossReferencesPanel() {
         current={REFERENCE_PANELS.crossReferences}
       />
       <ReadStates
-        read={read}
+        read={
+          lookupError !== null && read.error === null
+            ? {
+                ...read,
+                error: lookupError,
+                retry: () => {
+                  results.retry();
+                  fields.retry();
+                  read.retry();
+                },
+              }
+            : read
+        }
         panel="data-cross-references-panel"
         loading={strings.t(M.loading)}
         failed={strings.t(M.failed)}
       >
-        {(items) => (
-          <div data-cross-references-panel="ready">
-            {items.length === 0 ? (
-              <div
-                className="p-3 text-xs text-muted-foreground"
-                data-empty-cross-references
-              >
-                {strings.t(M.empty)}
-              </div>
-            ) : (
-              <>
-                <div data-cross-reference-list>
-                  <ListRows
-                    label={strings.t(PANEL_TITLES.crossReferences)}
-                    rows={items.map((x) => ({
-                      key: x.selfId,
-                      icon: "panel-cross-references",
-                      primary: x.name,
-                      // The format by its name (R13, ADR 254), never its id.
-                      secondary: x.formatName ?? undefined,
-                    }))}
-                  />
+        {(items) => {
+          const rows = sourceRows(
+            items,
+            results.value ?? [],
+            references,
+            anchors,
+            resolution?.numbering ?? {},
+            folioOf,
+            strings.t,
+          );
+          return (
+            <div data-cross-references-panel="ready">
+              {rows.length === 0 ? (
+                <div
+                  className="p-3 text-xs text-muted-foreground"
+                  data-empty-cross-references
+                >
+                  {strings.t(M.empty)}
                 </div>
-                <div className="px-3 pb-2">
-                  <button
-                    type="button"
-                    className={button}
-                    style={line}
-                    onClick={() => void update()}
-                    data-update-cross-references
-                  >
-                    {strings.t(M.update)}
-                  </button>
-                </div>
-              </>
-            )}
-            <Outcome text={outcome?.text ?? null} ok={outcome?.ok ?? true} />
-            <ReferTo pages={pages} onOutcome={setOutcome} />
-            <MarkDestination />
-          </div>
-        )}
+              ) : (
+                <>
+                  <div data-cross-reference-list>
+                    <ListRows
+                      label={strings.t(PANEL_TITLES.crossReferences)}
+                      rows={rows}
+                    />
+                  </div>
+                  <div className="px-3 pb-2">
+                    <button
+                      type="button"
+                      className={button}
+                      style={line}
+                      onClick={() =>
+                        void updateCrossReferences(
+                          client,
+                          items.length > 0,
+                          references,
+                          strings.t,
+                        ).then(setOutcome)
+                      }
+                      data-update-cross-references
+                    >
+                      {strings.t(M.update)}
+                    </button>
+                  </div>
+                </>
+              )}
+              <Outcome text={outcome?.text ?? null} ok={outcome?.ok ?? true} />
+              <ReferTo pages={pages} onOutcome={setOutcome} />
+              <MarkDestination />
+            </div>
+          );
+        }}
       </ReadStates>
     </div>
   );

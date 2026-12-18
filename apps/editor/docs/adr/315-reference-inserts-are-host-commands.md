@@ -3,7 +3,9 @@
 - **Status:** Accepted 2026-11-11. Amended 2026-12-18: the Index panel's form is a topic path, one
   field per level (Main topic, Subtopic, up to four), and "Mark reference" calls the same
   `insertReference` over the same door; Generate updates an existing generated index instead of
-  making a second one, see ADR 1248.
+  making a second one, see ADR 1248. Amended 2026-12-18 by Direct Layout track PN-3 (20.03): the
+  Cross-References panel lists every source with its state and its Update is one undo step over
+  both kinds of source, see ADR 1248 and the amendment below.
 - **Scope:** `apps/canvas/src/reference-commands.ts` (the commands, the Type menu rows, the door
   over the live text selection), the typed twins registered in `apps/canvas/src/app/mount.tsx`, the
   Cross-References and Index panels' forms; the shared insert in `platform/shared/helpers`
@@ -43,3 +45,27 @@ only listed what exists.
   the host, the same way.
 - A text-anchor destination does not appear in the Bookmarks panel (PDF bookmarks); it is the
   destination a cross-reference names.
+
+## Amendment 2026-12-18: the sources and their states, and one Update for both kinds
+
+Amended 2026-12-18 by Direct Layout track PN-3 (the brief's 20.03), see
+[ADR 1248](1248-direct-layout-decisions.md).
+
+A cross-reference is one of two things in the model. An imported InDesign one is a
+`CrossReferenceSource` with a format, and the `crossReferences` lookup (engine ADR 1394) gives
+its page, the text it reads now, whether that text is out of date and whether its destination
+is gone. The one this panel inserts is a Word field (`PAGEREF _RefN \h` or `REF _RefN`, engine
+ADR 1022) over a hidden `_Ref` anchor at the heading, and the `textFields` lookup gives its
+result and page. The panel lists both under the form (`panels/structure/references/cross-reference-sources.tsx`):
+the source's page and the words it reads, where it points (the heading and its page, through the
+anchor and the resolver's numbering), and a badge for "Out of date" or "Destination missing". A
+hidden `_` anchor is not offered as a target of its own.
+
+**Update** sends `updateCrossReferences` for the InDesign sources and `updateFields` for each
+field reference, under one coalesce key: one undo step, whatever it rewrote. A field that
+already shows its result is not a failure; when nothing changed the panel says the references
+are up to date.
+
+Evidence: `DL-20.03` in `apps/canvas/test/panels/references.dom.test.tsx` (preview page 6,
+insert on page 3, move the heading's page to 8: the row reads "Out of date", Update makes the
+text "(see page 8)" with the prefix and the sentence kept, in one undo step).
