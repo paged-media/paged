@@ -25,6 +25,7 @@ import { defineMessages } from "@paged-media/strings";
 
 export const COMMANDS = defineMessages("shell.commands", {
   togglePalette: "Toggle command palette",
+  clearPaletteRecents: "Clear recent commands",
   showPanel: "Show: {panel}",
   hidePanel: "Hide: {panel}",
   exportPdf: "Export PDF…",

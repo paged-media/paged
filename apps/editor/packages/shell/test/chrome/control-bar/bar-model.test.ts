@@ -42,9 +42,9 @@ import {
 } from "../../../src/chrome/control-bar/bar-entries";
 import {
   moveEntry,
-  parseBarPins,
+  parseBarArrangement,
   pinEntryId,
-} from "../../../src/chrome/control-bar/bar-pins";
+} from "../../../src/chrome/control-bar/bar-arrangement";
 
 const state = (over: Partial<BarContextInput> = {}): BarContextInput => ({
   documentOpen: true,
@@ -216,11 +216,11 @@ describe("barGroupViews", () => {
 });
 
 describe("the stored arrangement", () => {
-  test("parseBarPins keeps what it can; a malformed entry is dropped", () => {
-    expect(parseBarPins(null)).toEqual({});
-    expect(parseBarPins([1, 2])).toEqual({});
+  test("parseBarArrangement keeps what it can; a malformed entry is dropped", () => {
+    expect(parseBarArrangement(null)).toEqual({});
+    expect(parseBarArrangement([1, 2])).toEqual({});
     expect(
-      parseBarPins({
+      parseBarArrangement({
         [BAR_CONTEXT.text]: { pins: ["a"], order: ["pin:a", "g"] },
         [BAR_CONTEXT.object]: { pins: "nope" },
         broken: 3,

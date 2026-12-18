@@ -3,7 +3,7 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 993,
+    "command": 994,
     "keybinding": 217,
     "menu": 716,
     "panel": 153,
@@ -4382,6 +4382,11 @@
     },
     {
       "id": "command:paged.object.unlockAllOnSpread",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
+      "id": "command:paged.palette.clearRecents",
       "kind": "command",
       "owner": "editor"
     },

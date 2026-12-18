@@ -605,6 +605,14 @@ export {
   type SubContextRegistry,
   type SubContextSpec,
   type SubContextState,
+  createSearchProviderRegistry,
+  resultOffered,
+  type SearchAction,
+  type SearchContext,
+  type SearchProviderContribution,
+  type SearchProviderRegistry,
+  type SearchResult,
+  type SearchRunContext,
 } from "./registries";
 
 // ── W3.2 — edit-context + object-type registries (B-02 / W-03) ──
@@ -717,18 +725,18 @@ export {
   type BarContexts,
 } from "./chrome/control-bar/contexts";
 export {
-  barPinsOf,
+  barArrangementOf,
   moveEntry,
   orderBar,
-  parseBarPins,
+  parseBarArrangement,
   pinControl,
   pinEntryId,
   resetBar,
   unpinControl,
   useBarPrefs,
-  type BarPins,
+  type BarArrangement,
   type ContextBarPrefs,
-} from "./chrome/control-bar/bar-pins";
+} from "./chrome/control-bar/bar-arrangement";
 export {
   adaptLegacyGroup,
   applicableControls,
@@ -1145,6 +1153,24 @@ export {
   pageNamed,
 } from "./chrome/CommandPalette";
 export {
+  paletteRecentsOf,
+  parseRecents,
+  type PaletteRecents,
+} from "./chrome/palette-recents";
+export {
+  menuRevealOf,
+  useMenuRevealAvailable,
+  type MenuReveal,
+  type MenuRevealRequest,
+} from "./chrome/menu/reveal";
+export {
+  barPinsOf,
+  pinOffered,
+  useBarPinsAvailable,
+  type BarPin,
+  type BarPins,
+} from "./state/bar-pins";
+export {
   commandNeeds,
   unmetNeed,
   whenNeeds,
@@ -1163,6 +1189,9 @@ export {
   CONTEXT_MENU_ROOT,
   CORE_MENUS,
   buildMenuTree,
+  findMenuLeaf,
+  indexMenuLeaves,
+  type MenuLeafPlace,
   type MenuLeaf,
   type MenuNode,
   type MenuSubmenu,

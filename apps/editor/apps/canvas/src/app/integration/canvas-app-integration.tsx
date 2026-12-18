@@ -50,6 +50,7 @@ import { usePageGoTo } from "./use-page-go-to";
 import { usePageNavigator } from "./use-page-navigator";
 import { registerCanvasCommands } from "../register-commands";
 import { registerHostControls } from "../../control-bar/contributions";
+import { registerSearchProviders } from "../../search/register";
 
 /**
  * Canvas-app integration: legacy keyboard + camera + text-editing
@@ -219,6 +220,13 @@ export function CanvasAppIntegration() {
       problemsSink,
     ],
   );
+
+  // Direct Layout MN-2 — what the palette finds besides commands: the
+  // inspector's fields, the styles, glyphs, help, and the old menu paths.
+  useEffect(() => {
+    const registration = registerSearchProviders(registries, () => client);
+    return () => registration.dispose();
+  }, [registries, client]);
 
   return null;
 }

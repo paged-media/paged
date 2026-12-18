@@ -110,7 +110,7 @@ const SITES: Record<string, number> = {
   "packages/shell/src/shell/registration/useChromeToggles.ts": 4,
   "packages/shell/src/shell/registration/useDerivedContributions.ts": 1,
   "packages/shell/src/shell/registration/useFileCommands.ts": 7,
-  "packages/shell/src/shell/registration/usePaletteCommand.ts": 1,
+  "packages/shell/src/shell/registration/usePaletteCommand.ts": 2,
   "packages/shell/src/state/commands/registry-derived.ts": 3,
   "packages/shell/src/chrome/FillStrokeCluster.tsx": 3,
   // Record, stop, play, and editor ADR 1240's "Run action: <name>" (one per
@@ -160,6 +160,7 @@ const INLINE_IDS: Record<string, string[]> = {
   ],
   "packages/shell/src/shell/registration/usePaletteCommand.ts": [
     "paged.palette.toggle",
+    "paged.palette.clearRecents",
   ],
   "packages/shell/src/state/commands/registry-derived.ts": [
     "paged.tool.activate.*",

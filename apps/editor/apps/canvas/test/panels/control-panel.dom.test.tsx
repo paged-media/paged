@@ -22,7 +22,11 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
-import { BAR_CONTEXT, barPinsOf, useRegistries } from "@paged-media/shell";
+import {
+  BAR_CONTEXT,
+  barArrangementOf,
+  useRegistries,
+} from "@paged-media/shell";
 import { useEffect } from "react";
 
 import { registerHostControls } from "../../src/control-bar/contributions";
@@ -71,9 +75,9 @@ describe("Control panel: Customize the toolbar", () => {
       h.root.querySelector('[data-pin-control="paged.layout.rotation"]')!,
     );
     expect(h.mutations(from)).toEqual([]);
-    expect(barPinsOf(h.scope).get()[BAR_CONTEXT.object]?.pins).toEqual([
+    expect(barArrangementOf(h.scope).get()[BAR_CONTEXT.object]?.pins).toEqual([
       "paged.layout.rotation",
     ]);
-    expect(barPinsOf(h.scope).get()[BAR_CONTEXT.text]).toBeUndefined();
+    expect(barArrangementOf(h.scope).get()[BAR_CONTEXT.text]).toBeUndefined();
   });
 });

@@ -24,7 +24,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   BAR_CONTEXT,
-  barPinsOf,
+  barArrangementOf,
   ControlBar,
   createValueStore,
   pinControl,
@@ -439,7 +439,7 @@ describe("More, Customize and the boundary", () => {
       pop().querySelector(`[data-reset-bar="${BAR_CONTEXT.text}"]`),
     );
     expect(order()).not.toContain("pin:paged.layout.ligatures");
-    expect(barPinsOf(h.scope).get()[BAR_CONTEXT.object]?.pins).toEqual([
+    expect(barArrangementOf(h.scope).get()[BAR_CONTEXT.object]?.pins).toEqual([
       "paged.layout.opacity",
     ]);
   });

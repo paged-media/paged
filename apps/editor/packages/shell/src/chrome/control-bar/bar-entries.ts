@@ -33,7 +33,7 @@ import { createElement } from "react";
 
 import { appliesIn } from "../../registries/controls";
 import type { BarEntry } from "./bar-layout";
-import { pinEntryId, type ContextBarPrefs } from "./bar-pins";
+import { pinEntryId, type ContextBarPrefs } from "./bar-arrangement";
 
 /** A group as the bar draws it. */
 export interface BarGroupView {

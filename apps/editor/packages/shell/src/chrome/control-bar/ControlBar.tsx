@@ -70,7 +70,7 @@ import {
   resetBar,
   unpinControl,
   useBarPrefs,
-} from "./bar-pins";
+} from "./bar-arrangement";
 import { BarCommandButton, BarPropertyField } from "./BarField";
 import { BarTarget } from "./BarTarget";
 import { BAR_CONTEXT, LAYOUT_CONTEXT, useBarContexts } from "./contexts";

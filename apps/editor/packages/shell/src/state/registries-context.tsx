@@ -54,6 +54,7 @@ import {
   createPanelRegistry,
   createSemanticGroupRegistry,
   createToolRegistry,
+  createSearchProviderRegistry,
   type CommandRegistry,
   type EditContextRegistry,
   type ExporterRegistry,
@@ -76,6 +77,7 @@ import {
   type PanelRegistry,
   type SemanticGroupRegistry,
   type ToolRegistry,
+  type SearchProviderRegistry,
 } from "../registries";
 
 /**
@@ -136,6 +138,11 @@ export interface ShellRegistries {
   /** Sub-contexts (extensions ADR 349, editor ADR 301): a header, footer
    *  or note edited in place on a page. */
   subContexts: SubContextRegistry;
+  /** Search providers (Direct Layout MN-2, editor ADR 1248): what the
+   *  command palette finds besides commands, and the words commands are
+   *  also found by. The editor's own surface, not the extension
+   *  contract. */
+  searchProviders: SearchProviderRegistry;
 }
 
 const Context = createContext<ShellRegistries | null>(null);
@@ -194,6 +201,7 @@ export function createShellRegistries(
     statusItems: createStatusItemRegistry(),
     marginBands: createMarginBandRegistry(),
     documentContext: createDocumentContextStore(),
+    searchProviders: createSearchProviderRegistry(),
   };
 }
 

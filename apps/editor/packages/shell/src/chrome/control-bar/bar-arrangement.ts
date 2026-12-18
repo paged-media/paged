@@ -62,7 +62,7 @@ const strings = (v: unknown): string[] | null =>
 
 /** A stored record, kept to what it can be (unknown contexts survive;
  *  a malformed entry is dropped). */
-export function parseBarPins(raw: unknown): BarPins {
+export function parseBarArrangement(raw: unknown): BarPins {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const out: Record<string, ContextBarPrefs> = {};
   for (const [context, value] of Object.entries(raw)) {
@@ -78,12 +78,12 @@ export function parseBarPins(raw: unknown): BarPins {
 function readStored(scope: EditorScope): BarPins {
   try {
     const text = editorStorage(scope).getItem(scopedChromeKey(scope, KEY_BASE));
-    if (text !== null) return parseBarPins(JSON.parse(text) as unknown);
+    if (text !== null) return parseBarArrangement(JSON.parse(text) as unknown);
   } catch {
     return {};
   }
   try {
-    return parseBarPins(loadLayout(scope).layout.barPins);
+    return parseBarArrangement(loadLayout(scope).layout.barPins);
   } catch {
     return {};
   }
@@ -100,13 +100,13 @@ function write(scope: EditorScope, pins: BarPins): void {
   }
 }
 
-const BAR_PINS = scoped("barPins", () => ({
+const BAR_ARRANGEMENT = scoped("barArrangement", () => ({
   store: null as ValueStore<BarPins> | null,
 }));
 
 /** This editor's arrangement store, read from storage the first time. */
-export function barPinsOf(scope: EditorScope): ValueStore<BarPins> {
-  const slot = scope.get(BAR_PINS);
+export function barArrangementOf(scope: EditorScope): ValueStore<BarPins> {
+  const slot = scope.get(BAR_ARRANGEMENT);
   slot.store ??= createValueStore(readStored(scope));
   return slot.store;
 }
@@ -118,7 +118,7 @@ function update(
   context: string,
   change: (prefs: ContextBarPrefs) => ContextBarPrefs | null,
 ): void {
-  const store = barPinsOf(scope);
+  const store = barArrangementOf(scope);
   const all = store.get();
   const next = change(all[context] ?? NONE);
   const copy: Record<string, ContextBarPrefs> = { ...all };
@@ -186,7 +186,7 @@ export function moveEntry(
 
 /** `context`'s arrangement, followed. */
 export function useBarPrefs(context: string): ContextBarPrefs {
-  const store = barPinsOf(useEditorScope());
+  const store = barArrangementOf(useEditorScope());
   const all = useSyncExternalStore(store.subscribe, store.get, store.get);
   return all[context] ?? NONE;
 }
