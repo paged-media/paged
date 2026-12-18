@@ -1,6 +1,6 @@
 # ADR 313 — Generate Image fills any image frame, from the host
 
-- **Status:** Accepted 2026-11-01.
+- **Status:** Accepted 2026-11-01. Amended 2026-12-18 (ADR 1248, Direct Layout 18.08): a preview first, then an explicit Replace or Place, at the destination fixed when the preview started; see "Amendment (2026-12-18)".
 - **Scope:** `apps/canvas/src/ml/generate-image.ts` (`generateImage`, `generateImageHandler`,
   `generationSize`), `ml/service.ts` (`MlService.generateImage`), `ml/scope.ts` (`mlServiceOf`),
   `panels/generate-image-panel.tsx` (panel `paged.generate-image`, Object ▸ Generate image…),
@@ -54,3 +54,37 @@ no model. Qwen-Image 2.1 stays user-installed through Settings ▸ Models (ADR 2
   `tests/e2e/ml-models.spec.ts` through the menu row with a fake local host.
 - Not done: a gallery of variations (the image module's Generate panel has one); reference images
   (`ml.edit@1`) for a mockup.
+
+## Amendment (2026-12-18): preview first, then Replace or Place
+
+Direct Layout 18.08 ([ADR 1248](1248-direct-layout-decisions.md)). The panel said "Fit the selected frame"
+next to copy that promised a new frame. It also wrote the picture as soon as the model answered, into
+whatever the selection was by then.
+
+- **Before the prompt** the panel says where the picture goes: the selected frame with its name, size,
+  whether it holds artwork, and its page; or a new frame on the current page. The Destination choice
+  (the selected frame, or a new frame on its page) and the shape are shown next to it. "Match frame"
+  shows the frame's ratio and appears only when there is a frame. A line says whether a local image
+  model answers now (`MlService.canGenerate`).
+- **Generate preview writes nothing.** The picture is shown in the panel. Replace picture puts it in
+  the frame; Place in new frame puts it in a new frame on the destination's page. Either is one undo
+  step. Discard drops it. A cancelled or refused run keeps the prompt and the rest of the request.
+- **The destination is fixed when the preview starts.** If the selection moves on before the picture
+  is placed, the panel names both destinations: the one the preview started with and the one selected
+  now. Replace and Place stay off until the designer chooses one. Nothing changes until the designer
+  chooses and places.
+- `generate-image.ts` now works in three steps: `imageDestination`, `generationRequest` and
+  `placeGeneratedImage`. `generateImage` (the command `paged.insert.generateImage`, a script) runs the
+  three at once, so it still fills a frame or makes one in a single write.
+- **Placement.** The brief puts the row under Insert ▸ Generate. The menu migration table sends it to
+  Image ▸ Generate, and its Window row stays under Objects and images. Menu moves belong to the menu
+  track.
+
+**Tests.** `test/panels/generate-image-panel.dom.test.tsx`:
+- "DL-18.08": a preview started on page 7, then page 8's frame selected before it finishes. There is
+  no write before the choice and none after it. After Replace, there is one write, into page 8's frame
+  only.
+- the existing tests, which now click Replace or Place after the preview.
+
+`tests/e2e/ml-models.spec.ts` was changed to click Place after the preview. It was not run in this
+change.

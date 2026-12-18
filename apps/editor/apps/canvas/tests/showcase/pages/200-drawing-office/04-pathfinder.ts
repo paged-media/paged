@@ -25,10 +25,11 @@
 // planar machinery as raw wire ops (`pathfinderBoolean`, the region
 // verbs, engine-minted face ids). This wall drives it the way a
 // DESIGNER does: select two shapes, invoke the command a menu or
-// Cmd+K would, and let the bundle order the operands — first-selected
-// kept for the four shape modes (it receives the result and keeps its
-// paint), top-to-bottom z-order for the six region verbs (ownership
-// follows what you see). Ten verbs, ten fresh pairs, ten repaints.
+// Cmd+K would, and let the bundle order the operands by z-order — the
+// front path kept for the four shape modes (it receives the result and
+// keeps its paint, so Subtract is front − back), top to bottom for the six
+// region verbs (ownership follows what you see). Ten verbs, ten fresh
+// pairs, ten repaints.
 
 import { expect } from "@playwright/test";
 
@@ -206,7 +207,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     [left, 250, right, 280],
     [
       {
-        text: "Unite, Subtract, Intersect, Exclude - the shape modes; the first-selected quad keeps its identity and receives the result. Fifth column: Divide splits the pair into every planar piece.",
+        text: "Unite, Subtract, Intersect, Exclude - the shape modes; the front quad keeps its identity and receives the result. Fifth column: Divide splits the pair into every planar piece.",
         style: STYLE.caption,
       },
     ],

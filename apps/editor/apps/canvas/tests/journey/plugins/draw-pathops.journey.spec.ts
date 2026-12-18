@@ -24,7 +24,7 @@
 // / offsetPath / simplifyPath / pathPointSet) through the bundle's command
 // surface. This journey asserts WHAT DRIVES and honestly COLLECTS the rest
 // (per the registry's pinned engine caveats):
-//   · Pathfinder Subtract/Intersect/Exclude — first selected = kept, the
+//   · Pathfinder Subtract/Intersect/Exclude — the front path = kept, the
 //     rest consumed; the kept silhouette renders differently and the
 //     operand count drops (HARD: subtract).
 //   · Outline Stroke — converts a stroked shape's outline to a filled
