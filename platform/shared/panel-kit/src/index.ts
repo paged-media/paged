@@ -131,6 +131,7 @@ export {
   type SegmentProps,
   type TabProps,
 } from "./controls";
+export { BarButton, BarReadout, BarSegments, BarStepper } from "./bar-parts";
 export {
   TabList,
   TabPanel,

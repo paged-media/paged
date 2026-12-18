@@ -1,0 +1,91 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// THE DRAW BAR (Direct Layout 09.38–09.46; editor ADR 1254): draw's
+// controls on the host's control bar, contributed as controls and groups
+// the host lays out, moves into More, lets the user pin and finds by
+// search. Each group applies in draw's own contexts: the vector-graphic
+// edit context and the contexts of the tools in hand
+// (`paged.layout.tool:<id>`). The tool's own options are the host's to
+// draw from the tool's options spec; these are what the options cannot
+// say (which anchor, which region, which repeat, what a choice costs).
+
+import type {
+  BundleHost,
+  ControlContribution,
+  ControlGroupContribution,
+  Disposable,
+} from "@paged-media/plugin-api";
+import { t } from "@paged-media/strings";
+
+import { VECTOR_GRAPHIC_CONTEXT } from "../edit-context";
+import { DRAW_TOOL_IDS } from "../tools";
+import {
+  ANCHOR_GROUP,
+  anchorControls,
+  createAnchorBar,
+  type AnchorBar,
+} from "./anchor-bar";
+import { BAR } from "./messages";
+
+/** The host's context of a tool in hand. */
+export const toolContext = (toolId: string): string =>
+  `paged.layout.tool:${toolId}`;
+
+/** What the draw bar keeps per activation. */
+export interface DrawBar {
+  anchor: AnchorBar;
+}
+
+export function createDrawBar(host: BundleHost): DrawBar {
+  return { anchor: createAnchorBar(host) };
+}
+
+/** Every group and control of the draw bar, for the given bar state. */
+export function drawBarContributions(
+  host: BundleHost,
+  bar: DrawBar,
+): { groups: ControlGroupContribution[]; controls: ControlContribution[] } {
+  const anchorContexts = [
+    VECTOR_GRAPHIC_CONTEXT,
+    ...DRAW_TOOL_IDS.map(toolContext),
+  ];
+  return {
+    groups: [
+      {
+        id: ANCHOR_GROUP,
+        label: t(BAR.anchorGroup),
+        contexts: anchorContexts,
+        order: 20,
+        priority: 80,
+      },
+    ],
+    controls: [...anchorControls(host, bar.anchor, anchorContexts)],
+  };
+}
+
+/** Contribute the draw bar where the host draws controls. */
+export function contributeDrawBar(host: BundleHost, bar: DrawBar): Disposable {
+  if (!host.supports("contribute.control@1")) return { dispose() {} };
+  const { groups, controls } = drawBarContributions(host, bar);
+  const subs: Disposable[] = [
+    ...groups.map((g) => host.contribute.controlGroup(g)),
+    ...controls.map((c) => host.contribute.control(c)),
+  ];
+  return { dispose: () => subs.forEach((s) => s.dispose()) };
+}
