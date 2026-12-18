@@ -466,21 +466,25 @@ export type {
   ValueSource,
 } from "./wire.js";
 // `host.document.lookup` and `pageDeleteConsequences`' queries and answers
-// (engine ADR 1390).
+// (engine ADRs 1390, 1394).
 export type {
   BrokenThread,
   ConditionUse,
+  CrossReferenceResult,
   GlyphCoverage,
   LookupAnswer,
   LookupQuery,
   PageDeleteConsequences,
   ParagraphNumbering,
   PictureOnPage,
+  PrintedField,
+  StyleExportTag,
   SwatchUse,
   TableCellFacts,
   TableFacts,
   TextFieldKind,
   TextFieldOccurrence,
+  WrapContour,
 } from "./wire.js";
 
 // Engine ADR 1037 — one step of an image frame's filter stack, the item of
