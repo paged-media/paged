@@ -32,6 +32,19 @@ use serde_json::{json, Value};
 /// A port nobody holds right now: the OS picks it (bind to 0). A fixed
 /// `20000 + pid % 20000` collided with other processes on a busy runner, and
 /// the readiness probe then connected to the wrong server.
+/// Wait for the server to listen. It starts one engine per core first, which
+/// takes seconds on a loaded machine: the bound is generous, the poll short.
+fn wait_until_listening(port: u16) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(120);
+    while TcpStream::connect(("127.0.0.1", port)).is_err() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the server never listened on {port}"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 fn free_port() -> u16 {
     std::net::TcpListener::bind(("127.0.0.1", 0))
         .expect("bind a free port")
@@ -67,12 +80,7 @@ fn one_call_loads_scripts_renders_and_exports() {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    for _ in 0..100 {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    wait_until_listening(port);
     let b64 = base64::engine::general_purpose::STANDARD;
     let file = b64.encode(std::fs::read(&doc).unwrap());
     let script = r#"
@@ -138,12 +146,7 @@ fn serve(tag: &str, extra: &[&str]) -> Served {
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    for _ in 0..100 {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    wait_until_listening(port);
     let file = base64::engine::general_purpose::STANDARD.encode(std::fs::read(&doc).unwrap());
     Served {
         child,
