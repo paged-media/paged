@@ -1112,6 +1112,7 @@ export {
 // ── Loaders ────────────────────────────────────────────────────
 export {
   loadDocumentFile,
+  cancelDocumentLoad,
   documentLoadsBegun,
   editedWhileLoading,
   fetchDefaultFont,

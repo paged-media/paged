@@ -25,7 +25,8 @@
 // field over the same door and draft as the inspector's.
 //
 //   paged.layout.empty      Start: New, Open, Open recent, Shortcuts (09.01)
-//   paged.layout.opening    the load's stage and pages (09.02)
+//   paged.layout.opening    the load: file, stage, pages, font alerts and
+//                           Cancel (./opening, 09.02)
 //   paged.layout.document   Pages: ‹ n / N ›, Go to, Page setup; View:
 //                           Bleed, Preview (09.03)
 //   paged.layout.object …   page items: each context's controls in a
@@ -41,8 +42,6 @@
 
 import {
   cancelPendingPlacement,
-  loadingWords,
-  useDocument,
   useEditorScope,
   useRegistries,
   type ControlContribution,
@@ -65,6 +64,7 @@ import {
 } from "../cockpit/control-bar";
 import { PAGED_VIEW_GO_TO_PAGE } from "../commands/app/ids";
 import { objectContextContributions } from "./contexts";
+import { openingContribution } from "./opening";
 import { textContextContributions } from "./text";
 import { TEXT_CONTEXTS } from "./text/kit";
 
@@ -74,8 +74,6 @@ const M = defineMessages("app.hostControls", {
   open: "Open",
   openRecent: "Open recent",
   help: "Shortcuts",
-  opening: "Opening",
-  openingStage: "{name} · {stage}",
   page: "Page",
   pages: "Pages",
   goTo: "Go to",
@@ -132,22 +130,6 @@ function PageSetup() {
   );
 }
 
-/** The file and the stage the load has really reached; a page count only
- *  once it is known (09.02). */
-function OpeningStage() {
-  const strings = useStrings();
-  const { loading } = useDocument();
-  if (!loading) return null;
-  return (
-    <span data-control-field="opening" style={readout}>
-      {strings.t(M.openingStage, {
-        name: loading.name,
-        stage: loadingWords(strings, loading, "short"),
-      })}
-    </span>
-  );
-}
-
 function PlacingHint() {
   const strings = useStrings();
   return (
@@ -188,9 +170,6 @@ function groups(): ControlGroupContribution[] {
   });
   return [
     g("start", t(M.start), [BAR_CONTEXT.empty], 10, { collapse: "never" }),
-    g("opening", t(M.opening), [BAR_CONTEXT.opening], 10, {
-      collapse: "never",
-    }),
     g("pages", t(M.pages), [BAR_CONTEXT.document], 10, {
       priority: 90,
       collapse: "label",
@@ -233,12 +212,6 @@ function controls(): ControlContribution[] {
     c("help", "start", t(M.help), [BAR_CONTEXT.empty], {
       type: "action",
       command: "paged.help.topic.shortcuts",
-    }),
-    // 09.02 — loading.
-    c("openingStage", "opening", t(M.opening), [BAR_CONTEXT.opening], {
-      type: "readout",
-      minWidth: 220,
-      render: OpeningStage,
     }),
     // 09.03 — the document.
     c("pageNavigator", "pages", t(M.page), [BAR_CONTEXT.document], {
@@ -309,10 +282,11 @@ export function registerHostControls(registries: {
 }): () => void {
   const objects = objectContextContributions();
   const text = textContextContributions();
+  const opening = openingContribution();
   const disposables = [
     ...groups().map((g) => registries.controlGroups.register(g)),
     ...controls().map((c) => registries.controls.register(c)),
-    ...[objects, text].flatMap((part) => [
+    ...[opening, objects, text].flatMap((part) => [
       ...part.groups.map((g) => registries.controlGroups.register(g)),
       ...part.controls.map((c) => registries.controls.register(c)),
     ]),
