@@ -5,7 +5,7 @@
   "Field semantics", "Target identity"; contract batch C1 of §5). The cockpit keeps its one-row
   bar until the flip (ADR 1247). Amends ADRs 1217 §5, 256, 295, 298 and 1215 §6.
 - **Scope:** the contract's controls and groups (extensions ADR 348, amendment 2;
-  plugin-sdk and plugin-api 0.74.3-canary.160, API_VERSION 0.2.604);
+  plugin-sdk and plugin-api 0.74.3-canary.164, API_VERSION 0.2.608);
   `packages/shell/src/chrome/control-bar/` (the allocator, the bar, its fields, target chip,
   contexts and stored arrangement, `bar-arrangement.ts`),
   `packages/shell/src/registries/controls.ts`, `packages/shell/src/state/reference-point.ts`;
