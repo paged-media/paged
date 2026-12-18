@@ -19,12 +19,16 @@
 // The selected placeholder on the deck's bar (Direct Layout 09.68, slide
 // ADR 727): what the selected item is to its slide's layout (its role and
 // the layout it comes from, as the Placeholder panel says it, read from the
-// same published bindings), and the host's picture commands, Replace image
-// and Crop, which act on the selected picture in its own frame — the
-// layout, the master and every other slide keep theirs.
+// same published bindings); for a filled picture slot the host's picture
+// commands, Replace on this slide and Crop, and the slot's Fit and Focus
+// (the frame's fitting and its focal point, the inspector's fields), which
+// act on the selected picture in its own frame — the layout, the master and
+// every other slide keep theirs; and View master, the Slide Master view,
+// where the shared definition is edited.
 
 import type {
   BundleHost,
+  ControlAvailability,
   ControlContribution,
   ControlGroupContribution,
   ControlProps,
@@ -33,6 +37,7 @@ import { t, useStrings } from "@paged-media/strings";
 import { useSyncExternalStore, type CSSProperties } from "react";
 
 import { DECK_CONTEXT } from "../commands.js";
+import { MASTER_CMD } from "../masters-commands.js";
 import { DECK_BAR as M, PANEL_TEXT } from "../messages.js";
 import { SLIDE_BIND } from "../panel-bindings.js";
 
@@ -43,6 +48,19 @@ export const PICTURE_COMMANDS = {
   replace: "paged.picture.replace",
   crop: "paged.picture.crop",
 } as const;
+
+/** The host's context of one selected frame that shows a picture. */
+const PICTURE_CONTEXT = "paged.layout.picture";
+
+/** Offered while one picture is selected (a filled picture slot). */
+const onPicture = ({
+  contexts,
+}: {
+  contexts: readonly string[];
+}): ControlAvailability =>
+  contexts.includes(PICTURE_CONTEXT)
+    ? { available: true }
+    : { available: false, reason: t(M.needsPicture) };
 
 /** The placeholder group of the deck's bar. */
 export function placeholderBar(host: BundleHost): {
@@ -110,12 +128,14 @@ export function placeholderBar(host: BundleHost): {
       },
       {
         id: `${NS}.replace`,
-        label: t(PANEL_TEXT.replaceImage),
+        label: t(M.replaceHere),
         contexts,
         group: NS,
         type: "action",
         command: PICTURE_COMMANDS.replace,
         priority: 45,
+        aliases: [t(PANEL_TEXT.replaceImage)],
+        availability: onPicture,
       },
       {
         id: `${NS}.crop`,
@@ -125,6 +145,43 @@ export function placeholderBar(host: BundleHost): {
         type: "action",
         command: PICTURE_COMMANDS.crop,
         priority: 35,
+        availability: onPicture,
+      },
+      {
+        // How the slot fits a picture placed in it, this slide's frame
+        // only: the inspector's field over the selection.
+        id: `${NS}.fit`,
+        label: t(M.fit),
+        contexts,
+        group: NS,
+        type: "select",
+        property: "frameFittingType",
+        minWidth: 120,
+        priority: 30,
+        availability: onPicture,
+      },
+      {
+        // Where the fitting keeps the picture (its focal point).
+        id: `${NS}.focus`,
+        label: t(M.focus),
+        contexts,
+        group: NS,
+        type: "select",
+        property: "frameFittingReferencePoint",
+        minWidth: 110,
+        priority: 25,
+        availability: onPicture,
+      },
+      {
+        // The shared definition: the Slide Master view, where the
+        // layout's placeholder is edited for every slide made from it.
+        id: `${NS}.master`,
+        label: t(M.viewMaster),
+        contexts,
+        group: NS,
+        type: "action",
+        command: MASTER_CMD.slideMaster,
+        priority: 20,
       },
     ],
   };
