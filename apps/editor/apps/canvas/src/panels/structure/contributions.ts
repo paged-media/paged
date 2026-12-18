@@ -76,6 +76,10 @@ export const STRUCTURE_PANELS = {
     get title() {
       return t(M.articles);
     },
+    // Its former name (English and the editor's).
+    get aliases() {
+      return [...new Set(["Articles", t(M.articlesFormer)])];
+    },
     component: ArticlesPanel,
     defaultDock: "left",
     defaultGroup: "structure",
