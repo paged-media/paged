@@ -36,16 +36,15 @@
 //                           Tracking and kerning; Alignment; Text fill;
 //                           OpenType (Ligatures; Fractions and Ordinals
 //                           offered in More, search and Customize)
-//   paged.layout.loaded     Placing: the hint and Cancel
+//   paged.layout.loaded     Placing (09.25): its own module,
+//                           `./contexts/placing.tsx`
 //
 // The cockpit keeps today's one-row bar; Direct Layout mounts the shell's
 // `ControlBar`, which draws these.
 
 import {
-  cancelPendingPlacement,
   loadingWords,
   useDocument,
-  useEditorScope,
   useObjectProperty,
   useRegistries,
   type ControlContribution,
@@ -113,9 +112,6 @@ const M = defineMessages("app.hostControls", {
   featureOn: "On",
   featureOff: "Off",
   featureMixed: "Mixed",
-  placing: "Placing",
-  placingHint: "Click or drag to place",
-  cancel: "Cancel",
   sharedStyle: "Shared style",
 });
 
@@ -176,30 +172,6 @@ function OpeningStage() {
         stage: loadingWords(strings, loading, "short"),
       })}
     </span>
-  );
-}
-
-function PlacingHint() {
-  const strings = useStrings();
-  return (
-    <span data-control-field="placing" style={readout}>
-      {strings.t(M.placingHint)}
-    </span>
-  );
-}
-
-function CancelPlacing() {
-  const strings = useStrings();
-  const scope = useEditorScope();
-  return (
-    <button
-      type="button"
-      data-control-field="cancel-placing"
-      onClick={() => cancelPendingPlacement(scope)}
-      style={buttonStyle}
-    >
-      {strings.t(M.cancel)}
-    </button>
   );
 }
 
@@ -300,7 +272,6 @@ function groups(): ControlGroupContribution[] {
       priority: 30,
       detail: { panel: "paged.character", section: "OpenType" },
     }),
-    g("placing", t(M.placing), [BAR_CONTEXT.loaded], 5, { collapse: "never" }),
   ];
 }
 
@@ -440,17 +411,6 @@ function controls(): ControlContribution[] {
       minWidth: 72,
       aliases: ["1st", "ordn", "OpenType"],
       render: Ordinals,
-    }),
-    // 09.15 — something held for placing.
-    c("placingHint", "placing", t(M.placing), [BAR_CONTEXT.loaded], {
-      type: "readout",
-      minWidth: 160,
-      render: PlacingHint,
-    }),
-    c("cancelPlacing", "placing", t(M.cancel), [BAR_CONTEXT.loaded], {
-      type: "action",
-      minWidth: 64,
-      render: CancelPlacing,
     }),
   ];
 }

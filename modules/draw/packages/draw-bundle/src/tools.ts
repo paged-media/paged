@@ -87,6 +87,12 @@ import {
 
 /** The tool names, read in the editor's locale when the bundle activates. */
 const M = defineMessages("draw.tools", {
+  // The family of each tool that sits in a core slot (Direct Layout
+  // 10.07, 10.09, 10.11): the core card lists it under this name. The
+  // tools keep their slots until Draw's own families are built.
+  familyAnchorsAndPaths: "Draw · Anchors and paths",
+  familyRegionsAndCuts: "Draw · Regions and cuts",
+  familyRepeatAndSpace: "Draw · Repeat and space",
   addAnchor: "Add Anchor Point",
   deleteAnchor: "Delete Anchor Point",
   convertAnchor: "Convert Direction Point",
@@ -551,6 +557,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.knife",
       title: t(M.knife),
+      family: t(M.familyRegionsAndCuts),
       icon: "tool-scissors",
       group: "scissors",
       section: "transform",
@@ -569,6 +576,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.reshape",
       title: t(M.reshape),
+      family: t(M.familyAnchorsAndPaths),
       icon: "tool-directSelect",
       group: "transform",
       section: "transform",
@@ -583,6 +591,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.shaper",
       title: t(M.shaper),
+      family: t(M.familyRegionsAndCuts),
       icon: "tool-pencil",
       group: "pencil",
       section: "drawType",
@@ -593,6 +602,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.pathEraser",
       title: t(M.pathEraser),
+      family: t(M.familyRegionsAndCuts),
       icon: "tool-erase",
       group: "pencil",
       section: "drawType",
@@ -603,6 +613,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.join",
       title: t(M.join),
+      family: t(M.familyRegionsAndCuts),
       icon: "tool-smooth",
       group: "pencil",
       section: "drawType",
@@ -616,6 +627,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.flare",
       title: t(M.flare),
+      family: t(M.familyRepeatAndSpace),
       icon: "tool-ellipse",
       group: "shape",
       section: "drawType",
@@ -654,6 +666,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.puppetWarp",
       title: t(M.puppetWarp),
+      family: t(M.familyRepeatAndSpace),
       icon: "tool-freeTransform",
       group: "transform",
       section: "transform",
@@ -668,6 +681,7 @@ export function drawTools(host: BundleHost): ToolContribution[] {
     {
       id: "media.paged.draw.tool.envelopeMesh",
       title: t(M.envelopeMesh),
+      family: t(M.familyRepeatAndSpace),
       icon: "tool-shear",
       group: "transform",
       section: "transform",

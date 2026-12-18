@@ -177,6 +177,9 @@ export function DirectBody({
           >
             <ToolRail
               hostToolIds={hostToolIds}
+              // The brief's rail is one column; Expanded is a preference
+              // (editor ADR 1255).
+              defaultLayout="single"
               foot={
                 <>
                   <RailFillStroke />

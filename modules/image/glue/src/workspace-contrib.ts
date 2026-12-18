@@ -68,6 +68,10 @@ const CMD = defineMessages("image.command", {
 });
 
 const TOOL = defineMessages("image.tool", {
+  // Direct Layout 10.21: the Eyedropper slot's image tools name their
+  // family, so the core card lists them apart; they keep the slot until
+  // Image's own families are built.
+  familyInspectAndSlice: "Image · Inspect and slice",
   ruler: "Ruler",
   count: "Count",
   note: "Note",
@@ -132,6 +136,11 @@ export function contributeImageTool(
   const gesture = c.gesture;
   return contributeTool(host, {
     ...c,
+    // The image tools in the host Eyedropper's slot name their family
+    // (Direct Layout 10.21), so the core card lists them apart.
+    ...(c.group === "eyedropper" && !c.family
+      ? { family: t(TOOL.familyInspectAndSlice) }
+      : {}),
     ...(gesture
       ? {
           gesture: trackCursor(session, () =>

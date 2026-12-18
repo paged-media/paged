@@ -37,7 +37,10 @@ import { useRegistries } from "../../state/registries-context";
 import { useRegistryView } from "../../state/live";
 import { useOptionalTool } from "../../state/tool-context";
 import { useToolSettings } from "../../state/tool-settings-context";
-import type { ToolOptionsSpec } from "../../tools/tool-options";
+import {
+  editableToolOptions,
+  type ToolOptionsSpec,
+} from "../../tools/tool-options";
 import { buttonStyle, PageNote, PageSection } from "../rows";
 
 export const TOOL_OPTIONS_PAGE = defineMessages("settings.toolOptions", {
@@ -67,14 +70,23 @@ export function optionSetsOf(
 ): readonly OptionSet[] {
   const sets = new Map<string, ToolContribution[]>();
   for (const tool of tools) {
-    if (!tool.options) continue;
+    // A tool whose options are all readouts (the Measure's) has nothing
+    // to set (editor ADR 1255).
+    if (!tool.options || editableToolOptions(tool.options).length === 0)
+      continue;
     const users = sets.get(tool.options.toolId) ?? [];
     users.push(tool);
     sets.set(tool.options.toolId, users);
   }
   return [...sets].map(([key, users]) => {
     const owner = users.find((t) => t.id === key) ?? users[0]!;
-    return { key, spec: owner.options!, owner, users };
+    const spec = owner.options!;
+    return {
+      key,
+      spec: { ...spec, fields: editableToolOptions(spec) },
+      owner,
+      users,
+    };
   });
 }
 

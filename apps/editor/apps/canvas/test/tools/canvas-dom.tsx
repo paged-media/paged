@@ -50,12 +50,14 @@ import {
   useDocument,
   usePaged,
   useRegistries,
+  useOptionalTableSelection,
   useSelection,
   type EditorScope,
   type ModeContribution,
   type PagedEditor,
   type ResolvedProfile,
   type ShellRegistries,
+  type TableCellSelection,
 } from "@paged-media/shell";
 import { BUILT_IN_TOOLS, TOOL_OPTION_DEFAULTS } from "@paged-media/tools";
 import {
@@ -97,6 +99,8 @@ interface Bridge {
   elementSelection: readonly ElementId[];
   pathEditMode: boolean;
   handle: DocumentHandle | null;
+  /** The table cell selection: one cell or a range (Direct Layout 09.22). */
+  tableCell: TableCellSelection | null;
 }
 
 /** What main.tsx's canvas integration mounts that these tools need, plus
@@ -114,6 +118,7 @@ function Integration({
   const { camera, setCamera } = useCamera();
   const { elementSelection, pathEditMode } = useSelection();
   const doc = useDocument();
+  const tableCell = useOptionalTableSelection()?.cell ?? null;
   const { setHandle } = doc;
   useLayoutEffect(() => {
     setHandle(handle);
@@ -127,6 +132,7 @@ function Integration({
       elementSelection,
       pathEditMode,
       handle: doc.handle,
+      tableCell,
     });
   });
   return null;

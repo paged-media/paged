@@ -229,6 +229,44 @@ More and its draft, Customize with Fractions, the pin door, the boundary, the ta
 Evidence: `apps/canvas/test/control-bar/object-contexts.dom.test.tsx` (DL-09.06, 09.07,
 09.08, 09.09, 09.10, 09.11, 09.12, 09.23, 09.24, 09.26, 09.77).
 
+## Amendment 2026-12-18 (CB-2a: the loaded place cursor and the cell range)
+
+- **The loaded place cursor (09.25)** is the `loaded` context's module,
+  `contexts/placing.tsx`, in place of the two placing controls in the contribution list. The
+  pending placement (`pending-placement.ts`) carries what is loaded, the file names, and
+  where a click would put it. Over the canvas the cursor asks the engine what is under it
+  (`placementDestinationAt`: the drop target and the drop intent the drag-and-drop path
+  resolves), and the bar and the page show the answer before the click: "Empty frame", a
+  picture frame (the verb reads Replace), "New frame" on a page, the pasteboard, and the
+  page number. Over a picture, New frame is the explicit other answer, a new frame with the
+  picture kept. A click on an empty frame fills it; one on a picture asks the Replace
+  question; one on a page makes a frame. Escape, or the bar's Cancel, puts the files down
+  and restores the tool, the selection and the artwork. Several files load in turn, one
+  placing each.
+- **Placing is one undo step.** A new frame with its picture is one batch: `insertFrame`,
+  `bindCreated` and `replaceImageBytes` on the bound handle. A picture the importer must
+  decode first (PSD, say) is still two steps, rolled back together when the second fails.
+- **The cell range (09.22).** The shell's table cell selection is a rectangle: its cell is
+  the anchor, `focus` the far corner, and one cell is the degenerate range, so every reader
+  of the cell keeps working. Shift-click on another cell of the table and Shift+arrows (four
+  commands that outrank the object nudge only while cells are selected) grow it. Cells
+  selected as cells are their own context, `paged.layout.cellRange`, apart from the table
+  text's `paged.layout.cell`, which keeps a caret in a cell (09.21, CB-2b). Its module,
+  `contexts/cell-range.tsx`, names the range in A1 terms, reads the cell style, and sets the
+  fill, the vertical alignment and the stroke weight of the chosen edges (all, outside,
+  inside or one side). The chosen edges are drawn on the page before the weight is written.
+  Merge goes through the Table panel's merge mutation and names the order the populated
+  cells' contents join in before it runs. Each edit is one batch over the range's cells, one
+  undo step.
+- **Not built here.** Fit on the place bar: the engine fits a frame's content only through
+  the script call `paged.fitFrame` (`CanvasModel::fit_frame_mutation`), its own undo step.
+  No wire mutation fits, and `placeImage`'s `fit` sets only the empty-frame fitting option.
+  So a fit cannot join the placing batch, and the bar does not offer one.
+
+Evidence: `apps/canvas/test/control-bar/place-cursor.dom.test.tsx` (DL-09.25),
+`apps/canvas/test/control-bar/cell-range.dom.test.tsx` and
+`apps/canvas/test/tools/cell-range.dom.test.tsx` (DL-09.22).
+
 ## Amendment 2026-12-18 (MC-g: the workspaces' bars and the module bars)
 
 - **A workspace's context.** A workflow mode other than Design adds `paged.layout.mode:<id>`
