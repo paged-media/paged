@@ -3168,7 +3168,7 @@
       "reg": "paged.stories",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`cockpit/stories-panel.tsx`",
       "delta": "Brief moves it to Map → Stories. Rows show character counts. Needs first words, page range, frame chips and overset count, which `StorySummary` does not carry (engine). Add Read, Show overflow and Continue here (the `LinkFrames` op exists). Back restores the filter."
     },
@@ -3196,7 +3196,7 @@
       "reg": "paged.document-map",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`cockpit/document-map-panel.tsx`",
       "delta": "Brief makes it the host of Pages → Map views. Summary becomes one expandable line; drop the repeated margin strings (`M.margins`); show differences from the master (the header comment at lines 45-52 is stale). Replace the \"overset: doc-level\" placeholder with a locatable issue (from `overset_at`) or \"Location unknown\". Back restores query, open branch and scroll."
     },
@@ -3224,7 +3224,7 @@
       "reg": "paged.layers",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`layers-panel.tsx`, `layer-objects.tsx`",
       "delta": "Brief moves it to Map → Layers. Bug: `objectsOnLayer` returns 0 when the query fails, so Delete runs without asking (lines 346-358 and 628). An unknown count must lead to Retry or explicit confirmation. Merge the layer list with the Objects tree, including \"No layer\". Reuse the `A11yObjectTree` keyboard model (ADR 1230)."
     },
@@ -3518,7 +3518,7 @@
       "reg": "paged.story-inspector",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "`cockpit/mode-inspectors.tsx:86`",
       "delta": "Brief moves it to Story → Fit. Show live chain, fit, language and final frame (Explain `FlowFacts`). The page allowance is already stored apart from the grow switch (`StoryGrowRule.max_pages`, `story_grow.rs:30`). Show last port."
     },
@@ -4470,7 +4470,7 @@
       "reg": "paged.tree",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "tree-panel.tsx → canvas/src/ui/A11yObjectTree.tsx",
       "delta": "Readable names, filter, lock state, location."
     },
@@ -4484,7 +4484,7 @@
       "reg": "paged.outline",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "outline-panel.tsx",
       "delta": "Map → Headings with real folios."
     },
