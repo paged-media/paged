@@ -164,7 +164,8 @@ export function useStoryRange(
       );
     };
     const ask = () => {
-      const n = ++question;
+      question += 1;
+      const n = question;
       const known = resolver.peek(client, asked);
       if (known !== undefined) {
         settle(known);
