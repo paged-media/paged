@@ -22,12 +22,14 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { StoriesPanel } from "../lazy-panels";
-import { ArticlesPanel } from "./articles-panel";
-import { BookmarksPanel } from "./bookmarks-panel";
-import { CrossReferencesPanel } from "./cross-references-panel";
+import {
+  ArticlesPanel,
+  BookmarksPanel,
+  CrossReferencesPanel,
+  HyperlinksPanel,
+  StoriesPanel,
+} from "../lazy-panels";
 import { FIND_RESULTS_PANEL, FindResultsPanel } from "../../find/find-ui";
-import { HyperlinksPanel } from "./hyperlinks-panel";
 import { LayersPanel } from "./layers-panel";
 import { LinksPanel } from "./links-panel";
 import { TreePanel } from "./tree-panel";

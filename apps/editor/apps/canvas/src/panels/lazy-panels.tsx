@@ -258,6 +258,60 @@ export function StoriesPanel() {
   );
 }
 
+// Direct Layout 20.01–20.04 — Reading order and the References family
+// load when first shown.
+const Articles = lazy(() =>
+  import("./structure/articles-panel").then((m) => ({
+    default: m.ArticlesPanel,
+  })),
+);
+export function ArticlesPanel() {
+  return (
+    <Deferred>
+      <Articles />
+    </Deferred>
+  );
+}
+
+const Hyperlinks = lazy(() =>
+  import("./structure/hyperlinks-panel").then((m) => ({
+    default: m.HyperlinksPanel,
+  })),
+);
+export function HyperlinksPanel() {
+  return (
+    <Deferred>
+      <Hyperlinks />
+    </Deferred>
+  );
+}
+
+const Bookmarks = lazy(() =>
+  import("./structure/bookmarks-panel").then((m) => ({
+    default: m.BookmarksPanel,
+  })),
+);
+export function BookmarksPanel() {
+  return (
+    <Deferred>
+      <Bookmarks />
+    </Deferred>
+  );
+}
+
+const CrossReferences = lazy(() =>
+  import("./structure/cross-references-panel").then((m) => ({
+    default: m.CrossReferencesPanel,
+  })),
+);
+export function CrossReferencesPanel() {
+  return (
+    <Deferred>
+      <CrossReferences />
+    </Deferred>
+  );
+}
+
 const Attributes = lazy(() =>
   import("./output/attributes-panel").then((m) => ({
     default: m.AttributesPanel,
