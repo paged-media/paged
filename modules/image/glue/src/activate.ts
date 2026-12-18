@@ -474,7 +474,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: PANEL_ID,
     title: t(CMD.image),
     icon: "panel-canvas",
-    component: makeImagePanel(session, (id) => host.shell.openPanel(id)),
+    component: makeImagePanel(session, host),
     defaultDock: "right",
   });
   // WP5.8 — the Clone Source panel (five sources, transform, overlay).

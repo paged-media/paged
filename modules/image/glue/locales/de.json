@@ -3305,5 +3305,20 @@
   "image.brushLibrary.noneActive": "Keine Vorgabe aktiv",
   "image.brushLibrary.open": "Pinselvorgaben öffnen",
   "image.brushLibrary.title": "Pinselvorgaben",
-  "image.brushPresetExport.notes": " Nicht übernommen: {list}."
+  "image.brushPresetExport.notes": " Nicht übernommen: {list}.",
+  "image.tasks.adjust": "Korrigieren",
+  "image.tasks.all": "Alle Aufgaben",
+  "image.tasks.find": "Korrektur oder Werkzeug suchen",
+  "image.tasks.layers": "Ebenen",
+  "image.tasks.mask": "Ebenenmaske",
+  "image.tasks.noMatch": "Nichts passt zu „{query}“.",
+  "image.tasks.output": "Ausgabe",
+  "image.tasks.pixels": "Pixel",
+  "image.tasks.point": "Eingabe {input} · Ausgabe {output}",
+  "image.tasks.retouch": "Retuschieren",
+  "image.tasks.select": "Auswählen",
+  "image.tasks.selected": "{percent} % ausgewählt",
+  "image.tasks.task": "Aufgabe",
+  "image.tasks.tasks": "Bildaufgaben",
+  "image.tasks.zoom": "{percent} % Zoom"
 }

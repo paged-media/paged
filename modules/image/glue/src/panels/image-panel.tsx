@@ -34,6 +34,7 @@ import {
 } from "./sections/layer-style";
 import { styleOptionsFromBits } from "../layer-style";
 import { Fragment, useState } from "react";
+import type { BundleHost } from "@paged-media/plugin-api";
 import type { ReactNode } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { WARP_STYLES, type TypeWarp, type WarpStyle } from "../type-layer";
@@ -85,6 +86,14 @@ import { COLOR_NAMES, gradientKindLabel, toneRangeLabel } from "../words";
 
 import { MaskingSections } from "./sections/masking-section";
 import { BrushLibrarySection } from "./sections/brush-library-section";
+import {
+  CurvePointReadout,
+  ImageTargetLine,
+  ImageTaskChooser,
+  TaskProvider,
+  TaskSection,
+  useImageTasks,
+} from "./image-tasks";
 import { BRUSH_PRESETS_PANEL_ID } from "./brush-presets-panel";
 import { CanvasSection, type CanvasSize } from "./sections/canvas-section";
 import { HueSatSection } from "./sections/hue-sat-section";
@@ -2163,10 +2172,9 @@ const FILTER_TITLES: Partial<Record<FilterId, string>> = {
   selectiveColour: GALLERY.selectiveColourTitle,
 };
 
-export function makeImagePanel(
-  session: ImageSession,
-  openPanel?: (panelId: string) => void,
-) {
+export function makeImagePanel(session: ImageSession, host?: BundleHost) {
+  // The camera's zoom, for the target line (the host has no camera event).
+  const zoom = host ? () => host.viewport.camera().scale : undefined;
   // A declaration, so the React Compiler sees the component (it cannot see
   // `return function ImagePanel()`, editor ADR 229).
   function ImagePanel() {
@@ -2308,9 +2316,13 @@ export function makeImagePanel(
     };
 
     const machine = live.cropMachine();
+    const tasks = useImageTasks();
 
     return (
-      <div style={{ padding: space[2], fontSize: "12px" }}>
+      <div
+        style={{ padding: space[2], fontSize: "12px" }}
+        data-image-tasks-root
+      >
         <div style={panelTitle}>{t(P.title)}</div>
 
         {/* THE COMMIT BAR — sticky, so Apply, Reset and the status line
@@ -2404,6 +2416,13 @@ export function makeImagePanel(
               {t(P.engineUnavailable)}
             </div>
           ) : null}
+          <ImageTargetLine
+            source={s.source}
+            layers={s.layers}
+            selection={s.selection}
+            zoom={zoom}
+          />
+          <ImageTaskChooser {...tasks.chooser} />
         </div>
 
         {s.source ? (
@@ -2622,91 +2641,1365 @@ export function makeImagePanel(
             ) : null;
           })()}
 
-        {/* CMS rung 1 — SAY which colour treatment the ingest applied.
+        <TaskProvider value={tasks.view}>
+          <TaskSection id="histogram" task="adjust">
+            {/* CMS rung 1 — SAY which colour treatment the ingest applied.
             "sRGB assumed" is the honest majority case (most PNG/JPEG carry
             no profile) and a colour-critical user needs to see it, so it
             is stated rather than defaulted silently. */}
-        {s.source ? (
-          <div style={row}>
-            <span>{t(P.colour)}</span>
-            <span style={mono} data-image-colour-treatment={s.source.display}>
-              {displayTreatmentLabel(s.source.display)}
-            </span>
-          </div>
-        ) : null}
+            {s.source ? (
+              <div style={row}>
+                <span>{t(P.colour)}</span>
+                <span
+                  style={mono}
+                  data-image-colour-treatment={s.source.display}
+                >
+                  {displayTreatmentLabel(s.source.display)}
+                </span>
+              </div>
+            ) : null}
 
-        {/* A CMYK source was CONVERTED: the layers, the edits and the
+            {/* A CMYK source was CONVERTED: the layers, the edits and the
             save-back work in RGB from here on. Stated like the depth
             reduction below, because it is the same kind of lossy step. */}
-        {s.source && isCmykConversion(s.source.display) ? (
-          <div style={note} data-image-cmyk-converted>
-            {s.source.display === "cmyk-converted"
-              ? t(P.cmykConverted)
-              : t(P.cmykUnmanaged)}
-            <About>{t(P.cmykAbout)}</About>
-          </div>
-        ) : null}
+            {s.source && isCmykConversion(s.source.display) ? (
+              <div style={note} data-image-cmyk-converted>
+                {s.source.display === "cmyk-converted"
+                  ? t(P.cmykConverted)
+                  : t(P.cmykUnmanaged)}
+                <About>{t(P.cmykAbout)}</About>
+              </div>
+            ) : null}
 
-        {/* DEPTH, stated for the same reason the colour treatment is: a
+            {/* DEPTH, stated for the same reason the colour treatment is: a
             16-bit source is REDUCED to 8 here. Shown only when it
             happened — an 8-bit file needs no announcement. */}
-        {s.source?.depthReduced ? (
-          <div style={row}>
-            <span>{t(P.depth)}</span>
-            <span style={mono} data-image-depth-reduced>
-              {t(P.depthReduced)}
-            </span>
-          </div>
-        ) : null}
-        {s.source?.depthReduced ? (
-          <div style={note}>{t(P.depthNote)}</div>
-        ) : null}
+            {s.source?.depthReduced ? (
+              <div style={row}>
+                <span>{t(P.depth)}</span>
+                <span style={mono} data-image-depth-reduced>
+                  {t(P.depthReduced)}
+                </span>
+              </div>
+            ) : null}
+            {s.source?.depthReduced ? (
+              <div style={note}>{t(P.depthNote)}</div>
+            ) : null}
 
-        {/* Histogram */}
-        <div style={sectionTitle}>{t(P.histogram)}</div>
-        {s.histogram ? (
-          <HistogramView hist={s.histogram} />
-        ) : (
-          <div style={note}>{t(P.histogramEmpty)}</div>
-        )}
-        <div
-          style={{
-            display: "flex",
-            gap: space[2],
-            marginTop: space[2],
-          }}
-        >
-          <button
-            type="button"
-            data-image-auto-enhance
-            disabled={disabled || !s.histogram}
-            onClick={() => session.autoEnhance()}
-          >
-            {t(P.autoEnhance)}
-          </button>
-        </div>
-        <div style={note}>{t(P.autoEnhanceNote)}</div>
-
-        {/* Selection readout — the engine-side coverage the marquee /
+            {/* Histogram */}
+            <div style={sectionTitle}>{t(P.histogram)}</div>
+            {s.histogram ? (
+              <HistogramView hist={s.histogram} />
+            ) : (
+              <div style={note}>{t(P.histogramEmpty)}</div>
+            )}
+            <div
+              style={{
+                display: "flex",
+                gap: space[2],
+                marginTop: space[2],
+              }}
+            >
+              <button
+                type="button"
+                data-image-auto-enhance
+                disabled={disabled || !s.histogram}
+                onClick={() => session.autoEnhance()}
+              >
+                {t(P.autoEnhance)}
+              </button>
+            </div>
+            <div style={note}>{t(P.autoEnhanceNote)}</div>
+          </TaskSection>
+          <TaskSection id="selection" task="select">
+            {/* Selection readout — the engine-side coverage the marquee /
             lasso / wand tools build. When one exists, the committed Apply
             masks every adjust/filter dispatch (GPU mix(a, result, mask))
             + the CPU curves pass by it. */}
-        <div style={sectionTitle}>{t(P.selection)}</div>
-        {s.selection ? (
-          <>
+            <div style={sectionTitle}>{t(P.selection)}</div>
+            {s.selection ? (
+              <>
+                <div style={row}>
+                  <span>{t(P.bounds)}</span>
+                  <span style={mono} data-image-selection-bounds>
+                    {`${Math.round(s.selection.x)},${Math.round(s.selection.y)} ` +
+                      `${Math.round(s.selection.w)}×${Math.round(s.selection.h)}`}
+                  </span>
+                </div>
+                <div style={row}>
+                  <span>{t(P.coverage)}</span>
+                  <span style={mono} data-image-selection-coverage>
+                    {(s.selection.coverage * 100).toFixed(1)}%
+                  </span>
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: space[2],
+                    marginTop: space[1],
+                  }}
+                >
+                  <button
+                    type="button"
+                    data-image-deselect
+                    disabled={s.busy}
+                    onClick={() => session.deselect()}
+                  >
+                    {t(P.deselect)}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div style={note}>{t(P.noSelection)}</div>
+            )}
+          </TaskSection>
+          <TaskSection id="tone" task="adjust">
+            {/* Tone / color base */}
+            <div style={sectionTitle}>
+              {t(s.selection ? P.toneSelection : P.tone)}
+            </div>
+            <Slider
+              label={t(P.exposure)}
+              min={-5}
+              max={5}
+              step={0.1}
+              value={p.exposureEv}
+              disabled={disabled}
+              onChange={(v) => setBase("exposureEv", v)}
+            />
+            <Slider
+              label={t(P.brightness)}
+              min={-1}
+              max={1}
+              step={0.05}
+              value={p.brightness}
+              disabled={disabled}
+              onChange={(v) => setBase("brightness", v)}
+            />
+            <Slider
+              label={t(P.contrast)}
+              min={0}
+              max={4}
+              step={0.05}
+              value={p.contrast}
+              disabled={disabled}
+              onChange={(v) => setBase("contrast", v)}
+            />
+            <Slider
+              label={t(P.saturation)}
+              min={0}
+              max={4}
+              step={0.05}
+              value={p.saturation}
+              disabled={disabled}
+              onChange={(v) => setBase("saturation", v)}
+            />
+
+            {/* White balance */}
+            <div style={sectionTitle}>{t(P.whiteBalance)}</div>
+            <Slider
+              label={t(P.temp)}
+              min={-1}
+              max={1}
+              step={0.02}
+              value={p.temp}
+              disabled={disabled}
+              onChange={(v) => setBase("temp", v)}
+            />
+            <Slider
+              label={t(P.tint)}
+              min={-1}
+              max={1}
+              step={0.02}
+              value={p.tint}
+              disabled={disabled}
+              onChange={(v) => setBase("tint", v)}
+            />
+
+            {/* Levels */}
+            <div style={sectionTitle}>{t(P.levels)}</div>
+            <Slider
+              label={t(P.inBlack)}
+              min={0}
+              max={1}
+              step={0.01}
+              value={p.levels.inBlack}
+              disabled={disabled}
+              onChange={(v) => session.setLevels({ inBlack: v })}
+            />
+            <Slider
+              label={t(P.gamma)}
+              min={0.1}
+              max={4}
+              step={0.05}
+              value={p.levels.gamma}
+              disabled={disabled}
+              onChange={(v) => session.setLevels({ gamma: v })}
+            />
+            <Slider
+              label={t(P.inWhite)}
+              min={0}
+              max={1}
+              step={0.01}
+              value={p.levels.inWhite}
+              disabled={disabled}
+              onChange={(v) => session.setLevels({ inWhite: v })}
+            />
+            <Slider
+              label={t(P.outBlack)}
+              min={0}
+              max={1}
+              step={0.01}
+              value={p.levels.outBlack}
+              disabled={disabled}
+              onChange={(v) => session.setLevels({ outBlack: v })}
+            />
+            <Slider
+              label={t(P.outWhite)}
+              min={0}
+              max={1}
+              step={0.01}
+              value={p.levels.outWhite}
+              disabled={disabled}
+              onChange={(v) => session.setLevels({ outWhite: v })}
+            />
+
+            {/* Levels — PER CHANNEL (adjust.levels_rgb). Same Levels row
+            idiom, three columns: in black / gamma / in white. The OUTPUT
+            range stays composite above (the kernel has no output remap). */}
+            <div style={sectionTitle}>{t(P.levelsPerChannel)}</div>
+            <NumRow label="&nbsp;">
+              <span
+                style={{
+                  ...mono,
+                  width: 46,
+                  fontSize: 10,
+                  opacity: 0.6,
+                  textAlign: "center",
+                }}
+              >
+                {t(P.blk)}
+              </span>
+              <span
+                style={{
+                  ...mono,
+                  width: 46,
+                  fontSize: 10,
+                  opacity: 0.6,
+                  textAlign: "center",
+                }}
+              >
+                {t(P.gam)}
+              </span>
+              <span
+                style={{
+                  ...mono,
+                  width: 46,
+                  fontSize: 10,
+                  opacity: 0.6,
+                  textAlign: "center",
+                }}
+              >
+                {t(P.wht)}
+              </span>
+            </NumRow>
+            {(["r", "g", "b"] as const).map((ch) => (
+              <NumRow key={ch} label={ch.toUpperCase()}>
+                <Num
+                  testAttr={`data-image-levels-${ch}-black`}
+                  step={0.01}
+                  value={p.levelsRgb[ch].inBlack}
+                  disabled={disabled}
+                  onChange={(v) => setLevelsRgb(ch, "inBlack", v)}
+                  title={t(P.channelInBlack, { channel: ch.toUpperCase() })}
+                />
+                <Num
+                  testAttr={`data-image-levels-${ch}-gamma`}
+                  step={0.05}
+                  value={p.levelsRgb[ch].gamma}
+                  disabled={disabled}
+                  onChange={(v) => setLevelsRgb(ch, "gamma", v)}
+                  title={t(P.channelGamma, { channel: ch.toUpperCase() })}
+                />
+                <Num
+                  testAttr={`data-image-levels-${ch}-white`}
+                  step={0.01}
+                  value={p.levelsRgb[ch].inWhite}
+                  disabled={disabled}
+                  onChange={(v) => setLevelsRgb(ch, "inWhite", v)}
+                  title={t(P.channelInWhite, { channel: ch.toUpperCase() })}
+                />
+              </NumRow>
+            ))}
+
+            {/* COLOR — the grading stages (adjust.vibrance, .color_balance,
+            .photo_filter, .channel_mixer). Chain order is fixed in the
+            engine (documented on ingest::adjust_rgba8); this section only
+            edits + forwards. */}
+            <div style={sectionTitle}>{t(P.color)}</div>
+            <Slider
+              label={t(P.vibrance)}
+              min={-1}
+              max={1}
+              step={0.05}
+              value={p.vibrance}
+              disabled={disabled}
+              onChange={(v) => setBase("vibrance", v)}
+            />
+
+            <div style={{ ...kicker, marginTop: space[2] }}>
+              {t(P.colorBalance)}
+            </div>
+            <NumRow label="&nbsp;">
+              <span
+                style={{
+                  ...mono,
+                  width: 46,
+                  fontSize: 10,
+                  opacity: 0.6,
+                  textAlign: "center",
+                }}
+              >
+                C↔R
+              </span>
+              <span
+                style={{
+                  ...mono,
+                  width: 46,
+                  fontSize: 10,
+                  opacity: 0.6,
+                  textAlign: "center",
+                }}
+              >
+                M↔G
+              </span>
+              <span
+                style={{
+                  ...mono,
+                  width: 46,
+                  fontSize: 10,
+                  opacity: 0.6,
+                  textAlign: "center",
+                }}
+              >
+                Y↔B
+              </span>
+            </NumRow>
+            {(["shadows", "midtones", "highlights"] as const).map((range) => (
+              <NumRow key={range} label={capitalize(toneRangeLabel(range))}>
+                {([0, 1, 2] as const).map((axis) => (
+                  <Num
+                    key={axis}
+                    testAttr={`data-image-balance-${range}-${axis}`}
+                    step={0.02}
+                    value={p.colorBalance[range][axis]}
+                    disabled={disabled}
+                    onChange={(v) => setBalance(range, axis, v)}
+                  />
+                ))}
+              </NumRow>
+            ))}
+
+            <div style={{ ...kicker, marginTop: space[2] }}>
+              {t(P.photoFilter)}
+            </div>
             <div style={row}>
-              <span>{t(P.bounds)}</span>
-              <span style={mono} data-image-selection-bounds>
-                {`${Math.round(s.selection.x)},${Math.round(s.selection.y)} ` +
-                  `${Math.round(s.selection.w)}×${Math.round(s.selection.h)}`}
+              <label htmlFor="pg-image-photofilter">{t(P.gel)}</label>
+              <select
+                id="pg-image-photofilter"
+                data-image-photo-filter
+                disabled={disabled}
+                value={
+                  PHOTO_FILTERS.findIndex(
+                    (f) =>
+                      f.rgb[0] === p.photoFilter.color[0] &&
+                      f.rgb[1] === p.photoFilter.color[1] &&
+                      f.rgb[2] === p.photoFilter.color[2],
+                  ) < 0
+                    ? 0
+                    : PHOTO_FILTERS.findIndex(
+                        (f) =>
+                          f.rgb[0] === p.photoFilter.color[0] &&
+                          f.rgb[1] === p.photoFilter.color[1] &&
+                          f.rgb[2] === p.photoFilter.color[2],
+                      )
+                }
+                onChange={(e) =>
+                  session.setParams({
+                    photoFilter: {
+                      ...p.photoFilter,
+                      color: [...PHOTO_FILTERS[Number(e.target.value)].rgb],
+                    },
+                  })
+                }
+              >
+                {PHOTO_FILTERS.map((f, i) => (
+                  <option key={f.name} value={i}>
+                    {t(f.name)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Slider
+              label={t(P.density)}
+              min={0}
+              max={1}
+              step={0.05}
+              value={p.photoFilter.density}
+              disabled={disabled}
+              onChange={(v) =>
+                session.setParams({
+                  photoFilter: { ...p.photoFilter, density: v },
+                })
+              }
+            />
+            <Gate
+              label={t(P.preserveLuminosity)}
+              testAttr="data-image-photo-preserve"
+              checked={p.photoFilter.preserveLuminosity}
+              disabled={disabled}
+              onChange={(preserveLuminosity) =>
+                session.setParams({
+                  photoFilter: { ...p.photoFilter, preserveLuminosity },
+                })
+              }
+            />
+
+            <div style={{ ...kicker, marginTop: space[2] }}>
+              {t(P.channelMixer)}
+            </div>
+            <NumRow label="&nbsp;">
+              {["R", "G", "B", "+"].map((h) => (
+                <span
+                  key={h}
+                  style={{
+                    ...mono,
+                    width: 46,
+                    fontSize: 10,
+                    opacity: 0.6,
+                    textAlign: "center",
+                  }}
+                >
+                  {h}
+                </span>
+              ))}
+            </NumRow>
+            {(["r", "g", "b"] as const).map((out) => (
+              <NumRow
+                key={out}
+                label={t(P.mixerOut, { channel: out.toUpperCase() })}
+              >
+                {([0, 1, 2, 3] as const).map((i) => (
+                  <Num
+                    key={i}
+                    testAttr={`data-image-mixer-${out}-${i}`}
+                    step={0.05}
+                    value={p.channelMixer[out][i]}
+                    disabled={disabled}
+                    onChange={(v) => setMixer(out, i, v)}
+                  />
+                ))}
+              </NumRow>
+            ))}
+
+            {/* EFFECTS — the range-destroying stages. Each sits behind an
+            enable GATE (they look destructive, so they never ride a
+            "neutral value" default the user could hit by accident). */}
+            <div style={sectionTitle}>{t(P.effects)}</div>
+            <Gate
+              label={t(P.blackWhite)}
+              testAttr="data-image-bw-enable"
+              checked={p.blackWhite.enabled}
+              disabled={disabled}
+              onChange={(enabled) =>
+                session.setParams({ blackWhite: { ...p.blackWhite, enabled } })
+              }
+            />
+            {p.blackWhite.enabled && (
+              <>
+                <NumRow label="R / Y / G">
+                  {[0, 1, 2].map((i) => (
+                    <Num
+                      key={i}
+                      testAttr={`data-image-bw-${i}`}
+                      value={p.blackWhite.weights[i]}
+                      disabled={disabled}
+                      onChange={(v) => setBw(i, v)}
+                    />
+                  ))}
+                </NumRow>
+                <NumRow label="C / B / M">
+                  {[3, 4, 5].map((i) => (
+                    <Num
+                      key={i}
+                      testAttr={`data-image-bw-${i}`}
+                      value={p.blackWhite.weights[i]}
+                      disabled={disabled}
+                      onChange={(v) => setBw(i, v)}
+                    />
+                  ))}
+                </NumRow>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() =>
+                    session.setParams({
+                      blackWhite: {
+                        enabled: true,
+                        weights: [...DEFAULT_BW_WEIGHTS],
+                      },
+                    })
+                  }
+                >
+                  {t(P.defaultMix)}
+                </button>
+              </>
+            )}
+            <Gate
+              label={t(P.posterize)}
+              testAttr="data-image-posterize-enable"
+              checked={p.posterizeLevels !== null}
+              disabled={disabled}
+              onChange={(on) =>
+                session.setParams({ posterizeLevels: on ? 6 : null })
+              }
+            />
+            {p.posterizeLevels !== null && (
+              <Slider
+                label={t(P.posterizeLevels)}
+                min={2}
+                max={32}
+                step={1}
+                value={p.posterizeLevels}
+                disabled={disabled}
+                onChange={(v) => session.setParams({ posterizeLevels: v })}
+              />
+            )}
+            <Gate
+              label={t(P.threshold)}
+              testAttr="data-image-threshold-enable"
+              checked={p.threshold !== null}
+              disabled={disabled}
+              onChange={(on) =>
+                session.setParams({ threshold: on ? 0.5 : null })
+              }
+            />
+            {p.threshold !== null && (
+              <Slider
+                label={t(P.cut)}
+                min={0}
+                max={1}
+                step={0.01}
+                value={p.threshold}
+                disabled={disabled}
+                onChange={(v) => session.setParams({ threshold: v })}
+              />
+            )}
+          </TaskSection>
+          <TaskSection id="generate" task="retouch">
+            {/* GENERATE — the gen.* family. Unlike everything above this is
+            NOT a re-runnable chain stage: it paints ONCE into the working
+            image (composited through the selection mask on the GPU) and
+            swaps the engine source, like a crop commit. Honest v0: a
+            fixed TWO-STOP gradient whose geometry is derived from the
+            selection bounds (no on-canvas drag handle yet). */}
+            <div style={sectionTitle}>
+              {t(s.selection ? P.generateSelection : P.generateImage)}
+            </div>
+            <div style={row}>
+              <label htmlFor="pg-image-gradient">{t(P.gradient)}</label>
+              <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                <select
+                  id="pg-image-gradient"
+                  data-image-gradient-kind
+                  value={gradKind}
+                  disabled={disabled}
+                  onChange={(e) => setGradKind(e.target.value as GradientKind)}
+                >
+                  {GRADIENT_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {gradientKindLabel(k)}
+                    </option>
+                  ))}
+                </select>
+                <span
+                  style={swatch(stopCss(STOPS[stop0].rgba))}
+                  aria-hidden="true"
+                />
+                <select
+                  data-image-gradient-stop0
+                  value={stop0}
+                  disabled={disabled}
+                  onChange={(e) => setStop0(Number(e.target.value))}
+                  title={t(P.startColour)}
+                >
+                  {STOPS.map((c, i) => (
+                    <option key={c.name} value={i}>
+                      {t(c.name)}
+                    </option>
+                  ))}
+                </select>
+                <span
+                  style={swatch(stopCss(STOPS[stop1].rgba))}
+                  aria-hidden="true"
+                />
+                <select
+                  data-image-gradient-stop1
+                  value={stop1}
+                  disabled={disabled}
+                  onChange={(e) => setStop1(Number(e.target.value))}
+                  title={t(P.endColour)}
+                >
+                  {STOPS.map((c, i) => (
+                    <option key={c.name} value={i}>
+                      {t(c.name)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  data-image-fill-gradient
+                  disabled={disabled || !s.gpu}
+                  title={
+                    s.gpu ? t(P.fillGradientTitle) : t(P.generatorsGpuOnly)
+                  }
+                  onClick={() =>
+                    void session.fillSelection({
+                      kind: "gradient",
+                      gradient: gradKind,
+                      c0: [...STOPS[stop0].rgba],
+                      c1: [...STOPS[stop1].rgba],
+                    })
+                  }
+                >
+                  {t(P.fill)}
+                </button>
               </span>
             </div>
             <div style={row}>
-              <span>{t(P.coverage)}</span>
-              <span style={mono} data-image-selection-coverage>
-                {(s.selection.coverage * 100).toFixed(1)}%
+              <label htmlFor="pg-image-noise">{t(P.noise)}</label>
+              <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                <input
+                  id="pg-image-noise"
+                  data-image-noise-amount
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={noiseAmount}
+                  disabled={disabled}
+                  onChange={(e) => setNoiseAmount(Number(e.target.value))}
+                />
+                <span
+                  style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}
+                >
+                  {noiseAmount.toFixed(2)}
+                </span>
+                <button
+                  type="button"
+                  data-image-fill-noise
+                  disabled={disabled || !s.gpu}
+                  onClick={() =>
+                    void session.fillSelection({
+                      kind: "noise",
+                      amount: noiseAmount,
+                    })
+                  }
+                >
+                  {t(P.fill)}
+                </button>
               </span>
             </div>
+            <div style={note}>{t(P.fillNote)}</div>
+          </TaskSection>
+          <TaskSection id="pattern" task="retouch">
+            <PatternSection
+              session={session}
+              pattern={s.pattern}
+              gpu={s.gpu}
+              disabled={disabled}
+              scale={patternScale}
+              onScale={setPatternScale}
+              radius={shapeRadius}
+              onRadius={setShapeRadius}
+            />
+            <MoveSection
+              session={session}
+              hasSelection={!!s.selection && s.selection.w > 0}
+              size={
+                s.source
+                  ? { width: s.source.width, height: s.source.height }
+                  : null
+              }
+              gpu={s.gpu}
+              disabled={disabled}
+            />
+          </TaskSection>
+          <TaskSection id="canvas" task="output">
+            <CanvasSection
+              session={session}
+              size={canvasSize}
+              onSize={setCanvasSize}
+              disabled={disabled}
+            />
+          </TaskSection>
+          <TaskSection id="rankLookup" task="adjust">
+            <RankLookupSection
+              session={session}
+              gpu={s.gpu}
+              disabled={disabled}
+              lookupName={lookupName}
+              onLookupFile={(f) => {
+                setLookupName(f.name);
+                void f
+                  .text()
+                  .then((text) => session.applyColorLookup(text, f.name));
+              }}
+            />
+          </TaskSection>
+          <TaskSection id="selectModify" task="select">
+            <SelectModifySection
+              session={session}
+              hasSelection={!!s.selection && s.selection.w > 0}
+              radius={modifyRadius}
+              onRadius={setModifyRadius}
+              wand={s.wand}
+            />
+          </TaskSection>
+          <TaskSection id="ml" task="retouch">
+            <MlSection
+              session={session}
+              ml={s.ml}
+              canvas={
+                s.source && { width: s.source.width, height: s.source.height }
+              }
+              hasSelection={!!s.selection && s.selection.w > 0}
+              disabled={disabled}
+            />
+          </TaskSection>
+          <TaskSection id="smartObject" task="layers">
+            <SmartObjectSection
+              session={session}
+              active={s.layers.active}
+              isSmart={s.layers.layers[s.layers.active]?.kind === "smart"}
+              gpu={s.gpu}
+              disabled={disabled}
+              scale={smartScale}
+              onScale={setSmartScale}
+              info={s.smartInfo}
+              nested={s.smartNested}
+            />
+          </TaskSection>
+          <TaskSection id="hueSat" task="adjust">
+            <HueSatSection
+              session={session}
+              hueSat={p.hueSat}
+              range={hueSatRange}
+              onRange={setHueSatRange}
+              disabled={disabled}
+            />
+
+            {/* Filters — the T1/T2 kernels' first editor reach (blur, unsharp,
+            hue rotation, invert); same GPU chain, same Apply commit. */}
+            <div style={sectionTitle}>{t(P.filters)}</div>
+            <Slider
+              label={t(P.blur)}
+              min={0}
+              max={8}
+              step={0.1}
+              value={p.blurSigma}
+              disabled={disabled}
+              onChange={(v) => setBase("blurSigma", v)}
+            />
+            <Slider
+              label={t(P.sharpen)}
+              min={0}
+              max={3}
+              step={0.05}
+              value={p.sharpenAmount}
+              disabled={disabled}
+              onChange={(v) => setBase("sharpenAmount", v)}
+            />
+            <Slider
+              label={t(P.hueRotate)}
+              min={-180}
+              max={180}
+              step={1}
+              value={p.hueDegrees}
+              disabled={disabled}
+              onChange={(v) => setBase("hueDegrees", v)}
+            />
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                font: `12px ${font.sans}`,
+              }}
+            >
+              <input
+                type="checkbox"
+                data-image-invert
+                checked={p.invert}
+                disabled={disabled}
+                onChange={(e) =>
+                  session.setParams({ invert: e.target.checked })
+                }
+              />
+              {t(P.invert)}
+            </label>
+
+            {/* EFFECTS over the new kernel classes — Gradient Map
+            (adjust.gradient_map) and the parametric distortions
+            (geom.warp_backward). Both land exactly like a fill: into the
+            active layer when a stack is bound, journaled and
+            selection-masked, so they are undoable and confinable without
+            any special casing. */}
+            <div style={sectionTitle}>{t(P.gradientMapDistort)}</div>
+            <div
+              style={{
+                display: "flex",
+                gap: space[2],
+                flexWrap: "wrap",
+              }}
+            >
+              <button
+                type="button"
+                data-image-gradient-map
+                disabled={s.busy || !s.source}
+                title={t(P.gradientMapTitle)}
+                onClick={() => void session.openFilterDialog("gradientMap")}
+              >
+                {t(P.gradientMap)}…
+              </button>
+            </div>
+            <div style={note}>{t(P.gradientMapNote)}</div>
+            <DistortSection
+              session={session}
+              params={distort}
+              onParams={setDistort}
+              disabled={s.busy || !s.gpu || !s.source}
+            />
+
+            <div style={sectionTitle}>{t(P.stylize)}</div>
+            <div style={row}>
+              {FIRST_FAMILIES.filter((f) => !RANK_FILTERS.has(f.id)).map(
+                (f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    data-image-filter={f.id}
+                    {...FILTER_ATTRS[f.id]}
+                    disabled={s.busy || !s.source}
+                    title={
+                      FILTER_TITLES[f.id] ? t(FILTER_TITLES[f.id]!) : undefined
+                    }
+                    onClick={() => void session.openFilterDialog(f.id)}
+                  >
+                    {t(f.label)}…
+                  </button>
+                ),
+              )}
+              <button
+                type="button"
+                data-image-average
+                disabled={s.busy || !s.gpu || !s.source}
+                title={t(P.averageTitle)}
+                onClick={() => void session.applyAverage()}
+              >
+                {t(P.average)}
+              </button>
+            </div>
+            <div style={note}>{t(P.galleryNote)}</div>
+            <MoreFilters
+              filters={FILTERS.filter((f) => !FIRST_FAMILIES.includes(f))}
+              disabled={s.busy || !s.source}
+              onOpen={(id) => void session.openFilterDialog(id)}
+              onOneShot={(k) => void session.applyOneShot(k)}
+              onBlurGallery={(k) => void session.openBlurGallery(k)}
+            />
+          </TaskSection>
+          <TaskSection id="layers" task="layers">
+            {/* LAYERS — the layer graph itself: order, visibility, opacity,
+            blend and the active-layer choice paint/fill/bake land in,
+            plus the journal's undo/redo and its stated bound. */}
+            <LayersSection
+              layers={s.layers.layers}
+              active={s.layers.active}
+              history={s.history}
+              blendModes={s.blendModes}
+              layersNote={s.layersNote}
+              gpu={s.gpu}
+              disabled={disabled}
+              onSelect={(i) => session.setActiveLayer(i)}
+              onAdd={() => void session.addLayer()}
+              onDuplicate={(i) => void session.duplicateLayer(i)}
+              onRemove={(i) => void session.removeLayer(i)}
+              onMove={(from, to) => void session.reorderLayer(from, to)}
+              onVisible={(i, v) => void session.setLayerVisible(i, v)}
+              onOpacity={(i, v) => void session.setLayerOpacity(i, v)}
+              onBlend={(i, b) => void session.setLayerBlend(i, b)}
+              onLock={(i, v) => session.setLayerLocked(i, v)}
+              onAddAdjustment={() => void session.addAdjustmentLayer()}
+              onMaskFromSelection={(i) =>
+                void session.layerMaskFromSelection(i)
+              }
+              onMaskToggle={(i, v) => void session.setLayerMaskEnabled(i, v)}
+              onClip={(i, v) => void session.setLayerClipped(i, v)}
+              groups={s.layers.groups}
+              onGroup={() => {
+                // The active layer and the one below it — the smallest
+                // group that means anything, and the one a designer reaches
+                // for first.
+                const a = s.layers.active;
+                if (a > 0) void session.groupLayers(a - 1, a);
+              }}
+              onUngroup={(id) => void session.ungroupLayers(id)}
+              onGroupVisible={(id, v) => void session.setGroupVisible(id, v)}
+              onGroupOpacity={(id, o) => void session.setGroupOpacity(id, o)}
+              onGroupPassThrough={(id, pt) =>
+                void session.setGroupPassThrough(id, pt)
+              }
+              onMaskClear={(i) => void session.clearLayerMask(i)}
+              editTarget={s.layers.editTarget}
+              onAddMask={(i, reveal) => void session.addLayerMask(i, reveal)}
+              onEditTarget={(i, target) => session.setEditTarget(i, target)}
+              onBake={() => void session.bakeAdjustToLayer()}
+              onUndo={() => void session.undo()}
+              onRedo={() => void session.redo()}
+              filter={s.layerFilter}
+              onFilter={(patch) => session.setLayerFilter(patch)}
+              onColor={(i, c) => session.setLayerColor(i, c)}
+            />
+            <HistorySection
+              history={s.history}
+              source={s.paintTools.history.source}
+              disabled={disabled}
+              onSnapshot={() => session.takeSnapshot()}
+              onRestore={(id) => void session.restoreSnapshot(id)}
+              onRename={(id, name) => session.renameSnapshot(id, name)}
+              onDelete={(id) => session.deleteSnapshot(id)}
+              onSource={(source) =>
+                session.setPaintToolOptions("history", { source })
+              }
+              onOptions={() => session.openHistoryOptions()}
+            />
+            {s.layers.layers.length > 0 ? (
+              <>
+                <ActiveLayerStrip
+                  layer={s.layers.layers[s.layers.active] ?? null}
+                  below={s.layers.layers[s.layers.active - 1] ?? null}
+                  disabled={disabled}
+                  onFill={(v) =>
+                    void session.setLayerFillOpacity(s.layers.active, v)
+                  }
+                  onLocks={(patch) =>
+                    session.setLayerLocks(s.layers.active, patch)
+                  }
+                  onColor={(c) => session.setLayerColor(s.layers.active, c)}
+                  onLink={() =>
+                    session.linkLayers([s.layers.active - 1, s.layers.active])
+                  }
+                  onUnlink={() => session.unlinkLayer(s.layers.active)}
+                  onBlendingOptions={() => session.openBlendingOptions()}
+                  onLayerStyle={() => void session.openLayerStyle()}
+                  onRasterize={() =>
+                    void session.rasterizeLayer(s.layers.active)
+                  }
+                />
+                <LayerVerbs
+                  disabled={disabled}
+                  gpu={s.gpu}
+                  inGroup={
+                    (s.layers.layers[s.layers.active]?.group ?? null) !== null
+                  }
+                  hasSelection={s.selection !== null}
+                  alignTo={alignTo}
+                  onAlignTo={setAlignTo}
+                  onNewFill={(k) => void session.addFillLayer(k)}
+                  onNewAdjustment={(k) => void session.addAdjustmentLayerOf(k)}
+                  onVerb={(v) => {
+                    if (v === "mergeDown") void session.mergeDown();
+                    else if (v === "mergeVisible") void session.mergeVisible();
+                    else if (v === "stampVisible") void session.stampVisible();
+                    else if (v === "flatten") void session.flattenImage();
+                    else if (v === "mergeGroup") void session.mergeGroup();
+                    else if (v === "viaCopy") void session.layerViaCopy();
+                    else void session.layerViaCut();
+                  }}
+                  onAlign={(edge) => void session.alignLayers(edge, alignTo)}
+                  onDistribute={(axis) => void session.distributeLayers(axis)}
+                />
+                <LayerPropertiesSection
+                  key={s.layers.layers[s.layers.active]?.id ?? -1}
+                  layer={s.layers.layers[s.layers.active] ?? null}
+                  params={live.layerParams(s.layers.active)}
+                  disabled={disabled}
+                  onAdjust={(values, cube, label) =>
+                    void session.setTypedAdjustment(
+                      s.layers.active,
+                      values,
+                      cube,
+                      label,
+                    )
+                  }
+                  onFill={(kind, values) =>
+                    void session.setFillLayer(s.layers.active, kind, values)
+                  }
+                />
+                <LayerCompsSection
+                  comps={s.layers.comps}
+                  disabled={disabled}
+                  onNew={(name, record) => session.newLayerComp(name, record)}
+                  onApply={(id) => void session.applyLayerComp(id)}
+                  onUpdate={(id) => session.updateLayerComp(id)}
+                  onDelete={(id) => session.deleteLayerComp(id)}
+                  onRename={(id, name) => session.renameLayerComp(id, name)}
+                />
+                <StylesSection
+                  presets={s.stylePresets}
+                  hasStyle={s.layerStyle !== null}
+                  hasClipboard={s.styleClipboard !== null}
+                  disabled={disabled}
+                  onApply={(name) => void session.applyStylePreset(name)}
+                  onSave={(name) => session.saveStylePreset(name)}
+                  onDelete={(name) => session.deleteStylePreset(name)}
+                  onCopy={() => session.copyLayerStyle()}
+                  onPaste={() => void session.pasteLayerStyle()}
+                  onClear={() => void session.clearLayerStyle()}
+                />
+              </>
+            ) : null}
+          </TaskSection>
+          <TaskSection id="colors" task="retouch">
+            <ColorSection
+              session={session}
+              colors={s.colors}
+              gradientKind={s.gradientKind}
+              eyedropper={s.eyedropper}
+              samplers={s.samplers}
+            />
+          </TaskSection>
+          <TaskSection id="workspace" task="output">
+            {/* WORKSPACE (WP5.12) — rulers, guides, the Ruler, Count, Note
+            and Slice tools' data. */}
+            <WorkspaceSection session={session} disabled={disabled} />
+
+            {/* Image ADR 487 — the image's own pixels at 100 %. */}
+            <PixelViewSection session={session} />
+          </TaskSection>
+          <TaskSection id="paint" task="retouch">
+            {/* BRUSH — the paint tools' frozen-at-pointer-down parameters
+            (paged.image's RASTER brush/pencil/eraser, distinct from
+            paged.draw's vector ones on the same rail). The section states
+            the scope in the UI, not only in the code. */}
+            <BrushSection
+              brush={s.brush}
+              blendModes={s.blendModes}
+              strokeActive={s.strokeActive}
+              strokeStats={s.strokeStats}
+              masked={s.selection !== null}
+              gpu={s.gpu}
+              disabled={disabled}
+              onChange={(patch) => session.setBrushParams(patch)}
+            />
+
+            {/* TONING — the dodge / burn / sponge options. */}
+            <ToneSection
+              tone={s.tone}
+              disabled={disabled}
+              onChange={(patch) => session.setTone(patch)}
+            />
+
+            {/* RASTER TYPE — the string, face and size the type tool paints
+            on its next click. */}
+            <TypeSection
+              type={s.type}
+              disabled={disabled}
+              onChange={(patch) => session.setType(patch)}
+            />
+
+            {/* WARP TEXT — the active type layer's (WP5.10). */}
+            {s.layers.layers[s.layers.active]?.kind === "type" ? (
+              <WarpTextSection
+                warp={
+                  live.typeLayerSource(s.layers.active)?.warp ?? {
+                    style: "none",
+                    bend: 0,
+                    horizontal: 0,
+                    vertical: 0,
+                  }
+                }
+                disabled={disabled}
+                onChange={(w) => void session.setTypeWarp(w)}
+              />
+            ) : null}
+
+            {/* RETOUCH — the clone/heal source and the healing brush's
+            honest limit. */}
+            <RetouchSection
+              source={s.cloneSource}
+              hasSelection={s.selection !== null}
+              onAligned={(a) => session.setCloneAligned(a)}
+              onContentAwareFill={() =>
+                void session.fillSelection({ kind: "contentAware" })
+              }
+            />
+            <RetouchOptionsSection
+              move={s.retouch.move}
+              pending={s.retouch.pendingMove}
+              heal={s.retouch.heal}
+              busy={s.busy}
+              onMove={(patch) => session.setMoveOptions(patch)}
+              onTransform={(patch) => session.setMoveTransform(patch)}
+              onCommit={() => void session.commitContentAwareMove()}
+              onCancel={() => session.cancelContentAwareMove()}
+              onHeal={(patch) => session.setHealOptions(patch)}
+            />
+          </TaskSection>
+          <TaskSection id="paths" task="select">
+            {/* PATHS — the raster↔vector bridge (the vector side itself is
+            host-owned and stays there). */}
+            <PathsSection
+              hasSelection={s.selection !== null}
+              threshold={pathThreshold}
+              disabled={disabled}
+              onThreshold={setPathThreshold}
+              onToPath={() => {
+                void session.selectionToPath(pathThreshold);
+              }}
+              onFromPath={() => {
+                void session.selectionFromPath();
+              }}
+            />
+
+            {/* CHANNELS — the per-channel readout, and channel→selection
+            (the luminosity mask). */}
+            <ChannelsSection
+              channels={s.channels}
+              disabled={disabled}
+              onLoadSelection={(c) => session.selectionFromChannel(c)}
+            />
+
+            {/* SELECTION AND MASKING — Color Range, Select and Mask, Quick
+            Mask, alpha / spot channels and paths (WP5.5, ADR 470). */}
+            <MaskingSections session={session} disabled={disabled} />
+          </TaskSection>
+          <TaskSection id="brushLibrary" task="retouch">
+            {/* BRUSH PRESETS — the one library the Brush Presets panel
+            browses: Import adds an `.abr` to it, and the panel opens
+            from here (Direct Layout 25.05). */}
+            <BrushLibrarySection
+              presets={s.brushPresets}
+              active={s.brushPresetActive}
+              onImport={() => {
+                void session.importBrushPresets();
+              }}
+              onOpen={() => host?.shell.openPanel(BRUSH_PRESETS_PANEL_ID)}
+            />
+          </TaskSection>
+          <TaskSection id="size" task="output">
+            {/* Image Size, Trim and Arbitrary rotation open their dialogs
+            (shown on top of the panel). */}
+            <div style={sectionTitle}>{t(P.resize)}</div>
+            <div style={row}>
+              <button
+                type="button"
+                data-image-open-image-size
+                disabled={disabled}
+                onClick={() => session.openDialog("imageSize")}
+              >
+                {t(P.imageSizeOpen)}
+              </button>
+              <button
+                type="button"
+                data-image-open-trim
+                disabled={disabled}
+                onClick={() => session.openDialog("trim")}
+              >
+                {t(P.trimOpen)}
+              </button>
+              <button
+                type="button"
+                data-image-open-rotate
+                disabled={disabled}
+                onClick={() => session.openDialog("rotate")}
+              >
+                {t(P.rotateOpen)}
+              </button>
+            </div>
+          </TaskSection>
+          <TaskSection id="psd" task="layers">
+            {/* PSD layers — the structural session (mutatable tier): record
+            edits accumulate on the retained parse; Export Center's "PSD
+            (edited)" re-emits preservation-safe. The canvas composite
+            stays the import-time flatten (re-flatten is a follow-up). */}
+            {s.psd && (
+              <>
+                <div style={sectionTitle}>
+                  {t(P.psdLayers, { count: s.psd.layers.length })}
+                </div>
+                {s.psd.layers.map((l) => (
+                  <div
+                    key={l.index}
+                    data-image-psd-layer={l.index}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      font: `12px ${font.sans}`,
+                      padding: "1px 0",
+                    }}
+                  >
+                    <LayerName
+                      name={l.name}
+                      label={t(P.layerName)}
+                      title={
+                        l.hidden ? t(P.psdHidden, { name: l.name }) : l.name
+                      }
+                      dimmed={l.hidden}
+                      onRename={(name) => session.psdRenameLayer(l.index, name)}
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step={1}
+                      data-image-psd-opacity
+                      value={Math.round((l.opacity / 255) * 100)}
+                      style={{
+                        width: 52,
+                        font: `11px ${font.mono}`,
+                      }}
+                      title={t(P.psdOpacity)}
+                      onChange={(e) =>
+                        session.psdSetLayerOpacity(
+                          l.index,
+                          (Number(e.target.value) / 100) * 255,
+                        )
+                      }
+                    />
+                    <IconButton
+                      label={t(P.psdRemove)}
+                      data-image-psd-remove
+                      title={t(P.psdRemoveTitle)}
+                      style={{
+                        border: "none",
+                        background: "none",
+                        cursor: "pointer",
+                        color: "var(--pg-fg)",
+                      }}
+                      onClick={() => session.psdRemoveLayer(l.index)}
+                    >
+                      ✕
+                    </IconButton>
+                  </div>
+                ))}
+                <p
+                  data-image-psd-note
+                  style={{
+                    margin: "2px 0 0",
+                    font: `10px/1.5 ${font.sans}`,
+                    color: "var(--pg-muted-fg)",
+                  }}
+                >
+                  {psdLayersNote(p, s.psd.layers.length)}
+                </p>
+              </>
+            )}
+          </TaskSection>
+          <TaskSection id="curves" task="adjust">
+            {/* Curves */}
+            <div style={sectionTitle}>{t(P.curves)}</div>
+            <div
+              style={{
+                display: "flex",
+                gap: space[2],
+                alignItems: "flex-start",
+              }}
+            >
+              <select
+                aria-label={t(P.curveChannel)}
+                data-image-curve-channel
+                value={curveChannel}
+                disabled={disabled}
+                onChange={(e) =>
+                  setCurveChannel(e.target.value as CurveChannel)
+                }
+              >
+                <option value="rgb">RGB</option>
+                <option value="r">{t(P.red)}</option>
+                <option value="g">{t(P.green)}</option>
+                <option value="b">{t(P.blue)}</option>
+              </select>
+              <CurveEditor
+                points={curvePoints}
+                onChange={pushCurve}
+                disabled={disabled}
+              />
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() =>
+                  pushCurve(
+                    IDENTITY_CURVE.map((q) => [...q] as [number, number]),
+                  )
+                }
+              >
+                {t(P.resetCurve)}
+              </button>
+            </div>
+
+            <CurvePointReadout points={curvePoints} />
+            <CurvesTools
+              armed={s.curvesPicker}
+              disabled={disabled}
+              onAuto={() => void session.autoCurves()}
+              onArm={(k) => session.armCurvesPicker(k)}
+              targeting={s.curvesTarget !== null}
+              onTarget={(on) =>
+                session.armCurvesTarget(on ? curveChannel : null, curvePoints)
+              }
+            />
+          </TaskSection>
+          <TaskSection id="crop" task="output">
+            {/* Crop + straighten */}
+            <div style={sectionTitle}>{t(P.crop)}</div>
+            <div style={row}>
+              <label htmlFor="pg-image-aspect">{t(P.aspect)}</label>
+              <select
+                id="pg-image-aspect"
+                value={aspect}
+                disabled={disabled || !machine}
+                onChange={(e) => {
+                  const a = e.target.value as AspectPreset;
+                  setAspect(a);
+                  machine?.setPreset(a);
+                }}
+              >
+                {ASPECTS.map((a) => (
+                  <option key={a} value={a}>
+                    {a === "free"
+                      ? t(P.aspectFree)
+                      : a === "original"
+                        ? t(P.aspectOriginal)
+                        : a}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Slider
+              label={t(P.straighten)}
+              min={-45}
+              max={45}
+              step={0.5}
+              value={angle}
+              disabled={disabled || !machine}
+              onChange={(v) => {
+                setAngle(v);
+                machine?.setAngle(v);
+              }}
+            />
             <div
               style={{
                 display: "flex",
@@ -2716,1310 +4009,99 @@ export function makeImagePanel(
             >
               <button
                 type="button"
-                data-image-deselect
-                disabled={s.busy}
-                onClick={() => session.deselect()}
+                disabled={disabled || !machine}
+                onClick={() => void session.commitCrop()}
               >
-                {t(P.deselect)}
+                {t(P.applyCrop)}
               </button>
-            </div>
-          </>
-        ) : (
-          <div style={note}>{t(P.noSelection)}</div>
-        )}
-
-        {/* Tone / color base */}
-        <div style={sectionTitle}>
-          {t(s.selection ? P.toneSelection : P.tone)}
-        </div>
-        <Slider
-          label={t(P.exposure)}
-          min={-5}
-          max={5}
-          step={0.1}
-          value={p.exposureEv}
-          disabled={disabled}
-          onChange={(v) => setBase("exposureEv", v)}
-        />
-        <Slider
-          label={t(P.brightness)}
-          min={-1}
-          max={1}
-          step={0.05}
-          value={p.brightness}
-          disabled={disabled}
-          onChange={(v) => setBase("brightness", v)}
-        />
-        <Slider
-          label={t(P.contrast)}
-          min={0}
-          max={4}
-          step={0.05}
-          value={p.contrast}
-          disabled={disabled}
-          onChange={(v) => setBase("contrast", v)}
-        />
-        <Slider
-          label={t(P.saturation)}
-          min={0}
-          max={4}
-          step={0.05}
-          value={p.saturation}
-          disabled={disabled}
-          onChange={(v) => setBase("saturation", v)}
-        />
-
-        {/* White balance */}
-        <div style={sectionTitle}>{t(P.whiteBalance)}</div>
-        <Slider
-          label={t(P.temp)}
-          min={-1}
-          max={1}
-          step={0.02}
-          value={p.temp}
-          disabled={disabled}
-          onChange={(v) => setBase("temp", v)}
-        />
-        <Slider
-          label={t(P.tint)}
-          min={-1}
-          max={1}
-          step={0.02}
-          value={p.tint}
-          disabled={disabled}
-          onChange={(v) => setBase("tint", v)}
-        />
-
-        {/* Levels */}
-        <div style={sectionTitle}>{t(P.levels)}</div>
-        <Slider
-          label={t(P.inBlack)}
-          min={0}
-          max={1}
-          step={0.01}
-          value={p.levels.inBlack}
-          disabled={disabled}
-          onChange={(v) => session.setLevels({ inBlack: v })}
-        />
-        <Slider
-          label={t(P.gamma)}
-          min={0.1}
-          max={4}
-          step={0.05}
-          value={p.levels.gamma}
-          disabled={disabled}
-          onChange={(v) => session.setLevels({ gamma: v })}
-        />
-        <Slider
-          label={t(P.inWhite)}
-          min={0}
-          max={1}
-          step={0.01}
-          value={p.levels.inWhite}
-          disabled={disabled}
-          onChange={(v) => session.setLevels({ inWhite: v })}
-        />
-        <Slider
-          label={t(P.outBlack)}
-          min={0}
-          max={1}
-          step={0.01}
-          value={p.levels.outBlack}
-          disabled={disabled}
-          onChange={(v) => session.setLevels({ outBlack: v })}
-        />
-        <Slider
-          label={t(P.outWhite)}
-          min={0}
-          max={1}
-          step={0.01}
-          value={p.levels.outWhite}
-          disabled={disabled}
-          onChange={(v) => session.setLevels({ outWhite: v })}
-        />
-
-        {/* Levels — PER CHANNEL (adjust.levels_rgb). Same Levels row
-            idiom, three columns: in black / gamma / in white. The OUTPUT
-            range stays composite above (the kernel has no output remap). */}
-        <div style={sectionTitle}>{t(P.levelsPerChannel)}</div>
-        <NumRow label="&nbsp;">
-          <span
-            style={{
-              ...mono,
-              width: 46,
-              fontSize: 10,
-              opacity: 0.6,
-              textAlign: "center",
-            }}
-          >
-            {t(P.blk)}
-          </span>
-          <span
-            style={{
-              ...mono,
-              width: 46,
-              fontSize: 10,
-              opacity: 0.6,
-              textAlign: "center",
-            }}
-          >
-            {t(P.gam)}
-          </span>
-          <span
-            style={{
-              ...mono,
-              width: 46,
-              fontSize: 10,
-              opacity: 0.6,
-              textAlign: "center",
-            }}
-          >
-            {t(P.wht)}
-          </span>
-        </NumRow>
-        {(["r", "g", "b"] as const).map((ch) => (
-          <NumRow key={ch} label={ch.toUpperCase()}>
-            <Num
-              testAttr={`data-image-levels-${ch}-black`}
-              step={0.01}
-              value={p.levelsRgb[ch].inBlack}
-              disabled={disabled}
-              onChange={(v) => setLevelsRgb(ch, "inBlack", v)}
-              title={t(P.channelInBlack, { channel: ch.toUpperCase() })}
-            />
-            <Num
-              testAttr={`data-image-levels-${ch}-gamma`}
-              step={0.05}
-              value={p.levelsRgb[ch].gamma}
-              disabled={disabled}
-              onChange={(v) => setLevelsRgb(ch, "gamma", v)}
-              title={t(P.channelGamma, { channel: ch.toUpperCase() })}
-            />
-            <Num
-              testAttr={`data-image-levels-${ch}-white`}
-              step={0.01}
-              value={p.levelsRgb[ch].inWhite}
-              disabled={disabled}
-              onChange={(v) => setLevelsRgb(ch, "inWhite", v)}
-              title={t(P.channelInWhite, { channel: ch.toUpperCase() })}
-            />
-          </NumRow>
-        ))}
-
-        {/* COLOR — the grading stages (adjust.vibrance, .color_balance,
-            .photo_filter, .channel_mixer). Chain order is fixed in the
-            engine (documented on ingest::adjust_rgba8); this section only
-            edits + forwards. */}
-        <div style={sectionTitle}>{t(P.color)}</div>
-        <Slider
-          label={t(P.vibrance)}
-          min={-1}
-          max={1}
-          step={0.05}
-          value={p.vibrance}
-          disabled={disabled}
-          onChange={(v) => setBase("vibrance", v)}
-        />
-
-        <div style={{ ...kicker, marginTop: space[2] }}>
-          {t(P.colorBalance)}
-        </div>
-        <NumRow label="&nbsp;">
-          <span
-            style={{
-              ...mono,
-              width: 46,
-              fontSize: 10,
-              opacity: 0.6,
-              textAlign: "center",
-            }}
-          >
-            C↔R
-          </span>
-          <span
-            style={{
-              ...mono,
-              width: 46,
-              fontSize: 10,
-              opacity: 0.6,
-              textAlign: "center",
-            }}
-          >
-            M↔G
-          </span>
-          <span
-            style={{
-              ...mono,
-              width: 46,
-              fontSize: 10,
-              opacity: 0.6,
-              textAlign: "center",
-            }}
-          >
-            Y↔B
-          </span>
-        </NumRow>
-        {(["shadows", "midtones", "highlights"] as const).map((range) => (
-          <NumRow key={range} label={capitalize(toneRangeLabel(range))}>
-            {([0, 1, 2] as const).map((axis) => (
-              <Num
-                key={axis}
-                testAttr={`data-image-balance-${range}-${axis}`}
-                step={0.02}
-                value={p.colorBalance[range][axis]}
-                disabled={disabled}
-                onChange={(v) => setBalance(range, axis, v)}
-              />
-            ))}
-          </NumRow>
-        ))}
-
-        <div style={{ ...kicker, marginTop: space[2] }}>{t(P.photoFilter)}</div>
-        <div style={row}>
-          <label htmlFor="pg-image-photofilter">{t(P.gel)}</label>
-          <select
-            id="pg-image-photofilter"
-            data-image-photo-filter
-            disabled={disabled}
-            value={
-              PHOTO_FILTERS.findIndex(
-                (f) =>
-                  f.rgb[0] === p.photoFilter.color[0] &&
-                  f.rgb[1] === p.photoFilter.color[1] &&
-                  f.rgb[2] === p.photoFilter.color[2],
-              ) < 0
-                ? 0
-                : PHOTO_FILTERS.findIndex(
-                    (f) =>
-                      f.rgb[0] === p.photoFilter.color[0] &&
-                      f.rgb[1] === p.photoFilter.color[1] &&
-                      f.rgb[2] === p.photoFilter.color[2],
-                  )
-            }
-            onChange={(e) =>
-              session.setParams({
-                photoFilter: {
-                  ...p.photoFilter,
-                  color: [...PHOTO_FILTERS[Number(e.target.value)].rgb],
-                },
-              })
-            }
-          >
-            {PHOTO_FILTERS.map((f, i) => (
-              <option key={f.name} value={i}>
-                {t(f.name)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Slider
-          label={t(P.density)}
-          min={0}
-          max={1}
-          step={0.05}
-          value={p.photoFilter.density}
-          disabled={disabled}
-          onChange={(v) =>
-            session.setParams({ photoFilter: { ...p.photoFilter, density: v } })
-          }
-        />
-        <Gate
-          label={t(P.preserveLuminosity)}
-          testAttr="data-image-photo-preserve"
-          checked={p.photoFilter.preserveLuminosity}
-          disabled={disabled}
-          onChange={(preserveLuminosity) =>
-            session.setParams({
-              photoFilter: { ...p.photoFilter, preserveLuminosity },
-            })
-          }
-        />
-
-        <div style={{ ...kicker, marginTop: space[2] }}>
-          {t(P.channelMixer)}
-        </div>
-        <NumRow label="&nbsp;">
-          {["R", "G", "B", "+"].map((h) => (
-            <span
-              key={h}
-              style={{
-                ...mono,
-                width: 46,
-                fontSize: 10,
-                opacity: 0.6,
-                textAlign: "center",
-              }}
-            >
-              {h}
-            </span>
-          ))}
-        </NumRow>
-        {(["r", "g", "b"] as const).map((out) => (
-          <NumRow
-            key={out}
-            label={t(P.mixerOut, { channel: out.toUpperCase() })}
-          >
-            {([0, 1, 2, 3] as const).map((i) => (
-              <Num
-                key={i}
-                testAttr={`data-image-mixer-${out}-${i}`}
-                step={0.05}
-                value={p.channelMixer[out][i]}
-                disabled={disabled}
-                onChange={(v) => setMixer(out, i, v)}
-              />
-            ))}
-          </NumRow>
-        ))}
-
-        {/* EFFECTS — the range-destroying stages. Each sits behind an
-            enable GATE (they look destructive, so they never ride a
-            "neutral value" default the user could hit by accident). */}
-        <div style={sectionTitle}>{t(P.effects)}</div>
-        <Gate
-          label={t(P.blackWhite)}
-          testAttr="data-image-bw-enable"
-          checked={p.blackWhite.enabled}
-          disabled={disabled}
-          onChange={(enabled) =>
-            session.setParams({ blackWhite: { ...p.blackWhite, enabled } })
-          }
-        />
-        {p.blackWhite.enabled && (
-          <>
-            <NumRow label="R / Y / G">
-              {[0, 1, 2].map((i) => (
-                <Num
-                  key={i}
-                  testAttr={`data-image-bw-${i}`}
-                  value={p.blackWhite.weights[i]}
-                  disabled={disabled}
-                  onChange={(v) => setBw(i, v)}
-                />
-              ))}
-            </NumRow>
-            <NumRow label="C / B / M">
-              {[3, 4, 5].map((i) => (
-                <Num
-                  key={i}
-                  testAttr={`data-image-bw-${i}`}
-                  value={p.blackWhite.weights[i]}
-                  disabled={disabled}
-                  onChange={(v) => setBw(i, v)}
-                />
-              ))}
-            </NumRow>
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() =>
-                session.setParams({
-                  blackWhite: {
-                    enabled: true,
-                    weights: [...DEFAULT_BW_WEIGHTS],
-                  },
-                })
-              }
-            >
-              {t(P.defaultMix)}
-            </button>
-          </>
-        )}
-        <Gate
-          label={t(P.posterize)}
-          testAttr="data-image-posterize-enable"
-          checked={p.posterizeLevels !== null}
-          disabled={disabled}
-          onChange={(on) =>
-            session.setParams({ posterizeLevels: on ? 6 : null })
-          }
-        />
-        {p.posterizeLevels !== null && (
-          <Slider
-            label={t(P.posterizeLevels)}
-            min={2}
-            max={32}
-            step={1}
-            value={p.posterizeLevels}
-            disabled={disabled}
-            onChange={(v) => session.setParams({ posterizeLevels: v })}
-          />
-        )}
-        <Gate
-          label={t(P.threshold)}
-          testAttr="data-image-threshold-enable"
-          checked={p.threshold !== null}
-          disabled={disabled}
-          onChange={(on) => session.setParams({ threshold: on ? 0.5 : null })}
-        />
-        {p.threshold !== null && (
-          <Slider
-            label={t(P.cut)}
-            min={0}
-            max={1}
-            step={0.01}
-            value={p.threshold}
-            disabled={disabled}
-            onChange={(v) => session.setParams({ threshold: v })}
-          />
-        )}
-
-        {/* GENERATE — the gen.* family. Unlike everything above this is
-            NOT a re-runnable chain stage: it paints ONCE into the working
-            image (composited through the selection mask on the GPU) and
-            swaps the engine source, like a crop commit. Honest v0: a
-            fixed TWO-STOP gradient whose geometry is derived from the
-            selection bounds (no on-canvas drag handle yet). */}
-        <div style={sectionTitle}>
-          {t(s.selection ? P.generateSelection : P.generateImage)}
-        </div>
-        <div style={row}>
-          <label htmlFor="pg-image-gradient">{t(P.gradient)}</label>
-          <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
-            <select
-              id="pg-image-gradient"
-              data-image-gradient-kind
-              value={gradKind}
-              disabled={disabled}
-              onChange={(e) => setGradKind(e.target.value as GradientKind)}
-            >
-              {GRADIENT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {gradientKindLabel(k)}
-                </option>
-              ))}
-            </select>
-            <span
-              style={swatch(stopCss(STOPS[stop0].rgba))}
-              aria-hidden="true"
-            />
-            <select
-              data-image-gradient-stop0
-              value={stop0}
-              disabled={disabled}
-              onChange={(e) => setStop0(Number(e.target.value))}
-              title={t(P.startColour)}
-            >
-              {STOPS.map((c, i) => (
-                <option key={c.name} value={i}>
-                  {t(c.name)}
-                </option>
-              ))}
-            </select>
-            <span
-              style={swatch(stopCss(STOPS[stop1].rgba))}
-              aria-hidden="true"
-            />
-            <select
-              data-image-gradient-stop1
-              value={stop1}
-              disabled={disabled}
-              onChange={(e) => setStop1(Number(e.target.value))}
-              title={t(P.endColour)}
-            >
-              {STOPS.map((c, i) => (
-                <option key={c.name} value={i}>
-                  {t(c.name)}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              data-image-fill-gradient
-              disabled={disabled || !s.gpu}
-              title={s.gpu ? t(P.fillGradientTitle) : t(P.generatorsGpuOnly)}
-              onClick={() =>
-                void session.fillSelection({
-                  kind: "gradient",
-                  gradient: gradKind,
-                  c0: [...STOPS[stop0].rgba],
-                  c1: [...STOPS[stop1].rgba],
-                })
-              }
-            >
-              {t(P.fill)}
-            </button>
-          </span>
-        </div>
-        <div style={row}>
-          <label htmlFor="pg-image-noise">{t(P.noise)}</label>
-          <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
-            <input
-              id="pg-image-noise"
-              data-image-noise-amount
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={noiseAmount}
-              disabled={disabled}
-              onChange={(e) => setNoiseAmount(Number(e.target.value))}
-            />
-            <span style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}>
-              {noiseAmount.toFixed(2)}
-            </span>
-            <button
-              type="button"
-              data-image-fill-noise
-              disabled={disabled || !s.gpu}
-              onClick={() =>
-                void session.fillSelection({
-                  kind: "noise",
-                  amount: noiseAmount,
-                })
-              }
-            >
-              {t(P.fill)}
-            </button>
-          </span>
-        </div>
-        <div style={note}>{t(P.fillNote)}</div>
-
-        <PatternSection
-          session={session}
-          pattern={s.pattern}
-          gpu={s.gpu}
-          disabled={disabled}
-          scale={patternScale}
-          onScale={setPatternScale}
-          radius={shapeRadius}
-          onRadius={setShapeRadius}
-        />
-        <MoveSection
-          session={session}
-          hasSelection={!!s.selection && s.selection.w > 0}
-          size={
-            s.source ? { width: s.source.width, height: s.source.height } : null
-          }
-          gpu={s.gpu}
-          disabled={disabled}
-        />
-        <CanvasSection
-          session={session}
-          size={canvasSize}
-          onSize={setCanvasSize}
-          disabled={disabled}
-        />
-        <RankLookupSection
-          session={session}
-          gpu={s.gpu}
-          disabled={disabled}
-          lookupName={lookupName}
-          onLookupFile={(f) => {
-            setLookupName(f.name);
-            void f
-              .text()
-              .then((text) => session.applyColorLookup(text, f.name));
-          }}
-        />
-        <SelectModifySection
-          session={session}
-          hasSelection={!!s.selection && s.selection.w > 0}
-          radius={modifyRadius}
-          onRadius={setModifyRadius}
-          wand={s.wand}
-        />
-        <MlSection
-          session={session}
-          ml={s.ml}
-          canvas={
-            s.source && { width: s.source.width, height: s.source.height }
-          }
-          hasSelection={!!s.selection && s.selection.w > 0}
-          disabled={disabled}
-        />
-        <SmartObjectSection
-          session={session}
-          active={s.layers.active}
-          isSmart={s.layers.layers[s.layers.active]?.kind === "smart"}
-          gpu={s.gpu}
-          disabled={disabled}
-          scale={smartScale}
-          onScale={setSmartScale}
-          info={s.smartInfo}
-          nested={s.smartNested}
-        />
-
-        <HueSatSection
-          session={session}
-          hueSat={p.hueSat}
-          range={hueSatRange}
-          onRange={setHueSatRange}
-          disabled={disabled}
-        />
-
-        {/* Filters — the T1/T2 kernels' first editor reach (blur, unsharp,
-            hue rotation, invert); same GPU chain, same Apply commit. */}
-        <div style={sectionTitle}>{t(P.filters)}</div>
-        <Slider
-          label={t(P.blur)}
-          min={0}
-          max={8}
-          step={0.1}
-          value={p.blurSigma}
-          disabled={disabled}
-          onChange={(v) => setBase("blurSigma", v)}
-        />
-        <Slider
-          label={t(P.sharpen)}
-          min={0}
-          max={3}
-          step={0.05}
-          value={p.sharpenAmount}
-          disabled={disabled}
-          onChange={(v) => setBase("sharpenAmount", v)}
-        />
-        <Slider
-          label={t(P.hueRotate)}
-          min={-180}
-          max={180}
-          step={1}
-          value={p.hueDegrees}
-          disabled={disabled}
-          onChange={(v) => setBase("hueDegrees", v)}
-        />
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            font: `12px ${font.sans}`,
-          }}
-        >
-          <input
-            type="checkbox"
-            data-image-invert
-            checked={p.invert}
-            disabled={disabled}
-            onChange={(e) => session.setParams({ invert: e.target.checked })}
-          />
-          {t(P.invert)}
-        </label>
-
-        {/* EFFECTS over the new kernel classes — Gradient Map
-            (adjust.gradient_map) and the parametric distortions
-            (geom.warp_backward). Both land exactly like a fill: into the
-            active layer when a stack is bound, journaled and
-            selection-masked, so they are undoable and confinable without
-            any special casing. */}
-        <div style={sectionTitle}>{t(P.gradientMapDistort)}</div>
-        <div
-          style={{
-            display: "flex",
-            gap: space[2],
-            flexWrap: "wrap",
-          }}
-        >
-          <button
-            type="button"
-            data-image-gradient-map
-            disabled={s.busy || !s.source}
-            title={t(P.gradientMapTitle)}
-            onClick={() => void session.openFilterDialog("gradientMap")}
-          >
-            {t(P.gradientMap)}…
-          </button>
-        </div>
-        <div style={note}>{t(P.gradientMapNote)}</div>
-        <DistortSection
-          session={session}
-          params={distort}
-          onParams={setDistort}
-          disabled={s.busy || !s.gpu || !s.source}
-        />
-
-        <div style={sectionTitle}>{t(P.stylize)}</div>
-        <div style={row}>
-          {FIRST_FAMILIES.filter((f) => !RANK_FILTERS.has(f.id)).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              data-image-filter={f.id}
-              {...FILTER_ATTRS[f.id]}
-              disabled={s.busy || !s.source}
-              title={FILTER_TITLES[f.id] ? t(FILTER_TITLES[f.id]!) : undefined}
-              onClick={() => void session.openFilterDialog(f.id)}
-            >
-              {t(f.label)}…
-            </button>
-          ))}
-          <button
-            type="button"
-            data-image-average
-            disabled={s.busy || !s.gpu || !s.source}
-            title={t(P.averageTitle)}
-            onClick={() => void session.applyAverage()}
-          >
-            {t(P.average)}
-          </button>
-        </div>
-        <div style={note}>{t(P.galleryNote)}</div>
-        <MoreFilters
-          filters={FILTERS.filter((f) => !FIRST_FAMILIES.includes(f))}
-          disabled={s.busy || !s.source}
-          onOpen={(id) => void session.openFilterDialog(id)}
-          onOneShot={(k) => void session.applyOneShot(k)}
-          onBlurGallery={(k) => void session.openBlurGallery(k)}
-        />
-
-        {/* LAYERS — the layer graph itself: order, visibility, opacity,
-            blend and the active-layer choice paint/fill/bake land in,
-            plus the journal's undo/redo and its stated bound. */}
-        <LayersSection
-          layers={s.layers.layers}
-          active={s.layers.active}
-          history={s.history}
-          blendModes={s.blendModes}
-          layersNote={s.layersNote}
-          gpu={s.gpu}
-          disabled={disabled}
-          onSelect={(i) => session.setActiveLayer(i)}
-          onAdd={() => void session.addLayer()}
-          onDuplicate={(i) => void session.duplicateLayer(i)}
-          onRemove={(i) => void session.removeLayer(i)}
-          onMove={(from, to) => void session.reorderLayer(from, to)}
-          onVisible={(i, v) => void session.setLayerVisible(i, v)}
-          onOpacity={(i, v) => void session.setLayerOpacity(i, v)}
-          onBlend={(i, b) => void session.setLayerBlend(i, b)}
-          onLock={(i, v) => session.setLayerLocked(i, v)}
-          onAddAdjustment={() => void session.addAdjustmentLayer()}
-          onMaskFromSelection={(i) => void session.layerMaskFromSelection(i)}
-          onMaskToggle={(i, v) => void session.setLayerMaskEnabled(i, v)}
-          onClip={(i, v) => void session.setLayerClipped(i, v)}
-          groups={s.layers.groups}
-          onGroup={() => {
-            // The active layer and the one below it — the smallest
-            // group that means anything, and the one a designer reaches
-            // for first.
-            const a = s.layers.active;
-            if (a > 0) void session.groupLayers(a - 1, a);
-          }}
-          onUngroup={(id) => void session.ungroupLayers(id)}
-          onGroupVisible={(id, v) => void session.setGroupVisible(id, v)}
-          onGroupOpacity={(id, o) => void session.setGroupOpacity(id, o)}
-          onGroupPassThrough={(id, pt) =>
-            void session.setGroupPassThrough(id, pt)
-          }
-          onMaskClear={(i) => void session.clearLayerMask(i)}
-          editTarget={s.layers.editTarget}
-          onAddMask={(i, reveal) => void session.addLayerMask(i, reveal)}
-          onEditTarget={(i, target) => session.setEditTarget(i, target)}
-          onBake={() => void session.bakeAdjustToLayer()}
-          onUndo={() => void session.undo()}
-          onRedo={() => void session.redo()}
-          filter={s.layerFilter}
-          onFilter={(patch) => session.setLayerFilter(patch)}
-          onColor={(i, c) => session.setLayerColor(i, c)}
-        />
-        <HistorySection
-          history={s.history}
-          source={s.paintTools.history.source}
-          disabled={disabled}
-          onSnapshot={() => session.takeSnapshot()}
-          onRestore={(id) => void session.restoreSnapshot(id)}
-          onRename={(id, name) => session.renameSnapshot(id, name)}
-          onDelete={(id) => session.deleteSnapshot(id)}
-          onSource={(source) =>
-            session.setPaintToolOptions("history", { source })
-          }
-          onOptions={() => session.openHistoryOptions()}
-        />
-        {s.layers.layers.length > 0 ? (
-          <>
-            <ActiveLayerStrip
-              layer={s.layers.layers[s.layers.active] ?? null}
-              below={s.layers.layers[s.layers.active - 1] ?? null}
-              disabled={disabled}
-              onFill={(v) =>
-                void session.setLayerFillOpacity(s.layers.active, v)
-              }
-              onLocks={(patch) => session.setLayerLocks(s.layers.active, patch)}
-              onColor={(c) => session.setLayerColor(s.layers.active, c)}
-              onLink={() =>
-                session.linkLayers([s.layers.active - 1, s.layers.active])
-              }
-              onUnlink={() => session.unlinkLayer(s.layers.active)}
-              onBlendingOptions={() => session.openBlendingOptions()}
-              onLayerStyle={() => void session.openLayerStyle()}
-              onRasterize={() => void session.rasterizeLayer(s.layers.active)}
-            />
-            <LayerVerbs
-              disabled={disabled}
-              gpu={s.gpu}
-              inGroup={
-                (s.layers.layers[s.layers.active]?.group ?? null) !== null
-              }
-              hasSelection={s.selection !== null}
-              alignTo={alignTo}
-              onAlignTo={setAlignTo}
-              onNewFill={(k) => void session.addFillLayer(k)}
-              onNewAdjustment={(k) => void session.addAdjustmentLayerOf(k)}
-              onVerb={(v) => {
-                if (v === "mergeDown") void session.mergeDown();
-                else if (v === "mergeVisible") void session.mergeVisible();
-                else if (v === "stampVisible") void session.stampVisible();
-                else if (v === "flatten") void session.flattenImage();
-                else if (v === "mergeGroup") void session.mergeGroup();
-                else if (v === "viaCopy") void session.layerViaCopy();
-                else void session.layerViaCut();
-              }}
-              onAlign={(edge) => void session.alignLayers(edge, alignTo)}
-              onDistribute={(axis) => void session.distributeLayers(axis)}
-            />
-            <LayerPropertiesSection
-              key={s.layers.layers[s.layers.active]?.id ?? -1}
-              layer={s.layers.layers[s.layers.active] ?? null}
-              params={live.layerParams(s.layers.active)}
-              disabled={disabled}
-              onAdjust={(values, cube, label) =>
-                void session.setTypedAdjustment(
-                  s.layers.active,
-                  values,
-                  cube,
-                  label,
-                )
-              }
-              onFill={(kind, values) =>
-                void session.setFillLayer(s.layers.active, kind, values)
-              }
-            />
-            <LayerCompsSection
-              comps={s.layers.comps}
-              disabled={disabled}
-              onNew={(name, record) => session.newLayerComp(name, record)}
-              onApply={(id) => void session.applyLayerComp(id)}
-              onUpdate={(id) => session.updateLayerComp(id)}
-              onDelete={(id) => session.deleteLayerComp(id)}
-              onRename={(id, name) => session.renameLayerComp(id, name)}
-            />
-            <StylesSection
-              presets={s.stylePresets}
-              hasStyle={s.layerStyle !== null}
-              hasClipboard={s.styleClipboard !== null}
-              disabled={disabled}
-              onApply={(name) => void session.applyStylePreset(name)}
-              onSave={(name) => session.saveStylePreset(name)}
-              onDelete={(name) => session.deleteStylePreset(name)}
-              onCopy={() => session.copyLayerStyle()}
-              onPaste={() => void session.pasteLayerStyle()}
-              onClear={() => void session.clearLayerStyle()}
-            />
-          </>
-        ) : null}
-
-        <ColorSection
-          session={session}
-          colors={s.colors}
-          gradientKind={s.gradientKind}
-          eyedropper={s.eyedropper}
-          samplers={s.samplers}
-        />
-
-        {/* WORKSPACE (WP5.12) — rulers, guides, the Ruler, Count, Note
-            and Slice tools' data. */}
-        <WorkspaceSection session={session} disabled={disabled} />
-
-        {/* Image ADR 487 — the image's own pixels at 100 %. */}
-        <PixelViewSection session={session} />
-
-        {/* BRUSH — the paint tools' frozen-at-pointer-down parameters
-            (paged.image's RASTER brush/pencil/eraser, distinct from
-            paged.draw's vector ones on the same rail). The section states
-            the scope in the UI, not only in the code. */}
-        <BrushSection
-          brush={s.brush}
-          blendModes={s.blendModes}
-          strokeActive={s.strokeActive}
-          strokeStats={s.strokeStats}
-          masked={s.selection !== null}
-          gpu={s.gpu}
-          disabled={disabled}
-          onChange={(patch) => session.setBrushParams(patch)}
-        />
-
-        {/* TONING — the dodge / burn / sponge options. */}
-        <ToneSection
-          tone={s.tone}
-          disabled={disabled}
-          onChange={(patch) => session.setTone(patch)}
-        />
-
-        {/* RASTER TYPE — the string, face and size the type tool paints
-            on its next click. */}
-        <TypeSection
-          type={s.type}
-          disabled={disabled}
-          onChange={(patch) => session.setType(patch)}
-        />
-
-        {/* WARP TEXT — the active type layer's (WP5.10). */}
-        {s.layers.layers[s.layers.active]?.kind === "type" ? (
-          <WarpTextSection
-            warp={
-              live.typeLayerSource(s.layers.active)?.warp ?? {
-                style: "none",
-                bend: 0,
-                horizontal: 0,
-                vertical: 0,
-              }
-            }
-            disabled={disabled}
-            onChange={(w) => void session.setTypeWarp(w)}
-          />
-        ) : null}
-
-        {/* RETOUCH — the clone/heal source and the healing brush's
-            honest limit. */}
-        <RetouchSection
-          source={s.cloneSource}
-          hasSelection={s.selection !== null}
-          onAligned={(a) => session.setCloneAligned(a)}
-          onContentAwareFill={() =>
-            void session.fillSelection({ kind: "contentAware" })
-          }
-        />
-        <RetouchOptionsSection
-          move={s.retouch.move}
-          pending={s.retouch.pendingMove}
-          heal={s.retouch.heal}
-          busy={s.busy}
-          onMove={(patch) => session.setMoveOptions(patch)}
-          onTransform={(patch) => session.setMoveTransform(patch)}
-          onCommit={() => void session.commitContentAwareMove()}
-          onCancel={() => session.cancelContentAwareMove()}
-          onHeal={(patch) => session.setHealOptions(patch)}
-        />
-
-        {/* PATHS — the raster↔vector bridge (the vector side itself is
-            host-owned and stays there). */}
-        <PathsSection
-          hasSelection={s.selection !== null}
-          threshold={pathThreshold}
-          disabled={disabled}
-          onThreshold={setPathThreshold}
-          onToPath={() => {
-            void session.selectionToPath(pathThreshold);
-          }}
-          onFromPath={() => {
-            void session.selectionFromPath();
-          }}
-        />
-
-        {/* CHANNELS — the per-channel readout, and channel→selection
-            (the luminosity mask). */}
-        <ChannelsSection
-          channels={s.channels}
-          disabled={disabled}
-          onLoadSelection={(c) => session.selectionFromChannel(c)}
-        />
-
-        {/* SELECTION AND MASKING — Color Range, Select and Mask, Quick
-            Mask, alpha / spot channels and paths (WP5.5, ADR 470). */}
-        <MaskingSections session={session} disabled={disabled} />
-
-        {/* BRUSH PRESETS — the one library the Brush Presets panel
-            browses: Import adds an `.abr` to it, and the panel opens
-            from here (Direct Layout 25.05). */}
-        <BrushLibrarySection
-          presets={s.brushPresets}
-          active={s.brushPresetActive}
-          onImport={() => {
-            void session.importBrushPresets();
-          }}
-          onOpen={() => openPanel?.(BRUSH_PRESETS_PANEL_ID)}
-        />
-
-        {/* Image Size, Trim and Arbitrary rotation open their dialogs
-            (shown on top of the panel). */}
-        <div style={sectionTitle}>{t(P.resize)}</div>
-        <div style={row}>
-          <button
-            type="button"
-            data-image-open-image-size
-            disabled={disabled}
-            onClick={() => session.openDialog("imageSize")}
-          >
-            {t(P.imageSizeOpen)}
-          </button>
-          <button
-            type="button"
-            data-image-open-trim
-            disabled={disabled}
-            onClick={() => session.openDialog("trim")}
-          >
-            {t(P.trimOpen)}
-          </button>
-          <button
-            type="button"
-            data-image-open-rotate
-            disabled={disabled}
-            onClick={() => session.openDialog("rotate")}
-          >
-            {t(P.rotateOpen)}
-          </button>
-        </div>
-
-        {/* PSD layers — the structural session (mutatable tier): record
-            edits accumulate on the retained parse; Export Center's "PSD
-            (edited)" re-emits preservation-safe. The canvas composite
-            stays the import-time flatten (re-flatten is a follow-up). */}
-        {s.psd && (
-          <>
-            <div style={sectionTitle}>
-              {t(P.psdLayers, { count: s.psd.layers.length })}
-            </div>
-            {s.psd.layers.map((l) => (
-              <div
-                key={l.index}
-                data-image-psd-layer={l.index}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  font: `12px ${font.sans}`,
-                  padding: "1px 0",
+              <button
+                type="button"
+                disabled={disabled || !machine}
+                onClick={() => {
+                  if (s.source) machine?.reset(s.source.width, s.source.height);
+                  setAspect("free");
+                  setAngle(0);
                 }}
               >
-                <LayerName
-                  name={l.name}
-                  label={t(P.layerName)}
-                  title={l.hidden ? t(P.psdHidden, { name: l.name }) : l.name}
-                  dimmed={l.hidden}
-                  onRename={(name) => session.psdRenameLayer(l.index, name)}
-                />
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={1}
-                  data-image-psd-opacity
-                  value={Math.round((l.opacity / 255) * 100)}
-                  style={{
-                    width: 52,
-                    font: `11px ${font.mono}`,
-                  }}
-                  title={t(P.psdOpacity)}
-                  onChange={(e) =>
-                    session.psdSetLayerOpacity(
-                      l.index,
-                      (Number(e.target.value) / 100) * 255,
-                    )
-                  }
-                />
-                <IconButton
-                  label={t(P.psdRemove)}
-                  data-image-psd-remove
-                  title={t(P.psdRemoveTitle)}
-                  style={{
-                    border: "none",
-                    background: "none",
-                    cursor: "pointer",
-                    color: "var(--pg-fg)",
-                  }}
-                  onClick={() => session.psdRemoveLayer(l.index)}
-                >
-                  ✕
-                </IconButton>
-              </div>
-            ))}
-            <p
-              data-image-psd-note
-              style={{
-                margin: "2px 0 0",
-                font: `10px/1.5 ${font.sans}`,
-                color: "var(--pg-muted-fg)",
-              }}
-            >
-              {psdLayersNote(p, s.psd.layers.length)}
-            </p>
-          </>
-        )}
+                {t(P.resetCrop)}
+              </button>
+            </div>
 
-        {/* Curves */}
-        <div style={sectionTitle}>{t(P.curves)}</div>
-        <div
-          style={{
-            display: "flex",
-            gap: space[2],
-            alignItems: "flex-start",
-          }}
-        >
-          <select
-            aria-label={t(P.curveChannel)}
-            data-image-curve-channel
-            value={curveChannel}
-            disabled={disabled}
-            onChange={(e) => setCurveChannel(e.target.value as CurveChannel)}
-          >
-            <option value="rgb">RGB</option>
-            <option value="r">{t(P.red)}</option>
-            <option value="g">{t(P.green)}</option>
-            <option value="b">{t(P.blue)}</option>
-          </select>
-          <CurveEditor
-            points={curvePoints}
-            onChange={pushCurve}
-            disabled={disabled}
-          />
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() =>
-              pushCurve(IDENTITY_CURVE.map((q) => [...q] as [number, number]))
-            }
-          >
-            {t(P.resetCurve)}
-          </button>
-        </div>
-
-        <CurvesTools
-          armed={s.curvesPicker}
-          disabled={disabled}
-          onAuto={() => void session.autoCurves()}
-          onArm={(k) => session.armCurvesPicker(k)}
-          targeting={s.curvesTarget !== null}
-          onTarget={(on) =>
-            session.armCurvesTarget(on ? curveChannel : null, curvePoints)
-          }
-        />
-
-        {/* Crop + straighten */}
-        <div style={sectionTitle}>{t(P.crop)}</div>
-        <div style={row}>
-          <label htmlFor="pg-image-aspect">{t(P.aspect)}</label>
-          <select
-            id="pg-image-aspect"
-            value={aspect}
-            disabled={disabled || !machine}
-            onChange={(e) => {
-              const a = e.target.value as AspectPreset;
-              setAspect(a);
-              machine?.setPreset(a);
-            }}
-          >
-            {ASPECTS.map((a) => (
-              <option key={a} value={a}>
-                {a === "free"
-                  ? t(P.aspectFree)
-                  : a === "original"
-                    ? t(P.aspectOriginal)
-                    : a}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Slider
-          label={t(P.straighten)}
-          min={-45}
-          max={45}
-          step={0.5}
-          value={angle}
-          disabled={disabled || !machine}
-          onChange={(v) => {
-            setAngle(v);
-            machine?.setAngle(v);
-          }}
-        />
-        <div
-          style={{
-            display: "flex",
-            gap: space[2],
-            marginTop: space[1],
-          }}
-        >
-          <button
-            type="button"
-            disabled={disabled || !machine}
-            onClick={() => void session.commitCrop()}
-          >
-            {t(P.applyCrop)}
-          </button>
-          <button
-            type="button"
-            disabled={disabled || !machine}
-            onClick={() => {
-              if (s.source) machine?.reset(s.source.width, s.source.height);
-              setAspect("free");
-              setAngle(0);
-            }}
-          >
-            {t(P.resetCrop)}
-          </button>
-        </div>
-
-        {/* SAVE-BACK — bake the adjustments into the SOURCE FILE bytes.
+            {/* SAVE-BACK — bake the adjustments into the SOURCE FILE bytes.
             "Apply" computes + STAGES them; "Save…" hands them to the
             host's K-10 saver. That door was added to the contract FOR
             this consumer and this bundle had never called it, so the
             Export Center was doing work the panel could do itself. The
             exporters remain the fallback for a host with no saver. */}
-        <div style={sectionTitle}>{t(P.applyToFile)}</div>
-        <div style={{ display: "flex", gap: space[2] }}>
-          <button
-            type="button"
-            data-image-apply-to-file
-            disabled={disabled}
-            onClick={() => void session.applyToFile()}
-          >
-            {t(P.applyToFile)}
-          </button>
-          <button
-            type="button"
-            data-image-save-to-file
-            disabled={disabled}
-            onClick={() => void session.saveToFile()}
-          >
-            {t(P.save)}
-          </button>
-        </div>
-        {s.saveBack ? (
-          <>
-            <div style={row}>
-              <span>{t(P.ready)}</span>
-              <span style={mono} data-image-saveback-file>
-                {s.saveBack.fileName} · {s.saveBack.bytes.length} B
-              </span>
+            <div style={sectionTitle}>{t(P.applyToFile)}</div>
+            <div style={{ display: "flex", gap: space[2] }}>
+              <button
+                type="button"
+                data-image-apply-to-file
+                disabled={disabled}
+                onClick={() => void session.applyToFile()}
+              >
+                {t(P.applyToFile)}
+              </button>
+              <button
+                type="button"
+                data-image-save-to-file
+                disabled={disabled}
+                onClick={() => void session.saveToFile()}
+              >
+                {t(P.save)}
+              </button>
             </div>
-            <div style={note} data-image-saveback-note>
-              {s.saveBack.note}
-            </div>
-          </>
-        ) : (
-          <div style={note}>
-            {t(P.saveNote)}
-            <About>{t(P.saveAbout)}</About>
-          </div>
-        )}
+            {s.saveBack ? (
+              <>
+                <div style={row}>
+                  <span>{t(P.ready)}</span>
+                  <span style={mono} data-image-saveback-file>
+                    {s.saveBack.fileName} · {s.saveBack.bytes.length} B
+                  </span>
+                </div>
+                <div style={note} data-image-saveback-note>
+                  {s.saveBack.note}
+                </div>
+              </>
+            ) : (
+              <div style={note}>
+                {t(P.saveNote)}
+                <About>{t(P.saveAbout)}</About>
+              </div>
+            )}
 
-        {/* DIAGNOSTICS — the developer readout (bundle, engine, source),
+            {/* DIAGNOSTICS — the developer readout (bundle, engine, source),
             collapsed at the bottom. The Source row keeps its exact
             span/span shape: journeys read it by text. */}
-        <Disclosure
-          summary={t(P.diagnostics)}
-          style={{ ...note, marginTop: space[3] }}
-          data-image-diagnostics
-        >
-          <div style={row}>
-            <span>{t(P.bundle)}</span>
-            <span style={mono}>
-              {manifest.id}@{manifest.version}
-            </span>
-          </div>
-          <div style={row}>
-            <span>{t(P.engine)}</span>
-            <span style={{ textAlign: "right" }}>{engineLine}</span>
-          </div>
-          {s.engineDetail ? <div>{s.engineDetail}</div> : null}
-          <div style={row}>
-            <span>{t(P.source)}</span>
-            <span style={{ ...mono, textAlign: "right" }}>
-              {s.source
-                ? `${s.source.name} ${s.source.width}×${s.source.height}`
-                : t(P.none)}
-            </span>
-          </div>
-          <p>{t(P.diagnosticsNote)}</p>
-        </Disclosure>
+            <Disclosure
+              summary={t(P.diagnostics)}
+              style={{ ...note, marginTop: space[3] }}
+              data-image-diagnostics
+            >
+              <div style={row}>
+                <span>{t(P.bundle)}</span>
+                <span style={mono}>
+                  {manifest.id}@{manifest.version}
+                </span>
+              </div>
+              <div style={row}>
+                <span>{t(P.engine)}</span>
+                <span style={{ textAlign: "right" }}>{engineLine}</span>
+              </div>
+              {s.engineDetail ? <div>{s.engineDetail}</div> : null}
+              <div style={row}>
+                <span>{t(P.source)}</span>
+                <span style={{ ...mono, textAlign: "right" }}>
+                  {s.source
+                    ? `${s.source.name} ${s.source.width}×${s.source.height}`
+                    : t(P.none)}
+                </span>
+              </div>
+              <p>{t(P.diagnosticsNote)}</p>
+            </Disclosure>
+          </TaskSection>
+        </TaskProvider>
       </div>
     );
   }
