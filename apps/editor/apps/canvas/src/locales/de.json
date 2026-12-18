@@ -2182,6 +2182,7 @@
   "app.objectCommands.clipTopmost": "Das oberste Objekt, {item}, kann kein Beschneidungspfad sein – die Engine beschneidet nur mit einem Rechteck, einer Ellipse oder einem Pfad. Bringen Sie eines davon in der Auswahl nach vorne.",
   "app.objectCommands.clipsUnreadable": "Was die Auswahl beschneidet, konnte nicht gelesen werden, daher wurde nichts zurückgewandelt.",
   "app.objectCommands.delete": "Löschen",
+  "app.objectCommands.deleteCount": "{count} Objekte löschen",
   "app.objectCommands.editClippingContents": "Inhalt der Schnittmaske bearbeiten",
   "app.objectCommands.editContextBlocked": "„{verb}“ ordnet Seitenobjekte an, und Sie bearbeiten gerade den Inhalt eines Objekts vom Typ {type}. Verlassen Sie den Rahmen (Esc), um es im Dokument anzuordnen.",
   "app.objectCommands.engineRefused": "Die Engine hat den Vorgang abgelehnt",

@@ -152,11 +152,20 @@ export function makeObjectSelectionGesture(
   };
 }
 
+/** The host's Generate image panel (editor ADR 313): a picture made from a
+ *  prompt into the selected image frame, or into a new frame on the page.
+ *  Image ▸ Generate ▸ Generate image… opens it outside the image (the
+ *  brief's chapter 33 moved Object ▸ Generate image… there). */
+export const HOST_GENERATE_IMAGE_PANEL = "paged.generate-image";
+
 export function contributeMl(
   host: BundleHost,
   session: ImageSession,
   command: (c: CommandContribution) => Disposable,
   panelId: string,
+  /** Whether the image's own context is entered: Generate image… makes
+   *  candidates for that image there, and a picture for a frame outside. */
+  inImage: () => boolean = () => true,
 ): Disposable {
   const handles: Disposable[] = [];
   handles.push(
@@ -181,11 +190,14 @@ export function contributeMl(
   );
   // The prompt-driven commands take their prompt from the payload (a
   // script, a template run); a menu click carries none and opens the
-  // panel's Generate section, where the prompt is typed.
+  // panel's Generate section, where the prompt is typed. Generate image…
+  // outside the image opens the host's panel, where the frame it fills is
+  // named (`HOST_GENERATE_IMAGE_PANEL`).
   const prompted = (
     id: string,
     title: string,
     run: (a: Record<string, unknown>, prompt: string) => Promise<unknown>,
+    outside?: string,
   ) =>
     handles.push(
       command({
@@ -196,7 +208,9 @@ export function contributeMl(
           const a = argsOf(payload);
           const prompt = text(a.prompt);
           if (prompt === "") {
-            void host.shell.openPanel(panelId);
+            void host.shell.openPanel(
+              outside !== undefined && !inImage() ? outside : panelId,
+            );
             return;
           }
           void run(a, prompt);
@@ -207,15 +221,19 @@ export function contributeMl(
     ...(num(a.seed) !== undefined ? { seed: num(a.seed)! } : {}),
     ...(num(a.steps) !== undefined ? { steps: num(a.steps)! } : {}),
   });
-  prompted("generateImage", t(CMD.generateImage), (a, prompt) =>
-    session.ml().generateImage(prompt, {
-      ...options(a),
-      ...(num(a.width) !== undefined ? { width: num(a.width)! } : {}),
-      ...(num(a.height) !== undefined ? { height: num(a.height)! } : {}),
-      ...(num(a.variations) !== undefined
-        ? { variations: num(a.variations)! }
-        : {}),
-    }),
+  prompted(
+    "generateImage",
+    t(CMD.generateImage),
+    (a, prompt) =>
+      session.ml().generateImage(prompt, {
+        ...options(a),
+        ...(num(a.width) !== undefined ? { width: num(a.width)! } : {}),
+        ...(num(a.height) !== undefined ? { height: num(a.height)! } : {}),
+        ...(num(a.variations) !== undefined
+          ? { variations: num(a.variations)! }
+          : {}),
+      }),
+    HOST_GENERATE_IMAGE_PANEL,
   );
   prompted("generativeFill", t(CMD.generativeFill), (a, prompt) =>
     session.ml().generativeFill(prompt, {

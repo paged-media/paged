@@ -257,7 +257,6 @@ const HOST_MENU = [
   "Layout/Master pages",
   "Layout/Document setup",
   "Object/Effects/Global light…",
-  "Object/Generate image…",
   "File/Open as template…",
   "File/New document…",
   "File/New from a brief…",

@@ -246,9 +246,7 @@
     As multiple assets  (when)  {paged.assetExport.collectMultiple, order 90, group export}
     As single asset  (when)  {paged.assetExport.collectSingle, order 91, group export}
   ---
-  Generate image…  {paged.panel.show.paged.generate-image, order 95, group generate}
-  ---
-  Delete  (when)  {paged.object.delete, order 99, group delete}
+  Delete  = (static)  (when)  {paged.object.delete, order 99, group delete}
 # Type
   Character  {paged.panel.show.paged.character, order 10, group panels}
   Paragraph  {paged.panel.show.paged.paragraph, order 11, group panels}
@@ -736,9 +734,7 @@
     Als mehrere Elemente  (when)  {paged.assetExport.collectMultiple, order 90, group export}
     Als einzelnes Element  (when)  {paged.assetExport.collectSingle, order 91, group export}
   ---
-  Bild erzeugen …  {paged.panel.show.paged.generate-image, order 95, group generate}
-  ---
-  Löschen  (when)  {paged.object.delete, order 99, group delete}
+  Löschen  = (static)  (when)  {paged.object.delete, order 99, group delete}
 # Schrift
   Zeichen  {paged.panel.show.paged.character, order 10, group panels}
   Absatz  {paged.panel.show.paged.paragraph, order 11, group panels}

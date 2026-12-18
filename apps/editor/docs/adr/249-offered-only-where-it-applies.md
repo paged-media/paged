@@ -59,7 +59,8 @@ Amended 2026-12-17: the menus of the brief's chapter 33, see
 [ADR 1248](1248-direct-layout-decisions.md). A row the chapter names whose command does not exist
 yet is not offered as if it did (ADR 207 as amended): no route, no seam that looks enabled. The
 row keeps its old place until its command does: Layout ▸ Delete page and Object ▸ Generate
-image… are the moves the migration table still lists
+image… were the moves the migration table still listed (both made on 2026-12-18: Delete pages…,
+below, and Generate image…, [ADR 313](313-generate-image-fills-any-image-frame.md) as amended)
 (`apps/canvas/src/commands/menu-migration.ts`, `hostMenuMoves`). File ▸ Package for handoff… came
 back once its command worked (`paged.file.package`, the brief's 13.22), at chapter 33's address. A context-menu row
 whose command is not registered is left out (ADR 232 §1), so a target's menu names only what

@@ -44,7 +44,7 @@ test.describe.serial(
       await close();
     });
 
-    test("Image/Generate/Generate image… — raises the Image panel for the prompt", async () => {
+    test("Image/Generate/Generate image… — outside the image, raises the page's Generate image panel for the prompt", async () => {
       covers("menu:Image/Generate/Generate image…");
       await expectGreyedAndInert(bare, "Image/Generate/Generate image…");
       const out = await clickEntry(
@@ -52,8 +52,10 @@ test.describe.serial(
         "Image/Generate/Generate image…",
         "media.paged.image.command.generateImage",
       );
+      // It was Object ▸ Generate image… (the brief's chapter 33): outside
+      // the image it opens the host's panel, which names the frame it fills.
       expect(out.shell).toEqual([
-        { door: "openPanel", arg: "media.paged.image.panel.adjustments" },
+        { door: "openPanel", arg: "paged.generate-image" },
       ]);
       expect(out.after, "with no image open there is nothing to act on").toBe(
         out.before,

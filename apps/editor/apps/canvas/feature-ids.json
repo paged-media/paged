@@ -5,7 +5,7 @@
     "chrome": 5,
     "command": 1049,
     "keybinding": 221,
-    "menu": 746,
+    "menu": 745,
     "panel": 141,
     "tool": 123
   },
@@ -4561,6 +4561,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.picture.editImage",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.picture.explain",
       "kind": "command",
       "owner": "editor"
@@ -4572,11 +4577,6 @@
     },
     {
       "id": "command:paged.picture.fitImage",
-      "kind": "command",
-      "owner": "editor"
-    },
-    {
-      "id": "command:paged.picture.remove",
       "kind": "command",
       "owner": "editor"
     },
@@ -9121,11 +9121,6 @@
       "owner": "editor"
     },
     {
-      "id": "menu:Object/Generate image…",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
       "id": "menu:Object/Group",
       "kind": "menu",
       "owner": "editor"
@@ -11438,6 +11433,12 @@
   ],
   "deprecated": [
     {
+      "id": "command:paged.picture.remove",
+      "replacement": null,
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
+    },
+    {
       "id": "command:paged.sample.hello",
       "replacement": null,
       "deprecatedIn": "0.91.0",
@@ -13314,6 +13315,12 @@
       "replacement": "menu:Draw/Expand appearance",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Object/Generate image…",
+      "replacement": "menu:Image/Generate/Generate image…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     },
     {
       "id": "menu:Object/Insert Word document…",
