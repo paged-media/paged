@@ -18,14 +18,16 @@
 
 // File ▸ Import artwork ▸ PDF or AI as vectors… (WP4.12, publish ADR 658; it
 // was File ▸ Import ▸ PDF or AI as Vectors…, editor ADR 1248): pick a
-// PDF or an Illustrator file, choose its page, and place that page into the
-// open document as native page items in one undo step, with a report of what
-// could not be carried exactly. The panel is this bundle's: it calls the
+// PDF or an Illustrator file, choose its page and which of its boxes, and
+// place that page into the open document as native page items in one undo
+// step. Before anything is placed the panel says what the page converts to
+// and what cannot be carried exactly (Direct Layout 13.10; a dry run of the
+// mapper, `previewVectors`); the placement reports it again. The panel is this bundle's: it calls the
 // reading and the lowering (`inspectPdf`, `placeVectors`) directly, with no
 // typed-command hop through the host (the host dialog this replaces was a
 // client of those two commands, which stay for scripts and the CLI).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
@@ -33,7 +35,15 @@ import { StatusLine, color } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 import type { PdfInfo } from "./ir";
-import { inspectPdf, placeVectors, type PlaceVectorsResult } from "./place";
+import {
+  PAGE_BOXES,
+  inspectPdf,
+  placeVectors,
+  previewVectors,
+  type PageBox,
+  type PlaceVectorsResult,
+  type PreviewVectorsResult,
+} from "./place";
 
 const M = defineMessages("publish.pdfVectors", {
   command: "PDF or AI as Vectors…",
@@ -56,7 +66,30 @@ const M = defineMessages("publish.pdfVectors", {
     "{count, plural, one {Placed: # thing could not be carried exactly} other {Placed: # things could not be carried exactly}}",
   placedClean: "Placed.",
   noPicker: "This host has no file picker.",
+  pageBox: "Page box",
+  box_crop: "Crop",
+  box_trim: "Trim",
+  box_bleed: "Bleed",
+  box_art: "Art",
+  box_media: "Media",
+  checking: "Checking the page…",
+  converted: "Converted paths",
+  exceptions:
+    "{count, plural, one {# thing cannot be carried exactly} other {# things cannot be carried exactly}}",
+  exact: "Everything on the page converts as it is.",
+  details: "Conversion details",
+  destination: "Destination",
+  destinationPage: "Page {name}",
+  importPaths: "Import paths",
 });
+
+const BOX_LABEL: Record<PageBox, string> = {
+  crop: M.box_crop,
+  trim: M.box_trim,
+  bleed: M.box_bleed,
+  art: M.box_art,
+  media: M.box_media,
+};
 
 // The menu's segments stay English (they are identities); the shell shows
 // them through these messages. The former segments stay: search reads the
@@ -76,7 +109,7 @@ export const IMPORT_VECTORS_MENU_PATH =
 
 /** The losses a user can act on: every line but the two facts every
  *  placement shares. */
-const actionable = (a: PlaceVectorsResult) =>
+const actionable = (a: PlaceVectorsResult | PreviewVectorsResult) =>
   a.losses.filter((l) => l.code !== "colours" && l.code !== "aiPrivate");
 
 const ACCEPT = [".pdf", ".ai", "application/pdf", "application/illustrator"];
@@ -92,6 +125,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
     const [page, setPage] = useState(1);
     const [scale, setScale] = useState("100");
     const [text, setText] = useState<"frames" | "outlines">("frames");
+    const [pageBox, setPageBox] = useState<PageBox>("crop");
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const [answer, setAnswer] = useState<PlaceVectorsResult | null>(null);
@@ -136,12 +170,16 @@ export function makeImportVectorsPanel(host: BundleHost) {
       setBusy(true);
       setMessage(null);
       const pct = Number(scale);
+      const destination = dryRun?.result?.destination.pageId;
       const outcome = await placeVectors(host, {
         bytes: file.bytes,
         name: file.name,
         page,
+        pageBox,
         ...(Number.isFinite(pct) && pct !== 100 ? { scale: pct } : {}),
         text,
+        // Where the dry run said it lands.
+        ...(destination ? { pageId: destination } : {}),
       }).then(
         (r) => ({ ok: true as const, r }),
         (err: unknown) => ({
@@ -155,6 +193,42 @@ export function makeImportVectorsPanel(host: BundleHost) {
     };
 
     const losses = answer ? actionable(answer) : [];
+
+    // The dry run: what the chosen page and box convert to, before any
+    // placement.
+    const pct = Number(scale);
+    const previewKey =
+      file && info && !answer
+        ? `${file.name}\u0000${page}\u0000${pageBox}\u0000${text}\u0000${scale}`
+        : null;
+    const [preview, setPreview] = useState<{
+      key: string;
+      result: PreviewVectorsResult | null;
+    } | null>(null);
+    useEffect(() => {
+      if (!previewKey || !file) return;
+      let live = true;
+      void previewVectors(host, {
+        bytes: file.bytes,
+        name: file.name,
+        page,
+        pageBox,
+        ...(Number.isFinite(pct) && pct !== 100 ? { scale: pct } : {}),
+        text,
+      }).then(
+        (result) => {
+          if (live) setPreview({ key: previewKey, result });
+        },
+        () => {
+          if (live) setPreview({ key: previewKey, result: null });
+        },
+      );
+      return () => {
+        live = false;
+      };
+    }, [previewKey, file, page, pageBox, pct, text]);
+    const dryRun = preview && preview.key === previewKey ? preview : null;
+    const exceptions = dryRun?.result ? actionable(dryRun.result) : [];
 
     return (
       <div data-pdf-vectors-panel="" style={{ padding: 12, fontSize: 11.5 }}>
@@ -185,6 +259,25 @@ export function makeImportVectorsPanel(host: BundleHost) {
                       width: Math.round(p.width_pt),
                       height: Math.round(p.height_pt),
                     })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={rowStyle}>
+              <span style={labelStyle}>{strings.t(M.pageBox)}</span>
+              <select
+                data-pdf-vectors-box=""
+                value={pageBox}
+                onChange={(e) =>
+                  setPageBox(
+                    PAGE_BOXES.find((b) => b === e.currentTarget.value) ??
+                      "crop",
+                  )
+                }
+              >
+                {PAGE_BOXES.map((b) => (
+                  <option key={b} value={b}>
+                    {strings.t(BOX_LABEL[b])}
                   </option>
                 ))}
               </select>
@@ -228,6 +321,66 @@ export function makeImportVectorsPanel(host: BundleHost) {
             ) : null}
           </>
         ) : null}
+        {previewKey ? (
+          <div
+            data-pdf-vectors-preview={
+              dryRun ? (dryRun.result ? "ready" : "failed") : "checking"
+            }
+            style={{ margin: "8px 0 0" }}
+          >
+            {!dryRun ? (
+              <p style={{ margin: 0, color: color.mutedFg }}>
+                {strings.t(M.checking)}
+              </p>
+            ) : dryRun.result ? (
+              <>
+                <div style={rowStyle}>
+                  <span style={labelStyle}>{strings.t(M.destination)}</span>
+                  <span
+                    data-pdf-vectors-destination={
+                      dryRun.result.destination.pageId
+                    }
+                  >
+                    {strings.t(M.destinationPage, {
+                      name: dryRun.result.destination.name,
+                    })}
+                  </span>
+                </div>
+                <div style={rowStyle}>
+                  <span style={labelStyle}>{strings.t(M.converted)}</span>
+                  <span
+                    data-pdf-vectors-paths={dryRun.result.counts.paths}
+                    style={{ fontVariantNumeric: "tabular-nums" }}
+                  >
+                    {dryRun.result.counts.paths}
+                  </span>
+                </div>
+                <p
+                  data-pdf-vectors-exceptions={exceptions.length}
+                  style={{ margin: "4px 0" }}
+                >
+                  {exceptions.length
+                    ? strings.t(M.exceptions, { count: exceptions.length })
+                    : strings.t(M.exact)}
+                </p>
+                {exceptions.length > 0 && (
+                  <details data-pdf-vectors-details="">
+                    <summary>
+                      {strings.t(M.details)} · {exceptions.length}
+                    </summary>
+                    <ul style={{ margin: 0, paddingLeft: 16 }}>
+                      {exceptions.map((l) => (
+                        <li key={l.code} data-pdf-vectors-exception={l.code}>
+                          {l.message}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </>
+            ) : null}
+          </div>
+        ) : null}
         {answer ? (
           <div data-pdf-vectors-report="">
             <p style={{ margin: "8px 0 4px" }}>
@@ -258,7 +411,7 @@ export function makeImportVectorsPanel(host: BundleHost) {
               disabled={!info || busy}
               onClick={() => void place()}
             >
-              {strings.t(busy ? M.placing : M.place)}
+              {strings.t(busy ? M.placing : M.importPaths)}
             </button>
           )}
         </div>

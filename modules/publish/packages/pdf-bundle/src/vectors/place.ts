@@ -75,8 +75,34 @@ export interface PlaceVectorsArgs {
   x?: number;
   y?: number;
   text?: TextChoice;
+  /** Which of the page's boxes is placed (absent = its crop box, as a
+   *  viewer shows it). */
+  pageBox?: PageBox;
   /** The page to place on; absent = the active page. */
   pageId?: string;
+}
+
+/** A PDF page's boxes (ISO 32000 §14.11.2). */
+export type PageBox = NonNullable<PlaceRequest["page_box"]>;
+export const PAGE_BOXES: readonly PageBox[] = [
+  "crop",
+  "trim",
+  "bleed",
+  "art",
+  "media",
+];
+
+/** What placing a page would make, read before anything is placed (Direct
+ *  Layout 13.10): the counts and the conversion exceptions. */
+export interface PreviewVectorsResult {
+  format: "pdf" | "ai";
+  pageCount: number;
+  counts: PlaceResult["counts"];
+  losses: LossLine[];
+  /** Font families the document lacks, which would land as outlines. */
+  outlinedFonts: string[];
+  /** The page it would land on: its id and its name (folio). */
+  destination: { pageId: string; name: string };
 }
 
 /** What a placement did. */
@@ -118,6 +144,8 @@ export async function inspectPdf(
 
 interface PageRow {
   selfId?: string;
+  index?: number;
+  name?: string;
   sizePt?: [number, number];
   pageOrigin?: [number, number];
 }
@@ -126,7 +154,7 @@ interface PageRow {
 async function targetPage(
   host: BundleHost,
   pageId?: string,
-): Promise<{ id: string; size: [number, number] }> {
+): Promise<{ id: string; name: string; size: [number, number] }> {
   const meta = await host.document.meta().catch(() => null);
   if (!meta) throw new Error(`failed: ${t(M.noDocument)}`);
   const rows = await host.document
@@ -136,7 +164,11 @@ async function targetPage(
     pageId ?? meta.activePage ?? rows.find((r) => r.selfId)?.selfId ?? null;
   if (!id) throw new Error(`failed: ${t(M.noPage)}`);
   const row = rows.find((r) => r.selfId === id);
-  return { id, size: row?.sizePt ?? [612, 792] };
+  return {
+    id,
+    name: row?.name ?? String(row?.index ?? ""),
+    size: row?.sizePt ?? [612, 792],
+  };
 }
 
 /** The page's text frames from PDFium, in the page box's points; none
@@ -275,15 +307,18 @@ function pageIndexOf(info: PdfInfo, page: number): number {
   return page - 1;
 }
 
-/** Place page `args.page` of a PDF or `.ai` onto the open document. */
-export async function placeVectors(
+/** The mapper's request for `args`, and the page it lands on. */
+async function placeRequest(
   host: BundleHost,
+  m: PdfMapper,
   args: PlaceVectorsArgs,
-): Promise<PlaceVectorsResult> {
-  const m = await mapper(host);
+): Promise<{
+  info: PdfInfo;
+  request: PlaceRequest;
+  target: { id: string; name: string };
+}> {
   const info = await inspectPdf(host, args.bytes);
   const index = pageIndexOf(info, args.page);
-  const page = info.pages[index]!;
   if (
     args.scale !== undefined &&
     !(Number.isFinite(args.scale) && args.scale >= 1 && args.scale <= 10000)
@@ -292,22 +327,87 @@ export async function placeVectors(
   }
   const target = await targetPage(host, args.pageId);
   const [pw, ph] = target.size;
-  // 100 %, unless the page would overhang the target page: then it fits.
-  const fit = Math.min(1, pw / page.width_pt, ph / page.height_pt);
-  const s = args.scale !== undefined ? args.scale / 100 : fit;
-  const w = page.width_pt * s;
-  const h = page.height_pt * s;
-  const x = args.x ?? (pw - w) / 2;
-  const y = args.y ?? (ph - h) / 2;
   const text = args.text ?? "frames";
-  const request: PlaceRequest = {
+  const base: PlaceRequest = {
     page: index,
-    placement: [s, 0, 0, s, x, y],
+    ...(args.pageBox ? { page_box: args.pageBox } : {}),
+    placement: [1, 0, 0, 1, 0, 0],
     text_frames: await textFrames(args.bytes, index, text),
     text,
     group: true,
     name: args.name.replace(/\.(pdf|ai)$/i, ""),
   };
+  // The chosen box's size: the crop box is the one the file reports; any
+  // other is read from the mapper.
+  const size =
+    args.pageBox && args.pageBox !== "crop"
+      ? sizeOf(m, args.bytes, base)
+      : null;
+  const page = info.pages[index]!;
+  const bw = size?.[0] ?? page.width_pt;
+  const bh = size?.[1] ?? page.height_pt;
+  // 100 %, unless the page would overhang the target page: then it fits.
+  const fit = Math.min(1, pw / bw, ph / bh);
+  const s = args.scale !== undefined ? args.scale / 100 : fit;
+  const x = args.x ?? (pw - bw * s) / 2;
+  const y = args.y ?? (ph - bh * s) / 2;
+  return {
+    info,
+    request: { ...base, placement: [s, 0, 0, s, x, y] },
+    target,
+  };
+}
+
+/** The placed box's size in points, as the mapper reads it. */
+function sizeOf(
+  m: PdfMapper,
+  bytes: Uint8Array,
+  request: PlaceRequest,
+): [number, number] | null {
+  try {
+    const r = m.place(bytes, request);
+    return [r.width_pt, r.height_pt];
+  } catch {
+    return null;
+  }
+}
+
+/** What placing page `args.page` would make, placing nothing: the counts
+ *  and the conversion exceptions (Direct Layout 13.10). */
+export async function previewVectors(
+  host: BundleHost,
+  args: PlaceVectorsArgs,
+): Promise<PreviewVectorsResult> {
+  const m = await mapper(host);
+  const { info, request, target } = await placeRequest(host, m, args);
+  let result: PlaceResult;
+  try {
+    result = m.place(args.bytes, request);
+  } catch (err) {
+    const r = refusalOf(err);
+    throw new Error(`${r.code}: ${r.message}`);
+  }
+  const outlinedFonts = await missingFamilies(
+    host,
+    familiesOf(request.text_frames ?? []),
+  );
+  return {
+    format: info.format,
+    pageCount: info.pages.length,
+    counts: result.counts,
+    losses: lossLines(result.losses, info, outlinedFonts),
+    outlinedFonts,
+    destination: { pageId: target.id, name: target.name },
+  };
+}
+
+/** Place page `args.page` of a PDF or `.ai` onto the open document. */
+export async function placeVectors(
+  host: BundleHost,
+  args: PlaceVectorsArgs,
+): Promise<PlaceVectorsResult> {
+  const m = await mapper(host);
+  const { info, request, target } = await placeRequest(host, m, args);
   const { result, root, outlinedFonts } = await pasteLowered(
     host,
     m,

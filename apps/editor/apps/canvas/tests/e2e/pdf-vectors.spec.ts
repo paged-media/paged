@@ -88,6 +88,16 @@ test.describe("WP4.12 — PDF or AI as vectors", () => {
     await expect(dialog.locator("[data-pdf-vectors-page] option")).toHaveText(
       "1 — 300 × 300 pt",
     );
+    // Before anything is placed: where it lands, what it converts to and
+    // what it cannot carry exactly (Direct Layout 13.10).
+    await expect(
+      dialog.locator('[data-pdf-vectors-preview="ready"]'),
+    ).toBeVisible({ timeout: 60_000 });
+    await expect(
+      dialog.locator("[data-pdf-vectors-destination]"),
+    ).toBeVisible();
+    await expect(dialog.locator("[data-pdf-vectors-paths]")).toBeVisible();
+    expect(await tree(page)).toBe(before);
     await dialog.locator("[data-pdf-vectors-place]").click();
     // The panel stays and reports what was placed (the shared facts included).
     await expect(dialog.locator("[data-pdf-vectors-report]")).toBeVisible({

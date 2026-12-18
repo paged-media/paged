@@ -98,3 +98,39 @@ export function aiWithoutPdfContent(): Uint8Array {
   out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(out);
 }
+
+/** A three-page PDF of simple drawings, each page with a trim box inside
+ *  its media box. Page 3 draws a hairline (a 0-width stroke), which the
+ *  conversion cannot carry exactly, beside two filled rectangles. */
+export function threePagePdf(): Uint8Array {
+  const pages = [
+    "1 0 0 rg 20 20 100 60 re f",
+    "0 0 1 rg 40 40 120 80 re f",
+    "0 0.5 0 rg 30 200 80 40 re f 0.8 0.2 0 rg 150 200 80 40 re f 0 G 0 w 20 20 m 260 260 l S",
+  ];
+  const objects: string[] = [];
+  objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  const kids = pages.map((_, i) => `${3 + i * 2} 0 R`).join(" ");
+  objects[2] = `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`;
+  pages.forEach((content, i) => {
+    const page = 3 + i * 2;
+    objects[page] =
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /TrimBox [10 10 290 290] " +
+      `/Contents ${page + 1} 0 R >>`;
+    objects[page + 1] =
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
+  });
+  let out = "%PDF-1.7\n";
+  const offsets: number[] = [];
+  for (let i = 1; i < objects.length; i++) {
+    offsets[i] = out.length;
+    out += `${i} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xref = out.length;
+  out += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objects.length; i++) {
+    out += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  }
+  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
