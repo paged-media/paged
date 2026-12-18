@@ -37,6 +37,7 @@
   "web.source.pasteAria": "HTML zum Übernehmen einfügen",
   "web.source.htmlAria": "HTML des Webrahmens",
   "web.source.cssAria": "CSS des Webrahmens",
+  "web.source.lockedNote": "Der Rahmen ist gesperrt: Sein Quelltext ist schreibgeschützt. Entsperren Sie ihn, um ihn zu bearbeiten.",
   "web.source.tags": "Tags {count}",
   "web.source.findInSource": "Im Quelltext suchen {count}",
   "web.source.outlineOnCanvas": "<{tag}> auf der Arbeitsfläche umranden (Zeile {line} im Editor)",
