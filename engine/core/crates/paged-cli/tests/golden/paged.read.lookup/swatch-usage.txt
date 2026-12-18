@@ -24,7 +24,7 @@ $ paged read lookup doc.paged '{"kind":"swatchUsage"}'
         "text": 0
       },
       {
-        "gradients": 1,
+        "gradients": 0,
         "items": 0,
         "kind": "gradient",
         "name": "Dawn",

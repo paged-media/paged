@@ -9,15 +9,7 @@ $ paged read page-delete-consequences doc.paged usp
     "pagesLeft": 0,
     "pictures": [],
     "textFrames": 1,
-    "threads": [
-      {
-        "continuesOnPage": null,
-        "excerpt": "Hello world",
-        "framesLeft": 0,
-        "framesRemoved": 1,
-        "storyId": "Story/u0"
-      }
-    ]
+    "threads": []
   }
 }
 --- stderr

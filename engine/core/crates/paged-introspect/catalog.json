@@ -2007,7 +2007,7 @@
       "params": "(pageIds)",
       "returns": "PageDeleteConsequences JSON | null",
       "kind": "read",
-      "summary": "What deleting the pages (a page id or an array of them) takes with it: the pages left, the text frames and placed pictures on them, each story whose thread the removal breaks (frames removed and left, the 1-based page its text goes on to, an excerpt), and the bookmarks and hyperlink destinations on the pages. Ids that name no page are ignored. A read: nothing is deleted."
+      "summary": "What deleting the pages (a page id or an array of them) takes with it: the pages left, the text frames and placed pictures (by address and name) on them, each threaded story it interrupts (frames removed and left, the 1-based page the story continues on, null when no frame of it stays, and the text where it resumes), and the bookmarks and hyperlink destinations on the pages. Ids that name no page are ignored. A read: nothing is deleted."
     },
     {
       "name": "paged.documentLinks",
