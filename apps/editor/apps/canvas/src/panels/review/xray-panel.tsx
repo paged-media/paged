@@ -59,6 +59,7 @@ import {
   useCanvasClient,
   useContentSelection,
   useEditorScope,
+  useStoryRange,
   usePaged,
   useRegistries,
   useSelection,
@@ -67,6 +68,7 @@ import {
 import { font, radius, space } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { storyRangeAddress } from "../../document/story-range";
 import { revealItems } from "../../issues/reveal-targets";
 import {
   openStyleOptions,
@@ -648,9 +650,13 @@ function useShowStyle(text: ContentSelection | null) {
 function PropertyRow({
   p,
   text = null,
+  occurrence = null,
 }: {
   p: PropertyFact;
   text?: ContentSelection | null;
+  /** `text` as the engine addresses it (story characters), when it is a
+   *  range. */
+  occurrence?: string | null;
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
@@ -665,15 +671,10 @@ function PropertyRow({
       : null;
   const style = styleOfFact(p);
   const restoreUnder = () => {
-    if (!under || !text || !p.path) return;
-    const lo = Math.min(text.start, text.end);
-    const hi = Math.max(text.start, text.end);
+    if (!under || !occurrence || !p.path) return;
     void mutateReported(client, {
       op: "clearProperty",
-      args: {
-        address: `storyRange:${text.storyId}@${lo}..${hi}`,
-        path: p.path,
-      },
+      args: { address: occurrence, path: p.path },
     });
   };
   return (
@@ -744,6 +745,10 @@ function TextSection({
   const strings = useStrings();
   const t = (k: string, p?: Record<string, string | number>) => strings.t(k, p);
   const facts = x.text!;
+  // The occurrence named, in story characters.
+  const occurrence = storyRangeAddress(
+    useStoryRange(range && range.start !== range.end ? range : null),
+  );
   return (
     <Section id="text" title={t(M.text)}>
       <ChainLine
@@ -769,7 +774,12 @@ function TextSection({
       ) : null}
       {facts.mixed ? <div style={muted}>{t(M.mixed)}</div> : null}
       {facts.properties.map((p) => (
-        <PropertyRow key={p.property} p={p} text={range} />
+        <PropertyRow
+          key={p.property}
+          p={p}
+          text={range}
+          occurrence={occurrence}
+        />
       ))}
       {facts.conditions
         .filter((c) => !c.visible)

@@ -137,6 +137,7 @@ import type {
 import { checkArgs } from "../catalog/property-field-model";
 import { useOptionalSelection } from "../state/selection-context";
 import { useOptionalContentSelection } from "../state/content-selection-context";
+import { useStoryRange } from "../state/story-range";
 import { useOptionalEditContextStack } from "../state/edit-context-stack";
 import { useSessionRole } from "../state/session-role";
 import { useOptionalDocument } from "../state/document-context";
@@ -486,6 +487,12 @@ export function ActionsProvider({ children }: PropsWithChildren) {
   const [previewPlan, setPreviewPlan] = useState<RunPlan | null>(null);
   const elementSelection = selectionCtx?.elementSelection;
   const contentSelection = contentCtx?.contentSelection ?? null;
+  // The selected text in story characters (`state/story-range.tsx`).
+  const contentRange = useStoryRange(
+    contentSelection && contentSelection.end !== contentSelection.start
+      ? contentSelection
+      : null,
+  );
   const activeContext = contexts?.active?.type ?? null;
   const liveRef = useRef<{
     selection: SelectionAddresses;
@@ -499,17 +506,8 @@ export function ActionsProvider({ children }: PropsWithChildren) {
         ? elementSelection.map((id) => model.addressOf(id))
         : [];
     const text =
-      model &&
-      contentSelection &&
-      contentSelection.end !== contentSelection.start
-        ? model.addressOf({
-            kind: "storyRange",
-            id: {
-              story_id: contentSelection.storyId,
-              start: contentSelection.start,
-              end: contentSelection.end,
-            },
-          })
+      model && contentRange && !contentRange.id.cell
+        ? model.addressOf(contentRange)
         : null;
     liveRef.current = { selection: { elements, text }, context: activeContext };
   });

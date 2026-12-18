@@ -321,8 +321,9 @@ describe("bindings panel — the rule editor [data.rule.authoring]", () => {
         addRuleBinding: (...a: unknown[]) => void calls.push(a),
       },
       {
-        // The caret is in the second paragraph ("Bb|b").
-        text: { caret: () => ({ storyId: "s1", offset: 4 }) },
+        // The caret is at the end of the second paragraph ("Bbb|"): content
+        // offset 6 (the break after "Aa" takes one), story character 5.
+        text: { caret: () => ({ storyId: "s1", offset: 6 }) },
         document: {
           storyContent: async () => ({
             selfId: "s1",
