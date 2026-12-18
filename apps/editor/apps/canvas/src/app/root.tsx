@@ -83,6 +83,7 @@ import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
 import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
 import { PackageDialog } from "./package/package-command";
+import { PublicationSetupDialog } from "./publication-setup/publication-setup-command";
 import { ApplyStyleChangesDialog } from "../style-review/redefine-style";
 import { IdmlCopyDialog } from "./idml-copy";
 import { BatchDialog } from "../panels/automation/batch-dialog";
@@ -429,6 +430,7 @@ export function CanvasAppRoot() {
       <TransformEachDialog />
       <CreateGuidesDialog />
       <PackageDialog />
+      <PublicationSetupDialog />
       <ApplyStyleChangesDialog />
       <IdmlCopyDialog />
       <ReflectDialog />

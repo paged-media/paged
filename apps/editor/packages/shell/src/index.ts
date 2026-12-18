@@ -826,6 +826,7 @@ export {
   applyDocumentSetup,
   buildNewDocumentDialogCommand,
   PAGED_FILE_NEW_DIALOG,
+  PAGED_FILE_PUBLICATION_SETUP,
   setupMutations,
 } from "./state/commands/new-document";
 export {

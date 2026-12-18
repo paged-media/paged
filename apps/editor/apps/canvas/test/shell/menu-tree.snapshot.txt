@@ -19,6 +19,8 @@
   > Import  {order 41, group place}
     SVG…  (when)  {paged.file.importSvg, order 41, group place}
   ---
+  Publication setup…  {paged.file.publicationSetup, order 55, group document}
+  ---
   Export PDF…  icon ui-export  {paged.file.exportPdf, order 58, group produce}
   > Export  {order 59, group produce}
     SVG (page)…  (when)  {paged.file.exportSvgPage, order 59, group produce}
@@ -476,6 +478,8 @@
   Platzieren…  (when)  icon tool-rectangleFrame  {paged.insert.placeImage, order 40, group place}
   > Importieren  {order 41, group place}
     SVG…  (when)  {paged.file.importSvg, order 41, group place}
+  ---
+  Publikation einrichten…  {paged.file.publicationSetup, order 55, group document}
   ---
   Export PDF…  icon ui-export  {paged.file.exportPdf, order 58, group produce}
   > Exportieren  {order 59, group produce}

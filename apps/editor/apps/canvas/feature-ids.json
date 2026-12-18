@@ -3,9 +3,9 @@
   "version": 1,
   "counts": {
     "chrome": 5,
-    "command": 1008,
+    "command": 1009,
     "keybinding": 221,
-    "menu": 727,
+    "menu": 728,
     "panel": 147,
     "tool": 123
   },
@@ -4051,6 +4051,11 @@
       "owner": "editor"
     },
     {
+      "id": "command:paged.file.publicationSetup",
+      "kind": "command",
+      "owner": "editor"
+    },
+    {
       "id": "command:paged.file.saveAsIdml",
       "kind": "command",
       "owner": "editor"
@@ -6997,6 +7002,11 @@
     },
     {
       "id": "menu:File/Print…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
+      "id": "menu:File/Publication setup…",
       "kind": "menu",
       "owner": "editor"
     },

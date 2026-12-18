@@ -63,6 +63,7 @@ import { buildTransformEachDialogCommands } from "../panels/geometry/transform-e
 import { buildCreateGuidesCommands } from "../panels/pages/create-guides-dialog";
 import { buildPrintCommands } from "./print-pdf";
 import { buildPackageCommands } from "./package/package-command";
+import { buildPublicationSetupCommands } from "./publication-setup/publication-setup-command";
 import { exportIdmlCopy, workingFileOf } from "./idml-copy";
 import { buildBatchCommands } from "../panels/automation/batch-dialog";
 import { OPEN_AS_TEMPLATE_COMMANDS } from "../panels/data/template/open-as-template-dialog";
@@ -741,6 +742,7 @@ export function registerCanvasCommands({
   });
   // File ▸ Package… (Direct Layout 13.22).
   const packageCommands = buildPackageCommands();
+  const publicationSetupCommands = buildPublicationSetupCommands();
   const saveCopy = saveCopyCommands(saveDoors);
   const transformEachDialogCommands = buildTransformEachDialogCommands(
     (paged) =>
@@ -891,6 +893,7 @@ export function registerCanvasCommands({
     ...createGuidesCommands,
     ...printCommands,
     ...packageCommands,
+    ...publicationSetupCommands,
     ...reflectCommands,
     ...buildBatchCommands(),
     ...viewCommands,
