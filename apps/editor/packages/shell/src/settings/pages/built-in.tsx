@@ -32,7 +32,7 @@ import {
   type RefObject,
 } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { formatLengthPair } from "@paged-media/ui";
+import { formatLength, formatLengthPair } from "@paged-media/ui";
 
 import { useEffectiveTheme } from "../../state/theme-context";
 import { SCREEN_MODES, type ScreenMode } from "../../state/screen-mode-context";
@@ -524,6 +524,9 @@ export const UNITS = defineMessages("settings.units", {
   px: "Pixels (px)",
   note: "Lengths are shown in this unit. A length typed with its own unit is read in that unit, and no length of a document changes with this choice.",
   example: "A4 reads {size}",
+  conversion: "{mm} · {in} · {pt}",
+  keptInPoints:
+    "Kept in points: type sizes and leading ({type}), stroke weights ({stroke}).",
 });
 
 const UNIT_IDS = ["pt", "pc", "in", "mm", "cm", "px"] as const;
@@ -554,6 +557,19 @@ function UnitsPage() {
           onChoose={setUnit}
         />
       </SettingRow>
+      <p data-units-conversion="" style={{ margin: "8px 0 0" }}>
+        {t(UNITS.conversion, {
+          mm: formatLength(72, "mm"),
+          in: formatLength(72, "in"),
+          pt: formatLength(72, "pt"),
+        })}
+      </p>
+      <p data-units-points="" style={{ margin: "4px 0 0" }}>
+        {t(UNITS.keptInPoints, {
+          type: formatLength(112, "pt"),
+          stroke: formatLength(0.5, "pt"),
+        })}
+      </p>
       <PageNote>{t(UNITS.note)}</PageNote>
     </>
   );

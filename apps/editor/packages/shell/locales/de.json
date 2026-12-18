@@ -1658,6 +1658,8 @@
   "settings.units.px": "Pixel (px)",
   "settings.units.note": "Längen werden in dieser Einheit angezeigt. Eine mit eigener Einheit eingegebene Länge wird in dieser Einheit gelesen, und keine Länge eines Dokuments ändert sich mit dieser Auswahl.",
   "settings.units.example": "A4 misst {size}",
+  "settings.units.conversion": "{mm} · {in} · {pt}",
+  "settings.units.keptInPoints": "In Punkt bleiben: Schriftgrade und Zeilenabstand ({type}), Konturstärken ({stroke}).",
   "shell.containedError.saveDialog": "des Speicherdialogs",
   "shell.workingCopy.titleFirst": "Arbeitskopie speichern",
   "shell.workingCopy.titleCopy": "Kopie speichern",
