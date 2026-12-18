@@ -26,14 +26,10 @@
 // by, and the playground's tools.
 
 import { pageStorage } from "@paged-media/shell";
-import {
-  BUILT_IN_LOCALES,
-  loadLocale,
-  type Strings,
-} from "@paged-media/strings";
+import { shippedLocales, type Strings } from "@paged-media/strings";
 
 import { publishDevHandles } from "./app/dev-handles";
-import { chooseLocale, needsCatalogue } from "./app/locale";
+import { needsCatalogue, startInLocale } from "./app/locale";
 import { DEV_TOOLS, TEST_AFFORDANCES } from "./app/build-flags";
 import {
   exposeJournalForTests,
@@ -95,18 +91,15 @@ function mount(strings?: Strings): void {
   mirrorTheme(root);
 }
 
-const { locale } = chooseLocale({
-  search: location.search,
-  storage: pageStorage(),
-  languages: navigator.languages ?? [navigator.language],
-  shipped: Object.keys(BUILT_IN_LOCALES),
+void startInLocale(
+  {
+    search: location.search,
+    storage: pageStorage(),
+    languages: navigator.languages ?? [navigator.language],
+    shipped: shippedLocales(),
+  },
+  mount,
+).then(({ locale, problem }) => {
+  if (problem) console.warn(`[editor locale] ${problem}`);
+  else if (needsCatalogue(locale)) document.documentElement.lang = locale;
 });
-if (needsCatalogue(locale)) {
-  void loadLocale(locale).then(({ strings, problem }) => {
-    if (problem) console.warn(`[editor locale] ${problem}`);
-    else document.documentElement.lang = locale;
-    mount(strings);
-  });
-} else {
-  mount();
-}
