@@ -557,14 +557,8 @@ export {
   type TableCellSelection,
 } from "./state/table-selection-context";
 
-// Concept 2 — the gradient ramp (pure; reused by the editor panel
-// and the FillStrokeCluster chips).
-export {
-  GradientRamp,
-  rampCss,
-  type GradientRampProps,
-  type RampStop,
-} from "./color/GradientRamp";
+// The gradient ramp, the swatch chooser and the colour destination line.
+export * from "./color/public";
 
 export {
   InstrumentationProvider,

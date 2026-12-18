@@ -47,9 +47,13 @@ import {
   type FillStrokeWell,
 } from "../state/formatting-affects-context";
 import { contentSelectionInactive } from "../state/commands/tool-commands";
-import { IconButton } from "@paged-media/panel-kit";
+import { IconButton, LoadFailed } from "@paged-media/panel-kit";
 import { FILL_STROKE } from "./messages";
 import { usePortalContainer } from "../state/editor-root";
+import { useCollectionRead } from "../catalog/use-collection";
+import { useEscapeHandler } from "../interaction/escape-arbiter";
+import { SwatchChooser } from "../color/swatch-chooser";
+import { COLOR } from "../color/messages";
 
 // Concept 1 (T3) — the fill/stroke/apply foot cluster. NOT a tool: a
 // small composition over Concept 2's colour model. The wells read +
@@ -600,6 +604,7 @@ export function FillStrokeCluster() {
                 apply(null);
                 setPicker(null);
               }}
+              onClose={() => setPicker(null)}
             />
           </>,
           portalContainer ?? document.body,
@@ -699,72 +704,59 @@ function useColorHex(ref: string | null): string | null {
   return hex;
 }
 
+/** The wells' swatch picker: the one swatch chooser (Direct Layout
+ *  19.10; `color/swatch-chooser.tsx`), as a searchable grid with None
+ *  first. Escape closes it through the arbiter. */
 function SwatchPicker({
   style,
   onPick,
   onNone,
+  onClose,
 }: {
   style?: CSSProperties;
   onPick: (id: string) => void;
   onNone: () => void;
+  onClose: () => void;
 }) {
   const strings = useStrings();
-  const client = useCanvasClient();
-  const [swatches, setSwatches] = useState<SwatchSummary[]>([]);
-  const [hexes, setHexes] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    void client
-      .collection<SwatchSummary>("swatches")
-      .then((list) => {
-        if (cancelled) return;
-        setSwatches([...list]);
-        void Promise.all(
-          list.map((s) =>
-            client
-              .colorPreview(s.selfId)
-              .then((p) => [s.selfId, p?.rgbHex ?? "#ffffff"] as const)
-              .catch(() => [s.selfId, "#ffffff"] as const),
-          ),
-        ).then((pairs) => {
-          if (!cancelled) setHexes(Object.fromEntries(pairs));
-        });
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [client]);
-
+  const read = useCollectionRead<SwatchSummary>("swatches");
+  const [query, setQuery] = useState("");
+  useEscapeHandler({
+    id: "paged.fillStroke.picker",
+    tier: "layer",
+    isActive: () => true,
+    resolve: onClose,
+  });
   return (
     <div
       style={{ ...pickerStyle, ...style }}
-      role="menu"
-      data-swatch-picker="ready"
+      data-swatch-picker={read.items ? "ready" : "loading"}
     >
-      <button
-        type="button"
-        title={strings.t(FILL_STROKE.none)}
-        data-swatch-none
-        onClick={onNone}
-        style={swatchChip}
-      >
-        <NoneGlyph />
-      </button>
-      {swatches.map((s) => (
-        <button
-          key={s.selfId}
-          type="button"
-          title={s.name}
-          data-swatch-id={s.selfId}
-          onClick={() => onPick(s.selfId)}
-          style={{
-            ...swatchChip,
-            background: hexes[s.selfId] ?? "var(--chrome-divider)",
-          }}
+      <input
+        type="search"
+        autoFocus
+        value={query}
+        placeholder={strings.t(COLOR.find)}
+        aria-label={strings.t(COLOR.find)}
+        data-swatch-picker-search=""
+        onChange={(e) => setQuery(e.target.value)}
+        style={searchStyle}
+      />
+      {read.error !== null ? (
+        <LoadFailed
+          message={strings.t(COLOR.empty)}
+          detail={read.error}
+          onRetry={read.retry}
         />
-      ))}
+      ) : (
+        <SwatchChooser
+          view="grid"
+          none
+          swatches={read.items ?? []}
+          query={query}
+          onPick={(id) => (id === null ? onNone() : onPick(id))}
+        />
+      )}
     </div>
   );
 }
@@ -838,12 +830,12 @@ const hintStyle: CSSProperties = {
 };
 
 const pickerStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(6, 18px)",
-  gap: 4,
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
   padding: 8,
-  maxWidth: 160,
-  maxHeight: 220,
+  width: 196,
+  maxHeight: 280,
   overflowY: "auto",
   borderRadius: 6,
   border: "1px solid var(--chrome-divider)",
@@ -851,11 +843,12 @@ const pickerStyle: CSSProperties = {
   boxShadow: "var(--shadow-pop)",
 };
 
-const swatchChip: CSSProperties = {
-  width: 18,
-  height: 18,
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: 3,
-  padding: 0,
-  cursor: "pointer",
+const searchStyle: CSSProperties = {
+  height: 26,
+  padding: "0 6px",
+  border: "1px solid var(--pg-field-outline)",
+  borderRadius: 4,
+  background: "var(--pg-field)",
+  color: "var(--pg-text-primary)",
+  fontSize: 12,
 };
