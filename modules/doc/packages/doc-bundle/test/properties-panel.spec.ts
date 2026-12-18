@@ -27,8 +27,11 @@ import { propertyRowsOf, validatePanelSchema } from "@paged-media/plugin-sdk";
 import manifest from "../manifest.json" with { type: "json" };
 import { PANEL_FIELDS, schemaOf } from "../src/object-model";
 import {
+  BIND,
   docPropertiesPanel,
   PROPERTIES_PANEL_ID,
+  publishPropertyLists,
+  runOfBlock,
 } from "../src/panels/properties-panel";
 
 const kindOf = (q: string) =>
@@ -56,5 +59,53 @@ describe("Word properties panel (property rows)", () => {
   });
   it("is declared in the manifest", () => {
     expect(manifest.contributes.panels).toContain(PROPERTIES_PANEL_ID);
+  });
+  it("a run belongs to its block's id and nothing else (Direct Layout 26.02)", () => {
+    const P = "plugin:media.paged.doc";
+    expect(runOfBlock(`${P}/run/f/b17/r1`, `${P}/block/f/b17`)).toBe(true);
+    expect(runOfBlock(`${P}/run/f/b17/r1`, `${P}/block/f/b1`)).toBe(false);
+    expect(runOfBlock(`${P}/run/f/b1/r1`, `${P}/block/f/b17`)).toBe(false);
+    expect(runOfBlock(`${P}/run/f/b1/r1`, undefined)).toBe(false);
+  });
+  it("clears the run editor the moment its paragraph changes", () => {
+    const values = new Map<string, unknown>();
+    const listeners: Array<(name: string) => void> = [];
+    const none = { dispose() {} };
+    const host = {
+      bindings: {
+        publish(n: string, v: unknown) {
+          values.set(n, v);
+          for (const l of [...listeners]) l(n);
+        },
+        get: (n: string) => values.get(n),
+        delete(n: string) {
+          values.delete(n);
+          for (const l of [...listeners]) l(n);
+        },
+        onDidChange(l: (name: string) => void) {
+          listeners.push(l);
+          return none;
+        },
+      },
+      selection: { get: () => [], onDidChange: () => none },
+      objects: {
+        query: async () => [],
+        get: async () => ({ kind: "absent" }),
+        onDidChange: () => none,
+      },
+    };
+    const P = "plugin:media.paged.doc";
+    const d = publishPropertyLists(host as never);
+    values.set(BIND.block, `${P}/block/f/b16`);
+    values.set(BIND.run, `${P}/run/f/b16/r1`);
+    host.bindings.publish(BIND.block, `${P}/block/f/b17`);
+    // At once, before the new block's runs are read.
+    expect(values.has(BIND.run)).toBe(false);
+    expect(values.get(BIND.runs)).toEqual([]);
+    // A run of the same block stays.
+    values.set(BIND.run, `${P}/run/f/b17/r1`);
+    host.bindings.publish(BIND.block, `${P}/block/f/b17`);
+    expect(values.get(BIND.run)).toBe(`${P}/run/f/b17/r1`);
+    d.dispose();
   });
 });

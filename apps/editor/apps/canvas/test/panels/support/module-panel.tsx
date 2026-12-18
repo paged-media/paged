@@ -111,7 +111,8 @@ export async function headlessDocument(
       },
     } as PagedBundle);
     await build(h, host!);
-    return await h.host.documents.exportPaged();
+    // The core export door (a module need not declare documents.export).
+    return (await h.exportDocument("paged")).bytes;
   } finally {
     h.dispose();
   }
