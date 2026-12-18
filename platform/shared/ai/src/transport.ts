@@ -24,7 +24,9 @@
 //   (`/api/ai`), which rebuilds system prompt, tools, model and caps from the
 //   mode; the client sends only the conversation.
 
-import Anthropic from "@anthropic-ai/sdk";
+// The SDK loads with the first turn, not with the editor: a session that
+// never asks Claude never fetches it.
+import type Anthropic from "@anthropic-ai/sdk";
 
 import type { ApiCatalog } from "./catalog";
 import { DEFAULT_MODEL, MODE_SPECS, type AiMode } from "./model";
@@ -47,6 +49,8 @@ export interface AiTransport {
 
 /** The header the proxy reads the mode from. */
 export const MODE_HEADER = "x-paged-ai-mode";
+
+const sdk = () => import("@anthropic-ai/sdk").then((m) => m.default);
 
 async function streamTurn(
   client: Anthropic,
@@ -71,13 +75,17 @@ export interface DirectTransportOptions {
 export function createDirectTransport(
   options: DirectTransportOptions,
 ): AiTransport {
-  const client =
-    options.client ??
-    new Anthropic(options.apiKey ? { apiKey: options.apiKey } : {});
+  let client: Promise<Anthropic> | undefined;
+  const clientOf = () =>
+    (client ??= options.client
+      ? Promise.resolve(options.client)
+      : sdk().then(
+          (Sdk) => new Sdk(options.apiKey ? { apiKey: options.apiKey } : {}),
+        ));
   return {
-    turn: (request, hooks) =>
+    turn: async (request, hooks) =>
       streamTurn(
-        client,
+        await clientOf(),
         buildRequest({
           ...request,
           catalog: options.catalog,
@@ -104,7 +112,8 @@ export function createProxyTransport(
 ): AiTransport {
   return {
     async turn(request, hooks) {
-      const client = new Anthropic({
+      const Sdk = await sdk();
+      const client = new Sdk({
         baseURL: options.baseURL,
         // The proxy holds the real key and ignores this one.
         apiKey: "paged-proxy",
