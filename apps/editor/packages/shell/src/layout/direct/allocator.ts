@@ -48,10 +48,17 @@
 //   4. the document row's file switcher condenses when the row's controls
 //      and the full tabs do not fit its width;
 //   5. when the canvas would be narrower than its working minimum beside
-//      the docks, a dock becomes a drawer over the canvas: the left first.
+//      the docks, a dock becomes a drawer over the canvas: the least
+//      essential first (no pinned group and no focus before a pinned one,
+//      before the one that holds the focus; the left before the right
+//      between equals), never one the user keeps docked.
 //
 // Steps 1 and 2 share the bar's width, step 3 a dock's height, steps 4 and
 // 5 the root's width; each step runs only while its resource is short.
+//
+// "Adapt the workspace to the window" off hides nothing of 1 to 4, and the
+// canvas still keeps its floor (CANVAS_FLOOR_PX): a canvas squeezed to no
+// width is no arrangement anyone chose, so step 5 runs against the floor.
 
 import type { DockSide } from "./composition";
 
@@ -67,6 +74,11 @@ export const DOCK_GUTTER_PX = 6;
 
 /** The canvas's working minimum width beside the docks (ADR 1208). */
 export const CANVAS_WORKING_MIN_PX = 640;
+
+/** The least the canvas keeps beside the docks with the adaptation off
+ *  (ADR 1208, amendment of 2026-12-18): enough for a page to be seen and a
+ *  caret placed. */
+export const CANVAS_FLOOR_PX = 320;
 
 /** A collapsed dock's strip (the drawer's button). */
 export const DOCK_STRIP_PX = 32;
@@ -105,6 +117,9 @@ export interface AllocatorDock {
 }
 
 export interface AllocatorInput {
+  /** "Adapt the workspace to the window" (default on). Off, only the
+   *  canvas's floor is kept (step 5 against CANVAS_FLOOR_PX). */
+  readonly adaptive?: boolean;
   /** The editor root (CSS px). */
   readonly width: number;
   readonly height: number;
@@ -173,6 +188,21 @@ export const NOTHING_HIDDEN: Allocation = {
 
 export function allocateWorkspace(input: AllocatorInput): Allocation {
   if (!(input.width > 0 && input.height > 0)) return NOTHING_HIDDEN;
+  if (input.adaptive === false) {
+    // Nothing but the canvas's floor: docks only, and only while the
+    // canvas would be narrower than it.
+    const floor = drawers(input, CANVAS_FLOOR_PX);
+    const free = drawers(
+      { ...input, docks: input.docks.map((d) => ({ ...d, keep: false })) },
+      CANVAS_FLOOR_PX,
+    );
+    return {
+      ...NOTHING_HIDDEN,
+      drawerDocks: floor,
+      autoCollapsed: floor.map((side) => `dock.${side}`),
+      wanted: free.map((side) => `dock.${side}`),
+    };
+  }
   const kept = allocate(input);
   const free = allocate({
     ...input,
@@ -236,21 +266,7 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
       : "full";
 
   // 5: the canvas's width beside the docks.
-  const drawerDocks: DockSide[] = [];
-  const canvasMin = CANVAS_WORKING_MIN_PX * input.fontScale;
-  const docked = new Map(input.docks.map((d) => [d.side, d]));
-  const canvasWidth = () =>
-    input.width -
-    input.railWidth -
-    [...docked.values()].reduce((sum, d) => sum + d.width, 0) -
-    drawerDocks.length * DOCK_STRIP_PX * input.density;
-  for (const side of ["left", "right"] as const) {
-    if (canvasWidth() >= canvasMin) break;
-    const dock = docked.get(side);
-    if (!dock || dock.keep) continue;
-    docked.delete(side);
-    drawerDocks.push(side);
-  }
+  const drawerDocks = drawers(input, CANVAS_WORKING_MIN_PX);
 
   return {
     samplesHidden,
@@ -263,6 +279,45 @@ function allocate(input: AllocatorInput): Omit<Allocation, "wanted"> {
       ...collapsedGroups,
     ],
   };
+}
+
+/** How essential a dock is to what the user is doing: one that holds the
+ *  focus or the active edit (a kept group) most, then one with a pinned
+ *  group, then the rest. */
+function essential(dock: AllocatorDock): number {
+  if (dock.groups.some((g) => g.keep)) return 2;
+  if (dock.groups.some((g) => g.pinned)) return 1;
+  return 0;
+}
+
+/** Step 5: the docks that become drawers, the least essential first (the
+ *  left before the right between equals), while the canvas beside the
+ *  rest is narrower than `minimum` (times the font scale). A dock the user
+ *  keeps docked stays. */
+function drawers(input: AllocatorInput, minimum: number): DockSide[] {
+  const out: DockSide[] = [];
+  const canvasMin = minimum * input.fontScale;
+  const docked = new Map(input.docks.map((d) => [d.side, d]));
+  const canvasWidth = () =>
+    input.width -
+    input.railWidth -
+    [...docked.values()].reduce((sum, d) => sum + d.width, 0) -
+    out.length * DOCK_STRIP_PX * input.density;
+  const order = input.docks
+    .filter((d) => !d.keep)
+    .map((d, i) => ({ d, i }))
+    .sort(
+      (a, b) =>
+        essential(a.d) - essential(b.d) ||
+        (a.d.side === b.d.side ? 0 : a.d.side === "left" ? -1 : 1) ||
+        a.i - b.i,
+    );
+  for (const { d } of order) {
+    if (canvasWidth() >= canvasMin) break;
+    docked.delete(d.side);
+    out.push(d.side);
+  }
+  return out;
 }
 
 /** Two allocations that hide the same things. */

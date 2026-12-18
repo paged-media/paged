@@ -343,6 +343,10 @@ function FixButton({ issue, fix }: { issue: PublicationIssue; fix: IssueFix }) {
       actions.openPanel?.(fix.run.panel);
       return;
     }
+    if (fix.run.kind === "command") {
+      void paged.registries.commands.invoke(fix.run.command, fix.run.args);
+      return;
+    }
     if (fix.run.kind !== "mutate") return;
     void fix.run.apply(paged).then((ok) => {
       const feedback = operationFeedbackOf(scope);

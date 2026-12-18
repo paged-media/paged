@@ -27,7 +27,7 @@
 //     definitions on `style:<family>/<self id>`;
 //   · Document Setup (`doc`), Margins and Columns (`page:<id>`, all pages
 //     = one batch);
-//   · Swatch Options (`swatch:<id>`, the colour as ONE atomic write),
+//   · Swatches ▸ Definition (`swatch:<id>`, the colour as ONE atomic write),
 //     Text Variables, Section Options, Guides, Layer Options;
 //   · Object Options (the page-item paths no other panel lays out) and
 //     the Table panel's schema cell fields.
@@ -69,6 +69,57 @@ async function roundTrip(
   await undoOnce(page);
   await expect.poll(() => objGet(page, address, path)).toEqual(before);
   return field;
+}
+
+/** The layout fixture, opened through the file input: the React path,
+ *  which gives the editor its document, so a command that needs one (File
+ *  ▸ Publication setup…) applies. */
+async function openLayout(page: Page): Promise<void> {
+  await page.setInputFiles('input[type="file"]', fixture("layout"));
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (
+              globalThis as unknown as {
+                __canvas: {
+                  registries: {
+                    commands: { applicability(id: string): { state: string } };
+                  };
+                };
+              }
+            ).__canvas.registries.commands.applicability(
+              "paged.file.publicationSetup",
+            ).state,
+        ),
+      { timeout: 30_000 },
+    )
+    .toBe("here");
+}
+
+/** File ▸ Publication setup… at `section` (the Document setup, Margins
+ *  and columns and Color settings panels are its sections since Direct
+ *  Layout 18.05). */
+async function openSetup(page: Page, section: string): Promise<void> {
+  await page.evaluate(
+    (s) =>
+      (
+        globalThis as unknown as {
+          __canvas: {
+            registries: {
+              commands: { invoke(id: string, args: unknown): unknown };
+            };
+          };
+        }
+      ).__canvas.registries.commands.invoke("paged.file.publicationSetup", {
+        section: s,
+      }),
+    section,
+  );
+  await expect(
+    page.locator(`[data-publication-body="${section}"]`),
+  ).toBeVisible();
 }
 
 async function openStyleOptions(
@@ -247,41 +298,47 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       .toEqual(before);
   });
 
-  test("OM-OPT-6 — Document Setup: bleed and an enum colour setting on doc → one undo each; Bind to data… targets doc @feat:editor-shell.panels.color-settings @feat:layout-model.spreads-pages @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-6 — Publication setup's Document section: bleed is staged, Apply writes it on doc as one undo step; Bind to data… targets doc @feat:layout-model.spreads-pages @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("layout"));
-    await openPanel(page, "paged.document-setup");
+    await openLayout(page);
+    await openSetup(page, "document");
     const panel = page.locator('[data-document-setup-panel="ready"]');
     const before = await objGet(page, "doc", "documentBleedTop");
-    const field = await roundTrip(
-      page,
-      panel,
-      "doc",
-      "documentBleedTop",
-      before === 9 ? 12 : 9,
-    );
-    await expect(fieldOf(panel, "renderingIntent")).toHaveAttribute(
-      "data-value-type",
-      "enum",
-    );
+    const next = before === 9 ? 12 : 9;
+    const field = fieldOf(panel, "documentBleedTop");
+    await expect(field).toHaveAttribute("data-value-type", /.+/);
+    await typeInto(field, String(next));
+    // Staged: the document has not changed yet.
+    await expect(panel).toHaveAttribute("data-staged", "1");
+    expect(await objGet(page, "doc", "documentBleedTop")).toEqual(before);
+    await panel.locator('[data-action="review-staged"]').click();
+    await expect(
+      panel.locator('[data-review-change="documentBleedTop"]'),
+    ).toBeVisible();
+    await panel.locator('[data-action="apply-staged"]').click();
+    await expect
+      .poll(() => objGet(page, "doc", "documentBleedTop"))
+      .toEqual(next);
+    await undoOnce(page);
+    await expect
+      .poll(() => objGet(page, "doc", "documentBleedTop"))
+      .toEqual(before);
     const r = await bindToData(page, field, "documentBleedTop");
     expect(r.selector).toBe("doc");
   });
 
-  test("OM-OPT-6b — Document Setup: an enum colour setting writes through doc and undoes in one step @feat:editor-shell.panels.color-settings @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-6b — Publication setup's Color section: the rendering intent writes through doc and undoes in one step @feat:editor-shell.panels.color-settings @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     // (Core 71 final: a `Set` that lowers to setColorSettings is one undo
     // step that restores the previous settings.)
-    await loadIdml(page, fixture("layout"));
-    await openPanel(page, "paged.document-setup");
-    const panel = page.locator('[data-document-setup-panel="ready"]');
-    const intent = fieldOf(panel, "renderingIntent");
-    await expect(intent).toHaveAttribute("data-value-type", "enum");
+    await openLayout(page);
+    await openSetup(page, "color");
+    const intent = page.locator('[data-setting="intent"]');
     const was = await objGet(page, "doc", "renderingIntent");
     const pick = was === "Saturation" ? "Perceptual" : "Saturation";
-    await intent.locator("select").first().selectOption(pick);
+    await intent.selectOption(pick);
     await expect.poll(() => objGet(page, "doc", "renderingIntent")).toBe(pick);
     await undoOnce(page);
     await expect
@@ -289,11 +346,11 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       .toEqual(was);
   });
 
-  test("OM-OPT-7 — Margins and Columns: All pages writes ONE batch over every page = one undo @feat:layout-model.spreads-pages @feat:layout-model.text-columns @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-7 — Margins and columns: All pages stages, Apply writes ONE batch over every page = one undo @feat:layout-model.spreads-pages @feat:layout-model.text-columns @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
-    await loadIdml(page, fixture("layout"));
-    await openPanel(page, "paged.margins-columns");
+    await openLayout(page);
+    await openSetup(page, "margins");
     const panel = page.locator('[data-margins-columns-panel="ready"]');
     await panel.locator("[data-page-select]").selectOption("__all__");
     const addresses = (
@@ -306,6 +363,9 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       addresses.map((a) => objGet(page, a, "pageMarginTop")),
     );
     await typeInto(fieldOf(panel, "pageMarginTop"), "33");
+    // The target holds while a value is staged.
+    await expect(panel.locator("[data-page-select]")).toBeDisabled();
+    await panel.locator('[data-action="apply-staged"]').click();
     for (const a of addresses)
       await expect.poll(() => objGet(page, a, "pageMarginTop")).toBe(33);
     await undoOnce(page);
@@ -319,25 +379,43 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
       .locator("[data-schema-sections]")
       .getAttribute("data-target"))!;
     const cols = await objGet(page, one, "pageColumnCount");
-    await roundTrip(page, panel, one, "pageColumnCount", cols === 3 ? 2 : 3);
+    const next = cols === 3 ? 2 : 3;
+    await typeInto(fieldOf(panel, "pageColumnCount"), String(next));
+    await panel.locator('[data-action="apply-staged"]').click();
+    await expect.poll(() => objGet(page, one, "pageColumnCount")).toBe(next);
+    await undoOnce(page);
+    await expect.poll(() => objGet(page, one, "pageColumnCount")).toEqual(cols);
   });
 
-  test("OM-OPT-8 — Swatch Options: the colour is ONE atomic write of swatch.color = one undo @feat:color-swatches.swatch.crud @feat:round-tripping.undo-redo @level:happy", async ({
+  test("OM-OPT-8 — Swatches ▸ Definition: the colour is ONE atomic write of swatch.color = one undo @feat:color-swatches.swatch.crud @feat:editor-shell.panels.swatches @feat:round-tripping.undo-redo @level:happy", async ({
     page,
   }) => {
     await loadIdml(page, fixture("swatches"));
-    await openPanel(page, "paged.swatch-options");
-    const panel = page.locator('[data-swatch-options-panel="ready"]');
-    await expect(panel).toHaveAttribute("data-options-target", /^swatch:/);
-    const address = (await panel.getAttribute("data-options-target"))!;
+    await openPanel(page, "paged.swatches");
+    // "Brand Ink": a spot colour authored in Lab.
+    const id = "Color/InkFull";
+    const address = `swatch:${id}`;
+    const panel = page.locator('[data-swatches-panel="ready"]');
+    await panel
+      .locator(`[role="option"][data-swatch-id="${id}"]`)
+      .locator('[data-action="edit-swatch"]')
+      .click();
+    const definition = panel.locator(`[data-swatch-definition="${id}"]`);
+    await expect(definition).toBeVisible();
     const before = (await objGet(page, address, "color")) as {
       space: string;
       value: number[];
     };
     expect(typeof before).toBe("object");
-    await panel.locator("[data-swatch-color-space]").selectOption("RGB");
-    await panel.locator("[data-swatch-color-value]").fill("10, 200, 30");
-    await panel.locator('[data-cockpit-action="swatch-color-apply"]').click();
+    expect(before.space).not.toBe("RGB");
+    const name = await objGet(page, address, "name");
+    const model = await objGet(page, address, "model");
+
+    // The mixer over the swatch's own colour: an RGB value by its hex.
+    const hex = definition.locator("[data-swatch-editor] [data-mixer-hex]");
+    await expect(hex).toHaveValue(/^[0-9a-fA-F]{6}$/);
+    await hex.fill("0AC81E");
+    await hex.press("Enter");
     await expect
       .poll(async () => {
         const c = (await objGet(page, address, "color")) as {
@@ -347,6 +425,9 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
         return [c.space, c.value.map((n) => Math.round(n))];
       })
       .toEqual(["RGB", [10, 200, 30]]);
+    // The colour alone: the name and the ink type did not move.
+    expect(await objGet(page, address, "name")).toEqual(name);
+    expect(await objGet(page, address, "model")).toEqual(model);
     await undoOnce(page);
     await expect
       .poll(

@@ -208,7 +208,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CanvasContextMenu.tsx",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`CanvasContextMenu.tsx` Select ▸ submenu, `PickableObject{id,label}` L97.",
       "delta": "Chooser at the pointer with type, layer and lock. Focus/hover preview through `overlays/hover-preselect.tsx`. Re-resolve the id on Enter. Discard results whose input/doc epoch moved."
     },
@@ -260,7 +260,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`cockpit-menus.ts`, `app-commands.ts` (Open PDF…, Save (.paged), Save As IDML…, Open recent…, Close), `PagedShell.tsx` (Open…, Export PDF…), `insert-commands.ts` (Place…), `svg-commands.ts` (File/Import/SVG…, File/Export/SVG…), `asset-export/commands.ts`, `batch-dialog.tsx`, slide `menu.ts`, pdf `import-panel.tsx`",
       "delta": "New Open by format ›. Rename Import→Import artwork and Export→Other formats, absorbing the deck rows. Save shows its working destination (labelFor), plus a \"Save a .paged copy…\" row. Add an Export center row and Run document command. Drop the Package/Print seams."
     },
@@ -273,7 +273,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`app-commands.ts` (Undo labelFor, owner-aware), `clipboard-commands.ts`, `find-commands.ts`, Draw's Select same (11) and Edit colors, image glue's 9 Edit rows",
       "delta": "Move the 9 image rows out (they sit between Duplicate and Select all today). Go to page → Layout, Run command → File. Settings gets app/workspace/publication headings. Select same and Edit colors disappear without Draw."
     },
@@ -286,7 +286,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`INSERT_VERB` relocation; `Object/Insert *` from host, Draw and modules; `Type/Insert footnote…` (`reference-commands.ts`)",
       "delta": "6 new submenus need a routing table, not the flat relocation. Add a second path to `paged.insert.placeImage`. Table… asks dimensions (unverified: needs a dialog). Index entry moves in from Type and needs an applicability reason."
     },
@@ -312,7 +312,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`cockpit-menus.ts` panel rows; `text-format-commands.ts` `Type/Format/*` (23 `paged.text.*`)",
       "delta": "Split Format into Character formatting and Paragraph formatting with headings. Needs a tri-state `checked`. Clear local overrides is missing. Add Table formatting (`paged.table`) and Stories › (doc bundle, now under View). Drop ellipses."
     },
@@ -325,7 +325,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`app-commands.ts` page nav and `navigateBack/Forward` (Ctrl/Cmd+PageUp), `insert-commands.ts` add/delete page, `core-command-entries.ts` Move page…/New master…",
       "delta": "Add Go to page, Master pages and Document setup rows. Relabel back/forward. Delete label shows highlighted folios (labelFor plus confirmation; targeting highlighted pages is a unverified). Drop the Create guides seam."
     },
@@ -338,7 +338,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`app-commands.ts`, `view-commands.ts` (Editing aids ×10, Rotate view ×3), `focus-workspace.ts`; doc, slide, Draw and image glue View rows",
       "delta": "4 new submenus (Preview options, Physical size, Grids and snapping, Diagnostics). Heading anchors and issue markers move into Editing aids. Move 18 rows out. Relabel the Fit rows. Show the exit hint before entering Focus workspace."
     },
@@ -351,7 +351,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`buildMenuTree` fold; names are the top labels (Doc, Sheet, Pdf, Slide, Slide Show, Animations, Design…)",
       "delta": "Needs a per-module display-name map, a merge of Slide, Slide Show, Animations and Design into Presentations with sections, and aliases."
     },
@@ -364,7 +364,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit-menus.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`PagedShell.tsx` derives `Window/<cat>/<title>`; `window-categories.ts`; `WINDOW_CATEGORIES` in `registries/panel.ts`",
       "delta": "The 8 direct panels are already correct (alphabetical). Missing: Find panel…, Workspace chooser, Reset current workspace… (undoable), new categories."
     },
@@ -403,7 +403,7 @@
       "source": "modules/image/glue/src/activate.ts",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "`modules/image/glue/src/menu.ts`, `workspace-contrib.ts`",
       "delta": "Restructure ~15 existing submenus into the 18 proposed rows and absorb 9 Edit and 12 View rows. There is no \"Back to frame\" menu command (exit is Escape or the breadcrumb, unverified). Relabel \"Commit edits to the document\"."
     },
@@ -416,7 +416,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CanvasContextMenu.tsx",
       "track": "MN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "the same static list",
       "delta": "Needs a target-typed menu and a caret-anchored Shift+F10. New: Explain formatting, Why this break? (`typography-evidence.ts` has no command), Comment on this text…, Apply style ›, Make text editable… (profile-gated). Insert reference reuses `paged.insert.*`."
     },
@@ -442,7 +442,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CanvasContextMenu.tsx",
       "track": "MN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "most rows exist",
       "delta": "Picker label becomes \"Select object here\" with preview, name, layer and lock. Add Explain selection and Align. Delete label shows the count. Close a stale action before dispatch (`invoke` re-checks `when`; no target diff)."
     },
@@ -455,7 +455,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CanvasContextMenu.tsx",
       "track": "MN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "none; row and column ops only inside `panels/table-panel.tsx`",
       "delta": "Needs a set of `paged.table.*` commands, a cell target, and a return to the story caret."
     },
@@ -468,7 +468,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CanvasContextMenu.tsx",
       "track": "MN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "blank paper keeps the selection, so Delete hits the page-6 frame (the brief's exact failure)",
       "delta": "A page menu driven by `pagePointAt`. New: Apply master…, Add page after N…, Comment on page N…."
     },
@@ -481,7 +481,7 @@
       "source": "apps/editor/packages/shell/src/chrome/CanvasContextMenu.tsx",
       "track": "MN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "generic list",
       "delta": "A view-only menu (commands exist). Fix the stale-state bug on Shift+F10. Per-editor scoping exists (`ownsEvent`, scoped `MENU_AT`)."
     },
@@ -3658,7 +3658,7 @@
       "reg": "paged.document-setup",
       "track": "PN",
       "phase": "D",
-      "status": "missing",
+      "status": "done",
       "observed": "document-setup-panel.tsx:191",
       "delta": "New wide Publication setup opened from the document name. Spread preview with bleed and slug outlines. Move device prefs (`UnitsRow` :209) out."
     },
@@ -3742,7 +3742,7 @@
       "reg": "paged.margins-columns",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "document-setup-panel.tsx:239",
       "delta": "Defaults to `pages[0]` (:243), always labels Inside/Outside, and carries a master field (:168). Default to the viewed page; add pin, range and count."
     },
@@ -3938,7 +3938,7 @@
       "reg": "paged.color",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-panel.tsx",
       "delta": "Destination line first (Fill/Stroke/Text/Default). One model at a time, before/after chips, Apply separate from Save color."
     },
@@ -3994,7 +3994,7 @@
       "reg": "paged.color-wheel",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-wheel-panel.tsx",
       "delta": "Click copies and double-click adds today. Change to hover preview, click select, explicit Copy/Save. Add a gamut caveat."
     },
@@ -4008,7 +4008,7 @@
       "reg": "paged.gradient-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:612",
       "delta": "Definition editor behind \"Edit gradient\". The affected-object count has no field (unverified E)."
     },
@@ -4022,7 +4022,7 @@
       "reg": "paged.gradients",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "gradients-panel.tsx",
       "delta": "Ramp plus \"Create from fill\". On-page handles. Shared-ramp flag."
     },
@@ -4078,7 +4078,7 @@
       "reg": "paged.theme",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "theme-panel.tsx",
       "delta": "Rename \"Document theme\". Palette preview first, then slots. Give reasons for unsupported spot assignments."
     },
@@ -5360,7 +5360,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC5",

@@ -23,7 +23,10 @@
 import {
   closeDocument,
   commandNeeds,
+  getOpenFileHandle,
+  importedSourceName,
   placed,
+  savesToLibraryOnly,
   scopeOf,
   whenNeeds,
   type PagedEditor,
@@ -102,10 +105,31 @@ export const FILE_MENU_ITEMS: RouteContribution[] = [
   // gone rather than shadowed.
   placed(PAGED_FILE_OPEN_RECENT),
   placed(PAGED_FILE_CLOSE),
-  placed(PAGED_FILE_SAVE_PAGED),
+  placed(PAGED_FILE_SAVE_PAGED, { labelFor: saveLabel }),
   placed(PAGED_FILE_SAVE_COPY),
   placed(PAGED_FILE_SAVE_AS_IDML),
 ];
+
+/**
+ * File ▸ Save names the working destination (the Direct Layout brief's
+ * 08.01): the file the document writes back to ("Save to report.paged"),
+ * this browser's library when that is the destination the user chose, or
+ * the question a first save of an imported source asks ("Save as .paged…").
+ * With none of them (a new document, an embedding host), plain "Save".
+ * Save a copy… and Export IDML copy… never move it: the label reads the
+ * same after either.
+ */
+export function saveLabel(state: unknown): string | null {
+  const open = (state as { document?: { handle?: unknown } | null } | null)
+    ?.document?.handle;
+  if (!open) return null;
+  const scope = scopeOf(state);
+  const file = getOpenFileHandle(scope);
+  if (file) return t(M.saveTo, { name: file.name });
+  if (savesToLibraryOnly(scope)) return t(M.saveToLibrary);
+  if (importedSourceName(scope) !== null) return t(M.saveAsPaged);
+  return null;
+}
 
 export const FILE_KEYBINDINGS: KeybindingContribution[] = [
   // Save. Both commands shipped without a key, so the single most

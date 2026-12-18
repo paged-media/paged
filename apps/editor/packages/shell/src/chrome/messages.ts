@@ -462,6 +462,7 @@ export const CONTROL_BAR = defineMessages("shell.controlBar", {
 
 export const CONTEXT_EXIT = defineMessages("shell.contextExit", {
   title: "Keep the changes in {label}?",
+  titleLeave: "Leave {label}?",
   body: "{label} has changes that are not finished yet.",
   bodyDocument:
     "Another document is about to open. {label} has changes that are not finished yet.",

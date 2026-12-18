@@ -2952,6 +2952,12 @@
       "replacement": "menu:File/Package for handoff…",
       "deprecatedIn": "0.92.0",
       "removeIn": "0.94.0"
+    },
+    {
+      "id": "menu:Layout/Delete page",
+      "replacement": "menu:Layout/Delete pages…",
+      "deprecatedIn": "0.92.0",
+      "removeIn": "0.94.0"
     }
   ]
 }

@@ -23,7 +23,7 @@
 // warning is said and the export may go ahead.
 
 import type { Strings } from "@paged-media/strings";
-import type { ReadinessCheck } from "../../lib/export-readiness";
+import { fixCommandOf, type ReadinessCheck } from "../../lib/export-readiness";
 import { EXPORT_PDF } from "../messages";
 import {
   checkStyle,
@@ -85,7 +85,7 @@ export function ReadinessSection({
             {c.fix && (
               <button
                 type="button"
-                data-export-check-fix={c.fix.panel}
+                data-export-check-fix={fixCommandOf(c.fix).id}
                 onClick={() => onFix(c)}
                 style={linkStyle}
               >

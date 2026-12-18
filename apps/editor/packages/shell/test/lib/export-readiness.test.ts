@@ -26,6 +26,7 @@ import { describe, expect, test } from "bun:test";
 import {
   customBleedPt,
   exportAllowed,
+  fixCommandOf,
   pageSpan,
   pdfPreviewFacts,
   pdfReadiness,
@@ -82,7 +83,11 @@ describe("the readiness check (UXI-FIL-004)", () => {
       id: "standard",
       level: "blocker",
       text: "PDF/X-4 needs an output intent profile and this document has none: load one in Color settings, or export PDF 1.7.",
-      fix: { label: "Color settings", panel: "paged.color-settings" },
+      fix: {
+        label: "Color settings",
+        command: "paged.file.publicationSetup",
+        args: { section: "color" },
+      },
     });
     expect(exportAllowed(checks)).toBe(false);
   });
@@ -122,7 +127,9 @@ describe("the readiness check (UXI-FIL-004)", () => {
       "ok:standard",
     ]);
     expect(exportAllowed(pdfReadiness(plan, doc))).toBe(true);
-    expect(pdfReadiness(plan, doc).map((c) => c.fix?.panel)).toEqual([
+    expect(
+      pdfReadiness(plan, doc).map((c) => c.fix && fixCommandOf(c.fix).id),
+    ).toEqual([
       "paged.fonts",
       "paged.links",
       "paged.links",

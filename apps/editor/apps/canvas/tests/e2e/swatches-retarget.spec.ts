@@ -51,8 +51,9 @@
 //   AC-SWATCH-RETARGET-3  Esc pops the context and the panel returns to
 //                         core. Retargeting, not a one-way switch;
 //   AC-SWATCH-CAP-1       the panel's OP-shaped capability gates follow
-//                         the ACTIVE provider: "+ New" / Libraries /
-//                         delete are live over core and DISABLED over the
+//                         the ACTIVE provider: New swatch, Libraries,
+//                         New group and the Definition's Duplicate and
+//                         Delete are live over core and DISABLED over the
 //                         workbook palette, because paged.sheet declares
 //                         only `editSwatch`. `provides.ops` doing the job
 //                         `provides.paths` does for Layers — and the
@@ -110,10 +111,14 @@ function grid(page: Page) {
   return page.locator('[data-swatch-collection="ready"]');
 }
 
-/** Swatch ids in render order. */
+/** Swatch ids in render order: the swatch rows, not the document's
+ *  gradients (their own section) and not None (the chooser's own row,
+ *  offered where the destination takes it). */
 async function renderedSwatchIds(page: Page): Promise<string[]> {
   return grid(page)
-    .locator("[data-swatch-id]")
+    .locator(
+      '[data-swatch-section]:not([data-swatch-section="gradients"]) [role="option"][data-swatch-id]',
+    )
     .evaluateAll((els) =>
       els.map((e) => e.getAttribute("data-swatch-id") ?? ""),
     );
@@ -121,19 +126,72 @@ async function renderedSwatchIds(page: Page): Promise<string[]> {
 
 /** The engine's own swatch collection — the ground truth the CORE half
  *  of the retarget must equal, read independently of the panel. */
-async function engineSwatchIds(page: Page): Promise<string[]> {
+async function engineSwatches(
+  page: Page,
+): Promise<{ selfId: string; kind: string }[]> {
   return page.evaluate(async () => {
     const c = (
       globalThis as unknown as {
         __canvas: {
           client: {
-            collection: (n: string) => Promise<{ selfId: string }[]>;
+            collection: (
+              n: string,
+            ) => Promise<{ selfId: string; kind: string }[]>;
           };
         };
       }
     ).__canvas;
-    return (await c.client.collection("swatches")).map((s) => s.selfId);
+    return (await c.client.collection("swatches")).map((s) => ({
+      selfId: s.selfId,
+      kind: s.kind,
+    }));
   });
+}
+
+async function engineSwatchIds(page: Page): Promise<string[]> {
+  return (await engineSwatches(page)).map((s) => s.selfId);
+}
+
+/** The panel's row for a swatch id. */
+function swatchRow(page: Page, id: string) {
+  return grid(page).locator(`[role="option"][data-swatch-id="${id}"]`);
+}
+
+/** A swatch's Definition drawer, opened from its row's ↗. */
+async function openDefinition(page: Page, id: string) {
+  await swatchRow(page, id).locator('[data-action="edit-swatch"]').click();
+  const definition = page.locator(`[data-swatch-definition="${id}"]`);
+  await expect(definition).toBeVisible();
+  return definition;
+}
+
+/** The panel's row for a swatch name (a row's accessible name is the
+ *  swatch's name and what it is). */
+function swatchRowNamed(page: Page, name: string) {
+  return grid(page).locator(`[role="option"][aria-label^="${name} · "]`);
+}
+
+/** Pick one row with Cmd or Ctrl (a pick applies nothing) and read
+ *  whether New group is offered for it; the pick is cleared after. */
+async function groupGate(
+  page: Page,
+  id: string,
+): Promise<"enabled" | "disabled"> {
+  await swatchRow(page, id).click({ modifiers: ["ControlOrMeta"] });
+  const bar = page.locator('[data-swatch-selection="1"]');
+  await expect(bar).toBeVisible();
+  const enabled = await bar.locator('[data-action="new-group"]').isEnabled();
+  await bar.locator('[data-action="clear-selection"]').click();
+  await expect(page.locator("[data-swatch-selection]")).toHaveCount(0);
+  return enabled ? "enabled" : "disabled";
+}
+
+/** Back from a drawer to the list. */
+async function backToList(page: Page) {
+  await page
+    .locator('[data-swatches-panel="ready"] [data-action="swatch-back"]')
+    .click();
+  await expect(grid(page)).toBeVisible();
 }
 
 /** Seed a NON-RESERVED document swatch.
@@ -353,7 +411,12 @@ test.describe("E2E swatches-retarget (ADR 023 — the DOCUMENT-SCOPED axis)", ()
     const coreRows = await renderedSwatchIds(page);
     const documentSwatches = await engineSwatchIds(page);
     expect(documentSwatches.length).toBeGreaterThan(0);
-    expect([...coreRows].sort()).toEqual([...documentSwatches].sort());
+    // Every document swatch but None, which the chooser offers as its
+    // own row rather than as a swatch.
+    const listedSwatches = (await engineSwatches(page))
+      .filter((s) => s.kind !== "none")
+      .map((s) => s.selfId);
+    expect([...coreRows].sort()).toEqual([...listedSwatches].sort());
     // The document does NOT already carry the workbook's chart colour —
     // otherwise "the two lists differ" could be true for the wrong
     // reason.
@@ -427,16 +490,25 @@ test.describe("E2E swatches-retarget (ADR 023 — the DOCUMENT-SCOPED axis)", ()
       .toBeGreaterThan(0);
 
     // Over CORE every document-resource verb is live: core serves
-    // createSwatch, deleteSwatch and importSwatchLibrary.
+    // createSwatch, deleteSwatch, editColorGroup and importSwatchLibrary.
     await expect(grid(page)).toHaveAttribute("data-swatches-provider", "core");
     await expect(page.locator('[data-action="add-swatch"]')).toBeEnabled();
     await expect(page.locator('[data-action="open-libraries"]')).toBeEnabled();
+    const editable = swatchRowNamed(page, "Editable");
+    await expect(editable).toHaveCount(1);
+    const editableId = (await editable.getAttribute("data-swatch-id"))!;
+    expect(await groupGate(page, editableId)).toBe("enabled");
+    let definition = await openDefinition(page, editableId);
     await expect(
-      grid(page).locator('[data-action="remove-swatch"]').first(),
+      definition.locator('[data-action="remove-swatch"]'),
     ).toBeEnabled();
     await expect(
-      grid(page).locator('[data-action="assign-group"]').first(),
+      definition.locator('[data-action="duplicate-swatch"]'),
     ).toBeEnabled();
+    await expect(
+      definition.locator("[data-swatch-rename-input]"),
+    ).toBeEnabled();
+    await backToList(page);
 
     // Inside the sheet context the panel DISABLES them, because
     // paged.sheet declares only `editSwatch`. A workbook palette gains a
@@ -456,20 +528,24 @@ test.describe("E2E swatches-retarget (ADR 023 — the DOCUMENT-SCOPED axis)", ()
     );
     await expect(page.locator('[data-action="add-swatch"]')).toBeDisabled();
     await expect(page.locator('[data-action="open-libraries"]')).toBeDisabled();
-    await expect(
-      grid(page).locator('[data-action="remove-swatch"]').first(),
-    ).toBeDisabled();
-    // Group-assign too, and it asks the owner of THESE ROWS rather than
-    // of `colorGroups`: a group's members are swatch ids, so grouping a
+    // New group too, and it asks the owner of THESE ROWS rather than of
+    // `colorGroups`: a group's members are swatch ids, so grouping a
     // palette colour the document does not carry would write a group
     // member that names nothing.
+    expect(await groupGate(page, CHART_SWATCH_ID)).toBe("disabled");
+    definition = await openDefinition(page, CHART_SWATCH_ID);
     await expect(
-      grid(page).locator('[data-action="assign-group"]').first(),
+      definition.locator('[data-action="remove-swatch"]'),
     ).toBeDisabled();
-    // …but the EDIT affordance stays live, because that op IS declared.
     await expect(
-      grid(page).locator('[data-action="edit-swatch"]').first(),
+      definition.locator('[data-action="duplicate-swatch"]'),
+    ).toBeDisabled();
+    // …but the EDIT affordances stay live, because that op IS declared.
+    await expect(
+      definition.locator("[data-swatch-rename-input]"),
     ).toBeEnabled();
+    await expect(definition.locator("[data-swatch-ink-type]")).toBeEnabled();
+    await backToList(page);
   });
 
   test("AC-SWATCH-WRITE-1 — an edit through the panel MINTS the workbook colour as a document swatch", async ({
@@ -486,24 +562,24 @@ test.describe("E2E swatches-retarget (ADR 023 — the DOCUMENT-SCOPED axis)", ()
     const before = await engineSwatchIds(page);
     expect(before).not.toContain(CHART_SWATCH_ID);
 
-    // Rename the chart colour through the panel's own inline editor —
-    // the panel emits `editSwatch`, core's own op, exactly as it would
-    // over a document swatch. It never learns that paged.sheet claimed
-    // it and turned it into a `createSwatch` in its own realm.
-    const row = grid(page).locator(`[data-swatch-id="${CHART_SWATCH_ID}"]`);
+    // Rename the chart colour in its Definition — the panel emits
+    // `editSwatch`, core's own op, exactly as it would over a document
+    // swatch. It never learns that paged.sheet claimed it and turned it
+    // into a `createSwatch` in its own realm.
+    const row = swatchRow(page, CHART_SWATCH_ID);
     await expect(row).toHaveCount(1);
     // The honest gap made visible: `SwatchSummary` carries no colour and
     // the chip is resolved by a SEPARATE core RPC keyed on the swatch id,
     // which the binding-provider contract has no lane for. So a palette
     // entry the document has not minted yet says UNRESOLVED rather than
     // painting a plausible grey.
-    await expect(row.locator('[data-action="edit-swatch"]')).toHaveAttribute(
+    await expect(row.locator("[data-swatch-chip]")).toHaveAttribute(
       "data-swatch-preview",
       "unresolved",
     );
-    await row.locator("[data-swatch-name]").dblclick();
-    const input = row.locator("[data-swatch-rename-input]");
-    await expect(input).toBeVisible();
+    const definition = await openDefinition(page, CHART_SWATCH_ID);
+    const input = definition.locator("[data-swatch-rename-input]");
+    await expect(input).toBeEnabled();
     await input.fill("Brand blue");
     await input.press("Enter");
 
@@ -520,10 +596,11 @@ test.describe("E2E swatches-retarget (ADR 023 — the DOCUMENT-SCOPED axis)", ()
     // …and the chip now RESOLVES, because the id the panel was showing is
     // the id the mint used. That equality is the whole reason the palette
     // and the lowering share one implementation of the convention.
-    await expect(
-      row.locator('[data-action="edit-swatch"]'),
-    ).not.toHaveAttribute("data-swatch-preview", "unresolved", {
-      timeout: 10_000,
-    });
+    await backToList(page);
+    await expect(row.locator("[data-swatch-chip]")).not.toHaveAttribute(
+      "data-swatch-preview",
+      "unresolved",
+      { timeout: 10_000 },
+    );
   });
 });

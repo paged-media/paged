@@ -33,7 +33,8 @@
 // · The document row's file switcher is MD's: with one document it has
 //   nothing to condense (see DOCUMENT_TABS).
 // · Edit ▸ Settings ▸ "Adapt the workspace to the window" off: nothing is
-//   hidden (ADR 1208).
+//   hidden but what keeps the canvas at its floor (ADR 1208, amendment of
+//   2026-12-18).
 
 import {
   useEffect,
@@ -51,7 +52,6 @@ import { useRegistryView } from "../../state/live";
 import { useRegistries } from "../../state/registries-context";
 import {
   allocateWorkspace,
-  NOTHING_HIDDEN,
   type Allocation,
   type AllocatorInput,
 } from "./allocator";
@@ -138,66 +138,63 @@ export function useAllocator(root: HTMLElement | null): void {
   useEffect(() => {
     if (!root) return;
     const { layout: live, shows: drawn, density: d } = latest.current;
-    let next = NOTHING_HIDDEN;
-    if (adaptive) {
-      const fontScale =
-        (parseFloat(getComputedStyle(root).fontSize) || 16) / 16;
-      const focused = document.activeElement;
-      const docks = (["left", "right"] as const)
-        .filter(
-          (side) =>
-            !live.layout.collapsed.includes(dockCollapseId(side)) &&
-            (live.workspace.docks[side]?.groups ?? []).some((g) =>
-              g.tabs.some((t) => drawn(t.id)),
-            ),
-        )
-        .map((side) => ({
-          side,
-          width: dockWidth(live.workspace, side),
-          keep: live.keptOpen.includes(dockCollapseId(side)),
-          groups: (live.workspace.docks[side]?.groups ?? [])
-            .filter(
-              (g) =>
-                g.tabs.some((t) => drawn(t.id)) &&
-                !live.layout.collapsed.includes(g.id),
-            )
-            .map((g) => {
-              const el = root.querySelector(
-                `[data-dl-group="${CSS.escape(g.id)}"]`,
-              );
-              const shown = g.active ?? g.tabs[0]?.id;
-              return {
-                id: g.id,
-                pinned: g.tabs.find((t) => t.id === shown)?.pinned === true,
-                keep:
-                  live.keptOpen.includes(g.id) ||
-                  (focused !== null && el?.contains(focused) === true),
-              };
-            }),
-        }));
-      next = allocateWorkspace({
-        width: size[0],
-        height: size[1],
-        fontScale,
-        density: d,
-        rows: {
-          header: heightOf(root, "header", NOMINAL_ROWS.header * d),
-          bar: heightOf(root, "bar", NOMINAL_ROWS.bar * d),
-          documentRow: heightOf(
-            root,
-            "document-row",
-            NOMINAL_ROWS.documentRow * d,
+    const fontScale = (parseFloat(getComputedStyle(root).fontSize) || 16) / 16;
+    const focused = document.activeElement;
+    const docks = (["left", "right"] as const)
+      .filter(
+        (side) =>
+          !live.layout.collapsed.includes(dockCollapseId(side)) &&
+          (live.workspace.docks[side]?.groups ?? []).some((g) =>
+            g.tabs.some((t) => drawn(t.id)),
           ),
-          shelf: heightOf(root, "shelf", NOMINAL_ROWS.shelf * d),
-        },
-        railWidth: root.querySelector('[data-dl-region="tool-rail"]')
-          ? NOMINAL_RAIL * d
-          : 0,
-        docks,
-        bar,
-        documentRow: DOCUMENT_TABS,
-      });
-    }
+      )
+      .map((side) => ({
+        side,
+        width: dockWidth(live.workspace, side),
+        keep: live.keptOpen.includes(dockCollapseId(side)),
+        groups: (live.workspace.docks[side]?.groups ?? [])
+          .filter(
+            (g) =>
+              g.tabs.some((t) => drawn(t.id)) &&
+              !live.layout.collapsed.includes(g.id),
+          )
+          .map((g) => {
+            const el = root.querySelector(
+              `[data-dl-group="${CSS.escape(g.id)}"]`,
+            );
+            const shown = g.active ?? g.tabs[0]?.id;
+            return {
+              id: g.id,
+              pinned: g.tabs.find((t) => t.id === shown)?.pinned === true,
+              keep:
+                live.keptOpen.includes(g.id) ||
+                (focused !== null && el?.contains(focused) === true),
+            };
+          }),
+      }));
+    const next = allocateWorkspace({
+      adaptive,
+      width: size[0],
+      height: size[1],
+      fontScale,
+      density: d,
+      rows: {
+        header: heightOf(root, "header", NOMINAL_ROWS.header * d),
+        bar: heightOf(root, "bar", NOMINAL_ROWS.bar * d),
+        documentRow: heightOf(
+          root,
+          "document-row",
+          NOMINAL_ROWS.documentRow * d,
+        ),
+        shelf: heightOf(root, "shelf", NOMINAL_ROWS.shelf * d),
+      },
+      railWidth: root.querySelector('[data-dl-region="tool-rail"]')
+        ? NOMINAL_RAIL * d
+        : 0,
+      docks,
+      bar,
+      documentRow: DOCUMENT_TABS,
+    });
     live.setAllocation(next);
   }, [root, size, adaptive, density, workspace, keptOpen, collapsed, bar]);
 }

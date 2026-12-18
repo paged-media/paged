@@ -213,19 +213,20 @@ describe("Export center (paged.export-center)", () => {
     ).toContain("Excel workbook");
   });
 
-  test("Review issue opens the panel that fixes the issue", async () => {
+  test("Review issue opens what fixes the issue", async () => {
     covers("panel:paged.export-center");
     CENTER.set(true);
     const h = await mountPanel(Editor, {
       id: "paged.export-center",
       document: linksDocument(),
     });
-    // The first issue is the missing output intent: Color settings fixes it.
-    const shown = h.spyCommand("paged.panel.show.paged.color-settings");
+    // The first issue is the missing output intent: Publication setup's
+    // Color section fixes it (Direct Layout 19.04).
+    const shown = h.spyCommand("paged.file.publicationSetup");
     await h.act(() => setSelectedExportTarget(h.scope, "pdf-x4"));
     await h.choose(inSettings(h, "[data-export-preset]")!, "builtin:press");
     await h.click(inCenter(h, '[data-cockpit-action="export-job-review"]')!);
-    expect(shown).toEqual([undefined]);
+    expect(shown).toEqual([{ section: "color" }]);
   });
 
   test("a job its check finds nothing in exports next: Export… opens the dialog", async () => {

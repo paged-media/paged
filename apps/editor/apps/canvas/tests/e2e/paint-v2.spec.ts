@@ -17,9 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Paint model v2 (engine ADR 1007) through the Gradients panel's ramp
-// editor: a black-to-black gradient fills a square; setting the second
-// stop's opacity to 0 in the real panel makes it a fade to transparent —
+// Paint model v2 (engine ADR 1007) through the gradient definition of the
+// Fill and stroke picker (Color ▸ Gradients ▸ Edit gradient…): a
+// black-to-black gradient fills a square; setting the second stop's
+// opacity to 0 and updating the gradient makes it a fade to transparent —
 // the page shows through on the right — and one undo restores the model
 // and the pixels. Corpus-free: File ▸ New, the square written in code.
 
@@ -65,11 +66,11 @@ async function endOpacity(page: Page): Promise<number | null> {
   }, GRADIENT);
 }
 
-test.describe("paint model v2 in the Gradients panel", () => {
-  test("AC-PAINT2-1 — a stop's opacity makes a fade to transparent, reads back, one undo restores @feat:color-swatches.paint-v2 @feat:editor-shell.panels.gradients @level:happy", async ({
+test.describe("paint model v2 in the gradient definition", () => {
+  test("AC-PAINT2-1 — a stop's opacity makes a fade to transparent, reads back, one undo restores @feat:color-swatches.paint-v2 @feat:editor-shell.panels.color @level:happy", async ({
     page,
   }) => {
-    covers("panel:paged.gradients");
+    covers("panel:paged.color");
     const designer = new Designer(page);
     await designer.open();
     await designer.newDocument();
@@ -123,16 +124,14 @@ test.describe("paint model v2 in the Gradients panel", () => {
       },
     });
 
-    await openPanel(page, "paged.gradients");
-    const editor = page.locator('[data-gradient-editor="ready"]');
+    await openPanel(page, "paged.color");
+    await page.locator('[data-color-picker-tab-button="gradients"]').click();
+    await page.locator('[data-action="edit-gradient"]').click();
+    const editor = page.locator(`[data-gradient-definition="${GRADIENT}"]`);
     await expect(editor).toBeVisible();
-    await editor
-      .locator("select[data-gradient-select], [data-gradient-select] select")
-      .first()
-      .selectOption(GRADIENT);
-    const field = editor.locator(
-      '[data-gradient-stop-row="1"] [data-stop-opacity]',
-    );
+    // Stop 2, the end stop.
+    await editor.locator('[data-action="next-stop"]').click();
+    const field = editor.locator("[data-gradient-stop-opacity]");
     await expect(field).toHaveValue("100");
     expect(await endOpacity(page)).toBeNull();
 
@@ -147,6 +146,8 @@ test.describe("paint model v2 in the Gradients panel", () => {
       apply: async () => {
         await field.fill("0");
         await field.press("Enter");
+        // The definition is a draft until Update gradient: one edit.
+        await editor.locator('[data-action="gradient-update"]').click();
       },
       expectModel: async () => {
         await expect.poll(() => endOpacity(page)).toBe(0);

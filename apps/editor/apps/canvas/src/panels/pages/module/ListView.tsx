@@ -24,7 +24,7 @@
 // the last page picked, else the page in view. A refused verb says why in
 // the engine's words and leaves the selection as it was. Delete opens the
 // Remove-pages confirmation (DG-2's), never a second one; in a one-page
-// document it is unavailable, as Layout ▸ Delete page is.
+// document it is unavailable, as Layout ▸ Delete pages… is.
 //
 // Each row can start a numbering section on its page (Direct Layout
 // 18.15): the form opens under the row, so the physical page is explicit.

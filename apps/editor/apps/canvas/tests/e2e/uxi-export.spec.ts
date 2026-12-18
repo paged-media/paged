@@ -72,7 +72,7 @@ test.describe("UXI-T68 — Request unsupported PDF export standard", () => {
     );
     await expect(blocker.locator("[data-export-check-fix]")).toHaveAttribute(
       "data-export-check-fix",
-      "paged.color-settings",
+      "paged.file.publicationSetup",
     );
     await expect(dialog(page).locator("[data-export-summary]")).toHaveText(
       "1 problem blocks the export",

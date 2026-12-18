@@ -74,6 +74,7 @@ import type {
   BindingProviderHandle,
 } from "./binding-provider.js";
 import type { ClipboardSurface } from "./clipboard.js";
+import type { ExitEditContextOptions } from "./context-exit.js";
 import type { MlSurface } from "./ml.js";
 import type { ModelDoor } from "./model.js";
 import type { PublicationDoor } from "./publication.js";
@@ -2602,13 +2603,12 @@ export interface ShellSurface {
    */
   enterEditContext(type: string, elementId: ElementId): Promise<boolean>;
   /**
-   * Leave the ACTIVE edit context if it is one of THIS bundle's: with
-   * `commit: true` its `onCommit` runs first, otherwise its `onCancel`,
-   * then `onExit` (extensions ADR 334). Answers whether a context was left;
-   * `false` when none of this bundle's is active or the host cannot (probe
-   * `supports("shell.exitEditContext@1")`).
+   * Leave the ACTIVE edit context if it is one of THIS bundle's (extensions
+   * ADR 334; `opts` says how, and whether to ask first). Answers whether a
+   * context was left: `false` when none of this bundle's is active, the user
+   * chose to stay, or the host cannot (`supports("shell.exitEditContext@1")`).
    */
-  exitEditContext(opts: { commit: boolean }): Promise<boolean>;
+  exitEditContext(opts: ExitEditContextOptions): Promise<boolean>;
   /**
    * Extensions ADR 348 — declare that the OPEN DOCUMENT is one of this
    * bundle's content types, or `null` to withdraw it: the document context.

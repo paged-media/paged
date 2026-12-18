@@ -28,7 +28,7 @@
 // Shift+F10 / the context-menu key); Radix's menu gives it the roles,
 // focus and keys (arrows, Enter, Escape, typeahead).
 
-import { Fragment, useSyncExternalStore } from "react";
+import { Fragment, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 import type { ElementId } from "@paged-media/client";
 
@@ -103,6 +103,11 @@ export function closeCanvasContextMenu(scope: EditorScope): void {
   scope.get(MENU_AT).set(null);
 }
 
+/** Whether `scope`'s context menu is open. */
+export function isCanvasContextMenuOpen(scope: EditorScope): boolean {
+  return scope.get(MENU_AT).get() !== null;
+}
+
 /** One object of the picker (IC6; the brief's 07.09): what is under the
  *  point, front to back, by its name, its layer and its type or lock
  *  ("Headline · Type · Text frame"). */
@@ -143,15 +148,23 @@ export function CanvasContextMenu({
   objects = [],
   onPick,
   onPreview,
+  isStale,
 }: {
   entries: readonly ContextMenuEntry[];
   /** The objects under the point the menu was opened at (`UXI-HIT-006`):
-   *  Select object here ▸ one of them. Two or more offer the chooser. */
+   *  Select object here ▸ one of them. Two or more offer the chooser. The
+   *  host hands in a new list when the document changes while it is open
+   *  (the brief's 07.09): a row whose object went leaves, and the focus it
+   *  held goes back to the chooser, never to the row that took its place. */
   objects?: readonly PickableObject[];
   onPick?: (id: ElementId) => void;
   /** The object the chooser's focus is on (outlined on the page), or
    *  null as the focus leaves the chooser. */
   onPreview?: (id: ElementId | null) => void;
+  /** Whether what the menu was opened for changed since (an object of the
+   *  selection gone, the selection replaced): a row chosen then closes the
+   *  menu and runs nothing (the brief's 08.15). */
+  isStale?: () => boolean;
 }) {
   const strings = useStrings();
   const scope = useEditorScope();
@@ -163,6 +176,19 @@ export function CanvasContextMenu({
   const keybindings = useRegistryView(registries.keybindings);
   const paged = useOptionalPaged();
   const features = useRegistryView(registries.features);
+  // The chooser's list, and the object its focus is on (07.09).
+  const chooser = useRef<HTMLDivElement | null>(null);
+  const focusedPick = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const key = focusedPick.current;
+    if (key === null || objects.some((o) => pickKey(o.id) === key)) return;
+    // The focused object left the results: the focus goes back to the
+    // list itself, so Enter picks nothing until the user moves again, and
+    // the outline of what went is taken off the page.
+    focusedPick.current = null;
+    onPreview?.(null);
+    chooser.current?.focus();
+  }, [objects, onPreview]);
   if (!point || !features.allows("chrome", "context-menu")) return null;
   const keys = new Map<string, string[]>();
   for (const b of keybindings.list()) {
@@ -201,6 +227,9 @@ export function CanvasContextMenu({
   const run = (r: Row) => {
     closeCanvasContextMenu(scope);
     onPreview?.(null);
+    // 08.15 — the target changed while the menu was open: the action it
+    // offered is stale, so the menu closes without it.
+    if (isStale?.()) return;
     void (r.payload === undefined
       ? registries.commands.invoke(r.command)
       : registries.commands.invoke(r.command, r.payload));
@@ -290,7 +319,9 @@ export function CanvasContextMenu({
                 {strings.t(CONTEXT_MENU.selectHere)}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent
+                ref={chooser}
                 aria-label={strings.t(CONTEXT_MENU.selectHere)}
+                data-object-chooser=""
                 onPointerLeave={() => onPreview?.(null)}
               >
                 <DropdownMenuLabel data-object-picker-heading="">
@@ -300,11 +331,16 @@ export function CanvasContextMenu({
                   <DropdownMenuItem
                     key={pickKey(o.id)}
                     data-object-pick={pickKey(o.id)}
-                    onFocus={() => onPreview?.(o.id)}
+                    onFocus={() => {
+                      focusedPick.current = pickKey(o.id);
+                      onPreview?.(o.id);
+                    }}
                     onPointerEnter={() => onPreview?.(o.id)}
                     onSelect={() => {
+                      focusedPick.current = null;
                       closeCanvasContextMenu(scope);
                       onPreview?.(null);
+                      if (isStale?.()) return;
                       onPick(o.id);
                     }}
                   >
@@ -314,7 +350,10 @@ export function CanvasContextMenu({
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   data-object-picker-layers=""
-                  onFocus={() => onPreview?.(null)}
+                  onFocus={() => {
+                    focusedPick.current = null;
+                    onPreview?.(null);
+                  }}
                   onSelect={() => {
                     closeCanvasContextMenu(scope);
                     onPreview?.(null);
