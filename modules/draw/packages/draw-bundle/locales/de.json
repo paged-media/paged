@@ -1162,5 +1162,8 @@
   "draw.bar.widthResult": "Ergebnis",
   "draw.bar.words": "{count, plural, one {# Wort} other {# Wörter}}",
   "draw.bar.x": "X",
-  "draw.bar.y": "Y"
+  "draw.bar.y": "Y",
+  "draw.tools.familyAnchorsAndPaths": "Draw · Ankerpunkte und Pfade",
+  "draw.tools.familyRegionsAndCuts": "Draw · Bereiche und Schnitte",
+  "draw.tools.familyRepeatAndSpace": "Draw · Wiederholen und Raum"
 }

@@ -94,6 +94,7 @@ export interface EditorHandleForHost {
   client: CanvasClient | null;
   toolSettings: {
     get(toolId: string): Readonly<Record<string, number | boolean | string>>;
+    set(toolId: string, key: string, value: number | boolean | string): void;
     subscribe(toolId: string, listener: () => void): () => void;
   };
   contentSelection: {
@@ -213,6 +214,10 @@ export function createEditorHostOptions(
     get: (toolId: string) => getEditor()?.toolSettings.get(toolId) ?? {},
     subscribe: (toolId: string, listener: () => void) =>
       getEditor()?.toolSettings.subscribe(toolId, listener) ?? (() => {}),
+    // Extensions ADR 348, amendment 3 — a bundle's readout (the SDK lets
+    // only a key its tool declared `readout: true` through).
+    set: (toolId: string, key: string, value: number | boolean | string) =>
+      getEditor()?.toolSettings.set(toolId, key, value),
   };
   // W-06: the ASSET SOURCE that backs `host.assets.getFontFace`, served from
   // the engine's font registry over the requestFontFaceBytes wire pair;

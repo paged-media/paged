@@ -59,7 +59,11 @@ import {
   GRADIENT_SWATCH_TOOL_ID,
 } from "./handlers/gradient-tool";
 import { createLineHandler } from "./handlers/line-tool";
-import { createMeasureHandler } from "./handlers/measure-tool";
+import {
+  createMeasureHandler,
+  MEASURE_OPTION_FIELDS,
+  MEASURE_TOOL_ID,
+} from "./handlers/measure-tool";
 import { createMeshHandler, MESH_TOOL_ID } from "./handlers/mesh-tool";
 import {
   createPolygonHandler,
@@ -83,7 +87,7 @@ import {
   createRotateHandler,
   createScaleHandler,
 } from "./handlers/transform-tools";
-import { MESH_TOOL } from "./messages";
+import { MESH_TOOL, TOOL_FAMILIES } from "./messages";
 
 export const BUILT_IN_TOOLS: ToolContribution[] = [
   // ── A · Selection tools ──────────────────────────────────────
@@ -599,6 +603,8 @@ export const BUILT_IN_TOOLS: ToolContribution[] = [
     cluster: "view",
     order: 1,
     gesture: createMeasureHandler,
+    // Direct Layout 09.34 — what it reads, on the bar.
+    options: { toolId: MEASURE_TOOL_ID, fields: MEASURE_OPTION_FIELDS },
   },
   {
     id: "paged.tool.hand",
@@ -653,4 +659,86 @@ const TOOL_CURSORS: Record<string, CursorSpec> = {
 for (const tool of BUILT_IN_TOOLS) {
   const cursor = TOOL_CURSORS[tool.id];
   if (cursor) tool.cursor = cursor;
+}
+
+// Direct Layout ch10 (editor ADR 1255): the core families the rail's
+// cards show — a family across its slots, its sub-sections and the note it
+// ends with. The words follow the editor's locale, so they are getters.
+// Draw's and Image's tools name their own families.
+type FamilyEntry = {
+  family: () => string;
+  subsection?: () => string;
+  hint?: () => string;
+};
+const SELECTION_FAMILY = () => t(TOOL_FAMILIES.selection);
+const TYPE_FAMILY = () => t(TOOL_FAMILIES.typeAndPaths);
+const FRAMES_FAMILY = () => t(TOOL_FAMILIES.framesAndShapes);
+const TRANSFORM_FAMILY = () => t(TOOL_FAMILIES.transformAndCut);
+const COLOR_FAMILY = () => t(TOOL_FAMILIES.colorAndView);
+const PAGES = () => t(TOOL_FAMILIES.pagesAndArtboards);
+const DRAW_ON_PAGE = () => t(TOOL_FAMILIES.drawOnThePage);
+const PAINTED = () => t(TOOL_FAMILIES.paintedShapes);
+const CUT = () => t(TOOL_FAMILIES.cutAPath);
+const INSPECT = () => t(TOOL_FAMILIES.inspectAndNavigate);
+const TOOL_FAMILY: Record<string, FamilyEntry> = {
+  "paged.tool.select": {
+    family: SELECTION_FAMILY,
+    hint: () => t(TOOL_FAMILIES.selectionHint),
+  },
+  "paged.tool.directSelect": { family: SELECTION_FAMILY },
+  "paged.tool.page": { family: SELECTION_FAMILY, subsection: PAGES },
+  "paged.tool.artboard": { family: SELECTION_FAMILY, subsection: PAGES },
+  "paged.tool.type": {
+    family: TYPE_FAMILY,
+    hint: () => t(TOOL_FAMILIES.typeHint),
+  },
+  "paged.tool.line": { family: TYPE_FAMILY, subsection: DRAW_ON_PAGE },
+  "paged.tool.pen": { family: TYPE_FAMILY, subsection: DRAW_ON_PAGE },
+  "paged.tool.pencil": { family: TYPE_FAMILY, subsection: DRAW_ON_PAGE },
+  "paged.tool.smooth": { family: TYPE_FAMILY, subsection: DRAW_ON_PAGE },
+  "paged.tool.rectangleFrame": {
+    family: FRAMES_FAMILY,
+    hint: () => t(TOOL_FAMILIES.framesHint),
+  },
+  "paged.tool.ellipseFrame": { family: FRAMES_FAMILY },
+  "paged.tool.polygonFrame": { family: FRAMES_FAMILY },
+  "paged.tool.rectangle": { family: FRAMES_FAMILY, subsection: PAINTED },
+  "paged.tool.ellipse": { family: FRAMES_FAMILY, subsection: PAINTED },
+  "paged.tool.polygon": { family: FRAMES_FAMILY, subsection: PAINTED },
+  "paged.tool.freeTransform": {
+    family: TRANSFORM_FAMILY,
+    hint: () => t(TOOL_FAMILIES.transformHint),
+  },
+  "paged.tool.rotate": { family: TRANSFORM_FAMILY },
+  "paged.tool.scale": { family: TRANSFORM_FAMILY },
+  "paged.tool.shear": { family: TRANSFORM_FAMILY },
+  "paged.tool.scissors": { family: TRANSFORM_FAMILY, subsection: CUT },
+  "paged.tool.gradientSwatch": {
+    family: COLOR_FAMILY,
+    hint: () => t(TOOL_FAMILIES.colorHint),
+  },
+  [MESH_TOOL_ID]: { family: COLOR_FAMILY },
+  "paged.tool.gradientFeather": { family: COLOR_FAMILY },
+  "paged.tool.eyedropper": { family: COLOR_FAMILY },
+  "paged.tool.measure": { family: COLOR_FAMILY, subsection: INSPECT },
+  "paged.tool.hand": { family: COLOR_FAMILY, subsection: INSPECT },
+  "paged.tool.zoom": { family: COLOR_FAMILY, subsection: INSPECT },
+};
+for (const tool of BUILT_IN_TOOLS) {
+  const entry = TOOL_FAMILY[tool.id];
+  if (!entry) continue;
+  Object.defineProperty(tool, "family", {
+    get: entry.family,
+    enumerable: true,
+  });
+  if (entry.subsection)
+    Object.defineProperty(tool, "subsection", {
+      get: entry.subsection,
+      enumerable: true,
+    });
+  if (entry.hint)
+    Object.defineProperty(tool, "familyHint", {
+      get: entry.hint,
+      enumerable: true,
+    });
 }

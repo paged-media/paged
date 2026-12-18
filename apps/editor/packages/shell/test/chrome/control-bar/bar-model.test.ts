@@ -88,6 +88,11 @@ describe("resolveBarContexts", () => {
     expect(
       resolveBarContexts(state({ text: true, cell: true })).contexts,
     ).toEqual([BAR_CONTEXT.cell, BAR_CONTEXT.text]);
+    // Cells selected as cells (no caret) are their own context (09.22),
+    // ahead of the table's frame.
+    const cells = resolveBarContexts(state({ elements: 1, cell: true }));
+    expect(cells.contexts).toEqual([BAR_CONTEXT.cellRange]);
+    expect(cells.selectionCount).toBe(0);
   });
 
   test("a tool in hand adds its context; the selection tools do not", () => {

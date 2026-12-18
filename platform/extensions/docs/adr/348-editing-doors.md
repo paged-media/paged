@@ -118,3 +118,28 @@ batch C1 of the Direct Layout plan; plugin-sdk and plugin-api 0.74.3-canary.166,
 - **Shape errors** throw at registration (`controlShapeProblem`): no label, no group, an unknown
   type, both `property` and `command`, a `custom` without `render`, an `action` without a
   command or a render.
+
+## Amendment 3 (2026-12-18): readouts the tool writes, the family's note, options checked (Direct Layout CB-2c)
+
+Amendment 2 named the tool-option fields; the editor's tool-option bars (editor ADR 1255) draw them
+as controls of the tool's context (`paged.layout.tool:<id>`) and found three things the contract
+did not yet say (plugin-sdk and plugin-api 0.74.3-canary.170, API_VERSION 0.2.614, renumbered on
+landing).
+
+- **`tools.setReadout(toolId, key, value)`**: a readout field (`readout: true`) is written by the
+  tool, never by the user, and a bundle had no way to write it. The door writes the value into the
+  host's option store, where the bar's readout shows it. It takes only a key the bundle's own tool
+  declared `readout: true` (another key throws: the user's options stay the user's), and the tool
+  id is namespaced under the manifest id. Probe `tools.readouts@1`; without it the call does
+  nothing, so a bundle writes readouts unconditionally.
+- **`ToolContribution.familyHint?`**: the note a family card ends with (the brief, chapter 10: "Hold
+  Alt to switch between Pencil and Smooth"). The first member that sets it wins. A **family** may
+  now span several groups: each group keeps its slot on the rail, and the card lists every member
+  of the family by sub-section.
+- **Options are checked at registration** (`toolOptionsProblem`, as `controlShapeProblem` checks a
+  control): unique keys; a `when` names another field and at least one value; a readout carries no
+  presets; a preset has a label and sets only fields of the tool that are not readouts.
+  `contribute.tool` throws `plugin-api: contribute.tool("<id>") — <problem>`.
+- **The harness** answers `hints()` on the gesture DSL: the phase the unit backend tracks
+  (`pressed` on down, `dragging` past the click threshold, `hover` or `idle` by the page under the
+  pointer) and the held modifiers, handed to the handler's `hints(state)`.

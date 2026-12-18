@@ -19,12 +19,14 @@
 // The object and selection contexts' share of the host's controls (CB-2a):
 // one module per context, gathered here for `registerHostControls`.
 
+import { cellRangeContribution } from "./cell-range";
 import { defaultsContribution } from "./defaults";
 import { freeTransformContribution } from "./free-transform";
 import { groupContribution } from "./group";
 import { lockedContribution } from "./locked";
 import { multipleContribution } from "./multiple";
 import { pictureContribution } from "./picture";
+import { placingContribution } from "./placing";
 import { selectionContribution } from "./selection";
 import type { BarContribution } from "./types";
 
@@ -37,6 +39,8 @@ export function objectContextContributions(): BarContribution {
     pictureContribution(),
     freeTransformContribution(),
     defaultsContribution(),
+    placingContribution(),
+    cellRangeContribution(),
   ];
   return {
     groups: parts.flatMap((p) => p.groups),

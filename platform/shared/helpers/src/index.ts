@@ -106,7 +106,9 @@ export {
 export {
   applySampledStyle,
   isAppearancePath,
+  isEffectPath,
   sampledStyleFrom,
+  sampledStyleKeeping,
   withoutOffEffects,
   type SampledEntry,
   type SampledStyle,

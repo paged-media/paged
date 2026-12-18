@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import {
@@ -39,15 +39,36 @@ const MODE_GLYPH: Record<ScreenMode, string> = {
   presentation: "⬛",
 };
 
-export function ScreenModeSelector() {
+/**
+ * The screen mode's button and menu. `placement` is where the menu opens:
+ * beside the rail's foot (`side`) or below the bar's field (`below`).
+ * The open menu takes the focus; Escape closes it and gives the focus back
+ * to the button (Direct Layout 09.36).
+ */
+export function ScreenModeSelector({
+  placement = "side",
+}: { placement?: "side" | "below" } = {}) {
   const strings = useStrings();
   const { screenMode, setScreenMode } = useScreenMode();
   const [open, setOpen] = useState(false);
   const current = SCREEN_MODES.find((m) => m.mode === screenMode);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    menuRef.current
+      ?.querySelector<HTMLElement>('[aria-checked="true"], [role^="menuitem"]')
+      ?.focus();
+  }, [open]);
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
 
   return (
     <div style={{ position: "relative" }}>
       <button
+        ref={buttonRef}
         type="button"
         title={strings.t(SCREEN_MODE.title, {
           mode: current?.label ?? screenMode,
@@ -69,7 +90,17 @@ export function ScreenModeSelector() {
             onClick={() => setOpen(false)}
             aria-hidden
           />
-          <div style={menuStyle} role="menu">
+          <div
+            ref={menuRef}
+            style={placement === "below" ? menuBelowStyle : menuStyle}
+            role="menu"
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              e.preventDefault();
+              e.stopPropagation();
+              close();
+            }}
+          >
             {SCREEN_MODES.map(({ mode, label }) => (
               <button
                 key={mode}
@@ -79,7 +110,7 @@ export function ScreenModeSelector() {
                 data-screen-mode-option={mode}
                 onClick={() => {
                   setScreenMode(mode);
-                  setOpen(false);
+                  close();
                 }}
                 style={
                   mode === screenMode
@@ -133,6 +164,13 @@ const menuStyle: CSSProperties = {
   border: "1px solid var(--chrome-divider)",
   background: "var(--elevated)",
   boxShadow: "var(--shadow-pop)",
+};
+
+const menuBelowStyle: CSSProperties = {
+  ...menuStyle,
+  left: 0,
+  top: "calc(100% + 4px)",
+  bottom: "auto",
 };
 
 const itemStyle: CSSProperties = {

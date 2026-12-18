@@ -44,3 +44,34 @@ export type ToolOptionsSpec = Api.ToolOptionsSpec;
 /** Concrete per-tool values, keyed by `field.key`. Persisted in the
  *  tool-settings store under the spec's `toolId`. */
 export type ToolSettings = Record<string, number | boolean | string>;
+
+/** Extensions ADR 348, amendment 2 — whether `field` shows with these
+ *  values: always, unless its `when` names another option whose value is
+ *  not one it lists (the star inset while Star is off). A value nobody set
+ *  reads as the store's default, which `values` carries. */
+export function toolOptionShown(
+  field: ToolOptionField,
+  values: Readonly<ToolSettings>,
+): boolean {
+  const when = field.when;
+  if (!when) return true;
+  const allowed: readonly (number | boolean | string)[] = Array.isArray(when.is)
+    ? when.is
+    : [when.is as number | boolean | string];
+  const value = values[when.key];
+  return value !== undefined && allowed.includes(value);
+}
+
+/** The fields of `spec` that show with these values, in order. */
+export function shownToolOptions(
+  spec: ToolOptionsSpec,
+  values: Readonly<ToolSettings>,
+): ToolOptionField[] {
+  return spec.fields.filter((f) => toolOptionShown(f, values));
+}
+
+/** The fields a user sets (every one but the tool's readouts): what
+ *  Settings ▸ Tool options and Reset cover. */
+export function editableToolOptions(spec: ToolOptionsSpec): ToolOptionField[] {
+  return spec.fields.filter((f) => !f.readout);
+}
