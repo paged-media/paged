@@ -75,7 +75,7 @@ export type WorkerToMain = WorkerToMainKind & {
 /// loud than to silently desync.
 ///
 /// What each bump changed: [`protocol_history`].
-pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(91);
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(92);
 
 mod idml_losses;
 use idml_losses::read_idml_losses;

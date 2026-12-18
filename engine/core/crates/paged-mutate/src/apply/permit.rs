@@ -180,7 +180,7 @@ fn item_property(path: PropertyPath) -> Permission {
         Pp::FrameTransform => P::ItemMove,
         Pp::FrameRotationAngle => P::ItemRotate,
         Pp::FrameFlipH | Pp::FrameFlipV => P::ItemFlip,
-        Pp::ImageContentTransform => P::ImageCrop,
+        Pp::ImageContentTransform | Pp::ImageContentRotationAngle => P::ImageCrop,
         // Which page of a placed PDF shows: the picture, not its look.
         Pp::FramePdfPage => P::ImageReplace,
         Pp::ElementVisible => P::ItemVisibility,

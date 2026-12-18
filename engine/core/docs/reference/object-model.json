@@ -4372,6 +4372,15 @@
         },
         {
           "access": "readWrite",
+          "name": "imageContentRotationAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
           "name": "appliedObjectStyle",
           "nullable": true,
           "object": "style",

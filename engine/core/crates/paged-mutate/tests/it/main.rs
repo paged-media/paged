@@ -5,6 +5,7 @@
 
 mod anchored_object;
 mod boolean_properties;
+mod content_rotation;
 mod derived_indexes;
 mod divide_many_oracle;
 mod drop_shadow_every_shape;
@@ -19,6 +20,7 @@ mod group_ops;
 mod item_snippet;
 mod kernel_direction;
 mod kernel_ops;
+mod layer_lock;
 mod line_effects;
 mod masters_based_on;
 mod mesh_fill;

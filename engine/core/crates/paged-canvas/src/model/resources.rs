@@ -254,8 +254,14 @@ impl CanvasModel {
             return Some((w, h));
         }
         let raw = element_id.rsplit(':').next().unwrap_or(element_id);
-        let bytes = self.scene.spreads.iter().find_map(|p| {
-            let s = &p.spread;
+        // A master's item too (engine ADR 1393: X-Ray reads it).
+        let mut spreads = self
+            .scene
+            .spreads
+            .iter()
+            .map(|p| &p.spread)
+            .chain(self.scene.master_spreads.values().map(|m| &m.spread));
+        let bytes = spreads.find_map(|s| {
             let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
             s.rectangles
                 .iter()

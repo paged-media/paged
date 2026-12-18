@@ -945,6 +945,10 @@ property_paths! {
         FrameOpacity => "frameOpacity" : pct().default_num(100.0).idml(idml![attr(BlendingSetting, Opacity)]),
         FrameTransform => "frameTransform" : transform().idml(idml![attr(TextFrame | Rectangle | Oval | GraphicLine | Polygon | Group, ItemTransform)]),
         ImageContentTransform => "imageContentTransform" : transform().idml(idml![attr(Image, ItemTransform)]),
+        // Engine ADR 1393 — the picture's turn, as `frameRotationAngle` is
+        // the frame's: the transform above, decomposed; a write turns it
+        // about the centre of the frame's box.
+        ImageContentRotationAngle => "imageContentRotationAngle" : deg(),
         FramePathPoint => "framePathPoint" : operation("PathPoint", Wire::PathPoint),
         PathPointInsert => "pathPointInsert" : operation("PathPointInsert", Wire::PathPointInsert),
         PathPointRemove => "pathPointRemove" : operation("PathPointRemove", Wire::PathPointRemove),

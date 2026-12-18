@@ -73,6 +73,7 @@ const M = defineMessages("app.xrayPanel", {
   lockContainer: "It is pasted into a locked frame.",
   lockLayer: "Its layer {name} is locked.",
   lockRole: "Your role ({role}) may not: {denied}.",
+  lockMaster: "It belongs to the master {name} and is edited there.",
   unlock: "Unlock",
   unlockLayer: "Unlock layer",
   visibility: "Visibility",
@@ -395,10 +396,12 @@ function LockSection({ x }: { x: Explanation }) {
                   ? t(M.lockContainer)
                   : r.kind === "layer"
                     ? t(M.lockLayer, { name: r.name })
-                    : t(M.lockRole, {
-                        role: r.role,
-                        denied: r.denied.join(", "),
-                      })}
+                    : r.kind === "master"
+                      ? t(M.lockMaster, { name: r.name })
+                      : t(M.lockRole, {
+                          role: r.role,
+                          denied: r.denied.join(", "),
+                        })}
             </span>
             {r.kind === "item" && itemId ? (
               <button

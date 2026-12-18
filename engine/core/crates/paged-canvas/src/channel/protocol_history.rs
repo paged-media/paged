@@ -949,3 +949,7 @@
 //   - `CancelLoad` answers `LoadCancelled`; `DocumentHandle.fontAlerts`, and
 //     `CompositionProgress.docId` and `fontAlerts`.
 //   New message kinds and mutations an older worker cannot answer, hence the bump.
+// v92 — Direct Layout FC-3 (engine ADR 1393): the property path
+//   `imageContentRotationAngle` (a graphic frame's picture turned about the centre of its
+//   box), which an older worker cannot apply, hence the bump; and riding it, X-Ray's
+//   `LinkFacts.pixelSize` and the lock reason `master` (an item inherited from a master).

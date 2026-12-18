@@ -3654,6 +3654,7 @@
   "app.viewCommands.constraints": "Gestaltungsregeln einblenden",
   "menu.Design constraints": "Gestaltungsregeln",
   "menu.Add constraint…": "Regel hinzufügen …",
+  "app.xrayPanel.lockMaster": "Es gehört zur Musterseite {name} und wird dort bearbeitet.",
   "app.xrayPanel.title": "Warum?",
   "app.xrayPanel.empty": "Wählen Sie ein Objekt aus oder setzen Sie die Einfügemarke in Text, um zu sehen, warum es so aussieht und sich so verhält.",
   "app.xrayPanel.notFound": "Die Auswahl ist nicht mehr im Dokument.",

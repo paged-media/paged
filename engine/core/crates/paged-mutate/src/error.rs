@@ -91,6 +91,17 @@ pub enum OperationError {
     #[error("{node:?} is locked — unlock it (elementLocked = false) to {action}")]
     Locked { node: NodeId, action: String },
 
+    /// Engine ADR 1393 — the page item sits on a locked layer (its own
+    /// `ItemLayer`, or a layer that layer sits in; `layer` is its name).
+    /// It is held as a locked item is; unlocking the layer is a property
+    /// write on the layer (`LayerLocked = false`).
+    #[error("{node:?} is on the locked layer {layer:?} — unlock the layer to {action}")]
+    LayerLocked {
+        node: NodeId,
+        layer: String,
+        action: String,
+    },
+
     /// The session's role and the document's template policy do not permit
     /// this (the editor's `docs/composable-editor.md` §7.7): `permission`
     /// is the permission's name (`text.edit`), `target` what it was asked of.
