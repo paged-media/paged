@@ -126,6 +126,7 @@ export function SchemaSections({
   schemaKind: kindProp,
   sections,
   family,
+  more: withMore = true,
   testId,
 }: {
   /** The addresses every field writes (one = `set`, several = one batch).
@@ -136,12 +137,15 @@ export function SchemaSections({
   sections: readonly SectionSpec[];
   /** Style family: filters the "More" rows by their `appliesTo`. */
   family?: string;
+  /** List the rows no section lays out under "More" (default true; off
+   *  while a search narrows the sections). */
+  more?: boolean;
   testId?: string;
 }) {
   const strings = useStrings();
   const schemaKind = targets?.[0] ?? kindProp;
   const rows = useSchemaRows(schemaKind ?? null);
-  const more = targets ? unlaidRows(rows, sections, family) : [];
+  const more = targets && withMore ? unlaidRows(rows, sections, family) : [];
   return (
     <div
       data-schema-sections={testId ?? ""}

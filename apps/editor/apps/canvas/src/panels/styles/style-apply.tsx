@@ -18,14 +18,11 @@
  */
 
 // Panel-gallery pass — the shared style-manager surface behind
-// Character / Paragraph / Object (and readonly Cell / Table)
-// Styles. Wraps the shell's `ApplyList` archetype with the live
-// wire: items from the named collection, the applied style from
-// the `applied*Style` binding, apply through the same
-// SetElementProperty arm the old collection-select used, and
-// New / Delete through the collection-mutation ops. Redefine is
-// an honest seam (no engine op yet) — ApplyList renders the
-// handlerless button disabled.
+// Character / Paragraph / Object Styles. Wraps the shell's `ApplyList`
+// archetype with the live wire: items from the named collection, the
+// applied style from the `applied*Style` binding, apply through the same
+// SetElementProperty arm the old collection-select used, and New / Delete
+// through the collection-mutation ops.
 //
 // ADR 323 — the applied style is an object-model field: read/written
 // through `host.objects` (`appliedParagraphStyle` / `…Character…` /
@@ -33,32 +30,43 @@
 // step), and the list sits in an `ObjectFieldFrame` so "Bind to data…"
 // binds the applied style. New / Delete stay collection ops (they make
 // and remove STYLES, not set a property).
+//
+// Direct Layout (the Styles browser, 16.02/16.04/16.05): a search narrows
+// the list ("Find paragraph style"); the applied row carries its local
+// differences ("+") and its use count; a list that could not be read says
+// so with Retry, never as an empty document.
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   ApplyList,
   CockpitBtn,
   ObjectFieldFrame,
+  matchesQuery,
+  normalizeSearch,
   useCanvasClient,
+  useCollectionRead,
   useEditorScope,
   type ObjectField,
 } from "@paged-media/shell";
+import { LoadFailed } from "@paged-media/panel-kit";
 import type { CollectionName, Mutation, Value } from "@paged-media/client";
-import { onDocumentChange } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { openStyleOptions, type StyleFamily } from "./style-options-panel";
+import { NoStyleMatch, StyleSearch } from "./styles-browser";
 
 const M = defineMessages("app.styleApply", {
   styleOptions: "Style Options…",
+  readFailed: "The styles could not be read.",
 });
 
 interface StyleRow {
   selfId: string;
   name: string;
   basedOn?: string | null;
+  nextStyle?: string | null;
 }
 
 type CreateStyleOp =
@@ -88,12 +96,31 @@ export interface StyleApplyPanelProps {
    *  given, choosing a style hands it to `caret.hold` instead of writing
    *  an empty range, and `caret.held` is the style the list marks. */
   caret?: { held: string | null; hold: (selfId: string) => void } | null;
+  /** The selection differs locally from its applied style: the applied
+   *  row carries the "+" marker. */
+  appliedOverride?: boolean;
+  /** A detail on the applied row (its use count). */
+  appliedDetail?: string;
+  /** Instead of applying, `onApply` (the object styles' eligible
+   *  targets). */
+  onApply?: (selfId: string) => void;
 }
 
 function unwrapAppliedId(v: Value | null): string {
   if (!v) return "";
   if (v.type === "text") return (v.value as string) ?? "";
   return "";
+}
+
+/** "Next: Body" — a paragraph style's next style, by name. */
+function nextOf(
+  rows: readonly StyleRow[],
+  appliedId: string,
+): string | undefined {
+  const next = rows.find((r) => r.selfId === appliedId)?.nextStyle;
+  if (!next || next === appliedId) return undefined;
+  const row = rows.find((r) => r.selfId === next);
+  return row ? row.name : undefined;
 }
 
 export function StyleApplyPanel({
@@ -106,35 +133,32 @@ export function StyleApplyPanel({
   deleteOp,
   newName,
   caret,
+  appliedOverride = false,
+  appliedDetail,
+  onApply,
 }: StyleApplyPanelProps) {
   const scope = useEditorScope();
   const strings = useStrings();
   const client = useCanvasClient();
   const appliedId = caret?.held ?? unwrapAppliedId(applied.value);
   const onCommit = applied.onCommit;
+  const read = useCollectionRead<StyleRow>(collection);
+  const items = read.items ?? [];
+  const [query, setQuery] = useState("");
+  const shown =
+    normalizeSearch(query) === ""
+      ? items
+      : items.filter((r) => matchesQuery(query, [r.name]));
 
-  const [items, setItems] = useState<StyleRow[]>([]);
-  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const refresh = useCallback(() => {
-    void client
-      .collection<StyleRow>(collection)
-      .then((rows) => setItems([...rows]))
-      .catch(() => setItems([]));
-  }, [client, collection]);
-
-  useEffect(() => {
-    refresh();
-    const off = onDocumentChange(client, () => refresh());
-    return off;
-  }, [client, refresh]);
-
-  const apply = caret
-    ? caret.hold
-    : onCommit
-      ? (selfId: string) => {
-          onCommit({ type: "text", value: selfId } as Value);
-        }
-      : undefined;
+  const apply =
+    onApply ??
+    (caret
+      ? caret.hold
+      : onCommit
+        ? (selfId: string) => {
+            onCommit({ type: "text", value: selfId } as Value);
+          }
+        : undefined);
 
   const onNew = () => {
     void client
@@ -154,11 +178,36 @@ export function StyleApplyPanel({
 
   return (
     <ObjectFieldFrame field={applied} data-style-apply={collection}>
+      <StyleSearch family={family} query={query} onQuery={setQuery} />
+      {read.error !== null && (
+        <LoadFailed
+          message={strings.t(M.readFailed)}
+          detail={read.error}
+          onRetry={read.retry}
+          attr="data-style-list-failed"
+        />
+      )}
+      {read.error === null && shown.length === 0 && query !== "" && (
+        <NoStyleMatch query={query} />
+      )}
       <ApplyList
         appliedId={appliedId}
         mixed={!caret?.held && applied.bindingState === "mixed"}
-        groups={[{ items }]}
+        groups={[
+          {
+            items: shown.map((r) =>
+              r.selfId === appliedId
+                ? {
+                    ...r,
+                    override: appliedOverride,
+                    ...(appliedDetail ? { detail: appliedDetail } : {}),
+                  }
+                : r,
+            ),
+          },
+        ]}
         itemIcon={itemIcon}
+        next={family === "paragraph" ? nextOf(items, appliedId) : undefined}
         collection={collection}
         onApply={apply}
         onNew={onNew}

@@ -1649,6 +1649,8 @@ export {
   type ObjectPropertyRequest,
   type ObjectTarget,
 } from "./catalog/object-model";
+// Direct Layout 16.02: the character style, held at a caret, for every surface.
+export * from "./catalog/character-style-property";
 export {
   PropertyField,
   PropertyFieldLeaf,

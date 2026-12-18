@@ -130,3 +130,14 @@ answering its file requests itself.
 
 Evidence: `apps/canvas/test/unit/panels/development-panels.dom.test.ts` and
 `apps/canvas/test/unit/ml/registry.test.ts`.
+
+Amended 2026-12-18 (the Styles browser, Direct Layout 16.01–16.07), see ADR 1248: the style
+panels drop their inert seams. The shell's `ApplyList` shows the applied style in the list
+alone (no applied-style select above it), leaves out an action without a handler instead of
+greying it (the always-disabled Clear override and Redefine buttons are gone), and says when
+a selection has more than one style. The Cell and Table styles panels lose their disabled
+applied-style select, the fixed "Footer · notes" row and the part chips: they apply to the
+selected cell or table, or say what to select. The Components stub stays unbacked; a search
+for components, a component library or reusable elements finds the installed tools for each
+kind of reuse instead (`apps/canvas/src/search/reuse.ts`: Draw's symbols and graphic styles
+when Draw is there, master pages, object styles), and only those the editor has.
