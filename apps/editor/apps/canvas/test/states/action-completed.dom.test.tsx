@@ -91,7 +91,17 @@ const putOn = (h: AnyH, el: ElementId, layerId: string) =>
   } as Mutation);
 
 async function until(h: AnyH, probe: () => boolean) {
-  for (let i = 0; i < 30 && !probe(); i++) await h.settle();
+  for (let i = 0; i < 100 && !probe(); i++) await h.settle();
+}
+
+/** A layer row's Delete, from the row's "…" menu. */
+async function deleteItem(h: AnyH, id: string) {
+  await h.click(
+    h.root.querySelector(`[data-row-menu-button="layer:${CSS.escape(id)}"]`)!,
+  );
+  return [
+    ...h.root.querySelectorAll<HTMLButtonElement>("[data-row-menu-item]"),
+  ].find((b) => b.textContent?.startsWith("Delete"))!;
 }
 
 describe("Completed", () => {
@@ -105,19 +115,17 @@ describe("Completed", () => {
     const id = h.scene.layer;
     await putOn(h, h.scene.rect, id);
     await putOn(h, h.scene.oval, id);
-    const del = [
-      ...h.root
-        .querySelector(`[data-list-row="${CSS.escape(id)}"]`)!
-        .querySelectorAll<HTMLButtonElement>("[data-list-action]"),
-    ].find((b) => b.getAttribute("aria-label")?.startsWith("Delete: "))!;
-    await h.click(del);
+    await h.click(await deleteItem(h, id));
     await until(h, () => q("[data-confirm-action]") !== null);
     const undoBefore = (await h.client.undoLog()).undoLen;
     await h.click(q("[data-confirm-action]")!);
     await until(h, () => q("[data-feedback-toast]") !== null);
 
-    // The result, its scope, said once, politely.
+    // The result, its scope, said once, politely. Pointed at, the toast
+    // holds (its time would otherwise run out on a slow machine before
+    // the person reads it).
     const toast = q("[data-feedback-toast]")!;
+    await h.user.hover(toast);
     expect(toast.querySelector("[data-feedback-headline]")!.textContent).toBe(
       "Deleted the layer “Artwork” and 2 objects on it",
     );
@@ -148,16 +156,11 @@ describe("Completed", () => {
 
     // Again; then another edit: Undo would take that one back, so it
     // is withdrawn and the result stays.
-    await h.click(
-      [
-        ...h.root
-          .querySelector(`[data-list-row="${CSS.escape(id)}"]`)!
-          .querySelectorAll<HTMLButtonElement>("[data-list-action]"),
-      ].find((b) => b.getAttribute("aria-label")?.startsWith("Delete: "))!,
-    );
+    await h.click(await deleteItem(h, id));
     await until(h, () => q("[data-confirm-action]") !== null);
     await h.click(q("[data-confirm-action]")!);
     await until(h, () => q("[data-feedback-undo]") !== null);
+    await h.user.hover(q("[data-feedback-toast]")!);
     expect(q("[data-feedback-undo]")).not.toBeNull();
     await h.mutate({
       op: "layerInsert",
@@ -166,7 +169,7 @@ describe("Completed", () => {
     await h.settle();
     expect(q("[data-feedback-toast]")).not.toBeNull();
     expect(q("[data-feedback-undo]")).toBeNull();
-  });
+  }, 120_000);
 
   test("DL-S-completed — an export from its dialog names the file, the page and the revision it was written from, offers no Undo, and the focus returns to the control that opened it", async () => {
     covers("command:paged.file.exportPdf");

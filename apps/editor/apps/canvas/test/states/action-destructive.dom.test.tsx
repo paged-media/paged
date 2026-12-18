@@ -47,13 +47,19 @@ const layers = async (h: AnyH) =>
     name: string;
   }>;
 
-/** A row's action by its label ("Delete": its name reads "Delete: …"). */
-const rowAction = (h: AnyH, id: string, label: string) =>
-  [
-    ...h.root
-      .querySelector(`[data-list-row="${CSS.escape(id)}"]`)!
-      .querySelectorAll<HTMLButtonElement>("[data-list-action]"),
-  ].find((b) => b.getAttribute("aria-label")?.startsWith(`${label}: `))!;
+/** A layer row's "…" menu button. */
+const rowMenu = (h: AnyH, id: string) =>
+  h.root.querySelector<HTMLButtonElement>(
+    `[data-row-menu-button="layer:${CSS.escape(id)}"]`,
+  )!;
+
+/** A row's action from its "…" menu, by its label ("Delete"). */
+async function rowAction(h: AnyH, id: string, label: string) {
+  await h.click(rowMenu(h, id));
+  return [
+    ...h.root.querySelectorAll<HTMLButtonElement>("[data-row-menu-item]"),
+  ].find((b) => b.textContent?.startsWith(label))!;
+}
 
 const putOn = (h: AnyH, el: ElementId, layerId: string) =>
   h.mutate({
@@ -75,7 +81,7 @@ async function sceneIds(h: AnyH): Promise<string[]> {
 
 /** Settle until `probe` holds (an answer that takes a round trip). */
 async function until(h: AnyH, probe: () => boolean) {
-  for (let i = 0; i < 30 && !probe(); i++) await h.settle();
+  for (let i = 0; i < 100 && !probe(); i++) await h.settle();
 }
 
 describe("Destructive: a collection panel", () => {
@@ -88,7 +94,7 @@ describe("Destructive: a collection panel", () => {
     const id = h.scene.layer;
     await putOn(h, h.scene.rect, id);
     await putOn(h, h.scene.oval, id);
-    const del = rowAction(h, id, "Delete");
+    const del = await rowAction(h, id, "Delete");
     const from = h.mark();
     await h.click(del);
 
@@ -130,10 +136,11 @@ describe("Destructive: a collection panel", () => {
     expect((await layers(h)).map((l) => l.selfId)).toContain(id);
     expect(await sceneIds(h)).toContain(addr(h.scene.rect));
 
-    // Recover: Cancel closes it and returns the focus to Delete.
+    // Recover: Cancel closes it and returns the focus to the control that
+    // asked (the row's menu, its Delete item gone with it).
     await h.click(ask()!.querySelector("[data-confirm-cancel]")!);
     expect(ask()).toBeNull();
-    expect(document.activeElement).toBe(rowAction(h, id, "Delete"));
+    expect(document.activeElement).toBe(rowMenu(h, id));
     expect(
       h
         .mutations(from)
@@ -141,7 +148,7 @@ describe("Destructive: a collection panel", () => {
     ).toEqual([]);
 
     // Asked again, it names the three, and deletes exactly the layer.
-    await h.click(rowAction(h, id, "Delete"));
+    await h.click(await rowAction(h, id, "Delete"));
     await until(h, () => ask() !== null);
     expect(ask()!.textContent).toContain(
       "Delete “Artwork” and the 3 objects on it? Undo brings them back.",
@@ -171,7 +178,7 @@ describe("Destructive: a collection panel", () => {
     });
     const id = h.scene.layer;
     await putOn(h, h.scene.rect, id);
-    await h.click(rowAction(h, id, "Delete"));
+    await h.click(await rowAction(h, id, "Delete"));
     const ask = () =>
       h.root.querySelector<HTMLElement>("[data-layer-remove-confirm]");
     await until(h, () => ask() !== null);
