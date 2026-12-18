@@ -41,7 +41,7 @@
 // text frames, 1 image"), and a section that applies to part of it says so
 // ("Applies to 2 of 3") and edits that part only (D-16).
 
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import {
   CatalogRegistryProvider,
   CockpitBtn,
@@ -63,7 +63,6 @@ import { objectTransformComposition } from "../geometry/object-transform.composi
 import { ParagraphSection } from "../type/paragraph-panel";
 import { strokeComposition } from "../appearance/stroke.composition";
 import { AnchorPointsSection } from "./anchor-points-section";
-import { SourceFactsSection } from "./source-facts-section";
 import {
   ShapeSuggestionsSection,
   useShapeFacts,
@@ -81,6 +80,14 @@ import {
 import { InspectorSections, type SectionDef } from "./properties-sections";
 import { SelectionScope } from "./properties-scope";
 import { PageSummary } from "./properties-page-summary";
+
+// A picture's source facts (Direct Layout 11.22) load the first time a
+// picture is selected: no first-paint surface shows them.
+const SourceFactsSection = lazy(() =>
+  import("./source-facts-section").then((m) => ({
+    default: m.SourceFactsSection,
+  })),
+);
 
 export function PropertiesPanel() {
   const scope = useEditorScope();
@@ -329,7 +336,11 @@ export function PropertiesPanel() {
       group: "content",
       level: "common",
       title: strings.t(M.sectionSource),
-      body: <SourceFactsSection />,
+      body: (
+        <Suspense fallback={null}>
+          <SourceFactsSection />
+        </Suspense>
+      ),
       keywords: strings.t(M.kwSource),
     });
   }
