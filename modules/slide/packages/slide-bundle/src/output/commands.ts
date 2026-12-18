@@ -327,6 +327,10 @@ export function contributeOutputCommands(
   output: Output,
   ui: OutputUi,
   deckOpen: () => boolean,
+  /** Calls the listener when the open document may have become, or
+   *  stopped being, a deck; answers the unsubscribe. Without it the deck's
+   *  File rows are placed once, as `deckOpen` answers then. */
+  onDeckChange?: (listener: () => void) => () => void,
 ): Disposable & { ids: ReadonlySet<string> } {
   const handles: Disposable[] = [];
   const ids = new Set<string>();
@@ -373,24 +377,47 @@ export function contributeOutputCommands(
   add(OUTPUT_CMD.addSection, t(OUTPUT.addSection), async () => {
     await output.addSection(t(OUTPUT.untitledSection));
   });
-  for (const [path, command, group, order, formerPaths] of OUTPUT_MENU) {
-    if (ids.has(command))
-      handles.push(
-        host.contribute.menu({
-          path,
-          command,
-          group,
-          order,
-          formerPaths,
-          ...routeExtras(path, group, formerPaths),
-        }),
-      );
-  }
+  // The Direct Layout brief's 08.01: a deck ADDS Export presentation… and
+  // Save as presentation template… to File ▸ Other formats. They are the
+  // deck's rows, on the menu while a deck is open and absent from any
+  // other document's File menu (not greyed there: a publication has no
+  // presentation to export). The Presentations rows stay put; that menu
+  // is the deck's already.
+  const deckRows: Disposable[] = [];
+  let placedForDeck: boolean | null = null;
+  const place = () => {
+    const deck = deckOpen();
+    if (deck === placedForDeck) return;
+    const first = placedForDeck === null;
+    placedForDeck = deck;
+    for (const h of deckRows.splice(0).reverse()) h.dispose();
+    for (const [path, command, group, order, formerPaths] of OUTPUT_MENU) {
+      if (!ids.has(command)) continue;
+      const deckRow = isDeckRow(path);
+      if (deckRow ? !deck : !first) continue;
+      const row = host.contribute.menu({
+        path,
+        command,
+        group,
+        order,
+        formerPaths,
+        ...routeExtras(path, group, formerPaths),
+      });
+      (deckRow ? deckRows : handles).push(row);
+    }
+  };
+  place();
+  const unsubscribe = onDeckChange?.(place);
   return {
     ids,
     dispose() {
+      unsubscribe?.();
+      for (const h of deckRows.splice(0).reverse()) h.dispose();
       for (const h of handles.splice(0).reverse()) h.dispose();
       ids.clear();
     },
   };
 }
+
+/** A row of the deck's own File ▸ Other formats (see `place` above). */
+export const isDeckRow = (path: string): boolean => path.startsWith("File/");

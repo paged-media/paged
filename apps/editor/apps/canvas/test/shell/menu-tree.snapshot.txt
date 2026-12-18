@@ -11,7 +11,7 @@
   > Open by format  {order 16, group open}
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
-  Save  {paged.file.savePaged, order 30, group save}
+  Save  = (static)  {paged.file.savePaged, order 30, group save}
   Save a copy…  {paged.file.saveCopy, order 32, group save}
   Close  {paged.file.close, order 34, group save}
   ---
@@ -507,7 +507,7 @@
   > Nach Format öffnen  {order 16, group open}
     PDF…  {paged.file.openPdf, order 16, group open}
   ---
-  Speichern  {paged.file.savePaged, order 30, group save}
+  Speichern  = (static)  {paged.file.savePaged, order 30, group save}
   Kopie speichern…  {paged.file.saveCopy, order 32, group save}
   Schließen  {paged.file.close, order 34, group save}
   ---

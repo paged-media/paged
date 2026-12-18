@@ -413,6 +413,7 @@
   "shell.contextExit.commit": "Änderungen behalten",
   "shell.contextExit.discard": "Änderungen verwerfen",
   "shell.contextExit.title": "Änderungen in {label} behalten?",
+  "shell.contextExit.titleLeave": "{label} verlassen?",
   "shell.contextMenu.locked": "Gesperrt",
   "shell.contextMenu.openLayers": "Ebenen öffnen · {count, plural, one {# Treffer} other {# Treffer}}",
   "shell.contextMenu.pickHint": "Gehen Sie die Liste durch, um jedes Objekt auf der Seite zu umranden. Die Eingabetaste wählt es aus.",
