@@ -169,6 +169,8 @@ export const READINESS = defineMessages("shell.readiness", {
   attention: "Needs attention",
   ready: "Ready",
   approved: "Approved",
+  changed: "Changed since check",
+  checkedRevision: "Checked revision {revision}",
 });
 
 export const SAVE_STATUS = defineMessages("shell.saveStatus", {
@@ -177,7 +179,7 @@ export const SAVE_STATUS = defineMessages("shell.saveStatus", {
   editing: "Unsaved changes",
   saving: "Saving…",
   savedLocally: "Saved locally",
-  downloaded: "Downloaded",
+  downloaded: "Download started",
   syncing: "Saved locally · Syncing…",
   synced: "Saved",
   notSynced: "Saved locally · Not synced",
@@ -198,7 +200,8 @@ export const SAVE_STATUS = defineMessages("shell.saveStatus", {
     "Restored from the recovery copy of {time}. It is not saved: save it to keep it.",
   inLibrary: "In this browser's library",
   inFile: "In {name}",
-  asDownload: "Downloaded as {name}",
+  asDownload:
+    "Download requested: {name}. The browser was asked; no file was written by the editor.",
   toHost: "Handed to the application this editor runs in",
   onServer: "On the server, in {repo}",
   theFile: "the file",
@@ -215,6 +218,8 @@ export const SAVE_STATUS = defineMessages("shell.saveStatus", {
   exportFailed: "the document could not be written out",
   hostRefused: "the application did not accept it",
   remoteFailed: "the server did not accept it",
+  changedOnDisk: "it changed on disk since the editor last read or wrote it",
+  review: "Review…",
   unknown: "something went wrong",
   retry: "Retry",
   details: "Details",
@@ -228,7 +233,7 @@ export const RECOVERY_PROMPT = defineMessages("shell.recoveryPrompt", {
   compare: "Compare with saved",
   hideCompare: "Hide comparison",
   discard: "Discard recovered copy",
-  later: "Not now",
+  later: "Later",
   recoveredCopy: "Recovered copy",
   recoveredFacts: "Kept at {time}; {edits} unsaved changes; {pages} pages",
   savedVersion: "Saved version",
@@ -239,6 +244,19 @@ export const RECOVERY_PROMPT = defineMessages("shell.recoveryPrompt", {
   restoreNote:
     "Restoring opens the copy as a new document, {name}. The saved version is not changed.",
   unknownPages: "?",
+  ended:
+    "{count, plural, one {The last session ended with one unsaved change.} other {The last session ended with # unsaved changes.}}",
+  restoreAs: "Restore as a new document",
+  restoreName: "Name",
+  keeps:
+    "The saved version stays where it is. Later keeps this draft available.",
+  discardCount:
+    "{count, plural, one {Discard recovered copy… · # change} other {Discard recovered copy… · # changes}}",
+  discardQuestion: "Discard the recovered copy of {name}?",
+  discardDetails:
+    "{count, plural, one {Its unsaved change is lost for good. The saved version is not changed.} other {Its # unsaved changes are lost for good. The saved version is not changed.}}",
+  discardAction:
+    "{count, plural, one {Discard # change} other {Discard # changes}}",
 });
 
 export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
@@ -250,6 +268,20 @@ export const ENGINE_FAILURE = defineMessages("shell.engineFailure", {
   bodyHost:
     "Nothing more can be changed in this session, and the change in progress was not applied. Close the editor and open it again to go on.",
   restart: "Restart",
+  bodyNoCopy:
+    "Nothing more can be changed in this session, and the change in progress was not applied. No recovery copy of the work since the last save could be confirmed: reloading may lose it.",
+  point: "Last recovery copy: {time} · {changes}",
+  changes: "{count, plural, one {one change} other {# changes}}",
+  noPoint: "No recovery copy could be confirmed",
+  notKept: "This editor keeps no recovery copy",
+  copyReport: "Copy report",
+  copied: "Report copied",
+  copyFailed: "The report could not be copied",
+  reportTitle: "Paged editor: the canvas engine stopped",
+  reportAt: "At: {time}",
+  reportError: "Error: {message}",
+  reportRecovery: "Recovery: {point}",
+  reportAgent: "Browser: {agent}",
 });
 
 /** Hover preselection and the locked mark (editor ADR 235, amended by
@@ -422,6 +454,24 @@ export const REPLACE = defineMessages("shell.replaceDocument", {
   dontSave: "Don’t save",
   cancel: "Cancel",
   save: "Save",
+  titleOpening: "Save before opening?",
+  editsUnsaved:
+    "{count, plural, one {One edit is unsaved.} other {# edits are unsaved.}}",
+  current: "Current document",
+  thisDocument: "This document",
+  lastSaved: "Last saved at {time} · Revision {revision}",
+  lastSavedUndated: "Last saved at {time}",
+  notSaved: "Not saved in this session",
+  saveTo: "Save to",
+  toAsk: "A new .paged file, chosen when you save. {source} stays as it is.",
+  toLibrary: "Browser library",
+  toHost: "The application this editor runs in",
+  toDownload: "Browser library and a download",
+  next: "Next document",
+  requestedFrom: "{name} · Requested from {from}",
+  openWithoutSaving: "Open without saving",
+  lose: "{count, plural, one {Lose # edit} other {Lose # edits}}",
+  saveAndOpen: "Save and open",
 });
 
 export const EXPORT_PDF = defineMessages("shell.exportPdf", {
@@ -466,9 +516,9 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   action: "export {file}",
   notAPdf: "the engine answered with something that is not a PDF",
   exportedTo:
-    "Exported {file} · {count, plural, one {# page} other {# pages}} · in your downloads",
+    "Download started: {file} · {count, plural, one {# page} other {# pages}}",
   exportedFindings:
-    "Exported {file} · {count, plural, one {# page} other {# pages}} · in your downloads · {findings, plural, one {# finding} other {# findings}}",
+    "Download started: {file} · {count, plural, one {# page} other {# pages}} · {findings, plural, one {# finding} other {# findings}}",
   showFindings: "Show findings",
   stepOutput: "1 · Output",
   stepReadiness: "2 · Readiness",

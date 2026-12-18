@@ -1,0 +1,139 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// "Edit style…": opens the shared definition of a style as a review (shell
+// state/style-edit-review.ts) from where the user is, and shows it where
+// the style was chosen. The review drafts; only Update style writes.
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+import {
+  CockpitBtn,
+  StyleReviewPanel,
+  openStyleEditReview,
+  setActiveStyleReview,
+  useActiveStyleReview,
+  useCanvasClient,
+  useEditorRoot,
+  useEditorScope,
+  useObjectModel,
+  useOptionalCockpitState,
+  usePaged,
+  type StyleEditReview,
+  type StyleReviewField,
+} from "@paged-media/shell";
+import { defineMessages, useStrings } from "@paged-media/strings";
+
+import { reviewHost } from "./review-host";
+
+const M = defineMessages("app.editStyle", {
+  editStyle: "Edit style…",
+  editStyleTitle:
+    "Change the shared definition: review its uses and affected pages before anything is written",
+  size: "Size",
+  leading: "Leading",
+});
+
+/** The properties the review drafts, by object-model path. */
+const FIELDS = [
+  { path: "characterFontSize", word: M.size },
+  { path: "characterLeading", word: M.leading },
+] as const;
+
+/** Open a review of `style` (an ADR 131 style address) from the view the
+ *  user is in; it becomes the editor's open review. */
+export function useEditStyle(): (style: string) => StyleEditReview {
+  const scope = useEditorScope();
+  const client = useCanvasClient();
+  const paged = usePaged();
+  const model = useObjectModel();
+  const cockpit = useOptionalCockpitState();
+  const root = useEditorRoot();
+  // The latest editor around the review, read when it captures and
+  // restores (the review outlives this render).
+  const live = useRef({ paged, model, cockpit, root });
+  useLayoutEffect(() => {
+    live.current = { paged, model, cockpit, root };
+  });
+  return (style) => {
+    const host = reviewHost({
+      paged: () => live.current.paged,
+      objects: () => live.current.model?.objects ?? null,
+      cockpit: () => live.current.cockpit,
+      // An editor with no root element is the page's only one.
+      root: () => live.current.root ?? document.body,
+    });
+    const review = openStyleEditReview(client, host, { style });
+    setActiveStyleReview(scope, review);
+    return review;
+  };
+}
+
+/** The style's values the review starts from. */
+function useStyleValues(style: string | null): Record<string, number | null> {
+  const model = useObjectModel();
+  const [values, setValues] = useState<Record<string, number | null>>({});
+  useEffect(() => {
+    const objects = model?.objects;
+    if (!style || !objects) return;
+    let cancelled = false;
+    void Promise.all(
+      FIELDS.map(async (f) => {
+        const read = await objects.get(style, f.path).catch(() => null);
+        return [
+          f.path,
+          read?.kind === "value" && typeof read.value === "number"
+            ? read.value
+            : null,
+        ] as const;
+      }),
+    ).then((pairs) => {
+      if (!cancelled) setValues(Object.fromEntries(pairs));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [model, style]);
+  return values;
+}
+
+/** "Edit style…" for the applied style, and the open review. */
+export function EditStyleSection({ style }: { style: string | null }) {
+  const strings = useStrings();
+  const edit = useEditStyle();
+  const active = useActiveStyleReview();
+  const open = active?.state.status === "open" ? active.state : null;
+  const values = useStyleValues(open?.style ?? null);
+  if (open) {
+    const fields: StyleReviewField[] = FIELDS.map((f) => ({
+      path: f.path,
+      label: strings.t(f.word),
+      value: values[f.path] ?? null,
+    }));
+    return <StyleReviewPanel fields={fields} />;
+  }
+  if (!style) return null;
+  return (
+    <div style={{ padding: "6px 12px" }} title={strings.t(M.editStyleTitle)}>
+      <CockpitBtn sm testId="edit-style" onClick={() => void edit(style)}>
+        {strings.t(M.editStyle)}
+      </CockpitBtn>
+    </div>
+  );
+}

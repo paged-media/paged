@@ -193,6 +193,70 @@ describe("New document", () => {
     );
   });
 
+  test("DL-13.01 — an 88 mm gutter is blocked with the room named beside it; 6 mm makes 96 pages of three 54 mm columns with mirrored inside margins", async () => {
+    const { created } = mount();
+    await open();
+    const commit = (field: string, text: string) => {
+      type(field, text);
+      fireEvent.keyDown(input(field), { key: "Enter" });
+      fireEvent.blur(input(field));
+    };
+    // The dimensions shown: A4 in millimetres, 18 mm inside and outside.
+    fireEvent.change(need<HTMLSelectElement>("[data-new-document-units]"), {
+      target: { value: "mm" },
+    });
+    commit("width", "210");
+    commit("height", "297");
+    commit("marginInside", "18");
+    commit("marginOutside", "18");
+    type("columns", "3");
+    commit("gutter", "88");
+    const readout = () => need("[data-new-document-column-width]");
+    expect(readout().getAttribute("data-new-document-column-width")).toBe(
+      "too-narrow",
+    );
+    expect(readout().textContent).toBe(
+      "The gutters need 176 mm · 174 mm between the margins",
+    );
+    expect(
+      need('[data-new-document-problem="columnsTooNarrow"]'),
+    ).not.toBeNull();
+    expect(need<HTMLButtonElement>("[data-new-document-create]").disabled).toBe(
+      true,
+    );
+    // The typed gutter stays as typed.
+    expect(input("gutter").value).toContain("88");
+
+    commit("gutter", "6");
+    expect(readout().textContent).toBe(
+      "Columns 54 mm wide · 174 mm between the margins",
+    );
+    type("pages", "96");
+    fireEvent.click(need("[data-new-document-facing]"));
+    await act(async () => {
+      fireEvent.click(need("[data-new-document-create]"));
+    });
+    expect(created).toHaveLength(1);
+    const setup = created[0] as NewDocumentSetup;
+    const mm = (pt: number) => Math.round((pt / 72) * 25.4 * 100) / 100;
+    expect(setup.pages).toBe(96);
+    expect(setup.facingPages).toBe(true);
+    expect(setup.columns).toBe(3);
+    expect(mm(setup.gutterPt)).toBe(6);
+    expect(mm(setup.margins.inside)).toBe(18);
+    expect(mm(setup.margins.outside)).toBe(18);
+    expect(mm(setup.widthPt)).toBe(210);
+    expect(
+      mm(
+        (setup.widthPt -
+          setup.margins.inside -
+          setup.margins.outside -
+          2 * setup.gutterPt) /
+          3,
+      ),
+    ).toBe(54);
+  });
+
   test("Create runs paged.file.new with the setup and is remembered for the next opening", async () => {
     covers("setting:paged.newDocument.v1");
     const { created } = mount();

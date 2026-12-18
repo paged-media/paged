@@ -182,6 +182,36 @@ describe("resolveDropIntent", () => {
   });
 });
 
+describe("the host's open permission (editor ADR 1253)", () => {
+  test("without File ▸ Open, a document, an import and a picture on no page are refused; a picture onto a page still places", () => {
+    const closed = { canOpen: false };
+    const doc = { name: "other.paged", type: "" };
+    for (const [files, target] of [
+      [[doc], PAGE],
+      [[doc], { kind: "empty" }],
+      [[{ name: "sheet.xlsx", type: "" }], PAGE],
+      [[png], { kind: "empty" }],
+      [[{ name: null, type: "" }], PAGE],
+    ] as const)
+      expect(
+        resolveDropIntent(input([...files], target as DropTarget, closed)),
+      ).toMatchObject({
+        intent: "reject",
+        reason: "This editor does not open files.",
+      });
+    expect(resolveDropIntent(input([png], PAGE, closed)).intent).toBe("place");
+    // Without Place either, a picture is not imported instead.
+    expect(
+      resolveDropIntent(
+        input([{ name: "art.psd", type: "" }], PAGE, {
+          canOpen: false,
+          canPlace: false,
+        }),
+      ).intent,
+    ).toBe("reject");
+  });
+});
+
 describe("revalidateDrop (UXI-DND-004)", () => {
   test("a drop on the document the drag saw stands", () => {
     expect(

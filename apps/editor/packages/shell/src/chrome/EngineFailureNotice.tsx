@@ -28,8 +28,13 @@
 // it asks the host to restart it (`setEngineRestart`, the embedding API's
 // `actions.restart`), and without that it only says what happened; the
 // host hears of the failure either way (the `engineFailure` event).
+//
+// The notice stays until the editor is started again, and names the last
+// recovery copy the journal confirmed (time and changes), or says plainly
+// that none could be confirmed (Direct Layout 13.25). Copy report puts what
+// happened on the clipboard for a support request.
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import { Button } from "../components/ui/button";
@@ -40,6 +45,7 @@ import {
   useEditorScope,
   type EditorScope,
 } from "../state/editor-scope";
+import { recoveryPoint } from "../state/recovery";
 import { ENGINE_FAILURE } from "./messages";
 
 const RESTART = scoped("engineRestart", () => ({
@@ -96,21 +102,89 @@ export function EngineFailureNotice() {
     () => engineRecovery(scope)?.kind ?? "none",
     () => "none" as const,
   );
+  const points = recoveryPoint(scope);
+  const point = useSyncExternalStore(
+    points.subscribe,
+    points.current,
+    points.current,
+  );
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   if (!failure) return null;
   const recovery =
     kind === "none" ? null : { kind, run: () => engineRecovery(scope)?.run() };
+  const time = (at: number) =>
+    new Date(at).toLocaleTimeString(strings.locale, {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+  const pointText =
+    point === "not-kept"
+      ? strings.t(ENGINE_FAILURE.notKept)
+      : point === "none"
+        ? strings.t(ENGINE_FAILURE.noPoint)
+        : strings.t(ENGINE_FAILURE.point, {
+            time: time(point.at),
+            changes: strings.t(ENGINE_FAILURE.changes, { count: point.edits }),
+          });
+  const copyReport = () => {
+    const report = [
+      strings.t(ENGINE_FAILURE.reportTitle),
+      strings.t(ENGINE_FAILURE.reportAt, {
+        time: new Date().toISOString(),
+      }),
+      strings.t(ENGINE_FAILURE.reportError, { message: failure.message }),
+      strings.t(ENGINE_FAILURE.reportRecovery, { point: pointText }),
+      strings.t(ENGINE_FAILURE.reportAgent, {
+        agent: typeof navigator === "undefined" ? "" : navigator.userAgent,
+      }),
+    ].join("\n");
+    const clipboard =
+      typeof navigator === "undefined" ? undefined : navigator.clipboard;
+    if (!clipboard) {
+      setCopy("failed");
+      return;
+    }
+    clipboard.writeText(report).then(
+      () => setCopy("copied"),
+      () => setCopy("failed"),
+    );
+  };
   return (
     <div role="alert" data-engine-failure="" style={noticeStyle}>
       <strong>{strings.t(ENGINE_FAILURE.title)}</strong>
       <span style={{ flex: 1 }}>
         {strings.t(
           recovery?.kind === "reload"
-            ? ENGINE_FAILURE.body
+            ? typeof point === "object"
+              ? ENGINE_FAILURE.body
+              : ENGINE_FAILURE.bodyNoCopy
             : recovery
               ? ENGINE_FAILURE.bodyRestart
               : ENGINE_FAILURE.bodyHost,
-        )}
+        )}{" "}
+        <span
+          data-engine-recovery-point={
+            typeof point === "object" ? "confirmed" : point
+          }
+        >
+          {pointText}
+        </span>
       </span>
+      <Button
+        size="sm"
+        variant="ghost"
+        data-engine-copy-report={copy}
+        onClick={copyReport}
+      >
+        {strings.t(
+          copy === "copied"
+            ? ENGINE_FAILURE.copied
+            : copy === "failed"
+              ? ENGINE_FAILURE.copyFailed
+              : ENGINE_FAILURE.copyReport,
+        )}
+      </Button>
       {recovery && (
         <Button
           size="sm"

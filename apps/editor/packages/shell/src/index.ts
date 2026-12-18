@@ -272,6 +272,24 @@ export {
   type TargetIdentity,
   type TargetRequest,
 } from "./state/target-identity";
+// What a style reaches and what a change of it moves (16.05, 16.06, 09.20,
+// 13.15): the one impact model of every shared-definition edit.
+// "Edit style…" as a review and its faces (16.05, 16.06, 09.20).
+export * from "./style-review";
+export {
+  createStyleImpactCheck,
+  describesNow,
+  reviewPages,
+  styleImpactOf,
+  type DocumentRevision,
+  type StyleChangeDraft,
+  type StyleImpact,
+  type StyleImpactCheck,
+  type StyleImpactCheckOptions,
+  type StyleImpactClient,
+  type StyleImpactRequest,
+  type StyleImpactState,
+} from "./state/style-impact";
 export {
   bindLocationCamera,
   locationText,
@@ -908,11 +926,14 @@ export {
   type WordedFeedback,
 } from "./state/operation-feedback";
 export { FeedbackToasts } from "./chrome/FeedbackToasts";
+export { useFeedbackWiring } from "./shell/wiring/useFeedbackWiring";
 export { setEngineRestart } from "./chrome/EngineFailureNotice";
 export {
+  lockRefusalOf,
   mutateReported,
   refusedMutationReport,
   setMutationReportSink,
+  type LockRefusal,
 } from "./state/mutate-reported";
 export {
   DialogErrorBoundary,
@@ -996,11 +1017,15 @@ export {
   purgeCheckpoints,
   recoveryAttached,
   recoveryOffers,
+  recoveryPoint,
   restoreCheckpoint,
   savedVersionOf,
   writeCheckpoint,
   type RecoveryAttachment,
+  type RecoveryClose,
   type RecoveryOffers,
+  type RecoveryPoint,
+  type RecoveryPointView,
   type SavedVersion,
 } from "./state/recovery";
 export {
@@ -1054,14 +1079,14 @@ export {
   buildExportPdfCommand,
   PAGED_FILE_EXPORT_PDF,
 } from "./state/commands/export-commands";
+export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
 export {
-  nextPdfRun,
   notifyExportPdfDialog,
-  onPdfExported,
   PDF_EXPORT_FEEDBACK_KEY,
-  type PdfExportFindings,
-  type PdfExportJob,
 } from "./chrome/export-pdf/dialog-events";
+// The check results (Direct Layout plan §3): layout, PDF and file claims,
+// each with its job, revision, run time and findings (checks.ts).
+export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
@@ -1682,9 +1707,11 @@ export {
   type FieldDraftStore,
 } from "./catalog/field-draft";
 export {
-  EXPLAIN_PROPERTY,
+  clearPropertyMutation,
+  lockOwnerOf,
   provenanceOf,
   usePropertyProvenance,
+  useResetProperty,
   withProvenance,
   type PropertyProvenance,
 } from "./catalog/property-provenance";
@@ -1738,20 +1765,51 @@ export { ObjectModelError, buildObjectAutomation } from "./demo";
 export * from "./actions";
 
 export {
+  canChooseSaveLocation,
   commitOpenedFile,
+  fileRevisionOf,
   getOpenFileHandle,
   importedSourceName,
   pendWriteBackHandle,
   pickPagedDestination,
+  savesToLibraryOnly,
+  setLibraryDestination,
   setOpenFileHandle,
   supportsFileHandles,
   writeBackToOpenFile,
+  writeToChosenFile,
   writeToOpenFile,
   type DestinationChoice,
+  type FileRevision,
   type OpenedFile,
   type WritableFileHandle,
+  type WriteBackOptions,
   type WriteBackResult,
+  type WriteFailureCode,
 } from "./state/open-file-handle";
+// Direct Layout 13.11 and 13.12 — Save a working copy and Couldn't update
+// file: the questions the save asks and the doors the app answers with.
+export {
+  askWorkingCopy,
+  closeFileConflict,
+  fileConflictOf,
+  currentFileConflict,
+  lastDownloadRequest,
+  noteDownloadRequested,
+  openFileConflict,
+  saveDoorsOf,
+  saveTargetOf,
+  setSaveDoors,
+  type FileConflict,
+  type SaveTarget,
+  type PendingWorkingCopy,
+  type SaveDoors,
+  type WorkingCopyAnswer,
+  type WorkingCopyPurpose,
+  type WorkingCopyRequest,
+} from "./state/save-dialogs";
+export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
+export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
 
 export {
   attachFileSource,
@@ -1915,11 +1973,15 @@ export {
 export {
   COMPACT_MAX_WIDTH_PX,
   TOUCH_TARGET_PX,
+  WIDTH_BAND_MIN_PX,
   isCompactWidth,
   touchTargetStyle,
   useCompactLayout,
   useEditorWidth,
   useTouchSized,
+  useWidthBand,
+  widthBand,
+  type WidthBand,
 } from "./state/compact";
 export {
   CHROME_FEATURES,

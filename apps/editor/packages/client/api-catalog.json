@@ -3,7 +3,7 @@
   "package": "@paged-media/client",
   "protocol": 92,
   "counts": {
-    "clientMembers": 128,
+    "clientMembers": 130,
     "wireKinds": 80,
     "exports": 104
   },
@@ -357,8 +357,8 @@
         {
           "name": "CanvasClient.inkAt",
           "kind": "method",
-          "signature": "async inkAt(pageId: PageId, point: [number, number]): Promise<InkAtReading | null>",
-          "summary": "Protocol 92 (engine ADR 1391) — the inks the press puts down at a page point: each plate's tint off the separations plate view, their total, and how much of the point the plates cannot measure."
+          "signature": "inkAt(pageId: PageId, at: [number, number]): Promise<InkAtReading | null>",
+          "summary": "v92 (engine ADR 1391): the inks at a page point, off the plate view."
         },
         {
           "name": "CanvasClient.elementGeometry",
@@ -401,6 +401,18 @@
           "kind": "property",
           "signature": "get editMark(): number",
           "summary": "How many replies that may have changed the document have arrived."
+        },
+        {
+          "name": "CanvasClient.editsSinceOpen",
+          "kind": "property",
+          "signature": "get editsSinceOpen(): number",
+          "summary": "The open document's revision as the editor counts it: the replies that may have changed it since it was opened (see {@link markSaved} for what counts)."
+        },
+        {
+          "name": "CanvasClient.unsavedEdits",
+          "kind": "property",
+          "signature": "get unsavedEdits(): number",
+          "summary": "Edits since the last save, or since the document was opened when it was never saved (the replace question names them, 13.14)."
         },
         {
           "name": "CanvasClient.documentRevision",

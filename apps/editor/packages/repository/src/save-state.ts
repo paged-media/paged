@@ -33,7 +33,9 @@
 //                embedding host, a server)
 //   synced       the target holds the bytes
 //   not-synced   the bytes are on this device but the target did not take
-//                them ("Saved locally · Not synced", with Retry)
+//                them ("Saved locally · Not synced", with Retry); it stays
+//                through later edits until a save reaches the target
+//                (Direct Layout 13.12, editor ADR 1203 amended 2026-12-17)
 //   failed       nothing was persisted (with the reason, and Retry)
 //   read-only    this editor cannot save this document
 //   recovered    restored from the recovery journal and not saved since:
@@ -64,6 +66,9 @@ export type SaveFailureCode =
   | "export-failed"
   | "host-refused"
   | "remote-failed"
+  /** The file changed on disk since this editor last read or wrote it
+   *  (Direct Layout 13.12): it is not written over. */
+  | "changed-on-disk"
   | "unknown";
 
 export interface SaveProblem {
@@ -105,6 +110,9 @@ export interface SaveRecord {
   readonly at: number;
   readonly where: readonly SaveDestination[];
   readonly notes: readonly SaveNote[];
+  /** The document's revision the bytes hold (the edits since it was
+   *  opened), when the save said; null otherwise. */
+  readonly revision: number | null;
 }
 
 export interface SaveState {
@@ -132,6 +140,7 @@ export interface SaveState {
   /** The save running now, if any. */
   readonly running: {
     readonly startedAt: number;
+    readonly revision: number | null;
     readonly where: readonly SaveDestination[];
     readonly notes: readonly SaveNote[];
     readonly syncing: SaveDestination | null;
@@ -150,7 +159,9 @@ export type SaveEvent =
   | { type: "read-only"; reason: string | null }
   /** A recovery checkpoint of this document was written (null: purged). */
   | { type: "checkpoint"; at: number | null }
-  | { type: "save-started"; at: number }
+  /** A save began; `revision` is the document's revision its bytes hold
+   *  (Direct Layout 13.12: the library's revision beside the file's). */
+  | { type: "save-started"; at: number; revision?: number | null }
   /** A step of the running save put the bytes at `destination`. */
   | { type: "stored"; destination: SaveDestination }
   /** The running save starts writing to its target. */
@@ -203,11 +214,13 @@ export function saveStateKind(s: Omit<SaveState, "kind">): SaveStateKind {
   // another document opens: an edit after it is still unsaved, and the
   // failure is why.
   if (s.failure) return "failed";
+  // The target did not take the last save (Direct Layout 13.12): it stays
+  // the state through later edits, which the target does not hold either,
+  // until a save reaches it. A failed write never reads as "editing", as
+  // though nothing had been tried.
+  if (s.saved && s.missed) return "not-synced";
   if (s.dirty) return "editing";
-  if (s.saved) {
-    if (s.missed) return "not-synced";
-    return s.saved.where.some(isTarget) ? "synced" : "saved-local";
-  }
+  if (s.saved) return s.saved.where.some(isTarget) ? "synced" : "saved-local";
   if (s.document.origin.kind === "recovered") return "recovered";
   return "new";
 }
@@ -241,7 +254,12 @@ function finish(
   return {
     ...s,
     running: null,
-    saved: { at, where: run.where, notes: run.notes },
+    saved: {
+      at,
+      where: run.where,
+      notes: run.notes,
+      revision: run.revision,
+    },
     failure: null,
     // Stored somewhere but the target was missed (or the run threw after
     // the local step): saved locally, not synced.
@@ -277,6 +295,7 @@ export function reduceSaveState(state: SaveState, event: SaveEvent): SaveState {
         ...s,
         running: {
           startedAt: event.at,
+          revision: event.revision ?? null,
           where: [],
           notes: [],
           syncing: null,

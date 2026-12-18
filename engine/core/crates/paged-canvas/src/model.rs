@@ -29,6 +29,9 @@
 /// ADR 132 — `Mutation::Set` resolution and the property read twin.
 #[path = "virtual_set.rs"]
 pub mod virtual_set;
+// Engine ADR 1389 — `ClearProperty`, beside the `Set` it resolves to.
+#[path = "virtual_set/clear.rs"]
+mod virtual_set_clear;
 /// Engine ADR 1022 — Word's fields, cross-references, tables of contents.
 #[path = "word_structure.rs"]
 pub(crate) mod word_structure;

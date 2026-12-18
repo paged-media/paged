@@ -21,7 +21,10 @@
 //   · `StatusLine` is the line itself: one tone (ok, warn, error, info)
 //     from the kit's status tokens, `role="status"` so assistive tech
 //     reads it when it changes.
-//   · `Refusal` is the error line a panel shows under its header.
+//   · `Refusal` is the error a panel shows under its header: what was
+//     refused and why, that nothing changed, the remedy, and the technical
+//     words behind Details (Direct Layout 11.33). A panel shows its OWN
+//     refusal: the one its action got, in the editor that acted.
 //   · `useActionFeedback` runs a panel action and keeps its refusal on
 //     screen: a command that refuses says why through `host.log.warn`,
 //     and a panel that left it there showed nothing where the user looks.
@@ -29,8 +32,16 @@
 import type { BundleHost } from "@paged-media/plugin-api";
 import * as React from "react";
 
+import { defineMessages, useStrings } from "@paged-media/strings";
+
 import { refusalText } from "./text";
 import { color, font, status, type Tone } from "./tokens";
+
+export const REFUSAL = defineMessages("refusal", {
+  unchanged: "Nothing changed.",
+  details: "Details",
+  dismiss: "Dismiss",
+});
 
 /** A computed attribute name as props (the compiler does not lower a
  *  computed key inside a component). */
@@ -74,18 +85,124 @@ export function StatusLine(props: {
   );
 }
 
-/** The refusal line a panel shows under its header. */
+/** A refusal's way out: a button that runs it. */
+export interface RefusalRemedy {
+  label: string;
+  run: () => void;
+}
+
+/**
+ * The refusal a panel shows under its header. `text` says what was refused
+ * and why ("Could not move the frame: the Artwork layer is locked.");
+ * `unchanged` adds that nothing changed; `remedy` is the way out, as a
+ * button; `details` holds the technical words (an engine message) behind
+ * a Details disclosure, never in the sentence; `onDismiss` offers Dismiss.
+ * With `text` alone it is the one error line it always was.
+ */
 export function Refusal(props: {
   text: string | null;
   attr?: string;
+  unchanged?: boolean;
+  remedy?: RefusalRemedy | null;
+  details?: string | null;
+  onDismiss?: (() => void) | null;
 }): React.ReactElement | null {
+  const strings = useStrings();
+  const [open, setOpen] = React.useState(false);
   if (props.text === null) return null;
+  const details = props.details ? props.details : null;
+  const remedy = props.remedy ?? null;
+  const dismiss = props.onDismiss ?? null;
+  const structured =
+    props.unchanged === true ||
+    remedy !== null ||
+    details !== null ||
+    dismiss !== null;
+  if (!structured)
+    return (
+      <StatusLine tone="error" attr={props.attr ?? "data-panel-refusal"}>
+        {props.text}
+      </StatusLine>
+    );
   return (
     <StatusLine tone="error" attr={props.attr ?? "data-panel-refusal"}>
-      {props.text}
+      <span data-refusal-what="" style={{ display: "block" }}>
+        {props.text}
+      </span>
+      {props.unchanged === true ? (
+        <span data-refusal-unchanged="" style={{ display: "block" }}>
+          {strings.t(REFUSAL.unchanged)}
+        </span>
+      ) : null}
+      {remedy !== null || details !== null || dismiss !== null ? (
+        <span style={refusalActions}>
+          {remedy !== null ? (
+            <button
+              type="button"
+              data-refusal-remedy=""
+              style={refusalButton}
+              onClick={() => remedy.run()}
+            >
+              {remedy.label}
+            </button>
+          ) : null}
+          {details !== null ? (
+            <button
+              type="button"
+              data-refusal-details-toggle=""
+              aria-expanded={open}
+              style={{ ...refusalButton, color: color.mutedFg }}
+              onClick={() => setOpen((o) => !o)}
+            >
+              {strings.t(REFUSAL.details)}
+            </button>
+          ) : null}
+          {dismiss !== null ? (
+            <button
+              type="button"
+              data-refusal-dismiss=""
+              style={{ ...refusalButton, color: color.mutedFg }}
+              onClick={() => dismiss()}
+            >
+              {strings.t(REFUSAL.dismiss)}
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+      {open && details !== null ? (
+        <pre data-refusal-details="" style={refusalDetails}>
+          {details}
+        </pre>
+      ) : null}
     </StatusLine>
   );
 }
+
+const refusalActions: React.CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: 10,
+  marginTop: 2,
+};
+
+const refusalButton: React.CSSProperties = {
+  border: "none",
+  background: "transparent",
+  padding: 0,
+  font: "inherit",
+  fontWeight: 600,
+  color: color.primary,
+  cursor: "pointer",
+};
+
+const refusalDetails: React.CSSProperties = {
+  margin: "4px 0 0",
+  maxHeight: 120,
+  overflow: "auto",
+  whiteSpace: "pre-wrap",
+  font: `11px/1.4 ${font.mono}`,
+  color: color.mutedFg,
+};
 
 // ------------------------------------------------------------ the log tap
 
@@ -147,9 +264,11 @@ async function firstWarning(
 /**
  * Run panel actions and keep the last refusal on screen. `run(work)`
  * clears the previous message, runs the work, and shows the first warning
- * it logged (or the error it threw) as a sentence until the next action.
+ * it logged (or the error it threw) as a sentence until the next action;
+ * `details` keeps that warning's own words, for the Refusal's Details.
  * `after` runs once the work settled (the panel's reload). `source` names
- * the panel in the log line a thrown error leaves.
+ * the panel in the log line a thrown error leaves. The refusal is this
+ * panel's, in this editor: another editor's warnings go to its own host.
  */
 export function useActionFeedback(
   host: BundleHost,
@@ -157,9 +276,13 @@ export function useActionFeedback(
   source = "panel",
 ): {
   refusal: string | null;
+  details: string | null;
   run: (work: () => Promise<unknown>) => Promise<void>;
 } {
-  const [refusal, setRefusal] = React.useState<string | null>(null);
+  const [said, setSaid] = React.useState<{
+    refusal: string;
+    details: string;
+  } | null>(null);
   const mounted = React.useRef(true);
   React.useEffect(() => {
     mounted.current = true;
@@ -170,12 +293,17 @@ export function useActionFeedback(
   // eslint-disable-next-line no-restricted-syntax -- a hook's result: callers may compare it (ADR 229)
   const run = React.useCallback(
     async (work: () => Promise<unknown>) => {
-      setRefusal(null);
+      setSaid(null);
       const first = await firstWarning(host, source, work);
-      if (mounted.current && first !== null) setRefusal(refusalText(first));
+      if (mounted.current && first !== null)
+        setSaid({ refusal: refusalText(first), details: first });
       after();
     },
     [host, after, source],
   );
-  return { refusal, run };
+  return {
+    refusal: said?.refusal ?? null,
+    details: said?.details ?? null,
+    run,
+  };
 }

@@ -815,15 +815,9 @@ export class CanvasClient {
     return readsImpl.styleImpact(this, this.core, query);
   }
 
-  /** Protocol 92 (engine ADR 1391) — the inks the press puts down at a page
-   *  point: each plate's tint off the separations plate view, their total,
-   *  and how much of the point the plates cannot measure. `null` for an
-   *  unknown page. A read. */
-  async inkAt(
-    pageId: PageId,
-    point: [number, number],
-  ): Promise<InkAtReading | null> {
-    return readsImpl.inkAt(this, pageId, point);
+  /** v92 (engine ADR 1391): the inks at a page point, off the plate view. */
+  inkAt(pageId: PageId, at: [number, number]): Promise<InkAtReading | null> {
+    return readsImpl.inkAt(this, pageId, at);
   }
 
   /**
@@ -907,6 +901,25 @@ export class CanvasClient {
    */
   get editMark(): number {
     return this.core.editCount;
+  }
+
+  /**
+   * The open document's revision as the editor counts it: the replies
+   * that may have changed it since it was opened (see {@link markSaved}
+   * for what counts). The save dialogs name the revision a library
+   * version and a file hold, and the edits between them (Direct Layout
+   * 13.12).
+   */
+  get editsSinceOpen(): number {
+    return this.core.editCount - this.core.openedAtEdit;
+  }
+
+  /** Edits since the last save, or since the document was opened when it
+   *  was never saved (the replace question names them, 13.14). */
+  get unsavedEdits(): number {
+    return (
+      this.core.editCount - (this.core.savedAtEdit ?? this.core.openedAtEdit)
+    );
   }
 
   /**

@@ -23,6 +23,8 @@
 // (`isEditorError`), not `instanceof`: the package's entry and the editor it
 // loads, and an editor in a frame, each make their own.
 
+import type { TemplateFieldProblem } from "@paged-media/client";
+
 /** Why `createEditor` (or `connectEditor`) refused. */
 export type EditorErrorCode =
   | "notCrossOriginIsolated"
@@ -33,12 +35,25 @@ export type EditorErrorCode =
   | "unknownSample"
   /** `config.profile` extends no preset, or its chain returns to itself
    *  (editor ADR 274, amendment of 2026-12-17). */
-  | "unknownProfile";
+  | "unknownProfile"
+  /** A job's initial values were refused (editor ADR 1253): the editor
+   *  does not signal ready for it. `problems` names each field. */
+  | "invalidValues"
+  /** A job's document did not open (editor ADR 1253); the active job, if
+   *  any, stays. */
+  | "documentRejected"
+  /** A host action did not answer in time (editor ADR 1253). */
+  | "hostTimeout"
+  /** The session may not do this: the host or the profile forbids it
+   *  (editor ADR 1253, the one permission check). */
+  | "notPermitted";
 
 /** An error the embedding API refuses with. */
 export interface EditorError extends Error {
   readonly name: "EditorError";
   readonly code: EditorErrorCode;
+  /** `invalidValues`: the fields refused, and why. */
+  readonly problems?: readonly TemplateFieldProblem[];
 }
 
 const CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
@@ -46,19 +61,26 @@ const CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   "unknownSeed",
   "unknownSample",
   "unknownProfile",
+  "invalidValues",
+  "documentRejected",
+  "hostTimeout",
+  "notPermitted",
 ]);
 
 /** An `EditorError` with this code and message. */
 export function editorError(
   code: EditorErrorCode,
   message: string,
+  problems?: readonly TemplateFieldProblem[],
 ): EditorError {
   const error = new Error(message) as Error & {
     name: string;
     code: EditorErrorCode;
+    problems?: readonly TemplateFieldProblem[];
   };
   error.name = "EditorError";
   error.code = code;
+  if (problems) error.problems = problems;
   return error as EditorError;
 }
 
@@ -170,4 +192,38 @@ export function unknownProfile(
     "unknownProfile",
     `${lead}${hint} Nothing was mounted. The presets: ${known.join(", ")}.`,
   );
+}
+
+/** The refusal of a job's initial values: no `ready` for that job. */
+export function invalidValues(
+  jobId: string,
+  problems: readonly TemplateFieldProblem[],
+): EditorError {
+  const named = problems.map((p) => `${p.name}: ${p.problem}`).join("; ");
+  return editorError(
+    "invalidValues",
+    `Job "${jobId}" was not started: the template refused its values (${named}).`,
+    problems,
+  );
+}
+
+/** The refusal of a job whose document did not open. */
+export function documentRejected(jobId: string, why: string): EditorError {
+  return editorError(
+    "documentRejected",
+    `Job "${jobId}" was not started: its document did not open (${why}).`,
+  );
+}
+
+/** A host action that did not answer within `ms`. */
+export function hostTimeout(action: string, ms: number): EditorError {
+  return editorError(
+    "hostTimeout",
+    `The host's ${action} did not answer within ${ms} ms.`,
+  );
+}
+
+/** What the session may not do, and why. */
+export function notPermitted(what: string, reason: string): EditorError {
+  return editorError("notPermitted", `${what} is not permitted: ${reason}`);
 }

@@ -68,6 +68,13 @@ export interface PublicationIssue {
   element?: ElementId;
   /** The item's box on its page, page-local points `[x, y, w, h]`. */
   box?: readonly [number, number, number, number];
+  /** The checks that report it (the brief's 21.06): the live layout
+   *  reads, the PDF check of the output job, or both under one issue —
+   *  matched by kind of cause and the item it is about. */
+  sources?: readonly ("layout" | "pdf")[];
+  /** The PDF check's report of it no longer describes the document or the
+   *  job (Changed since check): the job needs a recheck. */
+  recheck?: boolean;
 }
 
 export interface IssuesSnapshot {

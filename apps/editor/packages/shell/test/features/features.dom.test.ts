@@ -32,6 +32,26 @@ import { entryApplies } from "../../src/registries/types";
 import { createFeatureStore } from "../../src/state/features";
 
 describe("createFeatureStore", () => {
+  test("a denial is a ceiling: no rule before or after lifts it, a glob covers a family (editor ADR 1253)", () => {
+    const f = createFeatureStore();
+    let changes = 0;
+    f.onChange(() => (changes += 1));
+    f.enable("command:paged.file.exportPdf");
+    f.deny?.(["command:paged.file.export*"]);
+    f.enable("command:paged.file.exportPdf");
+    f.set("command:paged.file.exportSvgPage", () => true);
+    expect(f.allows("command", "paged.file.exportPdf")).toBe(false);
+    expect(f.allows("command", "paged.file.exportSvgPage")).toBe(false);
+    expect(f.allows("command", "paged.file.openIdml")).toBe(true);
+    // A denial given twice is one.
+    f.deny?.("command:paged.file.export*");
+    expect(f.denials?.()).toEqual(["command:paged.file.export*"]);
+    expect(changes).toBe(4);
+    // `reset` removes rules, never a denial.
+    f.reset("command:paged.file.exportPdf");
+    expect(f.allows("command", "paged.file.exportPdf")).toBe(false);
+  });
+
   test("everything is on until a rule says otherwise", () => {
     const f = createFeatureStore();
     expect(f.isEnabled("command:paged.object.lock")).toBe(true);
