@@ -34,6 +34,7 @@ import { useRef, useState } from "react";
 
 import { useCanvasClient } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { Checkbox } from "@paged-media/panel-kit";
 
 import { parseLine, type ParsedCommand } from "../../repl/parser";
 
@@ -125,18 +126,17 @@ export function ReplPanel(_: PanelProps) {
       data-repl-read-only={readOnly ? "true" : "false"}
     >
       <div className="flex items-center gap-2 px-2 py-1 border-b border-input font-sans text-xs text-muted-foreground">
-        <label
-          className="flex items-center gap-1"
-          title={strings.t(M.readOnlyTitle)}
-        >
-          <input
-            type="checkbox"
-            checked={readOnly}
-            onChange={(e) => setReadOnly(e.target.checked)}
-            data-repl-read-only-toggle
-          />
-          {strings.t(M.readOnly)}
-        </label>
+        <Checkbox
+          checked={readOnly}
+          onChange={setReadOnly}
+          label={strings.t(M.readOnly)}
+          inputProps={
+            {
+              title: strings.t(M.readOnlyTitle),
+              "data-repl-read-only-toggle": "",
+            } as React.InputHTMLAttributes<HTMLInputElement>
+          }
+        />
         <span className="flex-1" />
         <span data-repl-session>{strings.t(M.session)}</span>
       </div>

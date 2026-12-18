@@ -203,19 +203,30 @@ describe("Navigator: the panel", () => {
     const start = h.paged.camera.camera;
     const view = q(h, "[data-navigator-view]");
     expect(view.tabIndex).toBe(0);
-    let reached = 0;
-    const outer = (e: KeyboardEvent) => {
-      if (e.key.startsWith("Arrow")) reached++;
+    // Each arrow is taken: its default prevented and its propagation
+    // stopped, so the editor's key listeners (on the document, where the
+    // canvas nudges a selection) never see it.
+    const press = async (key: string, shiftKey = false) => {
+      const ev = new KeyboardEvent("keydown", {
+        key,
+        shiftKey,
+        bubbles: true,
+        cancelable: true,
+      });
+      let stopped = false;
+      const stop = ev.stopPropagation.bind(ev);
+      ev.stopPropagation = () => {
+        stopped = true;
+        stop();
+      };
+      await h.act(() => view.dispatchEvent(ev));
+      return stopped && ev.defaultPrevented;
     };
-    document.addEventListener("keydown", outer);
+    const taken: boolean[] = [];
     for (const key of ["ArrowRight", "ArrowRight", "ArrowDown"])
-      await h.act(() => fireEvent.keyDown(view, { key }));
-    await h.act(() =>
-      fireEvent.keyDown(view, { key: "ArrowLeft", shiftKey: true }),
-    );
-    document.removeEventListener("keydown", outer);
-    // Nothing past the rectangle saw the arrows (no nudge of a selection).
-    expect(reached).toBe(0);
+      taken.push(await press(key));
+    taken.push(await press("ArrowLeft", true));
+    expect(taken).toEqual([true, true, true, true]);
     const now = h.paged.camera.camera;
     expect(now.scale).toBe(4);
     expect(now.tx).toBeCloseTo(start.tx - 0.2 * VIEW[0] + 0.5 * VIEW[0]);
