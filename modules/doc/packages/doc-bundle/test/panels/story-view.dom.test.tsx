@@ -208,14 +208,13 @@ describe("story map panel", () => {
           onDidChange: () => () => {},
           goToFrame: (f) => went.push(f),
           openStory: (id) => opened.push(id),
-          pageLabel: (i) => String(i + 1),
         }}
       />,
     );
     await settle();
     expect(
       r.container.querySelector("[data-story-map-summary]")!.textContent,
-    ).toBe("3 stories · 1 overset · 1 not placed");
+    ).toBe("1 story needs space · 1 not placed");
     const rows = [...r.container.querySelectorAll("[data-story-map-story]")];
     expect(rows.map((x) => x.getAttribute("data-story-map-story"))).toEqual([
       "b",
@@ -226,7 +225,23 @@ describe("story map panel", () => {
     expect(went.map((f) => f.frameId)).toEqual(["fb2"]);
     fireEvent.click(r.container.querySelector('[data-story-map-overset="b"]')!);
     expect(went.map((f) => f.frameId)).toEqual(["fb2", "fb2"]);
+    // The folio stands in for a page without a printed name.
+    expect(
+      r.container.querySelector('[data-story-map-frame="fb2"]')!.textContent,
+    ).toBe("Frame 2 · Last frame · p. 2");
     expect(r.container.querySelector("[data-story-map-loose]")).not.toBeNull();
+    // Unplaced lists the stories in no frame.
+    fireEvent.click(
+      r.container.querySelector('[data-story-map-filter="unplaced"]')!,
+    );
+    expect(
+      [...r.container.querySelectorAll("[data-story-map-story]")].map((x) =>
+        x.getAttribute("data-story-map-story"),
+      ),
+    ).toEqual(["c"]);
+    fireEvent.click(
+      r.container.querySelector('[data-story-map-filter="all"]')!,
+    );
     fireEvent.click(r.container.querySelector('[data-story-map-open="a"]')!);
     expect(opened).toEqual(["a"]);
   });

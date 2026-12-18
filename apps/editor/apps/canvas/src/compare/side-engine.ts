@@ -42,6 +42,12 @@ export function setSideEngineFactory(
   scope.get(FACTORY).set(make);
 }
 
+/** Whether this editor can make a second engine (asked before the work
+ *  of exporting a copy for one). */
+export function hasSideEngine(scope: EditorScope): boolean {
+  return scope.get(FACTORY).get() !== null;
+}
+
 /** A document open in a second engine, read-only by construction. */
 export interface SideDocument {
   client: CanvasClient;

@@ -52,14 +52,20 @@ const stop = (position: number, more: Partial<Stop> = {}): Stop => ({
 const mount = () =>
   mountPanel(TabsPanel, { id: "paged.tabs", scene: richScene });
 
-/** The caret the tests edit from, and the write it produces. */
+/** The caret the tests edit from (in the first paragraph), and the write
+ *  it produces: the caret's story range names its paragraph. */
 const CARET = 2;
 const write = (h: H, stops: Stop[]) => ({
   op: "setElementProperty",
   args: {
     elementId: {
       kind: "storyRange",
-      id: { story_id: h.scene.storyId, start: CARET, end: CARET },
+      id: {
+        story_id: h.scene.storyId,
+        start: CARET,
+        end: CARET,
+        paragraph: 0,
+      },
     },
     path: "paragraphTabStops",
     value: { type: "tabStops", value: stops },

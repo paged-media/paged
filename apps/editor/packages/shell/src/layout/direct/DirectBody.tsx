@@ -23,7 +23,7 @@
 //
 //   header             48 px   brand · menus · search · workspace · Export
 //   document row       36 px   tabs · document › page › selection · save · Undo Redo · Proof
-//   bar                         the context toolbar (the control bar's place)
+//   bar                         the control bar (editor ADR 1254)
 //   tool rail │ left dock │ canvas │ right dock
 //               ~246 px               ~314 px
 //   shelf              40 px   drawers · page · Fit · zoom · full screen · All panels
@@ -45,6 +45,7 @@ import {
   useFocusWorkspace,
 } from "../../cockpit/focus-workspace";
 import { ContextToolbar } from "../../chrome/ContextToolbar";
+import { ControlBar } from "../../chrome/control-bar/ControlBar";
 import { RailFillStroke } from "../../chrome/FillStrokeCluster";
 import { ActionsBar } from "../../chrome/RegionItems";
 import { ScreenModeSelector } from "../../chrome/ScreenModeSelector";
@@ -52,6 +53,7 @@ import { SoftProofToggle } from "../../chrome/SoftProofToggle";
 import { ToolRail } from "../../chrome/rail/ToolRail";
 import { useChromeRegions } from "../../state/chrome-regions";
 import { useCompactLayout } from "../../state/compact";
+import { useOptionalEditContextStack } from "../../state/edit-context-stack";
 import { useEditorScope } from "../../state/editor-scope";
 import { useOptionalPaged } from "../../state/paged-editor";
 import type { ShellBodyProps } from "../shell-body";
@@ -70,6 +72,15 @@ import { useFocusRegions, type FocusRegions } from "./focus-regions";
 import { Shelf } from "./Shelf";
 import { WorkspaceDialogs } from "./WorkspaceDialogs";
 import { useWorkspaceChooserRows } from "./workspace-chooser-menu";
+
+/** The bar region (editor ADR 1254): the Direct Layout control bar. While
+ *  a module's edit context is entered the context toolbar keeps the
+ *  region: its segment holds the tool in hand and its options, which have
+ *  not moved onto the bar yet. */
+function DirectBar({ paged }: { paged: unknown }) {
+  const entered = useOptionalEditContextStack()?.active ?? null;
+  return entered ? <ContextToolbar paged={paged} /> : <ControlBar />;
+}
 
 export function DirectBody({
   onFile,
@@ -139,7 +150,7 @@ export function DirectBody({
               display: shows("contextToolbar") ? undefined : "none",
             }}
           >
-            <ContextToolbar paged={paged} />
+            <DirectBar paged={paged} />
           </div>
         )}
 

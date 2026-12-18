@@ -28,8 +28,11 @@
 // New style makes a style and assigns nothing. The fake disabled
 // applied-style select, the fixed "Footer · notes" row and the part chips
 // are gone (ADR 1248, DL-D6). A preview with the table's own cell content
-// and the choice of which local exceptions survive wait for the engine's
-// read of per-cell overrides.
+// waits: the engine's table read names no cell text.
+//
+// Amended 2026-12-18 (Direct Layout 16.07): with protocol 92's table read
+// the panel assigns a style to several tables at once and lists their
+// local exceptions (`table-style-apply`): one batch, one undo step.
 
 import {
   displayName,
@@ -45,6 +48,7 @@ import { useAddressOfElement } from "../../document/object-model";
 import { CoreCommandButton } from "../../commands/core-command-dialog";
 import { StyleOptionsButton } from "./style-options-panel";
 import { StylesBrowserTabs } from "./styles-browser";
+import { TableStyleApply } from "./table-style-apply";
 
 const M = defineMessages("app.tableStylesPanel", {
   loading: "Loading table styles…",
@@ -160,6 +164,12 @@ export function TableStylesPanel() {
             </div>
           )}
         </section>
+        {items && items.length > 0 ? (
+          <TableStyleApply
+            styles={items}
+            selectedTable={cell ? cell.tableId : null}
+          />
+        ) : null}
         {read.error !== null ? (
           <LoadFailed
             message={strings.t(M.readFailed)}

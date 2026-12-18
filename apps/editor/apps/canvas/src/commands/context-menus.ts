@@ -32,8 +32,8 @@
 // does not register (a profile without it, a module not loaded) leaves its
 // row out. A row whose command needs engine support that does not exist
 // yet is not offered (ADR 249 as amended): Select › row, column or table.
-// Remove picture stands greyed in the picture's menu with its reason
-// (ADR 249, amendment of 2026-12-18). The verbs every object answers (ADR 1242) stay a group of each
+// Remove picture waits for an engine operation that empties a frame and is
+// not offered (ADR 249, amended 2026-12-18). The verbs every object answers (ADR 1242) stay a group of each
 // object menu. A module's own rows join through the reserved
 // `Context/<target>/…` menu routes.
 
@@ -71,7 +71,6 @@ import { PAGED_EDIT_SELECT_ALL } from "./select-all";
 import { VERB_MENU_ROWS } from "./verb-commands";
 import type { CellStyleChoice, StyleChoice } from "./target-commands";
 import { PAGED_OBJECT_ADD_CONSTRAINT } from "../constraints/add-constraint";
-import { OPEN_IN_IMAGE_EDITOR_COMMAND_ID } from "../panels/appearance/image-editor-command";
 
 const M = defineMessages("app.contextMenus", {
   character: "Character",
@@ -174,15 +173,18 @@ const ARRANGE = [
   PAGED_OBJECT_SEND_TO_BACK,
 ];
 
-/** 08.14 — a frame holding a placed picture. */
+/** 08.14 — a frame holding a placed picture: the picture (its fit, crop,
+ *  file, pixels), the frame (its path, wrap, adjustments, link), the frame
+ *  as an object, and Delete frame. Remove picture, which would keep the
+ *  frame empty, waits for an engine operation (target-commands/picture.ts). */
 function pictureRows(): Row[] {
   return [
     ...VERB_MENU_ROWS,
-    row("paged.picture.fitImage", "fit"),
-    row("paged.picture.fillFrame", "fit"),
-    row("paged.picture.crop", "fit"),
+    row("paged.picture.fitImage", "picture"),
+    row("paged.picture.fillFrame", "picture"),
+    row("paged.picture.crop", "picture"),
     row("paged.picture.replace", "picture"),
-    row(OPEN_IN_IMAGE_EDITOR_COMMAND_ID, "picture"),
+    row("paged.picture.editImage", "picture"),
     row("paged.picture.explain", "picture"),
     row("paged.object.editFramePath", "frame"),
     row(PANEL("paged.text-wrap"), "frame", { label: t(M.textWrap) }),
@@ -190,12 +192,10 @@ function pictureRows(): Row[] {
       label: t(M.pictureAdjustments),
     }),
     row("paged.links.showInLinks", "frame"),
-    row(PAGED_EDIT_CUT, "clipboard"),
-    row(PAGED_EDIT_COPY, "clipboard"),
-    ...ARRANGE.map((c) => row(c, "arrange", { submenu: t(M.arrange) })),
-    row(PAGED_OBJECT_LOCK, "lock", { label: t(M.lockFrame) }),
-    // Greyed with its reason: no operation empties a frame yet.
-    row("paged.picture.remove", "delete"),
+    row(PAGED_EDIT_CUT, "object"),
+    row(PAGED_EDIT_COPY, "object"),
+    ...ARRANGE.map((c) => row(c, "object", { submenu: t(M.arrange) })),
+    row(PAGED_OBJECT_LOCK, "object", { label: t(M.lockFrame) }),
     row(PAGED_OBJECT_DELETE, "delete", { label: t(M.deleteFrame) }),
   ];
 }

@@ -72,6 +72,7 @@ defineMessages("menu", {
   "Picture adjustments…": "Picture adjustments…",
   Settings: "Settings",
   "Models…": "Models…",
+  // A former segment: search reads Object ▸ Generate image… through it.
   "Generate image…": "Generate image…",
 });
 
@@ -131,8 +132,10 @@ export const COCKPIT_MENU_SEAMS: RouteContribution[] = [
   panel("paged.appearance"),
   // Engine ADR 1037 — the placed picture's filter stack.
   panel("paged.picture-adjustments"),
-  // Editor ADR 313 — Generate Image: a prompt fills any image frame.
-  panel("paged.generate-image"),
+  // Editor ADR 313 — Generate Image (a prompt fills any image frame) is
+  // Image ▸ Generate ▸ Generate image… now, the image module's row, which
+  // opens this panel outside the image (the brief's chapter 33); Window ▸
+  // Objects and images keeps it.
   // ── Edit ▸ Settings ── editor ADR 290: the ML service's models. The
   //    brief's 08.02 adds the quick controls, the shortcut directory and
   //    the publication's setup (a second route to each panel).

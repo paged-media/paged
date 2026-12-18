@@ -1,0 +1,83 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// The words of the Direct Layout control bar (editor ADR 1254), next to
+// the bar: only its modules read them, and they load on demand.
+
+import { defineMessages } from "@paged-media/strings";
+
+export const CONTROL_BAR = defineMessages("shell.controlBar", {
+  label: "Control bar",
+  more: "More",
+  moreCount: "More · {count}",
+  moreTitle: "More controls",
+  findControl: "Find a control",
+  noMatch: "No control matches",
+  customize: "Customize",
+  customizeTitle: "Customize the toolbar",
+  when: "When · {context}",
+  visible: "Visible on the bar",
+  moveUp: "Move {name} up",
+  moveDown: "Move {name} down",
+  pin: "Pin",
+  pinName: "Pin {name}",
+  unpin: "Unpin {name}",
+  pinNote: "Pinning a control adds it without applying it.",
+  resetBar: "Reset {context} bar",
+  done: "Done",
+  detail: "Open {name} in full",
+  reset: "Reset {name}",
+  resetUnavailable:
+    "Reset needs the engine's clearProperty (protocol 91); this engine does not offer it",
+  failed: "These controls stopped working; the document is unchanged",
+  reload: "Reload controls",
+  unavailable: "Controls unavailable",
+  retained: "Edits kept",
+  retainedTitle:
+    "What you did in {context} is still there; reloading the controls changes nothing in it",
+  reviewChanges: "Review changes",
+  reviewChangesTitle:
+    "Leave {context}: its changes are kept, or you are asked what to do with them first",
+  targetFrame: "Frame",
+  targetText: "Text",
+  targetLevel: "Edit the frame or its text",
+  targetWords: "{name} · {count, plural, one {# word} other {# words}}",
+  targetCaret: "{name} · insertion point",
+  targetObjects: "{count} objects",
+  targetDocument: "Document",
+  targetNone: "No document",
+  targetOpening: "Opening",
+  textName: "Text",
+  kindTextFrame: "Text frame",
+  kindRectangle: "Rectangle",
+  kindOval: "Ellipse",
+  kindPolygon: "Polygon",
+  kindLine: "Line",
+  kindGroup: "Group",
+  kindImage: "Image",
+  ctxEmpty: "No document",
+  ctxOpening: "Opening",
+  ctxDocument: "Nothing selected",
+  ctxObject: "Objects",
+  ctxLocked: "Locked objects",
+  ctxText: "Text",
+  ctxCell: "Table cell",
+  ctxLoaded: "Placing",
+  ctxTool: "Tool",
+});

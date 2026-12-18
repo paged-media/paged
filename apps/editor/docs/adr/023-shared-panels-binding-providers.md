@@ -543,3 +543,13 @@ The document map hosts the same view (its Layers view, [ADR 1213](1213-page-lens
 so two can be mounted at once: the `paged.layers.*` commands are registered while either is and
 act through the one last used, so a delete that asks asks where it was chosen.
 Claimed by DL-15.06 in `test/panels/layers-panel.dom.test.tsx`.
+
+## Amendment (2026-12-18): the rail's fill and stroke name their destination too
+
+Amended 2026-12-18 by the Direct Layout decisions, see [ADR 1248](1248-direct-layout-decisions.md)
+(the brief's §32, No target: "Creating defaults must be an explicit scope. Never edit the last
+selected object"). The rail's fill and stroke (`chrome/FillStrokeCluster.tsx`) follow the
+destination rule of the amendment above: with nothing selected, D, swap and a pick write nothing
+until "New object default" is chosen, and that choice ends at the next selection. Tests:
+`apps/canvas/test/states/standing-no-target.dom.test.tsx` (`DL-S-no-target`) and
+`packages/shell/test/commands/fill-stroke-commands.dom.test.tsx`.

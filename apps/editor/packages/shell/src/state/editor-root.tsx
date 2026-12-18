@@ -37,6 +37,14 @@
 // So a host's own inputs and shortcuts stay the host's. The root takes
 // focus (`tabIndex=-1`), so a host can hand the keyboard to it with
 // `root.focus()`.
+//
+// A key pressed while an input method composes text (`isComposingKey`) is
+// the input method's: Enter completes the composition, and no editor
+// shortcut or document command hears its keydown (the Direct Layout
+// brief's ch32 Composition state). The composition events themselves, and
+// the key-ups, still reach the listeners that ask for them, and a listener
+// that answers composing keys itself (the Escape arbiter's "ime" tier) asks
+// for them with `hearComposition`.
 
 import {
   createContext,
@@ -55,6 +63,7 @@ import {
   useScoped,
   type EditorScope,
 } from "./editor-scope";
+import { isComposingKey } from "../focus/key-ownership";
 import { useOptionalTheme } from "./theme-context";
 import { useDensity } from "./density";
 import { useContrast } from "./contrast";
@@ -111,18 +120,27 @@ export function isActiveEditor(root: HTMLElement | null): boolean {
   return root === null || active === null || active === root;
 }
 
+/** How an editor key listener listens: the DOM's options, and whether it
+ *  hears the keydowns of an input method's composition too. */
+export type EditorKeyOptions =
+  boolean | (AddEventListenerOptions & { hearComposition?: boolean });
+
 /** Listen on the window for `type` events meant for `scope`'s editor;
  *  returns the unlisten. */
 export function listenForEditorKeys<K extends keyof WindowEventMap>(
   scope: EditorScope,
   type: K,
   listener: (event: WindowEventMap[K]) => void,
-  options?: boolean | AddEventListenerOptions,
+  options?: EditorKeyOptions,
   /** Where the listener sits: the window (default) or the document, as the
    *  listener always did, so its order against the others is kept. */
   on: Window | Document = window,
 ): () => void {
+  const composingMatters =
+    (type === "keydown" || type === "keypress") &&
+    !(typeof options === "object" && options.hearComposition === true);
   const filtered = (event: Event) => {
+    if (composingMatters && isComposingKey(event as KeyboardEvent)) return;
     if (ownsEvent(editorRootOf(scope), event))
       listener(event as WindowEventMap[K]);
   };
@@ -135,7 +153,7 @@ export interface EditorKeys {
   listen<K extends keyof WindowEventMap>(
     type: K,
     listener: (event: WindowEventMap[K]) => void,
-    options?: boolean | AddEventListenerOptions,
+    options?: EditorKeyOptions,
     on?: Window | Document,
   ): () => void;
 }

@@ -70,7 +70,9 @@ test.describe("journey · paged.sheet cell formatting", () => {
     await page.keyboard.press(`${MOD}+Home`);
     await page.keyboard.press("Shift+ArrowRight");
     await openPanel(page, WORKBOOK_PANEL);
-    // The Workbook's sections are collapsed except "Place on page".
+    // Formatting is in the Workbook's Style group (Direct Layout 31.01),
+    // its sections collapsed.
+    await page.locator('[data-workbook-group="style"]').click();
     await page.locator('[data-sheet-section="format"] > summary').click();
     const section = page.locator("[data-sheet-format-section]");
     await expect(section).toContainText("A1:B1");

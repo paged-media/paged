@@ -141,12 +141,20 @@ describe.skipIf(!docxPresent)(
       expect(after.some((c) => c.startsWith("DATE"))).toBe(true);
     });
 
-    it("Cmd+Alt+F puts a footnote at the caret", async () => {
+    it("Cmd+Alt+F opens References on Notes with the caret pinned", async () => {
+      // Direct Layout 26.03: the note's text is typed in the panel, and
+      // the marker goes where the caret was (references-pin.dom.test.tsx);
+      // without a panel to open, the command inserts at once
+      // (structure-commands.spec.ts).
       covers("command:media.paged.doc.command.word.footnote");
       const notes = () => h.host.document.collection("footnotes");
       const n = (await notes()).length;
+      opened.length = 0;
       await run("footnote", await at("A closing"));
-      expect((await notes()).length).toBe(n + 1);
+      expect(opened).toEqual([
+        ["media.paged.doc.panel.references", { target: "footnote" }],
+      ]);
+      expect((await notes()).length).toBe(n);
     });
 
     it("F9 updates the fields and Shift+F9 shows their codes", async () => {
@@ -263,11 +271,17 @@ describe.skipIf(!docxPresent)(
         expect(await startRule("A closing")).toBe(start);
       }
 
+      // A note opens References on Notes with the caret pinned (Direct
+      // Layout 26.03); the panel inserts it there.
       covers("command:media.paged.doc.command.word.endnote");
       const endnotes = (await h.host.document.collection("endnotes")).length;
+      opened.length = 0;
       expect(await ran("endnote")).toEqual({ applied: true });
+      expect(opened).toEqual([
+        ["media.paged.doc.panel.references", { target: "endnote" }],
+      ]);
       expect((await h.host.document.collection("endnotes")).length).toBe(
-        endnotes + 1,
+        endnotes,
       );
 
       covers("command:media.paged.doc.command.word.updateToc");

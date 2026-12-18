@@ -79,6 +79,7 @@ export const APPLY_LIST = defineMessages("shell.applyList", {
 
 export const LIST_ROWS = defineMessages("shell.listRows", {
   filter: "Filter",
+  onCanvas: "On canvas",
 });
 
 export const REFERENCE_POINT = defineMessages("shell.referencePoint", {

@@ -413,7 +413,6 @@
       "extensions": [".tsx"],
       "patterns": ["<select(\\s|>|$)"],
       "baseline": [
-        "apps/editor/apps/canvas/src/cockpit/control-bar.tsx",
         "apps/editor/apps/canvas/src/commands/core-command-dialog.tsx",
         "apps/editor/apps/canvas/src/find/find-ui.tsx",
         "apps/editor/apps/canvas/src/panels/appearance/picture-adjustments-panel.tsx",
@@ -581,11 +580,7 @@
         "modules/image/glue/src/panels/sections/retouch-sections.tsx",
         "modules/image/glue/src/panels/sections/smart-object-section.tsx",
         "modules/image/glue/src/panels/sections/workspace-section.tsx",
-        "modules/image/glue/test/layer-parity.dom.test.tsx",
-        "modules/publish/packages/pdf-bundle/src/vectors/import-panel.tsx",
-        "modules/slide/packages/slide-bundle/src/anim/pane.tsx",
-        "modules/slide/packages/slide-bundle/src/output/export-view.tsx",
-        "modules/slide/packages/slide-bundle/src/views/slide-master.tsx"
+        "modules/image/glue/test/layer-parity.dom.test.tsx"
       ]
     },
     {

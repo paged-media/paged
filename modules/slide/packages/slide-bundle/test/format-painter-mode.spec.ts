@@ -22,7 +22,13 @@
 import { describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
-import { PAINTER_DOUBLE_MS, PainterMode } from "../src/format-painter";
+import { contentToChar, paragraphTexts } from "@paged-media/plugin-sdk";
+
+import {
+  copyFormat,
+  PAINTER_DOUBLE_MS,
+  PainterMode,
+} from "../src/format-painter";
 
 const FMT = {
   shape: { fillColor: "Color/red" },
@@ -59,5 +65,66 @@ describe("Format Painter", () => {
     expect(m.invoke(null, null, PAINTER_DOUBLE_MS + 1)).toBe("off");
     expect(m.invoke(null, null, 0)).toBe("off");
     expect(m.armed).toBe(false);
+  });
+});
+
+describe("Copy formatting from the selected text", () => {
+  // The selection carries content offsets (one per paragraph break); the
+  // story range a property read takes counts characters.
+  const content = {
+    paragraphs: [{ runs: [{ text: "Title" }] }, { runs: [{ text: "Body" }] }],
+  };
+  function textHost(selection: { start: number; end: number }) {
+    const read: unknown[] = [];
+    const sel = { storyId: "s1", ...selection };
+    const host = {
+      supports: (f: string) => f === "text.selection@1",
+      text: {
+        selection: () => sel,
+        characterRange: async () => {
+          const paras = paragraphTexts(content);
+          return {
+            storyId: sel.storyId,
+            start: contentToChar(paras, sel.start),
+            end: contentToChar(paras, sel.end),
+          };
+        },
+      },
+      document: {
+        elementProperties: async (id: unknown) => {
+          read.push(id);
+          return {
+            entries: [
+              {
+                path: "characterFontSize",
+                value: { type: "length", value: 30 },
+              },
+            ],
+          };
+        },
+      },
+    };
+    return { host: host as never, read };
+  }
+  const range = (start: number, end: number) => ({
+    kind: "storyRange",
+    id: { story_id: "s1", start, end },
+  });
+
+  it("samples the second paragraph's first selected character", async () => {
+    // "Body" selected: content 6..10, characters 5..9.
+    const { host, read } = textHost({ start: 6, end: 10 });
+    const copied = await copyFormat(host);
+    expect(read).toEqual([range(5, 6)]);
+    expect(copied?.text).toEqual([
+      { path: "characterFontSize", value: { type: "length", value: 30 } },
+    ]);
+  });
+
+  it("at a caret, samples the character before it", async () => {
+    // "Bo|dy": content 8, character 7.
+    const { host, read } = textHost({ start: 8, end: 8 });
+    await copyFormat(host);
+    expect(read).toEqual([range(6, 7)]);
   });
 });

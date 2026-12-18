@@ -17,9 +17,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The "Edit style…" review (state/style-edit-review.ts) and its faces: the
-// Styles panel's review and the bar's shared style preview (09.20). One
-// barrel line in the index keeps it below its size limit.
+// The "Edit style…" review (state/style-edit-review.ts) and the Styles
+// panel's face of it. The bar's shared style preview (09.20) loads with
+// the bar: `@paged-media/shell/control-bar-ui`. One barrel line in the
+// index keeps it below its size limit.
 
 export {
   openStyleEditReview,
@@ -32,7 +33,6 @@ export {
 } from "./state/style-edit-review";
 export {
   STYLE_REVIEW,
-  SharedStylePreview,
   StyleReviewPanel,
   type StyleReviewField,
 } from "./chrome/style-review/StyleReview";

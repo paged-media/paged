@@ -24,6 +24,12 @@
 // commit) whose corners make the box's map — or a refusal with nothing
 // written.
 
+import {
+  originOfKey,
+  referencePointOf as sharedReferencePoint,
+  scopeOf,
+  setReferenceOrigin,
+} from "@paged-media/shell";
 import { describe, expect, it } from "bun:test";
 
 import type { ElementId, PathAnchorsResult } from "@paged-media/client";
@@ -34,6 +40,7 @@ import {
   freeTransformBoxOf,
   liveDistortBatchFor,
   referencePointOf,
+  originPointOf,
 } from "../src";
 import { harness, leaves } from "./support";
 
@@ -67,18 +74,27 @@ const pathOf = (id: ElementId): PathAnchorsResult =>
     itemTransform: null,
   }) as unknown as PathAnchorsResult;
 
+/** The fake editor, with the editor's reference point (editor ADR 1254)
+ *  at `settings.reference` (the centre unless a test names one): the tool
+ *  reads the shared point, not a setting of its own. */
 function setup(
   selection: ElementId[] = [RECT],
   settings?: Record<string, string>,
 ) {
-  return harness({
+  const { reference = "c", ...rest } = settings ?? {};
+  const h = harness({
     selection,
     geometry,
     pathAnchors: pathOf,
-    ...(settings
-      ? { toolSettings: { "paged.tool.freeTransform": settings } }
+    ...(Object.keys(rest).length > 0
+      ? { toolSettings: { "paged.tool.freeTransform": rest } }
       : {}),
   });
+  setReferenceOrigin(
+    sharedReferencePoint(scopeOf(h.fake.shell)),
+    originOfKey(reference) ?? 4,
+  );
+  return h;
 }
 
 type Msg = {
@@ -414,5 +430,39 @@ describe("Free Transform geometry [editor-tools.free-transform]", () => {
       entries: [],
     };
     expect(liveDistortBatchFor([line], (p) => p)).toBeNull();
+  });
+});
+
+describe("Free Transform and the editor's reference point (editor ADR 1254)", () => {
+  it("turns about the origin the bar and the inspector chose, on the item's own box", async () => {
+    const { fake, g } = setup([RECT], { reference: "se" });
+    await g
+      .tool(createFreeTransformHandler)
+      .drag({ from: [312, 212], to: [250, 260] })
+      .settle();
+    expect(msgs(fake)[0]!.anchor).toMatchObject({ pivotInPage: [300, 200] });
+  });
+
+  it("with the origin on a corner, that corner's handle still scales", async () => {
+    const { fake, g } = setup([RECT], { reference: "nw" });
+    await g
+      .tool(createFreeTransformHandler)
+      .drag({ from: [100, 100], to: [80, 90] })
+      .settle();
+    expect(msgs(fake)[0]).toMatchObject({ gesture: { kind: "scale" } });
+  });
+
+  it("a mirrored item's top left is the point the user sees at the top left", () => {
+    const box = freeTransformBoxOf([
+      {
+        id: RECT,
+        pageId: "page-1",
+        bounds: [0, 0, 10, 20],
+        // Mirrored horizontally about x = 100: inner left lands on the right.
+        itemTransform: [-1, 0, 0, 1, 100, 0],
+      } as never,
+    ])!;
+    expect(originPointOf(box, 0)).toEqual([80, 0]);
+    expect(originPointOf(box, 8)).toEqual([100, 10]);
   });
 });

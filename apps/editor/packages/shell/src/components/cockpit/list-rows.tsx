@@ -22,8 +22,15 @@
 // Fonts, Conditions, Articles, Bookmarks, Spreads, …). Rows carry
 // the kit's full vocabulary: status dot, glyph, primary/secondary
 // text, bordered badge, trailing action, chevron, tree indent.
+//
+// Selected (Direct Layout ch32): a list whose rows can be picked is a
+// listbox with ONE tab stop (the picked row, else the first); the arrows,
+// Home and End move the focus between rows, Enter or Space picks. A picked
+// row is tinted and carries a bar on its leading edge, so it reads without
+// colour; a row whose object is selected in another view (the canvas) is
+// outlined and named so (`linked`), apart from the picked one.
 
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { useStrings } from "@paged-media/strings";
 
@@ -57,6 +64,9 @@ export interface ListRowSpec {
   /** Tree depth (16px per level). */
   indent?: number;
   selected?: boolean;
+  /** The row's object is selected in another view (the canvas): a linked
+   *  highlight, apart from the row picked here. */
+  linked?: boolean;
   onClick?: () => void;
   /** Filter target when `search` is on; defaults to string
    *  `primary` content. */
@@ -69,6 +79,7 @@ export function ListRows({
   searchPlaceholder,
   emptyText,
   testId,
+  label,
 }: {
   rows: ListRowSpec[];
   search?: boolean;
@@ -76,9 +87,14 @@ export function ListRows({
   /** Shown when there are no rows (post-filter). */
   emptyText?: string;
   testId?: string;
+  /** The list's name: a list whose rows can be picked is a listbox, and a
+   *  listbox without a name is one a screen reader cannot tell apart. */
+  label: string;
 }) {
   const strings = useStrings();
   const [query, setQuery] = useState("");
+  // The row the focus last stood on: the list's one tab stop.
+  const [focused, setFocused] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
   const visible =
     search && q !== ""
@@ -88,6 +104,12 @@ export function ListRows({
             .includes(q),
         )
       : rows;
+  const pickable = visible.filter((r) => r.onClick != null);
+  const stop =
+    pickable.find((r) => r.key === focused)?.key ??
+    pickable.find((r) => r.selected)?.key ??
+    pickable[0]?.key ??
+    null;
   return (
     <div style={{ padding: "8px 8px 10px" }} data-list-rows={testId}>
       {search && (
@@ -130,123 +152,180 @@ export function ListRows({
           {emptyText}
         </div>
       ) : null}
-      {visible.map((r) => {
-        const interactive = r.onClick != null;
-        const Tag = interactive ? "button" : "div";
-        return (
-          <Tag
-            key={r.key}
-            type={interactive ? "button" : undefined}
-            data-list-row={r.key}
-            data-selected={r.selected ? "true" : undefined}
-            onClick={r.onClick}
-            onMouseEnter={(e: React.MouseEvent<HTMLElement>) => {
-              if (!r.selected)
-                e.currentTarget.style.background = "var(--hover)";
-            }}
-            onMouseLeave={(e: React.MouseEvent<HTMLElement>) => {
-              if (!r.selected) e.currentTarget.style.background = "transparent";
-            }}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 9,
-              width: "100%",
-              textAlign: "left",
-              padding: "7px 9px",
-              paddingLeft: 9 + (r.indent ?? 0) * 16,
-              border: "none",
-              borderRadius: 7,
-              marginBottom: 1,
-              cursor: interactive ? "pointer" : "default",
-              background: r.selected ? "var(--selected-bg)" : "transparent",
-              color: r.selected ? "var(--pg-primary)" : "var(--pg-fg)",
-            }}
-          >
-            {r.dot && (
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: "50%",
-                  background: statusColor(r.dot),
-                  flexShrink: 0,
-                }}
-              />
-            )}
-            {r.icon && (
-              <Icon
-                name={r.icon}
-                size={15}
-                style={{
-                  color:
-                    r.iconColor ??
-                    (r.selected ? "var(--pg-primary)" : "var(--pg-muted-fg)"),
-                  flexShrink: 0,
-                }}
-              />
-            )}
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <span
-                style={{
-                  display: "block",
-                  fontSize: 12.5,
-                  fontFamily: "var(--font-sans)",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {r.primary}
-              </span>
-              {r.secondary != null && (
+      <div
+        role={pickable.length > 0 ? "listbox" : undefined}
+        aria-label={pickable.length > 0 ? label : undefined}
+        onKeyDown={pickable.length > 0 ? moveFocus : undefined}
+      >
+        {visible.map((r) => {
+          const interactive = r.onClick != null;
+          const Tag = interactive ? "button" : "div";
+          return (
+            <Tag
+              key={r.key}
+              type={interactive ? "button" : undefined}
+              role={interactive ? "option" : undefined}
+              aria-selected={interactive ? r.selected === true : undefined}
+              tabIndex={interactive ? (r.key === stop ? 0 : -1) : undefined}
+              data-list-row={r.key}
+              data-selected={r.selected ? "true" : undefined}
+              data-linked={r.linked ? "true" : undefined}
+              onFocus={interactive ? () => setFocused(r.key) : undefined}
+              onClick={r.onClick}
+              onMouseEnter={(e: React.MouseEvent<HTMLElement>) => {
+                if (!r.selected)
+                  e.currentTarget.style.background = "var(--hover)";
+              }}
+              onMouseLeave={(e: React.MouseEvent<HTMLElement>) => {
+                if (!r.selected)
+                  e.currentTarget.style.background = "transparent";
+              }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 9,
+                width: "100%",
+                textAlign: "left",
+                padding: "7px 9px",
+                paddingLeft: 9 + (r.indent ?? 0) * 16,
+                border: "none",
+                borderRadius: 7,
+                marginBottom: 1,
+                cursor: interactive ? "pointer" : "default",
+                background: r.selected ? "var(--selected-bg)" : "transparent",
+                color: r.selected ? "var(--pg-primary)" : "var(--pg-fg)",
+                // The picked row's bar and the linked row's outline: shapes,
+                // not only a colour.
+                boxShadow: rowShadow(r),
+              }}
+            >
+              {r.dot && (
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: "50%",
+                    background: statusColor(r.dot),
+                    flexShrink: 0,
+                  }}
+                />
+              )}
+              {r.icon && (
+                <Icon
+                  name={r.icon}
+                  size={15}
+                  style={{
+                    color:
+                      r.iconColor ??
+                      (r.selected ? "var(--pg-primary)" : "var(--pg-muted-fg)"),
+                    flexShrink: 0,
+                  }}
+                />
+              )}
+              <span style={{ flex: 1, minWidth: 0 }}>
                 <span
                   style={{
                     display: "block",
-                    fontFamily: "var(--font-value)",
-                    fontVariantNumeric: "tabular-nums",
-                    fontSize: 10.5,
-                    color: "var(--pg-muted-fg)",
+                    fontSize: 12.5,
+                    fontFamily: "var(--font-sans)",
                     whiteSpace: "nowrap",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                   }}
                 >
-                  {r.secondary}
+                  {r.primary}
+                </span>
+                {r.secondary != null && (
+                  <span
+                    style={{
+                      display: "block",
+                      fontFamily: "var(--font-value)",
+                      fontVariantNumeric: "tabular-nums",
+                      fontSize: 10.5,
+                      color: "var(--pg-muted-fg)",
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {r.secondary}
+                  </span>
+                )}
+              </span>
+              {r.badge && (
+                <span
+                  data-row-badge={r.badge.label}
+                  style={{
+                    fontSize: 9.5,
+                    fontWeight: 600,
+                    fontFamily: "var(--font-sans)",
+                    color: statusColor(r.badge.tone),
+                    border: "1px solid currentColor",
+                    borderRadius: 4,
+                    padding: "1px 5px",
+                    flexShrink: 0,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {r.badge.label}
                 </span>
               )}
-            </span>
-            {r.badge && (
-              <span
-                data-row-badge={r.badge.label}
-                style={{
-                  fontSize: 9.5,
-                  fontWeight: 600,
-                  fontFamily: "var(--font-sans)",
-                  color: statusColor(r.badge.tone),
-                  border: "1px solid currentColor",
-                  borderRadius: 4,
-                  padding: "1px 5px",
-                  flexShrink: 0,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {r.badge.label}
-              </span>
-            )}
-            {r.trail}
-            {r.chevron && (
-              <Icon
-                name="ui-chevron-right"
-                size={13}
-                style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
-              />
-            )}
-          </Tag>
-        );
-      })}
+              {r.trail}
+              {r.linked && (
+                <span
+                  data-row-linked=""
+                  className="pg-ui-xs"
+                  style={{ color: "var(--pg-primary)", flexShrink: 0 }}
+                >
+                  {strings.t(M.onCanvas)}
+                </span>
+              )}
+              {r.chevron && (
+                <Icon
+                  name="ui-chevron-right"
+                  size={13}
+                  style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
+                />
+              )}
+            </Tag>
+          );
+        })}
+      </div>
     </div>
   );
+}
+
+/** A picked row's bar on its leading edge and a linked row's outline. */
+function rowShadow(r: ListRowSpec): string | undefined {
+  const marks: string[] = [];
+  if (r.selected) marks.push("inset 3px 0 0 var(--pg-primary)");
+  if (r.linked) marks.push("inset 0 0 0 1px var(--pg-primary)");
+  return marks.length > 0 ? marks.join(", ") : undefined;
+}
+
+/** The arrows, Home and End move the focus between a listbox's rows. */
+function moveFocus(e: KeyboardEvent<HTMLElement>): void {
+  const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
+  if (!keys.includes(e.key)) return;
+  const rows = [
+    ...e.currentTarget.querySelectorAll<HTMLElement>(
+      ':scope > [role="option"]',
+    ),
+  ];
+  const at = rows.indexOf(document.activeElement as HTMLElement);
+  if (at < 0) return;
+  e.preventDefault();
+  const next =
+    e.key === "Home"
+      ? 0
+      : e.key === "End"
+        ? rows.length - 1
+        : Math.max(
+            0,
+            Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)),
+          );
+  rows[next]?.focus();
+  rows[next]?.scrollIntoView?.({ block: "nearest" });
 }
 
 /** Compact icon-button strip pinned above a list (New / Delete /

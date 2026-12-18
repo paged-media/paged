@@ -1,6 +1,9 @@
 {
   "description": "Module-level mutable state that stays at module scope in apps/canvas/src, packages/shell/src, packages/ui/src and packages/tools/src, one reason per name (scripts/instance-guard.mjs; docs/archive/editor/composable-editor-plan.md, E1). Everything an editor keeps lives in its instance (apps/canvas/src/app/instance.tsx) or its scope (packages/shell/src/state/editor-scope.tsx); what is listed here is the page's by nature, or is keyed by a per-editor object so it is per editor by construction. A new entry needs the same: say why two editors on one page may share it.",
   "allowed": {
+    "packages/ui/src/inputs/expression.ts": {
+      "SEPARATORS": "A cache of the runtime's answer to which decimal separator a locale writes (Intl.NumberFormat): a fact of the browser, the same for every editor on the page, asked once per locale."
+    },
     "apps/canvas/src/ml/ml-worker.ts": {
       "handle": "The ML worker's message handler: module scope in a dedicated worker is that worker's own scope, and each editor spawns its own worker (editor ADR 290), so it holds nothing shared between editors."
     },
@@ -20,6 +23,9 @@
       "version": "The page's live relay version counter (see `connection`).",
       "editor": "The scope of the editor that connected the page's relay (see `connection`); set by `connect`.",
       "listeners": "Subscribers to the page's live relay (see `connection`)."
+    },
+    "apps/canvas/src/document/story-range.ts": {
+      "textsReads": "A WeakMap keyed by the editor's engine client: each editor's read of a story's paragraph texts at one revision, per editor by construction, and dropped with the client."
     },
     "apps/canvas/src/document/journal-sink.ts": {
       "workerEpochMs": "The journal (ADR 025) is the page's: one bug report for the page, capturing everything that happened in it, whichever editor it happened in.",

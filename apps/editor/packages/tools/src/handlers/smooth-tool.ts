@@ -49,7 +49,7 @@ const TOOL_ID = "paged.tool.smooth";
 /** Half a point of slack — enough to drop the redundant anchors a
  *  freehand Pencil stroke leaves behind without visibly moving the
  *  curve. Matches the tolerance the path-ops capability probe uses. */
-const DEFAULT_TOLERANCE_PT = 1.5;
+export const DEFAULT_TOLERANCE_PT = 1.5;
 const MIN_TOLERANCE_PT = 0.1;
 const MAX_TOLERANCE_PT = 20;
 

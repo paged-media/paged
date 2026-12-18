@@ -70,7 +70,11 @@ async function mount(): Promise<H> {
       ],
     },
   } as never);
-  await h.selectText(FEATURE.headlineStory, START, END);
+  await h.selectText(
+    FEATURE.headlineStory,
+    FEATURE.headlineContentStart,
+    FEATURE.headlineContentStart + FEATURE.headline.length,
+  );
   await h.settle();
   return h;
 }

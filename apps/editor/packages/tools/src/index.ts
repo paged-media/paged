@@ -94,7 +94,9 @@ export {
 export {
   createPolygonHandler,
   livePolygonInsert,
+  POLYGON_OPTION_DEFAULTS,
 } from "./handlers/polygon-tool";
+export { TOOL_OPTION_DEFAULTS } from "./tool-option-defaults";
 // Engine ADR 1047 / editor ADR 310 — the live-shape geometry the
 // on-canvas widgets, the Transform panel's Shape section and the Polygon
 // tool share (the editor's twin of `paged_model::live_shape`).
@@ -114,11 +116,20 @@ export {
   distortRefusal,
   freeTransformBoxOf,
   referencePointOf,
+  originPointOf,
+  originOfReferenceKey,
   shearSelectionBy,
   type FreeTransformBox,
   type ShearClient,
   type ReferenceKey,
 } from "./handlers/free-transform-tool";
+export {
+  previewTransform,
+  transformArmOf,
+  type TransformAmount,
+  type TransformArmClient,
+  type TransformPreview,
+} from "./handlers/free-transform-numeric";
 export { createSmoothHandler } from "./handlers/smooth-tool";
 export {
   createRotateHandler,

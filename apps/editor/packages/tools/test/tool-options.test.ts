@@ -32,6 +32,7 @@ import type { ElementId } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
 import { BUILT_IN_TOOLS } from "../src/built-in-tools";
+import { TOOL_OPTION_DEFAULTS } from "../src/tool-option-defaults";
 import {
   createPencilHandler,
   PENCIL_DEFAULTS,
@@ -134,6 +135,30 @@ describe("the host tool options", () => {
             ? "toggle"
             : "number",
       );
+  });
+});
+
+describe("the defaults the options read as while unset", () => {
+  it("name one for every number and switch, the handler's own fallback", async () => {
+    for (const d of DECLARED)
+      if (d.field.kind !== "select")
+        expect({
+          option: `${d.toolId}.${d.field.key}`,
+          set: TOOL_OPTION_DEFAULTS[d.toolId]?.[d.field.key] !== undefined,
+        }).toEqual({ option: `${d.toolId}.${d.field.key}`, set: true });
+    // The polygon's are a hexagon, the star off: what a drag with nothing
+    // set makes, and what the same drag with the defaults set makes.
+    expect(TOOL_OPTION_DEFAULTS["paged.tool.polygon"]).toEqual({
+      sides: 6,
+      star: false,
+      starInset: 0,
+    });
+    expect(
+      await polygonAnchors({ ...TOOL_OPTION_DEFAULTS["paged.tool.polygon"] }),
+    ).toEqual(await polygonAnchors(undefined));
+    expect(
+      await smoothTolerance({ ...TOOL_OPTION_DEFAULTS["paged.tool.smooth"] }),
+    ).toBe(await smoothTolerance(undefined));
   });
 });
 

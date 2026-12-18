@@ -48,6 +48,7 @@ import type {
 import { refusalText } from "@paged-media/panel-kit";
 import { KitSelect } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
+import { M as PANEL_TITLES } from "../panel-titles";
 
 import { FamilyTabs } from "../panel-family";
 import { REFERENCE_PANELS, REFERENCES_FAMILY } from "./references/family";
@@ -511,6 +512,7 @@ export function HyperlinksPanel() {
               ) : (
                 <div data-hyperlink-list>
                   <ListRows
+                    label={strings.t(PANEL_TITLES.hyperlinks)}
                     rows={items.map((h, i) => {
                       const name = hyperlinkName(h, i);
                       const to = hyperlinkDestination(h, pagesRead.items);

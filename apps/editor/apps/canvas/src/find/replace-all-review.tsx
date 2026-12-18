@@ -22,8 +22,11 @@
 // (the replacement as it resolves: specials, found text, groups), and lists
 // where they are: page, paragraph style, matches. A document edit while it
 // is open counts again, and Replace waits for the new count. Applying is the
-// Find dialog's Replace All: the engine's one `findReplace`, one undo step
-// (editor ADR 303).
+// Find dialog's Replace All, one undo step (editor ADR 303).
+//
+// Direct Layout 17.06: the matches a change passes by (locked, hidden, on a
+// parent page, overset: engine ADR 1390) are named apart, and Replace states
+// the exact count it changes: the eligible ones, in one batch.
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
@@ -45,7 +48,13 @@ import {
 import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { contextParts, replacementFor, type FindScope } from "./find-model";
+import { passedByLine } from "./eligibility-words";
+import {
+  contextParts,
+  isEligible,
+  replacementFor,
+  type FindScope,
+} from "./find-model";
 import {
   replaceAll,
   runSearch,
@@ -88,6 +97,8 @@ export interface ReviewRow {
 
 export interface ReplaceReview {
   hits: FindHit[];
+  /** The hits a replace takes (`isEligible`). */
+  eligible: number;
   rows: ReviewRow[];
   /** The pages the matches are on. */
   pages: number;
@@ -114,7 +125,9 @@ async function paragraphStyles(
   return (content?.paragraphs ?? []).map((p) => p.paragraphStyle ?? null);
 }
 
-/** Count the matches the find options name, and where they are. */
+/** Count the matches the find options name, and where they are. The rows
+ *  count the matches a replace takes; the page is the hit's own (engine
+ *  ADR 1390), else where its caret is laid out. */
 export async function reviewOf(
   deps: FindDeps,
   store: ValueStore<FindState>,
@@ -127,13 +140,19 @@ export async function reviewOf(
     styles.set(id, await paragraphStyles(reads, id));
   }
   const rows: ReviewRow[] = [];
-  for (const hit of hits) {
-    const at = await reads.caretGeometry({
-      storyId: hit.storyId,
-      start: hit.start,
-      end: hit.start,
-    });
-    const index = at ? pageIds.indexOf(at.pageId) : -1;
+  const taken = hits.filter(isEligible);
+  for (const hit of taken) {
+    const pageId =
+      hit.pageId ??
+      (
+        await reads.caretGeometry({
+          storyId: hit.storyId,
+          start: hit.start,
+          end: hit.start,
+        })
+      )?.pageId ??
+      null;
+    const index = pageId === null ? -1 : pageIds.indexOf(pageId as PageId);
     const page = index < 0 ? null : index + 1;
     const style = styles.get(hit.storyId)?.[hit.paragraph] ?? null;
     const row = rows.find((r) => r.page === page && r.style === style);
@@ -142,11 +161,19 @@ export async function reviewOf(
   }
   rows.sort((a, b) => (a.page ?? Infinity) - (b.page ?? Infinity));
   const { options } = store.get();
-  const first = hits[0];
+  const first = taken[0] ?? hits[0];
   return {
     hits,
+    eligible: taken.length,
     rows,
-    pages: new Set(rows.flatMap((r) => (r.page === null ? [] : [r.page]))).size,
+    // Every placed match's page, those a replace passes by included.
+    pages: new Set([
+      ...rows.flatMap((r) => (r.page === null ? [] : [r.page])),
+      ...hits.flatMap((h) => {
+        const at = h.pageId ? pageIds.indexOf(h.pageId as PageId) : -1;
+        return at < 0 ? [] : [at + 1];
+      }),
+    ]).size,
     replacement: first
       ? replacementFor(options.replace, first, options.mode)
       : null,
@@ -206,7 +233,10 @@ export function ReplaceAllReview({
   }, [client]);
 
   const n = review?.hits.length ?? 0;
-  const blocked = !review || n === 0 || applying || review.replacement === null;
+  const taking = review?.eligible ?? 0;
+  const blocked =
+    !review || taking === 0 || applying || review.replacement === null;
+  const passedBy = review ? passedByLine(strings, review.hits) : null;
   const apply = () => {
     if (blocked) return;
     applyingNow.current = true;
@@ -221,7 +251,7 @@ export function ReplaceAllReview({
     onBack();
   };
 
-  const first = review?.hits[0];
+  const first = review?.hits.find(isEligible) ?? review?.hits[0];
   const parts = first ? contextParts(first) : null;
   const styleName = (id: string | null) => {
     if (!id) return "—";
@@ -243,6 +273,11 @@ export function ReplaceAllReview({
               : strings.t(R.summary, { count: n, pages: review.pages })
           : strings.t(R.counting)}
       </p>
+      {passedBy ? (
+        <p data-replace-review-skipped="" style={line}>
+          {passedBy}
+        </p>
+      ) : null}
       {recounted ? (
         <p data-replace-review-note="" role="status" style={note}>
           {strings.t(R.recounted)}
@@ -337,7 +372,7 @@ export function ReplaceAllReview({
             opacity: blocked ? 0.5 : 1,
           }}
         >
-          {strings.t(R.replace, { count: n })}
+          {strings.t(R.replace, { count: taking })}
         </button>
       </div>
     </div>

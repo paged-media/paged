@@ -21,7 +21,9 @@
 // mounted FillStrokeCluster over its live bindings: Swap fill and stroke,
 // Default fill and stroke (no fill, Black stroke) and Toggle formatting
 // affects (container ⇄ text). With page items selected they write the
-// selection; with nothing selected, the document's defaults. Driven
+// selection; with nothing selected, the document's defaults once New
+// object default is chosen, and nothing before (Direct Layout ch32 "No
+// target": creating defaults is an explicit scope). Driven
 // through the command registry over the editor's typed client and the
 // test kit's recording fake.
 
@@ -178,6 +180,13 @@ async function mount(opts: {
       await settle();
     },
     registries: () => b().registries,
+    /** Choose New object default (nothing selected). */
+    chooseDefaults: async () => {
+      const toggle =
+        view.container.querySelector<HTMLElement>("[data-fs-defaults]")!;
+      await act(async () => toggle.click());
+      await settle();
+    },
     affects: () =>
       view.container
         .querySelector("[data-fs-affects]")
@@ -225,11 +234,18 @@ describe("Swap fill and stroke (paged.fillStroke.swap)", () => {
     ]);
   });
 
-  test("with nothing selected, it swaps the document defaults in ONE write", async () => {
+  test("with nothing selected, it swaps the document defaults in ONE write once New object default is chosen, and writes nothing before", async () => {
     covers("command:paged.fillStroke.swap");
     const h = await mount({
       defaults: { fill: "Color/Paper", stroke: "Color/Black", weight: 2 },
     });
+    const before = h.fake.mutations().length;
+    await h.invoke("paged.fillStroke.swap");
+    expect(h.fake.mutations()).toHaveLength(before);
+    expect(
+      h.view.container.querySelector("[data-fs-no-target]")?.textContent,
+    ).toContain("Nothing is selected");
+    await h.chooseDefaults();
     await expectOneUndoStep(h.fake, () => h.invoke("paged.fillStroke.swap"));
     expect(h.fake.mutations().at(-1)).toEqual({
       op: "setDocumentDefaults",
@@ -309,6 +325,7 @@ describe("Default fill and stroke (paged.fillStroke.default)", () => {
     const h = await mount({
       defaults: { fill: "Color/Red", stroke: null, weight: 1 },
     });
+    await h.chooseDefaults();
     await expectOneUndoStep(h.fake, () => h.invoke("paged.fillStroke.default"));
     expect(h.fake.mutations().at(-1)).toEqual({
       op: "setDocumentDefaults",

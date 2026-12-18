@@ -17,13 +17,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Panel-gallery pass — the 3×3 reference-point selector (Object /
-// Frame Fitting). Pure UI state for now: the engine has no
-// reference-point convention on `frameTransform` yet, so panels
-// mount it disabled (honest seam) until that lands; the component
-// is already write-capable via `onChange` for that day.
+// The 3×3 reference-point selector. `ReferencePointGrid` is the plain
+// control; `SharedReferencePointGrid` is the editor's one reference point
+// (state/reference-point.ts, editor ADR 1254): the bar, the inspector's
+// Transform section, the Transform panel and the Free Transform tool all
+// show and set the same origin through it. Arrow keys move between the
+// cells as in any radio group.
 
+import type { KeyboardEvent } from "react";
 import { useStrings } from "@paged-media/strings";
+
+import {
+  isReferenceOrigin,
+  useReferencePoint,
+} from "../../state/reference-point";
 
 import { REFERENCE_POINT as M } from "../messages";
 
@@ -45,23 +52,49 @@ export function ReferencePointGrid({
   value = 0,
   onChange,
   disabled,
+  size = 12,
 }: {
   value?: number;
   onChange?: (index: number) => void;
   disabled?: boolean;
+  /** A cell's side in px (the bar's grid is smaller than a panel's). */
+  size?: number;
 }) {
   const strings = useStrings();
   const inert = disabled || onChange == null;
+  // Arrows move the choice inside the grid (a radio group's keys).
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (inert) return;
+    const step: Record<string, number> = {
+      ArrowLeft: value % 3 === 0 ? 0 : -1,
+      ArrowRight: value % 3 === 2 ? 0 : 1,
+      ArrowUp: value < 3 ? 0 : -3,
+      ArrowDown: value > 5 ? 0 : 3,
+    };
+    const d = step[e.key];
+    if (d === undefined) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (d === 0) return;
+    const next = value + d;
+    onChange?.(next);
+    const cell = e.currentTarget.querySelector<HTMLButtonElement>(
+      `[data-reference-cell="${next}"]`,
+    );
+    cell?.focus();
+  };
   return (
     <div
       role="radiogroup"
       aria-label={strings.t(M.label)}
       data-reference-point
       data-seam={inert ? "true" : undefined}
+      data-reference-origin={value}
+      onKeyDown={onKeyDown}
       style={{
         display: "inline-grid",
-        gridTemplateColumns: "repeat(3, 12px)",
-        gridTemplateRows: "repeat(3, 12px)",
+        gridTemplateColumns: `repeat(3, ${size}px)`,
+        gridTemplateRows: `repeat(3, ${size}px)`,
         gap: 2,
         padding: 5,
         borderRadius: 6,
@@ -79,12 +112,13 @@ export function ReferencePointGrid({
             role="radio"
             aria-checked={on}
             aria-label={strings.t(CELL_NAMES[i]!)}
+            tabIndex={on ? 0 : -1}
             disabled={inert}
             data-reference-cell={i}
             onClick={() => onChange?.(i)}
             style={{
-              width: 12,
-              height: 12,
+              width: size,
+              height: size,
               padding: 0,
               borderRadius: 2,
               border: on
@@ -97,5 +131,32 @@ export function ReferencePointGrid({
         );
       })}
     </div>
+  );
+}
+
+/** The name of an origin as the grid says it ("Top left"). */
+export function useOriginName(): (origin: number) => string {
+  const strings = useStrings();
+  return (origin) => strings.t(CELL_NAMES[origin] ?? M.topLeft);
+}
+
+/** The editor's one reference point, shown and set (editor ADR 1254). */
+export function SharedReferencePointGrid({
+  disabled,
+  size,
+}: {
+  disabled?: boolean;
+  size?: number;
+}) {
+  const reference = useReferencePoint();
+  return (
+    <ReferencePointGrid
+      value={reference.origin}
+      disabled={disabled}
+      size={size}
+      onChange={(i) => {
+        if (isReferenceOrigin(i)) reference.setOrigin(i);
+      }}
+    />
   );
 }

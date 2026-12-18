@@ -63,12 +63,12 @@ export const PT_PER_INCH = 72;
 export const CSS_PX_PER_INCH = 96;
 
 /**
- * Actual size (ADR 1201, D-12): a named view in which an inch of the
+ * Standard size (ADR 1201, D-12): a named view in which an inch of the
  * document measures 96 CSS px, about 133 %. It never redefines 100 %:
  * 100 % stays a camera scale of 1, a point per CSS px (an inch as 72 CSS
  * px), as in InDesign, so every percentage keeps its meaning. A CSS inch
- * is the browser's reference inch, not a measured one; the calibrated
- * size (`calibratedScale`) is the physical one.
+ * is the browser's reference inch, not a measured one; Print size
+ * (`calibratedScale`) is the physical one.
  */
 export const ACTUAL_SIZE_SCALE = CSS_PX_PER_INCH / PT_PER_INCH;
 

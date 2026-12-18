@@ -134,3 +134,15 @@ durable id). A part, its relationship and its content type are made when missing
 - `settings.xml` is not written: a document keeps Word's `w:trackRevisions` setting whatever
   paged's tracking state is.
 - Comments in headers, footers and notes are kept, not read.
+
+## Amendment (2026-12-18): the panel decides on the focused change (Direct Layout 26.04)
+
+The Review panel is titled "Word changes and comments". Track changes and Show markup stay on top;
+Changes and Comments are separate tabs. An author filter counts each reviewer's changes ("Mina Cole ·
+2 of 5"). Every change has a keyboard Show in text (a button; the arrow keys move between the
+changes); Accept and Reject act on the focused change and say so ("Decision applies to · 1 change");
+author-wide and document-wide decisions sit in their own fold whose buttons name the scope and the
+count ("Reject 2 changes by Mina Cole"). The writes are unchanged: one engine mutation each, one undo
+step. `test/panels/review-decide.dom.test.tsx` holds the acceptance on the real engine. Residual: the
+contract's `PanelContribution` has no search aliases, so "Review" does not also find the panel by its
+old name.

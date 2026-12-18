@@ -274,9 +274,10 @@ describe("the picture target", () => {
     }
   });
 
-  test("Crop, Replace image, Explain image, Show in Links and Edit frame path act on the one picture", async () => {
+  test("Crop, Replace image, Edit image, Explain image, Show in Links and Edit frame path act on the one picture", async () => {
     covers(
       "command:paged.picture.crop",
+      "command:paged.picture.editImage",
       "command:paged.picture.replace",
       "command:paged.picture.explain",
       "command:paged.links.showInLinks",
@@ -286,10 +287,11 @@ describe("the picture target", () => {
     const { e, id } = await withPicture();
     const shown = panels(e, ["paged.xray", "paged.links"]);
     const entered: unknown[] = [];
+    const descended: unknown[] = [];
     imageContentLevelOf(e.editor.scope).wire({
       client: e.client,
       onCommitted: () => {},
-      descend: () => {},
+      descend: (frame) => void descended.push(frame),
       enter: async (frame) => {
         entered.push(frame);
         return true;
@@ -297,6 +299,24 @@ describe("the picture target", () => {
     });
     await e.invoke("paged.picture.crop");
     expect(entered).toEqual([id]);
+    // Edit image goes one level below the content, where the frame-level
+    // control's Edit goes, and only with a module that edits pictures.
+    expect(
+      e.registries.commands.applicability?.("paged.picture.editImage"),
+    ).toEqual({
+      state: "disabled",
+      reason: "Edit image needs the Image module.",
+    });
+    const pixels = e.registries.editContexts.register({
+      type: "test.pixels",
+      entry: "doubleClick",
+      label: "Pixels",
+      editsPlacedImages: true,
+      matches: () => false,
+    });
+    await e.invoke("paged.picture.editImage");
+    expect(descended).toEqual([id]);
+    pixels.dispose();
     await e.invoke("paged.picture.replace");
     expect(e.opened).toContainEqual({
       kind: "filePicker",

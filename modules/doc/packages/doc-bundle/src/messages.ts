@@ -45,6 +45,22 @@ export const OUTLINE = defineMessages("doc.outline", {
   live: "Your edits are written back into the .docx when you export it.",
   notCaptured:
     "Export writes the original .docx unchanged: this document's text was not captured.",
+  // Direct Layout 26.01 — the export line, the heading search, the folds.
+  keepsOriginal:
+    "Word export keeps the original text. Save a Paged copy to keep your edits.",
+  saveCopy: "Save a copy",
+  exportWord: "export the Word document",
+  headings: "Headings",
+  findHeading: "Find a heading",
+  occurrenceFirst: "First occurrence",
+  occurrenceSecond: "Second occurrence",
+  occurrenceThird: "Third occurrence",
+  occurrenceN: "Occurrence {n}",
+  shownOn: "shown on p. {page}",
+  stylesAndColors:
+    "Styles and colors · {count, plural, one {# style} other {# styles}}",
+  importDetails:
+    "Import details · {count, plural, one {# note} other {# notes}}",
   empty: "Insert a Word document to see its outline, styles and diagnostics.",
   paragraphs: "{count, plural, one {# paragraph} other {# paragraphs}}",
   tables: "{count, plural, one {# table} other {# tables}}",
@@ -275,6 +291,19 @@ export const WORD = defineMessages("doc.word", {
   refMark: "Mark",
   refNotes: "Footnotes and endnotes",
   refNoteText: "Note text",
+  // Direct Layout 26.03 — the panel's tabs and the pinned insertion point.
+  refTabNotes: "Notes",
+  refTabLinks: "Links",
+  refTabFields: "Fields",
+  refTabSetup: "Setup",
+  refPin: "Insert at",
+  refPinAfter: "after “{words}”",
+  refPinStart: "the start of the paragraph",
+  refNoPin: "Place the caret in the text, then open Notes.",
+  refNotesHere: "Notes in this section",
+  refNoNotes: "No notes in this section yet.",
+  refReturn: "Back to the insertion point",
+  refSectionPages: "Section {section} · pages {first}–{last}",
   refNoPageSetup: "Open a Word document to set up its pages.",
   refPageSize: "Paper size",
   refCustom: "Custom",
@@ -288,10 +317,39 @@ export const WORD = defineMessages("doc.word", {
   refApply: "Apply",
 });
 
+/** Direct Layout 26.05 — the Content control panel: what the control is,
+ *  whether it takes an edit, and a replacement chosen before it applies. */
+export const CONTROL = defineMessages("doc.control", {
+  kindDropDown: "Dropdown list",
+  kindComboBox: "Combo box",
+  kindCheckbox: "Checkbox",
+  kindDate: "Date picker",
+  kindPlainText: "Plain text",
+  kindRichText: "Rich text",
+  control: "Control",
+  editing: "Editing",
+  unlocked: "Unlocked",
+  locked: "Locked",
+  importedValue: "Imported value",
+  missing:
+    "{value} is missing from this list. The original value stays until you choose a replacement.",
+  replacement: "Replacement",
+  chooseValue: "Choose a value",
+  availableValues: "Available values",
+  options: "{count, plural, one {# option} other {# options}}",
+  keepOriginal: "Keep original",
+  applyChoice: "Apply choice",
+  visitHint:
+    "Use the arrow keys to visit nearby controls without closing your pinned panel.",
+  previous: "Previous control",
+  next: "Next control",
+  noOther: "No other control in this story.",
+});
+
 /** Word's Review tab (doc ADR 613): Track Changes, the markup views, the
  *  changes and the comment threads. */
 export const REVIEW = defineMessages("doc.review", {
-  panelTitle: "Review",
+  panelTitle: "Word changes and comments",
   trackChanges: "Track Changes",
   trackOn: "Track Changes: On",
   trackOff: "Track Changes: Off",
@@ -306,8 +364,6 @@ export const REVIEW = defineMessages("doc.review", {
   reject: "Reject",
   acceptAll: "Accept All Changes",
   rejectAll: "Reject All Changes",
-  acceptBy: "Accept all by {author}",
-  rejectBy: "Reject all by {author}",
   nextChange: "Next Change",
   previousChange: "Previous Change",
   nextComment: "Next Comment",
@@ -332,6 +388,29 @@ export const REVIEW = defineMessages("doc.review", {
   commentPlaceholder: "Comment",
   replyPlaceholder: "Reply",
   noTextForComment: "Select text, or place the caret in a word, to comment.",
+  // Direct Layout 26.04 — the panel's lists, focused decision and bulk fold.
+  showMarkup: "Show markup",
+  yourName: "Your name",
+  authorAll: "All authors · {count}",
+  authorOf: "{author} · {count} of {total}",
+  rowAdded: "Added “{text}”",
+  rowDeleted: "Deleted “{text}”",
+  showInText: "Show in text",
+  appliesTo:
+    "Decision applies to · {count, plural, one {# change} other {# changes}}",
+  focusToDecide: "Focus a change to decide on it.",
+  decideByAuthor:
+    "Decide by author · {count, plural, one {# change} other {# changes}}",
+  decideDocument:
+    "Decide for the document · {count, plural, one {# change} other {# changes}}",
+  bulkAcceptBy:
+    "Accept {count, plural, one {# change} other {# changes}} by {author}",
+  bulkRejectBy:
+    "Reject {count, plural, one {# change} other {# changes}} by {author}",
+  bulkAcceptAll:
+    "Accept {count, plural, one {the # change} other {all # changes}} in the document",
+  bulkRejectAll:
+    "Reject {count, plural, one {the # change} other {all # changes}} in the document",
 });
 
 /** Doc ADR 630 — the Story view and the Story Map. */
@@ -369,6 +448,25 @@ export const STORY = defineMessages("doc.story", {
   goToOverset: "Go to the last frame, where the text runs out of room",
   nextOverset: "Go to next overset story",
   noOverset: "No story is overset.",
+  // Direct Layout 26.06 — the map's filters, search and frame labels.
+  filterLabel: "Show stories",
+  filterOverset: "Overset",
+  filterAll: "All",
+  filterUnplaced: "Unplaced",
+  findByWords: "Find by opening words",
+  needSpace:
+    "{count, plural, one {# story needs space} other {# stories need space}}",
+  noneShown: "No story matches.",
+  frameCount: "{count, plural, one {# frame} other {# frames}}",
+  frameLabel: "Frame {n} · {role} · {page}",
+  roleOnly: "Only frame",
+  roleOpening: "Opening",
+  roleContinuation: "Continuation",
+  roleLast: "Last frame",
+  oversetBelowLast: "Text runs past the last frame.",
+  goToLast: "Go to the last frame",
+  goToFrameAction: "Go to frame",
+  openStory: "Open story",
 });
 
 defineTranslations("de", de);

@@ -411,10 +411,16 @@ const DRAW_MENU: Row[] = [
   ],
 
   // ── Trace ── the "…" raises the Image Trace panel (presets, options,
-  //    Trace / Re-trace); Re-trace runs with the record's options, a
-  //    direct variant beside it with its own command.
-  ["Draw/Trace image…", "imageTraceOptions", "convert", ["Draw/Image trace…"]],
-  ["Draw/Re-trace image", "retraceImage", "convert"],
+  //    Trace / Re-trace). Re-trace image keeps its own command (the trace
+  //    again with the record's previous settings: the panel's Re-trace,
+  //    the palette, a script) and no row of its own: the brief's chapter
+  //    33 routes it to Trace image…, and its old address is this row's.
+  [
+    "Draw/Trace image…",
+    "imageTraceOptions",
+    "convert",
+    ["Draw/Image trace…", "Draw/Re-trace image"],
+  ],
   // ── Rasterize — the selection becomes one image frame (extensions ADR
   //    338). The "…" raises the Path Options panel's Rasterize section
   //    (resolution, background). It was Object ▸ Rasterize…. ──

@@ -312,6 +312,11 @@ jobs:
             bun ../../tooling/js/bun-junit.mjs --out "${d}junit.xml" "${d}junit.bun.xml" \
               || echo "TS_FAILED=1" >> "$GITHUB_ENV"
           done
+          # pdf-bundle's DOM task (happy-dom preloaded) for its *.dom.test.tsx
+          # panel specs.
+          echo "== bun test:dom in packages/pdf-bundle"
+          ( cd packages/pdf-bundle && bun run test:dom ) \
+            || echo "TS_FAILED=1" >> "$GITHUB_ENV"
           ls packages/*/junit.xml
 
       # PER-PACKAGE artifacts, one junit.xml each — never cat them together.

@@ -37,6 +37,7 @@ import {
   type ModeContribution,
   type PagedEditor,
   type ResolvedRegion,
+  type ShellObjectModelHost,
   type ShellRegistries,
   type StorageAdapter,
 } from "@paged-media/shell";
@@ -105,6 +106,9 @@ export async function mountShell(
     /** Runs on the editor's scope before the shell first renders, as
      *  `createEditor` sets the host's policy. */
     before?: (scope: EditorScope) => void;
+    /** The object model the editor's fields read and write, as the app
+     *  hands its own to the shell (`app/root.tsx`). None by default. */
+    objectModel?: (scope: EditorScope) => ShellObjectModelHost;
   } = {},
 ): Promise<Mounted & { client: CanvasClient; engine: EngineWorker }> {
   const { worker } = await headlessEngine();
@@ -136,6 +140,9 @@ export async function mountShell(
           ? { sessionPolicy: { role: options.role, overrides: [] } }
           : {})}
         {...(options.features ? { features: options.features } : {})}
+        {...(options.objectModel
+          ? { objectModel: options.objectModel(scope) }
+          : {})}
         panels={[
           { id: "test.left", title: "Left", component: () => <p>left</p> },
         ]}

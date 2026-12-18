@@ -27,7 +27,10 @@
 //
 // Each draft carries a coalesce key of its own, minted when it starts, for
 // a view that previews it (a slider beside its number): every preview of
-// one draft, and its commit, are one undo step (engine ADR 1304).
+// one draft, and its commit, are one undo step (engine ADR 1304). It also
+// keeps the saved value it began from, as the view that typed it showed
+// it, so a surface around the field (a locked panel, Direct Layout 07.03)
+// can show the saved value beside the pending one.
 
 import { useSyncExternalStore } from "react";
 
@@ -42,12 +45,15 @@ export interface FieldDraft {
   readonly view: string;
   /** The coalesce key of this draft's previews and commit. */
   readonly coalesceKey: string;
+  /** The saved value's text when the draft began, when the view said. */
+  readonly saved: string | null;
 }
 
 export interface FieldDraftStore {
   get(key: string): FieldDraft | null;
-  /** Start or continue the draft of `key` (its coalesce key stays). */
-  set(key: string, text: string, view: string): FieldDraft;
+  /** Start or continue the draft of `key` (its coalesce key, and the
+   *  saved value it began from, stay). */
+  set(key: string, text: string, view: string, saved?: string): FieldDraft;
   /** Drop the draft of `key`: committed, restored, or Escape. */
   clear(key: string): void;
   subscribe(listener: () => void): () => void;
@@ -71,7 +77,7 @@ export function createFieldDraftStore(): FieldDraftStore {
   };
   return {
     get: (key) => drafts.get(key) ?? null,
-    set(key, text, view) {
+    set(key, text, view, saved) {
       const was = drafts.get(key);
       if (was && was.text === text && was.view === view) return was;
       const draft: FieldDraft = {
@@ -79,6 +85,7 @@ export function createFieldDraftStore(): FieldDraftStore {
         text,
         view,
         coalesceKey: was?.coalesceKey ?? `draft:${key}:${(minted += 1)}`,
+        saved: was ? was.saved : (saved ?? null),
       };
       drafts.set(key, draft);
       emit();
@@ -108,7 +115,7 @@ export function useFieldDraft(
   view: string,
 ): {
   draft: FieldDraft | null;
-  setText: (text: string | null) => void;
+  setText: (text: string | null, saved?: string) => void;
 } {
   const store = useScoped(FIELD_DRAFTS);
   const draft = useSyncExternalStore(
@@ -118,10 +125,10 @@ export function useFieldDraft(
   );
   return {
     draft,
-    setText: (text) => {
+    setText: (text, saved) => {
       if (key === null) return;
       if (text === null) store.clear(key);
-      else store.set(key, text, view);
+      else store.set(key, text, view, saved);
     },
   };
 }

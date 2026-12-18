@@ -70,6 +70,7 @@ import type { ModeContribution } from "./registries/mode";
 import type { OverlayContribution } from "./registries/overlay";
 import type { PanelContribution, PanelProps } from "./registries/panel";
 import type { ToolContribution } from "./registries/tool";
+import type { ToolSettings } from "./tools/tool-options";
 import type {
   CanvasFurniture,
   CompactLayout,
@@ -98,6 +99,10 @@ import { CanvasClientProvider } from "./state/canvas-client-context";
 import { ChromeRegionsProvider, chromeRegionsOf } from "./state/chrome-regions";
 import { dropFile, dropFileAs } from "./state/commands/file-commands";
 import { ContentSelectionProvider } from "./state/content-selection-context";
+import {
+  StoryRangeProvider,
+  type StoryRangeResolver,
+} from "./state/story-range";
 import { useContrastCommands } from "./state/contrast";
 import { debugHandlesEnabled } from "./state/debug-handles";
 import { useDensityCommands } from "./state/density";
@@ -151,6 +156,11 @@ export interface PagedShellProps {
    *  ToolRail renders the ToolRegistry; same data-driven pattern as
    *  `panels` / `overlays`. */
   tools?: ToolContribution[];
+  /** The value each tool option reads as while the user has not set it,
+   *  per settings key (Direct Layout 12.12): the rail's popover, the
+   *  contextual bar, Settings ▸ Tool options and the gesture read them
+   *  alike, and resetting a tool returns to them. */
+  toolOptionDefaults?: Readonly<Record<string, ToolSettings>>;
   /** Optional extra chrome inserted into the header between the
    * menu bar and the file picker. Apps use this for shell-host-
    * specific controls (zoom indicator, color profile selector,
@@ -209,6 +219,12 @@ export interface PagedShellProps {
    *  `__canvas.objects` for `editor.*` automation. Omitted/null = every
    *  schema-driven field renders disabled. */
   objectModel?: ShellObjectModelHost | null;
+  /** The app's conversion of a text selection to the story range the
+   *  engine counts (plugin-sdk's, over the story's text): every
+   *  content-scope binding addresses the selection through it
+   *  (`state/story-range.tsx`). Omitted/null = the offsets pass as they
+   *  are, right only before the first paragraph break. */
+  storyRanges?: StoryRangeResolver | null;
   /** The editor profile's regions (docs/composable-editor.md §5.2): a
    *  region that is null is not rendered and reserves no space. Omitted =
    *  every region, the editor as it always was. */
@@ -258,6 +274,7 @@ export function PagedShell({
   panels,
   overlays,
   tools,
+  toolOptionDefaults,
   headerExtras,
   notices,
   modes,
@@ -265,6 +282,7 @@ export function PagedShell({
   canvasComponent,
   bindingProviders,
   objectModel,
+  storyRanges,
   initialMode,
   initialDocumentSizePt,
   regions,
@@ -316,49 +334,55 @@ export function PagedShell({
                           <ToolProvider>
                             <WorkflowModeProvider initialMode={initialMode}>
                               <ScreenModeProvider>
-                                <ToolSettingsProvider>
+                                <ToolSettingsProvider
+                                  defaults={toolOptionDefaults}
+                                >
                                   <FormattingAffectsProvider>
                                     <SelectionProvider>
                                       <ContentSelectionProvider>
-                                        <OverlaySignalsProvider>
-                                          {/* W2.8 — guide creation/drag state, shared
+                                        <StoryRangeProvider
+                                          resolver={storyRanges ?? null}
+                                        >
+                                          <OverlaySignalsProvider>
+                                            {/* W2.8 — guide creation/drag state, shared
                                   by the ruler hit zones, the controller,
                                   and the guide overlay. */}
-                                          <GuideDragProvider>
-                                            {/* W2.9 — text-frame threading state
+                                            <GuideDragProvider>
+                                              {/* W2.9 — text-frame threading state
                                     (ports + loaded cursor + controller). */}
-                                            <ThreadingProvider>
-                                              {/* W3.A2 — table cell selection,
+                                              <ThreadingProvider>
+                                                {/* W3.A2 — table cell selection,
                                       shared by the canvas hit handler,
                                       the Table panel, and the cell
                                       overlay. */}
-                                              <TableSelectionProvider>
-                                                <InstrumentationProvider>
-                                                  {/* W3.2 — the edit-context stack
+                                                <TableSelectionProvider>
+                                                  <InstrumentationProvider>
+                                                    {/* W3.2 — the edit-context stack
                                         (B-02/W-03): the active scoped-
                                         editing-mode stack + breadcrumb +
                                         write-scope. Above PagedEditor so
                                         chrome + canvas integration can
                                         read it. */}
-                                                  <EditContextStackProvider>
-                                                    {/* ADR 023 phase C — the binding-
+                                                    <EditContextStackProvider>
+                                                      {/* ADR 023 phase C — the binding-
                                         provider seam. Deliberately
                                         INSIDE the edit-context stack:
                                         a provider's lifetime is that
                                         stack's, and reading them in
                                         that order is the point. */}
-                                                    <BindingProviderProvider
-                                                      host={
-                                                        bindingProviders ?? null
-                                                      }
-                                                    >
-                                                      <ObjectModelProvider
+                                                      <BindingProviderProvider
                                                         host={
-                                                          objectModel ?? null
+                                                          bindingProviders ??
+                                                          null
                                                         }
                                                       >
-                                                        <PagedEditorProvider>
-                                                          {/* Actions — the command recorder.
+                                                        <ObjectModelProvider
+                                                          host={
+                                                            objectModel ?? null
+                                                          }
+                                                        >
+                                                          <PagedEditorProvider>
+                                                            {/* Actions — the command recorder.
                                         INSIDE PagedEditorProvider (it
                                         needs the registries) and OUTSIDE
                                         ShellChrome, because the right
@@ -367,57 +391,60 @@ export function PagedShell({
                                         would stop recording the moment
                                         the user switched tabs to do the
                                         thing they were recording. */}
-                                                          <ActionsProvider>
-                                                            <SeedFeatures
-                                                              features={
-                                                                features
-                                                              }
-                                                            />
-                                                            {/* Editor ADR 287 — the View menu's
+                                                            <ActionsProvider>
+                                                              <SeedFeatures
+                                                                features={
+                                                                  features
+                                                                }
+                                                              />
+                                                              {/* Editor ADR 287 — the View menu's
                                         mode and snapping, handed to the
                                         engine. */}
-                                                            <ViewSettingsSync />
-                                                            <ShellChrome
-                                                              panels={panels}
-                                                              overlays={
-                                                                overlays
-                                                              }
-                                                              tools={tools}
-                                                              headerExtras={
-                                                                headerExtras
-                                                              }
-                                                              notices={notices}
-                                                              modes={modes}
-                                                              panelRail={
-                                                                panelRail
-                                                              }
-                                                              canvasComponent={
-                                                                canvasComponent
-                                                              }
-                                                              initialDocumentSizePt={
-                                                                initialDocumentSizePt
-                                                              }
-                                                              guardUnload={
-                                                                guardUnload
-                                                              }
-                                                              direct={direct}
-                                                              preview={
-                                                                directLayout?.preview ===
-                                                                true
-                                                              }
-                                                            >
-                                                              {children}
-                                                            </ShellChrome>
-                                                          </ActionsProvider>
-                                                        </PagedEditorProvider>
-                                                      </ObjectModelProvider>
-                                                    </BindingProviderProvider>
-                                                  </EditContextStackProvider>
-                                                </InstrumentationProvider>
-                                              </TableSelectionProvider>
-                                            </ThreadingProvider>
-                                          </GuideDragProvider>
-                                        </OverlaySignalsProvider>
+                                                              <ViewSettingsSync />
+                                                              <ShellChrome
+                                                                panels={panels}
+                                                                overlays={
+                                                                  overlays
+                                                                }
+                                                                tools={tools}
+                                                                headerExtras={
+                                                                  headerExtras
+                                                                }
+                                                                notices={
+                                                                  notices
+                                                                }
+                                                                modes={modes}
+                                                                panelRail={
+                                                                  panelRail
+                                                                }
+                                                                canvasComponent={
+                                                                  canvasComponent
+                                                                }
+                                                                initialDocumentSizePt={
+                                                                  initialDocumentSizePt
+                                                                }
+                                                                guardUnload={
+                                                                  guardUnload
+                                                                }
+                                                                direct={direct}
+                                                                preview={
+                                                                  directLayout?.preview ===
+                                                                  true
+                                                                }
+                                                              >
+                                                                {children}
+                                                              </ShellChrome>
+                                                            </ActionsProvider>
+                                                          </PagedEditorProvider>
+                                                        </ObjectModelProvider>
+                                                      </BindingProviderProvider>
+                                                    </EditContextStackProvider>
+                                                  </InstrumentationProvider>
+                                                </TableSelectionProvider>
+                                              </ThreadingProvider>
+                                            </GuideDragProvider>
+                                          </OverlaySignalsProvider>
+                                        </StoryRangeProvider>
                                       </ContentSelectionProvider>
                                     </SelectionProvider>
                                   </FormattingAffectsProvider>

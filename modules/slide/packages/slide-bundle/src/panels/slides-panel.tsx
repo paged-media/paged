@@ -21,9 +21,12 @@
 // deleted (its buttons, or Delete on the focused thumbnail) or hidden from
 // the slideshow — its buttons show on the slide in view and on the slide the
 // pointer or the keyboard is on, not under every thumbnail (slide ADR 725;
-// UX audit F-47). Every action is one engine
-// mutation, so one undo step. Display glue only: what a slide is comes
-// from SlidesStore.
+// UX audit F-47). Their place is kept under every thumbnail, shown or not,
+// so the pointer passing over a slide never moves a drop target (Direct
+// Layout 28.01). Move to… is the keyboard's reorder: a destination picker
+// (slide-move.tsx) that says where the slide went and keeps it the active
+// slide. Every action is one engine mutation, so one undo step. Display
+// glue only: what a slide is comes from SlidesStore.
 
 import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import { subscribeOf, useLive, useNearViewport } from "@paged-media/react-live";
@@ -45,6 +48,7 @@ import { color } from "@paged-media/panel-kit";
 
 import { changeLayout, resetSlide } from "../masters-commands.js";
 import { MASTERS, SLIDES } from "../messages.js";
+import { MovePicker } from "./slide-move.js";
 
 const list: React.CSSProperties = {
   display: "flex",
@@ -52,7 +56,15 @@ const list: React.CSSProperties = {
   gap: 10,
   padding: 10,
 };
-const tools: React.CSSProperties = { display: "flex", gap: 4, marginTop: 4 };
+// The actions' row has one height whether it shows or not (28.01): showing
+// them on hover changes what is drawn, never where a drop lands.
+const tools: React.CSSProperties = {
+  display: "flex",
+  gap: 4,
+  marginTop: 4,
+  height: 22,
+  alignItems: "center",
+};
 const small: React.CSSProperties = { fontSize: 11, padding: "1px 6px" };
 
 export function makeSlidesPanel(
@@ -203,9 +215,58 @@ export function makeSlidesPanel(
     // they show their actions (with the slide in view).
     const [hovered, setHovered] = React.useState<string | null>(null);
     const [focused, setFocused] = React.useState<string | null>(null);
+    // The slide whose Move to… picker is open, what the last move did,
+    // and the thumbnail to focus once the moved slide is drawn again.
+    const [moving, setMoving] = React.useState<string | null>(null);
+    const [said, setSaid] = React.useState("");
+    const [refocus, setRefocus] = React.useState<string | null>(null);
+    const listRef = React.useRef<HTMLDivElement | null>(null);
     const slides = live.list();
     const active = live.activePage();
     const order = slides.map((s) => s.pageId);
+    const at = refocus ? order.indexOf(refocus) : -1;
+    React.useEffect(() => {
+      if (!refocus || at < 0) return;
+      const thumb = listRef.current?.querySelector<HTMLElement>(
+        `[data-slide-thumb="${refocus}"]`,
+      );
+      thumb?.focus();
+      thumb?.scrollIntoView?.({ block: "nearest" });
+      setRefocus(null);
+    }, [refocus, at]);
+    const moveTo = (slide: Slide, position: number) => {
+      setMoving(null);
+      const m = moveMutation(order, slide.pageId, position - 1);
+      if (!m) return;
+      void host.document
+        .mutate(m)
+        .then((out) => {
+          if (!out.applied) {
+            setSaid(t(SLIDES.moveRefused));
+            return;
+          }
+          setSaid(
+            t(SLIDES.moved, {
+              from: slide.number,
+              to: position,
+              count: order.length,
+            }),
+          );
+          // The moved slide stays the one the user is on.
+          void host.viewport.goToPage(slide.pageId);
+          setRefocus(slide.pageId);
+        })
+        .catch((e) => {
+          setSaid(t(SLIDES.moveRefused));
+          host.log.warn(`paged.slide: ${String(e)}`);
+        });
+    };
+
+    const shownActions = (pageId: string) =>
+      pageId === active ||
+      pageId === hovered ||
+      pageId === focused ||
+      pageId === moving;
 
     if (slides.length === 0) {
       return (
@@ -219,8 +280,16 @@ export function makeSlidesPanel(
     }
 
     return (
-      <div style={list} data-slides-panel="ready">
+      <div style={list} data-slides-panel="ready" ref={listRef}>
         <NewSlide slides={slides} />
+        <div
+          role="status"
+          aria-live="polite"
+          data-slides-status
+          style={{ fontSize: 11, opacity: 0.7 }}
+        >
+          {said}
+        </div>
         <React.Fragment ref={observeNear}>
           {slides.map((slide, i) => (
             <div
@@ -318,18 +387,15 @@ export function makeSlidesPanel(
                 </button>
                 <div
                   data-slide-actions={slide.pageId}
-                  hidden={
-                    slide.pageId !== active &&
-                    slide.pageId !== hovered &&
-                    slide.pageId !== focused
-                  }
-                  style={
-                    slide.pageId !== active &&
-                    slide.pageId !== hovered &&
-                    slide.pageId !== focused
-                      ? { ...tools, display: "none" }
-                      : tools
-                  }
+                  data-shown={shownActions(slide.pageId)}
+                  aria-hidden={!shownActions(slide.pageId) || undefined}
+                  inert={!shownActions(slide.pageId) || undefined}
+                  style={{
+                    ...tools,
+                    visibility: shownActions(slide.pageId)
+                      ? "visible"
+                      : "hidden",
+                  }}
                 >
                   <button
                     type="button"
@@ -368,7 +434,38 @@ export function makeSlidesPanel(
                         : SLIDES.hideButton,
                     )}
                   </button>
+                  <button
+                    type="button"
+                    style={small}
+                    data-slide-move-to={slide.pageId}
+                    title={t(SLIDES.moveToTitle, { number: slide.number })}
+                    disabled={slides.length < 2}
+                    aria-expanded={moving === slide.pageId}
+                    onClick={() =>
+                      setMoving((m) =>
+                        m === slide.pageId ? null : slide.pageId,
+                      )
+                    }
+                  >
+                    {t(SLIDES.moveTo)}
+                  </button>
                 </div>
+                {moving === slide.pageId && (
+                  <MovePicker
+                    host={host}
+                    number={slide.number}
+                    count={slides.length}
+                    onMove={(position) => moveTo(slide, position)}
+                    onCancel={() => {
+                      setMoving(null);
+                      listRef.current
+                        ?.querySelector<HTMLElement>(
+                          `[data-slide-move-to="${slide.pageId}"]`,
+                        )
+                        ?.focus();
+                    }}
+                  />
+                )}
               </div>
             </div>
           ))}

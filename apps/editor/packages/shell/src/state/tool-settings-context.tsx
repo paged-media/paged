@@ -34,6 +34,12 @@ import type { ToolSettings } from "../tools/tool-options";
 // sides, Pencil fidelity, …) write HERE, not the document: they are
 // app-state, keyed by tool id, NOT `paged.mutate`. Gesture handlers
 // read them to parameterise their operations.
+//
+// Direct Layout 12.12: one set of options per settings key, read alike
+// by the rail's popover, the contextual bar, Settings ▸ Tool options and
+// the gesture. A key the user has not set reads as the default its tools
+// declare (`defaults`, the app's), and resetting a tool forgets what the
+// user set, so every surface shows the defaults again.
 
 type ToolSettingValue = number | boolean | string;
 
@@ -41,6 +47,13 @@ interface ToolSettingsValue {
   get: (toolId: string) => ToolSettings;
   getValue: (toolId: string, key: string) => ToolSettingValue | undefined;
   set: (toolId: string, key: string, value: ToolSettingValue) => void;
+  /** Forget what the user set for `toolId`: its options read as their
+   *  defaults again. */
+  reset: (toolId: string) => void;
+  /** The defaults `toolId`'s options read as while unset. */
+  defaultsOf: (toolId: string) => ToolSettings;
+  /** What the user set for `toolId` (no defaults): empty until a change. */
+  storedOf: (toolId: string) => ToolSettings;
   /** v66 — be told when `toolId`'s settings change (the plugin door
    *  `host.tools.onDidChangeSettings`). Returns the unsubscribe. */
   subscribe: (toolId: string, listener: () => void) => () => void;
@@ -48,7 +61,15 @@ interface ToolSettingsValue {
 
 const Context = createContext<ToolSettingsValue | null>(null);
 
-export function ToolSettingsProvider({ children }: PropsWithChildren) {
+const NO_DEFAULTS: Readonly<Record<string, ToolSettings>> = {};
+
+export function ToolSettingsProvider({
+  children,
+  defaults = NO_DEFAULTS,
+}: PropsWithChildren<{
+  /** Per settings key, the value each option reads as while unset. */
+  defaults?: Readonly<Record<string, ToolSettings>>;
+}>) {
   // `store` drives re-renders (the popover reflects edits); `storeRef`
   // mirrors it so the read accessors are STABLE — a gesture handler
   // captures `paged.toolSettings` once at activation and must see the
@@ -60,27 +81,43 @@ export function ToolSettingsProvider({ children }: PropsWithChildren) {
   useLayoutEffect(() => {
     storeRef.current = store;
   });
+  // The defaults are the app's and fixed for an editor; a ref keeps the
+  // accessors stable all the same.
+  const defaultsRef = useRef(defaults);
+  useLayoutEffect(() => {
+    defaultsRef.current = defaults;
+  });
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const get = useCallback(
-    (toolId: string): ToolSettings => storeRef.current[toolId] ?? {},
+    (toolId: string): ToolSettings => ({
+      ...defaultsRef.current[toolId],
+      ...storeRef.current[toolId],
+    }),
     [],
   );
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const getValue = useCallback(
-    (toolId: string, key: string) => storeRef.current[toolId]?.[key],
+    (toolId: string, key: string) =>
+      storeRef.current[toolId]?.[key] ?? defaultsRef.current[toolId]?.[key],
+    [],
+  );
+  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
+  const defaultsOf = useCallback(
+    (toolId: string): ToolSettings => ({ ...defaultsRef.current[toolId] }),
+    [],
+  );
+  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
+  const storedOf = useCallback(
+    (toolId: string): ToolSettings => ({ ...storeRef.current[toolId] }),
     [],
   );
   const listenersRef = useRef(new Map<string, Set<() => void>>());
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
-  const set = useCallback(
-    (toolId: string, key: string, value: ToolSettingValue) => {
+  const write = useCallback(
+    (toolId: string, next: Record<string, ToolSettings>) => {
       // The ref moves with the write, not the next render, so a listener
       // reading `get(toolId)` sees the value it is being told about.
-      const next = {
-        ...storeRef.current,
-        [toolId]: { ...(storeRef.current[toolId] ?? {}), [key]: value },
-      };
       storeRef.current = next;
       setStore(next);
       for (const l of listenersRef.current.get(toolId) ?? []) {
@@ -92,6 +129,25 @@ export function ToolSettingsProvider({ children }: PropsWithChildren) {
       }
     },
     [],
+  );
+  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
+  const set = useCallback(
+    (toolId: string, key: string, value: ToolSettingValue) =>
+      write(toolId, {
+        ...storeRef.current,
+        [toolId]: { ...(storeRef.current[toolId] ?? {}), [key]: value },
+      }),
+    [write],
+  );
+  // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
+  const reset = useCallback(
+    (toolId: string) => {
+      if (!(toolId in storeRef.current)) return;
+      const next = { ...storeRef.current };
+      delete next[toolId];
+      write(toolId, next);
+    },
+    [write],
   );
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const subscribe = useCallback((toolId: string, listener: () => void) => {
@@ -106,8 +162,8 @@ export function ToolSettingsProvider({ children }: PropsWithChildren) {
 
   // eslint-disable-next-line no-restricted-syntax -- its type argument types the value (ADR 229)
   const value = useMemo<ToolSettingsValue>(
-    () => ({ get, getValue, set, subscribe }),
-    [get, getValue, set, subscribe],
+    () => ({ get, getValue, set, reset, defaultsOf, storedOf, subscribe }),
+    [get, getValue, set, reset, defaultsOf, storedOf, subscribe],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

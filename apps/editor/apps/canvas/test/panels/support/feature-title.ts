@@ -52,6 +52,9 @@ export const FEATURE = {
   /** Where the headline starts in its story, as the engine counts it:
    *  right after the kicker's text. */
   headlineStart: KICKER.length,
+  /** The same place as a text selection counts it (content offsets: the
+   *  break after the kicker counts one). */
+  headlineContentStart: KICKER.length + 1,
   /** The story threaded from page 8 to page 9. */
   threadStory: "fs8",
 } as const;

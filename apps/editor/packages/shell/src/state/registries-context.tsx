@@ -38,6 +38,8 @@ import {
   createViewRegistry,
   createSubContextRegistry,
   createControlBarGroupRegistry,
+  createControlGroupRegistry,
+  createControlRegistry,
   createDocumentContextStore,
   createStatusItemRegistry,
   createMarginBandRegistry,
@@ -60,6 +62,8 @@ import {
   type ViewRegistry,
   type SubContextRegistry,
   type ControlBarGroupRegistry,
+  type ControlGroupRegistry,
+  type ControlRegistry,
   type DocumentContextStore,
   type StatusItemRegistry,
   type MarginBandRegistry,
@@ -111,6 +115,11 @@ export interface ShellRegistries {
   /** Control-bar groups (extensions ADR 348, editor ADR 298): a bundle's
    *  segment of the control bar while its edit context is active. */
   controlBarGroups: ControlBarGroupRegistry;
+  /** The control bar's controls and their groups (extensions ADR 348
+   *  amendment 2, editor ADR 1254): what the bar allocates, Customize
+   *  pins and search finds. */
+  controls: ControlRegistry;
+  controlGroups: ControlGroupRegistry;
   /** Status-bar items (extensions ADR 348, editor ADR 298). */
   statusItems: StatusItemRegistry;
   /** Markup margin bands (extensions ADR 349 amendment 1, editor ADR
@@ -192,6 +201,8 @@ export function createShellRegistries(
     views: createViewRegistry(),
     subContexts: createSubContextRegistry(),
     controlBarGroups: createControlBarGroupRegistry(),
+    controls: createControlRegistry(),
+    controlGroups: createControlGroupRegistry(),
     statusItems: createStatusItemRegistry(),
     marginBands: createMarginBandRegistry(),
     documentContext: createDocumentContextStore(),

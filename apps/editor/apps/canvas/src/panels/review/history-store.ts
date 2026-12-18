@@ -53,6 +53,10 @@ export interface HistoryState {
   snapshots: readonly HistorySnapshot[];
   /** The last refusal or failure, in the engine's words. */
   error: string | null;
+  /** Counts the documents loaded into the client: a question asked about
+   *  one history (Settings ▸ Shorten history now) is asked again when it
+   *  moves on. */
+  generation: number;
 }
 
 /** How many steps the panel lists (the newest; the engine keeps more). */
@@ -107,7 +111,12 @@ const refusal = (reply: WorkerToMain): string | null => {
 };
 
 export function createHistoryStore(client: HistoryClient): HistoryStore {
-  let state: HistoryState = { log: null, snapshots: [], error: null };
+  let state: HistoryState = {
+    log: null,
+    snapshots: [],
+    error: null,
+    generation: 0,
+  };
   const listeners = new Set<() => void>();
   let nextId = 1;
   let reading = 0;
@@ -133,7 +142,7 @@ export function createHistoryStore(client: HistoryClient): HistoryStore {
     if (msg.kind === "documentLoaded") {
       // A snapshot names a step of the document it was taken in.
       nextId = 1;
-      set({ snapshots: [], error: null });
+      set({ snapshots: [], error: null, generation: state.generation + 1 });
     }
     // A step named after its write (`labelStep`) changes the list too.
     if (changesTheDocument(msg) || msg.kind === "stepLabeled") void refresh();

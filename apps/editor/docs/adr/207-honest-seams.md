@@ -191,3 +191,33 @@ geometry read, the story's text and Explain), once per change of a story's summa
 engine's `StorySummary` carries them (opening words, frames with their pages, the words
 overset) these reads go and the rows stay. Claimed by DL-15.02 in
 `test/panels/stories-panel.dom.test.tsx` and DL-17.12 in `test/panels/story-status.dom.test.tsx`.
+
+## Amendment 2026-12-18: seams the engine's lookups close in the Type and table panels
+
+Amended 2026-12-18 by Direct Layout track PN-2h (16.01, 16.07, 17.01, 17.10, 17.14, 17.15,
+17.17), see [ADR 1248](1248-direct-layout-decisions.md). Protocol 92's `lookup` (engine ADR 1390)
+backs controls these panels showed as waiting for the engine; each now reads the engine and the
+inert seam is gone:
+
+- **Lists** (`panels/type/bullets-panel.tsx`, `named-lists.tsx`): the current list, kind, level and
+  label come from the numbering read; a draft's numbers are previewed from a copy of the document
+  in a second engine before Apply, and a named list lists the stories it counts through with each
+  story's first and last number. Still marked, not guessed: a count a story carries on from an
+  earlier story ("carried"), because the read counts each story alone while the renderer carries
+  counts across stories.
+- **Text fields and Text variables** (`text-fields-panel.tsx`, `text-variables-panel.tsx`, loaded
+  lazily): one occurrence or its source is edited, by occurrence; Insert is separate from the
+  shared definition, which is a draft applied as one batch. A variable the renderer sets per page
+  says that its per-page value is not reported yet (the read reports the text the file holds).
+- **Tabs** (`tabs-panel.tsx`, `overlays/tab-ruler.tsx`): the column the paragraph is set in is
+  named and a ruler drawn above it on the canvas; the panel addresses the caret's paragraph by
+  its story character offset, not the content offset the content-scope binding passes.
+- **Cell Styles and Table Styles** (`panels/styles/`): several cells of a table are picked in the
+  panel and named with their styles and local formatting; a style is assigned to several tables
+  at once with their local exceptions listed and, unticked, cleared in the same batch. A cell
+  style's insets cannot be set through `set` yet, so Create from a cell leaves them out; a table
+  preview with the cells' own text waits for a read that names cell text.
+
+Evidence: the `DL-16.01`, `DL-16.07`, `DL-17.01`, `DL-17.14` and `DL-17.15` tests under
+`apps/canvas/test/panels/`, with `lists.dom.test.tsx`, `text-variables.dom.test.tsx` and
+`tab-ruler.dom.test.tsx`.

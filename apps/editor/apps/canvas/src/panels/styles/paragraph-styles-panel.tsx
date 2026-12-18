@@ -34,10 +34,12 @@
 import {
   useObjectField,
   useOptionalContentSelection,
+  useStoryRange,
 } from "@paged-media/shell";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { storyRangeAddress } from "../../document/story-range";
 import { useRedefineStyle } from "../../style-review/redefine-style";
 import { EditStyleSection } from "../../style-review/edit-style";
 import { LocalDifferences, useLocalDifferences } from "./local-differences";
@@ -65,10 +67,10 @@ export function ParagraphStylesPanel() {
   // Redefine from the selected words (13.15): "Apply style changes?".
   const redefine = useRedefineStyle();
   const words = useOptionalContentSelection()?.contentSelection ?? null;
-  const range =
-    words && !words.cell && words.end > words.start
-      ? `storyRange:${words.storyId}@${words.start}..${words.end}`
-      : null;
+  // The selected words, in story characters (a range, not a caret).
+  const range = storyRangeAddress(
+    useStoryRange(words && words.end > words.start ? words : null),
+  );
   return (
     <div className="p-0" data-paragraph-styles-panel="ready">
       <StylesBrowserTabs family="paragraph" />

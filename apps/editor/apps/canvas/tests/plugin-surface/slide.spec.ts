@@ -380,7 +380,7 @@ const DECLARED = {
  *  panels; the other four are schema panels of property rows. */
 const PANEL_TITLES: Record<string, string> = {
   [SLIDES_PANEL]: "Slides",
-  [NOTES_PANEL]: "Notes",
+  [NOTES_PANEL]: "Speaker notes",
   [SLIDE_PANEL]: "Slide",
   [TRANSITION_PANEL]: "Transition",
   [PLACEHOLDER_PANEL]: "Placeholder",
@@ -389,8 +389,8 @@ const PANEL_TITLES: Record<string, string> = {
   [ICONS_PANEL]: "Icons",
   [CUSTOM_SHOWS_PANEL]: "Custom shows",
   [ANIMATIONS_PANEL]: "Animations",
-  [SMARTART_PANEL]: "Text Pane",
-  [DESIGN_PANEL]: "Design",
+  [SMARTART_PANEL]: "SmartArt text",
+  [DESIGN_PANEL]: "Presentation themes",
 };
 const SCHEMA_PANELS = [
   SLIDE_PANEL,

@@ -30,18 +30,15 @@ import {
   startTransition,
   Suspense,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { changesTheDocument } from "@paged-media/client";
 import {
   displayName,
   FocusScope,
-  useCanvasClient,
   useCollection,
   useContentSelection,
   useEditorScope,
@@ -55,7 +52,6 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { pageDoorsOf } from "../plugins/plugin-pages";
 import {
-  contextParts,
   goToMatches,
   SPECIALS,
   type GoToMatch,
@@ -64,14 +60,13 @@ import {
   type CaretRange,
   type FindOptions,
   type FindScope,
+  type SkipReason,
 } from "./find-model";
 import {
   findNext,
   findStoreOf,
-  goToHit,
   patchFind,
   replaceCurrent,
-  runSearch,
   setFindOptions,
   type FindDeps,
   type FindState,
@@ -102,8 +97,12 @@ export const M = defineMessages("app.find", {
   scopePublication: "Publication",
   noScopeStory: "Place a text caret in a story to search it.",
   noScopeSelection: "Select text first to search within it.",
-  resultsGated:
-    "Matches are listed in story order. Grouping them by page, and telling locked, hidden and overset matches apart, wait for the engine.",
+  skippedLocked:
+    "This match is on a locked frame or layer: Replace passes it by.",
+  skippedHidden:
+    "This match is on a hidden frame or layer: Replace passes it by.",
+  skippedParent: "This match is on a master page: Replace passes it by.",
+  skippedOverset: "This match is overset text: Replace passes it by.",
   findStyle: "Find style",
   replaceStyle: "Replace with style",
   paragraphStyle: "Paragraph style",
@@ -128,11 +127,6 @@ export const M = defineMessages("app.find", {
   anyDigit: "Any digit (^#)",
   anyLetter: "Any letter (^$)",
   foundText: "Found text (^&)",
-  searchDocument: "Search document",
-  results: "{count, plural, one {# result} other {# results}}",
-  noResults: "No results",
-  typeToSearch: "Type to search the document's text.",
-  openReplace: "Replace…",
   goToTitle: "Go to page",
   pageLabel: "Page label",
   pageRange: "1–{count}",
@@ -167,7 +161,7 @@ export function findDepsOf(paged: PagedEditor, scope: EditorScope): FindDeps {
   };
 }
 
-function useFind(): {
+export function useFind(): {
   state: FindState;
   store: ReturnType<typeof findStoreOf>;
   deps: FindDeps | null;
@@ -187,7 +181,14 @@ function useFind(): {
   };
 }
 
-function statusText(
+const SKIPPED: Record<SkipReason, string> = {
+  locked: M.skippedLocked,
+  hidden: M.skippedHidden,
+  parent: M.skippedParent,
+  overset: M.skippedOverset,
+};
+
+export function statusText(
   strings: ReturnType<typeof useStrings>,
   status: FindStatus | null,
 ): string {
@@ -202,6 +203,8 @@ function statusText(
       return strings.t(M.notFound);
     case "replaced":
       return strings.t(M.replaced, { count: status.count });
+    case "skipped":
+      return strings.t(SKIPPED[status.reason]);
     case "error":
       return strings.t(M.error, { message: status.message });
     case "noScope":
@@ -215,7 +218,7 @@ function statusText(
  *  Publication. Choosing Selection keeps the text range selected now, so
  *  going to a hit (which moves the selection) does not narrow the scope;
  *  without a range to keep, Selection cannot be chosen. */
-function ScopePick({
+export function ScopePick({
   options,
   set,
 }: {
@@ -255,7 +258,7 @@ function ScopePick({
 
 /** Stop the editor's keys from acting on a key typed into a field here
  *  (Esc still closes, Enter runs the field's action). */
-function fieldKeys(
+export function fieldKeys(
   e: ReactKeyboardEvent,
   onEnter: (shift: boolean) => void,
   onEscape: () => void,
@@ -298,6 +301,13 @@ function FindReplaceForm() {
   const [review, setReview] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const reviewed = useRef(false);
+  // The results panel's Review all asks for the review: the dialog opens
+  // (or is open) and takes the ask, once.
+  useEffect(() => {
+    if (!state.reviewAsked || !deps) return;
+    patchFind(store, { reviewAsked: false });
+    startTransition(() => setReview(true));
+  }, [state.reviewAsked, deps, store]);
   useEffect(() => {
     if (review || !reviewed.current) return;
     host.current
@@ -514,7 +524,7 @@ function FindReplaceForm() {
   );
 }
 
-function Check({
+export function Check({
   id,
   label,
   on,
@@ -731,151 +741,9 @@ function GoToForm() {
 
 // -------------------------------------------------------- results panel
 
+/** The Navigation pane's Results tab (find-results.tsx, loaded when first
+ *  shown). */
 export const FIND_RESULTS_PANEL = "paged.find-results";
-
-/** The Navigation pane's Results tab: search the document, every hit with
- *  its context, a click goes to the hit. */
-export function FindResultsPanel() {
-  const strings = useStrings();
-  const { state, store, deps, paged, scope } = useFind();
-  const client = useCanvasClient();
-  const fieldRef = useRef<HTMLInputElement>(null);
-  const o = state.options;
-
-  // Cmd+F focuses the field (the command bumps `focusSearch`).
-  useEffect(() => {
-    if (state.focusSearch > 0) {
-      fieldRef.current?.focus();
-      fieldRef.current?.select();
-    }
-  }, [state.focusSearch]);
-
-  // The hits follow the document: a search that ran is run again after an
-  // edit, a beat later so a burst of typing searches once.
-  const searched = state.searchedFor !== null;
-  // The editor handle changes identity with its state; the search reads
-  // the newest one when it runs, so the subscription outlives re-renders.
-  const searchAgain = useEffectEvent(() => {
-    if (paged) void runSearch(findDepsOf(paged, scope), store);
-  });
-  useEffect(() => {
-    if (!searched) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const off = client.subscribe((msg) => {
-      if (!changesTheDocument(msg)) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(searchAgain, 200);
-    });
-    return () => {
-      if (timer) clearTimeout(timer);
-      off();
-    };
-  }, [client, searched]);
-
-  const search = () => {
-    if (deps) void runSearch(deps, store);
-  };
-  const hits = state.hits;
-
-  return (
-    <div
-      data-find-results-panel={state.searchedFor === null ? "idle" : "searched"}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        padding: "8px 12px",
-      }}
-    >
-      <input
-        ref={fieldRef}
-        type="search"
-        data-find-search=""
-        aria-label={strings.t(M.searchDocument)}
-        placeholder={strings.t(M.searchDocument)}
-        value={o.find}
-        onChange={(e) => setFindOptions(store, { find: e.target.value })}
-        onKeyDown={(e) =>
-          fieldKeys(
-            e,
-            (shift) => {
-              if (!deps) return;
-              // Enter searches; again on the same text goes to the next hit.
-              if (state.searchedFor === o.find && hits.length > 0)
-                void findNext(deps, store, shift);
-              else search();
-            },
-            () => setFindOptions(store, { find: "" }),
-          )
-        }
-        style={input}
-      />
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 11 }}>
-        <Check
-          id="matchCase"
-          label={strings.t(M.matchCase)}
-          on={o.matchCase}
-          set={(v) => setFindOptions(store, { matchCase: v })}
-        />
-        <Check
-          id="wholeWord"
-          label={strings.t(M.wholeWord)}
-          on={o.wholeWord}
-          set={(v) => setFindOptions(store, { wholeWord: v })}
-        />
-        <ScopePick options={o} set={(patch) => setFindOptions(store, patch)} />
-        <button
-          type="button"
-          data-find-open-replace=""
-          onClick={() => patchFind(store, { dialog: true })}
-          style={{ ...button, padding: "2px 8px", marginLeft: "auto" }}
-        >
-          {strings.t(M.openReplace)}
-        </button>
-      </div>
-      <div data-find-count={hits.length} style={status}>
-        {state.searchedFor === null
-          ? strings.t(M.typeToSearch)
-          : state.status?.kind === "noScope"
-            ? statusText(strings, state.status)
-            : hits.length === 0
-              ? strings.t(M.noResults)
-              : strings.t(M.results, { count: hits.length })}
-      </div>
-      <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {hits.map((hit, i) => {
-          const parts = contextParts(hit);
-          return (
-            <li key={`${hit.storyId}:${hit.start}:${i}`}>
-              <button
-                type="button"
-                data-find-hit={i}
-                aria-current={i === state.current ? "true" : undefined}
-                onClick={() => {
-                  if (deps) void goToHit(deps, store, i);
-                }}
-                style={{
-                  ...hitRow,
-                  background:
-                    i === state.current ? color.primarySoft : "transparent",
-                }}
-              >
-                <span style={{ color: color.mutedFg }}>{parts.before}</span>
-                <mark style={mark}>{parts.match}</mark>
-                <span style={{ color: color.mutedFg }}>{parts.after}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      {hits.length > 0 ? (
-        <div data-find-gated="" style={status}>
-          {strings.t(M.resultsGated)}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 // --------------------------------------------------------------- styles
 
@@ -910,7 +778,7 @@ const labelText: CSSProperties = {
   minWidth: 84,
   color: color.mutedFg,
 };
-const inline: CSSProperties = {
+export const inline: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
   gap: 5,
@@ -921,7 +789,7 @@ const optionsRow: CSSProperties = {
   gap: 12,
   marginBottom: 6,
 };
-const input: CSSProperties = {
+export const input: CSSProperties = {
   flex: 1,
   minWidth: 0,
   height: 28,
@@ -947,7 +815,7 @@ const fieldset: CSSProperties = {
   margin: "0 0 8px",
 };
 const legend: CSSProperties = { padding: "0 4px", color: color.mutedFg };
-const status: CSSProperties = {
+export const status: CSSProperties = {
   minHeight: 16,
   color: color.mutedFg,
   fontSize: 11,
@@ -974,7 +842,7 @@ const buttons: CSSProperties = {
   gap: 6,
   marginTop: 8,
 };
-const button: CSSProperties = {
+export const button: CSSProperties = {
   padding: "5px 10px",
   borderRadius: 6,
   fontSize: 12,
@@ -982,25 +850,4 @@ const button: CSSProperties = {
   border: `1px solid ${color.border}`,
   color: color.fg,
   background: "transparent",
-};
-const hitRow: CSSProperties = {
-  display: "block",
-  width: "100%",
-  textAlign: "left",
-  padding: "4px 6px",
-  border: "none",
-  borderRadius: 4,
-  cursor: "pointer",
-  fontSize: 12,
-  lineHeight: 1.4,
-  color: color.fg,
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-};
-const mark: CSSProperties = {
-  background: "var(--pg-highlight, #fde68a)",
-  color: "inherit",
-  borderRadius: 2,
-  padding: "0 1px",
 };

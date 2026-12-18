@@ -268,7 +268,12 @@ function createArbiter(scope: EditorScope): EscapeArbiter {
   const listen = () => {
     if (offs.length > 0) return;
     offs = [
-      listenForEditorKeys(scope, "keydown", onKeyDown, true),
+      // A composing Escape is the input method's: the arbiter records it
+      // (the "ime" tier) and runs nothing, so it hears those keys too.
+      listenForEditorKeys(scope, "keydown", onKeyDown, {
+        capture: true,
+        hearComposition: true,
+      }),
       listenForEditorKeys(scope, "pointerdown", onPointerDown, true),
       listen0("pointerup", release, true),
       listen0("pointercancel", release, true),

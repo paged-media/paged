@@ -692,12 +692,69 @@ export function makeTrackStatus(store: ReviewStore, commands: Commands) {
   return TrackStatus;
 }
 
+/** A change's line in the panel's list: what it did, quoted. */
+function rowLabel(strings: ReturnType<typeof useStrings>, c: ReviewChange) {
+  const words = c.text.trim();
+  const text = words.length > 60 ? `${words.slice(0, 60)}…` : words;
+  if (c.kind === "insert") return strings.t(REVIEW.rowAdded, { text });
+  if (c.kind === "delete") return strings.t(REVIEW.rowDeleted, { text });
+  return changeLabel(strings, c);
+}
+
+function ChangeRow(props: {
+  change: ReviewChange;
+  color: string;
+  focused: boolean;
+  onFocus(): void;
+  onShow(): void;
+  onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>): void;
+}) {
+  const strings = useStrings();
+  const { change } = props;
+  return (
+    <li
+      data-review-row={change.key}
+      data-change-kind={change.kind}
+      aria-current={props.focused ? "true" : undefined}
+      onFocus={props.onFocus}
+      onClick={props.onFocus}
+      style={{
+        ...rowBox,
+        ...(props.focused ? rowFocused : null),
+      }}
+    >
+      <div style={small}>{rowLabel(strings, change)}</div>
+      <div style={{ ...meta, color: props.color }}>
+        {change.author ?? ""} {shortDate(change.date)}
+      </div>
+      <button
+        type="button"
+        data-review-show={change.key}
+        onClick={props.onShow}
+        onKeyDown={props.onKeyDown}
+        style={linkButton}
+      >
+        {strings.t(REVIEW.showInText)}
+      </button>
+    </li>
+  );
+}
+
+// Direct Layout 26.04 — the panel is the destination "Word changes and
+// comments": tracking and markup stay on top; Changes and Comments are
+// separate lists. Each change has a keyboard "Show in text"; Accept and
+// Reject act on the focused change; decisions over an author or the whole
+// document sit in their own fold that names the scope and the count
+// before anything is committed.
 export function makeReviewPanel(store: ReviewStore, commands: Commands) {
   function ReviewPanel(_props: PanelProps) {
     const strings = useStrings();
     const s = useLive(store, subscribeOf).get();
-    const [author, setAuthor] = React.useState(s.author ?? "");
+    const [name, setName] = React.useState(s.author ?? "");
+    const [tab, setTab] = React.useState<"changes" | "comments">("changes");
     const [by, setBy] = React.useState("");
+    const [focused, setFocused] = React.useState<string | null>(null);
+    const listRef = React.useRef<HTMLUListElement | null>(null);
     React.useEffect(() => {
       void store.refresh();
     }, []);
@@ -707,159 +764,318 @@ export function makeReviewPanel(store: ReviewStore, commands: Commands) {
       none: strings.t(REVIEW.markupNone),
       original: strings.t(REVIEW.markupOriginal),
     };
-    const pick = by || s.authors[0] || "";
+    const authors = [
+      ...new Set(s.changes.flatMap((c) => (c.author ? [c.author] : []))),
+    ];
+    const filter = by !== "" && authors.includes(by) ? by : "";
+    const shown = filter
+      ? s.changes.filter((c) => c.author === filter)
+      : s.changes;
+    const current = shown.find((c) => c.key === focused) ?? null;
+    const total = s.changes.length;
+    const decide = (accept: boolean) => {
+      if (!current) return;
+      void commands.run(accept ? "acceptChange" : "rejectChange", {
+        id: current.key,
+      });
+    };
+    const bulk = (accept: boolean) =>
+      void commands.run(
+        accept ? "acceptAll" : "rejectAll",
+        filter ? { author: filter } : {},
+      );
+    // The arrow keys move between the changes' Show in text buttons.
+    const onRowKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+      const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+      if (!step) return;
+      const buttons = [
+        ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
+          "[data-review-show]",
+        ) ?? []),
+      ];
+      const next = buttons[buttons.indexOf(e.currentTarget) + step];
+      if (next) {
+        e.preventDefault();
+        next.focus();
+      }
+    };
+    const count = shown.length;
     return (
-      <div
-        data-review-panel
-        style={{ display: "grid", gap: 8, padding: 8, fontSize: 12 }}
-      >
-        <label style={row}>
-          <input
-            type="checkbox"
-            data-review-track
-            checked={s.tracking}
-            onChange={() => void commands.run("toggleTrackChanges")}
-          />
-          {strings.t(REVIEW.trackChanges)}
-        </label>
-        <label style={row}>
-          {strings.t(REVIEW.author)}
-          <input
-            data-review-author
-            value={author}
-            placeholder={strings.t(REVIEW.defaultAuthor)}
-            onChange={(e) => setAuthor(e.currentTarget.value)}
-            onBlur={() => {
-              if (author.trim() && author !== s.author)
-                void commands.setAuthor(author.trim());
-            }}
-          />
-        </label>
-        <label style={row}>
-          {strings.t(REVIEW.markup)}
-          <select
-            data-review-view
-            value={s.view}
-            onChange={(e) =>
-              void commands.run(
-                `markup${capitalize(e.currentTarget.value)}` as ReviewCommandName,
-              )
-            }
-          >
-            {MARKUP_VIEWS.map((v) => (
-              <option key={v} value={v}>
-                {viewLabel[v]}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div data-review-panel style={panel}>
         <div style={row}>
-          <button
-            type="button"
-            data-review-prev
-            onClick={() => void commands.run("previousChange")}
-          >
-            {strings.t(REVIEW.previousChange)}
-          </button>
-          <button
-            type="button"
-            data-review-next
-            onClick={() => void commands.run("nextChange")}
-          >
-            {strings.t(REVIEW.nextChange)}
-          </button>
-        </div>
-        <div style={row}>
-          <button
-            type="button"
-            data-review-accept-all
-            onClick={() => void commands.run("acceptAll")}
-          >
-            {strings.t(REVIEW.acceptAll)}
-          </button>
-          <button
-            type="button"
-            data-review-reject-all
-            onClick={() => void commands.run("rejectAll")}
-          >
-            {strings.t(REVIEW.rejectAll)}
-          </button>
-        </div>
-        {s.authors.length > 0 ? (
-          <div style={row}>
+          <label style={row}>
+            <input
+              type="checkbox"
+              data-review-track
+              checked={s.tracking}
+              onChange={() => void commands.run("toggleTrackChanges")}
+            />
+            {strings.t(REVIEW.trackChanges)}
+          </label>
+          <label style={row}>
+            {strings.t(REVIEW.showMarkup)}
             <select
-              data-review-by
-              value={pick}
-              onChange={(e) => setBy(e.currentTarget.value)}
+              data-review-view
+              value={s.view}
+              onChange={(e) =>
+                void commands.run(
+                  `markup${capitalize(e.currentTarget.value)}` as ReviewCommandName,
+                )
+              }
             >
-              {s.authors.map((a) => (
-                <option key={a} value={a}>
-                  {a}
+              {MARKUP_VIEWS.map((v) => (
+                <option key={v} value={v}>
+                  {viewLabel[v]}
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              data-review-accept-by
-              onClick={() => void commands.run("acceptAll", { author: pick })}
-            >
-              {strings.t(REVIEW.acceptBy, { author: pick })}
-            </button>
-            <button
-              type="button"
-              data-review-reject-by
-              onClick={() => void commands.run("rejectAll", { author: pick })}
-            >
-              {strings.t(REVIEW.rejectBy, { author: pick })}
-            </button>
-          </div>
-        ) : null}
-        <strong>{strings.t(REVIEW.changes)}</strong>
-        {s.changes.length === 0 ? (
-          <div style={meta}>{strings.t(REVIEW.noChanges)}</div>
-        ) : (
-          s.changes.map((c) => (
-            <div
-              key={c.key}
-              onClick={() => void commands.reveal(c.storyId, c.anchor)}
-              style={{ cursor: "pointer" }}
-            >
-              <ChangeView
-                change={c}
-                commands={commands}
-                color={authorColor(s.authors, c.author)}
-              />
-            </div>
-          ))
-        )}
-        <div style={row}>
-          <strong style={{ flex: 1 }}>{strings.t(REVIEW.comments)}</strong>
-          <button
-            type="button"
-            data-review-new-comment
-            onClick={() => void commands.run("newComment")}
-          >
-            {strings.t(REVIEW.newComment)}
-          </button>
+          </label>
         </div>
-        {s.threads.length === 0 ? (
-          <div style={meta}>{strings.t(REVIEW.noComments)}</div>
+        <label style={row}>
+          {strings.t(REVIEW.yourName)}
+          <input
+            data-review-author
+            value={name}
+            placeholder={strings.t(REVIEW.defaultAuthor)}
+            onChange={(e) => setName(e.currentTarget.value)}
+            onBlur={() => {
+              if (name.trim() && name !== s.author)
+                void commands.setAuthor(name.trim());
+            }}
+          />
+        </label>
+        <div role="tablist" style={row}>
+          {(["changes", "comments"] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              data-review-tab={id}
+              onClick={() => setTab(id)}
+              style={tab === id ? { ...tabButton, ...tabOn } : tabButton}
+            >
+              {strings.t(id === "changes" ? REVIEW.changes : REVIEW.comments)}
+            </button>
+          ))}
+        </div>
+        {tab === "changes" ? (
+          <div role="tabpanel" style={panelBody}>
+            <label style={row}>
+              {strings.t(REVIEW.author)}
+              <select
+                data-review-filter
+                value={filter}
+                onChange={(e) => setBy(e.currentTarget.value)}
+              >
+                <option value="">
+                  {strings.t(REVIEW.authorAll, { count: total })}
+                </option>
+                {authors.map((a) => (
+                  <option key={a} value={a}>
+                    {strings.t(REVIEW.authorOf, {
+                      author: a,
+                      count: s.changes.filter((c) => c.author === a).length,
+                      total,
+                    })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div style={row}>
+              <button
+                type="button"
+                data-review-prev
+                onClick={() => void commands.run("previousChange")}
+              >
+                {strings.t(REVIEW.previousChange)}
+              </button>
+              <button
+                type="button"
+                data-review-next
+                onClick={() => void commands.run("nextChange")}
+              >
+                {strings.t(REVIEW.nextChange)}
+              </button>
+            </div>
+            {shown.length === 0 ? (
+              <div style={meta}>{strings.t(REVIEW.noChanges)}</div>
+            ) : (
+              <ul
+                ref={listRef}
+                aria-label={strings.t(REVIEW.changes)}
+                style={list}
+              >
+                {shown.map((c) => (
+                  <ChangeRow
+                    key={c.key}
+                    change={c}
+                    color={authorColor(s.authors, c.author)}
+                    focused={current?.key === c.key}
+                    onFocus={() => setFocused(c.key)}
+                    onShow={() => {
+                      setFocused(c.key);
+                      void commands.reveal(c.storyId, c.anchor);
+                    }}
+                    onKeyDown={onRowKey}
+                  />
+                ))}
+              </ul>
+            )}
+            <div
+              role="group"
+              aria-label={strings.t(REVIEW.appliesTo, {
+                count: current ? 1 : 0,
+              })}
+              data-review-decision
+              style={decision}
+            >
+              <div data-review-applies style={meta}>
+                {current
+                  ? `${strings.t(REVIEW.appliesTo, { count: 1 })} · ${rowLabel(strings, current)}`
+                  : strings.t(REVIEW.focusToDecide)}
+              </div>
+              <div style={row}>
+                <button
+                  type="button"
+                  data-review-decide="reject"
+                  disabled={!current}
+                  onClick={() => decide(false)}
+                >
+                  {strings.t(REVIEW.reject)}
+                </button>
+                <button
+                  type="button"
+                  data-review-decide="accept"
+                  disabled={!current}
+                  onClick={() => decide(true)}
+                >
+                  {strings.t(REVIEW.accept)}
+                </button>
+              </div>
+            </div>
+            {count > 0 ? (
+              <details data-review-bulk={filter ? "author" : "document"}>
+                <summary style={small}>
+                  {strings.t(
+                    filter ? REVIEW.decideByAuthor : REVIEW.decideDocument,
+                    { count },
+                  )}
+                </summary>
+                <div style={{ ...row, marginTop: 4 }}>
+                  <button
+                    type="button"
+                    data-review-bulk-action="reject"
+                    onClick={() => bulk(false)}
+                  >
+                    {filter
+                      ? strings.t(REVIEW.bulkRejectBy, {
+                          count,
+                          author: filter,
+                        })
+                      : strings.t(REVIEW.bulkRejectAll, { count })}
+                  </button>
+                  <button
+                    type="button"
+                    data-review-bulk-action="accept"
+                    onClick={() => bulk(true)}
+                  >
+                    {filter
+                      ? strings.t(REVIEW.bulkAcceptBy, {
+                          count,
+                          author: filter,
+                        })
+                      : strings.t(REVIEW.bulkAcceptAll, { count })}
+                  </button>
+                </div>
+              </details>
+            ) : null}
+          </div>
         ) : (
-          s.threads.map((th) => (
-            <ThreadView
-              key={th.id}
-              thread={th}
-              commands={commands}
-              editing={false}
-              authors={s.authors}
-            />
-          ))
+          <div role="tabpanel" style={panelBody}>
+            <div style={row}>
+              <button
+                type="button"
+                data-review-new-comment
+                onClick={() => void commands.run("newComment")}
+              >
+                {strings.t(REVIEW.newComment)}
+              </button>
+            </div>
+            {s.threads.length === 0 ? (
+              <div style={meta}>{strings.t(REVIEW.noComments)}</div>
+            ) : (
+              s.threads.map((th) => (
+                <ThreadView
+                  key={th.id}
+                  thread={th}
+                  commands={commands}
+                  editing={false}
+                  authors={s.authors}
+                />
+              ))
+            )}
+          </div>
         )}
       </div>
     );
   }
   return ReviewPanel;
 }
+
+const panel: React.CSSProperties = {
+  display: "grid",
+  gap: 8,
+  padding: 8,
+  fontSize: 12,
+};
+const panelBody: React.CSSProperties = { display: "grid", gap: 8 };
+const list: React.CSSProperties = {
+  listStyle: "none",
+  margin: 0,
+  padding: 0,
+  display: "grid",
+  gap: 4,
+};
+const rowBox: React.CSSProperties = {
+  padding: "4px 6px",
+  borderRadius: 4,
+  border: "1px solid var(--chrome-border, #e2e2de)",
+};
+const rowFocused: React.CSSProperties = {
+  border: "1px solid var(--pg-focus, #2b6cb0)",
+  background: "var(--pg-selected-ref, #e8eefc)",
+};
+const linkButton: React.CSSProperties = {
+  border: "none",
+  background: "transparent",
+  color: "var(--pg-link, var(--pg-primary, #2b6cb0))",
+  font: "inherit",
+  fontSize: 11,
+  cursor: "pointer",
+  minHeight: 24,
+  padding: 0,
+};
+const tabButton: React.CSSProperties = {
+  minHeight: 24,
+  padding: "0 8px",
+  borderRadius: 4,
+  border: "1px solid var(--pg-field-outline, var(--chrome-border, #c9c9c4))",
+  background: "transparent",
+  color: "inherit",
+  font: "inherit",
+  cursor: "pointer",
+};
+const tabOn: React.CSSProperties = {
+  background: "var(--pg-selected-ref, #e8eefc)",
+  color: "var(--pg-selected-ref-fg, inherit)",
+};
+const decision: React.CSSProperties = {
+  display: "grid",
+  gap: 4,
+  paddingTop: 6,
+  borderTop: "1px solid var(--chrome-border, #e2e2de)",
+};
 
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -906,6 +1122,8 @@ export function contributeReview(
     host.contribute.panel({
       id: REVIEW_PANEL,
       title: t(REVIEW.panelTitle),
+      // Its title before Direct Layout 26.04: search still finds it so.
+      aliases: ["Review", "Revision review"],
       component: makeReviewPanel(store, commands),
       defaultDock: "right",
       icon: "panel-outline",

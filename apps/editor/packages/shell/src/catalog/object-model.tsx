@@ -52,6 +52,7 @@ import type { ElementId, PropertyPath, Value } from "@paged-media/client";
 import { useCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
 import { useContentSelection } from "../state/content-selection-context";
+import { useStoryRange, type StoryRangeId } from "../state/story-range";
 import { useDataService } from "../state/data-door";
 import {
   resolveSelectionProperty,
@@ -182,15 +183,12 @@ const NO_TARGETS: readonly ObjectTarget[] = [];
 const NO_COLLECTIONS: readonly never[] = [];
 const NO_PATHS: readonly PropertyPath[] = [];
 
-function storyRangeId(c: {
-  storyId: string;
-  start: number;
-  end: number;
-}): ElementId {
-  return {
-    kind: "storyRange",
-    id: { story_id: c.storyId, start: c.start, end: c.end },
-  } as ElementId;
+/** The text selection's story range as an object-model target. The
+ *  address grammar (ADR 131) has no cell part, so a table cell's own text
+ *  is no target here (its offsets would name the story's body); a caret's
+ *  paragraph does not travel either, and the engine's caret rule names it. */
+function contentTarget(range: StoryRangeId | null): ElementId[] {
+  return range && !range.id.cell ? [range] : [];
 }
 
 export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
@@ -199,15 +197,21 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
   const { elementSelection } = useSelection();
   const { contentSelection } = useContentSelection();
   const scope = req.scope ?? "element";
+  // The text selection in story characters (`state/story-range.tsx`).
+  const rangeKey = JSON.stringify(
+    useStoryRange(
+      scope === "content" && !req.targets ? contentSelection : null,
+    ),
+  );
 
   // ------------------------------------------------------- targets
   // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
   const targetIds = useMemo((): ElementId[] => {
     if (req.targets) return [];
     if (scope === "content")
-      return contentSelection ? [storyRangeId(contentSelection)] : [];
+      return contentTarget(JSON.parse(rangeKey) as StoryRangeId | null);
     return elementSelection;
-  }, [req.targets, scope, contentSelection, elementSelection]);
+  }, [req.targets, scope, rangeKey, elementSelection]);
   // eslint-disable-next-line no-restricted-syntax -- a computed block, not a single expression (ADR 229)
   const addresses = useMemo((): string[] => {
     if (req.targets) return [...req.targets];
