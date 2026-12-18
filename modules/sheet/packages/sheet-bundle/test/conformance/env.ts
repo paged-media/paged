@@ -292,17 +292,22 @@ export function unitEnv(
     data?: DataBackend;
     /** The app's file saver (`shell.saveFile@1`); none by default. */
     saveFile?: BundleHost["shell"]["saveFile"];
+    /** The document container's parts (a reopened document passes the
+     *  parts an earlier environment saved); empty by default. */
+    parts?: Map<string, Uint8Array>;
+    /** The shared data-provider registry; a fresh one by default. */
+    providers?: DataProviderBackend;
   } = {},
-): SheetEnv & { fake: FakeEditor } {
+): SheetEnv & { fake: FakeEditor; parts: Map<string, Uint8Array> } {
   const logs: LogLine[] = [];
   const opened: string[] = [];
   const scene: SceneCall[] = [];
   const pickQueue: PickedFile[][] = [];
   const clip: { payload: ClipboardPayload | null } = { payload: null };
   const fake = createFakeEditor();
-  const providers = createDataProviderRegistry();
+  const providers = options.providers ?? createDataProviderRegistry();
   // The binary parts lane, in memory: what the editor's container holds.
-  const parts = new Map<string, Uint8Array>();
+  const parts = options.parts ?? new Map<string, Uint8Array>();
   Object.assign(fake.editor, {
     parts: {
       write: async (path: string, bytes: Uint8Array) =>
@@ -354,6 +359,7 @@ export function unitEnv(
   return {
     kind: "unit",
     fake,
+    parts,
     host,
     objects: host.objects,
     providers,

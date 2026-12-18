@@ -23,7 +23,9 @@
 // source table takes edits back, a query result is read only. The panels
 // (Workbook, Grid, Datasets) say it the same way.
 
+import type { SnapshotBase } from "./engine-snapshot";
 import type { SessionState } from "./session";
+import type { DatasetLink } from "./workbook-part";
 
 export type SourceRelationship =
   | { kind: "none" }
@@ -59,4 +61,30 @@ export function sourceRelationship(st: SessionState): SourceRelationship {
  *  the author changes its source tables instead. */
 export function isReadOnlySource(ds: SessionState["dataSource"]): boolean {
   return ds?.kind === "table" && ds.writable === false;
+}
+
+/** Sheet ADR 535 — the relationship as it is stored with the workbook
+ *  (null: no source to keep). A snapshot keeps its comparison base, so a
+ *  newer revision is still reviewed against it after a reload. */
+export function storedLink(
+  ds: SessionState["dataSource"],
+  base: SnapshotBase | null,
+  extent: { rows: number; cols: number } | null,
+  table: { fields: string[] } | null,
+): DatasetLink | null {
+  if (!ds) return null;
+  return {
+    providerId: ds.providerId,
+    revision: ds.revision,
+    live: ds.live !== false,
+    ...(ds.kind === "table"
+      ? {
+          kind: "table" as const,
+          writable: ds.writable !== false,
+          fields: table?.fields ?? [],
+        }
+      : {}),
+    ...(extent ? { extent } : {}),
+    ...(base && ds.live === false ? { base } : {}),
+  };
 }

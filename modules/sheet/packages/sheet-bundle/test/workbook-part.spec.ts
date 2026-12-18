@@ -88,3 +88,41 @@ describe("sheet filter views part", () => {
     expect(await readFilterViewsPart(host)).toEqual(views);
   });
 });
+
+describe("sheet dataset link part (sheet ADR 535)", () => {
+  const link = {
+    providerId: "inventory-dataset",
+    revision: "8",
+    live: false,
+    extent: { rows: 4, cols: 2 },
+    base: { records: { row_count: 3 }, seeded: [[{ t: "number", v: 4.5 }]] },
+  };
+
+  it("round-trips the source relationship with the bytes it was written with", async () => {
+    const { host, store } = partsHost();
+    const bytes = new Uint8Array([1, 2, 3]);
+    await writeWorkbookPart(host, bytes, "inventory-dataset", null, link);
+    expect(store.has("dataset.json")).toBe(true);
+    expect((await readWorkbookPart(host))!.link).toEqual(link);
+  });
+
+  it("a workbook written later without a source reads none", async () => {
+    const { host } = partsHost();
+    await writeWorkbookPart(host, new Uint8Array([1, 2, 3]), "a", null, link);
+    await writeWorkbookPart(host, new Uint8Array([4, 5]), "b.xlsx");
+    expect((await readWorkbookPart(host))!.link).toBeNull();
+  });
+
+  it("an unreadable or incomplete part is no link", async () => {
+    const { host, store } = partsHost();
+    const bytes = new Uint8Array([7]);
+    await writeWorkbookPart(host, bytes, "a", null, link);
+    store.set("dataset.json", new TextEncoder().encode("{not json"));
+    expect((await readWorkbookPart(host))!.link).toBeNull();
+    await writeWorkbookPart(host, bytes, "a", null, {
+      ...link,
+      providerId: 7 as never,
+    });
+    expect((await readWorkbookPart(host))!.link).toBeNull();
+  });
+});

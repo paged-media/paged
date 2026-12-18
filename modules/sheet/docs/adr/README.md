@@ -48,6 +48,7 @@ it stood, for decisions made earlier; their status says so.
 | [532](532-editing-cells-is-a-named-level-with-a-publication-preview.md) | Editing cells is a named level (Frame · Edit cells), left by Done, with a publication preview of the selection | Accepted 2026-11-14; extends 510, 024 |
 | [533](533-text-compares-case-insensitively-in-every-script.md) | Text compares case-insensitively in every script, through three folds (names, wide, full), and orders by Excel's collation (the root collation over the full fold, amended 2026-11-30); the Excel differences that remain | Accepted 2026-11-28, amended 2026-11-30; amends the frozen `sheet-core` |
 | [534](534-a-workbook-writes-page-refresh-is-part-of-its-undo-step.md) | A workbook write's page refresh is part of its undo step: the refresh joins the write's step (engine ADR 1004), one refresh is one step, and a refresh never writes after an undo | Accepted 2026-12-01; amends the Wave 4 refresh; amended 2026-12-01 (the refreshes other document changes provoke join their steps) and 2026-12-07 (an undo that overtakes a write) |
+| [535](535-a-dataset-snapshot-keeps-its-source-and-base-with-the-workbook.md) | A dataset snapshot keeps its source and its comparison base with the workbook (`dataset.json`), and an update is compared typed in the engine (`snapshot_base`, `diff_snapshot`) | Accepted 2026-12-18; extends 506 |
 
 The measured comparison behind ADR 501 is [`DECIMAL-SPIKE.md`](../../DECIMAL-SPIKE.md) at the
 repo root. Decisions made in other repositories that this plugin's code rests on are listed

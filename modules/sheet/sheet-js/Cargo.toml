@@ -42,6 +42,9 @@ sheet-grid = { path = "../sheet-grid" }
 # the geometry IR that crosses the wasm door (the lowering / grid view consume
 # it). Pure leaf crate (deps = core+format), no SDK, no inter-plugin contact.
 sheet-chart = { path = "../sheet-chart" }
+# Sheet ADR 535 — a dataset snapshot's records, typed: the data model's
+# RecordSet and Value (a leaf crate), compared in `snapshot.rs`.
+paged-data-core = { path = "../../../engine/core/crates/paged-data-core" }
 serde.workspace = true
 
 # wasm-only boundary deps (referenced solely inside #[cfg(target_arch =
