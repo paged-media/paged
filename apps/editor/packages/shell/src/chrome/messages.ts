@@ -661,3 +661,11 @@ export const TOOL_RAIL = defineMessages("shell.toolRail", {
   savePins: "Save pins",
   close: "Close",
 });
+
+// Direct Layout 09.36 — the Zoom tool's bar.
+export const VIEW_TOOL = defineMessages("shell.viewTool", {
+  group: "View",
+  zoom: "Zoom",
+  view: "Screen mode",
+  proof: "Proof",
+});

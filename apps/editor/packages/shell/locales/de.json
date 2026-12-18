@@ -1938,5 +1938,9 @@
   "shell.aiAssistant.local.documentFits": "Jeder Textabschnitt passt in seine Rahmen.",
   "shell.aiAssistant.local.documentOverset": "{count, plural, one {# Textabschnitt passt nicht in seine Rahmen.} other {# Textabschnitte passen nicht in ihre Rahmen.}}",
   "shell.aiAssistant.local.fitFailed": "Die Textanpassung konnte nicht gelesen werden: {reason}",
-  "shell.aiProposal.consentExcerpt": "der ausgewählte Text: „{text}“ ({words, plural, one {# Wort} other {# Wörter}})"
+  "shell.aiProposal.consentExcerpt": "der ausgewählte Text: „{text}“ ({words, plural, one {# Wort} other {# Wörter}})",
+  "shell.viewTool.group": "Ansicht",
+  "shell.viewTool.zoom": "Zoom",
+  "shell.viewTool.view": "Bildschirmmodus",
+  "shell.viewTool.proof": "Proof"
 }
