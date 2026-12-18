@@ -28,6 +28,7 @@
 // paragraph formatting.
 
 import type { ControlBarGroupProps } from "@paged-media/plugin-api";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings } from "@paged-media/strings";
 import { useEffect, useRef } from "react";
@@ -117,7 +118,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
 
     return (
       <span data-word-home style={row}>
-        <select
+        <FieldSelect
           ref={styleBox}
           data-word-style
           aria-label={strings.t(WORD.paragraphStyle)}
@@ -146,8 +147,8 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
           {typeof style === "string" && style !== "mixed" && !knownStyle && (
             <option value={style}>{style.replace(/^.*\//, "")}</option>
           )}
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           data-word-styles-menu
           aria-label={strings.t(WORD.stylesMenu)}
           title={strings.t(WORD.stylesMenu)}
@@ -166,8 +167,8 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
               {strings.t(WORD[name])}
             </option>
           ))}
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           data-word-font
           aria-label={strings.t(WORD.fontFamily)}
           title={strings.t(WORD.fontFamily)}
@@ -198,8 +199,8 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
               {name}
             </option>
           ))}
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           data-word-size
           aria-label={strings.t(WORD.fontSize)}
           title={strings.t(WORD.fontSize)}
@@ -222,7 +223,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
               {n}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <Sep />
         <Toggle
           id="bold"
@@ -313,7 +314,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
             ab
           </span>
         </Toggle>
-        <select
+        <FieldSelect
           data-word-highlight
           aria-label={strings.t(WORD.highlightColor)}
           title={strings.t(WORD.highlightColor)}
@@ -328,8 +329,8 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
           <option value="">▾</option>
           <option value={NO_SWATCH}>{strings.t(WORD.noColor)}</option>
           {swatchOptions}
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           data-word-color
           aria-label={strings.t(WORD.textColor)}
           title={strings.t(WORD.textColor)}
@@ -351,7 +352,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
               {s.name.replace(/^\$ID\//, "")}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <Sep />
         <Toggle
           id="bullets"
@@ -371,7 +372,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
         >
           <span>1≡</span>
         </Toggle>
-        <select
+        <FieldSelect
           data-word-multilevel
           aria-label={strings.t(WORD.multilevelList)}
           title={strings.t(WORD.multilevelList)}
@@ -394,7 +395,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
           <option value="continueNumbering">
             {strings.t(WORD.continueNumbering)}
           </option>
-        </select>
+        </FieldSelect>
         <Toggle
           id="decreaseIndent"
           label={strings.t(WORD.decreaseIndent)}
@@ -450,7 +451,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
         >
           <AlignGlyph lines={["100%", "100%", "60%"]} justify="flex-start" />
         </Toggle>
-        <select
+        <FieldSelect
           data-word-spacing
           aria-label={strings.t(WORD.lineSpacing)}
           title={strings.t(WORD.lineSpacing)}
@@ -473,7 +474,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
           <option value="1">{strings.t(WORD.single)}</option>
           <option value="1.5">{strings.t(WORD.oneAndHalf)}</option>
           <option value="2">{strings.t(WORD.double)}</option>
-        </select>
+        </FieldSelect>
         <Sep />
         <Toggle
           id="shading"
@@ -486,7 +487,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
             ◧
           </span>
         </Toggle>
-        <select
+        <FieldSelect
           data-word-shading
           aria-label={strings.t(WORD.shadingColor)}
           title={strings.t(WORD.shadingColor)}
@@ -500,8 +501,8 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
         >
           <option value="">▾</option>
           {swatchOptions}
-        </select>
-        <select
+        </FieldSelect>
+        <FieldSelect
           data-word-borders
           aria-label={strings.t(WORD.borders)}
           title={strings.t(WORD.borders)}
@@ -523,7 +524,7 @@ export function makeHomeGroup(store: WordStore, actions: HomeGroupActions) {
           <option value="none">{strings.t(WORD.borderNone)}</option>
           <option value="bottom">{strings.t(WORD.borderBottom)}</option>
           <option value="box">{strings.t(WORD.borderBox)}</option>
-        </select>
+        </FieldSelect>
         <Toggle
           id="showHidden"
           label={strings.t(WORD.showHidden)}

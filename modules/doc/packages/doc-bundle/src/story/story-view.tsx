@@ -35,6 +35,7 @@ import {
 } from "react";
 
 import type { Mutation } from "@paged-media/plugin-api";
+import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { STORY } from "../messages.js";
@@ -177,7 +178,7 @@ export function StoryView({ doors, focus, close }: StoryViewProps) {
     >
       <header style={bar}>
         <strong style={{ fontSize: 13 }}>{t(STORY.viewTitle)}</strong>
-        <select
+        <FieldSelect
           data-story-view-story
           aria-label={t(STORY.pickStory)}
           value={storyId ?? ""}
@@ -189,7 +190,7 @@ export function StoryView({ doors, focus, close }: StoryViewProps) {
               {s.preview || t(STORY.emptyStory)}
             </option>
           ))}
-        </select>
+        </FieldSelect>
         <span style={{ flex: 1 }} />
         <span data-story-view-count style={muted}>
           {t(STORY.wordCount, { count: words })}
@@ -405,7 +406,7 @@ function Paragraph({
             {shape.ordered ? "#" : "•"}
           </span>
         ) : null}
-        <textarea
+        <FieldTextarea
           ref={ref}
           data-story-paragraph={block.index}
           aria-label={
