@@ -62,6 +62,9 @@ const M = defineMessages("app.importReport", {
   checkedOn: "Checked on import · {when}",
   headline: "{parts}.",
   listAnd: "{rest} and {last}",
+  nothingCarriedLeftOut: "Nothing was left out of this import.",
+  linksUnread:
+    "The links and fonts could not be read when the file opened: Links shows what they are now.",
   nothingLeftOut:
     "Nothing was left out of this import, and every link and font was found.",
   missingLinks: "{count, plural, one {# missing link} other {# missing links}}",
@@ -214,7 +217,10 @@ export function DocumentImportCard({ report }: { report: CompatReport }) {
       {tab === "import" ? (
         <ImportTab report={report} headline={headline} />
       ) : (
-        <PlacementsTab groups={report.missingLinks ?? []} />
+        <PlacementsTab
+          groups={report.missingLinks ?? []}
+          unread={report.linksUnread === true}
+        />
       )}
       <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
         {(report.missingLinks?.length ?? 0) > 0 && <RelinkButton />}
@@ -270,8 +276,16 @@ function ImportTab({
   return (
     <>
       <div data-import-report-summary style={{ fontWeight: 600 }}>
-        {headline ?? strings.t(M.nothingLeftOut)}
+        {headline ??
+          strings.t(
+            report.linksUnread ? M.nothingCarriedLeftOut : M.nothingLeftOut,
+          )}
       </div>
+      {report.linksUnread && (
+        <p data-import-report-unread style={{ ...mutedStyle, margin: 0 }}>
+          {strings.t(M.linksUnread)}
+        </p>
+      )}
       {missing && (
         <p data-import-report-missing style={{ ...mutedStyle, margin: 0 }}>
           {strings.t(M.notFound)}
@@ -387,9 +401,20 @@ function MissingFile({
 }
 
 /** What the placements the import found missing are now. */
-function PlacementsTab({ groups }: { groups: readonly MissingLinkGroup[] }) {
+function PlacementsTab({
+  groups,
+  unread,
+}: {
+  groups: readonly MissingLinkGroup[];
+  /** The import's links could not be read. */
+  unread: boolean;
+}) {
   const strings = useStrings();
   const links = useCollectionRead<LinkSummary>("links");
+  if (unread)
+    return (
+      <p style={{ ...mutedStyle, margin: 0 }}>{strings.t(M.linksUnread)}</p>
+    );
   if (groups.length === 0)
     return (
       <p style={{ ...mutedStyle, margin: 0 }}>{strings.t(M.noPlacements)}</p>

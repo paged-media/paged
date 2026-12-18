@@ -231,12 +231,18 @@ export async function recordDocumentImport(
   if (!client || ext === "paged") return;
   const facts = await readImportFacts(client).catch(() => null);
   // A newer load replaced this one while its links were read.
-  if (!facts || scope.get(COMPAT).loads !== load) return;
-  recordCompatReport(scope, {
-    ...report,
-    missingLinks: facts.missingLinks,
-    missingFonts: facts.missingFonts,
-  });
+  if (scope.get(COMPAT).loads !== load) return;
+  recordCompatReport(
+    scope,
+    facts
+      ? {
+          ...report,
+          missingLinks: facts.missingLinks,
+          missingFonts: facts.missingFonts,
+        }
+      : // A failed read is said, never taken for "every link was found".
+        { ...report, linksUnread: true },
+  );
 }
 
 /** Forget a report (its document closed, the user cleared it). */

@@ -4790,6 +4790,8 @@
   "app.importReport.recorded": "Er nannte: {parts}.",
   "app.importReport.otherFiles": "Weitere fehlende Verknüpfungen · {count, plural, one {# Datei} other {# Dateien}}",
   "app.importReport.listAnd": "{rest} und {last}",
+  "app.importReport.nothingCarriedLeftOut": "Bei diesem Import wurde nichts weggelassen.",
+  "app.importReport.linksUnread": "Die Verknüpfungen und Schriften konnten beim Öffnen der Datei nicht gelesen werden: Verknüpfungen zeigt, wie sie jetzt sind.",
   "app.versionsStorage.storage": "Speicherort",
   "app.versionsStorage.device": "Dieses Gerät · Offline verfügbar",
   "app.versionsStorage.file": "In {name}",

@@ -60,6 +60,8 @@ export interface CompatReport {
   missingLinks?: readonly MissingLinkGroup[];
   /** A document import: the families drawn in a substitute. */
   missingFonts?: readonly string[];
+  /** A document import whose links and fonts could not be read. */
+  linksUnread?: boolean;
 }
 
 /** The areas a loss code belongs to, in the order the report lists them. */

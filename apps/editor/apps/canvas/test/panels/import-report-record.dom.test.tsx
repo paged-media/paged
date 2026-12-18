@@ -227,6 +227,28 @@ describe("Compatibility report: the document's import", () => {
     );
   });
 
+  test("links that could not be read at import are said, never taken for found", async () => {
+    const h = await mountPanel(ImportReportPanel, {
+      id: "paged.import-report",
+    });
+    const failing = {
+      collection: () => Promise.reject(new Error("worker gone")),
+      sceneTree: () => Promise.reject(new Error("worker gone")),
+      elementGeometry: () => Promise.reject(new Error("worker gone")),
+    } as unknown as Parameters<typeof recordDocumentImport>[3];
+    await h.act(() =>
+      recordDocumentImport(h.scope, "Issue 04.idml", [], failing),
+    );
+    const card = h.root.querySelector("[data-import-report]")!;
+    expect(text(card.querySelector("[data-import-report-summary]"))).toBe(
+      "Nothing was left out of this import.",
+    );
+    expect(text(card.querySelector("[data-import-report-unread]"))).toBe(
+      "The links and fonts could not be read when the file opened: Links shows what they are now.",
+    );
+    expect(card.textContent).not.toContain("every link and font was found");
+  });
+
   test("a link's file name is its last segment, decoded", () => {
     expect(linkFileName(COVER)).toBe("cover photo.tif");
     expect(linkFileName("C:\\press\\fold.tif")).toBe("fold.tif");
