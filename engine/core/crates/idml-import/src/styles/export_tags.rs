@@ -29,7 +29,7 @@ use crate::util::attr;
 /// One `<StyleExportTagMap>` of the style being read: a paragraph style
 /// keeps its PDF one (the structure type a tagged PDF role-maps it to), a
 /// character style every one.
-pub(super) fn read(
+pub(super) fn read_style_export_tag_map(
     e: &BytesStart,
     current: Option<CurrentStyle>,
     paragraph: Option<&str>,

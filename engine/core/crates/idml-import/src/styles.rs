@@ -757,7 +757,7 @@ pub fn parse_stylesheet(xml: &[u8]) -> Result<StyleSheet, ParseError> {
             }
             Event::Empty(e) => match e.name().as_ref() {
                 // Export tagging (core ADR 182, engine ADR 1394).
-                b"StyleExportTagMap" => export_tags::read(
+                b"StyleExportTagMap" => export_tags::read_style_export_tag_map(
                     &e,
                     current_style,
                     current_paragraph_style.as_deref(),
