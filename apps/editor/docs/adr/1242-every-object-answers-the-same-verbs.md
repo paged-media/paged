@@ -1,6 +1,7 @@
 # ADR 1242 — Every object answers the same verbs
 
-- **Status:** Accepted 2026-11-14.
+- **Status:** Accepted 2026-11-14. Amended 2026-12-17: §3, the verbs stay a group of every
+  object menu, see [ADR 1248](1248-direct-layout-decisions.md).
 - **Scope:** `apps/canvas/src/verb-commands.ts` (new: the verbs, their host implementations, the
   resolution to a module's), `canvas-context-menu.tsx` (the verb rows, also inside a frame
   surface), `app/mount.tsx` (registration); `packages/shell/src/index.ts` (`readEnvelope`); the
@@ -50,3 +51,14 @@ own language.
   editor has, a verb runs the module's command where one is named and the host's otherwise, and
   Inspect changes neither the document nor its history; and that the context menu lists the
   eight first.
+
+## Amendment (2026-12-17): §3, the verbs in the target-typed menus
+
+Amended 2026-12-17: the canvas context menu is built for its target (ADR 232 as amended), see
+[ADR 1248](1248-direct-layout-decisions.md). The eight verbs stay the first group of every
+OBJECT menu, the selected objects' and a placed picture's
+(`apps/canvas/src/commands/context-menus.ts`), in this order and these words, and of a module's
+frame surface. A text range, a table cell, an empty page and the pasteboard are not objects:
+their menus carry the rows of their own target and no verbs (the brief's 08.13, 08.16, 08.17 and
+08.18). The palette keeps the verbs under the same titles. Test:
+`apps/canvas/test/unit/commands/context-menus.test.ts`.

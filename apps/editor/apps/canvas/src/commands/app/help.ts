@@ -17,9 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Help menu: the documentation links, the help topics and About.
+// Help menu: the documentation links, the help topics (Help ▸ Guides) and
+// support (./help-support.tsx).
 
-import { ENGINE_VERSION } from "@paged-media/client";
 import {
   placed,
   type CommandContribution,
@@ -28,6 +28,7 @@ import {
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import type { AppCommandHandlers } from "./handlers";
+import { HELP_SUPPORT_COMMANDS, HELP_SUPPORT_MENU_ITEMS } from "./help-support";
 
 /** Help — the places the app sends you to learn it. Their rows sit where
  *  the Help placement table puts them (shell `chrome/menu/placement`). */
@@ -41,11 +42,6 @@ const HELP_LINKS = [
     id: "paged.help.idmlReference",
     label: M.idmlReference,
     url: "https://idml.paged.media/",
-  },
-  {
-    id: "paged.help.reportIssue",
-    label: M.reportIssue,
-    url: "https://github.com/paged-media/paged/issues/new",
   },
 ] as const;
 
@@ -95,6 +91,7 @@ export function helpCommands(
       keywords: t(h.words),
       handler: () => openExternal(h.url),
     })),
+    ...HELP_SUPPORT_COMMANDS,
     {
       id: "paged.help.topic.shortcuts",
       title: t(M.helpShortcuts),
@@ -105,9 +102,11 @@ export function helpCommands(
   ];
 }
 
+/** Help's rows: the documentation (another site, ↗), the guides, then
+ *  support (./help-support.tsx: Report an issue…, Copy version details,
+ *  About Paged…). */
 export const HELP_MENU_ITEMS: RouteContribution[] = [
   ...HELP_LINKS.map((l) => placed(l.id)),
-  placed("paged.help.version", {
-    labelFor: () => t(M.about, { version: ENGINE_VERSION }),
-  }),
+  ...HELP_TOPICS.map((h) => placed(h.id)),
+  ...HELP_SUPPORT_MENU_ITEMS,
 ];

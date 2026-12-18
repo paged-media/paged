@@ -35,7 +35,7 @@ import { useInteractionCoordinator } from "../interaction/coordinator";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { CANVAS_POINTER } from "../state/canvas-pointer";
-import { useScoped } from "../state/editor-scope";
+import { createValueStore, scoped, useScoped } from "../state/editor-scope";
 import { useSelection } from "../state/selection-context";
 import {
   DIRECT_SELECT_TOOL_ID,
@@ -52,6 +52,15 @@ interface Hover {
   kind: string;
   locked: boolean;
 }
+
+/** The object a chooser previews (Select object here, the Direct Layout
+ *  brief's 07.09): while the user moves through the objects under a
+ *  point, the one with the focus is outlined here as the pointer's would
+ *  be, whatever the tool and the pointer. Null: none. Previewing never
+ *  changes the selection. */
+export const PICK_PREVIEW = scoped("pickPreview", () =>
+  createValueStore<ElementId | null>(null),
+);
 
 const keyOf = (id: ElementId) =>
   `${id.kind}:${String((id as { id?: unknown }).id)}`;
@@ -82,8 +91,40 @@ function HoverPreselectRender(props: OverlayProps) {
   const busy = useRef(false);
   const [retry, setRetry] = useState(0);
 
+  const previewStore = useScoped(PICK_PREVIEW);
+  const preview = useSyncExternalStore(
+    previewStore.subscribe,
+    previewStore.get,
+    previewStore.get,
+  );
+  const [previewed, setPreviewed] = useState<Hover | null>(null);
+
   const idle = selecting && session.active === null;
   const at = idle && pointer?.pageId && pointer.pagePoint ? pointer : null;
+
+  // The chooser's object: its geometry and lock, read once per object.
+  useEffect(() => {
+    if (!client || !preview) return;
+    let live = true;
+    void (async () => {
+      const [geometry] = await client.elementGeometry([preview]);
+      if (!geometry) return null;
+      const props = await client.elementProperties(preview).catch(() => null);
+      return {
+        key: keyOf(preview),
+        geometry,
+        kind: preview.kind,
+        locked: props ? isLockedEntries(props.entries) : false,
+      } satisfies Hover;
+    })()
+      .catch(() => null)
+      .then((next) => {
+        if (live) setPreviewed(next);
+      });
+    return () => {
+      live = false;
+    };
+  }, [client, preview]);
 
   useEffect(() => {
     // Off the pages, or not idle: nothing is asked, and nothing is drawn
@@ -130,8 +171,22 @@ function HoverPreselectRender(props: OverlayProps) {
       });
   }, [client, at, activeGroup, directSelect, pointerStore, retry]);
 
-  if (!at || !hover) return null;
-  if (elementSelection.some((id) => keyOf(id) === hover.key)) return null;
+  const chosen =
+    preview && previewed?.key === keyOf(preview) ? previewed : null;
+  const shown = chosen ?? (at ? hover : null);
+  if (!shown) return null;
+  if (!chosen && elementSelection.some((id) => keyOf(id) === shown.key))
+    return null;
+  return outline(strings, props, shown, chosen !== null);
+}
+
+/** The outline of `hover` with its type named beside it. */
+function outline(
+  strings: ReturnType<typeof useStrings>,
+  props: OverlayProps,
+  hover: Hover,
+  previewing: boolean,
+) {
   const g = hover.geometry;
   const pr = g.pageId ? props.pageRects.get(g.pageId) : undefined;
   if (!pr) return null;
@@ -157,14 +212,15 @@ function HoverPreselectRender(props: OverlayProps) {
     <g
       data-hover-preselect={hover.key}
       data-hover-locked={hover.locked ? "" : undefined}
+      data-pick-preview={previewing ? hover.key : undefined}
       pointerEvents="none"
     >
       <polygon
         points={points}
         fill="none"
         stroke="var(--overlay-selection)"
-        strokeOpacity={0.55}
-        strokeWidth={1}
+        strokeOpacity={previewing ? 0.9 : 0.55}
+        strokeWidth={previewing ? 1.5 : 1}
         strokeDasharray={hover.locked ? "3 2" : undefined}
         vectorEffect="non-scaling-stroke"
       />

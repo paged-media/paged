@@ -40,6 +40,11 @@ import type { NewDocumentSetup } from "../new-document-presets";
 /** The command that opens the New document dialog. */
 export const PAGED_FILE_NEW_DIALOG = "paged.file.newDialog";
 
+/** The command that opens the open document's Publication setup (Direct
+ *  Layout 18.05, 18.11, 19.04, 19.11; the editor registers it). The
+ *  document's name in the breadcrumb opens it too. */
+export const PAGED_FILE_PUBLICATION_SETUP = "paged.file.publicationSetup";
+
 const M = defineMessages("shell.newDocument", {
   title: "New document…",
   refused:

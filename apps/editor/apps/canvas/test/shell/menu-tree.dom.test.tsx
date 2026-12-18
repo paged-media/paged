@@ -265,8 +265,15 @@ describe("the editor's menu tree", () => {
     const tables = menuPlacements().map(key);
     const routes = registries.menus.routes();
     const live = new Set(routes.map(key));
-    // No orphan: a table row nothing registers would be a dead id.
-    expect(tables.filter((k) => !live.has(k))).toEqual([]);
+    // No orphan: a table row nothing registers would be a dead id. The
+    // Direct Layout body's rows and the preview build's are registered
+    // only there (direct-layout-menus.dom.test.tsx holds them).
+    const elsewhere = new Set(
+      menuPlacements()
+        .filter((r) => r.body === "direct" || r.preview)
+        .map(key),
+    );
+    expect(tables.filter((k) => !live.has(k) && !elsewhere.has(k))).toEqual([]);
     // No stray: what is not a table's row is a family the panels and the
     // effect catalog derive (named "window", "plugins" or by its address
     // under Object ▸ Effects).

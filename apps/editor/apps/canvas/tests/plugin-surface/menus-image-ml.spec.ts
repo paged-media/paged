@@ -162,15 +162,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Filter/Neural filters/Super zoom — runs superZoom; with no image open it changes nothing", async () => {
-      covers("menu:Image/Filter/Neural filters/Super zoom");
+    test("Image/Filters/Neural filters/Super zoom — runs superZoom; with no image open it changes nothing", async () => {
+      covers("menu:Image/Filters/Neural filters/Super zoom");
       await expectGreyedAndInert(
         bare,
-        "Image/Filter/Neural filters/Super zoom",
+        "Image/Filters/Neural filters/Super zoom",
       );
       const out = await clickEntry(
         live,
-        "Image/Filter/Neural filters/Super zoom",
+        "Image/Filters/Neural filters/Super zoom",
         "media.paged.image.command.superZoom",
       );
       expect(out.shell).toEqual([]);
@@ -179,15 +179,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Filter/Neural filters/JPEG artifact removal — runs jpegArtifacts; with no image open it changes nothing", async () => {
-      covers("menu:Image/Filter/Neural filters/JPEG artifact removal");
+    test("Image/Filters/Neural filters/JPEG artifact removal — runs jpegArtifacts; with no image open it changes nothing", async () => {
+      covers("menu:Image/Filters/Neural filters/JPEG artifact removal");
       await expectGreyedAndInert(
         bare,
-        "Image/Filter/Neural filters/JPEG artifact removal",
+        "Image/Filters/Neural filters/JPEG artifact removal",
       );
       const out = await clickEntry(
         live,
-        "Image/Filter/Neural filters/JPEG artifact removal",
+        "Image/Filters/Neural filters/JPEG artifact removal",
         "media.paged.image.command.jpegArtifacts",
       );
       expect(out.shell).toEqual([]);

@@ -55,6 +55,7 @@ import {
   storedSetting,
   directLayoutRequest,
   type EditorScope,
+  type IdDeprecation,
   type StorageAdapter,
 } from "@paged-media/shell";
 import { DIRECT_LAYOUT_PREVIEW } from "./build-flags";
@@ -102,6 +103,11 @@ export interface MountOptions {
   profile?: string | EditorProfile;
   /** The query string a URL-configured editor reads (`?profile=`, `?solo=`). */
   search?: string;
+  /** The deprecated menu ids a host's profile and feature set may name
+   *  (`loadMenuDeprecations`); without them an old menu id is not read as
+   *  its replacement. `createEditor` loads them; the page entry names no
+   *  menu id. */
+  menuDeprecations?: readonly IdDeprecation[];
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
   /** What the customer may do beyond filling the document (editor ADR
@@ -148,7 +154,7 @@ export function createEditorInstance(
   // The editor's own stores, and its services over them.
   const scope = createEditorScope();
   // PM-0013, amendment 2: old ids keep working (id-deprecations.ts).
-  const idAliases = editorIdAliases(scope);
+  const idAliases = editorIdAliases(scope, options.menuDeprecations);
   const resolved =
     options.profile === undefined
       ? profileFromSearch(options.search ?? "")

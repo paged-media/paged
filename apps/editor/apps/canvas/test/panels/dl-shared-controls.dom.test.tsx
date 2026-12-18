@@ -356,9 +356,9 @@ describe("Color channels (DL-11.27)", () => {
     editor()!.querySelector<HTMLInputElement>("[data-mixer-tint] input")!;
   const preview = () =>
     editor()!.querySelector("[data-mixer-preview]")!.getAttribute("title");
-  /** Close the editor the way a click beside it does. */
+  /** Close the swatch's Definition, back to the list. */
   const closeEditor = async (h: PanelHarness<unknown>) => {
-    await h.click(editor()!.previousElementSibling!);
+    await h.click(h.root.querySelector('[data-action="swatch-back"]')!);
     expect(editor()).toBeNull();
   };
 

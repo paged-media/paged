@@ -3952,7 +3952,7 @@
       "reg": "paged.color-group-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:784",
       "delta": "Becomes a drawer in Swatches. Add swatches… with multiselect. Remove from group must look different from Delete."
     },
@@ -3966,7 +3966,7 @@
       "reg": "paged.color-groups",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "color-groups-panel.tsx",
       "delta": "Becomes collapsible sections in Swatches, with counts, filter and a safe Ungroup."
     },
@@ -4050,7 +4050,7 @@
       "reg": "paged.swatch-options",
       "track": "PN",
       "phase": "D",
-      "status": "partial",
+      "status": "done",
       "observed": "object-options-panels.tsx:391",
       "delta": "Attached editor that explains reserved colours. Duplicate. Replacement on delete. Use count probably missing in the engine (unverified)."
     },
@@ -5333,7 +5333,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC2",
@@ -5342,7 +5342,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC3",
@@ -5351,7 +5351,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-RC4",
@@ -5369,7 +5369,7 @@
       "chapter": "33",
       "track": "MN",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-ready",

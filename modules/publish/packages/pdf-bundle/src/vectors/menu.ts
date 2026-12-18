@@ -16,7 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Object ▸ Convert Placed PDF to Vectors (publish ADR 658): the selected
+// PDF ▸ Convert placed PDF to vectors (publish ADR 658; it was Object ▸
+// Convert Placed PDF to Vectors, editor ADR 1248): the selected
 // placed PDF or Illustrator frame becomes native page items where it is,
 // in one undo step. The report goes to the Problems panel (the bundle's
 // diagnostics), the failure too.
@@ -32,18 +33,21 @@ const M = defineMessages("publish.pdfConvert", {
   failed: "Convert placed PDF to vectors: {why}",
 });
 
-// The menu's segment stays English (an identity); the host shows it
-// through this message.
+// The menu's segments stay English (identities); the host shows them
+// through these messages. The module's own directory is Plugins ▸ PDF; the
+// former segment stays, search reads the row's old path through it.
 defineMessages("menu", {
   "Convert Placed PDF to Vectors": "Convert Placed PDF to Vectors",
+  PDF: "PDF",
+  "Convert placed PDF to vectors": "Convert placed PDF to vectors",
 });
 
 export const CONVERT_COMMAND = "media.paged.pdf.command.convertPlaced";
-export const CONVERT_MENU_PATH = "Object/Convert Placed PDF to Vectors";
+export const CONVERT_MENU_PATH = "PDF/Convert placed PDF to vectors";
 /** The diagnostics key the report goes under. */
 export const VECTORS_DIAGNOSTICS = "media.paged.pdf.vectors";
 
-/** The command and its Object-menu entry. */
+/** The command and its entry in the module's PDF menu. */
 export function contributeConvertMenu(host: BundleHost): Disposable {
   const subs: Disposable[] = [];
   subs.push(
@@ -89,6 +93,8 @@ export function contributeConvertMenu(host: BundleHost): Disposable {
       command: CONVERT_COMMAND,
       group: "convert-plugin",
       order: 10,
+      formerPaths: ["Object/Convert Placed PDF to Vectors"],
+      aliases: ["Pdf"],
     }),
   );
   return {

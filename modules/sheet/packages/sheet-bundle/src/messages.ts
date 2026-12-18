@@ -81,7 +81,7 @@ export const COMMANDS = defineMessages("sheet.command", {
   defaultStyleName: "Cell style",
 });
 
-/** The menu segments this bundle creates (its "Sheet" menu and the item
+/** The menu segments this bundle creates (its "Spreadsheets" menu and the item
  *  labels; the host's own menus are the host's). Paths stay English, they
  *  are identities: the shell reads the label of each segment here. */
 defineMessages("menu", {
@@ -108,6 +108,12 @@ defineMessages("menu", {
   "Export sheet as CSV…": "Export sheet as CSV…",
   "R1C1 reference style": "R1C1 reference style",
   "New comment…": "New comment…",
+  // The Direct Layout routes (editor ADR 1248): the Spreadsheets directory
+  // and Insert ▸ Documents and embeds ▸ Spreadsheet…. The former segments
+  // above stay: search reads a moved row's old path through them.
+  Spreadsheets: "Spreadsheets",
+  "Documents and embeds": "Documents and embeds",
+  "Spreadsheet…": "Spreadsheet…",
 });
 
 /** The palette category of this bundle's commands (an identity, labelled

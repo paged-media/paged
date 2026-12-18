@@ -1,10 +1,14 @@
 /**
  * paged.doc — the menu bar entries.
  *
- * One command, one entry — and it goes in the host's `Object ▸ Insert` menu rather than a top-level `Doc` menu, because a menu bar with a top level holding a single item is worse than no top level at all.
+ * One command, one entry — and it goes in the host's Insert menu (Insert ▸
+ * Documents and embeds ▸ Word document…; it was Object ▸ Insert Word
+ * document…, editor ADR 1248) rather than a top-level `Doc` menu, because a
+ * menu bar with a top level holding a single item is worse than no top level
+ * at all. The module's directory, Plugins ▸ Documents, holds its panels.
  *
- * Registered through `contribute.menu()`, at the path the host once
- * curated for this bundle, so the entry keeps its place for the user.
+ * Registered through `contribute.menu()`; the old path stays a search
+ * alias, "Doc" and "Word" two words search finds it by.
  *
  * WHY paged.doc CONTRIBUTES NO MENU OF ITS OWN. A DOCX lowers to real
  * text frames and real stories, so once a document is placed the verbs
@@ -17,24 +21,37 @@ import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
 const C = "media.paged.doc.command";
 
-/** `[path, command suffix, group]`. */
-const ENTRIES: [path: string, suffix: string, group: string][] = [
-  ["Object/Insert Word document…", "placeDoc", "insert-plugin"],
+/** `[path, command suffix, group, order, formerPaths]`: Word document…
+ *  last among Insert ▸ Documents and embeds, in the host's content
+ *  section. */
+const ENTRIES: [
+  path: string,
+  suffix: string,
+  group: string,
+  order: number,
+  formerPaths?: readonly string[],
+][] = [
+  [
+    "Insert/Documents and embeds/Word document…",
+    "placeDoc",
+    "content",
+    52,
+    ["Object/Insert Word document…"],
+  ],
 ];
 
 /** Register every entry; one Disposable drops them all. */
 export function contributeMenu(host: BundleHost): Disposable {
   const handles: Disposable[] = [];
-  const perGroup = new Map<string, number>();
-  for (const [path, suffix, group] of ENTRIES) {
-    const n = (perGroup.get(group) ?? 0) + 1;
-    perGroup.set(group, n);
+  for (const [path, suffix, group, order, formerPaths] of ENTRIES) {
     handles.push(
       host.contribute.menu({
         path,
         command: `${C}.${suffix}`,
         group,
-        order: n * 10,
+        order,
+        formerPaths,
+        aliases: ["Doc", "Word"],
       }),
     );
   }

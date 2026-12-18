@@ -18,11 +18,11 @@
  */
 
 // E2E — WP4.12 (PDF half), publish ADR 658, in the real editor: File ▸
-// Import ▸ PDF or AI as Vectors… opens paged.pdf's panel; a picked PDF
+// Import artwork ▸ PDF or AI as vectors… opens paged.pdf's panel; a picked PDF
 // lists its pages; Place lands the page as native items (a clip group, a
 // gradient-filled path, an opacity mask, a text frame) in ONE undo step,
-// through paged.pdf's typed commands. Object ▸ Convert Placed PDF to
-// Vectors is the bundle's menu row, reachable in the bar.
+// through paged.pdf's typed commands. PDF ▸ Convert placed PDF to
+// vectors is the bundle's menu row, reachable in the bar (Plugins ▸ PDF).
 
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
@@ -62,12 +62,12 @@ test.describe("WP4.12 — PDF or AI as vectors", () => {
   }) => {
     test.setTimeout(180_000);
     covers(
-      "menu:File/Import/PDF or AI as Vectors…",
+      "menu:File/Import artwork/PDF or AI as vectors…",
       "command:media.paged.pdf.command.importVectors",
     );
     await openShell(page, { doc: true });
     const before = await tree(page);
-    await clickMenuRow(page, "File/Import/PDF or AI as Vectors…");
+    await clickMenuRow(page, "File/Import artwork/PDF or AI as vectors…");
     const dialog = page.locator("[data-pdf-vectors-panel]");
     await expect(dialog).toBeVisible();
     const chooser = page.waitForEvent("filechooser");
@@ -108,17 +108,17 @@ test.describe("WP4.12 — PDF or AI as vectors", () => {
     await expect.poll(() => tree(page)).toBe(before);
   });
 
-  test("Object ▸ Convert Placed PDF to Vectors is in the bar @feat:editor-shell.import-svg-pdf-vectors @level:smoke", async ({
+  test("PDF ▸ Convert placed PDF to vectors is in the bar @feat:editor-shell.import-svg-pdf-vectors @level:smoke", async ({
     page,
   }) => {
     covers(
-      "menu:Object/Convert Placed PDF to Vectors",
+      "menu:PDF/Convert placed PDF to vectors",
       "command:media.paged.pdf.command.convertPlaced",
     );
     await openShell(page, { doc: true });
     // With nothing selected it refuses, says why, and changes nothing.
     const before = await tree(page);
-    await clickMenuRow(page, "Object/Convert Placed PDF to Vectors");
+    await clickMenuRow(page, "Plugins/PDF/Convert placed PDF to vectors");
     await expect.poll(() => tree(page)).toBe(before);
   });
 });

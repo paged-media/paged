@@ -168,6 +168,18 @@ export async function addPage(
   return insertPages(paged, report, "Add page", insertTarget(paged), options);
 }
 
+/** A fresh page after page `pageId`, else after the page Add page acts
+ *  on (Direct Layout MN-3: a page's context menu names its page). */
+export async function addPageAfter(
+  paged: PagedEditor,
+  report: InsertReport,
+  pageId: string | null,
+): Promise<InsertOutcome> {
+  if (pageId === null) return addPage(paged, report);
+  if (blockedFor(paged, report, "Add page")) return REFUSED;
+  return insertPages(paged, report, "Add page", pageId, {});
+}
+
 /** Layout ▸ Append page and the Pages module's Append: new pages after
  *  the last page, with its master. */
 export async function appendPage(

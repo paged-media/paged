@@ -16,7 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// File ▸ Import ▸ PDF or AI as Vectors… (WP4.12, publish ADR 658): pick a
+// File ▸ Import artwork ▸ PDF or AI as vectors… (WP4.12, publish ADR 658; it
+// was File ▸ Import ▸ PDF or AI as Vectors…, editor ADR 1248): pick a
 // PDF or an Illustrator file, choose its page, and place that page into the
 // open document as native page items in one undo step, with a report of what
 // could not be carried exactly. The panel is this bundle's: it calls the
@@ -58,16 +59,20 @@ const M = defineMessages("publish.pdfVectors", {
 });
 
 // The menu's segments stay English (they are identities); the shell shows
-// them through these messages.
+// them through these messages. The former segments stay: search reads the
+// row's old path through them.
 defineMessages("menu", {
   Import: "Import",
   "PDF or AI as Vectors…": "PDF or AI as Vectors…",
+  "Import artwork": "Import artwork",
+  "PDF or AI as vectors…": "PDF or AI as vectors…",
 });
 defineMessages("commandCategory", { File: "File" });
 
 export const IMPORT_VECTORS_COMMAND = "media.paged.pdf.command.importVectors";
 export const IMPORT_VECTORS_PANEL = "media.paged.pdf.panel.importVectors";
-export const IMPORT_VECTORS_MENU_PATH = "File/Import/PDF or AI as Vectors…";
+export const IMPORT_VECTORS_MENU_PATH =
+  "File/Import artwork/PDF or AI as vectors…";
 
 /** The losses a user can act on: every line but the two facts every
  *  placement shares. */
@@ -293,8 +298,10 @@ export function contributeImportVectors(host: BundleHost) {
     host.contribute.menu({
       path: IMPORT_VECTORS_MENU_PATH,
       command: IMPORT_VECTORS_COMMAND,
-      group: "import",
-      order: 20,
+      // The host's place section, after File ▸ Import artwork ▸ SVG….
+      group: "place",
+      order: 41.5,
+      formerPaths: ["File/Import/PDF or AI as Vectors…"],
     }),
   ];
   return {

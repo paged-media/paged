@@ -55,11 +55,11 @@ export interface ModeEngine {
   imageSamples16(handle: number): Uint16Array;
   /** Bits per channel the image holds: 8, 16 or 32 (float). */
   imageBits(handle: number): ChannelBits;
-  /** Image ▸ Mode ▸ 8/16/32 Bits/Channel. With a stack bound to `handle`
+  /** Image ▸ Color mode and proof ▸ 8/16/32 Bits/Channel. With a stack bound to `handle`
    *  every layer converts as one undo step (32 bits: linear light).
    *  Resolves to whether anything changed. */
   imageSetBits(handle: number, bits: ChannelBits): Promise<boolean>;
-  /** Image ▸ Mode ▸ Indexed Color… over the stack bound to `handle`: the
+  /** Image ▸ Color mode and proof ▸ Indexed Color… over the stack bound to `handle`: the
    *  image flattened and every pixel the nearest palette colour, at 8
    *  bits, one undo step (image ADR 484). */
   imageSetIndexed(
@@ -69,7 +69,7 @@ export interface ModeEngine {
   ): Promise<boolean>;
   /** The bound document's colour mode (`rgb` with no stack open). */
   imageMode(): ColorModeName;
-  /** Image ▸ Mode ▸ Grayscale / RGB Color / CMYK Color / Lab Color over
+  /** Image ▸ Color mode and proof ▸ Grayscale / RGB Color / CMYK Color / Lab Color over
    *  the stack bound to `handle`: one undo step. A CMYK document converts
    *  through `cmykProfile` (absent: the plain ink formula, which changes
    *  no colour). Resolves to whether anything changed. */

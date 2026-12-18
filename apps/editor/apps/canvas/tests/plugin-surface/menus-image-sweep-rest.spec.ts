@@ -19,10 +19,11 @@
 
 // PLUGIN MENUS — paged.image (modules/image/glue/src/menu.ts).
 //
-// Two hundred and twenty-eight entries: two hundred and twenty-five under the Image menu (folded into
-// Plugins ▸ Image; shown as a context menu inside a raster frame) and three
-// under the host's Edit menu (Edit ▸ Selection to path, Edit ▸ Path to
-// selection, Edit ▸ Content-aware fill…).
+// Every entry is under the Image menu (folded into Plugins ▸ Image;
+// shown as a context menu inside a raster frame), the host's Edit rows
+// among them since editor ADR 1248 (Image ▸ Selection ▸
+// Selection to path and Path to selection, Image ▸ Brushes and fill ▸
+// Content-aware fill…).
 //
 // THE STATE IS A DOCUMENT WITH NO IMAGE OPEN, deliberately: paged.image's
 // kernels are WebGPU-only and this lane's Chromium has no adapter, so an
@@ -109,12 +110,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Bake adjustments into layer — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Bake adjustments into layer");
-      await expectGreyedAndInert(bare, "Image/Bake adjustments into layer");
+    test("Image/Layers/Bake adjustments into layer — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Layers/Bake adjustments into layer");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Layers/Bake adjustments into layer",
+      );
       const out = await clickEntry(
         live,
-        "Image/Bake adjustments into layer",
+        "Image/Layers/Bake adjustments into layer",
         "media.paged.image.command.bakeAdjustToLayer",
       );
       expect(out.shell).toEqual([
@@ -125,12 +129,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Rotate 90° clockwise — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Rotate 90° clockwise");
-      await expectGreyedAndInert(bare, "Image/Rotate 90° clockwise");
+    test("Image/Rotate and flip/Rotate 90° clockwise — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Rotate and flip/Rotate 90° clockwise");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Rotate and flip/Rotate 90° clockwise",
+      );
       const out = await clickEntry(
         live,
-        "Image/Rotate 90° clockwise",
+        "Image/Rotate and flip/Rotate 90° clockwise",
         "media.paged.image.command.rotateCw",
       );
       expect(out.shell).toEqual([
@@ -141,12 +148,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Rotate 90° counter-clockwise — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Rotate 90° counter-clockwise");
-      await expectGreyedAndInert(bare, "Image/Rotate 90° counter-clockwise");
+    test("Image/Rotate and flip/Rotate 90° counter-clockwise — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Rotate and flip/Rotate 90° counter-clockwise");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Rotate and flip/Rotate 90° counter-clockwise",
+      );
       const out = await clickEntry(
         live,
-        "Image/Rotate 90° counter-clockwise",
+        "Image/Rotate and flip/Rotate 90° counter-clockwise",
         "media.paged.image.command.rotateCcw",
       );
       expect(out.shell).toEqual([
@@ -157,12 +167,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Rotate 180° — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Rotate 180°");
-      await expectGreyedAndInert(bare, "Image/Rotate 180°");
+    test("Image/Rotate and flip/Rotate 180° — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Rotate and flip/Rotate 180°");
+      await expectGreyedAndInert(bare, "Image/Rotate and flip/Rotate 180°");
       const out = await clickEntry(
         live,
-        "Image/Rotate 180°",
+        "Image/Rotate and flip/Rotate 180°",
         "media.paged.image.command.rotate180",
       );
       expect(out.shell).toEqual([
@@ -173,12 +183,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Flip horizontal — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Flip horizontal");
-      await expectGreyedAndInert(bare, "Image/Flip horizontal");
+    test("Image/Rotate and flip/Flip horizontal — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Rotate and flip/Flip horizontal");
+      await expectGreyedAndInert(bare, "Image/Rotate and flip/Flip horizontal");
       const out = await clickEntry(
         live,
-        "Image/Flip horizontal",
+        "Image/Rotate and flip/Flip horizontal",
         "media.paged.image.command.flipHorizontal",
       );
       expect(out.shell).toEqual([
@@ -189,12 +199,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Flip vertical — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Flip vertical");
-      await expectGreyedAndInert(bare, "Image/Flip vertical");
+    test("Image/Rotate and flip/Flip vertical — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Rotate and flip/Flip vertical");
+      await expectGreyedAndInert(bare, "Image/Rotate and flip/Flip vertical");
       const out = await clickEntry(
         live,
-        "Image/Flip vertical",
+        "Image/Rotate and flip/Flip vertical",
         "media.paged.image.command.flipVertical",
       );
       expect(out.shell).toEqual([
@@ -224,12 +234,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Fill/Gradient… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Fill/Gradient…");
-      await expectGreyedAndInert(bare, "Image/Fill/Gradient…");
+    test("Image/Brushes and fill/Gradient… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Brushes and fill/Gradient…");
+      await expectGreyedAndInert(bare, "Image/Brushes and fill/Gradient…");
       const out = await clickEntry(
         live,
-        "Image/Fill/Gradient…",
+        "Image/Brushes and fill/Gradient…",
         "media.paged.image.command.fillSelection",
       );
       expect(out.shell).toEqual([
@@ -240,12 +250,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Fill/Noise… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Fill/Noise…");
-      await expectGreyedAndInert(bare, "Image/Fill/Noise…");
+    test("Image/Brushes and fill/Noise… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Brushes and fill/Noise…");
+      await expectGreyedAndInert(bare, "Image/Brushes and fill/Noise…");
       const out = await clickEntry(
         live,
-        "Image/Fill/Noise…",
+        "Image/Brushes and fill/Noise…",
         "media.paged.image.command.fillNoise",
       );
       expect(out.shell).toEqual([
@@ -256,12 +266,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Fill/Content-aware — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Fill/Content-aware");
-      await expectGreyedAndInert(bare, "Image/Fill/Content-aware");
+    test("Image/Brushes and fill/Content-aware — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Brushes and fill/Content-aware");
+      await expectGreyedAndInert(bare, "Image/Brushes and fill/Content-aware");
       const out = await clickEntry(
         live,
-        "Image/Fill/Content-aware",
+        "Image/Brushes and fill/Content-aware",
         "media.paged.image.command.contentAwareFill",
       );
       expect(out.shell).toEqual([
@@ -272,12 +282,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Fill/Foreground color — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Fill/Foreground color");
-      await expectGreyedAndInert(bare, "Image/Fill/Foreground color");
+    test("Image/Brushes and fill/Foreground color — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Brushes and fill/Foreground color");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Brushes and fill/Foreground color",
+      );
       const out = await clickEntry(
         live,
-        "Image/Fill/Foreground color",
+        "Image/Brushes and fill/Foreground color",
         "media.paged.image.command.fillForeground",
       );
       expect(out.shell).toEqual([
@@ -288,12 +301,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Fill/Define pattern — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Fill/Define pattern");
-      await expectGreyedAndInert(bare, "Image/Fill/Define pattern");
+    test("Image/Brushes and fill/Define pattern — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Brushes and fill/Define pattern");
+      await expectGreyedAndInert(bare, "Image/Brushes and fill/Define pattern");
       const out = await clickEntry(
         live,
-        "Image/Fill/Define pattern",
+        "Image/Brushes and fill/Define pattern",
         "media.paged.image.command.definePattern",
       );
       expect(out.shell).toEqual([
@@ -304,12 +317,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Fill/Pattern — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Fill/Pattern");
-      await expectGreyedAndInert(bare, "Image/Fill/Pattern");
+    test("Image/Brushes and fill/Pattern — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Brushes and fill/Pattern");
+      await expectGreyedAndInert(bare, "Image/Brushes and fill/Pattern");
       const out = await clickEntry(
         live,
-        "Image/Fill/Pattern",
+        "Image/Brushes and fill/Pattern",
         "media.paged.image.command.fillPattern",
       );
       expect(out.shell).toEqual([
@@ -320,12 +333,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Image rotation/Arbitrary… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Image rotation/Arbitrary…");
-      await expectGreyedAndInert(bare, "Image/Image rotation/Arbitrary…");
+    test("Image/Rotate and flip/Arbitrary… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Rotate and flip/Arbitrary…");
+      await expectGreyedAndInert(bare, "Image/Rotate and flip/Arbitrary…");
       const out = await clickEntry(
         live,
-        "Image/Image rotation/Arbitrary…",
+        "Image/Rotate and flip/Arbitrary…",
         "media.paged.image.command.rotateArbitrary",
       );
       expect(out.shell).toEqual([
@@ -336,12 +349,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Image size… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Image size…");
-      await expectGreyedAndInert(bare, "Image/Image size…");
+    test("Image/Size and crop/Image size… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Size and crop/Image size…");
+      await expectGreyedAndInert(bare, "Image/Size and crop/Image size…");
       const out = await clickEntry(
         live,
-        "Image/Image size…",
+        "Image/Size and crop/Image size…",
         "media.paged.image.command.imageSize",
       );
       expect(out.shell).toEqual([
@@ -352,12 +365,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/Greyscale — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/Greyscale");
-      await expectGreyedAndInert(bare, "Image/Mode/Greyscale");
+    test("Image/Color mode and proof/Greyscale — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Greyscale");
+      await expectGreyedAndInert(bare, "Image/Color mode and proof/Greyscale");
       const out = await clickEntry(
         live,
-        "Image/Mode/Greyscale",
+        "Image/Color mode and proof/Greyscale",
         "media.paged.image.command.modeGray",
       );
       expect(out.shell).toEqual([
@@ -368,12 +381,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/RGB color — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/RGB color");
-      await expectGreyedAndInert(bare, "Image/Mode/RGB color");
+    test("Image/Color mode and proof/RGB color — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/RGB color");
+      await expectGreyedAndInert(bare, "Image/Color mode and proof/RGB color");
       const out = await clickEntry(
         live,
-        "Image/Mode/RGB color",
+        "Image/Color mode and proof/RGB color",
         "media.paged.image.command.modeRgb",
       );
       expect(out.shell).toEqual([
@@ -384,12 +397,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/CMYK color — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/CMYK color");
-      await expectGreyedAndInert(bare, "Image/Mode/CMYK color");
+    test("Image/Color mode and proof/CMYK color — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/CMYK color");
+      await expectGreyedAndInert(bare, "Image/Color mode and proof/CMYK color");
       const out = await clickEntry(
         live,
-        "Image/Mode/CMYK color",
+        "Image/Color mode and proof/CMYK color",
         "media.paged.image.command.modeCmyk",
       );
       expect(out.shell).toEqual([
@@ -400,12 +413,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/Lab color — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/Lab color");
-      await expectGreyedAndInert(bare, "Image/Mode/Lab color");
+    test("Image/Color mode and proof/Lab color — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Lab color");
+      await expectGreyedAndInert(bare, "Image/Color mode and proof/Lab color");
       const out = await clickEntry(
         live,
-        "Image/Mode/Lab color",
+        "Image/Color mode and proof/Lab color",
         "media.paged.image.command.modeLab",
       );
       expect(out.shell).toEqual([
@@ -416,12 +429,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/Indexed color… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/Indexed color…");
-      await expectGreyedAndInert(bare, "Image/Mode/Indexed color…");
+    test("Image/Color mode and proof/Indexed color… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Indexed color…");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/Indexed color…",
+      );
       const out = await clickEntry(
         live,
-        "Image/Mode/Indexed color…",
+        "Image/Color mode and proof/Indexed color…",
         "media.paged.image.command.modeIndexed",
       );
       expect(out.shell).toEqual([
@@ -432,12 +448,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/Multichannel — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/Multichannel");
-      await expectGreyedAndInert(bare, "Image/Mode/Multichannel");
+    test("Image/Color mode and proof/Multichannel — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Multichannel");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/Multichannel",
+      );
       const out = await clickEntry(
         live,
-        "Image/Mode/Multichannel",
+        "Image/Color mode and proof/Multichannel",
         "media.paged.image.command.modeMultichannel",
       );
       expect(out.shell).toEqual([
@@ -448,12 +467,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/8 bits per channel — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/8 bits per channel");
-      await expectGreyedAndInert(bare, "Image/Mode/8 bits per channel");
+    test("Image/Color mode and proof/8 bits per channel — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/8 bits per channel");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/8 bits per channel",
+      );
       const out = await clickEntry(
         live,
-        "Image/Mode/8 bits per channel",
+        "Image/Color mode and proof/8 bits per channel",
         "media.paged.image.command.modeBits8",
       );
       expect(out.shell).toEqual([
@@ -464,12 +486,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/16 bits per channel — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/16 bits per channel");
-      await expectGreyedAndInert(bare, "Image/Mode/16 bits per channel");
+    test("Image/Color mode and proof/16 bits per channel — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/16 bits per channel");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/16 bits per channel",
+      );
       const out = await clickEntry(
         live,
-        "Image/Mode/16 bits per channel",
+        "Image/Color mode and proof/16 bits per channel",
         "media.paged.image.command.modeBits16",
       );
       expect(out.shell).toEqual([
@@ -480,12 +505,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Mode/32 bits per channel — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Mode/32 bits per channel");
-      await expectGreyedAndInert(bare, "Image/Mode/32 bits per channel");
+    test("Image/Color mode and proof/32 bits per channel — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/32 bits per channel");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/32 bits per channel",
+      );
       const out = await clickEntry(
         live,
-        "Image/Mode/32 bits per channel",
+        "Image/Color mode and proof/32 bits per channel",
         "media.paged.image.command.modeBits32",
       );
       expect(out.shell).toEqual([
@@ -496,12 +524,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Proof/Proof colors — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Proof/Proof colors");
-      await expectGreyedAndInert(bare, "Image/Proof/Proof colors");
+    test("Image/Color mode and proof/Proof colors — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Proof colors");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/Proof colors",
+      );
       const out = await clickEntry(
         live,
-        "Image/Proof/Proof colors",
+        "Image/Color mode and proof/Proof colors",
         "media.paged.image.command.proofColors",
       );
       expect(out.shell).toEqual([
@@ -512,12 +543,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Proof/Gamut warning — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Proof/Gamut warning");
-      await expectGreyedAndInert(bare, "Image/Proof/Gamut warning");
+    test("Image/Color mode and proof/Gamut warning — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Gamut warning");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/Gamut warning",
+      );
       const out = await clickEntry(
         live,
-        "Image/Proof/Gamut warning",
+        "Image/Color mode and proof/Gamut warning",
         "media.paged.image.command.gamutWarning",
       );
       expect(out.shell).toEqual([
@@ -528,12 +562,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Proof/Working CMYK — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Proof/Working CMYK");
-      await expectGreyedAndInert(bare, "Image/Proof/Working CMYK");
+    test("Image/Color mode and proof/Working CMYK — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Working CMYK");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/Working CMYK",
+      );
       const out = await clickEntry(
         live,
-        "Image/Proof/Working CMYK",
+        "Image/Color mode and proof/Working CMYK",
         "media.paged.image.command.proofSetupCmyk",
       );
       expect(out.shell).toEqual([
@@ -544,12 +581,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/Proof/Working grey — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Proof/Working grey");
-      await expectGreyedAndInert(bare, "Image/Proof/Working grey");
+    test("Image/Color mode and proof/Working grey — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Color mode and proof/Working grey");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Color mode and proof/Working grey",
+      );
       const out = await clickEntry(
         live,
-        "Image/Proof/Working grey",
+        "Image/Color mode and proof/Working grey",
         "media.paged.image.command.proofSetupGray",
       );
       expect(out.shell).toEqual([
@@ -560,12 +600,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Trim… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Trim…");
-      await expectGreyedAndInert(bare, "Image/Trim…");
+    test("Image/Size and crop/Trim… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Size and crop/Trim…");
+      await expectGreyedAndInert(bare, "Image/Size and crop/Trim…");
       const out = await clickEntry(
         live,
-        "Image/Trim…",
+        "Image/Size and crop/Trim…",
         "media.paged.image.command.trim",
       );
       expect(out.shell).toEqual([
@@ -576,12 +616,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/Set type — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/Set type");
-      await expectGreyedAndInert(bare, "Image/Set type");
+    test("Image/Paths and type/Set type — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Paths and type/Set type");
+      await expectGreyedAndInert(bare, "Image/Paths and type/Set type");
       const out = await clickEntry(
         live,
-        "Image/Set type",
+        "Image/Paths and type/Set type",
         "media.paged.image.command.setType",
       );
       expect(out.shell).toEqual([
@@ -595,15 +635,15 @@ test.describe.serial(
     // WP5.10 — type layers. Like the Layer menu's verbs each raises the Image
     // panel (Warp text's controls live there); with no image there is no type
     // layer to act on.
-    test("Image/File/Apply adjustments to the file — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/File/Apply adjustments to the file");
+    test("Image/Export image/Apply adjustments to the file — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Export image/Apply adjustments to the file");
       await expectGreyedAndInert(
         bare,
-        "Image/File/Apply adjustments to the file",
+        "Image/Export image/Apply adjustments to the file",
       );
       const out = await clickEntry(
         live,
-        "Image/File/Apply adjustments to the file",
+        "Image/Export image/Apply adjustments to the file",
         "media.paged.image.command.applyToFile",
       );
       expect(out.shell).toEqual([
@@ -614,12 +654,15 @@ test.describe.serial(
       );
     });
 
-    test("Image/File/Save the adjusted file — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/File/Save the adjusted file");
-      await expectGreyedAndInert(bare, "Image/File/Save the adjusted file");
+    test("Image/Export image/Save the adjusted file — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Export image/Save the adjusted file");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Export image/Save the adjusted file",
+      );
       const out = await clickEntry(
         live,
-        "Image/File/Save the adjusted file",
+        "Image/Export image/Save the adjusted file",
         "media.paged.image.command.saveToFile",
       );
       expect(out.shell).toEqual([
@@ -630,12 +673,12 @@ test.describe.serial(
       );
     });
 
-    test("Image/File/Export as… — with no image open, raises the Image panel", async () => {
-      covers("menu:Image/File/Export as…");
-      await expectGreyedAndInert(bare, "Image/File/Export as…");
+    test("Image/Export image/Export as… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Export image/Export as…");
+      await expectGreyedAndInert(bare, "Image/Export image/Export as…");
       const out = await clickEntry(
         live,
-        "Image/File/Export as…",
+        "Image/Export image/Export as…",
         "media.paged.image.command.exportAs",
       );
       expect(out.shell).toEqual([
@@ -646,13 +689,13 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Free transform — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
-      covers("menu:Edit/Free transform");
+    test("Image/Transform pixels/Free transform — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
+      covers("menu:Image/Transform pixels/Free transform");
       covers("command:media.paged.image.command.freeTransform");
-      await expectGreyedAndInert(bare, "Edit/Free transform");
+      await expectGreyedAndInert(bare, "Image/Transform pixels/Free transform");
       const out = await clickEntry(
         live,
-        "Edit/Free transform",
+        "Image/Transform pixels/Free transform",
         "media.paged.image.command.freeTransform",
       );
       expect(out.shell).toEqual([
@@ -663,13 +706,13 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Transform/Free distort — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
-      covers("menu:Edit/Transform/Free distort");
+    test("Image/Transform pixels/Free distort — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
+      covers("menu:Image/Transform pixels/Free distort");
       covers("command:media.paged.image.command.transformDistort");
-      await expectGreyedAndInert(bare, "Edit/Transform/Free distort");
+      await expectGreyedAndInert(bare, "Image/Transform pixels/Free distort");
       const out = await clickEntry(
         live,
-        "Edit/Transform/Free distort",
+        "Image/Transform pixels/Free distort",
         "media.paged.image.command.transformDistort",
       );
       expect(out.shell).toEqual([
@@ -680,13 +723,13 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Transform/Perspective — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
-      covers("menu:Edit/Transform/Perspective");
+    test("Image/Transform pixels/Perspective — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
+      covers("menu:Image/Transform pixels/Perspective");
       covers("command:media.paged.image.command.transformPerspective");
-      await expectGreyedAndInert(bare, "Edit/Transform/Perspective");
+      await expectGreyedAndInert(bare, "Image/Transform pixels/Perspective");
       const out = await clickEntry(
         live,
-        "Edit/Transform/Perspective",
+        "Image/Transform pixels/Perspective",
         "media.paged.image.command.transformPerspective",
       );
       expect(out.shell).toEqual([
@@ -697,13 +740,13 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Transform/Warp… — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
-      covers("menu:Edit/Transform/Warp…");
+    test("Image/Transform pixels/Warp… — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
+      covers("menu:Image/Transform pixels/Warp…");
       covers("command:media.paged.image.command.transformWarp");
-      await expectGreyedAndInert(bare, "Edit/Transform/Warp…");
+      await expectGreyedAndInert(bare, "Image/Transform pixels/Warp…");
       const out = await clickEntry(
         live,
-        "Edit/Transform/Warp…",
+        "Image/Transform pixels/Warp…",
         "media.paged.image.command.transformWarp",
       );
       expect(out.shell).toEqual([
@@ -714,13 +757,13 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Puppet warp… — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
-      covers("menu:Edit/Puppet warp…");
+    test("Image/Transform pixels/Puppet warp… — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
+      covers("menu:Image/Transform pixels/Puppet warp…");
       covers("command:media.paged.image.command.puppetWarp");
-      await expectGreyedAndInert(bare, "Edit/Puppet warp…");
+      await expectGreyedAndInert(bare, "Image/Transform pixels/Puppet warp…");
       const out = await clickEntry(
         live,
-        "Edit/Puppet warp…",
+        "Image/Transform pixels/Puppet warp…",
         "media.paged.image.command.puppetWarp",
       );
       expect(out.shell).toEqual([
@@ -731,13 +774,16 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Content-aware scale… — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
-      covers("menu:Edit/Content-aware scale…");
+    test("Image/Transform pixels/Content-aware scale… — with no image open, raises the Image panel @feat:image.editor.transform-warp", async () => {
+      covers("menu:Image/Transform pixels/Content-aware scale…");
       covers("command:media.paged.image.command.contentAwareScale");
-      await expectGreyedAndInert(bare, "Edit/Content-aware scale…");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Transform pixels/Content-aware scale…",
+      );
       const out = await clickEntry(
         live,
-        "Edit/Content-aware scale…",
+        "Image/Transform pixels/Content-aware scale…",
         "media.paged.image.command.contentAwareScale",
       );
       expect(out.shell).toEqual([
@@ -748,12 +794,12 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Selection to path — with no image open, raises the Image panel", async () => {
-      covers("menu:Edit/Selection to path");
-      await expectGreyedAndInert(bare, "Edit/Selection to path");
+    test("Image/Selection/Selection to path — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Selection/Selection to path");
+      await expectGreyedAndInert(bare, "Image/Selection/Selection to path");
       const out = await clickEntry(
         live,
-        "Edit/Selection to path",
+        "Image/Selection/Selection to path",
         "media.paged.image.command.selectionToPath",
       );
       expect(out.shell).toEqual([
@@ -764,12 +810,12 @@ test.describe.serial(
       );
     });
 
-    test("Edit/Path to selection — with no image open, raises the Image panel", async () => {
-      covers("menu:Edit/Path to selection");
-      await expectGreyedAndInert(bare, "Edit/Path to selection");
+    test("Image/Selection/Path to selection — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Selection/Path to selection");
+      await expectGreyedAndInert(bare, "Image/Selection/Path to selection");
       const out = await clickEntry(
         live,
-        "Edit/Path to selection",
+        "Image/Selection/Path to selection",
         "media.paged.image.command.pathToSelection",
       );
       expect(out.shell).toEqual([
@@ -782,12 +828,15 @@ test.describe.serial(
 
     // ── the brush engine (WP5.7) ──────────────────────────────────────
 
-    test("Edit/Content-aware fill… — with no image open, raises the Image panel", async () => {
-      covers("menu:Edit/Content-aware fill…");
-      await expectGreyedAndInert(bare, "Edit/Content-aware fill…");
+    test("Image/Brushes and fill/Content-aware fill… — with no image open, raises the Image panel", async () => {
+      covers("menu:Image/Brushes and fill/Content-aware fill…");
+      await expectGreyedAndInert(
+        bare,
+        "Image/Brushes and fill/Content-aware fill…",
+      );
       const out = await clickEntry(
         live,
-        "Edit/Content-aware fill…",
+        "Image/Brushes and fill/Content-aware fill…",
         "media.paged.image.command.contentAwareFillWorkspace",
       );
       expect(out.shell).toEqual([

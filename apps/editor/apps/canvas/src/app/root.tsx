@@ -79,10 +79,14 @@ import { HostPrompts } from "../plugins/host-prompts";
 import { CoreCommandDialog } from "../commands/core-command-dialog";
 import { FindReplaceDialog, GoToDialog } from "../find/find-ui";
 import { GlobalLightDialog } from "../panels/appearance/global-light-dialog";
+import { HelpSupportDialogs } from "../commands/app/help-support";
+import { TextFormatState } from "../commands/text-format-state";
+import { InsertTableDialog } from "../commands/insert/table-dialog";
 import { ViewPreferencesDialog } from "../panels/view/view-preferences-dialog";
 import { TransformEachDialog } from "../panels/geometry/transform-each-dialog";
 import { CreateGuidesDialog } from "../panels/pages/create-guides-dialog";
 import { PackageDialog } from "./package/package-command";
+import { PublicationSetupDialog } from "./publication-setup/publication-setup-command";
 import { ApplyStyleChangesDialog } from "../style-review/redefine-style";
 import { IdmlCopyDialog } from "./idml-copy";
 import { BatchDialog } from "../panels/automation/batch-dialog";
@@ -420,6 +424,9 @@ export function CanvasAppRoot() {
       <HostPrompts services={instance.services} />
       <CoreCommandDialog />
       <GlobalLightDialog />
+      <HelpSupportDialogs />
+      <TextFormatState />
+      <InsertTableDialog />
       <ViewPreferencesDialog />
       {/* UX audit F-06 — File ▸ Open recent… */}
       <OpenRecentDialog />
@@ -431,6 +438,7 @@ export function CanvasAppRoot() {
       <TransformEachDialog />
       <CreateGuidesDialog />
       <PackageDialog />
+      <PublicationSetupDialog />
       <ApplyStyleChangesDialog />
       <IdmlCopyDialog />
       <ReflectDialog />

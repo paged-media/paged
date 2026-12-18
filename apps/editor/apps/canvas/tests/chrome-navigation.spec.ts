@@ -213,11 +213,14 @@ test.describe("Top navigation", () => {
     await page.keyboard.press("Escape");
     await page.locator('[data-menu-trigger="Help"]').click();
     await expect(
-      page.locator('[data-menu-label="paged.help.version"]'),
-    ).toContainText(/engine 0\.\d+\.\d+/);
-    await expect(
       page.getByRole("menuitem", { name: "Documentation" }),
     ).toBeVisible();
+    // About Paged… opens the version details (Help › Copy version details
+    // copies the same lines).
+    await page.getByRole("menuitem", { name: "About Paged…" }).click();
+    await expect(page.locator("[data-help-about]")).toContainText(
+      /Engine 0\.\d+\.\d+/,
+    );
   });
 
   test("the header fits a 1280 px display and search collapses before anything is cut @feat:editor-shell.cockpit-modes @level:happy", async ({

@@ -58,7 +58,7 @@ Read from the code on 2026-10-30.
   reference's key. Import writes a "Theme" swatch group (the twelve slots and the colour picker's
   five tints of each of ten), the theme's major and minor fonts on the root paragraph styles
   `Title` and `Body` (runs in another theme font take the `Headings font` / `Body font`
-  character style), and the theme in the deck label. The Design panel (Design ▸ Themes) shows the
+  character style), and the theme in the deck label. The Design panel (Presentations ▸ Themes) shows the
   gallery: the deck's own theme, two themes read from OOXML packages in this repository (Office,
   Office 2007 – 2010), four of paged's own; each with four derived variants (as it is, Dark,
   Shifted, Muted). Browse for Themes… reads a `.thmx`, `.potx` or `.pptx`. Applying a theme or
@@ -126,7 +126,7 @@ Read from the code on 2026-10-30.
   and emptied (keeping their formatting), the footers left out. **Change Layout** (Slides panel,
   typed `changeLayout`) moves the slide's placeholders to the new layout's and adds the missing
   ones; **Reset Slide** (Slide menu) moves them back to their layout's places.
-- **Slide Master view** (View ▸ Slide Master, a module view): the masters with their layouts as
+- **Slide Master view** (Presentations ▸ Slide master, a module view): the masters with their layouts as
   thumbnails; Insert Placeholder, delete a placeholder, Rename, Preserve, Delete an unused
   layout; a placeholder's text size and font style, which the slides that kept the layout's
   follow. Typed twins for each (`layouts`, `renameLayout`, `setPreserve`, `deleteLayout`,
@@ -169,7 +169,7 @@ Read from the code on 2026-10-30.
   next slide; Delete on a focused thumbnail deletes its slide. Previous slide, Next slide and New
   comment are palette commands with typed twins and Slide menu entries.
 
-- **Slide show and presenter view** (ADR 716). Slide Show ▸ From Beginning (F5) and From Current
+- **Slide show and presenter view** (ADR 716). Presentations ▸ From Beginning (F5) and From Current
   Slide (Shift+F5) fill the screen (extensions ADR 345): PowerPoint's keys (next, previous, a
   number and Enter, black and white screens, Home/End, the slide grid, laser, pen, erase, Esc),
   hidden slides skipped, automatic advance from the slides' timings, an end screen, loop on
@@ -181,7 +181,7 @@ Read from the code on 2026-10-30.
   ADR 346), prefetched, drawn without the editor's substituted-font highlight. Transitions play
   through the WGSL shader library (ADR 721) on WebGPU, with the deck's effect options; without
   WebGPU the show cuts and says so once.
-- **Slide Sorter** (View ▸ Slide Sorter, ADR 716): a module view in place of the canvas;
+- **Slide Sorter** (Presentations ▸ Slide sorter, ADR 716): a module view in place of the canvas;
   select, Shift/Cmd+click, drag to move the selection, hide, set the transition, double-click to
   open a slide.
 - **The importer** (`packages/slide-bundle`, `@paged-media/slide`). File ▸ Open of `.pptx`,
@@ -287,7 +287,7 @@ Read from the code on 2026-10-30.
 - **Sections** ride the label of their first slide: imported from `p14:sectionLst`, headed in the
   Slide Sorter (add at the selection, rename, move with their slides, remove), written back from
   the document. **Custom shows** ride the deck label by page: imported from `p:custShowLst`,
-  edited in the Custom Shows panel (Slide Show ▸ Custom Shows…), played in their order, written
+  edited in the Custom Shows panel (Presentations ▸ Custom Shows…), played in their order, written
   back with the slides that are still there.
 - **The PowerPoint oracle** (ADR 705). Scripts drive PowerPoint 16.113.3 to export PDF, per-shape
   geometry, first baselines and chart bars (`scripts/ppt-*`). Fixtures authored through PowerPoint:

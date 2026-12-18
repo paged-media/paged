@@ -17,7 +17,7 @@
  */
 
 // The verbs of slide masters and layouts (slide ADR 712) as commands: the
-// Slide Master view (View ▸ Slide Master) and Reset Slide as palette
+// Slide Master view (Presentations ▸ Slide master) and Reset Slide as palette
 // commands with typed twins of the same id; listing, renaming, preserving
 // and deleting layouts, inserting placeholders, a placeholder's text style
 // and Change Layout as typed commands for scripts and the CLI (the view and
@@ -45,6 +45,7 @@ import {
   type MasterSpread,
 } from "./masters-model.js";
 import { MASTERS } from "./messages.js";
+import { routeExtras, type SlideMenuRow } from "./menu-routes.js";
 import { layoutAddress } from "./object-model.js";
 import { parseState } from "./slides-model.js";
 
@@ -83,11 +84,24 @@ export const MASTER_TYPED = {
   changeLayout: `${P}.changeLayout`,
 } as const;
 
-/** `[path, command, group, order]`: View ▸ Slide Master beside the
- *  Slide Sorter (90), Reset Slide in the Slide menu. */
-export const MASTER_MENU: [string, string, string, number][] = [
-  ["View/Slide Master", MASTER_CMD.slideMaster, "views", 91],
-  ["Slide/Reset slide", MASTER_CMD.resetSlide, "slide", 60],
+/** `[path, command, group, order, formerPaths]`: Presentations ▸ Slide
+ *  master beside the Slide sorter (190), Reset slide after Delete slide
+ *  (130), both in the Slide editing section (menu-routes.ts). */
+export const MASTER_MENU: SlideMenuRow[] = [
+  [
+    "Presentations/Slide master",
+    MASTER_CMD.slideMaster,
+    "views",
+    195,
+    ["View/Slide Master"],
+  ],
+  [
+    "Presentations/Reset slide",
+    MASTER_CMD.resetSlide,
+    "slide",
+    135,
+    ["Slide/Reset slide"],
+  ],
 ];
 
 export interface MasterDeps {
@@ -391,9 +405,18 @@ export function contributeMasterCommands(
       if (p) await resetSlide(host, p);
     },
   );
-  for (const [path, command, group, order] of MASTER_MENU) {
+  for (const [path, command, group, order, formerPaths] of MASTER_MENU) {
     if (ids.has(command))
-      handles.push(host.contribute.menu({ path, command, group, order }));
+      handles.push(
+        host.contribute.menu({
+          path,
+          command,
+          group,
+          order,
+          formerPaths,
+          ...routeExtras(path, group, formerPaths),
+        }),
+      );
   }
   return {
     ids,
