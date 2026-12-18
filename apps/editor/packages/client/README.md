@@ -284,6 +284,14 @@ the pages a dry run of it lays out differently. A newer `styleImpact` call
 supersedes an older one, which resolves `null`. `preview(...)` answers
 `changedPages` and `pageCountDelta` with every dry run.
 
+Protocol 92 (engine ADR 1391) shows separations plates: `setViewSettings`
+takes `plates: { plates, mode }` (`cyan` … `black` or a spot swatch's id;
+`color` or `gray`), and the canvas then draws those plates as the press
+prints them, the Ink Manager's conversion and aliases applied; a snapshot
+request takes the same `plates` for a plate raster. `inkAt(pageId, [x, y])`
+answers the plates' tints at a page point, their total and `unmeasuredPct`,
+the share of the point the plates cannot measure.
+
 ## The catalog
 
 `api-catalog.json`, shipped in this package, is the machine-readable

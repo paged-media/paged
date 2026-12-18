@@ -1818,7 +1818,7 @@
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Render pages, spreads or an item to PNG or JPEG with RenderOptions (page: 1-based or a page id; pages: 1-3,5; all: one file per page into the folder path; dpi; spreads; item; format; quality; colorSpace: rgb or gray; bleed; transparent). The same files `paged render` writes."
+      "summary": "Render pages, spreads or an item to PNG or JPEG with RenderOptions (page: 1-based or a page id; pages: 1-3,5; all: one file per page into the folder path; dpi; spreads; item; format; quality; colorSpace: rgb or gray; bleed; transparent; plates: separations plates instead of the composite, cyan, magenta, yellow, black or a spot swatch's id, as the press prints them with the Ink Manager's routing; plateMode: color or gray). The same files `paged render` writes."
     },
     {
       "name": "paged.packageDocument",
@@ -1980,6 +1980,13 @@
       "returns": "bool",
       "kind": "write",
       "summary": "Set the document's text defaults, whole: new text frames start in that paragraph and character style, face and size. Stored in the document, one undo step; {} clears them. paged.documentMeta().textDefaults reads them."
+    },
+    {
+      "name": "paged.inkAt",
+      "params": "(pageId, x, y)",
+      "returns": "InkAtReading JSON | null",
+      "kind": "read",
+      "summary": "The inks the press puts down at a point (page pt) of a page: each plate the page uses after the Ink Manager's conversion and aliases, its tint read off the separations plate view (knockout and overprint as printed), totalPct their sum, and unmeasuredPct how much of the point is content the plates cannot measure (an RGB or Lab colour, a gradient, a picture, an effect) — above 0, totalPct is a floor. null for a page the document does not have."
     },
     {
       "name": "paged.templateFields",

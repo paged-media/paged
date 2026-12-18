@@ -166,6 +166,34 @@ describe("host doors — measurement / picker / widgets / frame-chain / scene-la
     await expect(host({}).document.provenance(query)).rejects.toThrow();
   });
 
+  it("document.inkAt reads the inks at a point off the plate view, a read (engine ADR 1391)", async () => {
+    const fake = makeFakeEditor();
+    const reading = {
+      pageId: "p1",
+      point: [10, 20],
+      plates: [{ inkId: "cyan", name: "Cyan", isSpot: false, tintPct: 40 }],
+      totalPct: 40,
+      unmeasuredPct: 0,
+    };
+    fake.onSend("requestInkAt", () => ({ kind: "inkAt", payload: reading }));
+    const host = (caps: PluginManifest["capabilities"]) =>
+      createBundleHost(() => fake.editor, manifest(caps), {
+        console: silent,
+        storage: mapBacking(),
+        capabilityMode: "enforce",
+      }).host;
+    const reader = host({ document: { read: "broad" } });
+    expect(reader.supports("document.inkAt@1")).toBe(true);
+    expect(await reader.document.inkAt("p1", [10, 20])).toEqual(
+      reading as never,
+    );
+    expect(fake.sent.at(-1)).toEqual({
+      kind: "requestInkAt",
+      payload: { pageId: "p1", point: [10, 20] },
+    });
+    await expect(host({}).document.inkAt("p1", [10, 20])).rejects.toThrow();
+  });
+
   it("document.styleImpact answers the newest call; an older one resolves null (engine ADR 1389)", async () => {
     const fake = makeFakeEditor();
     const resolvers: Array<() => void> = [];

@@ -312,6 +312,22 @@ pub enum ReadCommand {
         #[arg(long)]
         aspect: Option<String>,
     },
+    /// The inks the press puts down at a page point (engine ADR 1391): each
+    /// plate's tint off the separations plate view, knockout and overprint
+    /// as printed, the Ink Manager's routing applied; the total and how much
+    /// of the point the plates cannot measure.
+    InkAt {
+        #[command(flatten)]
+        on: ReadTarget,
+        /// The page's `Self` id.
+        page: String,
+        /// The point's x, page-local pt (negative values are numbers, not flags).
+        #[arg(value_name = "X", allow_negative_numbers = true)]
+        x: f32,
+        /// The point's y, page-local pt.
+        #[arg(value_name = "Y", allow_negative_numbers = true)]
+        y: f32,
+    },
 }
 
 impl ReadCommand {
@@ -340,7 +356,8 @@ impl ReadCommand {
             | Self::SwatchLibrary { on, .. }
             | Self::Provenance { on, .. }
             | Self::StyleImpact { on, .. }
-            | Self::Explain { on, .. } => on,
+            | Self::Explain { on, .. }
+            | Self::InkAt { on, .. } => on,
         }
     }
 }
@@ -769,6 +786,16 @@ pub fn run(what: &ReadCommand) -> Result<()> {
                     item: address(id)?,
                     aspect,
                     selection: None,
+                },
+            )?;
+            emit(&reply, compact)
+        }
+        ReadCommand::InkAt { page, x, y, .. } => {
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestInkAt {
+                    page_id: paged_canvas::PageId(page.clone()),
+                    point: (*x, *y),
                 },
             )?;
             emit(&reply, compact)

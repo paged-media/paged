@@ -124,11 +124,13 @@ fn request_snapshot_payload_uses_camel_case() {
             trim: false,
             quality: None,
             story: None,
+            plates: None,
         },
     };
     let json = serde_json::to_string(&msg).unwrap();
     // A v1 request serializes as it did before ADR 338.
     assert!(!json.contains("\"story\""), "{json}");
+    assert!(!json.contains("\"plates\""), "{json}");
     assert!(!json.contains("\"only\""), "{json}");
     assert!(!json.contains("\"format\""), "{json}");
     assert!(!json.contains("\"background\""), "{json}");
@@ -498,7 +500,7 @@ fn w11_value_lengths_wire_shape_round_trips() {
 /// record exists because nine bumps once shipped untagged.
 #[test]
 fn protocol_version_is_v87() {
-    assert_eq!(PROTOCOL_VERSION.0, 91);
+    assert_eq!(PROTOCOL_VERSION.0, 92);
 }
 
 /// v59 (Arrange) — the `reorderElement` wire shape. The tag is the

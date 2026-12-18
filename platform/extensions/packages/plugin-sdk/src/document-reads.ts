@@ -18,11 +18,12 @@
 
 // The document door's whole-object reads (`host.document`): a story's frame
 // chain, a story as data, a write tried on a copy (engine ADRs 1310, 1382),
-// where values come from and what a style reaches (engine ADR 1389). Each
-// needs `capabilities.document.read`.
+// where values come from and what a style reaches (engine ADR 1389), the
+// inks at a point (engine ADR 1391). Each needs `capabilities.document.read`.
 
 import type {
   FrameChainLink,
+  InkAtReading,
   PagedEditor,
   PreviewQuery,
   PreviewReport,
@@ -63,6 +64,18 @@ export function documentReads(
           `document.styleImpact: the engine answered ${reply.kind}`,
         );
       return impactTicket === ticket ? reply.payload : null;
+    },
+    async inkAt(
+      pageId: string,
+      point: [number, number],
+    ): Promise<InkAtReading | null> {
+      requireDocRead("document.inkAt");
+      const reply = await getEditor().client.send({
+        kind: "requestInkAt",
+        payload: { pageId, point },
+      });
+      if (reply.kind === "inkAt") return reply.payload;
+      throw new Error(`document.inkAt: the engine answered ${reply.kind}`);
     },
     async frameChain(storyId: string): Promise<FrameChainLink[]> {
       requireDocRead("document.frameChain");

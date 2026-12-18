@@ -180,6 +180,10 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         script(&["paged.explain", "paged.read", "document.read"], None),
     ),
     (
+        "read ink-at",
+        script(&["paged.inkAt", "paged.read", "document.read"], None),
+    ),
+    (
         "place",
         script(&["frame.place", "paged.placeFile"], Some("place_file")),
     ),
@@ -669,6 +673,8 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("no-anti-alias", &["antiAlias"]),
             ("bleed", &["bleed"]),
             ("transparent", &["transparent"]),
+            ("plates", &["plates"]),
+            ("plate-mode", &["plateMode"]),
         ],
         unflagged: &[],
         not_options: &[

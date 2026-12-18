@@ -46,6 +46,7 @@ mod lowering;
 mod object_rows;
 mod package;
 mod page_item_entries;
+mod plates;
 mod properties;
 mod property_entries;
 mod query;

@@ -61,6 +61,7 @@ import {
   type PreviewReport,
   type CheckJob,
   type ProvenanceQuery,
+  type InkAtReading,
   type ProvenanceReport,
   type StyleImpactQuery,
   type StyleImpactReport,
@@ -812,6 +813,17 @@ export class CanvasClient {
     query: Omit<StyleImpactQuery, "ticket">,
   ): Promise<StyleImpactReport | null> {
     return readsImpl.styleImpact(this, this.core, query);
+  }
+
+  /** Protocol 92 (engine ADR 1391) — the inks the press puts down at a page
+   *  point: each plate's tint off the separations plate view, their total,
+   *  and how much of the point the plates cannot measure. `null` for an
+   *  unknown page. A read. */
+  async inkAt(
+    pageId: PageId,
+    point: [number, number],
+  ): Promise<InkAtReading | null> {
+    return readsImpl.inkAt(this, pageId, point);
   }
 
   /**

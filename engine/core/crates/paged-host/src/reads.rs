@@ -62,6 +62,8 @@ pub fn is_read(kind: &MainToWorkerKind) -> bool {
             | K::RequestStyleImpact(_)
             | K::RequestExplain { .. }
             | K::RequestPreview(_)
+            // Engine ADR 1391 — the inks at a point, off the plate view.
+            | K::RequestInkAt { .. }
     )
 }
 

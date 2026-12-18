@@ -28,7 +28,9 @@
 // Since protocol 81 (engine ADR 1306, editor ADR 1212) the view settings
 // also carry the screen mode's proof (no page edge, no degraded-asset
 // markers) and whether nonprinting items show: the Nonprinting items aid,
-// and never in a proof, which shows what prints. Renders nothing.
+// and never in a proof, which shows what prints. Since protocol 92 (engine
+// ADR 1391) they carry the separations plates the Separations panel shows
+// (`PLATE_VIEW`). Renders nothing.
 
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -39,6 +41,7 @@ import type { ShellWorkspaceView } from "../catalog/binding-providers";
 import { useCanvasClient } from "./canvas-client-context";
 import { isProofMode } from "./editing-aids";
 import { useEditorScope, type EditorScope } from "./editor-scope";
+import { PLATE_VIEW } from "./plate-view";
 import { useOptionalScreenMode } from "./screen-mode-context";
 import {
   gridStep,
@@ -121,6 +124,12 @@ export function ViewSettingsSync() {
     () => true,
   );
   const hideNonprinting = proof || !showNonprinting;
+  const plateStore = scope.get(PLATE_VIEW);
+  const plateView = useSyncExternalStore(
+    plateStore.subscribe,
+    plateStore.get,
+    plateStore.get,
+  );
   // One string per distinct settings value: the effect runs when the
   // settings change, not on every render.
   const snapKey = useSyncExternalStore(
@@ -139,10 +148,13 @@ export function ViewSettingsSync() {
     bindings.setWorkspaceView(JSON.parse(workspaceKey) as ShellWorkspaceView);
   }, [bindings, workspaceKey]);
   useEffect(() => {
+    const plates = plateView
+      ? { plates: [...plateView.plates], mode: plateView.mode }
+      : undefined;
     void client
-      .setViewSettings({ mode, hideNonprinting, proof })
+      .setViewSettings({ mode, hideNonprinting, proof, plates })
       .catch(() => {});
-  }, [client, mode, hideNonprinting, proof]);
+  }, [client, mode, hideNonprinting, proof, plateView]);
   useEffect(() => {
     if (!snapKey) return;
     void client

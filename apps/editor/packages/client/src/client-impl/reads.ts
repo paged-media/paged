@@ -41,6 +41,7 @@ import type {
   LineEvidenceReport,
   PreviewQuery,
   PreviewReport,
+  InkAtReading,
   ProvenanceQuery,
   ProvenanceReport,
   StyleImpactQuery,
@@ -208,6 +209,20 @@ export async function styleImpact(
   if (reply.kind !== "styleImpact")
     throw new Error(`unexpected reply: ${reply.kind}`);
   return core.styleImpactTicket === ticket ? reply.payload : null;
+}
+
+/** `CanvasClient.inkAt`. */
+export async function inkAt(
+  client: CanvasClient,
+  pageId: PageId,
+  point: [number, number],
+): Promise<InkAtReading | null> {
+  const reply = await client.send({
+    kind: "requestInkAt",
+    payload: { pageId, point },
+  });
+  if (reply.kind === "inkAt") return reply.payload;
+  throw new Error(`unexpected reply: ${reply.kind}`);
 }
 
 /** `CanvasClient.elementGeometry`. */

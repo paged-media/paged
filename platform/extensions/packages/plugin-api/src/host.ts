@@ -93,6 +93,7 @@ import type {
   BindingProviderHandle,
 } from "./binding-provider.js";
 import type { ClipboardSurface } from "./clipboard.js";
+import type { DocumentPlateReads } from "./plates.js";
 import type { MlSurface } from "./ml.js";
 import type { ModelDoor } from "./model.js";
 import type { PublicationDoor } from "./publication.js";
@@ -871,8 +872,7 @@ export interface SceneLayerSurface extends Disposable {
    * `fontFallbacks`. Probe `supports("rendering.sceneLayer.faces@1")`.
    */
   submit(elementId: string, layer: SceneLayer): Promise<SceneLayerSubmitResult>;
-  /** Clear the layer for `elementId` (returns the frame to native
-   *  content). */
+  /** Clear the layer for `elementId` (returns the frame to native content). */
   clear(elementId: string): Promise<void>;
   /**
    * Make the frame's layer ONE RGBA8 image (protocol 66). Where the host
@@ -1606,7 +1606,7 @@ export interface SvgExportResult {
   error?: string;
 }
 
-export interface DocumentSurface {
+export interface DocumentSurface extends DocumentPlateReads {
   /** The single write door. Accepts `MutationInput` — the vendored
    *  `Mutation` union PLUS the protocol-ahead ops the vendored wire
    *  hasn't absorbed yet (see mutations.ts). Widening an accepted

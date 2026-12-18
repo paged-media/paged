@@ -4112,20 +4112,19 @@ impl ColorEntry {
     ///   paper white in CMYK before the ICC transform.
     ///
     /// Returns `None` for RGB / LAB / Gray swatches and for spot
-    /// colours whose alternate isn't CMYK (rare; caller falls back to
-    /// the swatch's primary `value` via [`to_linear_rgb`]).
+    /// colours neither defined in CMYK nor with a CMYK alternate (the
+    /// caller falls back to the primary `value` via [`to_linear_rgb`]).
     pub fn effective_cmyk(&self) -> Option<[f32; 4]> {
         let (base_space, base_value) = match self.model {
             ColorModel::Spot => {
-                // Spot inks are previewed via the CMYK alternate; we
-                // don't try to interpret the spot's primary Lab/RGB
-                // value because spot rendering requires a spectral
-                // model we don't ship.
+                // Previewed via the CMYK alternate (no spectral model);
+                // without one, a spot defined in CMYK is its own
+                // alternate (engine ADR 1391): the editor writes none.
                 match self.alternate_space {
                     Some(ColorSpace::Cmyk) if self.alternate_value.len() == 4 => {
                         (ColorSpace::Cmyk, self.alternate_value.as_slice())
                     }
-                    _ => return None,
+                    _ => (self.space, self.value.as_slice()),
                 }
             }
             _ => (self.space, self.value.as_slice()),

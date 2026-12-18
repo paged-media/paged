@@ -396,7 +396,7 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 12] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 13] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
@@ -409,6 +409,7 @@ pub(crate) fn install_jobs(
         ("signOff", on_document(sign_off), 1),
         ("exportSnippet", on_document(export_snippet), 2),
         ("placeSnippet", on_document(place_snippet), 2),
+        ("inkAt", on_document(ink_at), 3),
     ];
     for (name, native, length) in functions {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
@@ -801,6 +802,28 @@ pub(crate) fn read(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult
 pub(crate) fn digest(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
     let report = crate::with_model(|m| m.digest_report());
     Ok(js_string!(serde_json::to_string(&report).unwrap_or_default()).into())
+}
+
+/// `paged.inkAt(pageId, x, y)` → the inks the press puts down at that
+/// point (page pt) of the page, read off the separations plate view
+/// (`InkAtReading` JSON, engine ADR 1391), or `null` for a page the
+/// document does not have.
+pub(crate) fn ink_at(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let page = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let x = args.get_or_undefined(1).to_number(ctx)? as f32;
+    let y = args.get_or_undefined(2).to_number(ctx)? as f32;
+    if !(x.is_finite() && y.is_finite()) {
+        return Err(throw(
+            "invalid",
+            "inkAt: x and y are numbers (page pt)",
+            ctx,
+        ));
+    }
+    let reading = crate::with_model(|m| m.ink_at(&paged_canvas::PageId(page), (x, y)));
+    Ok(js_string!(serde_json::to_string(&reading).unwrap_or_default()).into())
 }
 
 /// `paged.templateFields()` → the template's fields, their kinds and values
