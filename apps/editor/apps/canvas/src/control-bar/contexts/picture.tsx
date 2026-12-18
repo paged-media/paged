@@ -27,8 +27,9 @@
 //                          pixels; the frame's own X/Y/W/H are the
 //                          Transform group beside it
 //   paged.imageContent     the placement (09.24): Back to the frame, the
-//                          picture's scale and its offsets in the frame's
-//                          own space (`imageContentTransform`), the focal
+//                          picture's scale and its offsets from the frame's
+//                          edge, in the frame's own space
+//                          (`imageContentTransform`), the focal
 //                          point fitting keeps (`frameFittingReferencePoint`),
 //                          the resolution, and Replace this placement,
 //                          which says how many other frames keep the link
@@ -38,6 +39,7 @@ import {
   IMAGE_CONTENT_CONTEXT,
   frameLevelDepth,
   useCanvasClient,
+  useEditContextEntry,
   useEditContextStack,
   useObjectModel,
   useObjectProperty,
@@ -99,14 +101,20 @@ function useInvoke() {
 
 // ── 09.23 ────────────────────────────────────────────────────────────
 
+/** Enter the placement: the frame's Content level, as a double-click,
+ *  Adjust crop and the Frame · Content · Edit control enter it. */
 function EnterPlacement() {
   const strings = useStrings();
-  const invoke = useInvoke();
+  const frame = usePictureFrame();
+  const { enterFrameLevel } = useEditContextEntry();
   return (
     <BarButton
       testId="enter-placement"
       title={strings.t(OB.placementTitle)}
-      onClick={() => invoke(PICTURE_COMMAND_IDS.crop)}
+      disabled={!frame}
+      onClick={() => {
+        if (frame) void enterFrameLevel(frame, "content");
+      }}
     >
       {strings.t(OB.placement)}
     </BarButton>
@@ -207,32 +215,57 @@ function BackToFrame() {
 
 type Matrix = [number, number, number, number, number, number];
 
+const isUnset = (value: unknown) =>
+  value === null ||
+  (typeof value === "object" &&
+    !Array.isArray(value) &&
+    (value as { value?: unknown }).value === null);
+
+/** A transform as the object model reads it: the six numbers, bare or
+ *  in their typed wrapper. */
 function matrixOf(value: unknown): Matrix | null {
-  return Array.isArray(value) &&
-    value.length === 6 &&
-    value.every((n) => typeof n === "number")
-    ? (value as Matrix)
+  const v =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as { value?: unknown }).value
+      : value;
+  return Array.isArray(v) &&
+    v.length === 6 &&
+    v.every((n) => typeof n === "number")
+    ? (v as Matrix)
     : null;
 }
 
 /** The placement's matrix in the frame's own space: the frame's
  *  `imageContentTransform`. Unset (the picture as placed) reads as the
- *  identity. */
+ *  identity. `edge` is the frame's own top-left corner, which the offsets
+ *  are measured from. */
 function usePlacement() {
   const model = useObjectModel();
   const frame = usePictureFrame();
+  const { elementGeometry } = useSelection();
+  const geometry = frame
+    ? elementGeometry.find(
+        (g) => JSON.stringify(g.id) === JSON.stringify(frame),
+      )
+    : undefined;
+  const edge: [number, number] = geometry
+    ? [geometry.bounds[1], geometry.bounds[0]]
+    : [0, 0];
   const field = useObjectProperty({
     path: "imageContentTransform",
     targets: frame && model ? [model.addressOf(frame)] : [],
   });
   const s = field.state;
+  // No transform of its own is the identity, as the engine's content
+  // gestures and its renderer read it.
   const m =
     s.state === "value"
-      ? matrixOf(s.value)
+      ? (matrixOf(s.value) ??
+        (isUnset(s.value) ? ([1, 0, 0, 1, 0, 0] as Matrix) : null))
       : s.state === "absent"
         ? ([1, 0, 0, 1, 0, 0] as Matrix)
         : null;
-  return { m, commit: field.commit, state: s.state };
+  return { m, edge, commit: field.commit, state: s.state };
 }
 
 /** The picture's scale (its x axis's length, as InDesign reads it). */
@@ -268,21 +301,22 @@ function PlacementScale() {
 
 function PlacementOffset({ axis }: { axis: "x" | "y" }) {
   const strings = useStrings();
-  const { m, commit } = usePlacement();
+  const { m, edge, commit } = usePlacement();
   const i = axis === "x" ? 4 : 5;
+  const from = axis === "x" ? edge[0] : edge[1];
   return (
     <NumField
       bareLabel
       length
       label={strings.t(axis === "x" ? OB.offsetX : OB.offsetY)}
       title={strings.t(axis === "x" ? OB.offsetXTitle : OB.offsetYTitle)}
-      value={m ? m[i] : null}
+      value={m ? m[i] - from : null}
       unit="pt"
       onCommit={
         m && commit
           ? (n) => {
               const next = [...m] as Matrix;
-              next[i] = n;
+              next[i] = from + n;
               void commit(next).catch(() => {});
             }
           : null
