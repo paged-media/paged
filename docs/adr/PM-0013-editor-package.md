@@ -184,6 +184,13 @@ panels, tools, menus, keybindings, chrome). An id leaves it only through a depre
 
 Presets are the editor's own and never name an old id (`profile-presets-guard.mjs`).
 
+Amended 2026-12-18: the menu ids have their own file, `apps/editor/apps/canvas/deprecated-menu-ids.json`
+(the Direct Layout menus moved some five hundred rows, each an alias). Only a host names a menu id,
+so `createEditor` loads that file before it mounts the editor and the page entry does not load it;
+the other ids (panels, regions, commands) stay in `deprecated-ids.json` and load with the page,
+because a saved layout needs its panel renames before the first render. `feature-ids.mjs` checks
+both files as one list, and files a menu id only in the menu file.
+
 ## Amendment 3 (2026-10-28): a 72 MiB budget for `dist/`
 
 The budget for `dist/` goes from 64 to 72 MiB. Two features of 2026-10-28 grew the module wasm the

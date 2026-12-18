@@ -22,6 +22,12 @@
 // as their replacements and each is reported once (the console here; the
 // handle's `idDeprecated` event); a user's saved layout opens a renamed
 // panel's replacement in place of its old tab.
+//
+// The menu ids have their own file (`deprecated-menu-ids.json`, every moved
+// menu row's old address): only a host names a menu id, so the page entry
+// never loads them, and an embedded editor loads them before it mounts
+// (`loadMenuDeprecations`). The rest (panels, regions, commands) load with
+// the page: a saved layout needs its panel renames before the first render.
 
 import {
   createIdAliases,
@@ -35,10 +41,25 @@ import {
 
 import DEPRECATED_IDS from "../../deprecated-ids.json" with { type: "json" };
 
-/** This editor's aliases of the deprecated ids, its saved layout's panel
- *  renames set in `scope`. */
-export function editorIdAliases(scope: EditorScope): IdAliases {
-  const list = DEPRECATED_IDS.deprecated as readonly IdDeprecation[];
+/** The deprecated menu ids, loaded on demand. */
+export async function loadMenuDeprecations(): Promise<
+  readonly IdDeprecation[]
+> {
+  const { default: file } = await import("../../deprecated-menu-ids.json");
+  return file.deprecated as readonly IdDeprecation[];
+}
+
+/** This editor's aliases of the deprecated ids, with `menus` (the menu ids,
+ *  when its host may name one); its saved layout's panel renames set in
+ *  `scope`. */
+export function editorIdAliases(
+  scope: EditorScope,
+  menus: readonly IdDeprecation[] = [],
+): IdAliases {
+  const list = [
+    ...(DEPRECATED_IDS.deprecated as readonly IdDeprecation[]),
+    ...menus,
+  ];
   const aliases = createIdAliases(list);
   aliases.subscribe((d) =>
     console.warn(`[editor profile] ${deprecationWarning(d)}`),

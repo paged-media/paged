@@ -19,16 +19,23 @@
 
 // The handle's features take a deprecated id (PM-0013, amendment 2): it is
 // read as its replacement, an id with no replacement switches nothing, and
-// the old id is reported once.
+// the old id is reported once. The editor's own list comes in two parts:
+// the panel renames with the page, the menu ids when a host may name one.
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import {
+  createEditorScope,
   createFeatureStore,
   createIdAliases,
+  PANEL_RENAMES,
   type IdDeprecation,
 } from "@paged-media/shell";
 
+import {
+  editorIdAliases,
+  loadMenuDeprecations,
+} from "../../src/app/id-deprecations";
 import { aliasedFeatures } from "../../src/embed/create-editor";
 
 const LIST: IdDeprecation[] = [
@@ -70,5 +77,30 @@ describe("handle.features with deprecated ids", () => {
     ]);
     expect(features.allows("command", "paged.object.lock")).toBe(false);
     expect(features.isEnabled("panel:paged.gone")).toBe(true);
+  });
+});
+
+describe("the editor's deprecated ids", () => {
+  test("the page has its panel renames; the menu ids come when a host may name one", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const scope = createEditorScope();
+      const page = editorIdAliases(scope);
+      expect(scope.get(PANEL_RENAMES).get("paged.pages-list")).toBe(
+        "paged.pages",
+      );
+      expect(page.feature("menu:Data/Dataset preview…")).toBe(
+        "menu:Data/Dataset preview…",
+      );
+      const menus = await loadMenuDeprecations();
+      expect(menus.length).toBeGreaterThan(0);
+      expect(menus.every((d) => d.id.startsWith("menu:"))).toBe(true);
+      const host = editorIdAliases(createEditorScope(), menus);
+      expect(host.feature("menu:Data/Dataset preview…")).toBe(
+        "menu:Data/Data query…",
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

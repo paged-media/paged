@@ -146,7 +146,7 @@ const CORE_MENUS = [
 ];
 
 /** The rows that moved: each old address and the address it moved to. */
-const MOVED = (json("deprecated-ids.json").deprecated ?? []).filter(
+const MOVED = (json("deprecated-menu-ids.json").deprecated ?? []).filter(
   (d) => d.id.startsWith("menu:") && d.replacement?.startsWith("menu:"),
 );
 const RC2_PART = 70;
