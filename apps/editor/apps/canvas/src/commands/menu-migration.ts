@@ -134,7 +134,9 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
     "media.paged.slide.command.export",
     "File/Other formats/Export presentation…",
   ),
-  row("File/Package…", "paged.file.package", "File/Package for handoff…"),
+  // Chapter 33 reserves "Package for handoff…"; the row came with its
+  // command (13.22) as Package…, the dialog keeps the brief's title.
+  row("File/Package…", "paged.file.package", "File/Package…"),
   row("File/Print…", "paged.file.print", "File/Print…"),
   row(
     "File/Save as template…",

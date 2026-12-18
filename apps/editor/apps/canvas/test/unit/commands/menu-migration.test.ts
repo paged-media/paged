@@ -133,7 +133,7 @@ describe("proposedAddress", () => {
   });
 
   test("the moves the editor has not made are the ones it cannot make yet", () => {
-    // MN-3 made the rest (Package… left the menus until it works).
+    // MN-3 made the rest (Package… came back with its command, DG-2).
     // Generate image… waits for the image module's own Generate route (a
     // host row in Image would open Plugins ▸ Image without the module);
     // Delete pages… for a delete of the highlighted pages.

@@ -141,8 +141,9 @@ export const WINDOW_CATEGORY: Readonly<Record<string, WindowCategory>> = {
  *  used: Edit ▸ Settings (Control as Customize quick controls, Models,
  *  Shortcuts), Help (Keyboard shortcuts), View (Go to object tree, the
  *  diagnostics X-Ray and Typography debugger), a section of Properties
- *  (Attributes, Info, Inspector), Document map (Outline), and search
- *  (AI assistant). Each keeps its title for search and the panel finder. */
+ *  (Attributes, Info, Inspector) and search (AI assistant). Each keeps its
+ *  title for search and the panel finder. (The Outline panel left: its
+ *  headings are Document map's, deprecated-ids.json.) */
 export const POINT_OF_USE: ReadonlySet<string> = new Set([
   "paged.ai-assistant",
   "paged.attributes",
@@ -151,7 +152,6 @@ export const POINT_OF_USE: ReadonlySet<string> = new Set([
   "paged.inspector",
   "paged.keyboard-shortcuts",
   "paged.models",
-  "paged.outline",
   "paged.tree",
   "paged.typography",
   "paged.xray",
