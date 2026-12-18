@@ -44,15 +44,36 @@ export const SLIDES = defineMessages("slide.slides", {
   hide: "Hide from slideshow",
   unhideButton: "Unhide",
   hideButton: "Hide",
+  // Direct Layout 28.01: Move to… by keyboard.
+  moveTo: "Move to…",
+  moveToTitle: "Move slide {number} to another position",
+  position: "Position",
+  positionRange: "of {count}",
+  move: "Move",
+  cancel: "Cancel",
+  moveKeeps:
+    "Moving slide {number} keeps its notes and animation sequence together.",
+  moved: "Slide {from} moved to position {to} of {count}.",
+  moveRefused: "The slide could not be moved.",
 });
 
 export const NOTES = defineMessages("slide.notes", {
-  title: "Notes",
+  title: "Speaker notes",
   empty: "No slide selected.",
   heading: "Slide {number} · speaker notes",
   previous: "Previous slide",
   next: "Next slide",
   placeholder: "Click to add notes",
+  // Direct Layout 28.02: drafts kept by slide, saved before leaving.
+  saving: "Saving…",
+  saved: "Saved",
+  failed:
+    "Couldn’t save these notes. Your draft is still attached to slide {number}.",
+  otherFailed: "The notes of slide {number} are not saved yet.",
+  goToFailed: "Go to slide {number}",
+  retry: "Retry save",
+  revert: "Revert",
+  offAudience: "Speaker notes stay off the audience screen.",
 });
 
 export const COMMENTS = defineMessages("slide.comments", {
@@ -124,6 +145,17 @@ export const SHAPES = defineMessages("slide.shapes", {
   starsAndBanners: "Stars and Banners",
   callouts: "Callouts",
   actionButtons: "Action Buttons",
+  // Direct Layout 28.07: find by name, the focused shape, its placement.
+  find: "Find a shape by name",
+  noMatch: "No shape is called “{query}”.",
+  placement: "Placement",
+  position: "Position",
+  center: "Center of slide",
+  width: "Width",
+  height: "Height",
+  placementNote:
+    "Insert puts the shape at the center of the slide. Inserting again steps the next one down and to the right, so each stays selectable.",
+  inserted: "Inserted {name}.",
 });
 
 /** The palette commands (commands.ts). */
@@ -406,6 +438,22 @@ export const OUTPUT = defineMessages("slide.output", {
   sectionUp: "Move section up",
   sectionDown: "Move section down",
   sectionSlides: "{count} slides",
+  // Direct Layout 28.09: the Custom shows panel.
+  show: "Show",
+  playbackOrder: "Playback order",
+  deckSlide: "Deck slide {number}",
+  firstVisit: "first visit",
+  secondVisit: "second visit",
+  nthVisit: "visit {n}",
+  untitledSlide: "Slide {number}",
+  removeFromShow: "Remove from show",
+  deleteShow: "Delete show",
+  playShow: "Play show",
+  addSlides: "Add slides",
+  slideToAdd: "Slide to add",
+  deckIntact: "Reordering here leaves the {count}-slide deck intact.",
+  nameTaken: "Another show is already named “{name}”. Choose another name.",
+  nameEmpty: "A show needs a name.",
 });
 
 export const TEMPLATE = defineMessages("slide.template", {
