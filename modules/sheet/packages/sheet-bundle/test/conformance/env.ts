@@ -392,7 +392,12 @@ export function unitEnv(
 
 /** The headless environment: the harness over the real canvas engine,
  *  one blank Letter page loaded. */
-export async function headlessEnv(): Promise<SheetEnv & { h: HeadlessHost }> {
+export async function headlessEnv(
+  options: {
+    /** The app's file saver (`shell.saveFile@1`); none by default. */
+    saveFile?: BundleHost["shell"]["saveFile"];
+  } = {},
+): Promise<SheetEnv & { h: HeadlessHost }> {
   const logs: LogLine[] = [];
   const opened: string[] = [];
   const scene: SceneCall[] = [];
@@ -419,7 +424,14 @@ export async function headlessEnv(): Promise<SheetEnv & { h: HeadlessHost }> {
     h.loadBundle({
       ...sheetBundle,
       activate: (host: BundleHost) => {
-        captured = withEditorDoors(host, opened, scene, pickQueue, mutations);
+        captured = withEditorDoors(
+          host,
+          opened,
+          scene,
+          pickQueue,
+          mutations,
+          options.saveFile,
+        );
         return sheetBundle.activate(captured);
       },
     } as typeof sheetBundle),

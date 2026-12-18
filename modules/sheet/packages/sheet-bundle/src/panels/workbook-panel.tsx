@@ -35,6 +35,7 @@
 // source panel so it reads native in both themes.
 
 import {
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -64,8 +65,23 @@ import {
   SPREADSHEET_EXTENSIONS,
 } from "../import-xlsx";
 import { columnLabel, type WorkbookSession } from "../session";
-import { CHART_STYLE, COMMANDS, DOC_STYLES, WORKBOOK as M } from "../messages";
+import {
+  CHART_STYLE,
+  COMMANDS,
+  DOC_STYLES,
+  PLACE,
+  WORKBOOK as M,
+} from "../messages";
 import { SourceLine } from "./source-line";
+import { PlacementLines } from "./placement-lines";
+import {
+  GroupBar,
+  SectionFilter,
+  initialGroup,
+  useRevealRequests,
+  useSectionShown,
+  type WorkbookGroup,
+} from "./workbook-groups";
 import { ChartStyleSection } from "./chart-style-section";
 import { FormatSection, NamesSection, tokenLabel } from "./format-section";
 import { PROPERTIES_PANEL_ID } from "./properties-panel";
@@ -162,24 +178,30 @@ function Section(props: {
   open?: boolean;
   children: ReactNode;
 }): ReactElement {
+  // Direct Layout 31.01 — a section of another group (or one a search
+  // leaves out) stays mounted but hidden; a search opens what it finds.
+  const shown = useSectionShown(props.id, props.title);
+  const searching = !!useContext(SectionFilter)?.query.trim();
   return (
-    <Disclosure
-      summary={props.title}
-      defaultOpen={props.open}
-      data-sheet-section={props.id}
-      style={sectionStyle}
-      summaryStyle={summaryStyle}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          marginTop: space[1],
-        }}
+    <div hidden={!shown}>
+      <Disclosure
+        summary={props.title}
+        defaultOpen={props.open || (searching && shown)}
+        data-sheet-section={props.id}
+        style={sectionStyle}
+        summaryStyle={summaryStyle}
       >
-        {props.children}
-      </div>
-    </Disclosure>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            marginTop: space[1],
+          }}
+        >
+          {props.children}
+        </div>
+      </Disclosure>
+    </div>
   );
 }
 
@@ -211,12 +233,53 @@ export function makeWorkbookPanel(
       target: `${st.activeSheet ?? 0}:${st.selectedRange ?? ""}`,
     });
 
+    // Direct Layout 31.01 — the groups, the search, and a section a command
+    // asked for ("Sort range…" shows Prepare).
+    const [group, setGroup] = useState<WorkbookGroup>(() =>
+      initialGroup(session),
+    );
+    const [query, setQuery] = useState("");
+    useRevealRequests(session, setGroup, setQuery);
+
+    // A replacement workbook is read before anything of the open one is
+    // let go (the session keeps it, its placements and their header rows
+    // when the read fails); the refusal names both and offers a copy.
+    const [importFailed, setImportFailed] = useState<{
+      name: string;
+      open: string | null;
+    } | null>(null);
+    const [copyMsg, setCopyMsg] = useState<string | null>(null);
+    const importFile = async (bytes: Uint8Array, name: string) => {
+      const open = session.state().engine ? session.state().fileName : null;
+      setImportFailed(null);
+      setCopyMsg(null);
+      if (!(await importBytes(session, bytes, name)))
+        setImportFailed({ name, open });
+    };
+    const onSaveCopy = async () => {
+      const copy = session.saveWorkbook();
+      if (!copy) return;
+      const saved = await host.shell
+        .saveFile({
+          suggestedName: copy.fileName,
+          bytes: copy.bytes,
+          mimeType:
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        })
+        .catch(() => false);
+      setCopyMsg(
+        saved
+          ? t(PLACE.copySaved, { name: copy.fileName })
+          : t(PLACE.copyNotSaved),
+      );
+    };
+
     const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        await importBytes(session, bytes, file.name);
+        await importFile(bytes, file.name);
       } catch (err) {
         host.log.error("workbook file read failed", err);
       }
@@ -233,7 +296,7 @@ export function makeWorkbookPanel(
         });
         const file = files[0];
         if (!file) return; // cancelled
-        await importBytes(session, file.bytes, file.name);
+        await importFile(file.bytes, file.name);
       } catch (err) {
         host.log.error("workbook pick failed", err);
       }
@@ -377,841 +440,901 @@ export function makeWorkbookPanel(
     const hasRange = !!st.selectedRange;
 
     return (
-      <div
-        data-sheet-panel="workbook"
-        style={{
-          padding: space[3],
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <div style={{ ...kicker, marginTop: 0 }}>{t(M.kicker)}</div>
-        {/* S-11 RESOLVED: the host file picker is the primary path; the
-         *  panel's own `<input>` is the honest fallback when no picker is
-         *  wired (headless / a host that predates the door). */}
-        <div style={{ ...row, marginTop: 0, marginBottom: space[2] }}>
-          {pickerSupported ? (
-            <button
-              data-sheet-pick
-              type="button"
-              onClick={() => void onPick()}
-              style={primaryButton}
-            >
-              {t(M.open)}
-            </button>
-          ) : (
-            <input
-              ref={fileRef}
-              data-sheet-file
-              type="file"
-              accept={SPREADSHEET_EXTENSIONS}
-              aria-label={t(M.openAria)}
-              onChange={onFile}
-              style={{ ...body, maxWidth: "100%" }}
-            />
-          )}
-          <button
-            data-sheet-new
-            type="button"
-            data-armed={armed === "new" ? "" : undefined}
-            title={sheets.length > 0 ? t(M.replacesWorkbook) : undefined}
-            onClick={() => {
-              const run = () => void session.newWorkbook();
-              if (sheets.length > 0)
-                confirm("new", run, {
-                  question: t(M.replacesWorkbook),
-                  action: t(M.confirmReplace),
-                });
-              else run();
-            }}
-            style={secondaryButton}
-          >
-            {t(M.newWorkbook)}
-          </button>
-          {dialogFor("new")}
-        </div>
-
-        {/* S-10: engine-boot failure (the wasm isn't built) — say so. */}
-        {st.bootError && (
-          <div
-            data-sheet-boot-error
-            role="alert"
-            style={{
-              ...body,
-              padding: "6px 8px",
-              color: status.error,
-              background: color.muted,
-              border: "1px solid var(--pg-border)",
-              borderRadius: radius.sm,
-            }}
-          >
-            {t(M.bootError, { error: st.bootError })}
-          </div>
-        )}
-
-        {!st.bootError && sheets.length === 0 && (
-          <p data-sheet-empty style={{ ...note, marginTop: 0 }}>
-            {t(M.empty)}
-          </p>
-        )}
-
-        {st.fileName && (
-          <p style={{ ...body, margin: `0 0 ${space[1]}` }}>
-            {t(M.imported)}{" "}
-            <span style={{ fontFamily: font.mono }}>{st.fileName}</span>.
-          </p>
-        )}
-        <SourceLine state={st} />
-
-        {sheets.length > 0 && (
-          <>
-            <div style={kicker}>{t(M.sheetKicker)}</div>
-            <select
-              data-sheet-select
-              value={st.activeSheet ?? sheets[0].id}
-              aria-label={t(M.activeSheet)}
-              onChange={(e) => session.setActiveSheet(Number(e.target.value))}
-              style={input}
-            >
-              {sheets.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.kind === "chartsheet"
-                    ? t(M.chartSheetOption, { name: s.name })
-                    : `${s.name} (${s.rows} × ${s.cols})`}
-                </option>
-              ))}
-            </select>
-
-            <div style={row}>
+      <SectionFilter value={{ group, query }}>
+        <div
+          data-sheet-panel="workbook"
+          style={{
+            padding: space[3],
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          <div style={{ ...kicker, marginTop: 0 }}>{t(M.kicker)}</div>
+          {/* S-11 RESOLVED: the host file picker is the primary path; the
+           *  panel's own `<input>` is the honest fallback when no picker is
+           *  wired (headless / a host that predates the door). */}
+          <div style={{ ...row, marginTop: 0, marginBottom: space[2] }}>
+            {pickerSupported ? (
               <button
+                data-sheet-pick
                 type="button"
-                data-sheet-add
-                style={secondaryButton}
-                onClick={() => reportSheet(session.addSheet(), t(M.sheetAdded))}
+                onClick={() => void onPick()}
+                style={primaryButton}
               >
-                {t(M.addSheet)}
+                {t(M.open)}
               </button>
+            ) : (
               <input
-                data-sheet-rename-to
-                type="text"
-                value={renameTo}
-                onChange={(e) => setRenameTo(e.target.value)}
-                placeholder={t(M.newName)}
-                aria-label={t(M.newNameAria)}
-                style={{ ...input, width: 110, marginTop: 0 }}
+                ref={fileRef}
+                data-sheet-file
+                type="file"
+                accept={SPREADSHEET_EXTENSIONS}
+                aria-label={t(M.openAria)}
+                onChange={onFile}
+                style={{ ...body, maxWidth: "100%" }}
               />
-              <button
-                type="button"
-                data-sheet-rename
-                style={secondaryButton}
-                disabled={renameTo.trim().length === 0}
-                title={renameTo.trim() ? undefined : t(M.typeNameFirst)}
-                onClick={() =>
-                  reportSheet(
-                    session.renameSheet(st.activeSheet ?? 0, renameTo.trim()),
-                    t(M.sheetRenamed),
-                  )
-                }
-              >
-                {t(M.rename)}
-              </button>
-              <button
-                type="button"
-                data-sheet-delete
-                data-armed={armed === "sheet" ? "" : undefined}
-                style={secondaryButton}
-                disabled={sheets.length <= 1}
-                title={
-                  sheets.length <= 1
-                    ? t(M.oneSheetNeeded)
-                    : t(M.deleteSheetTitle)
-                }
-                onClick={() =>
-                  confirm(
-                    "sheet",
-                    () =>
-                      reportSheet(
-                        session.deleteSheet(st.activeSheet ?? 0),
-                        t(M.sheetDeleted),
-                      ),
-                    {
-                      question: t(M.deleteSheetTitle),
-                      action: t(M.confirmDelete),
-                    },
-                  )
-                }
-              >
-                {t(M.deleteSheet)}
-              </button>
-              {dialogFor("sheet")}
-            </div>
-            {sheetMsg && (
-              <div
-                data-sheet-sheet-msg
-                role="status"
-                style={{ ...body, marginTop: 4 }}
-              >
-                {sheetMsg}
-              </div>
             )}
+            <button
+              data-sheet-new
+              type="button"
+              data-armed={armed === "new" ? "" : undefined}
+              title={sheets.length > 0 ? t(M.replacesWorkbook) : undefined}
+              onClick={() => {
+                const run = () => void session.newWorkbook();
+                if (sheets.length > 0)
+                  confirm("new", run, {
+                    question: t(M.replacesWorkbook),
+                    action: t(M.confirmReplace),
+                  });
+                else run();
+              }}
+              style={secondaryButton}
+            >
+              {t(M.newWorkbook)}
+            </button>
+            {dialogFor("new")}
+          </div>
 
-            <div style={{ height: space[2] }} />
-
-            <Section id="place" title={t(M.placeSection)} open>
-              <label
-                style={{
-                  ...body,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 2,
-                }}
-              >
-                {t(M.range)}
-                <input
-                  data-sheet-range
-                  type="text"
-                  value={st.selectedRange ?? ""}
-                  onChange={(e) => session.setRange(e.target.value)}
-                  placeholder="A1:D20"
-                  style={input}
-                />
-              </label>
-              <div style={{ ...row, marginTop: space[2] }}>
+          {importFailed && (
+            <div
+              data-sheet-import-failed={importFailed.name}
+              role="alert"
+              style={{
+                ...body,
+                display: "flex",
+                flexDirection: "column",
+                gap: space[1],
+                padding: "6px 8px",
+                marginBottom: space[2],
+                background: "var(--pg-warning-bg, var(--pg-muted))",
+                color: "var(--pg-warning-fg, var(--pg-fg))",
+                borderRadius: radius.sm,
+              }}
+            >
+              <span>
+                {importFailed.open
+                  ? t(PLACE.importFailed, {
+                      name: importFailed.name,
+                      open: importFailed.open,
+                    })
+                  : t(PLACE.importFailedEmpty, { name: importFailed.name })}
+              </span>
+              {importFailed.open && host.supports("shell.saveFile@1") && (
                 <button
                   type="button"
-                  data-sheet-lower
-                  onClick={onPlace}
-                  disabled={!hasRange}
-                  title={hasRange ? t(M.placeTitle) : t(M.rangeFirst)}
-                  style={{
-                    ...primaryButton,
-                    opacity: hasRange ? 1 : 0.5,
-                    cursor: hasRange ? "pointer" : "not-allowed",
-                  }}
+                  data-sheet-save-copy
+                  onClick={() => void onSaveCopy()}
+                  style={{ ...secondaryButton, alignSelf: "flex-start" }}
                 >
-                  {t(M.place)}
+                  {t(PLACE.saveCopy, { name: importFailed.open })}
                 </button>
-              </div>
-              <div style={row}>
-                <button
-                  type="button"
-                  data-sheet-paginate
-                  onClick={() => void onPaginate()}
-                  disabled={!hasRange}
-                  style={secondaryButton}
-                  title={hasRange ? t(M.chainFirst) : t(M.rangeFirst)}
-                >
-                  {t(M.paginate)}
-                </button>
-                <label
-                  style={{
-                    ...body,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                  title={t(M.headerRowsTitle)}
-                >
-                  {t(M.headerRows)}
-                  <span
-                    data-sheet-paginate-header-rows
-                    style={{ display: "inline-flex" }}
-                  >
-                    <NumericField
-                      value={headerRows}
-                      min={0}
-                      step={1}
-                      precision={0}
-                      ariaLabel={t(M.headerRows)}
-                      onCommit={(v) => setHeaderRows(Math.round(v))}
-                    />
-                  </span>
-                </label>
-              </div>
-              {placeMsg && (
-                <div
-                  data-sheet-place-msg
-                  role="status"
-                  style={{ ...body, marginTop: 4 }}
-                >
-                  {placeMsg}
-                </div>
               )}
-            </Section>
-
-            <Section id="structure" title={t(M.structureSection)}>
-              <p style={{ ...note, marginTop: 0 }}>{t(M.structureNote)}</p>
-              <div style={row}>
-                <button
-                  type="button"
-                  data-sheet-insert-rows
-                  style={secondaryButton}
-                  onClick={() =>
-                    report(
-                      session.structuralEdit("insertRows"),
-                      t(M.rowsInserted),
-                    )
-                  }
-                >
-                  {t(M.insertRows)}
-                </button>
-                <button
-                  type="button"
-                  data-sheet-delete-rows
-                  style={secondaryButton}
-                  data-armed={armed === "rows" ? "" : undefined}
-                  title={t(M.deleteRowsTitle)}
-                  onClick={() =>
-                    confirm(
-                      "rows",
-                      () =>
-                        report(
-                          session.structuralEdit("deleteRows"),
-                          t(M.rowsDeleted),
-                        ),
-                      {
-                        question: t(M.deleteRowsTitle),
-                        action: t(M.confirmDelete),
-                      },
-                    )
-                  }
-                >
-                  {t(M.deleteRows)}
-                </button>
-                {dialogFor("rows")}
-                <button
-                  type="button"
-                  data-sheet-insert-cols
-                  style={secondaryButton}
-                  onClick={() =>
-                    report(
-                      session.structuralEdit("insertCols"),
-                      t(M.colsInserted),
-                    )
-                  }
-                >
-                  {t(M.insertCols)}
-                </button>
-                <button
-                  type="button"
-                  data-sheet-delete-cols
-                  style={secondaryButton}
-                  data-armed={armed === "cols" ? "" : undefined}
-                  title={t(M.deleteColsTitle)}
-                  onClick={() =>
-                    confirm(
-                      "cols",
-                      () =>
-                        report(
-                          session.structuralEdit("deleteCols"),
-                          t(M.colsDeleted),
-                        ),
-                      {
-                        question: t(M.deleteColsTitle),
-                        action: t(M.confirmDelete),
-                      },
-                    )
-                  }
-                >
-                  {t(M.deleteCols)}
-                </button>
-                {dialogFor("cols")}
-              </div>
-              {structMsg && (
-                <div
-                  data-sheet-struct-msg
-                  role="status"
-                  style={{ ...body, marginTop: 4 }}
-                >
-                  {structMsg}
-                </div>
+              {copyMsg && (
+                <span data-sheet-copy-msg role="status">
+                  {copyMsg}
+                </span>
               )}
-            </Section>
+            </div>
+          )}
 
-            <Section id="format" title={t(M.formatSection)}>
-              <FormatSection
-                NumericField={NumericField}
-                session={session}
-                styles={{ kicker, body, input, button: secondaryButton, row }}
-                openProperties={openProperties}
-              />
-            </Section>
+          {/* S-10: engine-boot failure (the wasm isn't built) — say so. */}
+          {st.bootError && (
+            <div
+              data-sheet-boot-error
+              role="alert"
+              style={{
+                ...body,
+                padding: "6px 8px",
+                color: status.error,
+                background: color.muted,
+                border: "1px solid var(--pg-border)",
+                borderRadius: radius.sm,
+              }}
+            >
+              {t(M.bootError, { error: st.bootError })}
+            </div>
+          )}
 
-            <Section id="names" title={t(M.namesSection)}>
-              <NamesSection
-                session={session}
-                styles={{ kicker, body, input, button: secondaryButton, row }}
-              />
-            </Section>
+          {!st.bootError && sheets.length === 0 && (
+            <p data-sheet-empty style={{ ...note, marginTop: 0 }}>
+              {t(M.empty)}
+            </p>
+          )}
 
-            {/* Sort range — thin controls over engine.sortRange (the
-             *  values-only honest subset; a formula range refuses and the
-             *  engine's message shows verbatim). */}
-            <Section id="sort" title={t(M.sortSection)}>
-              <div style={{ ...row, marginTop: 0 }}>
-                <label
-                  style={{
-                    ...body,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
-                  {t(M.keyColumn)}
-                  <span
-                    data-sheet-sort-key
-                    title={t(M.keyColumnTitle)}
-                    style={{ display: "inline-flex" }}
-                  >
-                    <NumericField
-                      value={sortKey}
-                      min={1}
-                      step={1}
-                      precision={0}
-                      ariaLabel={t(M.keyColumn)}
-                      onCommit={(v) => setSortKey(Math.round(v))}
-                    />
-                  </span>
-                </label>
-                <select
-                  data-sheet-sort-dir
-                  value={sortAsc ? "asc" : "desc"}
-                  aria-label={t(M.sortDirection)}
-                  onChange={(e) => setSortAsc(e.target.value === "asc")}
-                  style={input}
-                >
-                  <option value="asc">{t(M.ascending)}</option>
-                  <option value="desc">{t(M.descending)}</option>
-                </select>
-                <label
-                  style={{
-                    ...body,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
-                  <input
-                    data-sheet-sort-header
-                    type="checkbox"
-                    checked={sortHeader}
-                    onChange={(e) => setSortHeader(e.target.checked)}
-                  />
-                  {t(M.hasHeader)}
-                </label>
-              </div>
-              <div style={row}>
-                <button
-                  type="button"
-                  data-sheet-sort
-                  onClick={onSort}
-                  disabled={!hasRange}
-                  title={hasRange ? undefined : t(M.rangeFirst)}
-                  style={{
-                    ...primaryButton,
-                    opacity: hasRange ? 1 : 0.5,
-                    cursor: hasRange ? "pointer" : "not-allowed",
-                  }}
-                >
-                  {t(M.sort)}
-                </button>
-              </div>
-              {sortMsg && (
-                <p
-                  data-sheet-sort-msg
-                  style={{ ...body, margin: `${space[1]} 0 0` }}
-                >
-                  {sortMsg}
-                </p>
-              )}
-            </Section>
+          {st.fileName && (
+            <p style={{ ...body, margin: `0 0 ${space[1]}` }}>
+              {t(M.imported)}{" "}
+              <span style={{ fontFamily: font.mono }}>{st.fileName}</span>.
+            </p>
+          )}
+          <SourceLine state={st} />
 
-            {/* New cell style from the selected cell (S-04): the style is
-             *  minted + populated from the cell's appearance and applied
-             *  back to the cell (the message reports whether the apply took). */}
-            <Section id="cell-style" title={t(M.stylesSection)}>
-              <input
-                data-sheet-cellstyle-name
-                type="text"
-                value={styleName}
-                onChange={(e) => setStyleName(e.target.value)}
-                placeholder={t(M.styleName)}
-                aria-label={t(M.styleName)}
+          {sheets.length > 0 && (
+            <>
+              <div style={kicker}>{t(M.sheetKicker)}</div>
+              <select
+                data-sheet-select
+                value={st.activeSheet ?? sheets[0].id}
+                aria-label={t(M.activeSheet)}
+                onChange={(e) => session.setActiveSheet(Number(e.target.value))}
                 style={input}
-              />
+              >
+                {sheets.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.kind === "chartsheet"
+                      ? t(M.chartSheetOption, { name: s.name })
+                      : `${s.name} (${s.rows} × ${s.cols})`}
+                  </option>
+                ))}
+              </select>
+
               <div style={row}>
                 <button
                   type="button"
-                  data-sheet-cellstyle-new
-                  onClick={() => void onNewCellStyle()}
+                  data-sheet-add
                   style={secondaryButton}
+                  onClick={() =>
+                    reportSheet(session.addSheet(), t(M.sheetAdded))
+                  }
                 >
-                  {t(M.newStyle)}
+                  {t(M.addSheet)}
                 </button>
-              </div>
-              {styleMsg && (
-                <p
-                  data-sheet-cellstyle-msg
-                  style={{ ...body, margin: `${space[1]} 0 0` }}
-                >
-                  {styleMsg}
-                </p>
-              )}
-              <p data-sheet-cellstyle-note style={note}>
-                {t(M.styleNote)}
-              </p>
-            </Section>
-
-            {/* Sheet ADR 524 — the document's styles for the workbook's
-             *  Excel named styles: the switch, the mapping table, "Create
-             *  document styles from workbook" and the missing references. */}
-            <Section id="doc-styles" title={t(DOC_STYLES.section)}>
-              <DocStylesSection session={live} />
-            </Section>
-
-            {/* CHART AUTHORING — the chart engine was import-only. Authored
-             *  charts render + place through the SAME generator as parsed
-             *  ones, and are written into the xlsx on save (a generated
-             *  chart part, sheet ADR 519).
-             *  The kind list is READ FROM THE ENGINE (session.chartKinds),
-             *  never hard-coded here: which kinds exist is a Rust decision,
-             *  so the panel cannot offer one the engine refuses. */}
-            <Section id="charts" title={t(M.chartsSection)}>
-              <div style={{ ...row, marginTop: 0 }}>
-                <select
-                  data-sheet-chart-kind
-                  value={chartKind}
-                  aria-label={t(M.chartType)}
-                  onChange={(e) => setChartKind(e.target.value)}
-                  style={input}
-                >
-                  {chartKinds.map((k) => (
-                    <option key={k} value={k}>
-                      {tokenLabel(t, k)}
-                    </option>
-                  ))}
-                </select>
-                {/* Transpose rows/columns: which axis of the values block is a
-                 *  series. Re-reads the same cells — never rewrites data. */}
-                <select
-                  data-sheet-chart-series-in
-                  value={chartSeriesIn}
-                  onChange={(e) => setChartSeriesIn(e.target.value)}
-                  title={t(M.seriesInTitle)}
-                  aria-label={t(M.seriesIn)}
-                  style={input}
-                >
-                  <option value="columns">{t(M.seriesInColumns)}</option>
-                  <option value="rows">{t(M.seriesInRows)}</option>
-                </select>
-              </div>
-              <div style={row}>
                 <input
-                  data-sheet-chart-values
+                  data-sheet-rename-to
                   type="text"
-                  value={chartValues}
-                  onChange={(e) => setChartValues(e.target.value)}
-                  placeholder={t(M.valuesPlaceholder)}
-                  aria-label={t(M.valuesAria)}
-                  style={{ ...input, flex: "1 1 110px" }}
-                />
-                <input
-                  data-sheet-chart-cats
-                  type="text"
-                  value={chartCats}
-                  onChange={(e) => setChartCats(e.target.value)}
-                  placeholder={t(M.labelsPlaceholder)}
-                  aria-label={t(M.labelsAria)}
-                  style={{ ...input, flex: "1 1 110px" }}
-                />
-              </div>
-              <div style={row}>
-                <input
-                  data-sheet-chart-title
-                  type="text"
-                  value={chartTitle}
-                  onChange={(e) => setChartTitle(e.target.value)}
-                  placeholder={t(M.titlePlaceholder)}
-                  aria-label={t(M.titleAria)}
-                  style={{ ...input, flex: "1 1 110px" }}
+                  value={renameTo}
+                  onChange={(e) => setRenameTo(e.target.value)}
+                  placeholder={t(M.newName)}
+                  aria-label={t(M.newNameAria)}
+                  style={{ ...input, width: 110, marginTop: 0 }}
                 />
                 <button
                   type="button"
-                  data-sheet-chart-author
-                  onClick={onAuthorChart}
+                  data-sheet-rename
                   style={secondaryButton}
+                  disabled={renameTo.trim().length === 0}
+                  title={renameTo.trim() ? undefined : t(M.typeNameFirst)}
+                  onClick={() =>
+                    reportSheet(
+                      session.renameSheet(st.activeSheet ?? 0, renameTo.trim()),
+                      t(M.sheetRenamed),
+                    )
+                  }
                 >
-                  {t(M.createChart)}
+                  {t(M.rename)}
                 </button>
-              </div>
-              {chartMsg && (
-                <p
-                  data-sheet-chart-msg
-                  style={{ ...body, margin: `${space[1]} 0 0` }}
+                <button
+                  type="button"
+                  data-sheet-delete
+                  data-armed={armed === "sheet" ? "" : undefined}
+                  style={secondaryButton}
+                  disabled={sheets.length <= 1}
+                  title={
+                    sheets.length <= 1
+                      ? t(M.oneSheetNeeded)
+                      : t(M.deleteSheetTitle)
+                  }
+                  onClick={() =>
+                    confirm(
+                      "sheet",
+                      () =>
+                        reportSheet(
+                          session.deleteSheet(st.activeSheet ?? 0),
+                          t(M.sheetDeleted),
+                        ),
+                      {
+                        question: t(M.deleteSheetTitle),
+                        action: t(M.confirmDelete),
+                      },
+                    )
+                  }
                 >
-                  {chartMsg}
-                </p>
+                  {t(M.deleteSheet)}
+                </button>
+                {dialogFor("sheet")}
+              </div>
+              {sheetMsg && (
+                <div
+                  data-sheet-sheet-msg
+                  role="status"
+                  style={{ ...body, marginTop: 4 }}
+                >
+                  {sheetMsg}
+                </div>
               )}
-              {(() => {
-                if (!inventories) return null;
-                const { charts } = inventories;
-                if (charts.length === 0) return null;
-                return (
-                  <div data-sheet-chart-list style={{ marginTop: space[2] }}>
-                    {charts.map((c) => (
-                      <div
-                        key={c.index}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 6,
-                          padding: "2px 0",
-                          ...body,
-                        }}
-                      >
-                        <span
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          {c.title ||
-                            t(M.untitledChart, {
-                              kind: tokenLabel(t, c.kind),
-                            })}
-                          <span style={{ color: "var(--pg-muted-fg)" }}>
-                            {" "}
-                            · {c.title ? `${tokenLabel(t, c.kind)}, ` : ""}
-                            {t(M.chartSeries, { count: c.seriesCount })}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          data-sheet-chart-lower={c.index}
-                          onClick={() => void session.lowerChart(c.index)}
-                          style={secondaryButton}
-                        >
-                          {t(M.place)}
-                        </button>
-                      </div>
-                    ))}
+
+              <div style={{ height: space[2] }} />
+
+              <Section id="place" title={t(M.placeSection)} open>
+                <label
+                  style={{
+                    ...body,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 2,
+                  }}
+                >
+                  {t(M.range)}
+                  <input
+                    data-sheet-range
+                    type="text"
+                    value={st.selectedRange ?? ""}
+                    onChange={(e) => session.setRange(e.target.value)}
+                    placeholder="A1:D20"
+                    style={input}
+                  />
+                </label>
+                <div style={{ ...row, marginTop: space[2] }}>
+                  <button
+                    type="button"
+                    data-sheet-lower
+                    onClick={onPlace}
+                    disabled={!hasRange}
+                    title={hasRange ? t(M.placeTitle) : t(M.rangeFirst)}
+                    style={{
+                      ...primaryButton,
+                      opacity: hasRange ? 1 : 0.5,
+                      cursor: hasRange ? "pointer" : "not-allowed",
+                    }}
+                  >
+                    {t(M.place)}
+                  </button>
+                </div>
+                <div style={row}>
+                  <button
+                    type="button"
+                    data-sheet-paginate
+                    onClick={() => void onPaginate()}
+                    disabled={!hasRange}
+                    style={secondaryButton}
+                    title={hasRange ? t(M.chainFirst) : t(M.rangeFirst)}
+                  >
+                    {t(M.paginate)}
+                  </button>
+                  <label
+                    style={{
+                      ...body,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                    title={t(M.headerRowsTitle)}
+                  >
+                    {t(M.headerRows)}
+                    <span
+                      data-sheet-paginate-header-rows
+                      style={{ display: "inline-flex" }}
+                    >
+                      <NumericField
+                        value={headerRows}
+                        min={0}
+                        step={1}
+                        precision={0}
+                        ariaLabel={t(M.headerRows)}
+                        onCommit={(v) => setHeaderRows(Math.round(v))}
+                      />
+                    </span>
+                  </label>
+                </div>
+                {placeMsg && (
+                  <div
+                    data-sheet-place-msg
+                    role="status"
+                    style={{ ...body, marginTop: 4 }}
+                  >
+                    {placeMsg}
                   </div>
-                );
-              })()}
-            </Section>
+                )}
+                <PlacementLines host={host} chains={live.placedChains()} />
+              </Section>
 
-            {/* CHART STYLE (sheet ADR 525) — the charts' roles bound to the
-             *  document's swatches, styles and colour groups. */}
-            {st.engine ? (
-              <Section id="chartStyle" title={t(CHART_STYLE.title)}>
-                <ChartStyleSection
-                  host={host}
+              <GroupBar
+                group={group}
+                onGroup={setGroup}
+                query={query}
+                onQuery={setQuery}
+              />
+
+              <Section id="structure" title={t(M.structureSection)}>
+                <p style={{ ...note, marginTop: 0 }}>{t(M.structureNote)}</p>
+                <div style={row}>
+                  <button
+                    type="button"
+                    data-sheet-insert-rows
+                    style={secondaryButton}
+                    onClick={() =>
+                      report(
+                        session.structuralEdit("insertRows"),
+                        t(M.rowsInserted),
+                      )
+                    }
+                  >
+                    {t(M.insertRows)}
+                  </button>
+                  <button
+                    type="button"
+                    data-sheet-delete-rows
+                    style={secondaryButton}
+                    data-armed={armed === "rows" ? "" : undefined}
+                    title={t(M.deleteRowsTitle)}
+                    onClick={() =>
+                      confirm(
+                        "rows",
+                        () =>
+                          report(
+                            session.structuralEdit("deleteRows"),
+                            t(M.rowsDeleted),
+                          ),
+                        {
+                          question: t(M.deleteRowsTitle),
+                          action: t(M.confirmDelete),
+                        },
+                      )
+                    }
+                  >
+                    {t(M.deleteRows)}
+                  </button>
+                  {dialogFor("rows")}
+                  <button
+                    type="button"
+                    data-sheet-insert-cols
+                    style={secondaryButton}
+                    onClick={() =>
+                      report(
+                        session.structuralEdit("insertCols"),
+                        t(M.colsInserted),
+                      )
+                    }
+                  >
+                    {t(M.insertCols)}
+                  </button>
+                  <button
+                    type="button"
+                    data-sheet-delete-cols
+                    style={secondaryButton}
+                    data-armed={armed === "cols" ? "" : undefined}
+                    title={t(M.deleteColsTitle)}
+                    onClick={() =>
+                      confirm(
+                        "cols",
+                        () =>
+                          report(
+                            session.structuralEdit("deleteCols"),
+                            t(M.colsDeleted),
+                          ),
+                        {
+                          question: t(M.deleteColsTitle),
+                          action: t(M.confirmDelete),
+                        },
+                      )
+                    }
+                  >
+                    {t(M.deleteCols)}
+                  </button>
+                  {dialogFor("cols")}
+                </div>
+                {structMsg && (
+                  <div
+                    data-sheet-struct-msg
+                    role="status"
+                    style={{ ...body, marginTop: 4 }}
+                  >
+                    {structMsg}
+                  </div>
+                )}
+              </Section>
+
+              <Section id="format" title={t(M.formatSection)}>
+                <FormatSection
+                  NumericField={NumericField}
                   session={session}
-                  styles={{ body, input, button: secondaryButton, row, note }}
-                  view={live}
+                  styles={{ kicker, body, input, button: secondaryButton, row }}
+                  openProperties={openProperties}
                 />
               </Section>
-            ) : null}
 
-            {/* FUNCTION BROWSER — the 224-function library was reachable only
-             *  by typing into the grid formula bar. Searchable, grouped by
-             *  family, arg counts from the engine's own registry (never a
-             *  hand-kept list). Click copies `NAME(` for pasting into a cell
-             *  when the clipboard door is wired. */}
-            <Section id="functions" title={t(M.functionsSection)}>
-              <input
-                data-sheet-fn-filter
-                type="text"
-                value={fnFilter}
-                onChange={(e) => setFnFilter(e.target.value)}
-                placeholder={t(M.filterFunctions)}
-                aria-label={t(M.filterFunctions)}
-                style={input}
-              />
-              {fnMsg && (
-                <p role="status" style={{ ...body, margin: `${space[1]} 0 0` }}>
-                  {fnMsg}
+              <Section id="names" title={t(M.namesSection)}>
+                <NamesSection
+                  session={session}
+                  styles={{ kicker, body, input, button: secondaryButton, row }}
+                />
+              </Section>
+
+              {/* Sort range — thin controls over engine.sortRange (the
+               *  values-only honest subset; a formula range refuses and the
+               *  engine's message shows verbatim). */}
+              <Section id="sort" title={t(M.sortSection)}>
+                <div style={{ ...row, marginTop: 0 }}>
+                  <label
+                    style={{
+                      ...body,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    {t(M.keyColumn)}
+                    <span
+                      data-sheet-sort-key
+                      title={t(M.keyColumnTitle)}
+                      style={{ display: "inline-flex" }}
+                    >
+                      <NumericField
+                        value={sortKey}
+                        min={1}
+                        step={1}
+                        precision={0}
+                        ariaLabel={t(M.keyColumn)}
+                        onCommit={(v) => setSortKey(Math.round(v))}
+                      />
+                    </span>
+                  </label>
+                  <select
+                    data-sheet-sort-dir
+                    value={sortAsc ? "asc" : "desc"}
+                    aria-label={t(M.sortDirection)}
+                    onChange={(e) => setSortAsc(e.target.value === "asc")}
+                    style={input}
+                  >
+                    <option value="asc">{t(M.ascending)}</option>
+                    <option value="desc">{t(M.descending)}</option>
+                  </select>
+                  <label
+                    style={{
+                      ...body,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                    }}
+                  >
+                    <input
+                      data-sheet-sort-header
+                      type="checkbox"
+                      checked={sortHeader}
+                      onChange={(e) => setSortHeader(e.target.checked)}
+                    />
+                    {t(M.hasHeader)}
+                  </label>
+                </div>
+                <div style={row}>
+                  <button
+                    type="button"
+                    data-sheet-sort
+                    onClick={onSort}
+                    disabled={!hasRange}
+                    title={hasRange ? undefined : t(M.rangeFirst)}
+                    style={{
+                      ...primaryButton,
+                      opacity: hasRange ? 1 : 0.5,
+                      cursor: hasRange ? "pointer" : "not-allowed",
+                    }}
+                  >
+                    {t(M.sort)}
+                  </button>
+                </div>
+                {sortMsg && (
+                  <p
+                    data-sheet-sort-msg
+                    style={{ ...body, margin: `${space[1]} 0 0` }}
+                  >
+                    {sortMsg}
+                  </p>
+                )}
+              </Section>
+
+              {/* New cell style from the selected cell (S-04): the style is
+               *  minted + populated from the cell's appearance and applied
+               *  back to the cell (the message reports whether the apply took). */}
+              <Section id="cell-style" title={t(M.stylesSection)}>
+                <input
+                  data-sheet-cellstyle-name
+                  type="text"
+                  value={styleName}
+                  onChange={(e) => setStyleName(e.target.value)}
+                  placeholder={t(M.styleName)}
+                  aria-label={t(M.styleName)}
+                  style={input}
+                />
+                <div style={row}>
+                  <button
+                    type="button"
+                    data-sheet-cellstyle-new
+                    onClick={() => void onNewCellStyle()}
+                    style={secondaryButton}
+                  >
+                    {t(M.newStyle)}
+                  </button>
+                </div>
+                {styleMsg && (
+                  <p
+                    data-sheet-cellstyle-msg
+                    style={{ ...body, margin: `${space[1]} 0 0` }}
+                  >
+                    {styleMsg}
+                  </p>
+                )}
+                <p data-sheet-cellstyle-note style={note}>
+                  {t(M.styleNote)}
                 </p>
-              )}
-              <div
-                data-sheet-fn-list
-                style={{
-                  maxHeight: 180,
-                  overflowY: "auto",
-                  marginTop: space[1],
-                }}
-              >
+              </Section>
+
+              {/* Sheet ADR 524 — the document's styles for the workbook's
+               *  Excel named styles: the switch, the mapping table, "Create
+               *  document styles from workbook" and the missing references. */}
+              <Section id="doc-styles" title={t(DOC_STYLES.section)}>
+                <DocStylesSection session={live} />
+              </Section>
+
+              {/* CHART AUTHORING — the chart engine was import-only. Authored
+               *  charts render + place through the SAME generator as parsed
+               *  ones, and are written into the xlsx on save (a generated
+               *  chart part, sheet ADR 519).
+               *  The kind list is READ FROM THE ENGINE (session.chartKinds),
+               *  never hard-coded here: which kinds exist is a Rust decision,
+               *  so the panel cannot offer one the engine refuses. */}
+              <Section id="charts" title={t(M.chartsSection)}>
+                <div style={{ ...row, marginTop: 0 }}>
+                  <select
+                    data-sheet-chart-kind
+                    value={chartKind}
+                    aria-label={t(M.chartType)}
+                    onChange={(e) => setChartKind(e.target.value)}
+                    style={input}
+                  >
+                    {chartKinds.map((k) => (
+                      <option key={k} value={k}>
+                        {tokenLabel(t, k)}
+                      </option>
+                    ))}
+                  </select>
+                  {/* Transpose rows/columns: which axis of the values block is a
+                   *  series. Re-reads the same cells — never rewrites data. */}
+                  <select
+                    data-sheet-chart-series-in
+                    value={chartSeriesIn}
+                    onChange={(e) => setChartSeriesIn(e.target.value)}
+                    title={t(M.seriesInTitle)}
+                    aria-label={t(M.seriesIn)}
+                    style={input}
+                  >
+                    <option value="columns">{t(M.seriesInColumns)}</option>
+                    <option value="rows">{t(M.seriesInRows)}</option>
+                  </select>
+                </div>
+                <div style={row}>
+                  <input
+                    data-sheet-chart-values
+                    type="text"
+                    value={chartValues}
+                    onChange={(e) => setChartValues(e.target.value)}
+                    placeholder={t(M.valuesPlaceholder)}
+                    aria-label={t(M.valuesAria)}
+                    style={{ ...input, flex: "1 1 110px" }}
+                  />
+                  <input
+                    data-sheet-chart-cats
+                    type="text"
+                    value={chartCats}
+                    onChange={(e) => setChartCats(e.target.value)}
+                    placeholder={t(M.labelsPlaceholder)}
+                    aria-label={t(M.labelsAria)}
+                    style={{ ...input, flex: "1 1 110px" }}
+                  />
+                </div>
+                <div style={row}>
+                  <input
+                    data-sheet-chart-title
+                    type="text"
+                    value={chartTitle}
+                    onChange={(e) => setChartTitle(e.target.value)}
+                    placeholder={t(M.titlePlaceholder)}
+                    aria-label={t(M.titleAria)}
+                    style={{ ...input, flex: "1 1 110px" }}
+                  />
+                  <button
+                    type="button"
+                    data-sheet-chart-author
+                    onClick={onAuthorChart}
+                    style={secondaryButton}
+                  >
+                    {t(M.createChart)}
+                  </button>
+                </div>
+                {chartMsg && (
+                  <p
+                    data-sheet-chart-msg
+                    style={{ ...body, margin: `${space[1]} 0 0` }}
+                  >
+                    {chartMsg}
+                  </p>
+                )}
                 {(() => {
-                  if (!st.engine) return null;
-                  // The registry, read ONCE per session (it is build-time
-                  // fixed) — a filter keystroke re-filters, never re-reads.
-                  const all = live.functionList();
-                  const q = fnFilter.trim().toUpperCase();
-                  const hitsFn = q
-                    ? all.filter(
-                        (f) =>
-                          f.name.includes(q) ||
-                          f.family.toUpperCase().includes(q),
-                      )
-                    : all;
-                  const byFamily = new Map<string, FunctionEntry[]>();
-                  for (const f of hitsFn) {
-                    const list = byFamily.get(f.family) ?? [];
-                    list.push(f);
-                    byFamily.set(f.family, list);
-                  }
-                  return [...byFamily.entries()].map(([family, fns]) => (
-                    <div key={family}>
-                      <div
-                        style={{
-                          font: `600 11px ${font.sans}`,
-                          color: "var(--pg-muted-fg)",
-                          margin: `${space[1]} 0 2px`,
-                        }}
-                      >
-                        {tokenLabel(t, family)} ({fns.length})
-                      </div>
-                      {fns.map((f) => (
-                        <button
-                          key={f.name}
-                          type="button"
-                          data-sheet-fn={f.name}
-                          title={
-                            f.maxArgs === null
-                              ? t(M.fnArgsOrMore, {
-                                  name: f.name,
-                                  count: f.minArgs,
-                                })
-                              : f.maxArgs === f.minArgs
-                                ? t(M.fnArgs, {
+                  if (!inventories) return null;
+                  const { charts } = inventories;
+                  if (charts.length === 0) return null;
+                  return (
+                    <div data-sheet-chart-list style={{ marginTop: space[2] }}>
+                      {charts.map((c) => (
+                        <div
+                          key={c.index}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "2px 0",
+                            ...body,
+                          }}
+                        >
+                          <span
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {c.title ||
+                              t(M.untitledChart, {
+                                kind: tokenLabel(t, c.kind),
+                              })}
+                            <span style={{ color: "var(--pg-muted-fg)" }}>
+                              {" "}
+                              · {c.title ? `${tokenLabel(t, c.kind)}, ` : ""}
+                              {t(M.chartSeries, { count: c.seriesCount })}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            data-sheet-chart-lower={c.index}
+                            onClick={() => void session.lowerChart(c.index)}
+                            style={secondaryButton}
+                          >
+                            {t(M.place)}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </Section>
+
+              {/* CHART STYLE (sheet ADR 525) — the charts' roles bound to the
+               *  document's swatches, styles and colour groups. */}
+              {st.engine ? (
+                <Section id="chartStyle" title={t(CHART_STYLE.title)}>
+                  <ChartStyleSection
+                    host={host}
+                    session={session}
+                    styles={{ body, input, button: secondaryButton, row, note }}
+                    view={live}
+                  />
+                </Section>
+              ) : null}
+
+              {/* FUNCTION BROWSER — the 224-function library was reachable only
+               *  by typing into the grid formula bar. Searchable, grouped by
+               *  family, arg counts from the engine's own registry (never a
+               *  hand-kept list). Click copies `NAME(` for pasting into a cell
+               *  when the clipboard door is wired. */}
+              <Section id="functions" title={t(M.functionsSection)}>
+                <input
+                  data-sheet-fn-filter
+                  type="text"
+                  value={fnFilter}
+                  onChange={(e) => setFnFilter(e.target.value)}
+                  placeholder={t(M.filterFunctions)}
+                  aria-label={t(M.filterFunctions)}
+                  style={input}
+                />
+                {fnMsg && (
+                  <p
+                    role="status"
+                    style={{ ...body, margin: `${space[1]} 0 0` }}
+                  >
+                    {fnMsg}
+                  </p>
+                )}
+                <div
+                  data-sheet-fn-list
+                  style={{
+                    maxHeight: 180,
+                    overflowY: "auto",
+                    marginTop: space[1],
+                  }}
+                >
+                  {(() => {
+                    if (!st.engine) return null;
+                    // The registry, read ONCE per session (it is build-time
+                    // fixed) — a filter keystroke re-filters, never re-reads.
+                    const all = live.functionList();
+                    const q = fnFilter.trim().toUpperCase();
+                    const hitsFn = q
+                      ? all.filter(
+                          (f) =>
+                            f.name.includes(q) ||
+                            f.family.toUpperCase().includes(q),
+                        )
+                      : all;
+                    const byFamily = new Map<string, FunctionEntry[]>();
+                    for (const f of hitsFn) {
+                      const list = byFamily.get(f.family) ?? [];
+                      list.push(f);
+                      byFamily.set(f.family, list);
+                    }
+                    return [...byFamily.entries()].map(([family, fns]) => (
+                      <div key={family}>
+                        <div
+                          style={{
+                            font: `600 11px ${font.sans}`,
+                            color: "var(--pg-muted-fg)",
+                            margin: `${space[1]} 0 2px`,
+                          }}
+                        >
+                          {tokenLabel(t, family)} ({fns.length})
+                        </div>
+                        {fns.map((f) => (
+                          <button
+                            key={f.name}
+                            type="button"
+                            data-sheet-fn={f.name}
+                            title={
+                              f.maxArgs === null
+                                ? t(M.fnArgsOrMore, {
                                     name: f.name,
                                     count: f.minArgs,
                                   })
-                                : t(M.fnArgsRange, {
-                                    name: f.name,
-                                    min: f.minArgs,
-                                    max: f.maxArgs,
-                                  })
-                          }
-                          onClick={() => void onCopyFunction(f.name)}
-                          style={{
-                            display: "block",
-                            width: "100%",
-                            textAlign: "left",
-                            border: "none",
-                            background: "none",
-                            cursor: "pointer",
-                            padding: "1px 0",
-                            fontSize: 11,
-                            fontFamily: font.mono,
-                            color: "var(--pg-fg)",
-                          }}
+                                : f.maxArgs === f.minArgs
+                                  ? t(M.fnArgs, {
+                                      name: f.name,
+                                      count: f.minArgs,
+                                    })
+                                  : t(M.fnArgsRange, {
+                                      name: f.name,
+                                      min: f.minArgs,
+                                      max: f.maxArgs,
+                                    })
+                            }
+                            onClick={() => void onCopyFunction(f.name)}
+                            style={{
+                              display: "block",
+                              width: "100%",
+                              textAlign: "left",
+                              border: "none",
+                              background: "none",
+                              cursor: "pointer",
+                              padding: "1px 0",
+                              fontSize: 11,
+                              fontFamily: font.mono,
+                              color: "var(--pg-fg)",
+                            }}
+                          >
+                            {f.name}
+                          </button>
+                        ))}
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </Section>
+
+              {/* INSPECT — the three read-only inventories the engine has
+               *  carried all along (freeze panes, data validations, comments).
+               *  Preserve-first honesty: validations are preserved, never
+               *  enforced; comments are display-only. */}
+              {(() => {
+                if (!inventories) return null;
+                const { freezes, validations, comments } = inventories;
+                if (
+                  freezes.length === 0 &&
+                  validations.length === 0 &&
+                  comments.length === 0
+                ) {
+                  return null;
+                }
+                return (
+                  <Section id="inventory" title={t(M.contentsSection)}>
+                    <div data-sheet-inspect>
+                      {freezes.map((f, i) => (
+                        <p
+                          key={`f${i}`}
+                          data-sheet-freeze
+                          style={{ ...body, margin: 0 }}
                         >
-                          {f.name}
-                        </button>
+                          {t(M.frozen, {
+                            sheet:
+                              sheets[f.sheet]?.name ??
+                              t(M.sheetN, { n: f.sheet + 1 }),
+                            rows: f.rows,
+                            cols: f.cols,
+                          })}
+                        </p>
                       ))}
+                      {validations.map((v, i) => (
+                        <p
+                          key={`v${i}`}
+                          data-sheet-validation
+                          style={{ ...body, margin: 0 }}
+                        >
+                          {t(M.validations, {
+                            sheet:
+                              sheets[v.sheet]?.name ??
+                              t(M.sheetN, { n: v.sheet + 1 }),
+                            count: v.count,
+                            kinds: v.kinds.join(", "),
+                          })}
+                        </p>
+                      ))}
+                      {comments.length > 0 && (
+                        <p data-sheet-comments style={{ ...body, margin: 0 }}>
+                          {t(M.comments, {
+                            count: comments.length,
+                            list: comments
+                              .slice(0, 3)
+                              .map((c) =>
+                                t(M.commentAt, {
+                                  author: c.author || t(M.unknownAuthor),
+                                  cell: `${columnLabel(c.col)}${c.row + 1}`,
+                                }),
+                              )
+                              .join(" · "),
+                          })}
+                          {comments.length > 3 ? " · …" : ""}
+                        </p>
+                      )}
                     </div>
-                  ));
-                })()}
-              </div>
-            </Section>
+                  </Section>
+                );
+              })()}
 
-            {/* INSPECT — the three read-only inventories the engine has
-             *  carried all along (freeze panes, data validations, comments).
-             *  Preserve-first honesty: validations are preserved, never
-             *  enforced; comments are display-only. */}
-            {(() => {
-              if (!inventories) return null;
-              const { freezes, validations, comments } = inventories;
-              if (
-                freezes.length === 0 &&
-                validations.length === 0 &&
-                comments.length === 0
-              ) {
-                return null;
-              }
-              return (
-                <Section id="inventory" title={t(M.contentsSection)}>
-                  <div data-sheet-inspect>
-                    {freezes.map((f, i) => (
-                      <p
-                        key={`f${i}`}
-                        data-sheet-freeze
-                        style={{ ...body, margin: 0 }}
-                      >
-                        {t(M.frozen, {
-                          sheet:
-                            sheets[f.sheet]?.name ??
-                            t(M.sheetN, { n: f.sheet + 1 }),
-                          rows: f.rows,
-                          cols: f.cols,
-                        })}
-                      </p>
-                    ))}
-                    {validations.map((v, i) => (
-                      <p
-                        key={`v${i}`}
-                        data-sheet-validation
-                        style={{ ...body, margin: 0 }}
-                      >
-                        {t(M.validations, {
-                          sheet:
-                            sheets[v.sheet]?.name ??
-                            t(M.sheetN, { n: v.sheet + 1 }),
-                          count: v.count,
-                          kinds: v.kinds.join(", "),
-                        })}
-                      </p>
-                    ))}
-                    {comments.length > 0 && (
-                      <p data-sheet-comments style={{ ...body, margin: 0 }}>
-                        {t(M.comments, {
-                          count: comments.length,
-                          list: comments
-                            .slice(0, 3)
-                            .map((c) =>
-                              t(M.commentAt, {
-                                author: c.author || t(M.unknownAuthor),
-                                cell: `${columnLabel(c.col)}${c.row + 1}`,
-                              }),
-                            )
-                            .join(" · "),
-                        })}
-                        {comments.length > 3 ? " · …" : ""}
-                      </p>
-                    )}
-                  </div>
-                </Section>
-              );
-            })()}
-
-            <p data-sheet-find-pointer style={{ ...note, marginTop: space[2] }}>
-              {t(M.findPointer)}{" "}
-              <button
-                type="button"
-                data-sheet-open-grid
-                onClick={() => {
-                  host.shell.openPanel(GRID_PANEL_ID);
-                  session.requestFind();
-                }}
-                style={linkButton}
+              <p
+                data-sheet-find-pointer
+                style={{ ...note, marginTop: space[2] }}
               >
-                {t(M.gridPanel)}
-              </button>
-              .
-            </p>
-          </>
-        )}
+                {t(M.findPointer)}{" "}
+                <button
+                  type="button"
+                  data-sheet-open-grid
+                  onClick={() => {
+                    host.shell.openPanel(GRID_PANEL_ID);
+                    session.requestFind();
+                  }}
+                  style={linkButton}
+                >
+                  {t(M.gridPanel)}
+                </button>
+                .
+              </p>
+            </>
+          )}
 
-        {/* S-08 / .paged container: be honest about where the workbook lives —
-         *  inside the .paged document (travels with the file). */}
-        <p data-sheet-honesty style={{ ...note, marginTop: space[2] }}>
-          {t(M.savedInDocument)}
-        </p>
-      </div>
+          {/* S-08 / .paged container: be honest about where the workbook lives —
+           *  inside the .paged document (travels with the file). */}
+          <p data-sheet-honesty style={{ ...note, marginTop: space[2] }}>
+            {t(M.savedInDocument)}
+          </p>
+        </div>
+      </SectionFilter>
     );
   }
   return WorkbookPanel;

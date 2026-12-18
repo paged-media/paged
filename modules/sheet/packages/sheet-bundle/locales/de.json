@@ -503,6 +503,7 @@
   "sheet.place.lastFrame": "Den letzten Rahmen auswählen",
   "sheet.place.repeatHeader": "{count, plural, =0 {Keine wiederholte Kopfzeile} one {Die Kopfzeile wiederholt sich in jedem Rahmen} other {# Kopfzeilen wiederholen sich in jedem Rahmen}}",
   "sheet.place.importFailed": "{name} konnte nicht geöffnet werden. {open} bleibt geöffnet, und seine platzierten Tabellen bleiben verknüpft.",
+  "sheet.place.importFailedEmpty": "{name} konnte nicht geöffnet werden.",
   "sheet.place.saveCopy": "Eine Kopie von {name} speichern",
   "sheet.place.copySaved": "Eine Kopie von {name} wurde gespeichert.",
   "sheet.place.copyNotSaved": "Die Kopie wurde nicht gespeichert.",

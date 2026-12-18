@@ -674,6 +674,7 @@ export const PLACE = defineMessages("sheet.place", {
     "{count, plural, =0 {No repeated header} one {Header row repeats on each frame} other {# header rows repeat on each frame}}",
   importFailed:
     "{name} could not be opened. {open} stays open, and its placed tables stay linked.",
+  importFailedEmpty: "{name} could not be opened.",
   saveCopy: "Save a copy of {name}",
   copySaved: "A copy of {name} was saved.",
   copyNotSaved: "The copy was not saved.",

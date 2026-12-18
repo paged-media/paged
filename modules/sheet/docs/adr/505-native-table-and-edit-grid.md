@@ -84,6 +84,24 @@ that this gave up single-undo atomicity. Parts of the design are not built:
   `packages/sheet-bundle/src/lower.ts:42-48` says the story is found by hit test, true only of the chain path (`:497-504`);
   `packages/sheet-bundle/src/session.ts:281-282` and `packages/sheet-bundle/src/activate.ts:339-340` refer to a re-lowered batch on exit.
 
+## Amendment 2026-12-18 — the grid panel's draft belongs to its cell (Direct Layout 31.02)
+
+The Grid panel's formula bar and its in-cell editor type into ONE draft, and the draft
+belongs to the cell it was started on (`packages/sheet-bundle/src/panels/grid-draft.tsx`).
+
+- Selecting another cell neither writes the draft nor drops it. The grid asks: apply it to
+  the cell it belongs to, discard it, or go back to that cell. Only an explicit apply writes,
+  and the write goes to the draft's own cell, never to the cell selected since.
+- A write the session refuses (`editCell` answers false) is announced, and the draft stays on
+  its cell until it is applied or discarded.
+- Expand grid lays the same panel over the work area: the address, the draft, the keyboard
+  navigation and the scroll position carry over, because it is the same component.
+- A workbook opened from a read-only query result of the document's data takes no edit: the
+  editors are off and the session's write funnel refuses (`isReadOnlySource`, 31.03).
+
+The Enter-writes-one-`setCell` rule of the Decision is unchanged; what changed is that
+leaving the cell is no longer an implicit commit. Evidence: `test/dl-grid.dom.test.tsx`.
+
 ## Related
 
 - [ADR 012](https://github.com/paged-media/plugin-sdk/blob/main/docs/adr/012-k1-modal-session-undo-coalescing.md) — modal-session undo. Its Tier 2, one document step on exit that lowers the session's net change again, is not implemented here; the journal is an array of input texts replayed through `setCell`.
