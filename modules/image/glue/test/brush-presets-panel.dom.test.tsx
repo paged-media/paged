@@ -30,6 +30,7 @@ import {
   type UserBrushPreset,
 } from "../src/brush-presets";
 import { bundleOnFake, imageEngine } from "./command-kit";
+import { withNodeEngine } from "./node-engine";
 import {
   BrushPresetsView,
   makeBrushPresetsPanel,
@@ -285,24 +286,6 @@ describe("Brush Presets", () => {
     expect(session.defineBrushPreset).toHaveBeenCalledTimes(1);
   });
 });
-
-/** Boot the image engine with `window` hidden, so it takes its Node
- *  loader (as panels.dom.test.tsx does); booted once, it is cached. */
-async function withNodeEngine<T>(fn: () => Promise<T>): Promise<T> {
-  const g = globalThis as { window?: unknown };
-  let out!: T;
-  await act(async () => {
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-    const w = g.window;
-    g.window = undefined;
-    try {
-      out = await fn();
-    } finally {
-      g.window = w;
-    }
-  });
-  return out;
-}
 
 // DIRECT LAYOUT 25.05 — the acceptance, over the real session and the
 // real `.abr` writer and reader.

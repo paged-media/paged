@@ -188,29 +188,31 @@ describe("the brush-library session lane (real reader, real bytes)", () => {
     handle.dispose();
   });
 
-  it("reads through the host picker, and says when there is none", async () => {
+  it("imports through the host picker into the preset library, and says when nothing was picked", async () => {
     const bytes = abrBytes([
       { name: "Picked 12", diameter: 12, hardness: 0.25 },
     ]);
     // The stub shell has a pickFile, so the door is SUPPORTED and the
-    // picked bytes flow through.
+    // picked bytes flow through into the one library.
     const withPicker = await ready({
       ...shellStub(),
       pickFile: async () => [{ name: "picked.abr", bytes, mimeType: "" }],
     } as unknown as ReturnType<typeof shellStub>);
-    expect(await withPicker.session.pickBrushLibrary()).toBe(true);
-    expect(withPicker.session.state().brushLibraryName).toBe("picked.abr");
-    expect(withPicker.session.state().brushLibrary?.presets[0].name).toBe(
-      "Picked 12",
-    );
+    expect(await withPicker.session.importBrushPresets()).toBe(true);
+    expect(withPicker.session.state().brushPresets.at(-1)).toMatchObject({
+      name: "Picked 12",
+      source: "abr",
+      params: { size: 12, hardness: 0.25 },
+    });
     withPicker.session.dispose();
     withPicker.handle.dispose();
 
     // And a cancel is a cancel — not a failed read.
     const cancelled = await ready();
-    expect(await cancelled.session.pickBrushLibrary()).toBe(false);
-    expect(cancelled.session.state().status).toContain("No brush library");
-    expect(cancelled.session.state().brushLibrary).toBeNull();
+    const before = cancelled.session.state().brushPresets.length;
+    expect(await cancelled.session.importBrushPresets()).toBe(false);
+    expect(cancelled.session.state().status).toBe("No brush file chosen.");
+    expect(cancelled.session.state().brushPresets).toHaveLength(before);
     cancelled.session.dispose();
     cancelled.handle.dispose();
   });

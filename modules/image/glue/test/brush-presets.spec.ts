@@ -18,6 +18,7 @@ import {
   deserializePresets,
   movePreset,
   nextPresetId,
+  presetFromBrush,
   renamePreset,
   serializePresets,
   type UserBrushPreset,
@@ -275,5 +276,42 @@ describe("what an .abr export leaves out", () => {
     expect(abrImportNotes(["Chalk: bristle tip", "HierarchyUnbalanced"])).toBe(
       " Not carried over: Chalk: bristle tip; HierarchyUnbalanced.",
     );
+  });
+});
+
+describe("Save preset", () => {
+  it("keeps the brush as it is now, a sampled tip under the new id", () => {
+    const d = cloneDynamics(DEFAULT_BRUSH_DYNAMICS);
+    d.scatter.enabled = true;
+    d.scatter.amount.jitter = 0.6;
+    d.bitmap = {
+      id: "user-1",
+      width: 1,
+      height: 1,
+      alpha: new Uint8Array([9]),
+    };
+    const list = [user("user-1"), user("user-4")];
+    const brush = {
+      size: 20,
+      hardness: 0.3,
+      spacing: 0.2,
+      opacity: 0.9,
+      flow: 0.8,
+    };
+    const p = presetFromBrush(list, brush, d, "  Grain  ");
+    expect(p).toMatchObject({
+      id: "user-5",
+      name: "Grain",
+      source: "defined",
+      params: brush,
+    });
+    expect(p.dynamics.scatter).toMatchObject({
+      enabled: true,
+      amount: { jitter: 0.6 },
+    });
+    expect(p.dynamics.bitmap?.id).toBe("user-5");
+    // The live dynamics are not shared with the preset.
+    expect(d.bitmap.id).toBe("user-1");
+    expect(presetFromBrush(list, brush, d).name).toBe("Brush 3");
   });
 });
