@@ -87,11 +87,11 @@ export const GT = defineMessages("app.gradientToolBar", {
 
 const CONTEXTS = [toolContext(GRADIENT_SWATCH_TOOL_ID)] as const;
 
-// The definition drawer loads the first time "Stops…" opens.
+// The definition drawer and its writes load the first time "Stops…" opens
+// or a stop chip picks.
+const loadDefinition = () => import("../../panels/color/gradient-definition");
 const GradientDefinition = lazy(() =>
-  import("../../panels/color/gradient-definition").then((m) => ({
-    default: m.GradientDefinition,
-  })),
+  loadDefinition().then((m) => ({ default: m.GradientDefinition })),
 );
 
 /** The selection's fill: its gradient (null when the fill is no gradient,
@@ -163,8 +163,7 @@ function StopChip({ which }: { which: "start" | "end" }) {
   const pick = async (swatch: string) => {
     setOpen(false);
     if (!ref || !detail) return;
-    const { draftOf, updateGradient } =
-      await import("../../panels/color/gradient-definition");
+    const { draftOf, updateGradient } = await loadDefinition();
     const draft = draftOf(detail);
     const i = which === "start" ? 0 : draft.stops.length - 1;
     draft.stops[i] = { ...draft.stops[i]!, stopColorRef: swatch, color: null };

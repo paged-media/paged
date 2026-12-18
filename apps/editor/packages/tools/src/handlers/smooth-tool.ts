@@ -59,7 +59,12 @@ import {
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { formatLength } from "@paged-media/ui";
-import type { AnchorTable, Vec2 } from "@paged-media/vector-geometry";
+import {
+  lineDistance,
+  simplifyRdpIndices,
+  type AnchorTable,
+  type Vec2,
+} from "@paged-media/vector-geometry";
 
 import { SMOOTH_PREVIEW } from "../feedback-messages";
 import { toPointerTable } from "../path-edit/path-hit";
@@ -82,45 +87,19 @@ function toleranceFor(paged: PagedEditor): number {
   return Math.min(MAX_TOLERANCE_PT, Math.max(MIN_TOLERANCE_PT, n));
 }
 
-/** Distance from `p` to the LINE through `a` and `b` (the engine's
- *  `perp_distance`: the line, not the segment). */
-function lineDistance(p: Vec2, a: Vec2, b: Vec2): number {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy);
-  if (len < 1e-9) return Math.hypot(p[0] - a[0], p[1] - a[1]);
-  return Math.abs(dx * (a[1] - p[1]) - (a[0] - p[0]) * dy) / len;
-}
-
-/** The engine's RDP over anchor indices: the ends and every interior index
- *  deviating more than `tol` from its chord. */
-function rdpKept(
+/** The engine's decimation over anchor indices (`simplifyPath`'s first
+ *  stage): the ends and every interior index deviating more than `tol`
+ *  from the line through its chord's ends. */
+const keptOf = (
   table: AnchorTable,
   idx: readonly number[],
   tol: number,
-): number[] {
-  if (idx.length <= 2) return [...idx];
-  const first = idx[0]!;
-  const last = idx[idx.length - 1]!;
-  let maxD = 0;
-  let maxK = 0;
-  for (let k = 1; k < idx.length - 1; k++) {
-    const d = lineDistance(
-      table.anchors[idx[k]!]!.anchor,
-      table.anchors[first]!.anchor,
-      table.anchors[last]!.anchor,
-    );
-    if (d > maxD) {
-      maxD = d;
-      maxK = k;
-    }
-  }
-  if (maxD <= tol) return [first, last];
-  const left = rdpKept(table, idx.slice(0, maxK + 1), tol);
-  const right = rdpKept(table, idx.slice(maxK), tol);
-  left.pop();
-  return [...left, ...right];
-}
+): number[] =>
+  simplifyRdpIndices(
+    idx.map((i) => table.anchors[i]!.anchor),
+    tol,
+    lineDistance,
+  ).map((k) => idx[k]!);
 
 /** The contours of `table`: each one's anchor indices and whether it is
  *  closed. */
@@ -142,9 +121,9 @@ export function smoothRemoves(table: AnchorTable, tolerance: number): number[] {
   const out: number[] = [];
   for (const { span, closed } of contoursOf(table)) {
     let kept: number[];
-    if (!closed) kept = rdpKept(table, span, tolerance);
+    if (!closed) kept = keptOf(table, span, tolerance);
     else if (span.length >= 3) {
-      kept = rdpKept(table, [...span, span[0]!], tolerance);
+      kept = keptOf(table, [...span, span[0]!], tolerance);
       kept.pop();
     } else kept = span;
     const keep = new Set(kept);

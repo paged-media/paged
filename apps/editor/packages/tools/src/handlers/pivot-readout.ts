@@ -25,7 +25,7 @@
 // decomposition `frameRotationAngle` reads), applied to the first target's
 // page-space matrix, so what the readout says is what the release makes.
 
-import type { Linear } from "@paged-media/helpers";
+import { compose, type Linear } from "@paged-media/helpers";
 
 export type PivotKind = "rotate" | "scale" | "shear";
 
@@ -76,14 +76,11 @@ export function decomposeLinear(l: Linear): {
   };
 }
 
-/** `m ∘ n` of two linear parts (`n` first). */
-function compose(m: Linear, n: Linear): Linear {
-  return [
-    m[0] * n[0] + m[2] * n[1],
-    m[1] * n[0] + m[3] * n[1],
-    m[0] * n[2] + m[2] * n[3],
-    m[1] * n[2] + m[3] * n[3],
-  ];
+/** `m ∘ n` of two linear parts (`n` first): helpers' compose, with no
+ *  translation. */
+function composeLinear(m: Linear, n: Linear): Linear {
+  const [a, b, c, d] = compose([...m, 0, 0], [...n, 0, 0]);
+  return [a, b, c, d];
 }
 
 const STEP = Math.PI / 12; // Shift's 15°
@@ -163,7 +160,7 @@ export function pivotChange(
       return {
         kind: "rotate",
         before: degrees(decomposeLinear(s.linear).angleDeg),
-        after: degrees(decomposeLinear(compose(r, s.linear)).angleDeg),
+        after: degrees(decomposeLinear(composeLinear(r, s.linear)).angleDeg),
       };
     }
     case "shear": {
@@ -173,7 +170,7 @@ export function pivotChange(
       return {
         kind: "shear",
         before: skew(s.linear),
-        after: skew(compose([1, 0, k, 1], s.linear)),
+        after: skew(composeLinear([1, 0, k, 1], s.linear)),
       };
     }
     case "scale": {
