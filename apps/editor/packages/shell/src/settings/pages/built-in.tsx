@@ -74,6 +74,7 @@ import { useBindingValue, useSetting } from "../use-bindings";
 import { ShortcutLookup } from "./shortcuts";
 import { GridPage, SmartGuidesPage, SnappingPage } from "./guides";
 import { PixelInspection } from "./pixel";
+import { ToolOptionsPage } from "./tool-options";
 import { ViewScalePage } from "./view-scale";
 
 export const PAGE = defineMessages("settings.pages", {
@@ -956,6 +957,7 @@ registerSettingsPage("smart-guides", SmartGuidesPage);
 registerSettingsPage("snapping", SnappingPage);
 registerSettingsPage("pixel-preview", PixelPreviewPage);
 registerSettingsPage("view-scale", ViewScalePage);
+registerSettingsPage("tool-options", ToolOptionsPage);
 registerSettingsPage("editing-aids", EditingAidsPage);
 registerSettingsPage("text-aids", TextAidsPage);
 registerSettingsPage("page-display", PageDisplayPage);

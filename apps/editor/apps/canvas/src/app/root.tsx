@@ -66,6 +66,7 @@ import {
 } from "@paged-media/shell";
 import { t, useStrings } from "@paged-media/strings";
 import { CanvasClient } from "@paged-media/client";
+import { TOOL_OPTION_DEFAULTS } from "@paged-media/tools";
 // Vite `?worker` import — constructs the render worker in THIS (app) module
 // graph so Vite emits the worker chunk AND follows its transitive `?url` wasm
 // import into a real `.wasm` asset. Passing only a worker URL across the
@@ -389,6 +390,7 @@ export function CanvasAppRoot() {
       panels={instance.surfaces.panels}
       overlays={BUILT_IN_OVERLAYS}
       tools={instance.surfaces.tools}
+      toolOptionDefaults={TOOL_OPTION_DEFAULTS}
       modes={instance.surfaces.modes}
       panelRail={instance.surfaces.panelRail}
       canvasComponent={CanvasPanel}

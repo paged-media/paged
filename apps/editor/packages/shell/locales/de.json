@@ -1428,6 +1428,7 @@
   "settings.page.language": "Oberflächensprache",
   "settings.page.workspace-behavior": "Verhalten des Arbeitsbereichs",
   "settings.page.reset-workspace": "Arbeitsbereich zurücksetzen",
+  "settings.page.tool-options": "Werkzeugoptionen",
   "settings.page.keyboard": "Tastaturnavigation",
   "settings.page.shortcuts": "Tastaturbefehle nachschlagen",
   "settings.page.hints": "Hinweise und Lernen",
@@ -1822,5 +1823,13 @@
   "settings.pages.sampleRestore": "Diesen Abschnitt wiederherstellen",
   "settings.pages.sampleChanges": "{count, plural, one {# Änderung} other {# Änderungen}}",
   "settings.pages.sampleNote": "Text- und Zeilenhöhen wachsen zusammen.",
-  "settings.pages.sampleZoom": "Der Dokumentzoom bleibt bei {zoom} %."
+  "settings.pages.sampleZoom": "Der Dokumentzoom bleibt bei {zoom} %.",
+  "settings.toolOptions.tool": "Werkzeug",
+  "settings.toolOptions.allowed": "Zulässig: {range}",
+  "settings.toolOptions.shared": "Verwendet dieselben Optionen",
+  "settings.toolOptions.sharesNext": "{tool} · Teilt die Einstellungen der nächsten Form",
+  "settings.toolOptions.unchanged": "Vorhandene Objekte bleiben unverändert. Wählen Sie ein Objekt auf der Seite aus, um seine Form zu bearbeiten.",
+  "settings.toolOptions.session": "Diese Optionen formen das nächste Objekt, das Sie zeichnen, für diese Sitzung.",
+  "settings.toolOptions.reset": "Dieses Werkzeug zurücksetzen",
+  "settings.toolOptions.none": "Kein Werkzeug hier hat Optionen."
 }
