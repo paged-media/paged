@@ -165,6 +165,10 @@ describe("Export settings (paged.export-inspector)", () => {
     expect(inWorkspace("[data-export-download]")!.textContent).toBe(
       "document.pdf · all 96 pages",
     );
+    // The Export center leads with the same job and range.
+    expect(
+      q("[data-test-workspace] [data-export-job-name]")!.textContent,
+    ).toContain("all 96 pages");
   }, 120000);
 
   test("a change in Export settings is the dialog's next form", async () => {

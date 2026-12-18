@@ -37,6 +37,13 @@
 // and opens Publication health, which leads to each; every run says how
 // it ended through the editor's one feedback service (the file and where
 // it went, or why there is none). Presets live in the PDF dialog.
+//
+// The brief's 21.03 (Direct Layout): one output workspace that File ▸
+// Export Center… and Window both open. The active job leads (Last used,
+// with Review issue as its next action while its check finds something),
+// then the formats grouped Publication, Assets and Source. Source lists a
+// module's exporters only once a document of its kind was opened; the
+// future targets are left out of a production build.
 
 import { useState } from "react";
 
@@ -56,13 +63,13 @@ import {
   useDocumentMeta,
   useDocumentStats,
   useRegistries,
-  useRegistryView,
   type PrintOutputFacts,
 } from "@paged-media/shell";
 import type { FontSummary, LinkSummary } from "@paged-media/client";
 
 import {
   EXPORT_TARGETS,
+  SHOWN_TARGETS,
   exportTargetById,
   exportReadiness,
   reportImageExport,
@@ -75,6 +82,10 @@ import {
   type ExportTargetId,
 } from "./export-targets";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
+
+import { runObjectImage, useImageSource } from "./export-center/image-source";
+import { LastUsedJob } from "./export-center/last-used";
+import { useOfferedExporters } from "./export-center/sources";
 
 const M = defineMessages("app.cockpitExportCenterPanel", {
   soon: "soon",
@@ -95,6 +106,14 @@ const M = defineMessages("app.cockpitExportCenterPanel", {
     "{count, plural, one {# issue to review} other {# issues to review}} before export",
   noIssues: "No issues found before export",
   exportSelected: "Export selected",
+  publication: "Publication",
+  assets: "Assets",
+  source: "Source",
+  assetExport: "Selection and pages as assets",
+  assetExportNote: "Objects, combined objects or pages, at several scales",
+  open: "Open…",
+  noSources:
+    "Other documents · Open a workbook or another source to write it back.",
 });
 
 function rowReadiness(
@@ -123,10 +142,17 @@ export function ExportCenterPanel() {
   // rows of the same table: "every format from one place" (PN-309). A
   // view of the registry, so one a bundle registers later is listed too.
   const registries = useRegistries();
-  const pluginExporters = useRegistryView(registries.exporters).list();
+  const offered = useOfferedExporters();
+  // The source Outputs chose for page images (whole pages or one object).
+  const source = useImageSource();
+  // Source documents (a workbook, a Word file) are written back once one
+  // of their kind was opened; the publication's own formats always.
+  const pluginExporters = offered.publication;
+  const sourceExporters = offered.sources;
+  const allExporters = [...pluginExporters, ...sourceExporters];
   const [pluginBusy, setPluginBusy] = useState<string | null>(null);
   const runPlugin = async (id: string) => {
-    const exporter = pluginExporters.find((e) => e.id === id);
+    const exporter = allExporters.find((e) => e.id === id);
     if (!exporter || !loaded) return;
     setPluginBusy(id);
     await runPluginExport(scope, exporter).finally(() => setPluginBusy(null));
@@ -162,7 +188,9 @@ export function ExportCenterPanel() {
   ).filter((c) => c.level !== "ok");
 
   const liveCount =
-    EXPORT_TARGETS.filter((t) => t.live).length + pluginExporters.length;
+    EXPORT_TARGETS.filter((t) => t.live).length +
+    pluginExporters.length +
+    sourceExporters.length;
 
   // Run the selected (or a given) LIVE target's real action.
   const runTarget = async (id: ExportTargetId) => {
@@ -178,12 +206,15 @@ export function ExportCenterPanel() {
     // promise chain, not try/finally (the React Compiler, ADR 229).
     const run =
       t.action === "image"
-        ? runImageExport(client, {
-            pageIds: handle.pageIds,
-            pageSizesPt: handle.pageSizesPt,
-            settings: image,
-            baseName: meta?.documentName,
-          }).then(
+        ? (source.kind === "object"
+            ? runObjectImage(client, source, image, meta?.documentName)
+            : runImageExport(client, {
+                pageIds: handle.pageIds,
+                pageSizesPt: handle.pageSizesPt,
+                settings: image,
+                baseName: meta?.documentName,
+              })
+          ).then(
             (result) =>
               reportImageExport(scope, image, result, handle.pageIds.length),
             (err: unknown) =>
@@ -225,10 +256,8 @@ export function ExportCenterPanel() {
         >
           <h2
             style={{
-              fontFamily: "var(--font-display-serif)",
-              fontSize: 30,
-              fontWeight: 680,
-              letterSpacing: "-0.02em",
+              fontSize: 15,
+              fontWeight: 600,
               color: "var(--pg-fg)",
               margin: 0,
               whiteSpace: "nowrap",
@@ -244,10 +273,14 @@ export function ExportCenterPanel() {
         </div>
         <p
           className="pg-ui-sm"
-          style={{ color: "var(--pg-muted-fg)", margin: "0 0 20px" }}
+          style={{ color: "var(--pg-muted-fg)", margin: "0 0 14px" }}
         >
           {strings.t(M.intro)}
         </p>
+        <LastUsedJob loaded={loaded} />
+        <h3 data-export-group="publication" style={groupHeading}>
+          {strings.t(M.publication)}
+        </h3>
 
         <div
           style={{
@@ -258,7 +291,7 @@ export function ExportCenterPanel() {
           }}
         >
           <ChoiceGroup label={strings.t(M.outputs)}>
-            {EXPORT_TARGETS.map((t, i) => {
+            {SHOWN_TARGETS.map((t, i) => {
               const sel = selected === t.id;
               const r = rowReadiness(strings, t, loaded, facts);
               const running = busy === t.id;
@@ -379,6 +412,90 @@ export function ExportCenterPanel() {
           ))}
         </div>
 
+        <h3 data-export-group="assets" style={groupHeading}>
+          {strings.t(M.assets)}
+        </h3>
+        <div style={tableStyle}>
+          <div data-export-assets style={rowStyle}>
+            <Icon
+              name="ui-export"
+              size={19}
+              style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
+            />
+            <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+              <div style={{ fontSize: 13.5, fontWeight: 500 }}>
+                {strings.t(M.assetExport)}
+              </div>
+              <div className="pg-ui-xs" style={{ marginTop: 1 }}>
+                {strings.t(M.assetExportNote)}
+              </div>
+            </div>
+            <CockpitBtn
+              sm
+              disabled={!loaded}
+              testId="export-center-assets"
+              onClick={() =>
+                void registries.commands.invoke(
+                  "paged.panel.show.paged.object-export",
+                )
+              }
+            >
+              {strings.t(M.open)}
+            </CockpitBtn>
+          </div>
+        </div>
+
+        <h3 data-export-group="source" style={groupHeading}>
+          {strings.t(M.source)}
+        </h3>
+        <div style={tableStyle}>
+          {sourceExporters.length === 0 ? (
+            <div
+              data-export-no-sources
+              className="pg-ui-xs"
+              style={{ ...rowStyle, color: "var(--pg-muted-fg)" }}
+            >
+              {strings.t(M.noSources)}
+            </div>
+          ) : (
+            sourceExporters.map((e, i) => (
+              <div
+                key={e.id}
+                data-export-source={e.id}
+                style={{
+                  ...rowStyle,
+                  borderTop: i ? "1px solid var(--pg-border)" : "none",
+                }}
+              >
+                <Icon
+                  name="ui-export"
+                  size={19}
+                  style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
+                />
+                <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 500 }}>
+                    {e.title}
+                  </div>
+                  <div className="pg-ui-xs" style={{ marginTop: 1 }}>
+                    {strings.t(M.fromPlugin, { extension: e.extension })}
+                  </div>
+                </div>
+                <CockpitBtn
+                  sm
+                  primary
+                  disabled={pluginBusy === e.id}
+                  testId={`export-center-plugin-${e.id}`}
+                  onClick={() => void runPlugin(e.id)}
+                >
+                  {pluginBusy === e.id
+                    ? strings.t(M.working)
+                    : strings.t(M.export)}
+                </CockpitBtn>
+              </div>
+            ))
+          )}
+        </div>
+
         <div
           style={{
             display: "flex",
@@ -425,3 +542,27 @@ export function ExportCenterPanel() {
     </div>
   );
 }
+
+const groupHeading = {
+  margin: "14px 0 6px",
+  fontSize: 10.5,
+  fontWeight: 600,
+  textTransform: "uppercase",
+  letterSpacing: "0.04em",
+  color: "var(--pg-muted-fg)",
+} as const;
+
+const tableStyle = {
+  borderRadius: "var(--radius-xl)",
+  border: "1px solid var(--pg-border)",
+  overflow: "hidden",
+  background: "var(--elevated)",
+} as const;
+
+const rowStyle = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: "8px 13px",
+  padding: "13px 16px",
+} as const;
