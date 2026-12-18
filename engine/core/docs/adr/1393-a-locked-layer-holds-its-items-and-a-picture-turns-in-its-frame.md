@@ -1,7 +1,7 @@
 # ADR 1393 — A locked layer holds its items; a picture turns in its frame; X-Ray reads a picture's pixels and a master's hold
 
 - **Status:** Accepted 2026-12-18.
-- **Scope:** protocol v92. `paged-mutate` (`apply/lock.rs`: the layer's hold;
+- **Scope:** protocol v92 (with ADR 1392). `paged-mutate` (`apply/lock.rs`: the layer's hold;
   `OperationError::LayerLocked`; `apply/layer_ops.rs`: removing a layer;
   `PropertyPath::ImageContentRotationAngle` and `apply/set_property/image.rs`), `paged-model`
   (`Layer::locked`'s documentation), `paged-canvas` (`page_item_entries.rs`: the angle read;
@@ -67,8 +67,9 @@ master, which the reason names, so the inspector can say "inherited from the mas
 the route to the master where the session allows it. Both are additive in the reply (optional
 field, new reason kind).
 
-**Protocol 92.** The new path is one an older worker cannot apply, hence the bump; the X-Ray
-additions ride it.
+**Protocol 92.** The new path is one an older worker cannot apply. It rides the bump to 92
+that the package plan made ([ADR 1392](1392-a-package-is-the-engines-plan.md)), unreleased
+when this landed, and so do the X-Ray additions.
 
 ## Consequences
 
