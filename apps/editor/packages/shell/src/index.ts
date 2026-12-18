@@ -572,6 +572,14 @@ export {
   useTableSelection,
   useOptionalTableSelection,
   tableCellElementId,
+  cellAabb,
+  cellRangeOf,
+  cellsOf,
+  isCellRange,
+  type CellAt,
+  type CellEdge,
+  type CellRange,
+  type CellRect,
   type TableCellSelection,
 } from "./state/table-selection-context";
 

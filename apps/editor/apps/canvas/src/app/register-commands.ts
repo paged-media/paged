@@ -235,7 +235,7 @@ export interface CanvasCommandContext {
   /** The Table panel's cell selection, when a provider holds one. */
   currentTableSelection?: () => {
     cell: TableCellSelection | null;
-    selectCell(cell: TableCellSelection): void;
+    selectCell(cell: TableCellSelection, options?: { refine?: boolean }): void;
   } | null;
 }
 
@@ -916,11 +916,10 @@ export function registerCanvasCommands({
         .elementGeometry([tableCellElementId(base)])
         .then(([item]) => {
           if (item?.pageId)
-            tables.selectCell({
-              ...base,
-              pageId: item.pageId,
-              cellRect: cellAabb(item),
-            });
+            tables.selectCell(
+              { ...base, pageId: item.pageId, cellRect: cellAabb(item) },
+              { refine: true },
+            );
         })
         .catch(() => {
           /* the cell's outline waits; the cell is selected */

@@ -5912,5 +5912,9 @@
   "app.objectBar.placeHintFrame": "Klicken, um in diesen Rahmen zu platzieren",
   "app.objectBar.placeHintReplace": "Klicken, um dieses Bild zu ersetzen (mit Rückfrage)",
   "app.objectBar.placeHintNewFrame": "Klicken, um hier einen neuen Rahmen zu platzieren",
-  "app.objectBar.placeCancelTitle": "Die geladenen Bilder ablegen; nichts ändert sich"
+  "app.objectBar.placeCancelTitle": "Die geladenen Bilder ablegen; nichts ändert sich",
+  "app.cellRange.extendLeft": "Zellauswahl nach links erweitern",
+  "app.cellRange.extendRight": "Zellauswahl nach rechts erweitern",
+  "app.cellRange.extendUp": "Zellauswahl nach oben erweitern",
+  "app.cellRange.extendDown": "Zellauswahl nach unten erweitern"
 }

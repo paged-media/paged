@@ -1297,6 +1297,7 @@
   "shell.controlBar.ctxLocked": "Gesperrte Objekte",
   "shell.controlBar.ctxText": "Text",
   "shell.controlBar.ctxCell": "Tabellenzelle",
+  "shell.controlBar.ctxCellRange": "Tabellenzellen",
   "shell.controlBar.ctxLoaded": "Platzieren",
   "shell.controlBar.ctxTool": "Werkzeug",
   "shell.directLayout.lock.lockToObject": "An dieses Objekt binden",

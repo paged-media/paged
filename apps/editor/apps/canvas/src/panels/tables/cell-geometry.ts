@@ -18,23 +18,8 @@
  */
 
 // A table cell's outline from its engine geometry: the canvas's cell
-// selection and the table commands' "Select cell" draw the same one.
+// selection and the table commands' "Select cell" draw the same one. The
+// one implementation is the shell's, where a cell range's cells are
+// outlined too (Direct Layout 09.22).
 
-/** A cell's page-space AABB `[top, left, bottom, right]` from its
- *  engine geometry (bounds through the item transform). */
-export function cellAabb(item: {
-  bounds: [number, number, number, number];
-  itemTransform?: [number, number, number, number, number, number] | null;
-}): [number, number, number, number] {
-  const [top, left, bottom, right] = item.bounds;
-  const t = item.itemTransform ?? [1, 0, 0, 1, 0, 0];
-  const corners: Array<[number, number]> = [
-    [left, top],
-    [right, top],
-    [left, bottom],
-    [right, bottom],
-  ].map(([x, y]) => [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]]);
-  const xs = corners.map((p) => p[0]);
-  const ys = corners.map((p) => p[1]);
-  return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
-}
+export { cellAabb } from "@paged-media/shell";
