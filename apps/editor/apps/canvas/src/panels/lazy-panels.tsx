@@ -194,3 +194,173 @@ export function AssetExportPanel() {
     </Deferred>
   );
 }
+
+const Actions = lazy(() =>
+  import("./automation/actions-panel").then((m) => ({
+    default: m.ActionsPanel,
+  })),
+);
+export function ActionsPanel(props: PanelProps) {
+  return (
+    <Deferred>
+      <Actions {...props} />
+    </Deferred>
+  );
+}
+
+const Data = lazy(() =>
+  import("./data/data-panel").then((m) => ({ default: m.DataPanel })),
+);
+export function DataPanel() {
+  return (
+    <Deferred>
+      <Data />
+    </Deferred>
+  );
+}
+
+const Template = lazy(() =>
+  import("./data/template/template-panel").then((m) => ({
+    default: m.TemplatePanel,
+  })),
+);
+export function TemplatePanel() {
+  return (
+    <Deferred>
+      <Template />
+    </Deferred>
+  );
+}
+
+const Stories = lazy(() =>
+  import("./structure/stories-panel").then((m) => ({
+    default: m.StoriesPanel,
+  })),
+);
+export function StoriesPanel() {
+  return (
+    <Deferred>
+      <Stories />
+    </Deferred>
+  );
+}
+
+const Attributes = lazy(() =>
+  import("./output/attributes-panel").then((m) => ({
+    default: m.AttributesPanel,
+  })),
+);
+export function AttributesPanel() {
+  return (
+    <Deferred>
+      <Attributes />
+    </Deferred>
+  );
+}
+
+const Artboards = lazy(() =>
+  import("./pages/artboards-panel").then((m) => ({
+    default: m.ArtboardsPanel,
+  })),
+);
+export function ArtboardsPanel() {
+  return (
+    <Deferred>
+      <Artboards />
+    </Deferred>
+  );
+}
+
+const Comments = lazy(() =>
+  import("./review/comments-panel").then((m) => ({ default: m.CommentsPanel })),
+);
+export function CommentsPanel() {
+  return (
+    <Deferred>
+      <Comments />
+    </Deferred>
+  );
+}
+
+const Theme = lazy(() =>
+  import("./color/theme-panel").then((m) => ({ default: m.ThemePanel })),
+);
+export function ThemePanel() {
+  return (
+    <Deferred>
+      <Theme />
+    </Deferred>
+  );
+}
+
+const Bullets = lazy(() =>
+  import("./type/bullets-panel").then((m) => ({ default: m.BulletsPanel })),
+);
+export function BulletsPanel() {
+  return (
+    <Deferred>
+      <Bullets />
+    </Deferred>
+  );
+}
+
+const Table = lazy(() =>
+  import("./tables/table-panel").then((m) => ({ default: m.TablePanel })),
+);
+export function TablePanel() {
+  return (
+    <Deferred>
+      <Table />
+    </Deferred>
+  );
+}
+
+const Preflight = lazy(() =>
+  import("./output/preflight-panel").then((m) => ({
+    default: m.PreflightPanel,
+  })),
+);
+export function PreflightPanel() {
+  return (
+    <Deferred>
+      <Preflight />
+    </Deferred>
+  );
+}
+
+const PublicationHealth = lazy(() =>
+  import("./output/publication-health-panel").then((m) => ({
+    default: m.PublicationHealthPanel,
+  })),
+);
+export function PublicationHealthPanel() {
+  return (
+    <Deferred>
+      <PublicationHealth />
+    </Deferred>
+  );
+}
+
+const Separations = lazy(() =>
+  import("./output/separations-panel").then((m) => ({
+    default: m.SeparationsPanel,
+  })),
+);
+export function SeparationsPanel() {
+  return (
+    <Deferred>
+      <Separations />
+    </Deferred>
+  );
+}
+
+const Info = lazy(() =>
+  import("./inspector/info-panel").then((m) => ({ default: m.InfoPanel })),
+);
+export function InfoPanel() {
+  return (
+    <Deferred>
+      <Info />
+    </Deferred>
+  );
+}

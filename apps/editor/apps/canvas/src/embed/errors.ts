@@ -215,6 +215,11 @@ export function documentRejected(jobId: string, why: string): EditorError {
   );
 }
 
+/** How long a host action may take by default (`hostTimeoutMs`), in ms.
+ *  Here, not in submission.ts, so the frame's bridge reads it without
+ *  loading the job model. */
+export const HOST_TIMEOUT_MS = 30_000;
+
 /** A host action that did not answer within `ms`. */
 export function hostTimeout(action: string, ms: number): EditorError {
   return editorError(

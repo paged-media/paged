@@ -282,7 +282,24 @@ test.describe.serial("plugin menus — paged.sheet right-click rows", () => {
   test("Context/Circle invalid data — circles the cell that breaks its rule, and toggles off", async () => {
     covers("menu:Context/Circle invalid data");
     await clickCell(page, sheet, 0, 0);
-    const before = await sheet.surface.screenshot();
+    // The surface's own pixels: its box less a pixel all round. The
+    // surface is transparent and sits on fractional pixels, so its edge
+    // rows show the canvas under it, which repaints a shade off whenever
+    // the document changes.
+    const surfaceShot = async () => {
+      const b = (await sheet.surface.boundingBox())!;
+      const x = Math.ceil(b.x) + 1;
+      const y = Math.ceil(b.y) + 1;
+      return page.screenshot({
+        clip: {
+          x,
+          y,
+          width: Math.floor(b.x + b.width) - 1 - x,
+          height: Math.floor(b.y + b.height) - 1 - y,
+        },
+      });
+    };
+    const before = await surfaceShot();
     await clickContextRow(
       page,
       sheet,
@@ -291,7 +308,7 @@ test.describe.serial("plugin menus — paged.sheet right-click rows", () => {
       `${C}.circleInvalid`,
     );
     await expect
-      .poll(async () => (await sheet.surface.screenshot()).equals(before), {
+      .poll(async () => (await surfaceShot()).equals(before), {
         message: "a circle is drawn round A1",
       })
       .toBe(false);
@@ -303,7 +320,7 @@ test.describe.serial("plugin menus — paged.sheet right-click rows", () => {
       `${C}.circleInvalid`,
     );
     await expect
-      .poll(async () => (await sheet.surface.screenshot()).equals(before), {
+      .poll(async () => (await surfaceShot()).equals(before), {
         message: "the circle goes again",
       })
       .toBe(true);

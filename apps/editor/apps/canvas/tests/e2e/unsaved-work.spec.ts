@@ -37,6 +37,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { save } from "../drivers";
 import { openCanvas } from "../fidelity/canvas-driver";
 import { fixturePath } from "./harness/fixtures";
 
@@ -310,24 +311,29 @@ test.describe("A5 — Save writes back to the file it opened", () => {
     expect(typeof state.platformCanHandle).toBe("boolean");
 
     // A save through the fallback still produces a file rather than
-    // failing: the download path is intact.
-    const failures = await page.evaluate(async () => {
-      const c = (
-        globalThis as unknown as {
-          __canvas: {
-            registries: {
-              commands: { invoke: (id: string) => Promise<unknown> };
+    // failing: the download path is intact. The document is an import, so
+    // Save a working copy asks where first; here the answer is a download.
+    let failures: string | null = null;
+    const file = await save.downloadPaged(page, async () => {
+      failures = await page.evaluate(async () => {
+        const c = (
+          globalThis as unknown as {
+            __canvas: {
+              registries: {
+                commands: { invoke: (id: string) => Promise<unknown> };
+              };
             };
-          };
+          }
+        ).__canvas;
+        try {
+          await c.registries.commands.invoke("paged.file.savePaged");
+          return null;
+        } catch (e) {
+          return String(e);
         }
-      ).__canvas;
-      try {
-        await c.registries.commands.invoke("paged.file.savePaged");
-        return null;
-      } catch (e) {
-        return String(e);
-      }
+      });
     });
+    expect(file.suggestedFilename()).toMatch(/\.paged$/);
     expect(
       failures,
       "Save threw instead of falling back to a download",
@@ -394,19 +400,21 @@ test.describe("ED-4 — saving clears the edited flag", () => {
 
     // Save through the command Cmd+S runs. Headless there is no file handle,
     // so this is the download fallback — still a save the user asked for.
-    const download = page.waitForEvent("download");
-    await page.evaluate(async () => {
-      await (
-        globalThis as unknown as {
-          __canvas: {
-            registries: {
-              commands: { invoke: (id: string) => Promise<unknown> };
+    // The document is an import: Save a working copy asks where first.
+    const download = await save.downloadPaged(page, () =>
+      page.evaluate(async () => {
+        await (
+          globalThis as unknown as {
+            __canvas: {
+              registries: {
+                commands: { invoke: (id: string) => Promise<unknown> };
+              };
             };
-          };
-        }
-      ).__canvas.registries.commands.invoke("paged.file.savePaged");
-    });
-    expect((await download).suggestedFilename()).toMatch(/\.paged$/);
+          }
+        ).__canvas.registries.commands.invoke("paged.file.savePaged");
+      }),
+    );
+    expect(download.suggestedFilename()).toMatch(/\.paged$/);
 
     // Clean where it is read: the meta every confirm asks, and the unload
     // guard, which follows the chrome's own meta subscription (so this
@@ -423,18 +431,21 @@ test.describe("ED-4 — saving clears the edited flag", () => {
       .toBe(clean + 1);
 
     // Saved once more, File ▸ New replaces the document without asking:
-    // the film's "Open… warns of unsaved edits" after a save.
-    await page.evaluate(async () => {
-      await (
-        globalThis as unknown as {
-          __canvas: {
-            registries: {
-              commands: { invoke: (id: string) => Promise<unknown> };
+    // the film's "Open… warns of unsaved edits" after a save. (A download
+    // is no destination: the working-copy question comes again.)
+    await save.downloadPaged(page, () =>
+      page.evaluate(async () => {
+        await (
+          globalThis as unknown as {
+            __canvas: {
+              registries: {
+                commands: { invoke: (id: string) => Promise<unknown> };
+              };
             };
-          };
-        }
-      ).__canvas.registries.commands.invoke("paged.file.savePaged");
-    });
+          }
+        ).__canvas.registries.commands.invoke("paged.file.savePaged");
+      }),
+    );
     await expect.poll(dirty).toBe(false);
     const pagesBefore = await page.evaluate(
       () =>

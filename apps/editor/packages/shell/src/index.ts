@@ -110,7 +110,7 @@ export {
   type DirectoryEntry,
   type SettingsPageId,
 } from "./settings/directory";
-export { SETTINGS_COMMAND } from "./settings/SettingsDialog";
+export { SETTINGS_COMMAND } from "./settings/settings-command";
 export { useSetting } from "./settings/use-bindings";
 export {
   DEFAULT_TEXT_SIZE,
@@ -275,6 +275,24 @@ export {
   type TargetIdentity,
   type TargetRequest,
 } from "./state/target-identity";
+// What a style reaches and what a change of it moves (16.05, 16.06, 09.20,
+// 13.15): the one impact model of every shared-definition edit.
+// "Edit style…" as a review and its faces (16.05, 16.06, 09.20).
+export * from "./style-review";
+export {
+  createStyleImpactCheck,
+  describesNow,
+  reviewPages,
+  styleImpactOf,
+  type DocumentRevision,
+  type StyleChangeDraft,
+  type StyleImpact,
+  type StyleImpactCheck,
+  type StyleImpactCheckOptions,
+  type StyleImpactClient,
+  type StyleImpactRequest,
+  type StyleImpactState,
+} from "./state/style-impact";
 export {
   bindLocationCamera,
   locationText,
@@ -1062,13 +1080,12 @@ export {
 } from "./state/commands/export-commands";
 export { ExportPdfDialog } from "./chrome/export-pdf/ExportPdfDialog";
 export {
-  nextPdfRun,
   notifyExportPdfDialog,
-  onPdfExported,
   PDF_EXPORT_FEEDBACK_KEY,
-  type PdfExportFindings,
-  type PdfExportJob,
 } from "./chrome/export-pdf/dialog-events";
+// The check results (Direct Layout plan §3): layout, PDF and file claims,
+// each with its job, revision, run time and findings (checks.ts).
+export * from "./checks";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,

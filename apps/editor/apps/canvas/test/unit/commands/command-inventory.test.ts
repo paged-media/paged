@@ -138,7 +138,7 @@ const SITES: Record<string, number> = {
   // (the gate's DYNAMIC_SITES; not part of the static surface).
   "packages/shell/src/layout/direct/workspace-chooser-menu.ts": 1,
   // Editor ADR 1252 — the Settings window.
-  "packages/shell/src/settings/SettingsDialog.tsx": 2,
+  "packages/shell/src/settings/settings-command.tsx": 2,
   // The app tables, and the host actions as commands (hostCommands).
   "apps/canvas/src/app/register-commands.ts": 1,
   "apps/canvas/src/app/integration/use-host-wiring.ts": 1,
@@ -228,7 +228,7 @@ const INLINE_IDS: Record<string, string[]> = {
   "packages/shell/src/layout/direct/FocusOptionsDialog.tsx": [
     "paged.view.focusWorkspaceOptions",
   ],
-  "packages/shell/src/settings/SettingsDialog.tsx": [
+  "packages/shell/src/settings/settings-command.tsx": [
     "paged.settings.open",
     // Direct Layout MN-3 — a page of the window by command.
     "paged.settings.show.shortcuts",

@@ -50,8 +50,7 @@
 // page by page with an AbortController). `paged.file.exportPdf` only opens
 // it through the editor's dialog event.
 //
-// The folder: `dialog-events.ts` (the open/close bus and the exported-results
-// channel), `options.ts` and `presets.ts` (the form and the presets as
+// The folder: `dialog-events.ts` (the open/close bus), `options.ts` and `presets.ts` (the form and the presets as
 // stored), `facts.ts` (the document facts checked and previewed), `run.ts`
 // (a run's phases, its wire options and how its result is told),
 // `ExportPdfForm.tsx` (the form's state and the export loop) and one
@@ -59,9 +58,8 @@
 // `PreviewSection`, `RunStatus`), with `Row` and `styles.ts`.
 
 import { useEffect, useState } from "react";
-import { useCanvasClient } from "../../state/canvas-client-context";
 import { useScoped } from "../../state/editor-scope";
-import { DIALOG, EXPORTED } from "./dialog-events";
+import { DIALOG } from "./dialog-events";
 import { ExportPdfForm } from "./ExportPdfForm";
 
 export function ExportPdfDialog() {
@@ -71,16 +69,6 @@ export function ExportPdfDialog() {
   useEffect(
     () => dialog.subscribe((action) => setOpen(action === "open")),
     [dialog],
-  );
-  // The last export's findings belong to its document.
-  const client = useCanvasClient();
-  const exported = useScoped(EXPORTED);
-  useEffect(
-    () =>
-      client.subscribe((msg) => {
-        if (msg.kind === "documentLoaded") exported.last = null;
-      }),
-    [client, exported],
   );
   // The form mounts while the dialog is open, so its collections are read
   // then and not for the life of the editor.

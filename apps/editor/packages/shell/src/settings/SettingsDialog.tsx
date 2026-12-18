@@ -26,22 +26,14 @@
 // it, and Revert changes, Escape or a press outside put back what the
 // session's snapshot held (session.ts).
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
-import { defineMessages, t, useStrings } from "@paged-media/strings";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useStrings } from "@paged-media/strings";
 import { Tab, TabList } from "@paged-media/panel-kit";
 
 import { ModalDialog, ModalDialogTitle } from "../components/ui/modal-dialog";
-import { placed } from "../chrome/menu/placement";
 import { useEscapeHandler } from "../interaction/escape-arbiter";
 import { useOptionalDocument } from "../state/document-context";
-import { scopeOf, useEditorScope } from "../state/editor-scope";
-import { useRegistries } from "../state/registries-context";
+import { useEditorScope } from "../state/editor-scope";
 import { ChangedView } from "./changed";
 import {
   directoryEntry,
@@ -56,7 +48,7 @@ import {
 import { useHostSettingsPolicy } from "./host-policy";
 import { settingsPageElement } from "./pages";
 import "./pages/built-in";
-import "./shell-bindings";
+import { SETTINGS, useSettingsCommand } from "./settings-command";
 import {
   buttonStyle,
   keepsSettings,
@@ -67,100 +59,24 @@ import {
 import { searchSettings, type SettingsResult } from "./search";
 import {
   closeSettings,
-  openSettings,
   revertSettings,
   updateSettingsView,
   useSettingsView,
 } from "./session";
 import { useBindingValue, useChangedFromDefaults } from "./use-bindings";
 
-export const SETTINGS = defineMessages("settings", {
-  title: "Settings",
-  open: "Settings…",
-  search: "Find settings, tools or document options",
-  changed: "Changed from defaults · {count}",
-  pages: "Settings pages",
-  revert: "Revert changes",
-  done: "Done",
-  clearSearch: "Clear search",
-  backToResults: "Back to results",
-  matches: "{count, plural, one {# match} other {# matches}}",
-  noMatches: "No setting, page or document option matches.",
-  documentNote:
-    "Document results open the relevant panel. Changes there belong to the document.",
-  showShortcuts: "Settings: Shortcut lookup",
-  showModels: "Settings: Models and processing",
-});
+export { SETTINGS, SETTINGS_COMMAND } from "./settings-command";
 
-// The Edit menu row's own words (its translation is the menu's).
-defineMessages("menu", {
-  "Settings…": "Settings…",
-});
-
-/** The command that opens the window. */
-export const SETTINGS_COMMAND = "paged.settings.open";
-
-/** Register Edit ▸ Settings… for the lifetime of the calling component. */
-function useSettingsCommand(): void {
-  const registries = useRegistries();
-  useEffect(() => {
-    const disposables = [
-      registries.commands.register({
-        id: SETTINGS_COMMAND,
-        title: t(SETTINGS.open),
-        category: "Edit",
-        // A payload opens a page or a control: `{ page, focus }`.
-        handler: (paged: unknown, target?: unknown) =>
-          openSettings(
-            scopeOf(paged),
-            (target ?? {}) as { page?: string; focus?: string },
-          ),
-      }),
-      // Direct Layout MN-3 — a page of the window by command (the brief's
-      // Help ▸ Keyboard shortcuts and the models' rows): the window opens
-      // on that page.
-      ...[
-        {
-          id: "paged.settings.show.shortcuts",
-          title: t(SETTINGS.showShortcuts),
-          category: "Edit",
-          handler: (paged: unknown) =>
-            openSettings(scopeOf(paged), { page: "shortcuts" }),
-        },
-        {
-          id: "paged.settings.show.models",
-          title: t(SETTINGS.showModels),
-          category: "Edit",
-          handler: (paged: unknown) =>
-            openSettings(scopeOf(paged), { page: "models" }),
-        },
-      ].map((c) => registries.commands.register(c)),
-      registries.menus.register(placed(SETTINGS_COMMAND)),
-      // ⌘, on a Mac and Ctrl+, elsewhere, as every application's Settings.
-      registries.keybindings.register({
-        key: "cmd+,",
-        command: SETTINGS_COMMAND,
-      }),
-      registries.keybindings.register({
-        key: "ctrl+,",
-        command: SETTINGS_COMMAND,
-      }),
-    ];
-    return () => {
-      for (const d of disposables) d.dispose();
-    };
-  }, [registries]);
-}
-
-/** The window, mounted by every shell body (layout/ShellServices.tsx),
- *  and its command. */
+/** The window and its command, at once: what a test or a direct mount
+ *  renders. Every shell body mounts `DeferredSettingsDirectory`
+ *  (settings-command.tsx), which fetches this module when Settings opens. */
 export function SettingsDirectory() {
   useSettingsCommand();
   const view = useSettingsView();
   return view.open ? <SettingsWindow key={view.session} /> : null;
 }
 
-function SettingsWindow() {
+export function SettingsWindow() {
   const strings = useStrings();
   const scope = useEditorScope();
   const view = useSettingsView();

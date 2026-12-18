@@ -1,0 +1,58 @@
+/*
+ * This file is part of paged (https://paged.media), the commercial editor
+ * for the paged IDML engine.
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// THE SAVE DRIVER. File ▸ Save (.paged) of an imported document (an IDML
+// package, a PDF, a Word file) first asks where its .paged goes: Save a
+// working copy (Direct Layout 13.11; the imported file is never written).
+// Under automation the browser can only hand out a download, so the
+// dialog's answer is "Download copy", and the question comes again at the
+// next save, a download being no destination. A document that is no import
+// (a new one, an opened .paged) saves without the question.
+//
+// `downloadPaged` runs a save (a command, a key, a menu row: `run`, not
+// awaited before the question is answered, since the save waits for it),
+// answers the question when it is asked, and returns the download.
+
+import type { Download } from "@playwright/test";
+
+import { answer, dialog } from "./dialogs";
+import { scopeOf, type Target } from "./scope";
+
+export const WORKING_COPY = "Save a working copy";
+
+export async function downloadPaged(
+  target: Target,
+  run: () => Promise<unknown>,
+): Promise<Download> {
+  const { page } = scopeOf(target);
+  const download = page.waitForEvent("download");
+  const running = run();
+  const asked = dialog(target, WORKING_COPY);
+  const first = await Promise.race([
+    download.then(() => "downloaded" as const),
+    asked.waitFor({ state: "visible" }).then(
+      () => "asked" as const,
+      () => "downloaded" as const,
+    ),
+  ]);
+  if (first === "asked") await answer(target, WORKING_COPY, "Download copy");
+  const file = await download;
+  await running;
+  return file;
+}

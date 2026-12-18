@@ -18,81 +18,107 @@
  */
 
 // The shelf's check status (layout/direct/check-status.ts; the brief's
-// 07.11, as far as today's state goes): what the layout checks found and
-// when, "not checked" before the first check, the result taken away by an
-// edit until the next check, and the last export's findings left out.
+// 07.11): the layout check's view in the check-result store, read as the
+// shelf states it: "not checked" before the first check, the result and
+// its age, the result taken away by an edit until a check of the new
+// revision lands (the counts kept as the previous result), and a failed
+// check that never brings back an earlier pass.
 
 import { describe, expect, test } from "bun:test";
 
-import type { PublicationIssue } from "../../src/state/publication-issues";
 import { checkStatusOf } from "../../src/layout/direct/check-status";
+import {
+  checkJob,
+  type CheckFinding,
+  type CheckView,
+} from "../../src/state/check-results";
 
-const issue = (
-  kind: PublicationIssue["kind"],
-  severity: PublicationIssue["severity"],
-  n = 0,
-): PublicationIssue => ({ id: `${kind}:${n}`, kind, severity, label: kind });
+const finding = (severity: "error" | "warning"): CheckFinding => ({
+  code: severity,
+  severity,
+  message: severity,
+  pageIndex: 0,
+  item: null,
+});
+
+const at = 1_000_000;
+const job = checkJob("layout");
+const view = (over: Partial<CheckView>): CheckView => ({
+  kind: "layout",
+  job,
+  status: "unchecked",
+  changedBy: null,
+  result: null,
+  running: null,
+  failure: null,
+  partial: null,
+  now: { docId: "d", revision: 4 },
+  ...over,
+});
+const result = (findings: CheckFinding[], revision = 4) => ({
+  run: 1,
+  kind: "layout" as const,
+  job,
+  docId: "d",
+  revision,
+  at,
+  findings,
+  diagnostics: [],
+});
 
 describe("the shelf's check status", () => {
-  const at = 1_000_000;
   test("before the first check it says so, never 'no issues'", () => {
-    expect(
-      checkStatusOf({
-        issues: [],
-        checkedAt: null,
-        checks: 0,
-        editedAfter: null,
-        now: at,
-      }).tone,
-    ).toBe("unchecked");
+    expect(checkStatusOf(view({}), at).tone).toBe("unchecked");
   });
 
-  test("a check's result and its age", () => {
-    const status = checkStatusOf({
-      issues: [issue("overset", "warning"), issue("missing-link", "error")],
-      checkedAt: at,
-      checks: 1,
-      editedAfter: null,
-      now: at + 2 * 60_000 + 5_000,
-    });
+  test("a check's result, its revision and its age", () => {
+    const status = checkStatusOf(
+      view({
+        status: "current",
+        result: result([finding("warning"), finding("error")]),
+      }),
+      at + 2 * 60_000 + 5_000,
+    );
     expect(status).toEqual({
       tone: "error",
       errors: 1,
       warnings: 1,
       minutesAgo: 2,
+      revision: 4,
+      now: 4,
     });
   });
 
-  test("an edit after a check takes its result away until the next check; the counts stay as the previous result", () => {
-    const base = {
-      issues: [] as PublicationIssue[],
-      checkedAt: at,
-      now: at,
-    };
-    expect(checkStatusOf({ ...base, checks: 3, editedAfter: 3 }).tone).toBe(
-      "stale",
-    );
-    expect(checkStatusOf({ ...base, checks: 4, editedAfter: 3 }).tone).toBe(
-      "clear",
-    );
-    const stale = checkStatusOf({
-      ...base,
-      issues: [issue("overset", "warning")],
-      checks: 3,
-      editedAfter: 3,
-    });
-    expect(stale).toMatchObject({ tone: "stale", warnings: 1 });
-  });
-
-  test("the last export's findings are no layout result", () => {
-    expect(
-      checkStatusOf({
-        issues: [issue("output-standard", "error")],
-        checkedAt: at,
-        checks: 1,
-        editedAfter: null,
-        now: at,
+  test("an edit after a check takes its result away until the next; the counts stay as the previous result", () => {
+    const stale = checkStatusOf(
+      view({
+        status: "changed",
+        changedBy: "edit",
+        result: result([finding("warning")], 3),
       }),
-    ).toEqual({ tone: "clear", errors: 0, warnings: 0, minutesAgo: 0 });
+      at,
+    );
+    expect(stale).toMatchObject({
+      tone: "stale",
+      warnings: 1,
+      revision: 3,
+      now: 4,
+    });
+  });
+
+  test("a failed check never shows the earlier pass as current", () => {
+    expect(
+      checkStatusOf(
+        view({
+          status: "failed",
+          result: result([]),
+          failure: {
+            run: { run: 2, kind: "layout", job, at: null, startedAt: at },
+            reason: "no",
+          },
+        }),
+        at,
+      ).tone,
+    ).toBe("failed");
   });
 });

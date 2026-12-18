@@ -234,7 +234,7 @@
       "source": "apps/editor/packages/shell/src/chrome/ReadinessBadge.tsx",
       "track": "PN",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "observed": "ReadinessBadge (contract only).",
       "delta": "Shelf status from CheckResult. \"Changed since check\". Previous results kept and labeled. Never a PDF claim from a layout check."
     },
@@ -739,7 +739,7 @@
       "source": "apps/editor/apps/canvas/src/panels/style-options-panel.tsx",
       "track": "CB",
       "phase": "C",
-      "status": "missing",
+      "status": "done",
       "delta": "Build a draft-definition mode on `explain` StyleDependents (uses/pages) plus the `client.preview` dry run."
     },
     {
@@ -1399,7 +1399,7 @@
       "source": "apps/editor/apps/canvas/src/cockpit/toolbars.tsx",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "toolbars.tsx:374",
       "delta": "Validate runs `standard:\"pdf17\"`, not the job's PDF/X-4. Missing Job and Scope. Findings carry `pageIndex` only, so the count cannot open the frame."
     },
@@ -4218,7 +4218,7 @@
       "reg": "paged.publication-health",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/publication-health-panel.tsx",
       "delta": "The pill comes from `exportReadiness` over meta only (:113), so it reads \"Ready\" above overset. Lead with issues; merge live and PDF evidence per cause."
     },
@@ -4232,7 +4232,7 @@
       "reg": "paged.output-readiness",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/mode-inspectors.tsx",
       "delta": "Hard-coded PDF/X-4 checklist (:62). Job label and switcher. Configured vs verified bleed. Unknown PPI."
     },
@@ -4260,7 +4260,7 @@
       "reg": "paged.preflight",
       "track": "PN",
       "phase": "C",
-      "status": "partial",
+      "status": "done",
       "observed": "cockpit/preflight-panel.tsx",
       "delta": "See B. Header with revision, range and run time. Recheck and Next issue. Object names instead of `u24`."
     },
@@ -5279,7 +5279,7 @@
       "chapter": "06",
       "track": "PP",
       "phase": "A",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-R06",
@@ -5558,7 +5558,7 @@
       "chapter": "32",
       "track": "FC",
       "phase": "D",
-      "status": "missing"
+      "status": "done"
     },
     {
       "id": "DL-S-offline-or-failed",

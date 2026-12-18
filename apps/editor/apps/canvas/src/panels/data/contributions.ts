@@ -22,10 +22,9 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
+import { DataPanel, TemplatePanel } from "../lazy-panels";
 import { DataGridPanel, DataSourcePanel } from "./data-views";
-import { DataPanel } from "./data-panel";
 import { TemplateFormPanel } from "./template/form-panel";
-import { TemplatePanel } from "./template/template-panel";
 import { t } from "@paged-media/strings";
 import { M } from "../panel-titles";
 

@@ -92,7 +92,14 @@ describe("the fill experience in two languages", () => {
     );
     expect(fill.length).toBeGreaterThan(40);
     expect(fill.filter((k) => !(k in de))).toEqual([]);
-    expect(Object.keys(de).filter((k) => !(k in english))).toEqual([]);
+    // The fill experience's German keys name its messages. (Over every
+    // key, that is the strings guard's static check: a panel or window
+    // that loads when first shown defines its messages only then.)
+    expect(
+      Object.keys(de).filter(
+        (k) => FILL.some((ns) => k.startsWith(ns)) && !(k in english),
+      ),
+    ).toEqual([]);
     // Parameters survive translation.
     for (const k of fill) {
       const want = [...english[k]!.matchAll(/\{(\w+)\}/g)]

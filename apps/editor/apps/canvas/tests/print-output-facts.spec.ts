@@ -85,7 +85,9 @@ test.describe("Print-output facts (ADR 266)", () => {
     // and refreshes when it is shown again.
     const chip = page.locator('[data-cockpit-action="output-profile"]:visible');
     const cmykRow = page.locator('[data-readiness-row="cmyk"]:visible');
-    const health = page.locator('[data-status-pill="print-readiness"]:visible');
+    // Health states the output job's standard (ADR 266, amended
+    // 2026-12-17): the job's PDF line names it.
+    const health = page.locator("[data-health-output]:visible");
     const map = page.locator(
       '[data-status-pill="map-print-readiness"]:visible',
     );
@@ -99,8 +101,8 @@ test.describe("Print-output facts (ADR 266)", () => {
     await openPanel(page, "paged.output-readiness");
     await expect(cmykRow).toHaveAttribute("data-readiness-pass", "false");
     await openPanel(page, "paged.publication-health");
-    await expect(health).toHaveText("Ready · PDF 1.7");
-    await expect(health).toHaveAttribute("data-tone", "ready");
+    await expect(health).toHaveAttribute("data-health-output", "pdf17");
+    await expect(health).toContainText("PDF 1.7");
 
     await activateProfile(page, PROFILE);
 
@@ -111,7 +113,8 @@ test.describe("Print-output facts (ADR 266)", () => {
     await expect(cmykRow).toHaveAttribute("data-readiness-pass", "true");
     await expect(cmykRow).toContainText(PROFILE);
     await openPanel(page, "paged.publication-health");
-    await expect(health).toHaveText("Ready · X-4");
+    await expect(health).toHaveAttribute("data-health-output", "pdfx4");
+    await expect(health).toContainText("PDF/X-4");
     await openPanel(page, "paged.document-map");
     await expect(map).toHaveText("Ready · X-4");
     // Export mode shows the Export Center on the canvas and may hold it
