@@ -60,6 +60,8 @@ import {
   SOURCE_TEXT,
 } from "./panels/web-source-panel";
 import { contributeObjectModel } from "./object-model";
+import { contributeFrameBar } from "./bar/frame-bar";
+import { frameBarModel } from "./bar/frame-bar-model";
 import {
   PROPERTIES_PANEL_ID,
   webPropertiesPanel,
@@ -173,10 +175,13 @@ export function activate(host: BundleHost): BundleHandle {
   // In-frame text editing: a click on the rendered text of the entered frame
   // edits that text node in place (in-frame-edit.ts).
   const inFrame = createInFrameEditSession(host, drafts);
+  // Direct Layout 09.69 — the frame's bar follows the context it is in.
+  const bar = frameBarModel(host, drafts.drafts, PANEL_ID);
   contributeEditContext(
     host,
-    makeWebFrameEditContext(PANEL_ID, drafts, inFrame),
+    bar.track(makeWebFrameEditContext(PANEL_ID, drafts, inFrame)),
   );
+  const frameBarHandle = contributeFrameBar(host, bar);
   // `.html` FILE intake (editor-ui-coverage S): File▸Open + drag-drop of
   // an .html file inserts a web frame with that file as its source —
   // <style> blocks land in the css lane, sanitize runs ON INGEST (§6.1:
@@ -226,6 +231,7 @@ export function activate(host: BundleHost): BundleHandle {
   const faces = startDocumentFaces(host);
   return {
     dispose() {
+      frameBarHandle.dispose();
       faces.dispose();
       collector.dispose();
       auto.dispose();

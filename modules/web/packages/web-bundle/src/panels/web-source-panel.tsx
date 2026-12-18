@@ -110,6 +110,7 @@ import {
   outlineEntryBoxes,
 } from "../outline-highlight";
 import { loadWebSource, writeWebSource } from "../source-part";
+import { saveRequestsFor } from "../bar/save-requests";
 import {
   createDraftSession,
   type DraftSession,
@@ -1023,6 +1024,18 @@ function SourceEditor({
     setDraft((d) => sourceFromTemplate(tpl, d.options));
     setIngestNote(null);
   };
+
+  // The frame bar's Save to document (Direct Layout 09.69): this editor's
+  // own save, asked for (bar/save-requests.ts).
+  const saveAsked = useEffectEvent(() => commit());
+  useEffect(() => {
+    const bar = saveRequestsFor(drafts);
+    const take = () => {
+      if (bar.take(sourceKey)) saveAsked();
+    };
+    take();
+    return bar.subscribe(take);
+  }, [drafts, sourceKey]);
 
   // Paste-HTML ingestion — SANITIZE on the way in (§6.1: page JS never
   // runs, so strip it, don't just diagnose). Sets the draft html to the
