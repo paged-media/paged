@@ -69,7 +69,9 @@ export interface CheckboxProps {
   checked: boolean | "mixed";
   /** The new value: from mixed, always `true` (on for every target). */
   onChange?: (checked: boolean) => void;
-  /** The words beside the box (its name). */
+  /** The words beside the box (its name). `null`: a box alone (a list
+   *  row's pick, a layer's lock), named by `inputProps["aria-label"]` or
+   *  its title. */
   label: React.ReactNode;
   /** A line under the label. */
   description?: React.ReactNode;
@@ -112,6 +114,7 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           count: differences.length,
         })
       : strings.t(CHECKBOX.mixed);
+  const words = label == null ? null : <span>{label}</span>;
   return (
     <div data-kit-checkbox-row="" style={{ fontFamily: font.sans }}>
       <label
@@ -127,7 +130,7 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           ...labelProps?.style,
         }}
       >
-        {boxAfter ? <span>{label}</span> : null}
+        {boxAfter ? words : null}
         <input
           {...props.inputProps}
           ref={indeterminate(mixed)}
@@ -141,7 +144,7 @@ export function Checkbox(props: CheckboxProps): React.ReactElement {
           onChange={() => onChange?.(mixed ? true : checked !== true)}
           style={{ margin: 0, accentColor: color.primary }}
         />
-        {boxAfter ? null : <span>{label}</span>}
+        {boxAfter ? null : words}
       </label>
       {mixed || description ? (
         <div

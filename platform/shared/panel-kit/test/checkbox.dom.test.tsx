@@ -102,4 +102,17 @@ describe("Checkbox", () => {
     fireEvent.click(view.getByText("Rulers"));
     expect(onChange.mock.calls).toEqual([[true]]);
   });
+
+  it("a box alone has no words beside it and is named by its input", () => {
+    const view = render(
+      <Checkbox
+        label={null}
+        checked={true}
+        inputProps={{ "aria-label": "Lock layer" }}
+      />,
+    );
+    const label = view.container.querySelector("label")!;
+    expect(label.children.length).toBe(1);
+    expect(view.getByRole("checkbox", { name: "Lock layer" })).not.toBeNull();
+  });
 });
