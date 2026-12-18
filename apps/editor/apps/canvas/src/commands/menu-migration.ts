@@ -1354,6 +1354,18 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
     "paged.text.clearLocalOverrides",
     "Type/Clear local overrides",
   ),
+  // Direct Layout 12.15 — the view-scale rows under their names before
+  // ADR 1201 D-12's amendment of 2026-12-18.
+  row(
+    "View/Physical size/Size at 96 CSS px per inch",
+    "paged.view.actualSize",
+    "View/Physical size/Standard size",
+  ),
+  row(
+    "View/Physical size/Calibrated size",
+    "paged.view.calibratedSize",
+    "View/Physical size/Print size",
+  ),
 ];
 
 /** The whole table: the entries, the details, the group tables' new
