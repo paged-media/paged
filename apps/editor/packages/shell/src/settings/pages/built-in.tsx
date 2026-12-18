@@ -24,7 +24,13 @@
 // page the app owns (the interface language, the undo history, the
 // models, the display calibration) is registered by the app.
 
-import type { CSSProperties } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { formatLengthPair } from "@paged-media/ui";
 
@@ -33,6 +39,8 @@ import { SCREEN_MODES, type ScreenMode } from "../../state/screen-mode-context";
 import { useEditorScope } from "../../state/editor-scope";
 import { useRegistries } from "../../state/registries-context";
 import { workspaceClassOf } from "../../cockpit/workspace-class";
+import { useOptionalDirectLayout } from "../../layout/direct/direct-layout-state";
+import { dockCollapseId, dockWidth } from "../../layout/direct/layout-model";
 import { settingBinding } from "../bindings";
 import {
   directoryEntry,
@@ -74,6 +82,12 @@ export const PAGE = defineMessages("settings.pages", {
   classWide: "Every dock shows beside the canvas.",
   classLaptop: "The right dock becomes a drawer; the left rail stays.",
   classNarrow: "Both docks become drawers; the canvas keeps the width.",
+  leftDocked: "Left dock: docked, {width} px",
+  leftDrawer: "Left dock: a drawer from its rail",
+  leftClosed: "Left dock: closed",
+  rightDocked: "Right dock: docked, {width} px",
+  rightDrawer: "Right dock: a drawer from its rail",
+  rightClosed: "Right dock: closed",
   fixedNote:
     "Keep panels docked holds the arrangement at every width. Automatic is always one choice away here.",
   tabMoveFocus: "Tab moves the focus from one control to the next, everywhere.",
@@ -268,18 +282,95 @@ function DensityPage() {
   );
 }
 
+/** The width the workspace is arranged by: its editor's Direct Layout
+ *  body's, else the editor's own (not the window's: an embedded editor is
+ *  often narrower than its page). */
+function workspaceWidthOf(from: Element | null): number {
+  const editor = from?.closest<HTMLElement>("[data-paged-editor]") ?? null;
+  const body = editor?.querySelector<HTMLElement>('[data-shell-body="direct"]');
+  const w = body?.getBoundingClientRect().width;
+  if (w && w > 0) return Math.round(w);
+  return Math.round(editor?.clientWidth || window.innerWidth);
+}
+
+/** That width, re-read as the window or the editor changes size. */
+function useWorkspaceWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const update = () => setWidth(workspaceWidthOf(ref.current));
+    update();
+    window.addEventListener("resize", update);
+    const editor = ref.current?.closest("[data-paged-editor]");
+    const target =
+      editor?.querySelector('[data-shell-body="direct"]') ?? editor ?? null;
+    const ro =
+      target && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(update)
+        : null;
+    if (target) ro?.observe(target);
+    return () => {
+      window.removeEventListener("resize", update);
+      ro?.disconnect();
+    };
+  }, [ref]);
+  return width;
+}
+
+const DOCK_WORDS = {
+  left: {
+    docked: PAGE.leftDocked,
+    drawer: PAGE.leftDrawer,
+    closed: PAGE.leftClosed,
+  },
+  right: {
+    docked: PAGE.rightDocked,
+    drawer: PAGE.rightDrawer,
+    closed: PAGE.rightClosed,
+  },
+} as const;
+
+/** The Direct Layout's docks as they are now (the brief's 12.06): docked
+ *  at their widths, a drawer from the rail, or closed. They follow the
+ *  window as the allocator does. */
+function DockPreview() {
+  const strings = useStrings();
+  const direct = useOptionalDirectLayout();
+  if (!direct) return null;
+  const { workspace, layout, keptOpen } = direct;
+  return (
+    <ul data-workspace-docks="" style={{ margin: 0, paddingLeft: 16 }}>
+      {(["left", "right"] as const).map((side) => {
+        const id = dockCollapseId(side);
+        const state = layout.collapsed.includes(id)
+          ? "closed"
+          : layout.autoCollapsed.includes(id) && !keptOpen.includes(id)
+            ? "drawer"
+            : "docked";
+        const width = dockWidth(workspace, side);
+        return (
+          <li
+            key={side}
+            data-workspace-dock={side}
+            data-dock-state={state}
+            data-dock-width={state === "docked" ? width : undefined}
+          >
+            {strings.t(DOCK_WORDS[side][state], { width })}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function WorkspaceBehaviorPage() {
   const strings = useStrings();
   const t = strings.t;
   const [adaptive, setAdaptive] = useSetting<boolean>(
     "paged.adaptiveWorkspace",
   );
-  // The editor's own width, not the window's: an embedded editor is often
-  // narrower than its page.
-  const width = Math.round(
-    document.querySelector<HTMLElement>("[data-paged-editor]")?.clientWidth ||
-      window.innerWidth,
-  );
+  const preview = useRef<HTMLDivElement | null>(null);
+  const width = useWorkspaceWidth(preview);
+  const direct = useOptionalDirectLayout() !== null;
   const cls = workspaceClassOf(width);
   return (
     <>
@@ -299,19 +390,24 @@ function WorkspaceBehaviorPage() {
         />
       </SettingRow>
       <div
+        ref={preview}
         data-workspace-preview={adaptive === false ? "wide" : cls}
         style={sampleStyle}
       >
         <strong>
           {t(PAGE.widthNow, { width: width.toLocaleString(strings.locale) })}
         </strong>
-        <span>
-          {adaptive === false || cls === "wide"
-            ? t(PAGE.classWide)
-            : cls === "laptop"
-              ? t(PAGE.classLaptop)
-              : t(PAGE.classNarrow)}
-        </span>
+        {direct ? (
+          <DockPreview />
+        ) : (
+          <span>
+            {adaptive === false || cls === "wide"
+              ? t(PAGE.classWide)
+              : cls === "laptop"
+                ? t(PAGE.classLaptop)
+                : t(PAGE.classNarrow)}
+          </span>
+        )}
       </div>
     </>
   );
