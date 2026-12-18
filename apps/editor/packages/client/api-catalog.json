@@ -2236,6 +2236,12 @@
           "summary": null
         },
         {
+          "name": "CrossReferenceResult",
+          "kind": "type",
+          "signature": "CrossReferenceResult",
+          "summary": null
+        },
+        {
           "name": "GlyphCoverage",
           "kind": "type",
           "signature": "GlyphCoverage",
@@ -2272,6 +2278,18 @@
           "summary": null
         },
         {
+          "name": "PrintedField",
+          "kind": "type",
+          "signature": "PrintedField",
+          "summary": null
+        },
+        {
+          "name": "StyleExportTag",
+          "kind": "type",
+          "signature": "StyleExportTag",
+          "summary": null
+        },
+        {
           "name": "SwatchUse",
           "kind": "type",
           "signature": "SwatchUse",
@@ -2299,6 +2317,12 @@
           "name": "TextFieldOccurrence",
           "kind": "type",
           "signature": "TextFieldOccurrence",
+          "summary": null
+        },
+        {
+          "name": "WrapContour",
+          "kind": "type",
+          "signature": "WrapContour",
           "summary": null
         },
         {
