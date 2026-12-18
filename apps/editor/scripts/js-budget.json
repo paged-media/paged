@@ -8,13 +8,13 @@
   "entries": {
     "main": {
       "html": "index.html",
-      "raw": 4518457,
-      "gzip": 1400522
+      "raw": 4550301,
+      "gzip": 1417752
     },
     "embed": {
       "html": "embed.html",
-      "raw": 12696,
-      "gzip": 6170
+      "raw": 13004,
+      "gzip": 6328
     }
   }
 }
