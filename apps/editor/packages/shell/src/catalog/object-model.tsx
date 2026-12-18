@@ -186,12 +186,11 @@ const NO_TARGETS: readonly ObjectTarget[] = [];
 const NO_COLLECTIONS: readonly never[] = [];
 const NO_PATHS: readonly PropertyPath[] = [];
 
-/** The text selection's story range as an object-model target. The
- *  address grammar (ADR 131) has no cell part, so a table cell's own text
- *  is no target here (its offsets would name the story's body); a caret's
- *  paragraph does not travel either, and the engine's caret rule names it. */
+/** The text selection's story range as an object-model target: a table
+ *  cell's own text by its cell, a caret by its paragraph (the address
+ *  grammar's cell and paragraph parts, extensions ADR 1115). */
 function contentTarget(range: StoryRangeId | null): ElementId[] {
-  return range && !range.id.cell ? [range] : [];
+  return range ? [range] : [];
 }
 
 export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {

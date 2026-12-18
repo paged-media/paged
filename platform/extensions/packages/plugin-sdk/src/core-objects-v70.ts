@@ -75,8 +75,15 @@ import {
 import {
   formatAddress,
   fromElementId,
+  toElementId,
   type SelectorStep,
 } from "./object-address.js";
+import {
+  paragraphTexts,
+  storyRangeContentSpan,
+  storyRangeText,
+  type ParagraphTexts,
+} from "./text-selection.js";
 
 /** One core object as the selector engine sees it. */
 interface CoreNode {
@@ -593,11 +600,8 @@ export function createCoreObjectsV70(
   /** The ElementId a frame/story PropertyPath reads/writes through. */
   async function propertyTarget(a: ParsedAddress): Promise<ElementId | null> {
     if (a.kind === "item" || a.kind === "frame") return itemId(a);
-    if (a.kind === "storyRange")
-      return {
-        kind: "storyRange",
-        id: { story_id: a.story, start: a.start, end: a.end },
-      };
+    // Its cell and a caret's paragraph ride along (extensions ADR 1115).
+    if (a.kind === "storyRange") return toElementId(a);
     if (a.kind === "story") {
       const len = await storyLength(a.id);
       return len === null
@@ -701,6 +705,20 @@ export function createCoreObjectsV70(
     return null;
   };
 
+  /** A story's paragraph texts; null when it cannot be read. */
+  async function storyParagraphs(
+    story: string,
+  ): Promise<ParagraphTexts | null> {
+    const r = await send("requestStoryContent", { storyId: story });
+    const content = r?.kind === "storyContentResult" ? r.payload.content : null;
+    return content ? paragraphTexts(content) : null;
+  }
+
+  /** Why a table cell's own text has no `content` here: the story's
+   *  content read (`StoryContent`) carries no cell's paragraphs. */
+  const cellText = (a: ParsedAddress): string =>
+    `${formatAddress(a)}: a table cell's own text is not in the story's content read (StoryContent has no cell paragraphs), so its content cannot be read or written here`;
+
   const unmapped = (a: ParsedAddress): ObjectValue =>
     refuse(
       "unmapped",
@@ -764,18 +782,14 @@ export function createCoreObjectsV70(
             if (path === "paragraphCount") return val(s.paragraphCount);
             if (path === "overset") return val(s.overset ?? false);
             if (path === "content") {
-              const r = await send("requestStoryContent", { storyId: story });
-              const content =
-                r?.kind === "storyContentResult" ? r.payload.content : null;
-              if (!content)
-                return refuse("failed", `story ${story}: no content`);
-              const text = (
-                content.paragraphs as { runs: { text: string }[] }[]
-              )
-                .map((p) => p.runs.map((x) => x.text).join(""))
-                .join("\n");
+              // The characters the range addresses, as core reads them
+              // (extensions ADR 1115).
+              if (a.kind === "storyRange" && a.cell)
+                return refuse("unmapped", cellText(a));
+              const paras = await storyParagraphs(story);
+              if (!paras) return refuse("failed", `story ${story}: no content`);
               return val(
-                a.kind === "storyRange" ? text.slice(a.start, a.end) : text,
+                storyRangeText(paras, a.kind === "storyRange" ? a : undefined),
               );
             }
           }
@@ -947,10 +961,18 @@ export function createCoreObjectsV70(
                 : a.kind === "storyRange"
                   ? a.story
                   : "";
+            if (a.kind === "storyRange" && a.cell)
+              return no("unmapped", cellText(a));
             const len = await storyLength(story);
             if (len === null) return no("unknownAddress", `no story ${story}`);
-            const [start, end] =
-              a.kind === "storyRange" ? [a.start, a.end] : [0, len];
+            const paras = await storyParagraphs(story);
+            if (!paras) return no("failed", `story ${story}: no content`);
+            // The range's characters in the text operations' offsets, as
+            // core writes them (extensions ADR 1115).
+            const [start, end] = storyRangeContentSpan(
+              paras,
+              a.kind === "storyRange" ? a : undefined,
+            );
             const ops: MutationInput[] = [];
             if (end > start)
               ops.push({

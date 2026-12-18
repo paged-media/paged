@@ -52,9 +52,11 @@ async function editing(): Promise<H> {
 }
 
 const range = (h: H) => `storyRange:${h.scene.storyId}@${CARET}..${CARET}`;
+// A caret's object-model address names its paragraph, the first
+// (extensions ADR 1115).
 const set = (h: H, path: string, value: unknown) => ({
   op: "set",
-  args: { address: range(h), path, value },
+  args: { address: `${range(h)}#0`, path, value },
 });
 // The caret's story range names its paragraph (the first).
 const setElement = (h: H, path: string, value: unknown) => ({

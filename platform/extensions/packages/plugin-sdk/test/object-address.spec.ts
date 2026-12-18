@@ -32,6 +32,7 @@ import { describe, expect, it } from "bun:test";
 import type { ParsedAddress } from "@paged-media/plugin-api";
 import {
   formatAddress,
+  normalizeAddress,
   parseAddress,
   parseSelector,
   toElementId,
@@ -294,6 +295,25 @@ const parsedArb: fc.Arbitrary<ParsedAddress> = fc.oneof(
       start,
       end: start + len,
     })),
+  // A caret naming its paragraph, a cell's own text (extensions ADR 1115).
+  fc
+    .record({
+      story: id,
+      start: uint,
+      len: fc.integer({ min: 0, max: 1000 }),
+      cell: fc.option(fc.record({ table: id, row: uint, col: uint }), {
+        nil: undefined,
+      }),
+      paragraph: fc.option(uint, { nil: undefined }),
+    })
+    .map(({ story, start, len, cell, paragraph }) => ({
+      kind: "storyRange" as const,
+      story,
+      start,
+      end: start + len,
+      ...(cell ? { cell } : {}),
+      ...(paragraph !== undefined ? { paragraph } : {}),
+    })),
   fc.record({ kind: fc.constant("field" as const), story: id, offset: uint }),
   fc.record({
     kind: fc.constant("cell" as const),
@@ -386,6 +406,89 @@ describe("ElementId seam (today's wire)", () => {
         id: { story_id: "s", table_id: "t", row: 1, col: 2 },
       }),
     ).toBe("cell:t/1,2");
+  });
+});
+
+describe("a story range's paragraph and cell parts (extensions ADR 1115; engine ADR 1098)", () => {
+  // Core's grammar: a caret names its paragraph (`#<paragraph>`), a table
+  // cell's own text names its cell between the story and the range.
+  const caret = "storyRange:Story/u1@4..4#2";
+  const inCell = "storyRange:Story/u1@u2f/1,0@0..3";
+  const caretInCell = "storyRange:Story/u1@u2f/1,0@2..2#1";
+
+  it("parses and formats a caret's paragraph", () => {
+    expect(parseAddress(caret)).toEqual({
+      kind: "storyRange",
+      story: "Story/u1",
+      start: 4,
+      end: 4,
+      paragraph: 2,
+    });
+    expect(normalizeAddress(caret)).toBe(caret);
+  });
+
+  it("parses and formats a cell's own text, with and without a paragraph", () => {
+    expect(parseAddress(inCell)).toEqual({
+      kind: "storyRange",
+      story: "Story/u1",
+      start: 0,
+      end: 3,
+      cell: { table: "u2f", row: 1, col: 0 },
+    });
+    expect(normalizeAddress(inCell)).toBe(inCell);
+    expect(parseAddress(caretInCell)).toMatchObject({
+      cell: { table: "u2f", row: 1, col: 0 },
+      paragraph: 1,
+    });
+    expect(normalizeAddress(caretInCell)).toBe(caretInCell);
+  });
+
+  it("escapes a table id's @ and / as core does", () => {
+    const a: ParsedAddress = {
+      kind: "storyRange",
+      story: "s@1",
+      start: 0,
+      end: 1,
+      cell: { table: "t/@", row: 0, col: 2 },
+    };
+    expect(formatAddress(a)).toBe("storyRange:s%401@t%2F%40/0,2@0..1");
+    expect(parseAddress(formatAddress(a))).toEqual(a);
+  });
+
+  it("refuses a paragraph that is no number", () => {
+    expect(parseAddress("storyRange:u1@4..4#x")).toBeNull();
+    expect(parseAddress("storyRange:u1@4..4#")).toBeNull();
+  });
+
+  it("a range without the parts reads as it did", () => {
+    expect(parseAddress("storyRange:u1@0..6")).toEqual({
+      kind: "storyRange",
+      story: "u1",
+      start: 0,
+      end: 6,
+    });
+  });
+
+  it("carries both parts to the wire's ElementId and back", () => {
+    const a = parseAddress(caretInCell)!;
+    const id = toElementId(a);
+    expect(id).toEqual({
+      kind: "storyRange",
+      id: {
+        story_id: "Story/u1",
+        start: 2,
+        end: 2,
+        cell: { tableId: "u2f", row: 1, col: 0 },
+        paragraph: 1,
+      },
+    });
+    expect(fromElementId(id!)).toBe(caretInCell);
+    expect(
+      fromElementId({
+        kind: "storyRange",
+        id: { story_id: "Story/u1", start: 4, end: 4, paragraph: 2 },
+      }),
+    ).toBe(caret);
   });
 });
 
