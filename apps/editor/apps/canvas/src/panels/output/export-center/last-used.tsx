@@ -47,7 +47,7 @@ const M = defineMessages("app.exportCenterJob", {
   intent: "Output intent · {profile}",
   noIntent: "Output intent · none",
   findings:
-    "Check findings · {count, plural, =0 {none} one {# issue} other {# issues}}",
+    "Check findings · {count, plural, =0 {no issues} one {# issue} other {# issues}}",
   file: "File · {file}",
   review: "Review issue",
   export: "Export…",
