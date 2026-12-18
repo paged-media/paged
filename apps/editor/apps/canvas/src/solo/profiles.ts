@@ -67,12 +67,11 @@ const SHARED_HOST_PANELS: readonly string[] = [
   "paged.picture-adjustments",
   "paged.history",
 ];
-/** Engine ADR 1057 — the Theme panel works in every application but slide,
- *  which has its own Design panel. */
-const SHARED_HOST_PANELS_WITH_THEME: readonly string[] = [
-  ...SHARED_HOST_PANELS,
-  "paged.theme",
-];
+/** Engine ADR 1057 — the document theme works in every application but
+ *  slide, which has its own Design panel. Since Direct Layout 19.11 it is
+ *  a section of File ▸ Publication setup…, not a panel, so these profiles
+ *  list the shared panels alone. */
+const SHARED_HOST_PANELS_WITH_THEME: readonly string[] = SHARED_HOST_PANELS;
 const SHARED_HOST_TOOLS: readonly string[] = CONTEXT_SHARED_TOOL_IDS;
 
 /** A profile's own list, then each shared id it does not name already. */

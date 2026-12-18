@@ -83,15 +83,11 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
   TYPE_PANELS.conditions,
   TYPE_PANELS.conditionSets,
   COLOR_PANELS.inkManager,
-  COLOR_PANELS.theme,
-  COLOR_PANELS.colorSettings,
   // ADR 323 — schema-driven options over object-model addresses
   // (style definitions, the document, pages, swatches, text variables,
   // sections, guides). Every field is a PropertyField on the address.
   STYLES_PANELS.styleOptions,
   OPTIONS_PANELS.objectOptions,
-  PAGES_PANELS.documentSetup,
-  PAGES_PANELS.marginsColumns,
   OPTIONS_PANELS.gradientOptions,
   OPTIONS_PANELS.textVariables,
   OPTIONS_PANELS.numberingListOptions,

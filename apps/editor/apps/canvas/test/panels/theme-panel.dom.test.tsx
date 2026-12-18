@@ -35,11 +35,11 @@ import { mountPanel, unmountAll } from "./harness";
 
 afterEach(unmountAll);
 
-const mount = () => mountPanel(ThemePanel, { id: "paged.theme" });
+const mount = () => mountPanel(ThemePanel, { id: "paged.publication-setup" });
 
 describe("Theme panel", () => {
   test("a document with no theme offers presets and a theme from swatches", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     expect(h.root.querySelector('[data-theme="none"]')).not.toBeNull();
     expect(
@@ -54,7 +54,7 @@ describe("Theme panel", () => {
   });
 
   test("a preset applies through setTheme and shows its twelve slots", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.choose(
       h.root.querySelector('[data-action="preset"]') as HTMLElement,
@@ -73,7 +73,7 @@ describe("Theme panel", () => {
   });
 
   test("a slot edit is one setThemeColor; the fonts edit through setThemeFonts", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.choose(
       h.root.querySelector('[data-action="preset"]') as HTMLElement,
@@ -104,7 +104,7 @@ describe("Theme panel", () => {
   });
 
   test("a theme is made from a swatch, which then follows its slot", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createSwatch",
@@ -128,7 +128,7 @@ describe("Theme panel", () => {
   });
 
   test("a CMYK swatch can take a slot and stays CMYK when the slot recolours", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createSwatch",
@@ -166,7 +166,7 @@ describe("Theme panel", () => {
   });
 
   test("a spot swatch cannot be chosen and the panel says why", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createSwatch",
@@ -191,7 +191,7 @@ describe("Theme panel", () => {
   });
 
   test("a style follows the theme's headings font and stops again", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.mutate({
       op: "createParagraphStyle",
@@ -232,7 +232,7 @@ describe("Theme panel", () => {
   });
 
   test("a document with no import notes shows none", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     expect(
       h.root.querySelector('[data-theme-section="import-notes"]'),
@@ -240,7 +240,7 @@ describe("Theme panel", () => {
   });
 
   test("a refusal is shown and changes nothing", async () => {
-    covers("panel:paged.theme");
+    covers("command:paged.file.publicationSetup");
     const h = await mount();
     await h.click(h.root.querySelector('[data-action="create-theme"]')!);
     expect(h.root.querySelector("[data-theme-error]")).not.toBeNull();

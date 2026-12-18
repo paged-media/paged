@@ -159,8 +159,8 @@ describe("the Settings directory", () => {
     const scope = mount();
     act(() => {
       H.commands!.register({
-        id: "paged.panel.show.paged.document-setup",
-        title: "Document setup",
+        id: "paged.file.publicationSetup",
+        title: "Publication setup…",
         handler: () => {},
       });
     });
@@ -204,7 +204,7 @@ describe("the Settings directory", () => {
     expect(document.activeElement).toBe(openSetup);
     act(() => openSetup.click());
     // The row opens the editor that owns it; the directory edits nothing.
-    expect(H.ran).toContain("paged.panel.show.paged.document-setup");
+    expect(H.ran).toContain("paged.file.publicationSetup");
   });
 
   test("DL-12.03 — Restore only Appearance and choose Done; the changed view then holds geometry and modifier hints, and no undo step was made", async () => {

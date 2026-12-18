@@ -22,9 +22,7 @@
 // the order the editor registers them.
 
 import type { PanelContribution } from "@paged-media/shell";
-import { ThemePanel } from "../lazy-panels";
 import { ColorPanel } from "./color-panel";
-import { ColorSettingsPanel } from "./color-settings-panel";
 import { ColorWheelPanel } from "./color-wheel-panel";
 import { GradientsPanel } from "./gradients-panel";
 import { InkManagerPanel } from "./ink-manager-panel";
@@ -39,24 +37,6 @@ export const COLOR_PANELS = {
       return t(M.inkManager);
     },
     component: InkManagerPanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
-  theme: {
-    id: "paged.theme",
-    get title() {
-      return t(M.theme);
-    },
-    component: ThemePanel,
-    defaultDock: "right",
-    defaultGroup: "styles",
-  },
-  colorSettings: {
-    id: "paged.color-settings",
-    get title() {
-      return t(M.colorSettings);
-    },
-    component: ColorSettingsPanel,
     defaultDock: "right",
     defaultGroup: "styles",
   },

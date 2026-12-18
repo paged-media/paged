@@ -27,7 +27,7 @@
 import { useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
-import { useCockpitActions, usePaged } from "@paged-media/shell";
+import { fixCommandOf, useCockpitActions, usePaged } from "@paged-media/shell";
 import { KitCheckbox, KitSelect, NumericField } from "@paged-media/ui";
 import { color, font, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -184,11 +184,19 @@ export function ContractPanel() {
               <span style={{ flex: 1 }}>{c.text}</span>
               {c.fix &&
                 c.level !== "ok" &&
-                c.fix.panel !== "paged.publication-contract" && (
+                fixCommandOf(c.fix).id !== "paged.publication-contract" && (
                   <button
                     type="button"
-                    data-contract-fix={c.fix.panel}
-                    onClick={() => actions.openPanel?.(c.fix!.panel)}
+                    data-contract-fix={fixCommandOf(c.fix).id}
+                    onClick={() => {
+                      const fix = c.fix!;
+                      if ("panel" in fix) actions.openPanel?.(fix.panel);
+                      else
+                        void paged?.registries.commands.invoke(
+                          fix.command,
+                          fix.args,
+                        );
+                    }}
                     style={linkStyle}
                   >
                     {strings.t(M.fix, { panel: c.fix.label })}

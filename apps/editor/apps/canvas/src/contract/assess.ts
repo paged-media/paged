@@ -28,9 +28,11 @@
 
 import type { ElementId } from "@paged-media/client";
 import {
+  PAGED_FILE_PUBLICATION_SETUP,
   pdfReadiness,
   workingProfileLabel,
   type PrintOutputFacts,
+  type ReadinessFix,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -47,8 +49,8 @@ export interface ContractCheck {
   id: string;
   level: ContractLevel;
   text: string;
-  /** The panel that fixes it. */
-  fix?: { label: string; panel: string };
+  /** What fixes it: a panel, or a command and its arguments. */
+  fix?: ReadinessFix;
   /** Where it stands: pages (0-based) or items. */
   pages?: number[];
   items?: ElementId[];
@@ -166,7 +168,11 @@ function engineChecks(
       const el = elementOfItem(f.item);
       return el ? [el] : [];
     });
-  const setup = { label: t(W.documentSetup), panel: "paged.document-setup" };
+  const setup: ReadinessFix = {
+    label: t(W.documentSetup),
+    command: PAGED_FILE_PUBLICATION_SETUP,
+    args: { section: "document" },
+  };
   const linksFix = { label: t(W.linksPanel), panel: "paged.links" };
   const checks: ContractCheck[] = [];
   if (contract.page) {
@@ -216,7 +222,11 @@ function engineChecks(
   if (contract.outputIntent?.required || contract.outputIntent?.profile) {
     const wrong = of("contract.outputIntent")[0];
     const have = wrong?.detail?.["have"];
-    const fix = { label: t(W.colorSettings), panel: "paged.color-settings" };
+    const fix: ReadinessFix = {
+      label: t(W.colorSettings),
+      command: PAGED_FILE_PUBLICATION_SETUP,
+      args: { section: "color" },
+    };
     checks.push(
       !wrong
         ? {

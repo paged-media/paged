@@ -84,6 +84,30 @@
       "replacement": "panel:paged.swatches",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.document-setup",
+      "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.margins-columns",
+      "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.color-settings",
+      "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:paged.theme",
+      "replacement": "command:paged.file.publicationSetup",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

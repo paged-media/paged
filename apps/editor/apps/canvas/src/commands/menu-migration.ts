@@ -499,7 +499,7 @@ export const BRIEF_MENU_ENTRIES: readonly MenuMove[] = [
   ),
   row(
     "Layout/Margins and columns…",
-    "paged.panel.show.paged.margins-columns",
+    "paged.layout.marginsColumns",
     "Layout/Margins and columns",
   ),
   row(
@@ -948,8 +948,8 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
   ),
   row(
     "Window/Object & Layout/Document setup",
-    "paged.panel.show.paged.document-setup",
-    "Window/Pages and layout/Document setup",
+    "paged.file.publicationSetup",
+    "File/Publication setup…",
   ),
   row(
     "Window/Object & Layout/Guides",
@@ -963,8 +963,8 @@ export const BRIEF_MENU_DETAILS: readonly MenuMove[] = [
   ),
   row(
     "Window/Object & Layout/Margins and columns",
-    "paged.panel.show.paged.margins-columns",
-    "Window/Pages and layout/Margins and columns",
+    "paged.layout.marginsColumns",
+    "Layout/Margins and columns",
   ),
   row(
     "Window/Object & Layout/Master options",
@@ -1310,7 +1310,7 @@ export const HOST_MENU_ADDITIONS: readonly MenuMove[] = [
   ),
   row(
     "Layout/Document setup",
-    "paged.panel.show.paged.document-setup",
+    "paged.file.publicationSetup",
     "Layout/Document setup",
   ),
   row(

@@ -291,7 +291,7 @@ export const EDIT_ROUTES: readonly RoutePlacement[] = [
     preview: true,
   },
   {
-    command: "paged.panel.show.paged.document-setup",
+    command: "paged.file.publicationSetup",
     route: "settings",
     path: "Edit/Settings",
     label: "Document setup",

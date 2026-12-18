@@ -29,11 +29,11 @@ import {
   CockpitSection,
   ComingSoon,
   Icon,
+  PAGED_FILE_PUBLICATION_SETUP,
   StatusPill,
   chooseOutputJob,
   formatWords,
   outputJobChoices,
-  useCockpitActions,
   useCollection,
   useDocumentMeta,
   useDocumentStats,
@@ -173,7 +173,6 @@ export function OutputReadinessPanel(_props: PanelProps) {
   const chosen = useOutputJob();
   const { job, facts, blockers } = useJobFacts();
   const screenMode = useScreenMode();
-  const actions = useCockpitActions();
   // The presets as stored when the panel opened (the dialog saves new ones).
   const [choices] = useState(() => outputJobChoices(scope, strings.t));
   const loaded = meta != null && meta.pageCount > 0;
@@ -240,7 +239,11 @@ export function OutputReadinessPanel(_props: PanelProps) {
           ? {
               label: strings.t(M.choose),
               title: strings.t(M.x4Blocked),
-              run: () => actions.openPanel?.("paged.color-settings"),
+              run: () =>
+                void paged.registries.commands.invoke(
+                  PAGED_FILE_PUBLICATION_SETUP,
+                  { section: "color" },
+                ),
             }
           : undefined,
     },
