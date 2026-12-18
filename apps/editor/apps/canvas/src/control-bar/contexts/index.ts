@@ -25,6 +25,7 @@ import { groupContribution } from "./group";
 import { lockedContribution } from "./locked";
 import { multipleContribution } from "./multiple";
 import { pictureContribution } from "./picture";
+import { placingContribution } from "./placing";
 import { selectionContribution } from "./selection";
 import type { BarContribution } from "./types";
 
@@ -37,6 +38,7 @@ export function objectContextContributions(): BarContribution {
     pictureContribution(),
     freeTransformContribution(),
     defaultsContribution(),
+    placingContribution(),
   ];
   return {
     groups: parts.flatMap((p) => p.groups),

@@ -5899,5 +5899,18 @@
   "app.objectBar.swatches": "Farbfelder",
   "app.objectBar.previous": "Vorherige",
   "app.objectBar.restore": "Wiederherstellen",
-  "app.objectBar.restoreTitle": "Die Vorgaben von vor der letzten Änderung hier zurückholen; was seither gezeichnet wurde, behält seine Farben"
+  "app.objectBar.restoreTitle": "Die Vorgaben von vor der letzten Änderung hier zurückholen; was seither gezeichnet wurde, behält seine Farben",
+  "app.objectBar.placeFile": "Datei",
+  "app.objectBar.placeMore": "+{count} weitere",
+  "app.objectBar.placeDestination": "Ziel",
+  "app.objectBar.placeEmptyFrame": "Leerer Rahmen",
+  "app.objectBar.placePictureFrame": "Bildrahmen",
+  "app.objectBar.placePasteboard": "Montagefläche",
+  "app.objectBar.placePage": "Seite {page}",
+  "app.objectBar.placeNewFrame": "Neuer Rahmen",
+  "app.objectBar.placeNewFrameTitle": "Hier einen neuen Rahmen platzieren, statt den Rahmen unter dem Zeiger zu füllen oder sein Bild zu ersetzen",
+  "app.objectBar.placeHintFrame": "Klicken, um in diesen Rahmen zu platzieren",
+  "app.objectBar.placeHintReplace": "Klicken, um dieses Bild zu ersetzen (mit Rückfrage)",
+  "app.objectBar.placeHintNewFrame": "Klicken, um hier einen neuen Rahmen zu platzieren",
+  "app.objectBar.placeCancelTitle": "Die geladenen Bilder ablegen; nichts ändert sich"
 }

@@ -1887,10 +1887,18 @@ export {
 export {
   awaitPlacementPoint,
   cancelPendingPlacement,
+  onPlacementArmedChange,
   placementArmed,
+  placementLoad,
+  setPlacementNewFrame,
+  type PlacementLoad,
   type PlacementOptions,
   type PlacementPoint,
 } from "./state/pending-placement";
+export {
+  placementDestinationAt,
+  type PlacementDestination,
+} from "./state/placement-destination";
 
 export {
   ALWAYS_IN_PALETTE,

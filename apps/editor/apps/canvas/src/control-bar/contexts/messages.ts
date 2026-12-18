@@ -203,6 +203,21 @@ export const OB = defineMessages("app.objectBar", {
   restore: "Restore",
   restoreTitle:
     "Put back the defaults from before the last change here; what was drawn since keeps its colours",
+  // 09.25 — a picture loaded for placing.
+  placeFile: "File",
+  placeMore: "+{count} more",
+  placeDestination: "Destination",
+  placeEmptyFrame: "Empty frame",
+  placePictureFrame: "Picture frame",
+  placePasteboard: "Pasteboard",
+  placePage: "Page {page}",
+  placeNewFrame: "New frame",
+  placeNewFrameTitle:
+    "Place a new frame here instead of filling or replacing the frame under the pointer",
+  placeHintFrame: "Click to place in this frame",
+  placeHintReplace: "Click to replace this picture (asks first)",
+  placeHintNewFrame: "Click to place a new frame here",
+  placeCancelTitle: "Put the loaded pictures down; nothing changes",
 });
 
 // The host controls' words the contexts keep (their German is the bar's
@@ -215,4 +230,7 @@ export const HC = defineMessages("app.hostControls", {
   locked: "Locked",
   unlock: "Unlock all on spread",
   freeTransform: "Free Transform",
+  placing: "Placing",
+  placingHint: "Click or drag to place",
+  cancel: "Cancel",
 });
