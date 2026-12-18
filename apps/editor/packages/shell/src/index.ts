@@ -1428,6 +1428,7 @@ export { CompositionRenderer, CatalogRegistryProvider } from "./catalog/render";
 export {
   PropertySearchProvider,
   usePropertySearchQuery,
+  useScopedSearch,
   normalizeSearch,
   matchesQuery,
   keywordTerms,
